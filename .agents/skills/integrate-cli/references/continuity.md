@@ -35,7 +35,10 @@ what is listed here, so each item is an obligation on the runner:
 
 **User messages in the journal.**
 - `SessionManager.announce` journals the user's message and opens the turn before the CLI
-  even starts (the optimistic send). `send` must therefore **not** echo the message again.
+  even starts (the optimistic send). `send` must therefore **not** echo the message again,
+  nor journal a second `turn.started`: it adopts the announced turn with
+  `TurnLifecycle.begin({ announced: true })`, as Claude and Codex do. If the hand-over fails,
+  the session layer closes that turn itself (`closeOpenTurn` in `message-delivery.ts`).
 - `steer` echoes it, because the platform doesn't.
 - `importHistory` emits the user messages of an imported session itself.
 
@@ -92,8 +95,9 @@ correctly after a restart. Inject on creation only, never on resume, and keep th
   import, so only a session the CLI reports for that folder is adopted.
 - `importHistory` replays a native session into a new journal, without a model request.
 - Antigravity sets `replaying`, emits `session.started`, then turns each user chunk into
-  `endTurn`, a user `message.completed` and `turn.started`. Permission requests are
-  cancelled during the replay.
+  `endTurn`, a user `message.completed` and `turn.started`, the last through
+  `TurnLifecycle.begin({ status: false })` so the conversation is not shown as working.
+  Permission requests are cancelled during the replay.
 - Native listing is often sparse. Antigravity has no cursor and no stable message ids. Say
   in the coverage doc whether later turns made outside Sillage are resynced
   (`resyncSessions`, Claude only, `claude/transcript-sync.ts`).
@@ -125,6 +129,9 @@ Checkpoints are server-side git snapshots and work for every CLI. A turn's check
 
 - `turn.completed` or `session.ended` to close it;
 - `file.edited` to attribute files. Emit it only for successful edits.
+
+The runner contract (`apps/server/test/runner-contract.ts`) checks both on every runner: no
+turn is left open, and a failed edit is never journaled as `file.edited`.
 
 ## Verification
 

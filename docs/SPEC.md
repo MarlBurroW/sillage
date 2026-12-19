@@ -171,6 +171,19 @@ difference: conversation continues. This makes the concurrent-session cap accept
 `interrupted` and appends explicit `error` events to their journals. None remains
 stuck in a misleading “in progress” state.
 
+**Turns.** One implementation, `TurnLifecycle`, serves every runner: opening, closing
+with an outcome, and the interrupt watchdog bound to the turn it was armed for.
+Differences between CLIs are declared options, such as prompts that outlive the turn.
+The session layer journals the `turn.started` of a user's message at Enter. Claude and
+Codex adopt that turn instead of writing a second one; the ACP and OpenCode runners
+still write their own. A Stop that reaches a runner's open turn returns the conversation
+to idle only once that turn has ended: idle sends the next queued message, which would
+reach the CLI while the interrupted turn is still finishing.
+The session layer closes the turns no runner can close: a failed hand-over, a runner
+stopped mid-turn, and a Stop with no runner left. Every runner plays one common
+scenario through its fake CLI and is checked by one verifier
+(`apps/server/test/runner-contract.ts`).
+
 ---
 
 ## 4. Data model

@@ -22,9 +22,15 @@ whichever matches the protocol. Requirements:
 - it answers the version probe and login/logout;
 - it plays scripted steps from the prompt (`fixture:{"steps":[…]}`): tools, diffs, streaming,
   permissions, questions, background completion, errors, usage;
+- it can also ignore a cancel, exit in the middle of a turn and ask permission without waiting,
+  which the runner contract needs (`grok-agent.mjs`: the scenario's `ignoreCancel`, the `exit`
+  and `prompt` steps);
 - it writes its traces next to itself, never in the cwd or HOME (`be72d3c2b`).
 
 **Unit tests.**
+- Add a drive for the kind to `apps/server/test/runner-contract.test.ts`, as described in
+  [events-and-tools](events-and-tools.md#tests-to-extend). It checks turns, calls, prompts,
+  edits and statuses against the rules every runner shares.
 - Add `apps/server/test/<kind>.test.ts`, plus `<kind>-accounts.test.ts` and
   `<kind>-install.test.ts` where they apply.
 - Extend the shared suites: `cli-updates`, `cli-binary`, `windows-launch`, `mcp-naming`,

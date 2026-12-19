@@ -860,8 +860,13 @@ export class SessionManager {
     }
     const managed = this.runners.get(conversationId)
     if (!managed) {
-      // No CLI to answer with a `turn.completed`: a turn left open in the journal (a CLI that died,
-      // a failed hand-over) would keep Stop visible and apparently ineffective.
+      // No CLI to answer with a `turn.completed`: a turn left open in the journal would keep Stop
+      // visible and apparently ineffective. Runners close their turns, and a death journals
+      // `session.ended`, but not in every case (card 329): the turn `announce` opened when a Stop
+      // reached the runner before the CLI reported its turn (OpenCode's busy event, an ACP CLI
+      // restarted in `send`), then the idle runner was reaped; a death whose `session.ended` could
+      // not be written (`journalDeath` only logs); main-thread text the ACP base journals with no
+      // turn open (Antigravity opens no turn for it).
       closeOpenTurn(this.log, conversationId, 'interrupted')
       this.setStatus(conversationId, 'idle')
       return
@@ -870,7 +875,8 @@ export class SessionManager {
       await managed.runner.interrupt()
     } catch (err) {
       // A CLI that is already gone rejects the interrupt (Claude SDK: "Query closed before response
-      // received"). Stop is still honoured: drop the runner and close the turn ourselves.
+      // received"). Stop is still honoured: drop the runner and close the turn ourselves, since a
+      // stopped runner journals no end for its turn (see `terminate`).
       console.warn(`[sessions] interrupt of ${conversationId} failed, stopping its runner`, err)
       await this.pool.stop(conversationId)
       closeOpenTurn(this.log, conversationId, 'interrupted')
@@ -895,8 +901,13 @@ export class SessionManager {
     // answered would otherwise hold the conversation until its deadline.
     this.delivery.abort(conversationId)
     for (const steer of this.steering.get(conversationId) ?? []) steer.abort()
-    // A stopped CLI says nothing more: ACP and Codex runners journal no end for the turn they were
-    // stopped in, and the thread kept its activity indicator on a conversation marked interrupted.
+    // A stopped CLI says nothing more, and `stop()` journals no end for the turn it cuts: the
+    // thread kept its activity indicator on a conversation marked interrupted. Checked on every
+    // runner's fixture for card 329 (interrupt, then stop, as above): OpenCode 1.x and 2.x, Grok,
+    // Copilot and Antigravity leave the turn open; Codex closes it only when its `turn/completed`
+    // came before the answer to `turn/interrupt`; Claude closes it after `stop()` returns, with its
+    // `result` or `session.ended`, dropped once a successor holds the conversation or the daemon
+    // stops.
     closeOpenTurn(this.log, conversationId, 'interrupted')
     // CLIs may die before announcing turn completion.
     const { status } = this.loadConversation(conversationId)

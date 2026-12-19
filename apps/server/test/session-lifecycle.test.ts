@@ -398,6 +398,9 @@ test('terminate stops a running turn and its CLI, and expires what was queued', 
   assert.equal(h.sessions.activeCount(), 0)
   assert.equal(h.row('c').status, 'interrupted')
   assert.ok(h.events('c').some((event) => event.type === 'message.dequeued' && event.reason === 'expired'))
+  // Like the fake, the real runners journal no end for the turn `stop()` cuts (checked on each
+  // fixture for card 329): terminate closes it.
+  assert.equal(h.log.turnShownOpen('c'), false, 'the thread no longer shows the turn running')
 })
 
 test('the idle reaper stops quiet CLIs and spares turns and background work', async (t) => {
@@ -492,7 +495,8 @@ test('Stop closes a turn left open when no CLI can answer it', async (t) => {
 test('a shutdown right after a Stop its CLI had not confirmed leaves no turn in progress', async (t) => {
   const h = await harness(t, { c: 'idle' })
   await h.run('c', 'm1')
-  // As Claude does once the CLI acknowledged the interrupt, while its closing result is awaited.
+  // As a runner does when a Stop finds no turn of its own open (Claude did it on every Stop until
+  // card 329): idle, while the turn `announce` journaled is still open.
   await h.sessions.interrupt('c')
   h.runners.get('c')!.ctx.setStatus('idle')
   assert.equal(h.events('c').some((event) => event.type === 'turn.completed'), false)
@@ -509,7 +513,8 @@ test('a shutdown right after a Stop its CLI had not confirmed leaves no turn in 
 test('a daemon killed after a Stop its CLI had not confirmed leaves no turn in progress', async (t) => {
   const h = await harness(t, { c: 'idle' })
   await h.run('c', 'm1')
-  // As Claude does once the CLI acknowledged the interrupt, while its closing result is awaited.
+  // As a runner does when a Stop finds no turn of its own open (Claude did it on every Stop until
+  // card 329): idle, while the turn `announce` journaled is still open.
   await h.sessions.interrupt('c')
   h.runners.get('c')!.ctx.setStatus('idle')
   assert.equal(h.events('c').some((event) => event.type === 'turn.completed'), false)

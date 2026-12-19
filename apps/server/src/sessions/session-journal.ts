@@ -188,11 +188,12 @@ export function recoverInterrupted(db: Db, log: EventLog): string[] {
     .run()
 
   // A turn a thread still shows in progress is stale whatever its conversation's status says. A
-  // CLI marks the conversation idle as soon as it takes a Stop, before the end of its turn is
-  // journaled (Claude waits for the CLI's result, a hand-over has no turn to stop yet): a daemon
-  // stopped in between left the thread busy on an idle conversation until a second Stop. Each
-  // journal is read from its end through its primary key: a tenth of a second for 1,500
-  // conversations, measured on a 23 GB database.
+  // runner marks the conversation idle as soon as a Stop finds no turn of its own open, before the
+  // end of the turn `announce` journaled (a hand-over has no turn to stop yet; Claude did it on
+  // every Stop until card 329): a daemon stopped in between left the thread busy on an idle
+  // conversation until a second Stop, and no runner survives the daemon to close it. Each journal
+  // is read from its end through its primary key: a tenth of a second for 1,500 conversations,
+  // measured on a 23 GB database.
   for (const { id } of db.select({ id: conversations.id }).from(conversations).where(gt(conversations.lastSeq, 0)).all()) {
     closeOpenTurn(log, id, 'interrupted')
   }

@@ -148,7 +148,10 @@ export class MessageDelivery {
         console.error('sillage: send failure not journaled', journalErr)
       }
       // `announce` opened a turn no CLI will close: the recoverable error above does not end it in
-      // the thread, which kept its activity indicator and Stop button forever.
+      // the thread, which kept its activity indicator and Stop button forever. This layer journaled
+      // that `turn.started` (the only one for Claude and Codex, which adopt it with
+      // `begin({ announced: true })`), so it is this layer's to close when no runner took the
+      // message: the CLI never started, died before the hand-over, or `send` threw or timed out.
       closeOpenTurn(this.log, conversationId, 'failed')
       this.pending.delete(conversationId)
       this.hooks.setStatus(conversationId, 'idle')

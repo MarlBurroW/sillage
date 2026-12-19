@@ -20,12 +20,68 @@ checkpoints, the edits panel and the activity line all work without UI changes.
 
 ## Runner contract (`apps/server/src/agents/types.ts`)
 
-**Start from the shared pieces, not from a copy of another runner.** Every runner opens and
-closes its turns through `TurnLifecycle` (`agents/turn-lifecycle.ts`). An ACP CLI extends
-`AcpSessionRunner` (`agents/acp/session-runner.ts`): it provides the process death, the
-interrupt watchdog, notices, permission option choice, prompt attachments and the
-interaction methods. Streamed text goes through `TextLanes` (`agents/acp/text-lanes.ts`).
-Grok, Antigravity and Copilot are built on these.
+**Start from the shared pieces, not from a copy of another runner.** Runners used to be
+copied from one another, and the copies drifted: a turn left open, a session stuck `running`
+or a prompt nobody could answer was fixed in one runner at a time, 8 to 10 times between
+21 Nov and 12 Dec 2026 (card 329).
+
+**Turns go through `TurnLifecycle`** (`agents/turn-lifecycle.ts`). All seven runners use it;
+Claude and Codex moved onto it with card 329. Keep no turn flag, begin/end pair or interrupt
+timer of your own.
+
+- `begin()` opens a turn: it journals `turn.started`, sets the status (`running`, or
+  `awaiting_input` while a blocking prompt waits) and returns the turn's token.
+  - In `send`, use `begin({ announced: true })`. `MessageDelivery.announce` already journaled
+    the user's `turn.started` at Enter, and only one layer writes it. Claude and Codex do this.
+    The ACP and OpenCode runners still write a second one, which the thread's fold tolerates
+    (a card 329 follow-up).
+  - Turns the CLI starts on its own (background work reporting back, Codex goal turns) use a
+    plain `begin()`. History being imported uses `begin({ status: false })`.
+- `end({ stopReason, outcome?, usage?, raw?, close? }, token?)` is the only way a turn
+  closes.
+  - Keep the CLI's own word in `stopReason`.
+  - Pass `outcome` when the runner knows it; otherwise `stopReasonOutcome` reads it from the
+    word.
+  - `close` runs before `turn.completed`, so cut text and open tools land inside the turn.
+  - Pass the token when a completion may answer an earlier turn, such as a cancelled prompt
+    resolving after the next one started.
+- `armWatchdog(graceMs, onExpire)` after asking the CLI to stop. It is bound to the turn it
+  was armed for, so it can never close the next one.
+- `settleWithoutTurn()` handles a Stop with no turn open. `abandon()` handles process death,
+  before `journalDeath`. `dispose()` goes in `stop()`.
+- **What differs on purpose is a declared option, not a branch.** `promptsOutliveTurn`
+  (Claude, Codex): a background sub-agent keeps asking after the main turn, so the turn's end
+  does not expire its prompts. `awaitPromptsAfterTurn` (Codex): such a prompt leaves the
+  conversation `awaiting_input` rather than `idle`. A new difference becomes a new field of
+  `TurnLifecycleOptions`.
+
+**An ACP CLI extends `AcpSessionRunner`** (`agents/acp/session-runner.ts`). Grok,
+Antigravity and Copilot are built on it.
+
+- The base provides the process death (`processDied`), the interrupt and its watchdog
+  (`cancelTurn`), notices, the permission option choice, prompt attachments and the
+  interaction methods.
+- `onSessionUpdate` dispatches each standard `session/update` to a hook: `onTextChunk`,
+  `onRichChunk`, `onToolFrame` (abstract), `onPlan`, `slashCommands`, `onContextWindow`,
+  `onConfigOptionUpdate`, `onCurrentModeUpdate`, `onUserMessageChunk` and `onUnknownUpdate`.
+  Route your notifications to it and override a hook where the CLI differs. Never copy the
+  switch.
+- `acpStopReason()` is the one normalization of the prompt's stop reason.
+- Streamed text goes through `TextLanes` (`agents/acp/text-lanes.ts`).
+- Tool calls go through `AcpToolTracker` (`agents/acp/tool-tracker.ts`). It opens a call,
+  merges its frames and journals `tool.input_updated` only when what the thread shows
+  changes. It also streams `tool.output_delta`, closes with `tool.completed`, emits
+  `file.edited` only on success and keeps durations. Two options carry the known
+  differences:
+  - `titles`: `'presentation'` (Grok) or `'legacy'` `title`;
+  - `emptyOldTextCreates`: whether an empty `oldText` means a new file (Antigravity's
+    means an empty existing file).
+
+  What a tool *means* (its name, input, output, sub-agents, background work) stays in the
+  CLI's own module.
+
+**Every runner passes the runner contract** (`apps/server/test/runner-contract.ts`); see
+[Tests to extend](#tests-to-extend).
 
 **Calls the runner must answer.** Each method may return `false` when the CLI cannot do it.
 Keep each answer consistent with the capability row.
@@ -64,17 +120,37 @@ through it. Never emit `*.requested` or `*.resolved` by hand.
   native options (once, session, always, reject), as Antigravity does.
 - `requestQuestion(questions, respond, blocking)`; `requestElicitation`; `requestPlanReview`.
 - `respond(null)` means the request expired.
-- Call `expireAll()` on exit, interrupt, stop and end of turn. Call `expire(id)` when the CLI
-  cancels a request itself.
+- Pass the `PendingInteractions` to `TurnLifecycle`: its `end` and `settleWithoutTurn` expire
+  what waits, unless `promptsOutliveTurn` is set. Call `expireAll()` yourself on exit, stop
+  and interrupt. Call `expire(id)` when the CLI cancels a request itself.
 - Questions the CLI sends as tool calls (Grok `ask_user_question`, OpenCode `question`) must
   not also produce a tool row.
 
-**Process death.** Close with `journalDeath()` (`agents/session-close.ts`). An `error`
+**Process death.** Call `turn.abandon()`, set the status to `error`, then close with
+`journalDeath()` (`agents/session-close.ts`), which journals `session.ended`. An `error`
 event alone leaves the turn open after a reload.
 
-**Interrupt.** Send the native cancel, then start a watchdog that forces the turn closed if
-the CLI never answers. Antigravity waits 15 s, and Claude's `TURN_CLOSE_GRACE_MS` is also
-15 s.
+**Interrupt.** Send the native cancel, then `turn.armWatchdog(…)` closes the turn as
+`interrupted` if the CLI never confirms it.
+
+- The grace is 15 s everywhere: `ACP_CANCEL_GRACE_MS`, `ClaudeRunner.turnCloseGraceMs` and
+  `CodexRunner.interruptGraceMs`. `TurnLifecycle.graceCapMs` caps it in tests only.
+- Arm the watchdog before awaiting the cancel request when that request itself can go
+  unanswered (Codex).
+- **Never set `idle` when the CLI acknowledges the cancel.** `idle` sends the next queued
+  message, which then reaches the CLI while the interrupted turn is still finishing, and the
+  old turn's end closes the new one. Claude did this until card 329; Claude Code 2.1.353
+  answers the interrupt request 20 to 30 ms before its `result`. `idle` comes with the turn's
+  end, or with the watchdog.
+- A Stop with no turn open calls `turn.settleWithoutTurn()`.
+- Known gap: a Stop that arrives during the hand-over, before the runner has opened its turn
+  (OpenCode opens it on the server's busy event; Copilot and Antigravity may restart the
+  process in `send` first), finds no turn, and the turn then runs to its end.
+
+**Stop.** `stop()` journals no end for a turn it cuts. `SessionManager.terminate` and a
+failed interrupt close it in the journal (`closeOpenTurn`). Do not rely on events written
+after `stop()`: they are dropped once another runner serves the conversation, or once the
+daemon is stopping.
 
 ## Event catalog
 
@@ -84,7 +160,10 @@ or lies without it.
 **Lifecycle (required)**
 - `session.started`: emitted at launch and on every model change. The model-change notice
   comes from this event.
-- `turn.started`, `turn.completed`:
+- `turn.started`, `turn.completed`, both through `TurnLifecycle`:
+  - the session layer writes the `turn.started` of a user's message; the runner adopts it
+    with `begin({ announced: true })`;
+  - every `turn.completed` carries an `outcome` (`completed`, `interrupted`, `failed`);
   - `turn.completed` carries **per-turn** tokens and cost. Codex turns cumulative totals
     into deltas in `codex/turn-usage.ts`.
   - It closes running tools as `interrupted`, closes the checkpoint, refreshes the turn count
@@ -274,6 +353,39 @@ on a handoff, so the event obligations above also decide what a transfer carries
 
 ## Tests to extend
 
+- **The runner contract**, before anything specific to the CLI. `runnerContract(kind, drive)`
+  (`apps/server/test/runner-contract.ts`) plays one scenario on the runner through its
+  fixture, and one verifier checks the journal against the rules every runner shares.
+  - Add the kind to `RunnerKind`. In `runner-contract.test.ts`, add a `ContractDrive` that
+    starts the runner on its fixture, plus
+    `test('<Kind> keeps the runner contract', runnerContract('<kind>', drive))`. Nothing fails
+    if you forget it.
+  - The drive returns one script per step, each a function so every message gets fresh ids:
+    - `text`;
+    - `tool`: a command with output, an edit that succeeds and one that fails;
+    - `permission`: asked, then answered;
+    - `slow`: a message queues behind it;
+    - `interrupt`: Stop in the middle of a tool;
+    - `watchdog`: the CLI ignores the cancel;
+    - `crash`: the process dies mid-turn.
+
+    The optional scripts are `interruptLate`, `silent`, `interruptAsking` and
+    `crashAsking`. Write every one the fixture can play.
+  - Set `announcedTurns: true` when `send` adopts the announced turn.
+  - The fixture therefore has to be able to ignore a cancel, exit in the middle of a turn,
+    and ask permission without waiting for the answer.
+  - The verifier checks:
+    - turns are bracketed, and each step ends with the outcomes it should;
+    - main-thread calls start inside a turn and are all answered by a turn that completes
+      normally;
+    - every prompt is resolved or expired before its turn ends;
+    - `file.edited` follows only a call that succeeded;
+    - no message reaches the CLI while the previous turn is open;
+    - the status is never `idle` inside a turn, is `idle` after each one, and is `error` after
+      the crash;
+    - the thread's fold leaves no turn running.
+  - A failure is the runner's bug, not the contract's. Fix the runner, or declare the
+    difference as a `TurnLifecycleOptions` field. Do not loosen the verifier.
 - `apps/server/test/<kind>.test.ts`, driven by a fixture agent in
   `test/fixtures/<kind>-agent.mjs`.
 - `tool-presentation.test.ts`, `handoff.test.ts`, `replay.test.ts`,

@@ -62,6 +62,10 @@ Protocol:
 Server:
 - `agents/registry.ts`: the `createAgentRegistry` array. A missing entry fails only at
   runtime ("Aucun adaptateur inscrit").
+- `agents/<kind>/runner.ts` builds on the shared pieces rather than a copy: `TurnLifecycle`
+  for turns, and for an ACP CLI `AcpSessionRunner` and `AcpToolTracker` (see "Runner
+  contract" in [events-and-tools](events-and-tools.md)). A runner keeping its own turn flag or
+  watchdog compiles, and drifts.
 - `config.ts`:
   - `agents.<kind>{binary, enabled}`, and `Paths.<kind>Accounts` if the CLI has accounts;
   - add the same block to `deploy/config.example.toml`.
@@ -132,6 +136,9 @@ Web:
   `antigravity_account_signed_out`.
 
 Tests and scripts that count CLIs:
+- `apps/server/test/runner-contract.ts` `RunnerKind`, and a drive plus its `test(...)` line in
+  `runner-contract.test.ts`. Without them the new runner is never held to the rules the others
+  share, and nothing fails (see [events-and-tools](events-and-tools.md#tests-to-extend)).
 - `scripts/windows-feedback-ui-check.mjs` counts the `draft-agent` options.
 - `scripts/onboarding-ui-check.mjs` reads the sentence that names the offered CLIs.
 - `scripts/disabled-cli-ui-check.mjs`.

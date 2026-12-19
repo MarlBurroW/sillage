@@ -73,10 +73,15 @@ Copy this progress list into the conversation's plan and keep it updated:
 
   | Native protocol | Integrations to copy |
   |---|---|
-  | ACP over stdio | `grok/`, `antigravity/`, with `acp/` shared |
+  | ACP over stdio | `grok/`, `antigravity/`, `copilot/`, with `acp/` shared |
   | JSON-RPC app server | `codex/` |
   | HTTP server and SSE | `opencode/` |
   | Vendor SDK | `claude/` |
+
+  Copy the structure, not the turn handling. Whatever the protocol, turns go through
+  `TurnLifecycle`. An ACP runner extends `AcpSessionRunner` and tracks its tools with
+  `AcpToolTracker`. Each runner passes the runner contract before its own tests. See
+  [events-and-tools](references/events-and-tools.md).
 - **Commits stay small and in English**, with an imperative title and a body that explains
   why. Commit only when the user asks.
 
@@ -108,7 +113,8 @@ The coverage doc gives every line one status, and silence is not a status:
 
 **C. Conversation**
 - Start, streamed text and thinking, title.
-- Interrupt with a watchdog, and resume after the process restarts.
+- Interrupt with `TurnLifecycle`'s watchdog, `idle` only once the turn has ended, and resume
+  after the process restarts.
 - Steer, or the message queue when steering isn't possible. Compact, or the native automatic
   compaction.
 - Images, audio, documents and `@` mentions.
@@ -209,6 +215,8 @@ The coverage doc gives every line one status, and silence is not a status:
 
 - `NODE_ENV=development pnpm typecheck`, `pnpm test` and `pnpm lint` pass, and the production
   web build passes.
+- The runner passes `runnerContract('<kind>', drive)` in
+  `apps/server/test/runner-contract.test.ts` with every step its fixture can play.
 - A fixture agent and `test:<kind>-ui` cover the Server and Desktop profiles at 1440×900 and
   390×844.
 - The UI checks that count CLIs are updated.
