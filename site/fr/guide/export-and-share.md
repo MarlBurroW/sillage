@@ -48,7 +48,7 @@ Sur Desktop, la fenêtre indique de télécharger le fichier pour le partager : 
 
 ### Définir l'adresse publique
 
-Sans adresse publique, la fenêtre affiche **Une URL publique est nécessaire pour partager un lien**. Un administrateur la définit dans la visite du premier lancement, à l'étape de l'adresse de l'instance : rejoue-la depuis **Réglages › À propos › Revoir la visite**. Utilise une adresse que tes lecteurs peuvent atteindre : une adresse localhost ne compte pas. Vois l'[accès à distance](remote-access.md).
+Sans adresse publique, la fenêtre affiche **Une URL publique est nécessaire pour partager un lien**. Un administrateur la définit dans une discussion de bienvenue, sur sa carte d'adresse : ouvres-en une depuis **Réglages › À propos › Ouvrir la discussion de bienvenue** et demande l'adresse à l'agent. Utilise une adresse que tes lecteurs peuvent atteindre : une adresse localhost ne compte pas. Vois l'[accès à distance](remote-access.md).
 
 ### Gérer et révoquer les liens
 

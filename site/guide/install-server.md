@@ -9,7 +9,7 @@
 
 Sillage Server is a service on a machine you control: a Linux box, a Mac, a container or a cluster. You open it from a browser, and the agents run on that machine under its system account. By default it listens on the host's loopback interface, port 7317; to reach it from other devices see [remote-access](remote-access.md).
 
-Pick the setup that fits the host. Each setup opens on the first-run tour in the browser; with no account in the database, the tour creates the first one, and that account is the administrator. See [getting-started](getting-started.md).
+Pick the setup that fits the host. Each setup opens on the first run in the browser; with no account in the database, it creates the first one, and that account is the administrator. See [getting-started](getting-started.md).
 
 ## Linux, with the one-line script
 
@@ -92,17 +92,17 @@ helm install sillage ./deploy/helm/sillage \
   --set ingress.enabled=true --set ingress.host=sillage.example.com
 ```
 
-Open the ingress host: the tour creates the first account. Without a browser, `kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js` does the same. Sillage runs as a single replica: its state is a SQLite database on a `ReadWriteOnce` volume, so give it a block storage class rather than NFS. The [chart README](https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md) covers ingress, WebSocket timeouts, egress, the agents' browsers where the cluster applies a seccomp profile, and what to back up.
+Open the ingress host: the first run creates the first account. Without a browser, `kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js` does the same. Sillage runs as a single replica: its state is a SQLite database on a `ReadWriteOnce` volume, so give it a block storage class rather than NFS. The [chart README](https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md) covers ingress, WebSocket timeouts, egress, the agents' browsers where the cluster applies a seccomp profile, and what to back up.
 
 ## The first account
 
-The first-run tour's account step asks for a **Display name**, a **Username** and a **Password**. This account administers the instance. There is no open sign-up: an administrator creates other accounts in **Settings › Accounts**, with a temporary password that each person can replace at the start of their own tour, on first sign-in. See [users-and-permissions](users-and-permissions.md).
+The first run's account step asks for a **Display name**, a **Username** and a **Password**. This account administers the instance. There is no open sign-up: an administrator creates other accounts in **Settings › Accounts**, with a temporary password that each person can replace at the start of their own first run, on first sign-in. See [users-and-permissions](users-and-permissions.md).
 
 Agents and the terminal run under the host's system user, so whoever signs in can read and write that user's files. Use a strong password and keep Sillage behind a VPN or a protected HTTPS proxy rather than open on the Internet.
 
 ## Install the agents
 
-The CLIs are optional at install time. Install and sign in the ones you want from the tour's **Your agents** step, or later from **Settings › CLI versions**. On Server, installing CLIs is for administrators. See [connect-agents](connect-agents.md).
+The CLIs are optional at install time. Install and sign in the ones you want from the first run's **Your agents** step, or later from **Settings › CLI versions**. On Server, installing CLIs is for administrators. See [connect-agents](connect-agents.md).
 
 ## Update
 

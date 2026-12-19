@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `copilot --acp` as GitHub Copilot CLI 1.0.128 speaks it: wire shapes captured from the real
+// `copilot --acp` as GitHub Copilot CLI 1.0.129 speaks it: wire shapes captured from the real
 // binary driven by a scripted model provider. No network, no model, no sign-in.
 //
 // A prompt starting with `fixture:{…}` (JSON on its first line) plays its `steps` in order:
@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 if (process.argv.includes('--version') || process.argv[2] === 'version') {
-  console.log('GitHub Copilot CLI 1.0.128.')
+  console.log('GitHub Copilot CLI 1.0.129.')
   process.exit(0)
 }
 
@@ -65,6 +65,17 @@ const steering = !process.env.COPILOT_FIXTURE_NO_STEERING
 const spent = { inputTokens: 0, outputTokens: 0, totalTokens: 0, thoughtTokens: 0, cachedReadTokens: 0, cachedWriteTokens: 0 }
 writeFileSync(join(root, 'launch.json'), JSON.stringify({ args: process.argv.slice(2), instructions: process.env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS ?? null, autoUpdate: process.env.COPILOT_AUTO_UPDATE, cwd: process.cwd(), home: process.env.COPILOT_HOME ?? null, tokens: ['COPILOT_GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'].filter((name) => process.env[name]) }))
 
+// Since 1.0.129 a malformed user `settings.json` stops a non-interactive launch, `--acp`
+// included, before `initialize`: this message on stderr, exit code 1 (probed).
+const settingsFile = join(process.env.COPILOT_HOME ?? '', 'settings.json')
+if (process.env.COPILOT_HOME && existsSync(settingsFile)) {
+  try { JSON.parse(readFileSync(settingsFile, 'utf8').replace(/^\s*\/\/.*$/gm, '')) }
+  catch {
+    process.stderr.write(`Error: User settings file ${settingsFile} could not be parsed (Invalid JSON: Unterminated object on line 1 column 1). Fix ${settingsFile} so it contains a valid JSON object and try again.\n`)
+    process.exit(1)
+  }
+}
+
 // One namespace for every MCP source, the later winning: the user's `mcp-config.json`, servers
 // passed in the session request, then `--additional-mcp-config` files (probed on 1.0.116). The
 // winners, with their source, go to `mcp.json`.
@@ -97,9 +108,11 @@ const update = (value) => write({ method: 'session/update', params: { sessionId,
 const event = (type, data = {}, agentId) => write({ method: 'github.com/copilot/sessionEvent', params: { sessionId, type, timestamp: new Date(0).toISOString(), data, ...(agentId ? { agentId } : {}) } })
 const optionsChanged = () => update({ sessionUpdate: 'config_option_update', configOptions: options() })
 const commands = () => update({ sessionUpdate: 'available_commands_update', availableCommands: [
+  { name: 'add-dir', description: 'Allow file access to a directory and load its .github skills and agents (add --save to persist file access for this repository)', input: { hint: 'directory' } },
   { name: 'compact', description: 'Summarize conversation history to reduce context window usage.', input: { hint: 'focus instructions' } },
   { name: 'cwd', description: 'Change working directory or show current directory' },
   { name: 'model', description: 'Select the AI model' },
+  { name: 'remove-dir', description: 'Remove a saved folder for this repository and revoke its live access', input: { hint: 'directory' } },
   { name: 'session', description: 'View and manage sessions.' },
   { name: 'usage', description: 'Display session usage metrics and statistics' },
 ] })
@@ -169,7 +182,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   const reply = (result) => write({ id: message.id, result })
   switch (message.method) {
     // 1.0.127 echoes the read-only shell opt-in it applies.
-    case 'initialize': return reply({ protocolVersion: 1, agentInfo: { name: 'Copilot', title: 'Copilot', version: steering ? '1.0.128' : '1.0.124' }, agentCapabilities: { loadSession: true, auth: { logout: {} }, mcpCapabilities: { http: true, sse: true }, promptCapabilities: { image: true, audio: false, embeddedContext: true }, sessionCapabilities: { close: {}, list: {} } }, authMethods: [], ...(steering ? { _meta: { steering: { supported: true }, 'github.com/copilot': { approveReadOnlyShellCommands: message.params.clientCapabilities?._meta?.['github.com/copilot']?.approveReadOnlyShellCommands === true } } } : {}) })
+    case 'initialize': return reply({ protocolVersion: 1, agentInfo: { name: 'Copilot', title: 'Copilot', version: steering ? '1.0.129' : '1.0.124' }, agentCapabilities: { loadSession: true, auth: { logout: {} }, mcpCapabilities: { http: true, sse: true }, promptCapabilities: { image: true, audio: false, embeddedContext: true }, sessionCapabilities: { close: {}, list: {} } }, authMethods: [], ...(steering ? { _meta: { steering: { supported: true }, 'github.com/copilot': { approveReadOnlyShellCommands: message.params.clientCapabilities?._meta?.['github.com/copilot']?.approveReadOnlyShellCommands === true } } } : {}) })
     case 'session/new':
       // What Copilot answers without a sign-in, and all it says.
       if (process.env.COPILOT_FIXTURE_SIGNED_OUT) return write({ id: message.id, error: { code: -32000, message: 'Authentication required' } })

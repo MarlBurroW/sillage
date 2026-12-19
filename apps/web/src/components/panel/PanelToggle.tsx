@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes } from 'react'
 import { useTranslate } from '../../lib/i18n'
 import { setPanelOpen, usePanelOpen } from '../../lib/panel'
 import { IconButton, cx } from '../ui'
-import { tourAnchor } from '../tour/steps'
+import { tourAnchor } from '../tour/anchors'
 
 /**
  * The one control that opens and closes the right panel, last in every header that carries it: the

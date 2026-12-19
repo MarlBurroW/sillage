@@ -1,11 +1,11 @@
 ---
-source: 65abbbaa24cc
+source: 9f21b9a15253
 title: Atteindre Sillage depuis un téléphone ou un autre ordinateur
 nav: Accès distant
 summary: Donne à Sillage une adresse HTTPS privée, ouvre-le depuis tes autres appareils, installe-le comme une app et active les notifications push.
 who: Régler l’adresse et, sur Desktop, l’accès à distance, revient aux administrateurs. Chaque compte active les notifications pour ses propres appareils.
 editions: [desktop, server]
-where: ["{{ui:settings.title > settings.section.remoteAccess}} | /settings/acces-distant", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications", "{{ui:settings.title > settings.section.about > about.tour.title}} | /settings/a-propos"]
+where: ["{{ui:settings.title > settings.section.remoteAccess}} | /settings/acces-distant", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications", "{{ui:settings.title > settings.section.about > about.tour.welcome}} | /settings/a-propos"]
 keywords: [téléphone, tablette, mobile, tailscale, serve, vpn, https, pwa, installer l’app, écran d’accueil, push, notifications, qr code, cloudflare tunnel, wireguard, adresse publique]
 features: [remote-access, notifications]
 related: [getting-started, desktop-or-server, install-server, install-desktop, activity-and-notifications, users-and-permissions]
@@ -51,13 +51,13 @@ Ouvre l’adresse exacte `https://<hôte>.<tailnet>.ts.net` affichée par Serve,
 
 ### Régler l’adresse publique
 
-Sillage met son adresse dans les notifications, les URL de webhooks et les liens qu’il donne aux agents. Un administrateur la confirme dans la visite de démarrage, à l’étape {{ui:onboarding.step.address.both}}, sous {{ui:onboarding.address.public}}. Elle part de l’adresse qu’utilise ton navigateur.
+Sillage met son adresse dans les notifications, les URL de webhooks et les liens qu’il donne aux agents. Un administrateur la confirme dans la discussion de bienvenue, sur sa carte {{ui:welcome.address.title}}, sous {{ui:onboarding.address.public}}. Elle part de l’adresse qu’utilise ton navigateur.
 
-Une fois une adresse enregistrée, Sillage ne répond plus que sur cet hôte, en plus de sa propre adresse locale sur l’hôte lui-même. La visite vérifie que la nouvelle adresse répond, puis t’y emmène pour te reconnecter. Une adresse locale laissée telle quelle n’est pas enregistrée. Pour la régler plus tard, rejoue la visite depuis {{ui:settings.title > settings.section.about > about.tour.replay}}. L’adresse peut aussi se régler avec `public_url` dans la table `[server]` du fichier de configuration ; celle enregistrée depuis la visite l’emporte.
+Une fois une adresse enregistrée, Sillage ne répond plus que sur cet hôte, en plus de sa propre adresse locale sur l’hôte lui-même. Sillage vérifie que la nouvelle adresse répond, puis t’y emmène pour te reconnecter. Une adresse locale laissée telle quelle n’est pas enregistrée. Pour la régler plus tard, ouvre une discussion de bienvenue depuis {{ui:settings.title > settings.section.about > about.tour.welcome}} et demande l’adresse à l’agent. L’adresse peut aussi se régler avec `public_url` dans la table `[server]` du fichier de configuration ; celle enregistrée depuis la discussion l’emporte.
 
 ## Installer Sillage comme une app (Server)
 
-Une app web installable demande du HTTPS. L’étape {{ui:onboarding.step.address.both}} de la visite montre un QR code de l’adresse et la marche à suivre :
+Une app web installable demande du HTTPS. Dans la discussion de bienvenue, la carte {{ui:welcome.address.title}} ({{ui:welcome.address.title.member}} pour les autres comptes) montre un QR code de l’adresse et la marche à suivre :
 
 - iPhone et iPad : Safari, Partager, Sur l’écran d’accueil.
 - Android : Chrome, menu, Installer l’application.

@@ -1,7 +1,9 @@
+import { APPEARANCE_THEMES } from '@sillage/protocol'
 import type { MessageKey } from './i18n'
 import { useSyncExternalStore } from 'react'
 
-export const THEMES = ['light', 'dark', 'dark-contrast'] as const
+/** Shared with the server, which the welcome agent asks to set one. */
+export const THEMES = APPEARANCE_THEMES
 export type Theme = (typeof THEMES)[number]
 
 export const THEME_LABELS: Record<Theme, MessageKey> = {

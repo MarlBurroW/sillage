@@ -84,3 +84,23 @@ test('an unconfirmed ACP exit rejects the handover and can be checked again', as
     await stopped
   }
 })
+
+test('a CLI dying before it answers rejects with the last lines of its stderr', async () => {
+  const agent = `process.stderr.write('starting\\n\\nError: settings.json could not be parsed.\\n'); process.exit(1)`
+  const client = new AcpClient({ label: 'test', binary: process.execPath, args: ['-e', agent] })
+  await assert.rejects(client.initialize({ name: 'test', version: '1' }), (error: Error) => {
+    assert.equal(error.message, 'test stopped (code 1): starting\nError: settings.json could not be parsed.')
+    return true
+  })
+  await client.closeAndWait()
+})
+
+test('a sign-in client keeps its stderr out of the exit error', async () => {
+  const agent = `process.stderr.write('Visit https://github.com/login/device and enter ABCD-1234\\n'); process.exit(1)`
+  const client = new AcpClient({ label: 'login', binary: process.execPath, args: ['-e', agent], onStderr: () => {} })
+  await assert.rejects(client.initialize({ name: 'test', version: '1' }), (error: Error) => {
+    assert.equal(error.message, 'login stopped (code 1).')
+    return true
+  })
+  await client.closeAndWait()
+})

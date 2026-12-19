@@ -4,7 +4,7 @@ import { DEFAULT_OPENCODE_CONFIG, agentConfigSchema, isPermissiveConfig, parseAg
 import type { Config } from '../src/config.js'
 import type { EventLog } from '../src/events/event-log.js'
 import { OpencodeAdapter } from '../src/agents/opencode/adapter.js'
-import { opencodeErrorCode } from '../src/agents/opencode/errors.js'
+import { opencodeErrorCode, refusedWindowOf } from '../src/agents/opencode/errors.js'
 import { parseModel } from '../src/agents/opencode/model.js'
 import { describeEdit, describeTool } from '../src/agents/opencode/tools.js'
 import { ForkError } from '../src/agents/registry.js'
@@ -104,4 +104,15 @@ test('modèle, codes d\'erreur et configuration', () => {
   assert.deepEqual(stored, { ...DEFAULT_OPENCODE_CONFIG, model: 'a/b' })
   assert.equal(isPermissiveConfig(DEFAULT_OPENCODE_CONFIG), false)
   assert.equal(isPermissiveConfig(agentConfigSchema.parse({ ...DEFAULT_OPENCODE_CONFIG, permissions: { edit: 'allow', bash: '' } })), true)
+})
+
+test('OpenCode 2.6.4 : fenêtre refusée lue dans le corps de provider.quota, sinon rien', () => {
+  const body = (value: unknown) => ({ response: { body: JSON.stringify(value) } })
+  assert.deepEqual(refusedWindowOf(body({ status: 'rejected', rateLimitType: 'seven_day', resetsAt: 1_800_000_000 })), { type: 'seven_day', resetsAt: 1_800_000_000_000 })
+  assert.deepEqual(refusedWindowOf(body({ status: 'rejected', rateLimitType: 'five_hour' })), { type: 'five_hour', resetsAt: null })
+  // Before 2.6.4, other providers, or a body that is not the window: the generic quota stays.
+  assert.equal(refusedWindowOf({}), null)
+  assert.equal(refusedWindowOf({ response: { body: 'Too many requests' } }), null)
+  assert.equal(refusedWindowOf(body({ error: { message: 'quota' } })), null)
+  assert.equal(refusedWindowOf(body(null)), null)
 })

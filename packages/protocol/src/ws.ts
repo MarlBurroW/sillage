@@ -3,6 +3,7 @@ import { conversationStatusSchema, type ConversationMetrics } from './api.js'
 import type { AgentConfig } from './agent-config.js'
 import type { SillageEvent } from './events.js'
 import type { InAppNotification, NotificationKind, NotificationRecordRef } from './notifications.js'
+import type { InterfaceLandmark } from './welcome.js'
 
 /**
  * One WebSocket connection per tab, multiplexed across conversations: the sidebar follows
@@ -140,6 +141,13 @@ export type ServerMessage =
   | { t: 'decisions-changed' }
   /** This account's notification history changed (new, read, resolved): the client rereads it. */
   | { t: 'notifications-changed' }
+  /** This account's settings changed outside this tab (the welcome agent applied one): the client rereads them. */
+  | { t: 'settings-changed' }
+  /**
+   * The welcome agent points at a part of the interface (`show_interface`), sent to this account's
+   * tabs showing the conversation: the tab highlights it with the caption.
+   */
+  | { t: 'highlight'; conversationId: string; landmark: InterfaceLandmark; caption: string }
   /**
    * A watched directory changed on disk: the client rereads that level.
    *

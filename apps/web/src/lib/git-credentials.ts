@@ -38,10 +38,11 @@ export function tokenCreationUrl(host: string): string | null {
   return null
 }
 
-export function useGitCredentials() {
+export function useGitCredentials(enabled = true) {
   return useQuery({
     queryKey: CREDENTIALS_KEY,
     queryFn: () => api.get<GitCredentialListDto>('/api/git-credentials'),
+    enabled,
   })
 }
 

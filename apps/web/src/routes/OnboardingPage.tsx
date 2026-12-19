@@ -1,45 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DEFAULT_ONBOARDING, type OnboardingAnswers, type OnboardingState } from '@sillage/protocol'
 import { AccountStep } from '../components/onboarding/AccountStep'
-import { AddressStep } from '../components/onboarding/AddressStep'
 import { AgentsStep } from '../components/onboarding/AgentsStep'
-import { AppearanceStep } from '../components/onboarding/AppearanceStep'
-import { ReadyStep } from '../components/onboarding/ReadyStep'
-import { RemoteStep } from '../components/onboarding/RemoteStep'
-import { RulesStep } from '../components/onboarding/RulesStep'
 import { WelcomeStep } from '../components/onboarding/WelcomeStep'
-import { WorkStep } from '../components/onboarding/WorkStep'
 import { OnboardingShell, type ShellStep, type StepGate, type StepProps } from '../components/onboarding/shell'
+import { AGENT_LABELS } from '../components/AgentIcon'
 import { useAppearanceSync } from '../lib/appearance-sync'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import { useInstance } from '../lib/instance'
-import { ONBOARDING_EXIT_PARAM, onboardingSteps, type OnboardingExit, type OnboardingStepId } from '../lib/onboarding'
-import { useProjects } from '../lib/projects'
+import { onboardingSteps, type OnboardingStepId } from '../lib/onboarding'
 import { useCurrentUser } from '../lib/session'
 import { useUpdateOnboarding, useUserSettings } from '../lib/user-settings'
+import { useFirstRunAgent, useStartWelcome } from '../lib/welcome'
 
 const STEPS: Record<OnboardingStepId, (props: StepProps) => React.ReactElement> = {
   account: AccountStep,
   welcome: WelcomeStep,
-  appearance: AppearanceStep,
   agents: AgentsStep,
-  work: WorkStep,
-  rules: RulesStep,
-  address: AddressStep,
-  remote: RemoteStep,
-  ready: ReadyStep,
 }
 
 const SUBTITLES: Record<OnboardingStepId, MessageKey> = {
   account: 'onboarding.step.account.sub',
   welcome: 'onboarding.step.welcome.sub',
-  appearance: 'onboarding.step.appearance.sub',
   agents: 'onboarding.step.agents.sub',
-  work: 'onboarding.step.work.sub',
-  rules: 'onboarding.step.rules.sub',
-  address: 'onboarding.step.address.sub',
-  remote: 'onboarding.step.remote.sub',
-  ready: 'onboarding.step.ready.sub',
 }
 
 /** Appearance sync normally lives in the shell, absent here: mount it separately when signed in. */
@@ -49,7 +32,9 @@ function AppearanceSyncGate() {
 }
 
 /**
- * First-open onboarding.
+ * First-open onboarding: the account, what Sillage is, its CLIs. It ends by opening the welcome
+ * conversation with one of them, where an agent sets the rest up; with no CLI installed yet, it
+ * ends on the first project.
  *
  * Two modes: with no database account, this is the app's only page and state stays local until
  * account creation. With a session, state lives in account settings and every step is saved for
@@ -60,15 +45,15 @@ export function OnboardingPage() {
   const { data: user } = useCurrentUser()
   const { data: instance } = useInstance()
   const { data: settings } = useUserSettings(Boolean(user))
-  const { data: projects } = useProjects()
   const update = useUpdateOnboarding()
+  const startWelcome = useStartWelcome({ firstRun: true })
   const [local, setLocal] = useState<OnboardingState>({ ...DEFAULT_ONBOARDING, pending: true })
 
   const state = user ? (settings?.onboarding ?? DEFAULT_ONBOARDING) : local
   const profile = instance?.profile ?? 'server'
   // With no account, this is the first: it will be an administrator.
   const isAdmin = user?.isAdmin ?? true
-  const steps = onboardingSteps(profile, instance?.capabilities.remoteAccess ?? false)
+  const steps = onboardingSteps(profile)
   const index = Math.min(state.step, steps.length - 1)
   const current = steps[index] ?? 'welcome'
   const last = index === steps.length - 1
@@ -99,17 +84,13 @@ export function OnboardingPage() {
   }
   const setAnswers = (patch: Partial<OnboardingAnswers>) => persist({ answers: { ...state.answers, ...patch } })
 
-  // Onboarding does not create a project; it leads there when none exist. `App` handles
-  // the destination (`/bienvenue` outside onboarding) once the tour is no longer due:
-  // navigating here would occur after this page unmounts.
-  const noProject = projects !== undefined && projects.length === 0
-  const finish = (exit?: OnboardingExit) => {
-    // The exit travels in the address: it is all that survives this page. Written to the
-    // history directly and read back the same way: the router applies its own location changes
-    // in a transition, later than the settings update that closes the tour.
-    if (exit) window.history.replaceState(null, '', `/bienvenue?${ONBOARDING_EXIT_PARAM}=${exit}`)
-    // The interface tour takes over on the first conversation, where there is something to point at.
-    update.mutate({ ...state, pending: false, step: 0, interfaceTourPending: true })
+  // The welcome conversation takes over, with the CLI picked on the agents step; the server ends
+  // the first run as it opens it. Without a CLI, `App` leads on to the first project (`/bienvenue`
+  // outside onboarding): navigating here would occur after this page unmounts.
+  const welcome = useFirstRunAgent(state.answers.welcomeAgent, Boolean(user))
+  const finish = async () => {
+    if (user && welcome.agent) await startWelcome.mutateAsync(welcome.agent)
+    else update.mutate({ ...state, pending: false, step: 0 })
   }
 
   const visited = (...ids: OnboardingStepId[]) => [...new Set([...state.visited, ...ids])]
@@ -118,7 +99,7 @@ export function OnboardingPage() {
     setError(null)
     try {
       await commit.current?.()
-      if (last) finish()
+      if (last) await finish()
       else persist({ step: index + 1, visited: visited(current), skipped: state.skipped.filter((id) => id !== current) })
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -132,20 +113,13 @@ export function OnboardingPage() {
   // the step shown before going back, without marking it complete.
   const reachable = (target: number) =>
     target <= index ||
-    state.visited.includes(steps[target] ?? 'ready') ||
-    (target > 0 && state.visited.includes(steps[target - 1] ?? 'ready'))
+    state.visited.includes(steps[target] ?? 'agents') ||
+    (target > 0 && state.visited.includes(steps[target - 1] ?? 'agents'))
   const goto = (target: number) => {
     if (target >= 0 && reachable(target)) persist({ step: target })
   }
-  // Skipping everything leads to the recap; the account is already created.
-  const skipAll = () => {
-    const rest = steps.slice(index, -1).filter((id) => id !== 'account')
-    persist({ step: steps.length - 1, visited: visited(...rest), skipped: [...new Set([...state.skipped, ...rest])] })
-  }
-
   const titleOf = (id: OnboardingStepId): string => {
     if (id === 'account') return t(user && !user.isAdmin ? 'onboarding.step.account.member' : 'onboarding.step.account.create')
-    if (id === 'address') return t(isAdmin ? 'onboarding.step.address.both' : 'onboarding.step.address.phone')
     return t(`onboarding.step.${id}` as MessageKey)
   }
   const shellSteps: ShellStep[] = steps.map((id, i) => ({
@@ -168,8 +142,8 @@ export function OnboardingPage() {
       ? t(user ? (user.isAdmin ? 'onboarding.shell.continue' : 'onboarding.shell.save') : 'onboarding.shell.createAccount')
       : current === 'welcome'
         ? t('onboarding.shell.start')
-        : last
-          ? t(noProject ? 'onboarding.shell.createProject' : 'onboarding.shell.finish')
+        : last && welcome.ready
+          ? welcome.agent ? t('onboarding.shell.welcome', { agent: AGENT_LABELS[welcome.agent] }) : t('onboarding.shell.finish')
           : t('onboarding.shell.continue')
 
   const Step = STEPS[current]
@@ -181,15 +155,14 @@ export function OnboardingPage() {
         steps={shellSteps}
         index={index}
         onGoto={goto}
-        onSkipAll={skipAll}
         onBack={back}
         onNext={() => void next()}
         onLater={later}
         nextLabel={nextLabel}
-        pending={busy || update.isPending}
-        canContinue={gate.canContinue ?? true}
+        pending={busy || update.isPending || startWelcome.isPending}
+        // Until the CLIs are read, finishing could pass over the welcome conversation.
+        canContinue={(gate.canContinue ?? true) && (!last || !user || welcome.ready)}
         laterAllowed={gate.laterAllowed ?? false}
-        skipAllowed={Boolean(user) && (gate.skipAllowed ?? true) && !last}
         error={error}
       >
         <Step
@@ -201,11 +174,7 @@ export function OnboardingPage() {
           profile={profile}
           user={user ?? null}
           isAdmin={isAdmin}
-          steps={steps}
           hostname={instance?.hostname ?? ''}
-          goto={(id) => goto(steps.indexOf(id))}
-          finish={finish}
-          noProject={noProject}
         />
       </OnboardingShell>
     </>

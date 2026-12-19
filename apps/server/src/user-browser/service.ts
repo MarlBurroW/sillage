@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { conversations, type Db } from '@sillage/db'
-import { USER_BROWSER_MCP_SERVER_NAME, type McpServer } from '@sillage/protocol'
+import { USER_BROWSER_MCP_SERVER_NAME, featureOn, type McpServer } from '@sillage/protocol'
 import { loadKey } from '../browser/manager.js'
 import type { Config } from '../config.js'
 import { loopbackAuthority } from '../http/loopback.js'
@@ -22,7 +22,10 @@ export function createUserBrowserHub(db: Db, config: Config): UserBrowserHub {
       return row ? { userId: row.userId, title: row.title, agent: row.agent } : null
     },
     loadKey(join(config.paths.data, 'user-browser', 'key')),
-    { themeOf: (userId) => userBrowserTheme(readUserSettings(db, userId).appearance) },
+    {
+      themeOf: (userId) => userBrowserTheme(readUserSettings(db, userId).appearance),
+      allowed: (userId) => featureOn(readUserSettings(db, userId), 'userBrowser'),
+    },
   )
 }
 

@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { dirname, join } from 'node:path'
 import type { ContentBlock as AcpContent, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
 import { hostAuthFailureCode, parseElicitationFields, parseSlashCommand, type AgentConfig, type CopilotConfig, type Loop, type McpServer, type McpServerStatus } from '@sillage/protocol'
-import { AcpClient, AcpRpcError } from '../acp/client.js'
+import { AcpClient, AcpRpcError, exitReason } from '../acp/client.js'
 import { diffsOf, fields, type AcpDiff } from '../acp/content.js'
 import { CLIENT_INFO } from '../codex/client-info.js'
 import { failedStatuses } from '../mcp-registry.js'
@@ -245,8 +245,9 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
         if (method === 'elicitation/create') return this.elicitation(fields(params))
         return Promise.reject(new AcpRpcError(`Unsupported ACP client method: ${method}`, -32601))
       },
-      onExit: (code) => {
-        if (this.client === client) this.processDied(`GitHub Copilot stopped unexpectedly (${code ?? 'unknown'}).`)
+      onExit: (code, stderr) => {
+        const reason = exitReason(stderr)
+        if (this.client === client) this.processDied(`GitHub Copilot stopped unexpectedly (${code ?? 'unknown'})${reason ? `: ${reason}` : '.'}`)
       },
     })
     this.client = client

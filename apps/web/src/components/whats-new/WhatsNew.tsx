@@ -21,13 +21,8 @@ export function WhatsNew() {
 
   useEffect(() => {
     if (planned.current || !settings || !info) return
-    const { onboarding, whatsNew } = settings
-    const plan = planWhatsNew({
-      installed: info.version,
-      state: whatsNew,
-      touring: onboarding.pending || onboarding.interfaceTourPending,
-    })
-    if (plan.kind === 'wait') return
+    const { whatsNew } = settings
+    const plan = planWhatsNew({ installed: info.version, state: whatsNew })
     planned.current = true
     if (plan.kind === 'record') update.mutate({ ...whatsNew, lastSeenVersion: plan.version })
     else if (plan.kind === 'toast') {

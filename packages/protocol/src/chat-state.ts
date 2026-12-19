@@ -162,6 +162,35 @@ export interface GitAccessItem {
   status: 'pending' | 'added' | 'dismissed'
 }
 
+/** A settings card of the welcome conversation, open or answered. */
+export interface WelcomeCardItem {
+  kind: 'welcome_card'
+  id: string
+  /** A `WelcomeCard`, or one this version no longer knows (`isWelcomeCard`). */
+  card: string
+  /** The agent's draft of personal instructions, for that card. */
+  content: string | null
+  /** Sillage's own opening card, shown under its greeting. */
+  opening: boolean
+  status: 'pending' | 'answered' | 'skipped' | 'superseded'
+  /** What the person told the agent with their answer. */
+  summary: string | null
+}
+
+/**
+ * An agent's offer to turn on a feature off in the person's interface, open or answered; or, when
+ * `asked`, a feature it turned on at their request, on from the start.
+ */
+export interface FeatureProposalItem {
+  kind: 'feature_proposal'
+  id: string
+  /** A `FeatureId`, or one this version no longer knows. */
+  feature: string
+  reason: string | null
+  status: 'pending' | 'accepted' | 'declined'
+  asked: boolean
+}
+
 /** A library skill proposed by the agent from a repository, read at a fixed commit. */
 export interface SkillInstallItem {
   kind: 'skill_install'
@@ -267,6 +296,8 @@ export type ChatItem = (
   | UserBrowserOfferItem
   | BrowserSigninItem
   | GitAccessItem
+  | WelcomeCardItem
+  | FeatureProposalItem
   | SkillInstallItem
   | PlanItem
   | ErrorItem
@@ -1388,6 +1419,33 @@ export function applyEvent(
     case 'git.access_resolved': {
       const index = findLastIndex(state.items, (item) => item.kind === 'git_access' && item.id === event.requestId)
       if (index !== -1) replaceItem(state, index, { ...(state.items[index] as GitAccessItem), status: event.outcome })
+      break
+    }
+
+    case 'welcome.card_requested': {
+      appendItem(state, { kind: 'welcome_card', id: event.requestId, card: event.card, content: event.content ?? null, opening: event.opening ?? false, status: 'pending', summary: null })
+      break
+    }
+
+    case 'welcome.card_resolved': {
+      const index = findLastIndex(state.items, (item) => item.kind === 'welcome_card' && item.id === event.requestId)
+      if (index !== -1) replaceItem(state, index, { ...(state.items[index] as WelcomeCardItem), status: event.outcome, summary: event.summary ?? null })
+      break
+    }
+
+    case 'feature.proposed': {
+      appendItem(state, { kind: 'feature_proposal', id: event.requestId, feature: event.feature, reason: event.reason ?? null, status: 'pending', asked: false })
+      break
+    }
+
+    case 'feature.enabled': {
+      appendItem(state, { kind: 'feature_proposal', id: event.requestId, feature: event.feature, reason: null, status: 'accepted', asked: true })
+      break
+    }
+
+    case 'feature.proposal_resolved': {
+      const index = findLastIndex(state.items, (item) => item.kind === 'feature_proposal' && item.id === event.requestId)
+      if (index !== -1) replaceItem(state, index, { ...(state.items[index] as FeatureProposalItem), status: event.outcome })
       break
     }
 

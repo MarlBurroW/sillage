@@ -1,5 +1,5 @@
 ---
-source: 6cb27e15ca0a
+source: 34a78eda19fc
 title: Installer Sillage Desktop
 nav: Installer Desktop
 summary: Télécharge l’app pour ton système, passe l’avertissement du premier lancement, et sache où vivent ses données.
@@ -49,7 +49,7 @@ Il installe Git et le profil AppArmor qu’Ubuntu 24.04 et suivants exigent avan
 
 ## Premier lancement
 
-La fenêtre s’ouvre aussitôt sur une page de démarrage pendant que le serveur démarre, puis la visite de démarrage commence : Bienvenue, apparence, agents, permissions et consignes, une étape facultative d’accès à distance, puis ton premier projet. Rejoue-la depuis {{ui:settings.title > settings.section.about > about.tour.title}}. Voir [getting-started](getting-started.md).
+La fenêtre s’ouvre aussitôt sur une page de démarrage pendant que le serveur démarre, puis le premier lancement commence : ce qu’est Sillage et tes agents, puis une conversation avec l’un d’eux, qui règle le reste (apparence, permissions, tes consignes, accès depuis tes autres appareils) et mène à ton premier projet. Ouvres-en une nouvelle depuis {{ui:settings.title > settings.section.about > about.tour.welcome}}. Voir [getting-started](getting-started.md).
 
 Installe depuis l’app les CLI d’agents que tu veux ; elle apporte son propre npm. Elle lit l’environnement de ton shell de connexion au lancement (ton environnement utilisateur sous Windows) : les CLI installés avec Homebrew, npm ou nvm sont trouvés comme dans ton terminal. Voir [connect-agents](connect-agents.md).
 

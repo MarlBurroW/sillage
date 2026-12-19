@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
-import { conversationBrowserProfiles, conversationHandoffs, conversations, permissionRequests, projects, scheduledTasks, type ConversationRow, type Db } from '@sillage/db'
+import { conversationBrowserProfiles, conversationHandoffs, conversations, permissionRequests, projects, scheduledTasks, users, type ConversationRow, type Db } from '@sillage/db'
 import {
   disabledSillageTools,
+  featureOn,
   parseAgentConfig,
+  proposableFeatures,
+  requestableFeatures,
   type ConversationStatus,
   type SillageEvent,
 } from '@sillage/protocol'
@@ -40,6 +43,11 @@ import type { EventLog } from '../events/event-log.js'
 import { SkillLibraryLayout } from '../skill-library/layout.js'
 import { voiceNote } from '../voice/voice-note.js'
 import { resolveConversationCwd } from '../workspace.js'
+import { INSTANCE_PROFILE, instanceCapabilities } from '../instance/profile.js'
+import { proposableFeaturesNote } from '../features/proposals.js'
+import { welcomePlan } from '../welcome/plan.js'
+import { readUserSettings } from '../settings/user-settings.js'
+import { WELCOME_TOOLS_OFF, welcomeToolDecision } from '../welcome/policy.js'
 import { linkedWorktreePaths } from '../worktrees/linked.js'
 import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import type { SessionAccounts } from './session-accounts.js'
@@ -151,7 +159,7 @@ export class RunnerContextFactory {
     let browserGiven = false
     let browserNoteKey: string | null = null
     const agentBrowserNote = (): string | null => {
-      if (!this.browsers) return null
+      if (!this.browsers || conversation.welcome) return null
       let key: string
       let text: () => string | null
       if (browserGiven) {
@@ -184,9 +192,19 @@ export class RunnerContextFactory {
     // The user's browser (family `userBrowser`): the offer until the account links one, then the
     // tools. Personal like the device itself: a session reaches its owner's browsers only.
     // Benchmarks measure the same tools for every variant, so they never get it.
-    const userBrowserTier: UserBrowserTier = !this.userBrowsers || !toolFamilies.userBrowser || conversation.benchmarkId
+    // The welcome conversation works with Sillage's tools alone (`welcome/policy.ts`), so no browser.
+    // An account that switched the feature off is not even offered it.
+    const userSettings = readUserSettings(this.db, conversation.userId)
+    const userBrowserTier: UserBrowserTier = !this.userBrowsers || !toolFamilies.userBrowser || conversation.benchmarkId || conversation.welcome
+      || !featureOn(userSettings, 'userBrowser')
       ? 'off'
       : this.userBrowsers.hasDevices(conversation.userId) ? 'tools' : 'offer'
+    // Features off in the person's interface (card 285): any of them turned on when they ask for it,
+    // and those off by the profile's preset alone offered back. Benchmarks give every variant the
+    // same tools and context, so none.
+    const capabilities = instanceCapabilities(INSTANCE_PROFILE)
+    const requestable = conversation.benchmarkId ? [] : requestableFeatures(userSettings, capabilities)
+    const proposable = conversation.benchmarkId ? [] : proposableFeatures(userSettings, capabilities)
     const memoryDir = () => {
       // Benchmark runs share nothing: a variant that read what the previous one wrote would
       // not be measured on the same prompt.
@@ -237,12 +255,6 @@ export class RunnerContextFactory {
       // and user-declared servers must win
       // over platform-added servers.
       resolveMcpServers: (current) => {
-        const oauth = this.mcpOAuth
-        const resolved = resolveMcpServers(this.db, this.secrets, current.mcpServers, conversation.projectId, oauth ? {
-          userId: conversation.userId,
-          connected: (serverId, userId) => oauth.connected(serverId, userId),
-          relay: (server) => relayedServer(this.config, oauth, server, conversationId),
-        } : undefined)
         const builtin = builtinMcpServer({
           enabled: this.config.mcp.sillageServer,
           config: current,
@@ -251,9 +263,27 @@ export class RunnerContextFactory {
           conversationId,
           memoryDir: memoryDir(),
           memoryRoot: this.config.paths.memory,
-          disabledTools: [...(families ? disabledSillageTools(families) : []), ...(userBrowserTier === 'offer' ? [] : ['offer_user_browser'])],
+          disabledTools: [
+            ...(families ? disabledSillageTools(families) : []),
+            ...(userBrowserTier === 'offer' ? [] : ['offer_user_browser']),
+            // The welcome conversation may launch before the profile is recorded (all on, nothing to ask).
+            ...(requestable.length > 0 || conversation.welcome ? [] : ['propose_feature']),
+            ...(conversation.welcome ? WELCOME_TOOLS_OFF : []),
+          ],
           familyTable: families ? familyTableForMcp() : undefined,
+          welcome: conversation.welcome,
         })
+        // Other servers would only offer tools the welcome policy refuses, and crowd its plan.
+        if (conversation.welcome) {
+          this.browsers?.recordAgentTools(conversationId, false)
+          return { servers: builtin ? [builtin] : [], failures: [] }
+        }
+        const oauth = this.mcpOAuth
+        const resolved = resolveMcpServers(this.db, this.secrets, current.mcpServers, conversation.projectId, oauth ? {
+          userId: conversation.userId,
+          connected: (serverId, userId) => oauth.connected(serverId, userId),
+          relay: (server) => relayedServer(this.config, oauth, server, conversationId),
+        } : undefined)
         // Agent browser (tool family `browser`): only when the family is on for this project
         // and the tools are installed. Benchmarks get the same tools for every variant or none:
         // they follow the instance default like personal discussions.
@@ -291,6 +321,7 @@ export class RunnerContextFactory {
         // Read before liveSent flips: once per launch, and an account change relaunches.
         const account = liveSent ? null : claudeAccountNote(this.accounts.claudeAccountLabel(conversation, config))
         const browserNote = liveSent ? null : userBrowserNote(userBrowserTier)
+        const featuresNote = liveSent ? null : proposableFeaturesNote(proposable)
         const diskNote = liveSent || current.agent !== 'claude' || !conversation.agentSessionId ? null : claudeResumeDiskNote()
         // How the user prepares pages for its browser and the profiles it may act in, when its
         // browser tools are there; otherwise why they are not, so it neither guesses nor reaches
@@ -304,7 +335,7 @@ export class RunnerContextFactory {
         )
         // Last, next to the words it is about.
         const voice = this.hooks.spoken(conversationId) ? voiceNote(spokenMessages++) : null
-        return [live, account, diskNote, browserNote, browserToolsContext, references, voice].filter((part) => part !== null).join('\n\n') || null
+        return [live, account, diskNote, browserNote, featuresNote, browserToolsContext, references, voice].filter((part) => part !== null).join('\n\n') || null
       },
 
       // Follow MCP server switches except `strictMcp`, which excludes undeclared
@@ -329,9 +360,11 @@ export class RunnerContextFactory {
         if (conversation.benchmarkId) return handoff?.text ?? null
         const parts = [
           handoff?.text ?? null,
+          conversation.welcome ? welcomePlan({ profile: INSTANCE_PROFILE, isAdmin: this.db.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, conversation.userId)).get()?.isAdmin ?? false }) : null,
           conversation.projectId === null ? `This is a personal Sillage discussion with its own persistent working directory. Keep new work and files here unless the user chooses another location. No project owns this discussion: never borrow Sandbox or another unrelated project just because a tool requires one. Model discovery with list_models needs no project. When an idea becomes a project or needs delegated project sessions, use continue_in_project to create a dedicated project with a self-contained brief (goal, decisions, relevant files, uncertainties and next steps) and explicitly selected files. If the user wants the work to continue now, supply prompt to start that linked session; otherwise its brief remains visible while it waits. Reuse the returned session with message_session rather than creating another continuation. The original files remain here, including large media. You may inspect, steer, interrupt and resume this account's project sessions using read_session, steer_session, interrupt_session and message_session. Use existing projects only when the user targets them. Use native file tools elsewhere only as requested and permitted by the CLI. Cite sessions as session:<id>.` : null,
           instructionsAppendix(this.db, {
             projectId: conversation.projectId,
+            userId: conversation.userId,
             mode: instructions()?.mode ?? 'repo',
             sillageMcp,
             instructionsTools: families?.instructions !== false,
@@ -463,6 +496,9 @@ export class RunnerContextFactory {
           .where(eq(conversations.id, conversationId))
           .run()
       },
+
+      // The welcome conversation never asks: Sillage's tools run, the rest is refused.
+      ...(conversation.welcome ? { autoPermission: welcomeToolDecision } : {}),
 
       openPermissionRequest: (toolName, input) => {
         const id = randomUUID()

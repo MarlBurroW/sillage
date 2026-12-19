@@ -35,14 +35,18 @@ function useTicker(active: boolean): number {
   return now
 }
 
-/** Everything the screen derives from the folded journal: rows, turns, agents and running work. */
-export function useThreadModel(stream: ChatStream) {
+/**
+ * Everything the screen derives from the folded journal: rows, turns, agents and running work. A
+ * plain thread (`usePlainThread`) keeps only what the agent says: no reasoning, no tool calls.
+ */
+export function useThreadModel(stream: ChatStream, plain = false) {
   const turns = useMemo(() => buildTurns(stream.state.items), [stream.state.items])
-  const thinkingShown = useThinkingShown()
-  const rows = useMemo(
-    () => buildRows(stream.state.items, null, stream.state.turnRunning, thinkingShown),
-    [stream.state.items, stream.state.turnRunning, thinkingShown],
-  )
+  const thinkingShown = useThinkingShown() && !plain
+  const rows = useMemo(() => {
+    // The plain thread is the welcome conversation's, whose feature proposals end their turn.
+    const all = buildRows(stream.state.items, null, stream.state.turnRunning, thinkingShown, plain)
+    return plain ? all.filter((row) => row.kind !== 'tool' && row.kind !== 'tool-group') : all
+  }, [stream.state.items, stream.state.turnRunning, thinkingShown, plain])
   const runningTool = useRunningToolLabel()
   const subAgents = useMemo(
     () => buildSubAgents(stream.state.items, stream.state.tasks, runningTool),

@@ -221,12 +221,12 @@ try {
   desk.on('pageerror', (error) => errors.push(error.message))
   await desk.goto(`${desktopOrigin}/`)
   await desk.waitForURL(/\/bienvenue$/)
-  await desk.getByRole('button', { name: 'Passer la visite' }).click()
-  await desk.getByRole('heading', { level: 1 }).filter({ hasText: 'C’est prêt.' }).waitFor()
-  // Tour completion button leads to project creation and closes the tour: navigating
-  // there by URL beforehand would redirect back to the tour.
-  await desk.getByRole('button', { name: 'Créer mon premier projet' }).click()
-  await desk.waitForURL(/\/projects\/new$/)
+  // The first run's last button closes it, into the welcome conversation or onto the first
+  // project without a CLI: navigating by URL beforehand would lead back to it.
+  await desk.getByRole('button', { name: 'Commencer' }).click()
+  await desk.getByRole('button', { name: /^(Continuer avec |Terminer$)/ }).click()
+  await desk.waitForURL(/\/(discussions\/[^/]+|projects\/new)$/)
+  if (!desk.url().endsWith('/projects/new')) await desk.goto(`${desktopOrigin}/projects/new`)
   await desk.getByLabel('Nom', { exact: true }).first().waitFor()
   assert.equal(await desk.getByText(/^Visibilité$/).count(), 0, 'pas de choix privé/partagé en bureau')
   await desk.screenshot({ path: '/tmp/sillage-wf-desktop-new-project.png', fullPage: true })

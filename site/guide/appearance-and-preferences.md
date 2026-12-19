@@ -58,6 +58,8 @@ Pick the **Interface font** (menus, buttons and messages) and the **Code font** 
 - **Tools in conversations** chooses how tools appear: **Discreet lines** (the default), **Timeline**, **By purpose**, **Useful previews**, **Compact console**, **Classic** or **Minimal**. Completed sequences fold when the agent speaks again, without interrupting your reading. See [tool-activity](tool-activity.md).
 - **Thinking** chooses how the agent's thinking appears: **Folded** keeps one line per thought with its duration, which you click to read; **Live** opens it while the agent writes it and folds it once the answer starts; **Hidden** removes it from the thread. Only the display changes, so past reasoning returns when you switch back.
 
+If you told the welcome conversation you are not technical, you start from **Minimal** and **Hidden** until you choose; a choice made here stays, even one matching the default.
+
 ## Sounds
 
 Open **Settings › Sounds** and switch on **Sounds on this device**. They are off by default and set for this device only. Choose the **Volume**, then a sound for each event: **An agent finished**, **An agent needs you** and **Something went wrong**. Each choice is a built-in sound (**Chime**, **Bell**, **Pop**, **Two tones**, **Falling notes**), **No sound**, or **My own file…**, a short audio file of up to 512 KB. Play any choice with **Play this sound**.
@@ -66,7 +68,7 @@ Sounds play for what happens away from the conversation you are looking at. **Mu
 
 ## Radio
 
-The radio switch in the rail plays Claude FM, a live music stream, until you switch it off. To play something else, open **Settings › Radio**, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. **Back to Claude FM** brings Claude FM back.
+The radio switch in the rail plays Claude FM, a live music stream, until you switch it off. To play something else, open **Settings › Radio**, paste a YouTube video or live link (youtube.com/watch, youtube.com/live or youtu.be) and save. **Back to Claude FM** brings Claude FM back. To remove the radio from the rail, turn it off in [features](features.md).
 
 ## News while agents work
 

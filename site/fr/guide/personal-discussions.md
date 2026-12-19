@@ -28,7 +28,7 @@ Sur Server, ces fichiers vivent sur l'hôte ; sur Desktop, sur ta machine.
 
 Toutes tes discussions partagent une seule mémoire personnelle : des notes où l'agent garde tes préférences et décisions durables. Elle est séparée de la mémoire de chaque projet.
 
-1. Ouvre **Mémoire personnelle** dans la colonne, ou clique sur **Mémoire et consignes** dans l'en-tête d'une discussion (son onglet **Mémoire personnelle**, à côté de celui des consignes globales).
+1. Ouvre **Mémoire personnelle** dans la colonne, ou clique sur **Mémoire et consignes** dans l'en-tête d'une discussion (sa carte **Mémoire personnelle**, à côté de celles de tes consignes personnelles et globales).
 2. Lis et modifie les notes. **Ajouter un souvenir** en crée une : donne-lui un **Nom du fichier de la note** et écris **Ce qu’il faut retenir**.
 3. **Modifications récentes** liste les 100 derniers changements, y compris ceux des agents, avec le texte **Avant** et **Après**.
 

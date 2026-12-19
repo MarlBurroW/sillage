@@ -216,8 +216,8 @@ starting a separate workspace.
 
 ### Install the desktop app
 
-Download the app and follow the setup tour. It helps you choose your agents,
-permissions and first project.
+Download the app and follow the first run. It checks your agents, then a welcome
+conversation with one of them sets Sillage up with you and leads to your first project.
 
 | Your computer | Download |
 |---|---|
@@ -238,7 +238,8 @@ administrator permission). On macOS, keep Sillage in the Applications folder.
 ### Install the server
 
 Install Sillage on a machine that stays on, then connect through your browser.
-The first-run tour creates your account and guides you through setup.
+The first run creates your account, then a welcome conversation with your agent
+sets Sillage up with you.
 
 On **Linux with systemd** or **macOS with Apple Silicon**:
 
@@ -260,8 +261,7 @@ updates, logs and running from source.
 1. Install the CLIs you want from Settings and sign in with your agent accounts.
    You can reuse existing sign-ins on the host.
 2. Open an existing repository or create a project in the folder you want to use,
-   then start a conversation with the agent of your choice. A short tour points out
-   the main parts of the interface.
+   then start a conversation with the agent of your choice.
 3. Try “Explain how this project is organized” or
    “Help me fix this bug.” Review the files and changes alongside the reply.
 

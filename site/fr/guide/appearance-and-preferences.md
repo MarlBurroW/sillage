@@ -58,6 +58,8 @@ Choisis la **Police de l'interface** (menus, boutons et messages) et la **Police
 - **Outils dans les conversations** choisit comment les outils apparaissent : **Lignes discrètes** (par défaut), **Chronologie**, **Par intention**, **Aperçus utiles**, **Console compacte**, **Classique** ou **Sobre**. Les séquences terminées se replient quand l’agent reprend la parole, sans interrompre ta lecture. Voir [tool-activity](tool-activity.md).
 - **Réflexion** choisit comment la réflexion de l’agent apparaît : **Repliée** garde une ligne par pensée avec sa durée, sur laquelle tu cliques pour lire ; **En direct** l’ouvre pendant que l’agent l’écrit et la replie quand la réponse commence ; **Masquée** la retire du fil. Seul l’affichage change : la réflexion passée revient quand tu rebascules.
 
+Si tu as dit à la discussion de bienvenue que tu n’es pas technique, tu pars de **Sobre** et **Masquée** tant que tu n’as pas choisi ; un choix fait ici reste, même s’il correspond au réglage par défaut.
+
 ## Sons
 
 Ouvre **Réglages › Sons** et active **Sons sur cet appareil**. Ils sont désactivés par défaut et réglés pour cet appareil seulement. Règle le **Volume**, puis un son pour chaque événement : **Un agent a terminé**, **Un agent a besoin de toi** et **Un problème**. Chaque choix est un son intégré (**Carillon**, **Clochette**, **Bulle**, **Deux tons**, **Notes descendantes**), **Aucun son**, ou **Mon fichier…**, un court fichier audio de 512 Ko au plus. Écoute n’importe quel choix avec **Écouter ce son**.
@@ -66,7 +68,7 @@ Les sons jouent pour ce qui se passe loin de la conversation que tu regardes. **
 
 ## Radio
 
-L’interrupteur de la radio dans le rail joue Claude FM, un flux de musique en direct, jusqu’à ce que tu l’arrêtes. Pour jouer autre chose, ouvre **Réglages › Radio**, colle le lien d’une vidéo ou d’un direct YouTube (youtube.com/watch, youtube.com/live ou youtu.be) et enregistre. **Revenir à Claude FM** ramène Claude FM.
+L’interrupteur de la radio dans le rail joue Claude FM, un flux de musique en direct, jusqu’à ce que tu l’arrêtes. Pour jouer autre chose, ouvre **Réglages › Radio**, colle le lien d’une vidéo ou d’un direct YouTube (youtube.com/watch, youtube.com/live ou youtu.be) et enregistre. **Revenir à Claude FM** ramène Claude FM. Pour retirer la radio du rail, éteins-la dans les [fonctionnalités](features.md).
 
 ## L’actualité pendant que les agents travaillent
 

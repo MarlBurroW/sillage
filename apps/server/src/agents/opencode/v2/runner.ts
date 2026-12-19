@@ -42,7 +42,7 @@ import { failedStatuses } from '../../mcp-registry.js'
 import { describeOutgoingMessage } from '../../outgoing.js'
 import { agentProcessEnv } from '../../process-env.js'
 import { journalDeath } from '../../session-close.js'
-import { isUsageLimit, opencodeErrorCode } from '../errors.js'
+import { isUsageLimit, opencodeErrorCode, refusedWindowOf } from '../errors.js'
 import { parseModel } from '../model.js'
 import { readAgents2, readCommands2, readModels2, readSkills2, toAgentSkills, toSlashCommands2 } from './catalog.js'
 import { OpencodeServer } from '../server.js'
@@ -222,8 +222,11 @@ export class Opencode2Runner implements AgentRunner {
   private readonly sessionTotals = new Map<string, SessionTotals>()
   private turnAborted = false
   private turnFailed = false
-  /** A quota refused a turn: the next answered step lifts the limit shown on the conversation. */
-  private limitReached = false
+  /**
+   * The window a quota refused a turn on (`quota` when OpenCode does not name it): the next answered
+   * step lifts that same window on the conversation.
+   */
+  private limitReached: string | null = null
   private compacting = false
   private lastAssistantMessageId: string | null = null
 
@@ -689,9 +692,10 @@ export class Opencode2Runner implements AgentRunner {
     this.ctx.emit({ type: 'error', code: opencodeErrorCode(error.type), message: error.message || error.type, recoverable: true }, raw)
     if (!isUsageLimit(error.type)) return
     // Reported like the other CLIs' limits, so the thread says when it lifts and can resume then.
-    this.limitReached = true
-    const resetsAt = error.retryAfterMs === undefined ? null : Date.now() + error.retryAfterMs
-    this.ctx.emit({ type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0, context: null, rateLimit: { type: 'quota', status: 'rejected', utilization: null, resetsAt } })
+    const window = refusedWindowOf(error)
+    this.limitReached = window?.type ?? 'quota'
+    const resetsAt = window?.resetsAt ?? (error.retryAfterMs === undefined ? null : Date.now() + error.retryAfterMs)
+    this.ctx.emit({ type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0, context: null, rateLimit: { type: this.limitReached, status: 'rejected', utilization: null, resetsAt } })
   }
 
   private rememberModel(messageId: string, model: ModelRef | undefined): void {
@@ -721,8 +725,8 @@ export class Opencode2Runner implements AgentRunner {
     const limit = model ? this.contextLimits.get(model) : undefined
     if (model && !this.compactionTriggers.has(model)) detach(this.readCompactionTrigger(model), 'opencode compaction trigger')
     const trigger = model ? this.compactionTriggers.get(model) : null
-    const lifted = this.limitReached && answered && this.isRoot(sessionId)
-    if (lifted) this.limitReached = false
+    const lifted = this.limitReached !== null && answered && this.isRoot(sessionId) ? this.limitReached : null
+    if (lifted) this.limitReached = null
     this.ctx.emit({
       type: 'usage.updated',
       costUsd: cost,
@@ -731,7 +735,7 @@ export class Opencode2Runner implements AgentRunner {
       context: limit && used > 0
         ? { usedTokens: used, maxTokens: limit, ratio: used / limit, ...(trigger && trigger < limit ? { autoCompactTokens: trigger } : {}) }
         : null,
-      rateLimit: lifted ? { type: 'quota', status: 'allowed', utilization: null, resetsAt: null } : null,
+      rateLimit: lifted ? { type: lifted, status: 'allowed', utilization: null, resetsAt: null } : null,
     })
   }
 

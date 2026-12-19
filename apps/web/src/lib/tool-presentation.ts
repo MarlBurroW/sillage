@@ -117,6 +117,10 @@ const SILLAGE_LABELS: Record<string, MessageKey> = {
   offer_user_browser: 'sillageTool.offer_user_browser',
   request_browser_signin: 'sillageTool.request_browser_signin',
   request_git_access: 'sillageTool.request_git_access',
+  show_welcome_card: 'sillageTool.show_welcome_card',
+  apply_user_setting: 'sillageTool.apply_user_setting',
+  show_interface: 'sillageTool.show_interface',
+  propose_feature: 'sillageTool.propose_feature',
 }
 
 export function toolLabel(name: string, presentation?: ToolPresentation): string {

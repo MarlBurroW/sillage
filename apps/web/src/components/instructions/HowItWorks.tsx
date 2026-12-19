@@ -24,6 +24,7 @@ export function HowItWorks({ items }: { items: MessageKey[] }) {
 
 export const INSTRUCTIONS_HELP: MessageKey[] = [
   'instructions.how.injected',
+  'instructions.how.personal',
   'instructions.how.sillage',
   'instructions.how.repo',
   'instructions.how.agents',

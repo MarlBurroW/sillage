@@ -118,8 +118,9 @@ test('la visite se mémorise au compte, et un membre créé par un administrateu
       onboarding: {
         pending: true,
         step: 3,
-        // A browser still on the first tour sends its questionnaire: those answers are dropped.
-        answers: { agents: ['claude'], team: 'team', devices: 'phone', guidance: 'direct', permission: 'acceptEdits' },
+        // A browser still on the first tour sends its questionnaire: those answers are dropped, and
+        // a CLI this version does not know leaves the welcome conversation's choice open.
+        answers: { agents: ['claude'], team: 'team', devices: 'phone', guidance: 'direct', permission: 'acceptEdits', welcomeAgent: 'unknown-cli' },
         skipped: ['appearance'],
       },
     },
@@ -128,12 +129,14 @@ test('la visite se mémorise au compte, et un membre créé par un administrateu
   const read = await app.inject({ url: '/api/me/settings', headers: { 'x-user': admin.id } })
   const onboarding = read.json<UserSettingsDto>().onboarding
   assert.equal(onboarding.step, 3)
-  assert.deepEqual(onboarding.answers, { permission: 'acceptEdits' })
+  assert.deepEqual(onboarding.answers, { permission: 'acceptEdits', profile: null, welcomeAgent: null })
   assert.deepEqual(onboarding.skipped, ['appearance'])
 
-  // Completed: no longer due, with remaining state free to persist or not.
-  await app.inject({ method: 'PATCH', url: '/api/me/settings', headers: { 'x-user': admin.id }, payload: { onboarding: { ...onboarding, pending: false } } })
+  // Completed: no longer due, with remaining state free to persist or not. The CLI picked for the
+  // welcome conversation is kept.
+  await app.inject({ method: 'PATCH', url: '/api/me/settings', headers: { 'x-user': admin.id }, payload: { onboarding: { ...onboarding, pending: false, answers: { ...onboarding.answers, welcomeAgent: 'codex' } } } })
   assert.equal(readUserSettings(db, admin.id).onboarding.pending, false)
+  assert.equal(readUserSettings(db, admin.id).onboarding.answers.welcomeAgent, 'codex')
 
   const member = await app.inject({
     method: 'POST',

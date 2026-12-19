@@ -10,6 +10,8 @@ import { DEFAULT_NOTIFICATION_PREFS, notificationPrefsSchema, type NotificationP
 import { DEFAULT_USAGE_LIMIT_RESUME, usageLimitResumePrefsSchema, type UsageLimitResumePrefs } from './usage-limit-resume.js'
 import { MAX_SESSION_VIEWS, sessionViewSchema, type SessionView } from './session-query.js'
 import { isTimeZone } from './time-zone.js'
+import { featureIdSchema, storedFeatureSwitchesSchema, type FeatureSwitches } from './features.js'
+import { WELCOME_PROFILES, type WelcomeProfile } from './welcome-cards.js'
 import {
   agentConfigSchema,
   claudeConfigSchema,
@@ -190,6 +192,12 @@ export interface UserSettingsDto {
   timeZone: string | null
   /** 12-hour or 24-hour clock; `null` follows the interface's language. */
   clock: Clock | null
+  /**
+   * Features this account switched on or off itself (`features.ts`); `null` until it sets any.
+   * What it never set follows the preset of its welcome profile, everything on without one.
+   * Account-level: what one wants to see follows them to every device.
+   */
+  features: FeatureSwitches | null
 }
 
 export const clockSchema = z.enum(['12h', '24h'])
@@ -246,6 +254,16 @@ export const projectDefaultsSchema = z.object({
 export interface OnboardingAnswers {
   /** The quick permission policy last picked, shown selected when the tour is replayed. */
   permission: 'manual' | 'auto' | 'acceptEdits' | 'bypass'
+  /**
+   * The welcome conversation's first answer, `null` until given: it presets the features the
+   * person has not switched themselves (`features.ts`).
+   */
+  profile: WelcomeProfile | null
+  /**
+   * The CLI the first run's welcome conversation starts with, picked on the agents step when
+   * several are installed; `null` leaves it to the order Sillage proposes.
+   */
+  welcomeAgent: AgentKind | null
 }
 
 export interface OnboardingState {
@@ -264,16 +282,12 @@ export interface OnboardingState {
    * direction without repeating intermediate steps.
    */
   visited: string[]
-  /**
-   * The interface tour is due: the bubbles pointing at the rail, the composer and the panel on the
-   * first conversation. Armed when the first-run tour ends, cleared once seen or skipped. False by
-   * default, so accounts that predate it are not interrupted.
-   */
-  interfaceTourPending: boolean
 }
 
 export const DEFAULT_ONBOARDING_ANSWERS: OnboardingAnswers = {
   permission: 'auto',
+  profile: null,
+  welcomeAgent: null,
 }
 
 export const DEFAULT_ONBOARDING: OnboardingState = {
@@ -282,11 +296,12 @@ export const DEFAULT_ONBOARDING: OnboardingState = {
   answers: DEFAULT_ONBOARDING_ANSWERS,
   skipped: [],
   visited: [],
-  interfaceTourPending: false,
 }
 
 export const onboardingAnswersSchema = z.object({
   permission: z.enum(['manual', 'auto', 'acceptEdits', 'bypass']).default('auto').catch('auto'),
+  profile: z.enum(WELCOME_PROFILES).nullable().default(null).catch(null),
+  welcomeAgent: agentKindSchema.nullable().default(null).catch(null),
 })
 
 export const onboardingStateSchema = z.object({
@@ -295,7 +310,6 @@ export const onboardingStateSchema = z.object({
   answers: onboardingAnswersSchema.default(DEFAULT_ONBOARDING_ANSWERS).catch(DEFAULT_ONBOARDING_ANSWERS),
   skipped: z.array(z.string().max(40)).max(32).default([]).catch([]),
   visited: z.array(z.string().max(40)).max(32).default([]).catch([]),
-  interfaceTourPending: z.boolean().default(false).catch(false),
 })
 
 /**
@@ -472,6 +486,7 @@ export const storedUserSettingsSchema = z
     voice: voicePrefsSchema.default(DEFAULT_VOICE_PREFS).catch(DEFAULT_VOICE_PREFS),
     timeZone: timeZoneSchema.nullable().default(null).catch(null),
     clock: clockSchema.nullable().default(null).catch(null),
+    features: storedFeatureSwitchesSchema.nullable().default(null).catch(null),
   })
   .catch({
     news: DEFAULT_NEWS_PREFERENCES,
@@ -499,6 +514,7 @@ export const storedUserSettingsSchema = z
     voice: DEFAULT_VOICE_PREFS,
     timeZone: null,
     clock: null,
+    features: null,
   })
 
 export const updateUserSettingsBodySchema = z.object({
@@ -554,6 +570,11 @@ export const updateUserSettingsBodySchema = z.object({
   timeZone: timeZoneSchema.nullable().optional(),
   /** `null` follows the interface's language again. */
   clock: clockSchema.nullable().optional(),
+  /**
+   * Merged into the account's switches: the welcome card sends all it set, Settings one at a time.
+   * `news` and `usageResume` go to their own settings' switch.
+   */
+  features: z.record(featureIdSchema, z.boolean()).optional(),
 })
 
 /** The kinds that show a toast in the open app: their own switches once set, else the devices' ones. */

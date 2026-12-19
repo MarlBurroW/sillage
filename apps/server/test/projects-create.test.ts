@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { mkdtemp, mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -103,8 +104,13 @@ test('création : garde-fous sur le nom de dossier et le parent', async (t) => {
     const response = await create({ name: 'X', parentDir: parent, directory })
     assert.equal(response.statusCode, 400, `${directory}: ${response.body}`)
   }
-  const missing = await create({ name: 'X', parentDir: join(dir, 'absent'), directory: 'x' })
+  // A missing parent is created one level deep (the proposed ~/projects on a fresh machine), never more.
+  const missing = await create({ name: 'X', parentDir: join(dir, 'absent', 'plus-loin'), directory: 'x' })
   assert.equal(missing.statusCode, 400)
+  assert.equal(existsSync(join(dir, 'absent')), false)
+  const fresh = await create({ name: 'Neuf', parentDir: join(dir, 'neuf'), directory: 'neuf' })
+  assert.equal(fresh.statusCode, 201, fresh.body)
+  assert.ok(existsSync(join(dir, 'neuf', 'neuf')))
   const relative = await create({ name: 'X', parentDir: 'relative', directory: 'x' })
   assert.equal(relative.statusCode, 400)
 })

@@ -1,7 +1,7 @@
 import type { exportEn } from './export-en.js'
 
 export const exportFr: Record<keyof typeof exportEn, string> = {
-  "export.publish.configureHelp": "L’administrateur du serveur peut la renseigner dans Réglages → À propos → Revoir la visite, à l’étape consacrée à l’adresse de l’instance. Utilise une adresse accessible aux destinataires, puis rouvre cette fenêtre.",
+  "export.publish.configureHelp": "L’administrateur du serveur peut la renseigner dans une discussion de bienvenue (Réglages → À propos), sur sa carte d’adresse. Utilise une adresse accessible aux destinataires, puis rouvre cette fenêtre.",
   "export.publish.configure": "Comment configurer l’URL publique ?",
   "export.publish.requiresUrl": "Une URL publique est nécessaire pour partager un lien",
   "export.document.presentation": "Présentation et outils",

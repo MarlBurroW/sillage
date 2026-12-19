@@ -7,6 +7,7 @@ import {
   writeCollapsedTopics,
   writeComposerLayout,
   writeDateFormat,
+  writeFeatures,
   writeHiddenAgents,
   writeAgentDefaultsOffered,
   writeBoardOrder,
@@ -33,6 +34,10 @@ import { requireUser } from '../require-user.js'
 /** Others that follow a setting: the linked browsers' extension takes the account's look. */
 export interface UserSettingsHooks {
   appearanceChanged?: (userId: string) => void
+  /** The news feature was switched on: its feeds fetch now rather than at the next hourly round. */
+  newsEnabled?: () => void
+  /** "Your browser" was switched off: agents let go of the tabs they hold in it. */
+  userBrowserOff?: (userId: string) => void
 }
 
 export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext, hooks: UserSettingsHooks = {}): void {
@@ -74,6 +79,8 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
     if (body.voice) writeVoicePrefs(ctx.db, user.id, body.voice)
     if (body.timeZone !== undefined) writeDateFormat(ctx.db, user.id, { timeZone: body.timeZone })
     if (body.clock !== undefined) writeDateFormat(ctx.db, user.id, { clock: body.clock })
+    if (body.features && writeFeatures(ctx.db, user.id, body.features).newsOn) hooks.newsEnabled?.()
+    if (body.features?.userBrowser === false) hooks.userBrowserOff?.(user.id)
     // Reread rather than rebuild from the body: the screen needs both CLIs, and
     // the body includes only one.
     return readUserSettings(ctx.db, user.id)

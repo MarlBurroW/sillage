@@ -6,9 +6,11 @@ import {
   DEFAULT_WHATS_NEW,
   releaseVersion,
   storedUserSettingsSchema,
+  withFeatureSwitches,
   type AgentConfig,
   type AgentKind,
   type AppearancePrefs,
+  type FeatureSwitches,
   type InterfaceLanguage,
   type SearchEngine,
   type BoardOrder,
@@ -114,7 +116,7 @@ export function writeAgentDefaultsOffered(db: Db, userId: string, agents: AgentK
     .run()
 }
 
-/** Replaces the whole tour state. Also called during account creation to make the tour due: this is the only way to schedule it, so accounts predating the tour never see it. */
+/** Replaces the whole first-run state. Also called during account creation to make the first run due: this is the only way to schedule it, so accounts predating it never see it. */
 export function writeOnboarding(db: Db, userId: string, onboarding: OnboardingState): void {
   const current = readUserSettings(db, userId)
   const data = JSON.stringify({ ...current, onboarding })
@@ -170,9 +172,9 @@ export function writeSessionViews(db: Db, userId: string, sessionViews: SessionV
 }
 
 /**
- * Initial due tour state at its first step, assigned to new accounts. They also start at the
+ * Initial due first-run state at its first step, assigned to new accounts. They also start at the
  * installed release: the window shown after an update tells what changed since one used Sillage,
- * and a first-run tour skipped on Desktop must not lead straight into it.
+ * and must not cover the welcome conversation that ends the first run.
  */
 export function armOnboarding(db: Db, userId: string): void {
   writeOnboarding(db, userId, { ...DEFAULT_ONBOARDING, pending: true })
@@ -308,4 +310,17 @@ export function writeRadioUrl(db: Db, userId: string, radioUrl: string | null): 
   const data = JSON.stringify({ ...readUserSettings(db, userId), radioUrl })
   db.insert(userSettings).values({ userId, data })
     .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
+}
+
+/**
+ * Merges switches into the account's (`features.ts`). `news` and `usageResume` had a setting of
+ * their own first and keep it as their switch, so their pages and this one never disagree.
+ * Returns whether the news was just switched on, which its feeds then fetch.
+ */
+export function writeFeatures(db: Db, userId: string, patch: FeatureSwitches): { newsOn: boolean } {
+  const current = readUserSettings(db, userId)
+  const data = JSON.stringify(withFeatureSwitches(current, patch))
+  db.insert(userSettings).values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } }).run()
+  return { newsOn: patch.news === true && !current.news.enabled }
 }

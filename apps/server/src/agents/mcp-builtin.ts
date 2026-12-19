@@ -35,9 +35,14 @@ export interface BuiltinMcpParams {
   disabledTools?: string[]
   /** `familyTableForMcp()`: lets the server apply another project's switches to cross-project calls. */
   familyTable?: string
+  /** The welcome conversation: the server offers its own tools (card 285). */
+  welcome?: boolean
 }
 
 /** Null when disabled according to the contract above. `strictMcp` overrides activation: promising only declared servers cannot retain platform exceptions. */
+/** Marks the welcome conversation's server; Codex reads it to approve that server's tools in advance. */
+export const WELCOME_MCP_ENV = 'SILLAGE_MCP_WELCOME'
+
 export function builtinMcpEnabled(enabled: boolean, config: AgentConfig): boolean {
   if (!enabled || !config.sillageMcp) return false
   return !(config.agent === 'claude' && config.strictMcp)
@@ -68,6 +73,7 @@ export function builtinMcpServer(params: BuiltinMcpParams): McpServer | null {
         ...(memoryDir ? { SILLAGE_MCP_MEMORY: memoryDir } : {}),
         ...(params.disabledTools?.length ? { SILLAGE_MCP_TOOLS_OFF: params.disabledTools.join(',') } : {}),
         ...(params.familyTable ? { SILLAGE_MCP_TOOL_FAMILIES: params.familyTable } : {}),
+        ...(params.welcome ? { [WELCOME_MCP_ENV]: '1' } : {}),
       },
     },
     createdAt: 0,

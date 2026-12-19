@@ -45,6 +45,8 @@ export interface CreateConversationInput {
   scheduleId?: string
   /** Benchmark whose run this conversation measures; absent otherwise. Personal only. */
   benchmarkId?: string
+  /** The welcome conversation (`welcome/start.ts`). Personal only. */
+  welcome?: boolean
   /** Context handed off from another conversation when continuing in another CLI. Write alongside the row so the first CLI start can find it. */
   handoff?: {
     fromConversationId: string
@@ -79,6 +81,7 @@ export async function createConversation(
   const title = input.title ?? provisionalTitle(input.titleSource ?? input.firstMessage?.text)
   let workspaceId: string | null = null
   if (input.benchmarkId && input.projectId !== null) throw new Error('Benchmark runs are personal conversations.')
+  if (input.welcome && input.projectId !== null) throw new Error('The welcome conversation is a personal discussion.')
   if (input.projectId === null) {
     if (input.worktreeId || input.cardId || input.topicId) throw new Error('Personal discussions cannot target a project worktree, card or topic.')
     if (input.workspaceId) workspaceId = personalWorkspace(db, input.workspaceId, input.userId).id
@@ -106,6 +109,7 @@ export async function createConversation(
     originLabel: input.origin?.label ?? null,
     scheduleId: input.scheduleId ?? null,
     benchmarkId: input.benchmarkId ?? null,
+    welcome: input.welcome ?? false,
     config: JSON.stringify(input.config),
     status: 'idle',
     statusChangedAt: now,

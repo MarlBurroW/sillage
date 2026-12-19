@@ -13,6 +13,9 @@ import {
 } from '@sillage/protocol'
 import { decodeScope, encodeScope, type WorkspaceScope } from './workspace-scope'
 
+/** A part of the interface the welcome agent points at (`show_interface`). */
+export type InterfaceHighlightMessage = Extract<ServerMessage, { t: 'highlight' }>
+
 export interface StreamListener {
   onEvent(seq: number, ts: number, event: SillageEvent): void
   /**
@@ -87,6 +90,8 @@ class WsClient {
   private readonly notifyListeners = new Set<(notification: InAppNotification, record?: NotificationRecordRef) => void>()
   private readonly decisionListeners = new Set<() => void>()
   private readonly notificationListeners = new Set<() => void>()
+  private readonly settingsListeners = new Set<() => void>()
+  private readonly highlightListeners = new Set<(highlight: InterfaceHighlightMessage) => void>()
   private readonly chimeListeners = new Set<(kind: NotificationKind, conversationId: string | null) => void>()
   private readonly connectionListeners = new Set<(connected: boolean) => void>()
   /** This device's push subscription, sent to the server with visibility state. */
@@ -170,6 +175,18 @@ class WsClient {
   onNotificationsChanged(listener: () => void): () => void {
     this.notificationListeners.add(listener)
     return () => this.notificationListeners.delete(listener)
+  }
+
+  /** The account's settings changed outside this tab: the welcome agent applied one. */
+  onSettingsChanged(listener: () => void): () => void {
+    this.settingsListeners.add(listener)
+    return () => this.settingsListeners.delete(listener)
+  }
+
+  /** The welcome agent points at a part of the interface, in a conversation this tab shows. */
+  onHighlight(listener: (highlight: InterfaceHighlightMessage) => void): () => void {
+    this.highlightListeners.add(listener)
+    return () => this.highlightListeners.delete(listener)
   }
 
   private get isOpen(): boolean {
@@ -410,6 +427,16 @@ class WsClient {
 
     if (message.t === 'notifications-changed') {
       for (const listener of this.notificationListeners) listener()
+      return
+    }
+
+    if (message.t === 'settings-changed') {
+      for (const listener of this.settingsListeners) listener()
+      return
+    }
+
+    if (message.t === 'highlight') {
+      for (const listener of this.highlightListeners) listener(message)
       return
     }
 

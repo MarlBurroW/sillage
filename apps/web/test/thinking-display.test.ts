@@ -25,14 +25,14 @@ test('hidden reasoning no longer splits the calls around it, and a message with 
   assert.deepEqual(shape(buildRows(items, null, false, false)), [['read', 'grep'], 'reply'])
 })
 
-test('accounts that never chose get folded reasoning, and the default is not stored', () => {
+test('accounts that never chose get folded reasoning', () => {
   resetStorage()
   assert.equal(resolveThinkingDisplay(undefined), 'folded')
   assert.equal(resolveThinkingDisplay('expanded'), 'folded')
   assert.equal(resolveThinkingDisplay('live'), 'live')
   applyThinkingDisplay('hidden')
   assert.equal(localStorage.getItem('sillage.thinkingDisplay'), 'hidden')
-  applyThinkingDisplay('folded')
+  applyThinkingDisplay(null)
   assert.equal(localStorage.getItem('sillage.thinkingDisplay'), null)
   assert.equal(currentThinkingDisplay(), 'folded')
 })

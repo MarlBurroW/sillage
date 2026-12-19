@@ -20,7 +20,7 @@ export function WelcomeStep({ nav, profile, user }: StepProps) {
   const names = new Intl.ListFormat(locale, { type: 'conjunction' }).format(offered.map((agent) => AGENT_LABELS[agent]))
   const host = t(profile === 'desktop' ? 'onboarding.host.computer' : 'onboarding.host.server')
 
-  useGate(nav, { canContinue: true, laterAllowed: false, skipAllowed: true })
+  useGate(nav, { canContinue: true, laterAllowed: false })
   useCommit(nav, null)
 
   return (

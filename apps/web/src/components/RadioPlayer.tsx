@@ -2,6 +2,7 @@ import { Radio, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useTranslate } from '../lib/i18n'
 import { radioStartTimedOut, setRadioStatus, toggleRadio, useRadio, useRadioStation } from '../lib/radio'
+import { useFeature } from '../lib/features'
 import { IconButton, cx } from './ui'
 
 const PLAYER_ORIGIN = 'https://www.youtube-nocookie.com'
@@ -23,6 +24,11 @@ export function RadioPlayer() {
   const t = useTranslate()
   const status = useRadio()
   const on = status !== 'off'
+  const wanted = useFeature('radio')
+  // Switched off while playing: nothing in the interface could stop it any more.
+  useEffect(() => {
+    if (!wanted && on) setRadioStatus('off')
+  }, [wanted, on])
   const { data: station, isError } = useRadioStation()
   const frame = useRef<HTMLIFrameElement>(null)
 

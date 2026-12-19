@@ -40,7 +40,7 @@ Tu peux aussi écrire toi-même dans la session une fois la limite levée, ou pa
 
 ## Reprendre automatiquement
 
-La reprise automatique est désactivée par défaut : une reprise que personne n’a demandée dépense du quota dans ton dos.
+La reprise automatique est désactivée par défaut : une reprise que personne n’a demandée dépense du quota dans ton dos. Quand une limite arrête une de tes sessions alors qu’elle est désactivée, l’avis dans le fil propose **Reprendre tout seul la prochaine fois** : un clic l’active avec les réglages par défaut, pour la prochaine limite.
 
 1. Ouvre **Réglages › Limites d'usage**.
 2. Coche **Reprendre les sessions arrêtées une fois la limite levée**.

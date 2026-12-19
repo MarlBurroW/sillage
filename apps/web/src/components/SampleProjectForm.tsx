@@ -5,35 +5,31 @@ import { useNavigate } from 'react-router-dom'
 import type { ProjectDto } from '@sillage/protocol'
 import { ApiRequestError, api } from '../lib/api'
 import { useTranslate } from '../lib/i18n'
-import { useCapability, useInstance } from '../lib/instance'
-import { useUserSettings } from '../lib/user-settings'
+import { useCapability } from '../lib/instance'
+import { useProjectsDirSuggestion } from '../lib/projects-dir'
 import { NewProjectFolders } from './ProjectFolders'
 import { PathField } from './PathField'
 import { Banner, Button, Select, type SelectOption } from './ui'
 
 /**
  * Trial project: Sillage writes a small repository with intentionally failing tests and creates a
- * project; users choose only location. Suggest remembered project parent or projects under server
- * home.
+ * project; users choose only location, proposed as for any new project (`useProjectsDirSuggestion`).
  */
 export function SampleProjectForm() {
   const t = useTranslate()
   const sharedProjects = useCapability('sharedProjects')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { data: settings } = useUserSettings()
-  const { data: instance } = useInstance()
+  const suggestion = useProjectsDirSuggestion()
   const [parentDir, setParentDir] = useState('')
   const [folderPaths, setFolderPaths] = useState<string[]>([])
   const [visibility, setVisibility] = useState<'private' | 'shared'>('private')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const homeDir = instance?.homeDir ?? ''
   useEffect(() => {
-    const proposed = settings?.projectsDir ?? (homeDir ? `${homeDir.replace(/\/+$/, '')}/projects` : '')
-    if (proposed) setParentDir((current) => current || proposed)
-  }, [settings?.projectsDir, homeDir])
+    if (suggestion) setParentDir((current) => current || suggestion)
+  }, [suggestion])
 
   const visibilityOptions: SelectOption<'private' | 'shared'>[] = [
     { value: 'private', label: t('project.visibility.private'), icon: <Lock size={15} />, hint: t('project.visibility.private.hint') },

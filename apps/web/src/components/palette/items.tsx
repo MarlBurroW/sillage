@@ -53,6 +53,7 @@ import type {
   TopicDto,
 } from '@sillage/protocol'
 import { actionView, describeActionState } from '../../lib/actions'
+import { PANEL_TAB_FEATURES, type FeatureCheck } from '../../lib/features'
 import type { MessageKey, MessageParams } from '../../lib/i18n'
 import { describeTransport } from '../../lib/mcp'
 import {
@@ -122,9 +123,11 @@ export interface PaletteSources {
   applyTheme: (theme: Theme) => void
   /** Saved wall views, reachable by name like settings sections. */
   wallViews: readonly { id: string; name: string }[]
+  /** What the account shows: a feature switched off leaves the search too. */
+  features: FeatureCheck
 }
 
-function projectItems(t: Translate, project: ProjectDto, current: boolean): PaletteItem[] {
+function projectItems(t: Translate, project: ProjectDto, current: boolean, features: FeatureCheck): PaletteItem[] {
   // Other-project shortcuts appear only when the query names their project (nimbus board), or board
   // would list every project's board.
   const context = projectField(project.name, { required: !current })
@@ -155,8 +158,8 @@ function projectItems(t: Translate, project: ProjectDto, current: boolean): Pale
       target: { type: 'navigate', to: projectViewPath(project.id, projectViewOf(project.id)) },
     },
     { ...action('new', t('board.newConversation'), `/p/${project.id}/c/new`, <Plus size={ICON} />), shortcut: current ? shortcutKeys('newConversation') : undefined },
-    action('board', t('shell.project.board'), `/p/${project.id}/board`, <SquareKanban size={ICON} />),
-    action('schedules', t('schedule.title'), `/p/${project.id}/schedules`, <CalendarClock size={ICON} />),
+    ...(features('board') ? [action('board', t('shell.project.board'), `/p/${project.id}/board`, <SquareKanban size={ICON} />)] : []),
+    ...(features('schedules') ? [action('schedules', t('schedule.title'), `/p/${project.id}/schedules`, <CalendarClock size={ICON} />)] : []),
     action('settings', t('shell.project.settings'), `/p/${project.id}`, <SlidersHorizontal size={ICON} />),
   ]
 }
@@ -329,7 +332,7 @@ function generalItems(sources: PaletteSources): PaletteItem[] {
     }
   })
 
-  const mcp = sources.mcpServers.map((server): PaletteItem => {
+  const mcp = (sources.features('mcp') ? sources.mcpServers : []).map((server): PaletteItem => {
     const detail = describeTransport(server.transport)
     return {
       key: `mcp:${server.id}`,
@@ -366,9 +369,9 @@ function generalItems(sources: PaletteSources): PaletteItem[] {
       ...command('shortcuts', t('shortcuts.title'), <Keyboard size={ICON} />, { type: 'run', run: () => setShortcutHelpOpen(true) }),
       shortcut: shortcutKeys('help'),
     },
-    command('services', t('services.title'), <Server size={ICON} />, { type: 'navigate', to: '/services' }),
-    command('resources', t('resources.title'), <Gauge size={ICON} />, { type: 'navigate', to: '/resources' }),
-    command('consumption', t('consumption.title'), <ChartColumn size={ICON} />, { type: 'navigate', to: '/consumption' }),
+    ...(sources.features('services') ? [command('services', t('services.title'), <Server size={ICON} />, { type: 'navigate', to: '/services' })] : []),
+    ...(sources.features('resources') ? [command('resources', t('resources.title'), <Gauge size={ICON} />, { type: 'navigate', to: '/resources' })] : []),
+    ...(sources.features('consumption') ? [command('consumption', t('consumption.title'), <ChartColumn size={ICON} />, { type: 'navigate', to: '/consumption' })] : []),
     command('wall', t('wall.title'), <LayoutGrid size={ICON} />, { type: 'navigate', to: '/wall' }),
     command('notifications', t('notifications.page.title'), <Bell size={ICON} />, { type: 'navigate', to: '/notifications' }),
     command('decisions', t('decision.sidebar.history'), <CircleHelp size={ICON} />, { type: 'navigate', to: '/decisions' }),
@@ -403,12 +406,13 @@ export function buildPaletteItems(sources: PaletteSources): PaletteItem[] {
   })
 
   return [
-    ...sources.projects.flatMap((project) => projectItems(t, project, project.id === sources.currentProjectId)),
+    ...sources.projects.flatMap((project) => projectItems(t, project, project.id === sources.currentProjectId, sources.features)),
     ...conversations,
-    ...cardItems(t, sources.catalog, names),
-    ...scheduleItems(t, sources.schedules, names),
-    ...runItems(sources, names),
-    ...skillItems(t, sources.catalog, names),
+    ...(sources.features('board') ? cardItems(t, sources.catalog, names) : []),
+    ...(sources.features('schedules') ? scheduleItems(t, sources.schedules, names) : []),
+    // Project actions run in terminals and live in their tab: they go with them.
+    ...(sources.features('terminals') ? runItems(sources, names) : []),
+    ...(sources.features('skills') ? skillItems(t, sources.catalog, names) : []),
     ...generalItems(sources),
   ]
 }
@@ -490,6 +494,7 @@ export interface SessionSources {
   setTopic: (topicId: string | null) => void
   copyReference: () => Promise<PaletteNotice>
   openPanel: (tab: PanelTab) => void
+  features: FeatureCheck
 }
 
 const PANEL_TABS: { tab: PanelTab; label: MessageKey; icon: ReactNode }[] = [
@@ -550,7 +555,7 @@ export function buildSessionItems(sources: SessionSources): PaletteItem[] {
       run(sources.toggleArchived),
     ))
   }
-  if (conversation.isOwner && conversation.projectId) {
+  if (conversation.isOwner && conversation.projectId && sources.features('board')) {
     const { projectId, card } = conversation
     items.push(command('card', t(card ? 'search.session.card.change' : 'conversation.card.link'), <Ticket size={ICON} />, {
       type: 'step',
@@ -623,6 +628,8 @@ export function buildSessionItems(sources: SessionSources): PaletteItem[] {
   }
   for (const entry of sources.commands) items.push(command(entry.key, entry.label, entry.icon, run(entry.run)))
   for (const { tab, label, icon } of PANEL_TABS) {
+    const feature = PANEL_TAB_FEATURES[tab]
+    if (feature && !sources.features(feature)) continue
     items.push(command(`panel:${tab}`, t('search.session.panel', { tab: t(label) }), icon, run(() => sources.openPanel(tab))))
   }
   // Listed without a query, they keep this order rather than the alphabet's.

@@ -1178,7 +1178,7 @@ export interface paths {
         put?: never;
         /**
          * Transcribe audio
-         * @description Transcribe base64 audio, such as audio/wav, audio/mpeg or audio/webm, with a transcription model using the server's base configuration and return the text. Stateless: nothing is stored. Experimental: may change without compatibility guarantees.
+         * @description Transcribe base64 audio, such as audio/wav, audio/mpeg or audio/webm, with a transcription model or an audio-capable chat model using the server's base configuration and return the text. Dedicated transcription models also accept timestamps; chat-based models do not. Optional images are accepted by audio-capable chat models that also support image input. Stateless: nothing is stored. Experimental: may change without compatibility guarantees.
          */
         post: operations["experimental.generate.transcription"];
         delete?: never;
@@ -2783,7 +2783,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel background job
-         * @description Cancel a running background job, interrupting the work it started. Cancelling a job that already finished does nothing. Experimental: may change without compatibility guarantees.
+         * @description Cancel a running background job, interrupting the work it started. Cancelling a job that already finished does nothing. With quiet=true, no cancellation notice is queued because the caller reports it itself. Experimental: may change without compatibility guarantees.
          */
         post: operations["experimental.job.cancel"];
         delete?: never;
@@ -7935,6 +7935,7 @@ export interface components {
         "Generate.TranscriptionRequest": {
             model: components["schemas"]["Model.Ref"];
             audio: components["schemas"]["Generate.File"];
+            images?: components["schemas"]["Generate.ImageFile"][];
             language?: string;
             prompt?: string;
             /** @enum {string} */
@@ -18843,7 +18844,9 @@ export interface operations {
     };
     "experimental.job.cancel": {
         parameters: {
-            query?: never;
+            query?: {
+                quiet?: "true" | "false";
+            };
             header?: never;
             path: {
                 id: string;

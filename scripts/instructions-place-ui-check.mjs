@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,11 +10,13 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// Where instructions live: toolbar icon and label, summary rows in the dialog and the project page, mode change.
+// Where instructions live: toolbar icon and label, layer cards in the dialog and the project page, mode change.
+// Personal instructions: their card in the dialog, in the settings and in a personal discussion.
 // Real components and API, temporary database. No CLI enabled.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
+const Database = createRequire(join(serverDir, 'package.json'))('better-sqlite3')
 const data = await mkdtemp(join(tmpdir(), 'sillage-ui-check-'))
 const processes = []
 let browser
@@ -70,6 +73,7 @@ try {
   const shots = process.env.SILLAGE_UI_SHOTS ?? await mkdtemp(join(tmpdir(), 'sillage-instructions-shots-'))
   await mkdir(shots, { recursive: true })
 
+  let landing
   for (const viewport of [{ name: 'wide', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
     const context = await browser.newContext({ viewport, locale: 'fr-FR', serviceWorkers: 'block', hasTouch: viewport.name === 'phone' })
     await context.addInitScript(() => { localStorage.setItem('sillage.locale', 'fr'); localStorage.setItem('sillage.theme', 'dark') })
@@ -81,8 +85,11 @@ try {
     await page.getByRole('textbox', { name: "Nom d'utilisateur", exact: true }).fill('alex')
     await page.getByRole('textbox', { name: 'Mot de passe', exact: true }).fill('sillage-demo')
     await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
-    await page.waitForURL(/\/p\/[^/]+\/c\/[^/]+$/)
+    await page.waitForURL(/\/(p\/[^/]+\/c|discussions)\/[^/]+$/)
+    // The previous pass ended in a personal discussion, which the app reopens: back to the project's.
+    if (landing && !page.url().includes('/p/')) await page.goto(landing)
     const conversationUrl = page.url()
+    landing ??= conversationUrl
     const projectId = new URL(conversationUrl).pathname.split('/')[2]
     const before = await (await context.request.get(`${base}/api/projects/${projectId}/instructions`)).json()
 
@@ -105,6 +112,18 @@ try {
     // The rows choose the layer edited.
     await dialog.getByRole('button', { name: /Tous les projets/ }).click()
     await dialog.getByRole('button', { name: /Tous les projets/, pressed: true }).waitFor()
+
+    // One card per layer, in the order agents read them; the personal one edits the account's own section.
+    const cards = await dialog.getByRole('group', { name: 'Consignes' }).getByRole('button', { name: /^(Tous les projets|Pour toi|Ce projet)/ }).allInnerTexts()
+    assert.deepEqual(cards.map((text) => text.split('\n')[0]), ['Tous les projets', 'Pour toi', 'Ce projet'])
+    await dialog.getByRole('button', { name: /Pour toi/ }).click()
+    await dialog.getByRole('button', { name: /Pour toi/, pressed: true }).waitFor()
+    const own = `- Explique-moi le jargon (${viewport.name}).`
+    await dialog.getByPlaceholder(/Je débute en programmation/).fill(own)
+    await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+    await dialog.getByText(/Modifié par/).waitFor()
+    assert.equal((await (await context.request.get(`${base}/api/instructions/personal`)).json()).content, own)
+    await page.screenshot({ path: join(shots, `${viewport.name}-dialog-personal.png`) })
     await dialog.getByRole('button', { name: /Ce projet/ }).click()
 
     if (viewport.name === 'wide') {
@@ -117,18 +136,56 @@ try {
       await page.screenshot({ path: join(shots, 'wide-change.png') })
       await change.getByRole('button', { name: 'Appliquer', exact: true }).click()
       await change.waitFor({ state: 'detached' })
-      const expected = target === 'sillage' ? 'Enregistrées dans Sillage' : /dans le dépôt$/
-      await dialog.getByText(expected).first().waitFor()
+      // The project card names the place: Sillage, or the repository file.
+      const expected = target === 'sillage' ? 'Dans Sillage' : /^(AGENTS|CLAUDE)\.md$/
+      await dialog.getByRole('button', { name: /Ce projet/ }).getByText(expected).waitFor()
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: target === 'sillage' ? 'Consignes · Enregistrées dans Sillage' : /^Consignes · .*dans le dépôt$/ }).waitFor()
 
-      // Project page: same summary, global row leading to the settings.
+      // Project page: the same cards, the global and personal ones leading to their settings.
       await page.goto(`${base}/p/${projectId}?section=instructions`)
       const card = page.locator('section[aria-label="Consignes"]')
-      await card.getByRole('link', { name: 'Voir', exact: true }).waitFor()
+      const links = card.getByRole('group', { name: 'Consignes' }).getByRole('link')
+      await links.first().waitFor()
+      assert.deepEqual(await links.evaluateAll((all) => all.map((link) => link.getAttribute('href'))), ['/settings/consignes?section=global', '/settings/consignes?section=personal'])
+      // The project's own card is the editor below: it is marked, and leads nowhere.
+      assert.equal(await card.getByRole('button', { name: /Ce projet/ }).count(), 0)
       await page.screenshot({ path: join(shots, 'wide-project-page.png') })
       await context.request.patch(`${base}/api/projects/${projectId}/instructions`, { data: { mode: before.mode } })
+      await links.nth(1).click()
+      await page.waitForURL(/\/settings\/consignes\?section=personal$/)
+    } else {
+      await page.goto(`${base}/settings/consignes`)
     }
+
+    // Settings: the same cards, the personal one chosen by default, and a third naming the projects' own.
+    const layers = page.getByRole('group', { name: 'Consignes' })
+    await layers.getByRole('button', { name: /^Pour toi/, pressed: true }).waitFor()
+    assert.match(await layers.innerText(), /Tous les projets[\s\S]*Pour toi[\s\S]*Chaque projet\s+Sur la page du projet/)
+    assert.equal(await page.locator('textarea').inputValue(), own)
+    await page.screenshot({ path: join(shots, `${viewport.name}-settings-personal.png`), fullPage: true })
+    await layers.getByRole('button', { name: /^Tous les projets/ }).click()
+    await page.waitForURL(/section=global$/)
+    await page.getByPlaceholder(/Répondre en français/).waitFor()
+    await page.screenshot({ path: join(shots, `${viewport.name}-settings-global.png`), fullPage: true })
+
+    // A personal discussion: the global and personal instructions, then its memory, as three cards.
+    const me = (await (await context.request.get(`${base}/api/auth/me`)).json())
+    const userId = me.user?.id ?? me.id
+    const discussion = `check-discussion-${viewport.name}`
+    const db = new Database(join(data, 'data', 'sillage.db'))
+    db.pragma('busy_timeout = 5000')
+    // A demo conversation lends its agent and configuration: no CLI runs here.
+    db.prepare(`INSERT INTO conversations (id, project_id, user_id, agent, title, status, config, created_at, updated_at)
+      SELECT ?, NULL, ?, agent, 'Discussion du contrôle', 'idle', config, ?, ? FROM conversations WHERE agent = 'claude' LIMIT 1`).run(discussion, userId, Date.now(), Date.now())
+    db.close()
+    await page.goto(`${base}/discussions/${discussion}`)
+    await page.getByRole('button', { name: 'Mémoire et consignes', exact: true }).click()
+    const context2 = page.getByRole('dialog')
+    for (const label of ['Tous les projets', 'Pour toi', 'Mémoire personnelle']) await context2.getByRole('button', { name: new RegExp(`^${label}`) }).waitFor()
+    await context2.getByRole('button', { name: /^Pour toi/ }).click()
+    assert.equal(await context2.locator('textarea').inputValue(), own)
+    await page.screenshot({ path: join(shots, `${viewport.name}-discussion-dialog.png`) })
     assert.deepEqual(errors, [])
     await context.close()
   }

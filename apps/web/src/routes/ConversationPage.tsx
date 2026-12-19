@@ -44,6 +44,8 @@ import { uuidv4 } from '../lib/uuid'
 import { useVoiceTarget } from '../lib/voice/target'
 import { useWorktrees } from '../lib/worktrees'
 import { useStatusBar } from '../lib/status-bar'
+import { useFeatures } from '../lib/features'
+import { useWelcomeProfile } from '../lib/welcome'
 import { ConversationCommands } from './conversation/ConversationCommands'
 import { ConversationDialogs } from './conversation/ConversationDialogs'
 import { ConversationHeader } from './conversation/ConversationHeader'
@@ -53,6 +55,7 @@ import { ThreadScrollControls } from './conversation/ThreadScrollControls'
 import { useConversationActions } from './conversation/use-conversation-actions'
 import { useConversationDialogs } from './conversation/use-conversation-dialogs'
 import { useConversationSignals, useThreadModel } from './conversation/use-thread-model'
+import { PlainThreadProvider } from '../lib/plain-thread'
 import { scrollToBottom, useThreadPlacement } from './conversation/use-thread-placement'
 import { useThreadPositioning } from './conversation/use-thread-positioning'
 import { useThreadWindow } from './conversation/use-thread-window'
@@ -75,6 +78,7 @@ export interface ConversationForeground {
  */
 export function ConversationPage({ foreground }: { foreground?: ConversationForeground }) {
   const t = useTranslate()
+  const features = useFeatures()
   const { conversationId: routeId, projectId } = useParams()
   const conversationId = foreground?.conversation.id ?? routeId
   const location = useLocation()
@@ -127,7 +131,12 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   const onPlaced = foreground?.placed
   useEffect(() => { if (placed) onPlaced?.() }, [placed, onPlaced])
 
-  const { turns, rows, subAgents, workflowTasks, runningSubAgents, background, loops, now } = useThreadModel(stream)
+  // The welcome conversation shows what the agent says, not how it works (`usePlainThread`).
+  const plain = conversation?.welcome === true
+  // Someone who is not technical keeps the simple composer everywhere; their threads follow the
+  // display defaults of their profile instead (`appearance-sync`), which they can change.
+  const novice = useWelcomeProfile() === 'nonTechnical'
+  const { turns, rows, subAgents, workflowTasks, runningSubAgents, background, loops, now } = useThreadModel(stream, plain)
   // Read through the schema rather than casting: configurations saved before new
   // fields gain defaults rather than arriving with holes.
   // Declared here, not after early returns as before: the signal row needs it,
@@ -154,7 +163,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   })
 
   const runningTool = useRunningToolLabel()
-  const activity = describeActivity(stream.state, runningTool)
+  const activity = plain ? (stream.state.turnRunning ? t('activity.writing') : null) : describeActivity(stream.state, runningTool)
   const concentration = useConcentration()
   const statusBar = useStatusBar()
   // Context on the status line takes the composer gauge's place, except in concentration mode,
@@ -271,11 +280,11 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     ? allConversations?.find((entry) => entry.id === conversation.handoffFromId)
     : undefined
 
-  const canCompact = isOwner && AGENT_CAPABILITIES[conversation.agent].compact
+  const canCompact = isOwner && AGENT_CAPABILITIES[conversation.agent].compact && features('compact')
   const compactBusy = actions.compacting || stream.state.compacting
   const canMove = isOwner && Boolean(conversation.projectId) && !conversation.scheduleId && !conversation.benchmarkId
   // Spends the owner's quota and may resume their CLI, like a message.
-  const canAskAside = isOwner && AGENT_CAPABILITIES[conversation.agent].sideQuestion
+  const canAskAside = isOwner && AGENT_CAPABILITIES[conversation.agent].sideQuestion && features('sideQuestion')
   const turnOpen = stream.status === 'running' || stream.status === 'awaiting_input'
 
   // Spoken words join the current turn when the CLI can take them. A turn that ended meanwhile
@@ -299,6 +308,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     // the project, determines what relative paths mean when the conversation runs
     // inside a worktree.
     <FileLinkContext.Provider value={conversationId}>
+    <PlainThreadProvider value={plain}>
     {/* Thread `card:12` references identify this project's board cards. */}
     <CardRefContext.Provider value={conversation.projectId}>
     {/* `overflow-clip`, not `hidden`: hidden containers remain programmatically scrollable. An editor revealing a line while the panel slid out shifted the container, leaving the panel clipped on the left. */}
@@ -443,7 +453,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
               isOwner={isOwner}
               canSteer={canSteer}
               forking={actions.forking}
-              onFork={actions.setForkTarget}
+              onFork={plain ? undefined : actions.setForkTarget}
               flashed={flashed}
               turnAnchors={turnAnchors}
               onRestoreCheckpoint={dialogs.setRestoreTarget}
@@ -535,6 +545,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             status={stream.status}
             disabled={!isOwner}
             context={contextInBar ? null : stream.state.context}
+            plain={plain || novice}
             onSteer={canSteer ? actions.steer : undefined}
             onSend={actions.send}
             agents={mentionable}
@@ -581,6 +592,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
       />
     </div>
     </CardRefContext.Provider>
+    </PlainThreadProvider>
     </FileLinkContext.Provider>
   )
 }

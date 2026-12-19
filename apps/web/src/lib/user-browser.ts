@@ -83,10 +83,11 @@ export function useLinkThisBrowser() {
 }
 
 /** `watch` while a dialog waits for a new browser to link; otherwise state changes slowly. */
-export function useUserBrowsers(watch = false) {
+export function useUserBrowsers(watch = false, enabled = true) {
   return useQuery({
     queryKey: DEVICES_KEY,
     queryFn: () => api.get<UserBrowserDevicesDto>('/api/user-browser/devices'),
+    enabled,
     refetchInterval: watch ? 1500 : 15_000,
     select: (data) => data.devices,
   })

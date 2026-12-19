@@ -160,7 +160,7 @@ try {
   const ended = await page.evaluate(() => fetch('/api/me/settings', {
     method: 'PATCH',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ onboarding: { pending: false, step: 0, answers: { permission: 'auto' }, skipped: [], visited: [], interfaceTourPending: false } }),
+    body: JSON.stringify({ onboarding: { pending: false, step: 0, answers: { permission: 'auto' }, skipped: [], visited: [] } }),
   }).then((response) => response.status))
   assert.equal(ended, 200)
 

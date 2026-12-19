@@ -21,7 +21,7 @@ const RENAMED: Record<string, string> = {
 }
 
 /**
- * OpenCode 2 names failures `provider.<kind>` (`to-session-error.ts`, read at 2.6.3). Kinds
+ * OpenCode 2 names failures `provider.<kind>` (`to-session-error.ts`, read at 2.6.4). Kinds
  * without a counterpart keep the generic title: the banner shows OpenCode's own message anyway.
  */
 const PROVIDER_CODES: Record<string, string> = {
@@ -48,6 +48,26 @@ const PROVIDER = 'provider.'
 /** Whether an OpenCode 2 error says the account ran out of quota. */
 export function isUsageLimit(type: string): boolean {
   return type.startsWith(PROVIDER) && USAGE_LIMITS.has(type.slice(PROVIDER.length))
+}
+
+/**
+ * The refused window of a Claude plan limit. Since 2.6.4 OpenCode keeps Claude Code's rejected
+ * usage window as JSON in `response.body` (`{status, rateLimitType, resetsAt}`, reset in seconds),
+ * so the thread can name it ("5 hours") like a Claude conversation does instead of a bare "quota".
+ * Null for older versions and other providers, which only give `retryAfterMs`.
+ */
+export function refusedWindowOf(error: { response?: { body: string } }): { type: string, resetsAt: number | null } | null {
+  if (!error.response?.body) return null
+  let body: unknown
+  try {
+    body = JSON.parse(error.response.body)
+  } catch {
+    return null
+  }
+  if (!body || typeof body !== 'object') return null
+  const { rateLimitType, resetsAt } = body as { rateLimitType?: unknown, resetsAt?: unknown }
+  if (typeof rateLimitType !== 'string' || !rateLimitType) return null
+  return { type: rateLimitType, resetsAt: typeof resetsAt === 'number' && resetsAt > 0 ? resetsAt * 1000 : null }
 }
 
 export function opencodeErrorCode(name: string): string {

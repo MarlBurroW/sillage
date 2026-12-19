@@ -48,6 +48,15 @@ export interface AcpClientOptions {
 /** Retained stderr explaining startup deaths. */
 const STDERR_TAIL_CHARS = 4_000
 
+/**
+ * The last lines a CLI wrote to stderr before dying, or '' when it wrote nothing. A CLI that
+ * refuses to start says why there (Copilot 1.0.129 exits on a malformed `settings.json` with
+ * the file to fix), and without it the conversation only shows an exit code.
+ */
+export function exitReason(stderrTail: string): string {
+  return stderrTail.trim().split('\n').map((line) => line.trim()).filter(Boolean).slice(-3).join('\n').slice(-600)
+}
+
 export class AcpClient {
   private readonly child: ChildProcessWithoutNullStreams
   private readonly reader: Interface
@@ -77,7 +86,9 @@ export class AcpClient {
     this.reader.on('line', (line) => this.handleLine(line))
 
     this.child.on('exit', (code) => {
-      this.fail(new Error(`${options.label} s'est arrêté (code ${code ?? 'inconnu'}).`), code)
+      // A login service keeps its stderr private (it carries OAuth URLs), so its reason stays out.
+      const reason = options.onStderr ? '' : exitReason(this.stderrTail)
+      this.fail(new Error(`${options.label} stopped (code ${code ?? 'unknown'})${reason ? `: ${reason}` : '.'}`), code)
     })
     this.child.on('error', (error) => this.fail(error))
     this.child.stdin.on('error', (error) => this.fail(error))

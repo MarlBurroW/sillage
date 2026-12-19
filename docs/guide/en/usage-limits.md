@@ -7,7 +7,7 @@ editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.usageLimits}} | /settings/limites", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications"]
 keywords: [quota, rate limit, 5h, weekly, window, reset, overage, credits, resume, wait, plan, usage]
 features: [usage-resume]
-related: [agent-accounts, composer-and-status-line, consumption, activity-and-notifications, scheduled-tasks]
+related: [agent-accounts, composer-and-status-line, consumption, activity-and-notifications, scheduled-tasks, features]
 ---
 
 Subscriptions come with limits: a window of a few hours, a weekly one, sometimes per model. When one is used up, the CLI stops the turn until the window resets. Sillage shows how loaded your accounts are before that happens, tells you when a session is stopped and when it will be able to continue, and can resume the session by itself.
@@ -43,7 +43,7 @@ You can also write in the session yourself once the limit lifts, or switch the c
 
 ## Resume automatically
 
-Automatic resume is off by default: a resume nobody asked for spends quota behind your back.
+Automatic resume is off by default: a resume nobody asked for spends quota behind your back. When a limit stops one of your sessions while it is off, the notice in the thread offers {{ui:usageLimit.nudge.enable}}: one click turns it on with the default settings, for the next limit.
 
 1. Open {{ui:settings.title > settings.section.usageLimits}}.
 2. Tick {{ui:usageLimits.resume.enabled}}.

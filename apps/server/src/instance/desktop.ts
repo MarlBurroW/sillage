@@ -45,7 +45,7 @@ async function createLocalUser(db: Db): Promise<UserRow> {
     createdAt: Date.now(),
   }
   await db.insert(users).values(row)
-  // First launch opens the tour in the window without an account step.
+  // First launch opens the first run in the window without an account step.
   armOnboarding(db, row.id)
   return row
 }

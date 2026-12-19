@@ -61,6 +61,7 @@ import { PreviewPane, projectTargets } from '../preview/PreviewPane'
 import { usePreviews } from '../../lib/previews'
 import { useBrowsers, browserOfConversation } from '../../lib/browsers'
 import { useAppSettings } from '../../lib/app-settings'
+import { PANEL_TAB_FEATURES, useFeatures } from '../../lib/features'
 import { resolveAgentTools } from '@sillage/protocol'
 import { TerminalsPane } from './TerminalsPane'
 import { QuickOpen } from './QuickOpen'
@@ -140,10 +141,16 @@ export function SidePanel({
   const openPanelFile = useOpenPanelFile()
   const workspaceLabel = [project?.name, workspaceName ?? t('terminal.dir.workspace')].filter(Boolean).join(' · ')
   const chosenTab = usePanelTab()
+  const features = useFeatures()
+  /** A tab whose feature the account switched off, gone from the rail. */
+  const off = (candidate: PanelTab) => {
+    const feature = PANEL_TAB_FEATURES[candidate]
+    return feature !== undefined && !features(feature)
+  }
   // Tab selection survives view changes; project views fall back from session-only tabs to Files
-  // rather than displaying nothing.
+  // rather than displaying nothing, and so does a tab switched off since.
   const tab: PanelTab =
-    (!projectId && ['actions', 'terminals', 'preview'].includes(chosenTab)) || (chosenTab === 'card' && !(conversationId && cardId))
+    (!projectId && ['actions', 'terminals', 'preview'].includes(chosenTab)) || (chosenTab === 'card' && !(conversationId && cardId)) || off(chosenTab)
       ? 'files'
       : conversationId || !['history', 'agents', 'mcp', 'browser'].includes(chosenTab) ? chosenTab : 'files'
   const treeOpen = usePanelTree()
@@ -156,9 +163,9 @@ export function SidePanel({
   // where ports can be named by hand), with their count.
   const { data: previewList } = usePreviews()
   const previewCount = projectId ? projectTargets(previewList?.targets ?? [], projectId, conversationId).length : 0
-  const previewTab = projectId !== undefined && (previewCount > 0 || previewList?.mode === 'direct' || chosenTab === 'preview')
+  const previewTab = projectId !== undefined && !off('preview') && (previewCount > 0 || previewList?.mode === 'direct' || chosenTab === 'preview')
   const browserOpen = conversationId !== undefined && browserOfConversation(browsers, conversationId) !== undefined
-  const browserTab = conversationId !== undefined && (browserOpen || resolveAgentTools(appSettings?.agentTools ?? {}, project?.agentTools ?? null).browser)
+  const browserTab = conversationId !== undefined && !off('browser') && (browserOpen || resolveAgentTools(appSettings?.agentTools ?? {}, project?.agentTools ?? null).browser)
   /**
    * First render deliberately starts offscreen, entering only next render: elements born in place
    * have no transition and would appear abruptly.
@@ -257,13 +264,15 @@ export function SidePanel({
             active={tab === 'files'}
             onSelect={() => setPanelTab('files')}
           />
-          <Tab
-            icon={<GitCompare size={20} />}
-            label={t('panel.tab.git')}
-            active={tab === 'git'}
-            onSelect={() => setPanelTab('git')}
-          />
-          {conversationId ? (
+          {off('git') ? null : (
+            <Tab
+              icon={<GitCompare size={20} />}
+              label={t('panel.tab.git')}
+              active={tab === 'git'}
+              onSelect={() => setPanelTab('git')}
+            />
+          )}
+          {conversationId && !off('history') ? (
             <Tab
               icon={<History size={20} />}
               label={t('panel.tab.history')}
@@ -271,7 +280,7 @@ export function SidePanel({
               onSelect={() => setPanelTab('history')}
             />
           ) : null}
-          {projectId ? <>
+          {projectId && !off('terminals') ? <>
           <Tab
             icon={<SquareTerminal size={20} />}
             label={t('panel.tab.terminals')}
@@ -286,6 +295,7 @@ export function SidePanel({
             active={tab === 'actions'}
             onSelect={() => setPanelTab('actions')}
           />
+          </> : null}
           {previewTab ? (
             <Tab
               icon={<MonitorPlay size={20} />}
@@ -295,8 +305,7 @@ export function SidePanel({
               onSelect={() => setPanelTab('preview')}
             />
           ) : null}
-          </> : null}
-          {conversationId && cardId ? (
+          {conversationId && cardId && !off('card') ? (
             <Tab
               icon={<SquareKanban size={20} />}
               label={t('panel.tab.card')}
@@ -306,15 +315,17 @@ export function SidePanel({
           ) : null}
           {conversationId ? (
             <>
-              <Tab
-                icon={<Bot size={20} />}
-                label={t('panel.tab.agents')}
-                badge={
-                  subAgents.filter((agent) => agent.status === 'running').length + background.length
-                }
-                active={tab === 'agents'}
-                onSelect={() => setPanelTab('agents')}
-              />
+              {off('agents') ? null : (
+                <Tab
+                  icon={<Bot size={20} />}
+                  label={t('panel.tab.agents')}
+                  badge={
+                    subAgents.filter((agent) => agent.status === 'running').length + background.length
+                  }
+                  active={tab === 'agents'}
+                  onSelect={() => setPanelTab('agents')}
+                />
+              )}
               {browserTab ? (
                 <Tab
                   icon={<Globe size={20} />}
@@ -324,16 +335,18 @@ export function SidePanel({
                   onSelect={() => setPanelTab('browser')}
                 />
               ) : null}
-              <Tab
-                icon={<PlugZap size={20} />}
-                label={t('panel.tab.mcp')}
-                // Count only failing servers: badging a healthy inventory would constantly demand attention without reason.
-                badge={
-                  mcpServers.filter((s) => s.state === 'failed' || s.state === 'needs-auth').length
-                }
-                active={tab === 'mcp'}
-                onSelect={() => setPanelTab('mcp')}
-              />
+              {off('mcp') ? null : (
+                <Tab
+                  icon={<PlugZap size={20} />}
+                  label={t('panel.tab.mcp')}
+                  // Count only failing servers: badging a healthy inventory would constantly demand attention without reason.
+                  badge={
+                    mcpServers.filter((s) => s.state === 'failed' || s.state === 'needs-auth').length
+                  }
+                  active={tab === 'mcp'}
+                  onSelect={() => setPanelTab('mcp')}
+                />
+              )}
             </>
           ) : null}
         </nav>

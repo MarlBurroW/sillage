@@ -266,7 +266,7 @@ try {
     await page.getByRole('button', { name: 'Français' }).click()
     await submit.waitFor()
 
-    // The right password opens the account: here a new one, so its first-run tour.
+    // The right password opens the account: here a new one, so its first run.
     await password.fill(account.password)
     await password.press('Enter')
     await page.waitForURL(/\/bienvenue$/)

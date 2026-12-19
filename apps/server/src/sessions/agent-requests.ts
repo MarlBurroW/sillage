@@ -4,6 +4,10 @@ import { BrowserProfileRefusal, browserMissingNote, listBrowserProfiles, useBrow
 import { browserToolsAvailability } from '../browser/agent-access.js'
 import { BrowserSigninRefusal } from '../browser/signin-requests.js'
 import { GitAccessRefusal, type GitAccessRequests } from '../git-credentials/access-requests.js'
+import { WelcomeRefusal, type WelcomeConversations } from '../welcome/cards.js'
+import { FeatureProposalRefusal, type FeatureProposals } from '../features/proposals.js'
+import { applyUserSetting } from '../welcome/settings.js'
+import { readUserSettings } from '../settings/user-settings.js'
 import { publicUrlOf } from '../settings/app-settings.js'
 import { continueInProject } from '../conversations/continue-in-project.js'
 import { personalMemoryDir, writePersonalMemory } from '../memory/personal.js'
@@ -28,6 +32,9 @@ import {
 } from '@sillage/db'
 import {
   conversationPath,
+  featureOn,
+  MAX_LANDMARK_CAPTION_CHARS,
+  interfaceLandmarkSchema,
   memoryFileSchema,
   openExplorerFolderBodySchema,
   renameSessionBodySchema,
@@ -80,9 +87,17 @@ export class AgentRequests {
   private timer: NodeJS.Timeout | null = null
   /** Offers to set up the user's browser; absent means `offer_user_browser` is rejected. */
   private userBrowserOffers: UserBrowserOffers | null = null
+  /** Offers to turn a feature on; absent means `propose_feature` is rejected. */
+  private featureProposals: FeatureProposals | null = null
   private browsers: BrowserManager | null = null
   /** Requests for a forge token; absent means `request_git_access` is rejected. */
   private gitAccess: GitAccessRequests | null = null
+  /** The welcome conversation's cards; absent means its tools are rejected. */
+  private welcome: WelcomeConversations | null = null
+  /** Linked browsers follow the account's look, as when the interface changes it. */
+  private appearanceChanged: ((userId: string) => void) | null = null
+  /** Reaches the account's open tabs: settings changed, a part of the interface to highlight. */
+  private readonly notifications: Notifications | null
   private readonly inFlight = new Set<string>()
   private logger: FastifyBaseLogger | null = null
   private readonly configs: LaunchConfigs
@@ -129,10 +144,15 @@ export class AgentRequests {
     this.terminalRequests = new TerminalRequests(terminals)
     this.sessionOps = new SessionOperations(ctx, sessions, log)
     this.notices = decisions && notifications ? new NoticeRequests(ctx, decisions, notifications) : null
+    this.notifications = notifications ?? null
   }
 
   setUserBrowserOffers(offers: UserBrowserOffers): void {
     this.userBrowserOffers = offers
+  }
+
+  setFeatureProposals(proposals: FeatureProposals): void {
+    this.featureProposals = proposals
   }
 
   /** The task scheduler, built after the agent requests; absent means `run_schedule` is rejected. */
@@ -147,6 +167,11 @@ export class AgentRequests {
 
   setGitAccess(requests: GitAccessRequests): void {
     this.gitAccess = requests
+  }
+
+  setWelcome(welcome: WelcomeConversations, appearanceChanged?: (userId: string) => void): void {
+    this.welcome = welcome
+    this.appearanceChanged = appearanceChanged ?? null
   }
 
   start(logger: FastifyBaseLogger): void {
@@ -314,6 +339,21 @@ export class AgentRequests {
         this.settle(request.id, JSON.stringify({ results, truncated: accessible.length > 30, hint: 'These are accessible Sillage project folders. Use native CLI file tools to search elsewhere as requested and permitted.' }), false)
         return
       }
+      if (request.kind === 'propose_feature') {
+        // A card in the requesting conversation; the switch belongs to its owner.
+        if (!conversation || !this.featureProposals) throw new Refusal('This tool is only available from a Sillage session.')
+        try {
+          this.settle(request.id, this.featureProposals.propose(conversation, payload), false)
+        } catch (err) {
+          if (err instanceof FeatureProposalRefusal) throw new Refusal(err.message)
+          throw err
+        }
+        return
+      }
+      if (request.kind === 'show_welcome_card' || request.kind === 'apply_user_setting' || request.kind === 'show_interface') {
+        this.settle(request.id, this.welcomeRequest(request.kind, conversation, user, payload), false)
+        return
+      }
       if (request.kind === 'list_models' && conversation?.projectId === null && !request.projectId) {
         this.settle(request.id, await this.configs.listModels(conversation, null, payload), false)
         return
@@ -437,6 +477,10 @@ export class AgentRequests {
       } else if (request.kind === 'offer_user_browser') {
         // The card is posted in the requesting conversation and concerns its owner's browser.
         if (!conversation || !this.userBrowserOffers) throw new Refusal('This tool is only available from a Sillage session.')
+        // A session started before the person switched the feature off still lists the tool.
+        if (!featureOn(readUserSettings(this.ctx.db, conversation.userId), 'userBrowser')) {
+          throw new Refusal('The person turned off "Your browser" in Sillage: do not offer it.')
+        }
         try {
           this.settle(request.id, this.userBrowserOffers.offer(conversation, payload), false)
         } catch (err) {
@@ -544,6 +588,36 @@ export class AgentRequests {
       scheduleId: null,
       title: user.displayName,
     }
+  }
+
+  /** The welcome conversation's tools (card 285), for its own agent only. */
+  private welcomeRequest(
+    kind: 'show_welcome_card' | 'apply_user_setting' | 'show_interface',
+    conversation: ConversationRow | null | undefined,
+    user: { id: string; isAdmin: boolean },
+    payload: Record<string, unknown>,
+  ): string {
+    if (!conversation?.welcome || !this.welcome) throw new Refusal('This tool works in the welcome conversation only.')
+    try {
+      if (kind === 'show_welcome_card') return this.welcome.post(conversation, user.isAdmin, payload)
+      if (kind === 'apply_user_setting') {
+        const applied = applyUserSetting(this.ctx.db, user.id, payload)
+        this.notifications?.settingsChanged(user.id)
+        if (applied.appearance) this.appearanceChanged?.(user.id)
+        return `${applied.text} Tell the person in one line, and that Settings can change it.`
+      }
+    } catch (err) {
+      if (err instanceof WelcomeRefusal) throw new Refusal(err.message)
+      throw err
+    }
+    const landmark = interfaceLandmarkSchema.safeParse(payload.element)
+    if (!landmark.success) throw new Refusal(`\`element\` must be one of: ${interfaceLandmarkSchema.options.join(', ')}.`)
+    const caption = typeof payload.caption === 'string' ? payload.caption.trim() : ''
+    if (!caption || caption.length > MAX_LANDMARK_CAPTION_CHARS) throw new Refusal(`\`caption\` must contain 1 to ${MAX_LANDMARK_CAPTION_CHARS} characters.`)
+    const shown = this.notifications?.highlight(user.id, conversation.id, landmark.data, caption) ?? 0
+    return shown > 0
+      ? 'The person sees it highlighted with your caption, until they close it.'
+      : 'Nothing was shown: the person has no window on this conversation open right now. Describe where it is instead.'
   }
 
   private settle(id: string, result: string, isError: boolean, launchedId: string | null = null): void {

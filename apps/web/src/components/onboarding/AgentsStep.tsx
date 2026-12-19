@@ -5,7 +5,8 @@ import type { AgentAvailabilityDto, AgentKind } from '@sillage/protocol'
 import { useAgentAvailability, useAgentInstall } from '../../lib/agents'
 import { useExtraAccounts, type ExtraAccountAgent } from '../../lib/extra-accounts'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
-import { useAgentUsage } from '../../lib/usage'
+import { useAgentsUsage } from '../../lib/usage'
+import { useFirstRunAgent } from '../../lib/welcome'
 import { AddAccountCard as ClaudeAddAccountCard } from '../../routes/ClaudeAccountsSettingsPage'
 import { LoginControls as CodexLoginControls } from '../../routes/CodexAccountsSettingsPage'
 import { LoginControls as GrokLoginControls } from '../../routes/GrokAccountsSettingsPage'
@@ -13,7 +14,7 @@ import { LoginControls as CopilotLoginControls } from '../../routes/CopilotAccou
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { AgentInstallProgress } from '../AgentInstallProgress'
 import { InstanceAgentTools } from '../agent-tools/AgentTools'
-import { Badge, Banner, Button, Card, cx } from '../ui'
+import { Badge, Banner, Button, Card, InfoHint, Select, cx } from '../ui'
 import { StepTitle, Tip, Why, useCommit, useGate, type StepProps } from './shell'
 
 /** How each CLI logs in from a machine terminal. */
@@ -36,19 +37,32 @@ const EXTRA_LABEL: Record<ExtraAccountAgent, MessageKey> = {
 }
 
 /**
- * One line per CLI this instance offers, installed ones first. A line states what the machine
- * already knows (installed, signed in) and opens onto the sign-in details only when something is
- * left to do: the common case, a CLI already signed in, reads as done at a glance. Logic is shared
- * with settings and drafts; presentation is tour-specific.
+ * One line per CLI this instance offers: signed-in ones first, then the other installed ones, then
+ * the rest. A line states what the machine already knows (installed, signed in), folded: the common
+ * case, a CLI already signed in, reads as done at a glance. Sign-in details open by themselves only
+ * when no CLI is signed in, since one is enough to begin. Logic is shared with settings and
+ * drafts; presentation is the first run's own.
  */
-export function AgentsStep({ nav, profile, isAdmin }: StepProps) {
+export function AgentsStep({ nav, profile, isAdmin, state, setAnswers }: StepProps) {
   const t = useTranslate()
   const { data: availability } = useAgentAvailability()
+  const welcome = useFirstRunAgent(state.answers.welcomeAgent)
   const offered = (availability?.agents ?? []).filter((entry) => entry.enabled)
-  const rows = [...offered.filter((entry) => entry.installed), ...offered.filter((entry) => !entry.installed)]
-  const none = availability !== undefined && !offered.some((entry) => entry.installed)
+  const installed = offered.filter((entry) => entry.installed)
+  // Usage-reported plans are the strongest sign-in evidence when available, but absence does not
+  // prove disconnection.
+  const usages = useAgentsUsage(installed.map((entry) => entry.agent))
+  const signIn = (entry: AgentAvailabilityDto) => {
+    const usage = usages[installed.indexOf(entry)]
+    return { plan: usage?.data?.plan ?? null, checking: entry.installed && usage?.isPending !== false }
+  }
+  const signedIn = installed.filter((entry) => signIn(entry).plan !== null)
+  const rows = [...signedIn, ...installed.filter((entry) => !signedIn.includes(entry)), ...offered.filter((entry) => !entry.installed)]
+  // Decided once every check has answered, so no row opens and then folds again.
+  const opensItself = signedIn.length === 0 && installed.every((entry) => !signIn(entry).checking)
+  const none = availability !== undefined && installed.length === 0
 
-  useGate(nav, { canContinue: true, laterAllowed: true, skipAllowed: true })
+  useGate(nav, { canContinue: true, laterAllowed: true })
   useCommit(nav, null)
 
   return (
@@ -66,10 +80,27 @@ export function AgentsStep({ nav, profile, isAdmin }: StepProps) {
 
       <div className="flex flex-col gap-2">
         {rows.map((entry) => (
-          <AgentRow key={entry.agent} entry={entry} />
+          <AgentRow key={entry.agent} entry={entry} {...signIn(entry)} opensItself={opensItself} />
         ))}
         {availability && rows.length === 0 ? <p className="text-sm text-ink-faint">{t('onboarding.agents.none')}</p> : null}
       </div>
+
+      {/* The step's button opens the welcome conversation with one of them: which, when there is a choice. */}
+      {welcome.agent && welcome.agents.length > 1 ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-4 py-3" data-onboarding-welcome-agent>
+          <span className="flex min-w-0 flex-1 basis-48 items-center gap-1 text-sm font-semibold text-ink">
+            {t('onboarding.agents.welcome')}
+            <InfoHint label={t('onboarding.agents.welcome')}>{t('onboarding.agents.welcome.hint')}</InfoHint>
+          </span>
+          <Select<AgentKind>
+            placeholder={t('onboarding.agents.welcome')}
+            value={welcome.agent}
+            onChange={(agent) => setAnswers({ welcomeAgent: agent })}
+            options={welcome.agents.map((agent) => ({ value: agent, label: AGENT_LABELS[agent], icon: <AgentIcon agent={agent} size={14} /> }))}
+            className="w-48"
+          />
+        </div>
+      ) : null}
 
       {/* Instance-wide, so only an administrator chooses; members inherit what was chosen. */}
       {isAdmin ? <AgentToolsSection /> : null}
@@ -105,21 +136,16 @@ function AgentToolsSection() {
   )
 }
 
-function AgentRow({ entry }: { entry: AgentAvailabilityDto }) {
+function AgentRow({ entry, plan, checking, opensItself }: { entry: AgentAvailabilityDto; plan: string | null; checking: boolean; opensItself: boolean }) {
   const t = useTranslate()
   const label = AGENT_LABELS[entry.agent]
   const install = useAgentInstall(entry, label)
-  // Usage-reported plans are the strongest login evidence when available, but absence does not
-  // prove disconnection.
-  const usage = useAgentUsage(entry.agent, entry.installed)
-  const plan = usage.data?.plan ?? null
-  const checking = entry.installed && usage.isPending
   // OpenCode has no Sillage accounts: it logs into its providers through its own CLI, so the
   // sign-in sentence must not point at an account section that is not there.
   const hasAccounts = entry.agent !== 'opencode'
-  // Open by itself only when the sign-in could not be confirmed; a click decides afterwards.
+  // A click decides once made.
   const [chosen, setChosen] = useState<boolean | null>(null)
-  const open = entry.installed && (chosen ?? (!checking && plan === null))
+  const open = entry.installed && (chosen ?? (opensItself && plan === null))
 
   const status = !entry.installed ? (
     <Badge tone="neutral">{entry.reason === 'disabled' ? t('agent.unavailable.disabled') : t('onboarding.agents.missing')}</Badge>
@@ -155,13 +181,14 @@ function AgentRow({ entry }: { entry: AgentAvailabilityDto }) {
           aria-expanded={open}
           onClick={() => setChosen(!open)}
           className="flex w-full items-center gap-3 px-4 py-3 text-left"
+          data-onboarding-agent={entry.agent}
         >
           {head}
           {status}
           <ChevronDown size={16} className={cx('shrink-0 text-ink-faint transition-transform', open ? 'rotate-180' : '')} aria-hidden />
         </button>
       ) : (
-        <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3 px-4 py-3" data-onboarding-agent={entry.agent}>
           {head}
           {install.offered && !install.progress ? (
             <Button size="sm" variant="secondary" icon={<Download size={14} />} disabled={install.busy} onClick={install.start}>

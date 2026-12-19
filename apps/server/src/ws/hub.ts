@@ -354,6 +354,22 @@ export async function registerWebSocketHub(
         if (connection.belongsTo(userId)) connection.send({ t: 'chime', kind, conversationId })
       }
     },
+    settingsChanged: (userId) => {
+      for (const connection of connections) {
+        if (connection.belongsTo(userId)) connection.send({ t: 'settings-changed' })
+      }
+    },
+    // Only where the conversation is shown: a highlight elsewhere would point at nothing the
+    // person is reading about.
+    highlight: (userId, conversationId, landmark, caption) => {
+      let shown = 0
+      for (const connection of connections) {
+        if (!connection.belongsTo(userId) || !connection.watches(conversationId, userId)) continue
+        connection.send({ t: 'highlight', conversationId, landmark, caption })
+        shown++
+      }
+      return shown
+    },
   })
   sessions.setNotifier(notifications)
 

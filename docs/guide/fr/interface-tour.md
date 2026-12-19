@@ -1,16 +1,16 @@
 ---
-source: 9bfa65e772b7
+source: e5102bb1046a
 title: S’orienter dans l’interface
 nav: L’interface
 summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
 editions: [desktop, server]
-where: ["{{ui:tour.step.rail.title}}", "{{ui:tour.step.column.title}}", "{{ui:tour.step.panel.title}}", "{{ui:tour.step.palette.title}}", "{{ui:settings.title > settings.section.about > about.tour.interface}} | /settings/a-propos"]
+where: ["{{ui:tour.step.rail.title}}", "{{ui:tour.step.column.title}}", "{{ui:tour.step.panel.title}}", "{{ui:tour.step.palette.title}}"]
 keywords: [disposition, navigation, barre latérale, menu, raccourcis, clavier, téléphone, mobile, recherche, plan, où est]
 features: [command-palette, onboarding]
 related: [getting-started, conversations, composer-and-status-line, projects, find-your-work, activity-and-notifications, files-editor-git, appearance-and-preferences]
 ---
 
-La navigation de Sillage a deux niveaux. Le **rail**, une bande étroite à gauche, choisit un espace. La **colonne** à côté liste ce que contient cet espace. La page elle-même, le plus souvent une conversation, occupe le reste, avec un **panneau** facultatif à sa droite. Cette page nomme chaque partie, comme le fait la visite guidée de l’interface.
+La navigation de Sillage a deux niveaux. Le **rail**, une bande étroite à gauche, choisit un espace. La **colonne** à côté liste ce que contient cet espace. La page elle-même, le plus souvent une conversation, occupe le reste, avec un **panneau** facultatif à sa droite. Cette page nomme chaque partie, comme le fait l’agent de la discussion de bienvenue quand il t’en montre une.
 
 ## Le rail
 
@@ -110,6 +110,6 @@ Les réglages d’un projet sont à part : ouvre la vue {{ui:shell.project.setti
 
 Il n’y a pas de rail à l’écran. Le bouton de menu en haut à gauche ({{ui:shell.nav.open}}) ouvre un tiroir qui contient le rail et la colonne. Choisir un espace avec une liste garde le tiroir ouvert dessus ; choisir une session ou une page d’outils le ferme. Le panneau recouvre la page au lieu de se tenir à côté.
 
-## Rejouer les visites
+## Te faire montrer une partie
 
-{{ui:settings.title > settings.section.about > about.tour.title}} a deux boutons : {{ui:about.tour.replay}} pour la configuration guidée, et {{ui:about.tour.interface}} pour les bulles qui pointent le rail, la colonne, le choix de l’agent, le composeur, le panneau et la palette. Aucun des deux n’annule ce que tu as réglé. Les bulles s’affichent une fois, la première fois que le composeur d’une conversation est à l’écran après la configuration ; une étape dont l’élément n’est pas à l’écran est omise.
+Dans la discussion de bienvenue, demande à l’agent où se trouve quelque chose : il peut montrer le rail, la colonne, le composeur, le panneau ou la palette, qui ressort alors avec une courte légende. Sur un téléphone, il montre le bouton de menu qui ouvre le rail et la colonne. {{ui:settings.title > settings.section.about > about.tour.welcome}} ouvre une nouvelle discussion de bienvenue ; rien de ce que tu as réglé n’est défait. Voir [getting-started](getting-started.md).

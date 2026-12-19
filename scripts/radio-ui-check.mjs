@@ -77,7 +77,7 @@ try {
 
   const request = (await open({ width: 800, height: 600 })).context().request
   // Past the first-run tour: the check is about the shell it leads to.
-  const settled = await request.patch(`${origin}/api/me/settings`, { headers: { origin }, data: { onboarding: { pending: false, interfaceTourPending: false } } })
+  const settled = await request.patch(`${origin}/api/me/settings`, { headers: { origin }, data: { onboarding: { pending: false } } })
   assert.ok(settled.ok(), await settled.text())
   const station = await (await request.get(`${origin}/api/radio`)).json()
   assert.match(station.videoId, /^[\w-]{6,20}$/)

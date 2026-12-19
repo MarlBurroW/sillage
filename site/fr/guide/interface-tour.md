@@ -6,10 +6,9 @@
 - Où : **La colonne : ce que contient l’espace**
 - Où : **Le panneau**
 - Où : **La palette**
-- Où : **Réglages › À propos › Revoir le tour de l’interface** (adresse dans Sillage `/settings/a-propos`)
 - Éditions : Desktop et Server
 
-La navigation de Sillage a deux niveaux. Le **rail**, une bande étroite à gauche, choisit un espace. La **colonne** à côté liste ce que contient cet espace. La page elle-même, le plus souvent une conversation, occupe le reste, avec un **panneau** facultatif à sa droite. Cette page nomme chaque partie, comme le fait la visite guidée de l’interface.
+La navigation de Sillage a deux niveaux. Le **rail**, une bande étroite à gauche, choisit un espace. La **colonne** à côté liste ce que contient cet espace. La page elle-même, le plus souvent une conversation, occupe le reste, avec un **panneau** facultatif à sa droite. Cette page nomme chaque partie, comme le fait l’agent de la discussion de bienvenue quand il t’en montre une.
 
 ## Le rail
 
@@ -109,6 +108,6 @@ Les réglages d’un projet sont à part : ouvre la vue **Réglages** du projet,
 
 Il n’y a pas de rail à l’écran. Le bouton de menu en haut à gauche (**Ouvrir la navigation**) ouvre un tiroir qui contient le rail et la colonne. Choisir un espace avec une liste garde le tiroir ouvert dessus ; choisir une session ou une page d’outils le ferme. Le panneau recouvre la page au lieu de se tenir à côté.
 
-## Rejouer les visites
+## Te faire montrer une partie
 
-**Réglages › À propos › Première visite** a deux boutons : **Revoir la visite** pour la configuration guidée, et **Revoir le tour de l’interface** pour les bulles qui pointent le rail, la colonne, le choix de l’agent, le composeur, le panneau et la palette. Aucun des deux n’annule ce que tu as réglé. Les bulles s’affichent une fois, la première fois que le composeur d’une conversation est à l’écran après la configuration ; une étape dont l’élément n’est pas à l’écran est omise.
+Dans la discussion de bienvenue, demande à l’agent où se trouve quelque chose : il peut montrer le rail, la colonne, le composeur, le panneau ou la palette, qui ressort alors avec une courte légende. Sur un téléphone, il montre le bouton de menu qui ouvre le rail et la colonne. **Réglages › À propos › Ouvrir la discussion de bienvenue** ouvre une nouvelle discussion de bienvenue ; rien de ce que tu as réglé n’est défait. Voir [getting-started](getting-started.md).

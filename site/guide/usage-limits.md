@@ -40,7 +40,7 @@ You can also write in the session yourself once the limit lifts, or switch the c
 
 ## Resume automatically
 
-Automatic resume is off by default: a resume nobody asked for spends quota behind your back.
+Automatic resume is off by default: a resume nobody asked for spends quota behind your back. When a limit stops one of your sessions while it is off, the notice in the thread offers **Resume on its own next time**: one click turns it on with the default settings, for the next limit.
 
 1. Open **Settings › Usage limits**.
 2. Tick **Resume stopped sessions once the limit lifts**.

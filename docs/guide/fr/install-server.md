@@ -1,5 +1,5 @@
 ---
-source: cd68a438b926
+source: 78133e0ff06f
 title: Installer Sillage Server
 nav: Installer Server
 summary: Mets Sillage sur un hôte que tu maîtrises avec le script en une ligne, Docker, Kubernetes ou WSL2, crée le premier administrateur et garde le service en marche.
@@ -13,7 +13,7 @@ related: [getting-started, desktop-or-server, remote-access, users-and-permissio
 
 Sillage Server est un service sur une machine que tu maîtrises : une machine Linux, un Mac, un conteneur ou un cluster. Tu l’ouvres depuis un navigateur, et les agents tournent sur cette machine sous son compte système. Par défaut, il écoute sur l’interface de boucle locale de l’hôte, port 7317 ; pour l’atteindre depuis d’autres appareils, voir [remote-access](remote-access.md).
 
-Choisis l’installation qui convient à l’hôte. Chacune s’ouvre sur la visite de démarrage dans le navigateur ; sans compte dans la base, la visite crée le premier, et ce compte est l’administrateur. Voir [getting-started](getting-started.md).
+Choisis l’installation qui convient à l’hôte. Chacune s’ouvre sur le premier lancement dans le navigateur ; sans compte dans la base, il crée le premier, et ce compte est l’administrateur. Voir [getting-started](getting-started.md).
 
 ## Linux, avec le script en une ligne
 
@@ -96,17 +96,17 @@ helm install sillage ./deploy/helm/sillage \
   --set ingress.enabled=true --set ingress.host=sillage.example.com
 ```
 
-Ouvre l’hôte de l’ingress : la visite crée le premier compte. Sans navigateur, `kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js` fait la même chose. Sillage tourne en un seul réplica : son état est une base SQLite sur un volume `ReadWriteOnce`, donne-lui donc une classe de stockage bloc plutôt que du NFS. Le [README du chart](https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md) couvre l’ingress, les délais WebSocket, les sorties réseau, les navigateurs des agents là où le cluster applique un profil seccomp, et ce qu’il faut sauvegarder.
+Ouvre l’hôte de l’ingress : le premier lancement crée le premier compte. Sans navigateur, `kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js` fait la même chose. Sillage tourne en un seul réplica : son état est une base SQLite sur un volume `ReadWriteOnce`, donne-lui donc une classe de stockage bloc plutôt que du NFS. Le [README du chart](https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md) couvre l’ingress, les délais WebSocket, les sorties réseau, les navigateurs des agents là où le cluster applique un profil seccomp, et ce qu’il faut sauvegarder.
 
 ## Le premier compte
 
-L’étape de compte de la visite demande un {{ui:onboarding.account.displayName}}, un {{ui:onboarding.account.username}} et un {{ui:onboarding.account.password}}. Ce compte administre l’instance. Il n’y a pas d’inscription libre : un administrateur crée les autres comptes dans {{ui:settings.title > settings.section.accounts}}, avec un mot de passe temporaire que chacun peut remplacer au début de sa propre visite, à sa première connexion. Voir [users-and-permissions](users-and-permissions.md).
+L’étape de compte du premier lancement demande un {{ui:onboarding.account.displayName}}, un {{ui:onboarding.account.username}} et un {{ui:onboarding.account.password}}. Ce compte administre l’instance. Il n’y a pas d’inscription libre : un administrateur crée les autres comptes dans {{ui:settings.title > settings.section.accounts}}, avec un mot de passe temporaire que chacun peut remplacer au début de son propre premier lancement, à sa première connexion. Voir [users-and-permissions](users-and-permissions.md).
 
 Les agents et le terminal tournent sous l’utilisateur système de l’hôte : qui se connecte peut lire et écrire les fichiers de cet utilisateur. Utilise un mot de passe solide et garde Sillage derrière un VPN ou un proxy HTTPS protégé, plutôt qu’ouvert sur Internet.
 
 ## Installer les agents
 
-Les CLI sont facultatifs à l’installation. Installe et connecte ceux que tu veux depuis l’étape {{ui:onboarding.step.agents}} de la visite, ou plus tard depuis {{ui:settings.title > cliUpdates.title}}. Sur Server, installer des CLI revient aux administrateurs. Voir [connect-agents](connect-agents.md).
+Les CLI sont facultatifs à l’installation. Installe et connecte ceux que tu veux depuis l’étape {{ui:onboarding.step.agents}} du premier lancement, ou plus tard depuis {{ui:settings.title > cliUpdates.title}}. Sur Server, installer des CLI revient aux administrateurs. Voir [connect-agents](connect-agents.md).
 
 ## Mettre à jour
 

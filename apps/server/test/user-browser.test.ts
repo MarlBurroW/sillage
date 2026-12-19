@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { openDatabase, runMigrations, users } from '@sillage/db'
+import { conversations, openDatabase, runMigrations, users } from '@sillage/db'
 import {
   DEFAULT_USER_BROWSER_THEME,
   USER_BROWSER_AGENT_PREFIX,
@@ -27,6 +27,7 @@ import { CLOSE, UserBrowserHub } from '../src/user-browser/hub.js'
 import { isExtensionHandshake } from '../src/http/extension-origin.js'
 import { userBrowserTheme } from '../src/user-browser/theme.js'
 import { callUserBrowserTool } from '../src/user-browser/tools.js'
+import { writeFeatures } from '../src/settings/user-settings.js'
 
 const extension = fileURLToPath(new URL('../../browser-extension/', import.meta.url))
 
@@ -405,4 +406,37 @@ test('linked browsers live in the database; sessions get the tools server with t
   assert.equal(userBrowserNote('off'), null)
   assert.match(userBrowserNote('offer') ?? '', /offer_user_browser/)
   assert.match(userBrowserNote('tools') ?? '', /user-browser/)
+})
+
+test('switching "Your browser" off in Sillage cuts agents off at once and gives the tabs back', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'sillage-user-browser-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  t.after(() => sqlite.close())
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  db.insert(users).values({ id: 'alex', username: 'alex', displayName: 'Alex', passwordHash: '', createdAt: 1 }).run()
+  db.insert(conversations).values({ id: 'conv', projectId: null, userId: 'alex', agent: 'claude', title: 'Fix login', status: 'idle', config: '{}', createdAt: 1, updatedAt: 1 } as typeof conversations.$inferInsert).run()
+  const hub = createUserBrowserHub(db, { paths: { data: dir } } as Config)
+  const released: number[] = []
+  const socket = connectBrowser(hub, new DbDeviceStore(db).create('alex', 'MacBook'), {
+    'tabs.list': () => ({ tabs: [tab(7, 'mail', 'conv')] }),
+    'tabs.take': () => ({ tabId: 7, targetInfo: null }),
+    'tabs.release': (params) => { released.push(params.tabId as number); return {} },
+  })
+  t.after(() => socket.close(1000, 'done'))
+  assert.equal((await hub.listTabs('conv')).length, 1)
+  await hub.take('conv', 7)
+  assert.equal(hub.held('conv').length, 1)
+
+  // A session started before the switch keeps its tools: every call is checked, not the launch.
+  writeFeatures(db, 'alex', { userBrowser: false })
+  await assert.rejects(hub.listTabs('conv'), { code: 'feature_off', message: /turned off "Your browser"/ })
+  await assert.rejects(async () => hub.navigate('conv', 7, 'https://example.test/'), { code: 'feature_off' })
+  hub.switchedOff('alex')
+  assert.deepEqual(hub.held('conv'), [], 'nothing held any more')
+  await new Promise((done) => setImmediate(done))
+  assert.deepEqual(released, [7], 'the tab goes back to the person, still open')
+
+  writeFeatures(db, 'alex', { userBrowser: true })
+  assert.equal((await hub.listTabs('conv')).length, 1, 'on again: the next call goes through')
 })

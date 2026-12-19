@@ -7,12 +7,14 @@ import { Link } from 'react-router-dom'
 import {
   MAX_INSTRUCTIONS_CHARS,
   MAX_REPO_INSTRUCTIONS_CHARS,
+  MEMORY_INDEX_FILE,
   type InstructionsAuthorDto,
   type InstructionsMode,
   type ProjectInstructionsDto,
   type RepoInstructionFile,
 } from '@sillage/protocol'
 import { ApiRequestError } from '../../lib/api'
+import { useProjectMemory } from '../../lib/memory'
 import { useProjectDefaults } from '../../lib/user-settings'
 import { formatDateTime } from '../../lib/dates'
 import { locale, useTranslate } from '../../lib/i18n'
@@ -20,14 +22,17 @@ import {
   mergedForImport,
   placeOf,
   useGlobalInstructions,
+  usePersonalInstructions,
   useProjectInstructions,
   useSaveGlobalInstructions,
+  useSavePersonalInstructions,
   useUpdateProjectInstructions,
   useWriteRepoInstructions,
 } from '../../lib/instructions'
 import { Markdown } from '../chat/Markdown'
 import { HowItWorks, INSTRUCTIONS_HELP } from './HowItWorks'
 import { InstructionsSummary } from './InstructionsPlace'
+import { LAYER_ICONS, LayerCard, LayerCards, MEMORY_ICON, linesLabel, type InstructionsLayer } from './layers'
 import { Banner, Button, ConfirmDialog, IconButton, Select, cx } from '../ui'
 
 /**
@@ -181,6 +186,27 @@ export function GlobalInstructions() {
   )
 }
 
+/** The account's own section: always editable by its reader, the only one who sees it. */
+export function PersonalInstructions() {
+  const t = useTranslate()
+  const { data } = usePersonalInstructions()
+  const save = useSavePersonalInstructions()
+  if (!data) return null
+
+  return (
+    <MarkdownEditor
+      value={data.content}
+      canEdit
+      maxLength={MAX_INSTRUCTIONS_CHARS}
+      placeholder={t('instructions.personal.placeholder')}
+      saving={save.isPending}
+      error={save.error}
+      onSave={(content) => save.mutate(content)}
+      footer={<AuthorLine author={data.author} updatedAt={data.updatedAt} />}
+    />
+  )
+}
+
 /**
  * Project section: content of the current place, chosen from the summary above it. Offer migration from existing
  * repository files only here, where users review instructions; working projects need no pressure to
@@ -310,7 +336,7 @@ export function InstructionsDialog({
   projectId: string | null
 }) {
   const t = useTranslate()
-  const [tab, setTab] = useState<'project' | 'global'>('project')
+  const [tab, setTab] = useState<InstructionsLayer>('project')
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -338,28 +364,35 @@ export function InstructionsDialog({
             </Dialog.Close>
           </div>
 
-          {projectId ? <InstructionsSummary projectId={projectId} selected={tab} onSelect={setTab} /> : <div className="flex gap-1 self-start rounded-lg bg-sunken p-1">
-            {(['project', 'global'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={tab === value}
-                onClick={() => setTab(value)}
-                className={cx(
-                  'rounded-md px-3 py-1.5 text-sm',
-                  tab === value ? 'surface text-ink shadow-sm' : 'text-ink-faint hover:text-ink',
-                )}
-              >
-                {t(value === 'project' ? 'discussions.memory' : 'instructions.tab.global')}
-              </button>
-            ))}
-          </div>}
+          {projectId ? <InstructionsSummary projectId={projectId} selected={tab} onSelect={setTab} /> : <DiscussionLayers selected={tab} onSelect={setTab} />}
 
-          {tab === 'project' ? projectId ? <ProjectInstructions projectId={projectId} /> : <ProjectMemory projectId={null} /> : <GlobalInstructions />}
+          {tab === 'project' ? projectId ? <ProjectInstructions projectId={projectId} /> : <ProjectMemory projectId={null} /> : tab === 'personal' ? <PersonalInstructions /> : <GlobalInstructions />}
           <p className="text-xs text-ink-faint">{t('instructions.dialog.timing')}</p>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  )
+}
+
+/**
+ * A personal discussion's layers: the instructions every conversation of the account receives,
+ * then its memory, which stands where a project's instructions would.
+ */
+function DiscussionLayers({ selected, onSelect }: { selected: InstructionsLayer; onSelect: (layer: InstructionsLayer) => void }) {
+  const t = useTranslate()
+  const { data: global } = useGlobalInstructions()
+  const { data: personal } = usePersonalInstructions()
+  const { data: memory } = useProjectMemory(null)
+  const notes = memory?.files.filter((file) => file.file !== MEMORY_INDEX_FILE).length ?? 0
+  return (
+    <LayerCards label={t('discussions.context')}>
+      <LayerCard icon={LAYER_ICONS.global} label={t('instructions.tab.global')} status={linesLabel(t, global?.content)}
+        selected={selected === 'global'} onSelect={() => onSelect('global')} locked={global && !global.canEdit ? t('instructions.place.adminOnly') : undefined} />
+      <LayerCard icon={LAYER_ICONS.personal} label={t('instructions.tab.personal')} status={linesLabel(t, personal?.content)}
+        selected={selected === 'personal'} onSelect={() => onSelect('personal')} />
+      <LayerCard icon={MEMORY_ICON} label={t('discussions.memory')} selected={selected === 'project'} onSelect={() => onSelect('project')}
+        status={notes === 0 ? t('instructions.layer.empty') : t(notes > 1 ? 'discussions.memory.count.other' : 'discussions.memory.count.one', { count: notes })} />
+    </LayerCards>
   )
 }
 

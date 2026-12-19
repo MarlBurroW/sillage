@@ -4,7 +4,7 @@ import { NoticeGroup } from './NoticeGroup'
 import { AutoReviewDenialNotice } from './AutoReviewDenialNotice'
 import { AUTO_REVIEW_DENIED_NOTICE } from '@sillage/protocol'
 import { DiffCard } from './DiffCard'
-import { Fragment, type RefObject } from 'react'
+import { Fragment, Suspense, type RefObject } from 'react'
 import { noticeText, type MessageItem, type TurnCheckpoint } from '../../lib/chat-fold'
 import { MessageTurnContext, messageTurn, type MessageTurn } from '../../lib/file-excerpt'
 import type { ChatRow } from '../../lib/tool-rows'
@@ -24,10 +24,17 @@ import { QuestionPrompt } from './QuestionPrompt'
 import { TaskResult } from './TaskResult'
 import { ToolCall, ToolCallGroup } from './ToolCall'
 import { TurnChanges } from './TurnChanges'
+import { UsageResumeNudge } from './UsageResumeNudge'
 import { ErrorBoundary, ItemCrash } from '../ErrorBoundary'
 import { HostSignInFix } from '../ClaudeGuidedLogin'
 import { HostLoginFix } from '../HostCliLogin'
-import { hostAuthFailureAgent } from '@sillage/protocol'
+import { USAGE_LIMIT_STOP_NOTICE, hostAuthFailureAgent } from '@sillage/protocol'
+import { lazyWithReload } from '../../lib/lazy-reload'
+
+// One conversation per account has these cards: they stay out of the main bundle (precache limit).
+const WelcomeCardView = lazyWithReload(() => import('../welcome/WelcomeCard').then((module) => ({ default: module.WelcomeCardView })))
+// Rare as well, and it brings every feature's setup with it.
+const FeatureProposalCard = lazyWithReload(() => import('./FeatureProposalCard').then((module) => ({ default: module.FeatureProposalCard })))
 
 /**
  * Additional content beneath translated Sillage error titles. Full messages serve log readers
@@ -221,6 +228,10 @@ export function ChatThread({
             return <BrowserSigninCard key={item.id} conversationId={conversationId} item={item} canDecide={canDecide} />
           case 'git_access':
             return <GitAccessCard key={item.id} conversationId={conversationId} item={item} canDecide={canDecide} />
+          case 'welcome_card':
+            return <Suspense key={item.id} fallback={null}><WelcomeCardView conversationId={conversationId} item={item} canDecide={canDecide} /></Suspense>
+          case 'feature_proposal':
+            return <Suspense key={item.id} fallback={null}><FeatureProposalCard conversationId={conversationId} item={item} canDecide={canDecide} /></Suspense>
           case 'skill_install':
             return (
               <SkillInstallPrompt
@@ -278,17 +289,26 @@ export function ChatThread({
             return <PlanProgress key={item.id} item={item} />
           case 'diff':
             return <DiffCard key={item.id} item={item} conversationId={conversationId} />
-          case 'notice':
+          case 'notice': {
             if (item.code === AUTO_REVIEW_DENIED_NOTICE) {
               return <AutoReviewDenialNotice key={item.id} conversationId={conversationId} item={item} canDecide={canDecide} />
             }
-            return (
+            const line = (
               <div key={item.id} className="flex items-center gap-3 py-1">
                 <span className="h-px flex-1 bg-line" />
                 <span className="text-[0.6875rem] text-ink-faint">{noticeText(item)}</span>
                 <span className="h-px flex-1 bg-line" />
               </div>
             )
+            // The resume after a limit is asked for where it is missed, by the one whose setting decides.
+            if (item.code !== USAGE_LIMIT_STOP_NOTICE || !canDecide) return line
+            return (
+              <div key={item.id} className="flex flex-col items-center">
+                {line}
+                <UsageResumeNudge details={item.details} />
+              </div>
+            )
+          }
         }
   }
 }

@@ -8,7 +8,6 @@ import { dismissBootMark } from './lib/boot-mark'
 import { useInstance } from './lib/instance'
 import { useCurrentUser } from './lib/session'
 import { useDateFormat, useRecordInterfaceLanguage, useUserSettings } from './lib/user-settings'
-import { ONBOARDING_EXIT_PARAM } from './lib/onboarding'
 import { useProjects } from './lib/projects'
 import { ConversationPage } from './routes/ConversationPage'
 import { DraftConversationPage } from './routes/DraftConversationPage'
@@ -81,21 +80,19 @@ const NewsSettingsPage = lazyWithReload(() => import('./routes/NewsSettingsPage'
 const SoundsSettingsPage = lazyWithReload(() => import('./routes/SoundsSettingsPage').then((module) => ({ default: module.SoundsSettingsPage })))
 const RadioSettingsPage = lazyWithReload(() => import('./routes/RadioSettingsPage').then((module) => ({ default: module.RadioSettingsPage })))
 const UserBrowserSettingsPage = lazyWithReload(() => import('./routes/UserBrowserSettingsPage').then((module) => ({ default: module.UserBrowserSettingsPage })))
+const FeaturesSettingsPage = lazyWithReload(() => import('./routes/FeaturesSettingsPage').then((module) => ({ default: module.FeaturesSettingsPage })))
 const BrowserProfilesSettingsPage = lazyWithReload(() => import('./routes/BrowserProfilesSettingsPage').then((module) => ({ default: module.BrowserProfilesSettingsPage })))
 import { AgentToolsSettingsPage } from './components/agent-tools/AgentTools'
 import { SettingsLayout } from './routes/SettingsPage'
 
 /**
- * After onboarding: create the first project if none exists, otherwise show home. The tour may
- * name the sample project as its exit, which opens that form instead of the blank one.
+ * After a first run that opened no welcome conversation, no CLI being installed yet: create the
+ * first project if none exists, otherwise show home.
  */
 function OnboardingExit() {
   const { data: projects } = useProjects()
   if (!projects) return null
-  if (projects.length > 0) return <Navigate to="/" replace />
-  // Read from the address bar, where the tour wrote it (see `finish` in OnboardingPage).
-  const sample = new URLSearchParams(window.location.search).get(ONBOARDING_EXIT_PARAM) === 'sample'
-  return <Navigate to={sample ? '/projects/new?mode=sample' : '/projects/new'} replace />
+  return <Navigate to={projects.length > 0 ? '/' : '/projects/new'} replace />
 }
 
 /** An address the router does not know, shown in the shell with a way back. */
@@ -109,6 +106,13 @@ function BootMarkEnd() {
   useEffect(dismissBootMark, [])
   return null
 }
+
+/**
+ * The first run's routers carry their own key: when it ends, the application's router mounts anew
+ * and reads the address the first run left (the welcome conversation's, see `useStartWelcome`).
+ * Kept as the same element, React would hand it the first run's location, `/bienvenue`.
+ */
+const FIRST_RUN_ROUTER = 'first-run'
 
 export function App() {
   const { data: user, isPending } = useCurrentUser()
@@ -143,7 +147,7 @@ export function App() {
     // first account at any address.
     if (welcome) {
       return (
-        <BrowserRouter>
+        <BrowserRouter key={FIRST_RUN_ROUTER}>
           <Routes>
             <Route path="*" element={onboarding} />
           </Routes>
@@ -165,7 +169,7 @@ export function App() {
   // step on any device.
   if (welcome) {
     return (
-      <BrowserRouter>
+      <BrowserRouter key={FIRST_RUN_ROUTER}>
         <Routes>
           <Route path="/bienvenue" element={onboarding} />
           <Route path={USER_BROWSER_LINK_BROWSER_PATH} element={<LinkBrowserPage />} />
@@ -212,6 +216,7 @@ export function App() {
             <Route path="compte" element={<Suspense fallback={null}><AccountSection /></Suspense>} />
             <Route path="general" element={<Suspense fallback={null}><GeneralSection /></Suspense>} />
             <Route path="apparence" element={<Suspense fallback={null}><AppearanceSection /></Suspense>} />
+            <Route path="fonctionnalites" element={<Suspense fallback={null}><FeaturesSettingsPage /></Suspense>} />
             <Route path="veille" element={<Suspense fallback={null}><NewsSettingsPage /></Suspense>} />
             <Route path="sons" element={<Suspense fallback={null}><SoundsSettingsPage /></Suspense>} />
             <Route path="radio" element={<Suspense fallback={null}><RadioSettingsPage /></Suspense>} />

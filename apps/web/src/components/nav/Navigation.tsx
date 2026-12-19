@@ -33,7 +33,7 @@ import { NavRail } from './NavRail'
 import { NotificationsColumn } from './NotificationsColumn'
 import { ProjectColumn } from './ProjectColumn'
 import { ProjectsDialog } from './ProjectsDialog'
-import { tourAnchor } from '../tour/steps'
+import { tourAnchor } from '../tour/anchors'
 
 /**
  * Navigation in two levels. The rail selects a space; the column lists what that space holds and

@@ -89,7 +89,7 @@ try {
       assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
       // The interface tour would cover the tiles in every screenshot.
       const settings = await (await context.request.get(`${base}/api/me/settings`)).json()
-      await context.request.patch(`${base}/api/me/settings`, { headers: { origin: base }, data: { onboarding: { ...settings.onboarding, pending: false, interfaceTourPending: false } } })
+      await context.request.patch(`${base}/api/me/settings`, { headers: { origin: base }, data: { onboarding: { ...settings.onboarding, pending: false } } })
       const projects = await (await context.request.get(`${base}/api/projects`)).json()
       const project = projects.find((entry) => entry.name === 'Nimbus')
       const page = await context.newPage()

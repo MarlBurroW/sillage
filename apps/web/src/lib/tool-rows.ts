@@ -12,9 +12,10 @@ export type ChatRow =
 /**
  * Split a thread into displayable rows. `thread` identifies its author: `null` for the main agent,
  * spawning call ID for a subagent (see `threadOf`). With `thinkingShown` false, messages holding
- * only reasoning drop out, so the calls around them join one sequence.
+ * only reasoning drop out, so the calls around them join one sequence. `welcome` marks the welcome
+ * conversation, whose feature proposals close their turn like its cards.
  */
-export function buildRows(items: ChatItem[], thread: string | null = null, turnRunning = false, thinkingShown = true): ChatRow[] {
+export function buildRows(items: ChatItem[], thread: string | null = null, turnRunning = false, thinkingShown = true, welcome = false): ChatRow[] {
   const rows: ChatRow[] = []
   let run: ToolItem[] = []
 
@@ -62,7 +63,33 @@ export function buildRows(items: ChatItem[], thread: string | null = null, turnR
     if (row.kind === 'item' && row.item.kind === 'message' && (row.item.streamingText.trim() || row.item.blocks.some((block) => block.type === 'text' && block.text.trim()))) textAfter = true
     if (row.kind === 'tool-group' && textAfter && row.tools.every((tool) => tool.status !== 'running')) row.complete = true
   }
-  return rows
+  return cardsEndTheirTurn(rows, welcome)
+}
+
+/**
+ * A welcome card closes the turn that showed it: what the agent wrote after it goes above, so the
+ * card is the last thing before the person's answer. Models write after a tool call however they
+ * are told not to. Answered cards stay there too, so answering moves nothing. A feature proposal
+ * does the same in the welcome conversation, where the agent then points to the card "below";
+ * elsewhere it keeps its place in time.
+ */
+function cardsEndTheirTurn(rows: ChatRow[], welcome: boolean): ChatRow[] {
+  const isCard = (row: ChatRow) => row.kind === 'item' && (row.item.kind === 'welcome_card' || (welcome && row.item.kind === 'feature_proposal'))
+  if (!rows.some(isCard)) return rows
+  const ordered: ChatRow[] = []
+  let held: ChatRow[] = []
+  for (const row of rows) {
+    if (isCard(row)) {
+      held.push(row)
+      continue
+    }
+    if (row.kind === 'item' && row.item.kind === 'message' && row.item.role === 'user') {
+      ordered.push(...held)
+      held = []
+    }
+    ordered.push(row)
+  }
+  return [...ordered, ...held]
 }
 
 /** A schedule_task or update_schedule call that brings a check script, which then awaits approval. */

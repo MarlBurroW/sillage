@@ -55,7 +55,7 @@ function SetupForm({ nav, hostname }: StepProps) {
     password.length >= MIN_PASSWORD &&
     password === confirm
 
-  useGate(nav, { canContinue: valid, laterAllowed: false, skipAllowed: false })
+  useGate(nav, { canContinue: valid, laterAllowed: false })
   useCommit(nav, async () => {
     const user = await api.post<CurrentUser>('/api/auth/setup', {
       username,
@@ -137,7 +137,7 @@ function SetupForm({ nav, hostname }: StepProps) {
 
 function AdminSummary({ nav, user }: StepProps) {
   const t = useTranslate()
-  useGate(nav, { canContinue: true, laterAllowed: false, skipAllowed: true })
+  useGate(nav, { canContinue: true, laterAllowed: false })
   useCommit(nav, null)
   return (
     <>
@@ -168,7 +168,7 @@ function MemberForm({ nav, user, hostname }: StepProps) {
     displayName.trim().length > 0 &&
     (!changingPassword || (password.length >= MIN_PASSWORD && password === confirm && current.length > 0))
 
-  useGate(nav, { canContinue: valid, laterAllowed: true, skipAllowed: true })
+  useGate(nav, { canContinue: valid, laterAllowed: true })
   useCommit(nav, async () => {
     if (!user) return
     const nameChanged = displayName.trim() !== user.displayName

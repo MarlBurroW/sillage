@@ -46,7 +46,7 @@ The user guide below explains what Sillage can do and where each setting lives i
 
 ## Context and tools for agents
 
-- [Give agents shared instructions and a project memory](https://usesillage.dev/guide/instructions-and-memory.md): Write the rules every agent follows, global and per project, and review what agents have learned about a project.
+- [Give agents shared instructions and a project memory](https://usesillage.dev/guide/instructions-and-memory.md): Write the rules every agent follows, for you, for everyone and per project, and review what agents have learned about a project.
 - [Manage the skill library](https://usesillage.dev/guide/skills.md): Keep skills for your agents, global or per project, install and update them from git sources and skills.sh, and let agents propose the ones they need.
 - [Connect MCP servers](https://usesillage.dev/guide/mcp-servers.md): Declare an integration once, for the whole instance or one project, and every agent that should use it gets it.
 - [Store secrets and give agents Git access](https://usesillage.dev/guide/secrets-and-git.md): Keep tokens in Sillage's encrypted store, reference them from MCP servers, and let your agents' own git and gh commands use your GitHub token.
@@ -71,6 +71,7 @@ The user guide below explains what Sillage can do and where each setting lives i
 
 - [Manage accounts and who can change what](https://usesillage.dev/guide/users-and-permissions.md): Create accounts on a Server instance, understand the administrator role and the global, project and personal scopes, and share a project with other accounts.
 - [Set your appearance and personal preferences](https://usesillage.dev/guide/appearance-and-preferences.md): Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio and news feeds.
+- [Choose the features in your interface](https://usesillage.dev/guide/features.md): Choose which features show in your interface, starting from the profile you gave, and set up the ones that need something when you turn them on.
 - [Keep the database small and back up your workspace](https://usesillage.dev/guide/storage-and-backup.md): Read how much the database weighs, lighten or delete archived conversations, archive idle ones automatically, and back up and restore the whole workspace.
 - [Keep Sillage up to date and read what changed](https://usesillage.dev/guide/updates-and-release-notes.md): How Server and Desktop learn about and apply an update, and where to read what each version brings.
 

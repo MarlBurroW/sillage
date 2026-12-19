@@ -1,11 +1,10 @@
 import { Check, Copy, Radio, ShieldCheck, Smartphone } from 'lucide-react'
-import QRCode from 'qrcode'
-import { useEffect, useState } from 'react'
 import { REMOTE_ACCESS_HTTPS_PORT, type RemoteAccessState } from '@sillage/protocol'
 import { Badge, Banner, EmptyState, IconButton, InfoHint, Switch } from '../components/ui'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { useCopy } from '../lib/clipboard'
+import { useQrCode } from '../lib/qr-code'
 import { useTranslate } from '../lib/i18n'
 import { useRemoteAccess, useSetRemoteAccess } from '../lib/remote-access'
 import { useCurrentUser } from '../lib/session'
@@ -34,8 +33,8 @@ export function RemoteAccessSettingsPage() {
 /**
  * The switch with everything it depends on: Tailscale's state, the address once enabled, and what
  * to run when Serve does not lead here, as one settings line with its state underneath. Shared
- * with the first-run tour, which offers the same setting on its own step; administrators only, as
- * the routes are.
+ * with the welcome conversation, which offers the same setting on its own card; administrators
+ * only, as the routes are.
  */
 export function RemoteAccessCard() {
   const t = useTranslate()
@@ -126,18 +125,7 @@ function Address({ state }: { state: RemoteAccessState }) {
   const t = useTranslate()
   const { state: copied, copy } = useCopy()
   const url = state.url ?? ''
-  const [qr, setQr] = useState<string | null>(null)
-  useEffect(() => {
-    let live = true
-    QRCode.toDataURL(url, { margin: 1, width: 176 })
-      .then((data) => {
-        if (live) setQr(data)
-      })
-      .catch(() => setQr(null))
-    return () => {
-      live = false
-    }
-  }, [url])
+  const qr = useQrCode(url)
 
   return (
     <div className="flex flex-wrap items-start gap-4 rounded-lg border border-line bg-surface p-4">

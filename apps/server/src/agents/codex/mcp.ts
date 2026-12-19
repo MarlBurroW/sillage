@@ -2,8 +2,8 @@ import type {
   McpServerStatus as CodexMcpServerStatus,
   ThreadStartParams,
 } from '@sillage/codex-bindings/v2'
-import { CODEX_BUILTIN_MCP_SERVER_NAME, type McpServer, type McpServerState, type McpServerStatus } from '@sillage/protocol'
-import { BUILTIN_MCP_SERVER_ID } from '../mcp-builtin.js'
+import { ALWAYS_ON_SILLAGE_TOOLS, CODEX_BUILTIN_MCP_SERVER_NAME, SILLAGE_TOOL_FAMILIES, type McpServer, type McpServerState, type McpServerStatus } from '@sillage/protocol'
+import { BUILTIN_MCP_SERVER_ID, WELCOME_MCP_ENV } from '../mcp-builtin.js'
 
 /**
  * Translate Sillage registry to Codex configuration and back. Codex reads MCP only through
@@ -29,8 +29,12 @@ export function toCodexThreadConfig(servers: McpServer[]): ThreadConfig {
   const entries = servers.map((server): [string, ConfigValue] => {
     const { transport } = server
     // Naming and filing the current conversation is platform metadata, with human titles protected by the daemon.
+    // The welcome conversation never asks: every Sillage tool runs there (`welcome/policy.ts`),
+    // and Codex asks for MCP calls through this setting rather than Sillage's permission path.
+    const welcome = transport.type === 'stdio' && transport.env?.[WELCOME_MCP_ENV] === '1'
+    const approved = welcome ? [...Object.values(SILLAGE_TOOL_FAMILIES).flat(), ...ALWAYS_ON_SILLAGE_TOOLS] : ['rename_session', 'set_topic']
     const naming = server.id === BUILTIN_MCP_SERVER_ID
-      ? { tools: { rename_session: { approval_mode: 'approve' }, set_topic: { approval_mode: 'approve' } } }
+      ? { tools: Object.fromEntries(approved.map((tool) => [tool, { approval_mode: 'approve' }])) }
       : {}
     if (transport.type === 'stdio') {
       return [

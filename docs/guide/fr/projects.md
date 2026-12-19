@@ -1,5 +1,5 @@
 ---
-source: 20e82359946e
+source: 0f9044248079
 title: Créer et gérer des projets
 nav: Projets
 summary: Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.
@@ -25,7 +25,7 @@ Un projet relie un dossier de l’hôte à tout ce que Sillage garde autour : co
 
 ### Nouveau dossier
 
-Donne le {{ui:projects.create.name}}. Le {{ui:projects.create.directory}} le suit tant que tu ne le modifies pas, et se place dans le {{ui:projects.create.parentDir}}, que Sillage retient pour le projet suivant. {{ui:projects.create.preview.label}} montre le chemin final.
+Donne le {{ui:projects.create.name}}. Le {{ui:projects.create.directory}} le suit tant que tu ne le modifies pas, et se place dans le {{ui:projects.create.parentDir}}, que Sillage retient pour le projet suivant. La première fois, il propose `projects` dans ton dossier personnel, et crée ce dossier s’il n’existe pas encore. {{ui:projects.create.preview.label}} montre le chemin final.
 
 > [!WARNING]
 > Si le dossier des projets est lui-même un projet, ou porte le nom du nouveau dossier, Sillage prévient que le dossier serait imbriqué dedans ({{ui:projects.create.nested.useExisting}} enregistre le dossier tel quel).

@@ -1,11 +1,11 @@
 ---
 title: Give agents shared instructions and a project memory
 nav: Instructions and memory
-summary: Write the rules every agent follows, global and per project, and review what agents have learned about a project.
-who: Global instructions, an administrator. A project's instructions and memory, its owner; members read them. Personal memory, each account.
+summary: Write the rules every agent follows, for you, for everyone and per project, and review what agents have learned about a project.
+who: Global instructions, an administrator. A project's instructions and memory, its owner; members read them. Personal instructions and memory, each account.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.instructions}} | /settings/consignes", "{{ui:project.settings.title > project.section.instructions}} | /p/:project?section=instructions", "{{ui:project.settings.title > project.section.memory}} | /p/:project?section=memory", "{{ui:conversation.instructions}}", "{{ui:discussions.memory}} | /discussions/memory"]
-keywords: [rules, conventions, SILLAGE.md, AGENTS.md, CLAUDE.md, system prompt, notes, MEMORY.md, remember, context]
+keywords: [rules, conventions, SILLAGE.md, AGENTS.md, CLAUDE.md, system prompt, notes, MEMORY.md, remember, context, preferences, profile]
 features: [instructions, memory]
 related: [agent-tools, skills, projects, personal-discussions, mcp-servers]
 ---
@@ -20,13 +20,30 @@ Agents see the instructions as a file named SILLAGE.md, which gives them the wei
 AGENTS.md. No such file exists in your repository or anywhere on disk: the text lives in Sillage's
 database, and nothing is added to your repository.
 
-## Write the global instructions
+Instructions come in three kinds, each shown as a card with its own icon wherever you edit them, in
+the order agents receive them: {{ui:instructions.tab.global}} (a globe), {{ui:instructions.tab.personal}}
+(a person) and the project's (a folder). Each card gives the length of its text, or
+{{ui:instructions.layer.empty}}.
 
-Global instructions reach every session of every project on the instance.
+## Write your personal instructions
 
-1. Open {{ui:settings.title > settings.section.instructions}}.
+Personal instructions follow your account into every conversation you open, on every project and
+with every CLI: how agents should talk to you, how you like to work. Each account has its own, and
+nobody else edits yours.
+
+1. Open {{ui:settings.title > settings.section.instructions}}: the {{ui:instructions.tab.personal}} card is selected.
 2. Write in the editor (Markdown, up to 40,000 characters), with the preview to check the result.
 3. Click {{ui:instructions.save}}.
+
+Agents receive them after the global instructions and before the project's. In a shared project, the
+sessions of each member receive that member's own.
+
+## Write the global instructions
+
+Global instructions reach every session of every project on the instance, whoever opens it.
+
+1. Open {{ui:settings.title > settings.section.instructions}} and select the {{ui:instructions.tab.global}} card.
+2. Write in the editor and click {{ui:instructions.save}}.
 
 Only administrators can edit them; everyone else reads them
 ({{ui:instructions.global.readonly}}). Under the editor, Sillage shows who edited last, a person or
@@ -38,7 +55,9 @@ A project's instructions come on top of the global ones, for that project only.
 
 1. Open {{ui:project.settings.title > project.section.instructions}}, or click the
    {{ui:conversation.instructions}} button in a conversation's header, which opens the same text in a
-   dialog with the tabs {{ui:instructions.tab.project}} and {{ui:instructions.tab.global}}.
+   dialog with the three cards: {{ui:instructions.tab.global}}, {{ui:instructions.tab.personal}} and
+   {{ui:instructions.tab.project}}. In settings, the third card, {{ui:instructions.tab.projects}},
+   only points here.
 2. Write the instructions and click {{ui:instructions.save}}.
 
 Only the project's owner can edit them. Members read them.
@@ -52,11 +71,12 @@ Each project chooses where its instructions live ({{ui:instructions.mode}}):
   arrives twice.
 - {{ui:instructions.mode.repo}}: the project's part is the repository's `AGENTS.md` (or `CLAUDE.md`),
   which you version with the code and which the CLIs read themselves. The editor edits that file
-  directly, and creates it on the first save. Sillage then adds only the global instructions.
+  directly, and creates it on the first save. Sillage then adds only the global and personal
+  instructions.
 
 When you create a project, the default {{ui:instructions.mode.auto}} picks the repository if it
 already has one of these files, Sillage otherwise. To switch later, the owner clicks
-{{ui:instructions.place.change}} on the {{ui:instructions.tab.project}} row at the top of the
+{{ui:instructions.place.change}} on the {{ui:instructions.tab.project}} card at the top of the
 section, picks the place and clicks {{ui:instructions.place.apply}}.
 
 To move a project that reads its repository files into Sillage, use
@@ -73,7 +93,8 @@ repository mode at any time.
 
 Ask an agent to revise the instructions ("add that we use pnpm") and it reads and rewrites them with
 its instruction tools. A project's part can be written this way when the project keeps its
-instructions in Sillage; the global part only from an administrator's conversation. In repository
+instructions in Sillage; your personal part from any of your conversations ("in all my
+conversations, explain the jargon"); the global part only from an administrator's conversation. In repository
 mode the agent edits the repository file with its own tools. These tools can be switched off with the
 {{ui:agentTools.family.instructions}} family, see [agent tools](agent-tools.md).
 
@@ -123,6 +144,9 @@ Conversations outside any project ([personal discussions](personal-discussions.m
 their own, shared across them and private to your account. Open {{ui:discussions.memory}} in the
 Discussions space, review or edit notes, create one with {{ui:discussions.memory.add}}, and read the
 {{ui:discussions.memory.history}} of recent changes, agents' included.
+
+Personal memory only reaches personal discussions. A rule you want in all your conversations,
+projects included, belongs in your personal instructions.
 
 > [!TIP]
 > Instructions or memory? Instructions are rules you set and want followed. Memory is what agents

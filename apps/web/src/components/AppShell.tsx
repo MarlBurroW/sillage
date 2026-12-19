@@ -29,7 +29,7 @@ import { Toaster } from './Toaster'
 import { ActionRunNotices } from './actions/ActionRunNotices'
 import { UpdatePrompt } from './UpdatePrompt'
 import { cx } from './ui'
-import { InterfaceTour } from './tour/InterfaceTour'
+import { WelcomeLive } from './welcome/WelcomeLive'
 import { WhatsNew } from './whats-new/WhatsNew'
 
 /**
@@ -223,7 +223,7 @@ export function AppShell() {
       {/* Outside the main column so decisions and toasts overlay every view including sidebar. */}
       <DecisionDialog />
       <RadioPlayer />
-      <InterfaceTour />
+      <WelcomeLive />
       <WhatsNew />
       <Toaster />
       <ShortcutsDialog />

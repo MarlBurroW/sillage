@@ -115,20 +115,16 @@ try {
     page.on('pageerror', (error) => errors.push(error.message))
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
     // Complete the tour through its API to focus this check on the integration.
-    await context.request.patch(base + '/api/me/settings', { data: { onboarding: { completedAt: Date.now(), pending: false } } })
+    await context.request.patch(base + '/api/me/settings', { data: { onboarding: { pending: false } } })
 
     // 1. The CLI is offered with the catalog its session reports, and no account choice without extra accounts.
     const agents = await json(await context.request.get(base + '/api/agents'))
     const copilot = agents.agents.find((entry) => entry.agent === 'copilot')
     assert.equal(copilot.installed, true, JSON.stringify(copilot))
-    assert.equal(copilot.version, '1.0.128')
+    assert.equal(copilot.version, '1.0.129')
     const models = await json(await context.request.get(base + '/api/agents/copilot/models'))
     assert.deepEqual(models.models.map((model) => model.value), ['auto', 'gpt-test'])
     await page.goto(base + '/settings/cli')
-    if (page.url().endsWith('/bienvenue')) {
-      await page.getByRole('button', { name: 'Passer la visite' }).click()
-      await page.goto(base + '/settings/cli')
-    }
     await page.getByRole('radio', { name: /GitHub Copilot/ }).click()
     await page.getByRole('combobox', { name: 'Modèle', exact: true }).click()
     await page.getByRole('option', { name: /Auto/ }).first().waitFor()

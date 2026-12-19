@@ -75,7 +75,8 @@ test('Copilot catalog puts Auto first, merges its two entries and reads per-mode
   assert.deepEqual(listing.models.models[0]!.efforts, [])
   assert.deepEqual(listing.models.models[1]!.efforts.map((effort) => effort.value), ['low', 'medium', 'high'])
   assert.equal(listing.models.models[1]!.defaultEffort, 'medium')
-  // `/model` changes state Sillage tracks; `/cwd` and `/session` would leave the conversation's directory or session.
+  // `/model` changes state Sillage tracks; `/cwd` and `/session` would leave the conversation's directory or session,
+  // `/add-dir` and `/remove-dir` (1.0.129) change folders outside its settings.
   assert.deepEqual(listing.commands.map((command) => command.name), ['compact', 'usage'])
   // The probe runs in an empty folder of Sillage's own, not in the shared temporary directory.
   assert.equal(JSON.parse(await readFile(join(root, 'launch.json'), 'utf8')).cwd, cwd)
@@ -830,7 +831,12 @@ test('Copilot interrupts the turn through session/cancel', async (t) => {
 test('Copilot quota comes from what each model call reports', async (t) => {
   // A plan billed in premium requests, as the CLI's schema describes it.
   const quota = { premium_interactions: { entitlementRequests: 300, usedRequests: 285, resetDate: '2026-12-01T00:00:00.000Z', overageAllowedWithExhaustedQuota: false }, chat: { isUnlimitedEntitlement: true, entitlementRequests: 0, usedRequests: 12 }, completions: { hasQuota: false } }
-  assert.deepEqual(copilotUsage(null), { agent: 'copilot', plan: null, limitsAvailable: false, windows: [], credits: null, fetchedAt: copilotUsage(null).fetchedAt })
+  // Nothing observed yet: read now. One call, timed from both sides; two calls could straddle a
+  // millisecond.
+  const before = Date.now()
+  const unread = copilotUsage(null)
+  assert.ok(unread.fetchedAt >= before && unread.fetchedAt <= Date.now(), String(unread.fetchedAt))
+  assert.deepEqual({ ...unread, fetchedAt: 0 }, { agent: 'copilot', plan: null, limitsAvailable: false, windows: [], credits: null, fetchedAt: 0 })
   assert.deepEqual(copilotUsage({ quota, credits: false, at: 42 }), { agent: 'copilot', plan: null, limitsAvailable: true, windows: [{ id: 'premium_interactions', label: 'Premium requests', utilization: 0.95, resetsAt: Date.parse('2026-12-01T00:00:00.000Z') }], credits: null, fetchedAt: 42 })
   // A full quota warns; only a refused request stops the account.
   const full = quotaLimit({ premium_interactions: { entitlementRequests: 300, usedRequests: 320, resetDate: '2026-12-01T00:00:00.000Z' } })!
@@ -883,4 +889,13 @@ test('a launch asks Copilot for reasoning summaries in the settings of its home'
   // The machine's home is the one named by the environment, here the test's own.
   await fixture(t)
   assert.equal(JSON.parse(await readFile(join(process.env.COPILOT_HOME!, 'settings.json'), 'utf8')).reasoningSummary, 'concise')
+})
+
+test('Copilot that refuses to start says why: a malformed settings.json stops 1.0.129', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'sillage-copilot-bad-settings-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  // Left as it is: Sillage never rewrites a settings file it cannot read.
+  await writeFile(join(home, 'settings.json'), '{\n  "reasoningSummary": "concise",\n')
+  const f = await fixture(t, { processEnv: { COPILOT_HOME: home } }, {}, { start: false })
+  await assert.rejects(f.runner.start(), /stopped \(code 1\): Error: User settings file .*settings\.json could not be parsed/)
 })

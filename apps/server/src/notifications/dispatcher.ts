@@ -5,11 +5,13 @@ import {
   NOTIFICATION_MAX_ATTACHMENTS,
   NOTIFICATION_MAX_MARKDOWN_CHARS,
   NOTIFICATIONS_PATH,
+  featureOn,
   notificationPath,
   toastPrefs,
   type AttachmentDto,
   type ConversationStatus,
   type DeleteNotificationsBody,
+  type InterfaceLandmark,
   type InAppNotification,
   type NotificationAction,
   type NotificationActionResult,
@@ -85,6 +87,10 @@ export interface Presence {
   notificationsChanged?(userId: string): void
   /** Every tab of this account, visible or not: each device decides whether to play a sound. */
   chime?(userId: string, kind: NotificationKind, conversationId: string | null): void
+  /** This account's settings changed outside its tabs: every tab rereads them. */
+  settingsChanged?(userId: string): void
+  /** Highlights a part of the interface in this account's tabs showing the conversation; returns how many. */
+  highlight?(userId: string, conversationId: string, landmark: InterfaceLandmark, caption: string): number
 }
 
 export interface OutgoingNotification {
@@ -128,6 +134,15 @@ export class Notifications {
     this.presence?.decisionsChanged(userId)
   }
 
+  settingsChanged(userId: string): void {
+    this.presence?.settingsChanged?.(userId)
+  }
+
+  /** Tabs that showed it: zero when the person has no window on the conversation. */
+  highlight(userId: string, conversationId: string, landmark: InterfaceLandmark, caption: string): number {
+    return this.presence?.highlight?.(userId, conversationId, landmark, caption) ?? 0
+  }
+
   async dispatch(userId: string, notification: OutgoingNotification): Promise<void> {
     checkNotificationContent(notification)
     const presence = this.presence
@@ -144,7 +159,8 @@ export class Notifications {
     // Two switches per kind: the toast in the open app, and the push on the account's other devices.
     const settings = readUserSettings(this.db, userId)
     if (notification.toast && toastPrefs(settings)[notification.kind]) presence?.toast(userId, notification.toast, kept ? { id: kept.id, actions, attachments: kept.attachments } : undefined)
-    if (!settings.notifications[notification.kind]) return
+    // The account switched its devices' notifications off altogether (`features.ts`).
+    if (!settings.notifications[notification.kind] || !featureOn(settings, 'phoneNotifications')) return
     // A push stays plain text: the service worker has no session to fetch a file with. A message
     // whose producer pointed at the Notifications space opens on itself there, now that it has an ID.
     // A repeat carries its row's tag, so a device replaces what it shows instead of stacking copies.

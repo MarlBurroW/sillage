@@ -433,6 +433,24 @@ test('OpenCode 2 : un quota épuisé annonce son heure de retour, levé à la r�
   assert.deepEqual(limits().slice(1), [{ type: 'quota', status: 'allowed', utilization: null, resetsAt: null }])
 })
 
+test('OpenCode 2.6.4 : la fenêtre Claude refusée nomme la limite et donne son heure exacte', async (t) => {
+  const f = await runner2Fixture(t)
+  const limits = () => f.of('usage.updated').map((event) => event.rateLimit).filter(Boolean)
+  const resetsAt = Math.floor(Date.now() / 1000) + 3600
+  const error = {
+    type: 'provider.quota',
+    message: 'Claude Code subscription limit reached (five hour).',
+    retryAfterMs: 3_590_000,
+    response: { body: JSON.stringify({ status: 'rejected', rateLimitType: 'five_hour', resetsAt }) },
+  }
+  await f.turn([started(), { type: 'session.execution.failed', data: { sessionID: ROOT, error } }])
+  assert.deepEqual(limits(), [{ type: 'five_hour', status: 'rejected', utilization: null, resetsAt: resetsAt * 1000 }])
+
+  // The next answer lifts the same window, not a generic one.
+  await f.turn([started(), step('msg_b'), stepEnded('msg_b', { input: 10, output: 5 }), succeeded()])
+  assert.deepEqual(limits().slice(1), [{ type: 'five_hour', status: 'allowed', utilization: null, resetsAt: null }])
+})
+
 test('OpenCode 2 : skills proposées et jointes au prompt, commandes séparées', async (t) => {
   const f = await runner2Fixture(t)
   await until(() => f.count('skills.updated') > 0)

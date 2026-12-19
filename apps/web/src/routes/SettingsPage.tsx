@@ -1,4 +1,4 @@
-import { AppWindow, Archive, AudioLines, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, SlidersHorizontal, Terminal, TimerReset, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
+import { AppWindow, Archive, AudioLines, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, SlidersHorizontal, Terminal, TimerReset, ToggleRight, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { formatDateTime } from '../lib/dates'
@@ -74,6 +74,14 @@ const SECTIONS: Section[] = [
     labelKey: 'settings.section.appearance',
     descriptionKey: 'settings.section.appearance.description',
     icon: <Palette size={16} />,
+  },
+  {
+    to: 'fonctionnalites',
+    group: 'personal',
+    labelKey: 'features.title',
+    descriptionKey: 'features.description',
+    keywords: (t) => t('settings.section.features.keywords'),
+    icon: <ToggleRight size={16} />,
   },
   {
     to: 'notifications',

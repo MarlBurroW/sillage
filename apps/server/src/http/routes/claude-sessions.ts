@@ -154,6 +154,7 @@ export function registerClaudeSessionRoutes(
       originLabel: null,
       scheduleId: null,
       benchmarkId: null,
+      welcome: false,
       config: JSON.stringify(config),
       status: 'idle',
       statusChangedAt: now,

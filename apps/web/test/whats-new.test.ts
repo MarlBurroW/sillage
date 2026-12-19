@@ -13,8 +13,8 @@ const highlight = (id: string, version: string): Highlight => ({
 })
 const HIGHLIGHTS = [highlight('extension', '0.52.0'), highlight('topics', '0.52.0'), highlight('oauth', '0.50.0')]
 const seen = (lastSeenVersion: string | null, showAfterUpdate = true) => ({ lastSeenVersion, showAfterUpdate })
-const plan = (installed: string, state = DEFAULT_WHATS_NEW, touring = false) =>
-  planWhatsNew({ installed, state, touring, highlights: HIGHLIGHTS })
+const plan = (installed: string, state = DEFAULT_WHATS_NEW) =>
+  planWhatsNew({ installed, state, highlights: HIGHLIGHTS })
 
 test('a build counts as the release it is made of', () => {
   assert.equal(releaseVersion('v0.52.0'), '0.52.0')
@@ -52,11 +52,6 @@ test('a release without highlights: the window for a new line, a toast for a pat
   assert.deepEqual(plan('0.53.2', seen('0.53.0')), { kind: 'toast', range: { from: '0.53.0', to: '0.53.2' } })
   assert.deepEqual(plan('0.53.1'), { kind: 'toast', range: { from: null, to: '0.53.1' } })
   assert.deepEqual(plan('0.53.0'), { kind: 'window', range: { from: null, to: '0.53.0' } })
-})
-
-test('a new account starts at the installed release; a tour in progress delays the news', () => {
-  assert.deepEqual(plan('0.52.0', DEFAULT_WHATS_NEW, true), { kind: 'record', version: '0.52.0' })
-  assert.deepEqual(plan('0.53.0', seen('0.52.0'), true), { kind: 'wait' })
 })
 
 test('switched off, updates are recorded silently', () => {

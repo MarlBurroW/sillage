@@ -15,8 +15,6 @@ export interface WhatsNewRange {
 export type WhatsNewPlan =
   /** Nothing to do: an unreadable version, or one already seen. */
   | { kind: 'none' }
-  /** Not now: a tour is under way and will be followed by the news. */
-  | { kind: 'wait' }
   /** Remember the version without showing anything. */
   | { kind: 'record'; version: string }
   /** A patch release without highlights: a toast, its notes one click away. */
@@ -45,21 +43,18 @@ export function highlightsIn(range: WhatsNewRange, highlights: readonly Highligh
 export function planWhatsNew({
   installed,
   state,
-  touring,
   highlights = HIGHLIGHTS,
 }: {
   installed: string
   state: WhatsNewState
-  /** The first-run tour or the interface tour is due. */
-  touring: boolean
   highlights?: readonly Highlight[]
 }): WhatsNewPlan {
   const to = releaseVersion(installed)
   if (!to) return { kind: 'none' }
   const seen = state.lastSeenVersion
+  // A new account starts at the installed release (`armOnboarding`), and this runs in the shell,
+  // once the first run is over: nothing covers the welcome conversation that ends it.
   if (seen !== null && compareVersions(to, seen) <= 0) return { kind: 'none' }
-  // A new account starts with the tour, not with news of a release it never lived without.
-  if (touring) return seen === null ? { kind: 'record', version: to } : { kind: 'wait' }
   if (!state.showAfterUpdate) return { kind: 'record', version: to }
   const range = { from: seen, to }
   if (highlightsIn(range, highlights).length > 0) return { kind: 'window', range }

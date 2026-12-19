@@ -16,7 +16,8 @@ export interface SelectOption<T extends string> {
 }
 
 interface SelectProps<T extends string> {
-  value: T
+  /** Null shows the placeholder: nothing chosen yet. */
+  value: T | null
   onChange: (value: T) => void
   options: SelectOption<T>[]
   label?: string
@@ -46,7 +47,8 @@ export function Select<T extends string>({
       {label ? <span className="text-sm font-medium text-ink-soft">{label}</span> : null}
 
       <RadixSelect.Root
-        value={value}
+        // Radix shows the placeholder for an empty value.
+        value={value ?? ''}
         // Radix forbids empty option values, so empty emissions cannot be user choices; they come
         // from its hidden native form-integration select. Ignore them or they overwrite settings
         // with server-rejected values.

@@ -1,17 +1,18 @@
 import type { InstructionsMode } from '@sillage/protocol'
 import { FileCode, FileText } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
 import { useTranslate, type MessageKey, type MessageParams } from '../../lib/i18n'
 import {
   useGlobalInstructions,
   useInstructionsPlace,
+  usePersonalInstructions,
   useProjectInstructions,
   useUpdateProjectInstructions,
   type InstructionsPlace,
 } from '../../lib/instructions'
+import { LAYER_ICONS, LayerCard, LayerCards, instructionsSettingsPath, linesLabel, type InstructionsLayer } from './layers'
 import { Logo } from '../Logo'
-import { ChoiceList, ConfirmDialog, IconButton, cx, type Choice } from '../ui'
+import { ChoiceList, ConfirmDialog, IconButton, type Choice } from '../ui'
 
 /**
  * Where instructions live, recognisable before reading: the Sillage mark for database rows, a code
@@ -44,67 +45,40 @@ export function instructionsPlaceLabel(t: (key: MessageKey, params?: MessagePara
 }
 
 /**
- * Both layers an agent receives, one row each, with where each is kept. In the dialog the rows also
- * pick which layer is edited below; on the project page the global row leads to its settings.
+ * Every layer an agent receives on this project, as cards in the order it reads them. In the dialog
+ * the cards pick the layer edited below; on the project page, where the editor is the project's,
+ * the other cards lead to their settings.
  */
 export function InstructionsSummary({ projectId, selected, onSelect }: {
   projectId: string
-  selected: 'project' | 'global'
-  /** Absent where only the project layer is edited: the global row then links to its settings. */
-  onSelect?: (layer: 'project' | 'global') => void
+  selected: InstructionsLayer
+  /** Absent where only the project layer is edited: the other cards then link to their settings. */
+  onSelect?: (layer: InstructionsLayer) => void
 }) {
   const t = useTranslate()
   const { data: project } = useProjectInstructions(projectId)
+  const { data: personal } = usePersonalInstructions()
   const { data: global } = useGlobalInstructions()
   const place = useInstructionsPlace(projectId)
   const [changing, setChanging] = useState(false)
+  const choose = (layer: InstructionsLayer) => (onSelect ? () => onSelect(layer) : undefined)
+  const elsewhere = (layer: 'personal' | 'global') => (onSelect ? undefined : instructionsSettingsPath(layer))
 
   return (
-    <div className="flex flex-col divide-y divide-line rounded-md border border-line text-sm">
-      <SummaryRow
-        layer={t('instructions.tab.project')}
-        current={selected === 'project'}
-        onSelect={onSelect ? () => onSelect('project') : undefined}
-        place={place ? <><InstructionsPlaceIcon mode={place.mode} className="shrink-0" /><span className="truncate">{instructionsPlaceLabel(t, place)}</span></> : null}
-        aside={project?.canEdit ? <button type="button" onClick={() => setChanging(true)} className="text-xs text-accent hover:underline">{t('instructions.place.change')}</button> : null}
-      />
-      <SummaryRow
-        layer={t('instructions.tab.global')}
-        current={selected === 'global'}
-        onSelect={onSelect ? () => onSelect('global') : undefined}
-        // Global instructions have no other home than Sillage.
-        place={<><InstructionsPlaceIcon mode="sillage" className="shrink-0" /><span className="truncate">{t('instructions.place.sillage')}</span></>}
-        aside={onSelect
-          ? global && !global.canEdit ? <span className="text-xs text-ink-faint">{t('instructions.place.adminOnly')}</span> : null
-          : <Link to="/settings/consignes" className="text-xs text-accent hover:underline">{t('instructions.place.open')}</Link>}
-      />
+    <>
+      <LayerCards label={t('instructions.section.title')}>
+        <LayerCard icon={LAYER_ICONS.global} label={t('instructions.tab.global')} status={linesLabel(t, global?.content)}
+          selected={selected === 'global'} onSelect={choose('global')} to={elsewhere('global')}
+          locked={global && !global.canEdit ? t('instructions.place.adminOnly') : undefined} />
+        <LayerCard icon={LAYER_ICONS.personal} label={t('instructions.tab.personal')} status={linesLabel(t, personal?.content)}
+          selected={selected === 'personal'} onSelect={choose('personal')} to={elsewhere('personal')} />
+        {/* Where the project keeps them is its state: the place's icon, then Sillage or the file's name. */}
+        <LayerCard icon={LAYER_ICONS.project} label={t('instructions.tab.project')} selected={selected === 'project'} onSelect={choose('project')}
+          status={place ? <><InstructionsPlaceIcon mode={place.mode} size={12} className="shrink-0" /><span className="truncate">{place.mode === 'sillage' ? t('instructions.place.sillage.short') : place.file}</span></> : null}
+          aside={project?.canEdit ? <button type="button" onClick={() => setChanging(true)} className="text-xs text-accent hover:underline">{t('instructions.place.change')}</button> : null} />
+      </LayerCards>
       {project ? <ModeDialog projectId={projectId} open={changing} onOpenChange={setChanging} mode={project.mode} /> : null}
-    </div>
-  )
-}
-
-// On phones the layer name sits above its place, so neither gets cut.
-const rowContent = 'flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5 py-2 pl-3 sm:flex-row sm:items-center sm:justify-start sm:gap-3 sm:py-0'
-
-function SummaryRow({ layer, place, aside, current, onSelect }: {
-  layer: string
-  place: ReactNode
-  aside: ReactNode
-  current: boolean
-  onSelect?: () => void
-}) {
-  const content = <>
-    <span className={cx('shrink-0 text-xs sm:w-32', current && onSelect ? 'font-medium text-ink' : 'text-ink-faint')}>{layer}</span>
-    <span className="flex max-w-full min-w-0 items-center gap-2 text-ink-soft">{place}</span>
-  </>
-  // Left edge marks the edited layer, square as the interface's other edge markers.
-  return (
-    <div className={cx('flex min-h-11 items-center gap-3 border-l-2 pr-3', current && onSelect ? 'border-accent bg-accent-wash/40' : 'border-transparent')}>
-      {onSelect
-        ? <button type="button" aria-pressed={current} onClick={onSelect} className={cx(rowContent, 'self-stretch text-left hover:text-ink')}>{content}</button>
-        : <div className={rowContent}>{content}</div>}
-      {aside}
-    </div>
+    </>
   )
 }
 

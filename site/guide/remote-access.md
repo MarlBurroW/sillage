@@ -4,7 +4,7 @@
 
 - Where: **Settings › Remote access** (address in Sillage `/settings/acces-distant`)
 - Where: **Settings › Notifications** (address in Sillage `/settings/notifications`)
-- Where: **Settings › About › First-run tour** (address in Sillage `/settings/a-propos`)
+- Where: **Settings › About › Open the welcome conversation** (address in Sillage `/settings/a-propos`)
 - Who: Setting the address and, on Desktop, remote access, is for administrators. Each account turns on notifications for its own devices.
 - Editions: Desktop and Server
 
@@ -48,13 +48,13 @@ Open the exact `https://<host>.<tailnet>.ts.net` address that Serve prints, not 
 
 ### Set the public address
 
-Sillage puts its address in notifications, webhook URLs and links it gives agents. An administrator confirms it in the first-run tour, on the **Address and phone** step, under **Public address**. It starts from the address your browser is using.
+Sillage puts its address in notifications, webhook URLs and links it gives agents. An administrator confirms it in the welcome conversation, on its **Address and phone** card, under **Public address**. It starts from the address your browser is using.
 
-Once an address is saved, Sillage answers on that host only, plus its own local address on the host itself. The tour checks that the new address responds, then takes you there to sign in again. An untouched local address is not saved. To set it later, replay the tour from **Settings › About › Replay the tour**. The address can also be set as `public_url` in the `[server]` table of the configuration file; the one saved from the tour takes precedence.
+Once an address is saved, Sillage answers on that host only, plus its own local address on the host itself. Sillage checks that the new address responds, then takes you there to sign in again. An untouched local address is not saved. To set it later, open a welcome conversation from **Settings › About › Open the welcome conversation** and ask the agent for the address. The address can also be set as `public_url` in the `[server]` table of the configuration file; the one saved from the conversation takes precedence.
 
 ## Install Sillage as an app (Server)
 
-An installable web app needs HTTPS. The tour's **Address and phone** step shows a QR code of the address and the way in:
+An installable web app needs HTTPS. In the welcome conversation, the **Address and phone** card (**From your phone** for other accounts) shows a QR code of the address and the way in:
 
 - iPhone and iPad: Safari, Share, Add to Home Screen.
 - Android: Chrome, menu, Install app.

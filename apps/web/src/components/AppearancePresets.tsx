@@ -1,13 +1,11 @@
+import { AMBIENCE_TINTS, type Ambience } from '@sillage/protocol'
 import { useTranslate } from '../lib/i18n'
 import type { useAppearance } from '../lib/appearance'
 import type { Theme } from '../lib/theme'
 import { cx } from './ui'
 
-const PRESETS = [
-  { name: 'sillage', tint: 1 },
-  { name: 'soft', tint: 0.25 },
-  { name: 'neutral', tint: 0 },
-] as const
+/** Shared with the server, which the welcome agent asks to set one. */
+const PRESETS = (Object.entries(AMBIENCE_TINTS) as [Ambience, number][]).map(([name, tint]) => ({ name, tint }))
 
 /** Change only color intensity: hue and reading comfort remain personal. */
 export function AppearancePresets({ appearance, theme }: {

@@ -127,9 +127,10 @@ export const projects = sqliteTable(
 )
 
 /**
- * SILLAGE.md: instructions maintained by Sillage, shared by Claude and Codex, injected into
- * each session's system prompt. One global row (`id` = `global`, no project) and one per
- * project (`id` = project ID).
+ * SILLAGE.md: instructions maintained by Sillage, shared by every CLI, injected into each
+ * session's system prompt. One global row (`id` = `global`), one per project (`id` = project ID)
+ * and one per account for its personal instructions (`id` = `user:<account ID>`, see
+ * `personalInstructionsId` in the protocol).
  *
  * Stored in the database rather than a file for the same reason as project images: the MCP
  * server, which rewrites it at an agent's request, only has database access.
@@ -137,6 +138,8 @@ export const projects = sqliteTable(
 export const instructions = sqliteTable('instructions', {
   id: text('id').primaryKey(),
   projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+  /** Owner of a personal section: it leaves with the account. */
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
   content: text('content').notNull(),
   updatedAt: timestamp('updated_at').notNull(),
   /** Last editor: a person, or an agent session using the MCP tools. */
@@ -743,6 +746,13 @@ export const agentRequests = sqliteTable(
         'remove_worktree',
         // Title or hide a dev server's thread card; previews are computed in the daemon.
         'describe_preview',
+        // The welcome conversation's agent: a settings card, a setting applied in the person's
+        // place, a highlighted part of the interface (card 285).
+        'show_welcome_card',
+        'apply_user_setting',
+        'show_interface',
+        // Offers to turn on a feature the person's profile left out of their interface (card 285).
+        'propose_feature',
       ],
     }).notNull(),
     /** Tool arguments as JSON, exactly as supplied by the agent. */
@@ -1044,6 +1054,12 @@ export const conversations = sqliteTable(
      * conversations itself, together with their journals.
      */
     benchmarkId: text('benchmark_id'),
+    /**
+     * The welcome conversation, where an agent sets Sillage up with the person (card 285): a
+     * personal discussion whose agent follows the welcome plan, gets the welcome tools, and may use
+     * only Sillage's tools.
+     */
+    welcome: integer('welcome', { mode: 'boolean' }).notNull().default(false),
     /** JSON AgentConfig. */
     config: text('config').notNull(),
     status: text('status')

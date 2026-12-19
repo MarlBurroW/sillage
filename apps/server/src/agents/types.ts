@@ -101,6 +101,11 @@ export interface RunnerContext {
   updateConfig(config: AgentConfig): void
   /** Reflect successful native /logout commands in the selected managed account. */
   accountSignedOut?(): Promise<void>
+  /**
+   * A decision Sillage takes for this conversation without asking anyone, or null to ask the
+   * person. Only the welcome conversation has one (`welcome/policy.ts`).
+   */
+  autoPermission?(toolName: string): PermissionDecision | null
   /** Registers pending permissions and returns request IDs. */
   openPermissionRequest(toolName: string, input: unknown): string
   closePermissionRequest(requestId: string, decision: PermissionDecision): void
