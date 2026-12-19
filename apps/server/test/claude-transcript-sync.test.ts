@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test, type TestContext } from 'node:test'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import Fastify from 'fastify'
 import { claudeTranscriptCursors, conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import { EventLog } from '../src/events/event-log.js'
@@ -285,10 +285,16 @@ test('HTTP initial import preserves the title and removes a failed partial conve
   const duplicate = await app.inject({ method: 'POST', url: `/api/projects/p/claude-sessions/${native}/import` })
   assert.equal(duplicate.statusCode, 400)
   const count = f.db.select().from(conversations).all().length
-  f.log.appendBatch = () => { throw new Error('simulated failure') }
+  const indexed = () => f.db.all<{ id: string }>(sql`SELECT DISTINCT conversation_id AS id FROM search_messages ORDER BY id`).map((row) => row.id)
+  const searchable = indexed()
+  // A failure once a batch is in, as when the transcript changes under a long import.
+  const appendBatch = f.log.appendBatch.bind(f.log)
+  f.log.appendBatch = (...args) => { appendBatch(...args); throw new Error('simulated failure') }
   const rejected = await app.inject({ method: 'POST', url: `/api/projects/p/claude-sessions/${failed}/import` })
   assert.equal(rejected.statusCode, 500)
   assert.equal(f.db.select().from(conversations).all().length, count)
+  // The journal goes with the row; its search entries, outside the cascade, go too.
+  assert.deepEqual(indexed(), searchable)
   assert.equal(announced.length, 1, 'a session removed again is not announced')
 })
 

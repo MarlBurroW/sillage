@@ -5,6 +5,7 @@ import { conversations, type ProjectRow } from '@sillage/db'
 import { readProjectDefaults, type AgentConfig, type AgentKind, type ClaudeSessionsDto } from '@sillage/protocol'
 import type { AgentRegistry, NativeSessionSource } from '../../agents/registry.js'
 import { createConversation } from '../../conversations/create.js'
+import { discardFailedImport } from '../../conversations/delete.js'
 import { conversationChange } from '../../events/app-events.js'
 import type { Services } from '../../composition.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
@@ -84,8 +85,8 @@ function registerImportRoutes(app: FastifyInstance, ctx: AppContext, { sessions,
       const info = (await source.list(project.workspacePath, home)).find((entry) => entry.sessionId === sessionId)
       if (!info) throw notFound('transcript_not_found', 'No transcript found for this session in the project folder.')
       const config = configFor(project, user.id, account)
-      // Announced once its history is in, as Claude's import is: a replay that fails removes the
-      // row before any tab lists it.
+      // Announced once its history is in, as Claude's import is, rather than at creation: a tab
+      // that listed it early would show a thread still filling.
       const unannounced = { listsChanged: () => {} }
       const row = await createConversation({ db: ctx.db, sessions, events: unannounced }, { projectId: id, userId: user.id, agent, config, worktreeId: null, cardId: null, origin: null, title: info.title })
       ctx.db.update(conversations).set({ agentSessionId: sessionId, titleSetByUser: false }).where(eq(conversations.id, row.id)).run()
@@ -96,7 +97,11 @@ function registerImportRoutes(app: FastifyInstance, ctx: AppContext, { sessions,
         return reply.status(201).send(conversationToDto(loaded, user.id, 0, null, false))
       } catch (error) {
         // A failed replay must not hold the native ID with a partial journal.
-        ctx.db.delete(conversations).where(eq(conversations.id, row.id)).run()
+        discardFailedImport(ctx.db, row.id)
+        // A status the runner set during the replay (an error, as its CLI died) went to every
+        // tab that reads the project, and a tab that did not know the conversation reread its
+        // lists on it: those tabs hear that it is gone.
+        events.listsChanged(conversationChange(row))
         throw error
       }
     } finally {

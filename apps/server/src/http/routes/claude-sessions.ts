@@ -13,6 +13,7 @@ import { type TranslatedEvent } from '../../agents/claude/transcript.js'
 import { importPreparedTranscript, prepareTranscript, savedTranscript } from '../../agents/claude/transcript-sync.js'
 import { TranscriptChanged } from '../../agents/claude/transcript-reader.js'
 import type { EventLog } from '../../events/event-log.js'
+import { discardFailedImport } from '../../conversations/delete.js'
 import { readUserSettings } from '../../settings/user-settings.js'
 import { resolveConversationCwd } from '../../workspace.js'
 import { samePath } from '../../agents/paths.js'
@@ -197,7 +198,7 @@ export function registerClaudeSessionRoutes(
       return reply.status(201).send(conversationToDto({ ...row, lastSeq }, user.id, 0, null, false))
     } catch (error) {
       // A failed initial import must not reserve the native ID with a partial journal.
-      ctx.db.delete(conversations).where(eq(conversations.id, row.id)).run()
+      discardFailedImport(ctx.db, row.id)
       throw error
     }
   })

@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm'
-import { conversations, sessionMessages, sessionWatches, type Db } from '@sillage/db'
+import { conversations, sessionMessages, sessionWatches, turnUsage, writeTransaction, type Db } from '@sillage/db'
 import type { AttachmentStore } from '../attachments/store.js'
 import { dropConversation } from '../search/search-index.js'
 import { conversationChange, type AppEvents } from '../events/app-events.js'
@@ -30,6 +30,20 @@ export async function deleteConversation(
   settleMailbox(db, id)
   db.delete(conversations).where(eq(conversations.id, id)).run()
   if (row) events.listsChanged(conversationChange(row))
+}
+
+/**
+ * Removes a conversation whose first import failed (a Claude transcript, an adopted session's
+ * history) along with what the partial replay wrote. The journal cascades; the search index and
+ * the turn usage do not. Usage outlives a deleted conversation because Sillage ran those turns:
+ * these ran elsewhere and were never adopted, so the consumption page must not count them.
+ */
+export function discardFailedImport(db: Db, id: string): void {
+  writeTransaction(db, (tx) => {
+    dropConversation(tx, id)
+    tx.delete(turnUsage).where(eq(turnUsage.conversationId, id)).run()
+    tx.delete(conversations).where(eq(conversations.id, id)).run()
+  })
 }
 
 /**
