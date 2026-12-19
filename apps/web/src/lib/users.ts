@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UserDto } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 const USERS_KEY = ['users']
 
@@ -45,7 +46,7 @@ export function useUpdateUser() {
       void queryClient.invalidateQueries({ queryKey: USERS_KEY })
       // The current account has a separate query: editing one's profile must refresh the header and
       // sidebar as well as the admin list.
-      void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() })
     },
   })
 }

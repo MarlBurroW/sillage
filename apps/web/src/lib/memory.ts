@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MemoryFileDto, MemoryMode, ProjectMemoryDto, PersonalMemoryDto } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 /** Reread on every opening: agents write without using the UI. */
 const memoryKey = (projectId: string | null) => ['memory', projectId]
@@ -20,7 +21,7 @@ export function useSetMemoryMode(projectId: string | null) {
     mutationFn: (memoryMode: MemoryMode) => api.patch<{ ok: true }>(`/api/projects/${projectId}`, { memoryMode }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: memoryKey(projectId) })
-      void queryClient.invalidateQueries({ queryKey: ['projects'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
     },
   })
 }

@@ -29,6 +29,7 @@ import {
 } from '../../../lib/tree-view'
 import { enqueueUploads, filesFromDrop } from '../../../lib/uploads'
 import { nameOf, type Actions, type Callbacks, type Picked } from './shared'
+import { queryKeys } from '../../../lib/query-keys'
 
 /** Feedback for actions with no other visible result: copying to clipboard or failures in bulk operations. */
 export type TreeNotice = { tone: 'info' | 'critical'; text: string }
@@ -209,7 +210,7 @@ export function useTreeActions({
     },
     onCopyPaths: (paths, absolute) => {
       // Root comes from the first level, always loaded when the tree displays.
-      const root = queryClient.getQueryData<TreeListingDto>(['tree', scope, ''])?.root
+      const root = queryClient.getQueryData<TreeListingDto>(queryKeys.tree.directory(scope, ''))?.root
       const text = paths.map((path) => (absolute && root ? `${root}/${path}` : path)).join('\n')
       void copyText(text).then((ok) =>
         setNotice(

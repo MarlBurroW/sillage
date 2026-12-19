@@ -3,8 +3,7 @@ import { useEffect, useRef } from 'react'
 import type { QuotaSubject, QuotasDto } from '@sillage/protocol'
 import { api } from './api'
 import { usageQuery } from './usage'
-
-export const QUOTAS_KEY = ['quotas'] as const
+import { queryKeys } from './query-keys'
 
 /** A little past the server's own cache (5 min): earlier, a read would only get the same figure back. */
 const STALE_MS = 6 * 60_000
@@ -36,7 +35,7 @@ function due(subject: QuotaSubject, failedHere: number | undefined, now: number)
 export function useQuotas(enabled = true) {
   const queryClient = useQueryClient()
   const query = useQuery({
-    queryKey: QUOTAS_KEY,
+    queryKey: queryKeys.quotas.root(),
     queryFn: () => api.get<QuotasDto>('/api/quotas'),
     enabled,
     refetchInterval: enabled ? 30_000 : false,
@@ -55,7 +54,7 @@ export function useQuotas(enabled = true) {
       .catch(() => { failed.current.set(subjectKey(next), Date.now()) })
       .finally(() => {
         reading.current = false
-        void queryClient.invalidateQueries({ queryKey: QUOTAS_KEY })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.quotas.root() })
       })
   }, [enabled, subjects, queryClient])
 

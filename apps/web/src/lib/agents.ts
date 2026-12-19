@@ -20,23 +20,22 @@ import { api } from './api'
 import { EFFORT_KEYS } from './effort-labels'
 import { useCurrentUser } from './session'
 import { useUpdateHiddenAgents, useUserSettings } from './user-settings'
+import { queryKeys, isProjectCommandsOf } from './query-keys'
 
 /**
  * CLI presence and versions on the server machine. Sillage no longer bundles binaries: omit agents
  * whose CLI is missing so users do not discover the absence through a failed first message.
  */
-const AVAILABILITY_KEY = ['agents', 'availability']
-
 async function readAvailability(client: QueryClient, force = false, signal?: AbortSignal) {
-  const previous = client.getQueryData<AgentAvailabilityListDto>(AVAILABILITY_KEY)
+  const previous = client.getQueryData<AgentAvailabilityListDto>(queryKeys.agents.availability())
   const next = await api.get<AgentAvailabilityListDto>(`/api/agents${force ? '?refresh=1' : ''}`, signal)
   for (const entry of next.agents) {
     const before = availabilityOf(previous?.agents, entry.agent)
     if (before && (before.version !== entry.version || before.path !== entry.path ||
       (entry.install.status === 'idle' && (before.install.status === 'running' || before.install.status === 'queued')))) {
       // Invalidate every account, including inactive queries kept for other conversations.
-      void client.invalidateQueries({ queryKey: ['agents', entry.agent] })
-      void client.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'project-commands' && query.queryKey[2] === entry.agent })
+      void client.invalidateQueries({ queryKey: queryKeys.agents.ofAgent(entry.agent) })
+      void client.invalidateQueries({ predicate: isProjectCommandsOf(entry.agent) })
     }
   }
   return next
@@ -45,7 +44,7 @@ async function readAvailability(client: QueryClient, force = false, signal?: Abo
 export function useAgentAvailability(enabled = true) {
   const client = useQueryClient()
   return useQuery({
-    queryKey: AVAILABILITY_KEY,
+    queryKey: queryKeys.agents.availability(),
     queryFn: ({ signal }) => readAvailability(client, false, signal),
     staleTime: 60 * 1000,
     enabled,
@@ -79,7 +78,7 @@ export function useRefreshAgentAvailability() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: () => readAvailability(client, true),
-    onSuccess: (data) => client.setQueryData(AVAILABILITY_KEY, data),
+    onSuccess: (data) => client.setQueryData(queryKeys.agents.availability(), data),
   })
 }
 
@@ -146,9 +145,9 @@ export function useInstallAgent() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (agent: AgentKind) => api.post<CliInstallStateDto>(`/api/agents/${agent}/install`, {}),
-    onSuccess: (install, agent) => client.setQueryData<AgentAvailabilityListDto>(AVAILABILITY_KEY, (data) =>
+    onSuccess: (install, agent) => client.setQueryData<AgentAvailabilityListDto>(queryKeys.agents.availability(), (data) =>
       data && ({ agents: data.agents.map((entry) => entry.agent === agent ? { ...entry, install } : entry) })),
-    onSettled: () => client.invalidateQueries({ queryKey: AVAILABILITY_KEY }),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.agents.availability() }),
   })
 }
 
@@ -156,7 +155,7 @@ export function useCancelAgentInstall() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (agent: AgentKind) => api.delete(`/api/agents/${agent}/install`),
-    onSettled: () => client.invalidateQueries({ queryKey: AVAILABILITY_KEY }),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.agents.availability() }),
   })
 }
 
@@ -256,8 +255,6 @@ export function versionMismatch(entry: AgentAvailabilityDto | undefined): string
   return translate('agent.version.mismatch', { installed: entry.version, preferred })
 }
 
-const modelsKey = (agent: AgentKind, account: string | null) => ['agents', agent, 'models', account]
-
 const modelsPath = (agent: AgentKind, account: string | null, refresh: boolean) => {
   const params = new URLSearchParams()
   if (account) params.set('account', account)
@@ -291,7 +288,7 @@ const NO_AGENTS: AgentInfoDto[] = []
  */
 export function agentModelsQuery(agent: AgentKind, enabled = true, account: string | null = null) {
   return {
-    queryKey: modelsKey(agent, account),
+    queryKey: queryKeys.agents.models(agent, account),
     queryFn: () => api.get<AgentModelsDto>(modelsPath(agent, account, false)),
     // The probe starts a CLI: do not rerun it on every composer mount or for conversations using another agent.
     staleTime: 60 * 60 * 1000,
@@ -305,7 +302,7 @@ export function useRefreshAgentModels(agent: AgentKind, account: string | null =
   const queryClient = useQueryClient()
   return async () => {
     const fresh = await api.get<AgentModelsDto>(modelsPath(agent, account, true))
-    queryClient.setQueryData(modelsKey(agent, account), fresh)
+    queryClient.setQueryData(queryKeys.agents.models(agent, account), fresh)
   }
 }
 

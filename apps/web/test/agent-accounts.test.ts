@@ -7,7 +7,6 @@ import { DEFAULT_CONFIGS, effortOf, withEffort, type AgentKind, type Antigravity
 import {
   ACCOUNT_SOURCES,
   accountListQuery,
-  agentAccountsKey,
   isExtraAccountAgent,
   isHomeAccountAgent,
   summarize,
@@ -20,6 +19,7 @@ import {
   type HomeAccountAgent,
   type StartLoginBody,
 } from '../src/lib/agent-accounts'
+import { queryKeys } from '../src/lib/query-keys'
 
 const base = { createdAt: 1, updatedAt: 2 }
 const codex = (id: string, status: CodexAccount['status'], authMode: CodexAccount['authMode']): CodexAccount =>
@@ -87,8 +87,8 @@ test("only Copilot's quota waits for a first turn, so only its draft card says s
 })
 
 test("Claude's own screens read the same cache entry as the shared hook", () => {
-  assert.deepEqual(agentAccountsKey('codex'), ['agent-accounts', 'codex'])
-  assert.deepEqual(accountListQuery('claude').queryKey, agentAccountsKey('claude'))
+  assert.deepEqual(queryKeys.agentAccounts.ofAgent('codex'), ['agent-accounts', 'codex'])
+  assert.deepEqual(accountListQuery('claude').queryKey, queryKeys.agentAccounts.ofAgent('claude'))
 })
 
 /** Runs `use` once inside a provider and hands back what it returned. */
@@ -130,8 +130,8 @@ function recordingClient() {
 
 test('useAgentAccounts reads the list of whichever CLI it is given, and nothing without one', () => {
   const client = new QueryClient()
-  client.setQueryData(agentAccountsKey('codex'), { accounts: [codex('work', 'ready', 'chatgpt'), codex('new', 'pending', null)] })
-  client.setQueryData(agentAccountsKey('copilot'), { accounts: [copilot('gh', 'ready')] })
+  client.setQueryData(queryKeys.agentAccounts.ofAgent('codex'), { accounts: [codex('work', 'ready', 'chatgpt'), codex('new', 'pending', null)] })
+  client.setQueryData(queryKeys.agentAccounts.ofAgent('copilot'), { accounts: [copilot('gh', 'ready')] })
 
   const read = (agent: ExtraAccountAgent | null) => renderHook(client, () => useAgentAccounts(agent))
   assert.deepEqual(read('codex').summaries?.map(({ id, ready }) => [id, ready]), [['work', true], ['new', false]])

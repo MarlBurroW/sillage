@@ -2,8 +2,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import { keepPreviousSuggestions } from './suggestions'
 import type { CardColumn, CardDto, CardLinkDto, CardNoteDto, CardRelationDto, CardRelationKind } from '@sillage/protocol'
 import { api } from './api'
-
-const cardsKey = (projectId: string) => ['cards', projectId]
+import { queryKeys } from './query-keys'
 
 /**
  * The project list holds card counts by column for navigation: moving, adding, or deleting a card
@@ -11,7 +10,7 @@ const cardsKey = (projectId: string) => ['cards', projectId]
  * probes Git for every project.
  */
 function invalidateCardCounts(queryClient: ReturnType<typeof useQueryClient>) {
-  void queryClient.invalidateQueries({ queryKey: ['projects'] })
+  void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
 }
 
 /**
@@ -20,7 +19,7 @@ function invalidateCardCounts(queryClient: ReturnType<typeof useQueryClient>) {
  */
 export function useCards(projectId: string | undefined, live = false) {
   return useQuery({
-    queryKey: cardsKey(projectId ?? ''),
+    queryKey: queryKeys.cards.ofProject(projectId ?? ''),
     queryFn: () => api.get<CardDto[]>(`/api/projects/${projectId}/cards`),
     enabled: Boolean(projectId),
     staleTime: 15_000,
@@ -35,7 +34,7 @@ export function useCreateCard(projectId: string) {
       api.post<CardDto>(`/api/projects/${projectId}/cards`, input),
     onSuccess: () => {
       invalidateCardCounts(queryClient)
-      return queryClient.invalidateQueries({ queryKey: cardsKey(projectId) })
+      return queryClient.invalidateQueries({ queryKey: queryKeys.cards.ofProject(projectId) })
     },
   })
 }
@@ -58,8 +57,8 @@ export function useUpdateCard(projectId: string) {
     onSuccess: (_card, patch) => {
       if (patch.column) invalidateCardCounts(queryClient)
       // The catalog shows how many cards carry each tag.
-      if (patch.tagIds) void queryClient.invalidateQueries({ queryKey: ['card-tags', projectId] })
-      return queryClient.invalidateQueries({ queryKey: cardsKey(projectId) })
+      if (patch.tagIds) void queryClient.invalidateQueries({ queryKey: queryKeys.cardTags.ofProject(projectId) })
+      return queryClient.invalidateQueries({ queryKey: queryKeys.cards.ofProject(projectId) })
     },
   })
 }
@@ -77,10 +76,10 @@ export function useDeleteCard(projectId: string) {
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/api/cards/${id}`),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: cardsKey(projectId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cards.ofProject(projectId) })
       invalidateCardCounts(queryClient)
       // Linked conversations lose their badge, invalidating their list.
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
     },
   })
 }
@@ -98,8 +97,8 @@ export function useReorderCards(projectId: string) {
       api.post<{ ok: true }>(`/api/projects/${projectId}/cards/order`, { columns }),
 
     onMutate: async (columns) => {
-      await queryClient.cancelQueries({ queryKey: cardsKey(projectId) })
-      const previous = queryClient.getQueryData<CardDto[]>(cardsKey(projectId))
+      await queryClient.cancelQueries({ queryKey: queryKeys.cards.ofProject(projectId) })
+      const previous = queryClient.getQueryData<CardDto[]>(queryKeys.cards.ofProject(projectId))
       if (!previous) return { previous }
 
       // Show the move immediately: waiting for a reply would snap the card back during the round
@@ -110,7 +109,7 @@ export function useReorderCards(projectId: string) {
       }
       const now = Date.now()
       queryClient.setQueryData(
-        cardsKey(projectId),
+        queryKeys.cards.ofProject(projectId),
         previous.map((card) => {
           const move = moved.get(card.id)
           if (!move) return card
@@ -124,12 +123,12 @@ export function useReorderCards(projectId: string) {
 
     onError: (_error, _columns, context) => {
       // Server rejection: restore the server-known order.
-      if (context?.previous) queryClient.setQueryData(cardsKey(projectId), context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.cards.ofProject(projectId), context.previous)
     },
 
     onSettled: () => {
       invalidateCardCounts(queryClient)
-      return queryClient.invalidateQueries({ queryKey: cardsKey(projectId) })
+      return queryClient.invalidateQueries({ queryKey: queryKeys.cards.ofProject(projectId) })
     },
   })
 }
@@ -154,15 +153,13 @@ export function useCardSuggestions(projectId: string | undefined, query: string 
   })
 }
 
-const notesKey = (cardId: string) => ['card-notes', cardId]
-
 /**
  * Card thread loaded separately from the board. Notes accumulate across sessions and serve only the
  * open panel: bundling them into the list would load unread text on every board display.
  */
 export function useCardNotes(cardId: string | undefined, live = false) {
   return useQuery({
-    queryKey: notesKey(cardId ?? ''),
+    queryKey: queryKeys.cardNotes.ofCard(cardId ?? ''),
     queryFn: () => api.get<CardNoteDto[]>(`/api/cards/${cardId}/notes`),
     enabled: Boolean(cardId),
     staleTime: 15_000,
@@ -180,9 +177,9 @@ export function useAddCardNote(projectId: string, cardId: string) {
     mutationFn: ({ body, publish = false }: { body: string; publish?: boolean }) =>
       api.post<CardNoteDto[]>(`/api/cards/${cardId}/notes`, { body, publish }),
     onSuccess: (notes) => {
-      queryClient.setQueryData(notesKey(cardId), notes)
+      queryClient.setQueryData(queryKeys.cardNotes.ofCard(cardId), notes)
       // The tile count comes from the board, which does not know about this addition.
-      void queryClient.invalidateQueries({ queryKey: cardsKey(projectId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cards.ofProject(projectId) })
     },
   })
 }
@@ -196,8 +193,8 @@ export function useDeleteCardNote(projectId: string, cardId: string) {
   return useMutation({
     mutationFn: (noteId: string) => api.delete<void>(`/api/card-notes/${noteId}`),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: notesKey(cardId) })
-      void queryClient.invalidateQueries({ queryKey: cardsKey(projectId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cardNotes.ofCard(cardId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cards.ofProject(projectId) })
     },
   })
 }

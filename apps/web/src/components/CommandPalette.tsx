@@ -87,6 +87,7 @@ import {
 } from './palette/rows'
 import { IconButton, cx } from './ui'
 import { useSetConversationTopic, useTopics } from '../lib/topics'
+import { queryKeys } from '../lib/query-keys'
 
 /** Stable empty topic list, so the session commands do not rebuild while topics load. */
 const NO_TOPICS: never[] = []
@@ -448,7 +449,7 @@ export function CommandPalette({
       },
       card: async () => {
         const card = await createCard({ title: text })
-        void queryClient.invalidateQueries({ queryKey: ['palette', 'catalog'] })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.palette.catalog() })
         const title = `#${card.number} ${card.title}`
         return {
           text: t('search.create.card.done'),

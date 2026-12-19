@@ -11,8 +11,7 @@ import { api } from './api'
 import { relativeDate } from './dates'
 import type { MessageKey, MessageParams } from './i18n'
 import { showTerminal } from './panel'
-
-export const ACTIONS_KEY = ['actions']
+import { queryKeys } from './query-keys'
 
 /**
  * A run this tab launched, followed until it ends so a notice can say how (`ActionRunNotices`).
@@ -65,7 +64,7 @@ const WATCH_POLL_MS = 2_000
  */
 export function useActions() {
   return useQuery({
-    queryKey: ACTIONS_KEY,
+    queryKey: queryKeys.actions.root(),
     queryFn: () => api.get<ProjectActionDto[]>('/api/actions'),
     staleTime: 5_000,
     refetchInterval: () => (watched.length > 0 ? WATCH_POLL_MS : 10_000),
@@ -75,8 +74,8 @@ export function useActions() {
 function useInvalidate() {
   const queryClient = useQueryClient()
   return (projectId?: string) => {
-    void queryClient.invalidateQueries({ queryKey: ACTIONS_KEY })
-    if (projectId) void queryClient.invalidateQueries({ queryKey: ['terminals', projectId] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.actions.root() })
+    if (projectId) void queryClient.invalidateQueries({ queryKey: queryKeys.terminals.ofProject(projectId) })
   }
 }
 

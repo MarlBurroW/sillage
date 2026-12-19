@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ConversationDto, PersonalWorkspaceDto } from '@sillage/protocol'
 import { api } from './api'
 import type { CreateProjectInput } from './projects'
+import { queryKeys } from './query-keys'
 
 export function usePersonalWorkspaces() {
   return useQuery({ queryKey: ['personal-workspaces'], queryFn: () => api.get<PersonalWorkspaceDto[]>('/api/discussions/workspaces') })
@@ -21,7 +22,7 @@ export function useContinueInProject(conversationId: string) {
     mutationFn: (input: { project: CreateProjectInput; brief: string; files: string[]; prompt?: string }) =>
       api.post<ConversationDto>(`/api/conversations/${conversationId}/project`, input),
     onSuccess: async () => {
-      await Promise.all(['projects', 'conversations', 'user-settings'].map(key => client.invalidateQueries({ queryKey: [key] })))
+      await Promise.all([queryKeys.projects.root(), queryKeys.conversations.root(), queryKeys.userSettings.root()].map((queryKey) => client.invalidateQueries({ queryKey })))
     },
   })
 }

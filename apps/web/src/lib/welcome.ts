@@ -8,9 +8,10 @@ import { useAllConversations } from './conversations'
 import { useCurrentUser } from './session'
 import { useTranslate } from './i18n'
 import { useAgentsUsage } from './usage'
-import { USER_SETTINGS_KEY, useUserSettings } from './user-settings'
+import { useUserSettings } from './user-settings'
 import { welcomeAgentOrder } from './welcome-order'
 import { wsClient } from './ws-client'
+import { queryKeys } from './query-keys'
 
 /**
  * The welcome conversation (card 285): a personal discussion where an agent sets Sillage up with
@@ -82,18 +83,18 @@ export function useStartWelcome({ firstRun = false }: { firstRun?: boolean } = {
   return useMutation({
     mutationFn: (agent: AgentKind) => api.post<ConversationDto>('/api/welcome', { agent, title: t('welcome.title') }),
     onSuccess: (created) => {
-      queryClient.setQueryData(['conversation', created.id], created)
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+      queryClient.setQueryData(queryKeys.conversation.detail(created.id), created)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
       if (firstRun) {
         // The first run's router sends every address back to it: write the conversation's
         // address first, then end the first run, and the application's router opens there (see
         // `App`).
         window.history.replaceState(null, '', conversationPath(created))
-        queryClient.setQueryData<UserSettingsDto>(USER_SETTINGS_KEY, (settings) => settings && { ...settings, onboarding: { ...settings.onboarding, pending: false, step: 0 } })
+        queryClient.setQueryData<UserSettingsDto>(queryKeys.userSettings.root(), (settings) => settings && { ...settings, onboarding: { ...settings.onboarding, pending: false, step: 0 } })
       } else {
         navigate(conversationPath(created))
       }
-      void queryClient.invalidateQueries({ queryKey: USER_SETTINGS_KEY })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.userSettings.root() })
     },
   })
 }
@@ -115,5 +116,5 @@ export function useResolveWelcomeCard(conversationId: string) {
  */
 export function useSettingsLive(): void {
   const queryClient = useQueryClient()
-  useEffect(() => wsClient.onSettingsChanged(() => void queryClient.invalidateQueries({ queryKey: USER_SETTINGS_KEY })), [queryClient])
+  useEffect(() => wsClient.onSettingsChanged(() => void queryClient.invalidateQueries({ queryKey: queryKeys.userSettings.root() })), [queryClient])
 }

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { SecretListDto, StoredSecretsDto } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 /**
  * Instance secret storage. Hooks never read values because no route returns them: the API exposes
@@ -8,11 +9,9 @@ import { api } from './api'
  * than pretend to display secrets.
  */
 
-export const SECRETS_KEY = ['secrets']
-
 export function useSecrets(enabled: boolean) {
   return useQuery({
-    queryKey: SECRETS_KEY,
+    queryKey: queryKeys.secrets.root(),
     queryFn: () => api.get<SecretListDto>('/api/secrets'),
     enabled,
   })
@@ -26,7 +25,7 @@ export function useSecrets(enabled: boolean) {
 export function useStoredSecrets(names: string[], enabled: boolean) {
   const sorted = [...names].sort()
   return useQuery({
-    queryKey: [...SECRETS_KEY, 'check', sorted],
+    queryKey: queryKeys.secrets.stored(sorted),
     queryFn: () => api.post<StoredSecretsDto>('/api/secrets/check', { names: sorted }),
     enabled: enabled && sorted.length > 0,
   })
@@ -37,7 +36,7 @@ export function usePutSecret() {
   return useMutation({
     mutationFn: (input: { name: string; value: string }) =>
       api.put<void>('/api/secrets', input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: SECRETS_KEY }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.secrets.root() }),
   })
 }
 
@@ -45,6 +44,6 @@ export function useDeleteSecret() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (name: string) => api.delete<void>(`/api/secrets/${encodeURIComponent(name)}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: SECRETS_KEY }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.secrets.root() }),
   })
 }

@@ -3,8 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BASELINE_DECISION_SOURCES, decisionSourceKindSchema, type DecisionDto } from '@sillage/protocol'
 import { api } from './api'
 import { wsClient } from './ws-client'
-
-const decisionsKey = (status: 'pending' | 'all') => ['decisions', status]
+import { queryKeys } from './query-keys'
 
 /**
  * Sources this client can display: the server sends newer ones only to clients explicitly naming
@@ -20,7 +19,7 @@ const INBOX_SOURCES = `sources=${BASELINE_DECISION_SOURCES.join(',')}`
  */
 export function useDecisions(status: 'pending' | 'all' = 'pending') {
   return useQuery({
-    queryKey: decisionsKey(status),
+    queryKey: queryKeys.decisions.byStatus(status),
     queryFn: async () => (await api.get<{ decisions: DecisionDto[] }>(`/api/decisions?status=${status}&${INBOX_SOURCES}`)).decisions,
     staleTime: 15_000,
     refetchInterval: 60_000,
@@ -42,7 +41,7 @@ export function useAnswerDecision() {
       api.post<DecisionDto>(`/api/decisions/${id}/answer`, { option, text }),
     onSuccess: (decision) => {
       queryClient.setQueryData(['decision', decision.id], decision)
-      return queryClient.invalidateQueries({ queryKey: ['decisions'] })
+      return queryClient.invalidateQueries({ queryKey: queryKeys.decisions.root() })
     },
   })
 }
@@ -54,7 +53,7 @@ export function useDecisionsLive(): void {
   useEffect(
     () =>
       wsClient.onDecisionsChanged(() => {
-        void queryClient.invalidateQueries({ queryKey: ['decisions'] })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.decisions.root() })
         void queryClient.invalidateQueries({ queryKey: ['decision'] })
       }),
     [queryClient],

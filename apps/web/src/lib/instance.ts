@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { InstanceCapabilities, InstanceInfo } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 /**
  * Instance profile: browser-accessed server or desktop app. Immutable during server lifetime, hence
@@ -9,7 +10,7 @@ import { api } from './api'
  */
 export function useInstance() {
   return useQuery({
-    queryKey: ['system', 'instance'],
+    queryKey: queryKeys.system.instance(),
     queryFn: () => api.get<InstanceInfo>('/api/system/instance'),
     staleTime: Infinity,
     retry: false,

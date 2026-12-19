@@ -4,7 +4,8 @@ import { featureExists, featureOn, withFeatureSwitches, type FeatureId, type Fea
 import { api } from './api'
 import { useInstance } from './instance'
 import type { PanelTab } from './panel'
-import { USER_SETTINGS_KEY, useUserSettings } from './user-settings'
+import { useUserSettings } from './user-settings'
+import { queryKeys } from './query-keys'
 
 /** Whether a feature shows for a given id; see `useFeatures`. */
 export type FeatureCheck = (id: FeatureId) => boolean
@@ -48,18 +49,18 @@ export function useUpdateFeatures() {
   return useMutation({
     mutationFn: (features: FeatureSwitches) => api.patch<UserSettingsDto>('/api/me/settings', { features }),
     onMutate: async (features) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, withFeatureSwitches(previous, features))
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), withFeatureSwitches(previous, features))
       return { previous }
     },
     onError: (_error, _features, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
     onSuccess: (settings, features) => {
-      queryClient.setQueryData(USER_SETTINGS_KEY, settings)
+      queryClient.setQueryData(queryKeys.userSettings.root(), settings)
       // Switched on, the news ticker reads the feeds the server fetches now.
-      if (features.news) void queryClient.invalidateQueries({ queryKey: ['news'] })
+      if (features.news) void queryClient.invalidateQueries({ queryKey: queryKeys.news.root() })
     },
   })
 }
@@ -74,6 +75,6 @@ export function useResolveFeatureProposal(conversationId: string) {
   return useMutation({
     mutationFn: ({ requestId, outcome }: ResolveFeatureProposalBody & { requestId: string }) =>
       api.post<UserSettingsDto>(`/api/conversations/${encodeURIComponent(conversationId)}/feature-proposals/${encodeURIComponent(requestId)}`, { outcome }),
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }

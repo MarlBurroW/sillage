@@ -15,6 +15,7 @@ import { useProjects } from '../lib/projects'
 import { formatBytes } from '../lib/attachments'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate, type MessageKey } from '../lib/i18n'
+import { queryKeys } from '../lib/query-keys'
 
 type Attributed = Pick<ServiceDto, 'projectId' | 'projectName' | 'conversationId' | 'conversationTitle' | 'origin'>
 
@@ -26,18 +27,18 @@ export function ServicesPage() {
   const [view, setView] = useState<'processes' | 'browsers'>('processes')
   const { data: browsers = [] } = useBrowsers()
   const query = useQuery({
-    queryKey: ['services'],
+    queryKey: queryKeys.services.root(),
     queryFn: () => api.get<ServicesDto>('/api/services'),
     refetchInterval: 5000,
   })
   const stop = useMutation({
     mutationFn: (id: string) => api.post(`/api/services/${encodeURIComponent(id)}/stop`),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: ['services'] }) },
+    onSuccess: () => { void client.invalidateQueries({ queryKey: queryKeys.services.root() }) },
   })
   const control = useMutation({
     mutationFn: ({ id, action }: { id: string; action: ServiceAppAction }) =>
       api.post(`/api/services/apps/${encodeURIComponent(id)}/${action}`),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: ['services'] }) },
+    onSuccess: () => { void client.invalidateQueries({ queryKey: queryKeys.services.root() }) },
   })
   const scannedAt = query.data?.scannedAt ?? Date.now()
   const services = query.data?.services ?? []

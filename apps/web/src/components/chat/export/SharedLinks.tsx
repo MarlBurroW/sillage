@@ -7,6 +7,7 @@ import { formatDate } from '../../../lib/dates'
 import { useTranslate } from '../../../lib/i18n'
 import { useCopy } from '../../../lib/clipboard'
 import { Banner, Button, ConfirmDialog, IconButton } from '../../ui'
+import { queryKeys } from '../../../lib/query-keys'
 
 export function SharedLinks({ conversationId }: { conversationId: string }) {
   const t = useTranslate()
@@ -14,14 +15,14 @@ export function SharedLinks({ conversationId }: { conversationId: string }) {
   const [removing, setRemoving] = useState<ConversationShareDto | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const shares = useQuery({ queryKey: ['conversation-shares', conversationId], queryFn: () => api.get<ConversationShareDto[]>('/api/conversations/' + conversationId + '/shares') })
+  const shares = useQuery({ queryKey: queryKeys.conversationShares.ofConversation(conversationId), queryFn: () => api.get<ConversationShareDto[]>('/api/conversations/' + conversationId + '/shares') })
   const revoke = async () => {
     if (!removing) return
     setBusy(true)
     try {
       await api.delete('/api/conversation-shares/' + removing.id)
       setRemoving(null)
-      await client.invalidateQueries({ queryKey: ['conversation-shares', conversationId] })
+      await client.invalidateQueries({ queryKey: queryKeys.conversationShares.ofConversation(conversationId) })
     } catch (error) { setError(error instanceof Error ? error.message : t('export.failed')) }
     finally { setBusy(false) }
   }

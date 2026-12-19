@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ClaudeAccount, type ClaudeHostLoginDto, type ClaudeLoginStatusDto } from '@sillage/protocol'
-import { accountListQuery, agentAccountsKey } from './agent-accounts'
+import { accountListQuery } from './agent-accounts'
 import { api } from './api'
 import { useCurrentUser } from './session'
+import { queryKeys } from './query-keys'
 
 /**
  * Additional Claude accounts for the current user. As with Git credentials, no hook reads a token
@@ -11,7 +12,7 @@ import { useCurrentUser } from './session'
  */
 
 /** Shared with the other CLIs' account lists, so `useAgentAccounts('claude')` reads the same cache. */
-const ACCOUNTS_KEY = agentAccountsKey('claude')
+const ACCOUNTS_KEY = queryKeys.agentAccounts.ofAgent('claude')
 const HOST_LOGIN_KEY = ['claude-host-login']
 
 /** A host login is instance-wide, so only administrators see its state. */
@@ -56,7 +57,7 @@ export function useUpdateClaudeAccount() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY })
       // Usage read with the previous token may describe a different account.
-      void queryClient.invalidateQueries({ queryKey: ['usage'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.usage.root() })
     },
   })
 }
@@ -100,11 +101,11 @@ function refreshAfterLogin(queryClient: ReturnType<typeof useQueryClient>, statu
   if (status.kind === 'host') {
     void queryClient.invalidateQueries({ queryKey: HOST_LOGIN_KEY })
     // Model lists and the CLI's own usage follow the host sign-in.
-    void queryClient.invalidateQueries({ queryKey: ['usage'] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.usage.root() })
     return
   }
   void queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY })
-  void queryClient.invalidateQueries({ queryKey: ['usage'] })
+  void queryClient.invalidateQueries({ queryKey: queryKeys.usage.root() })
 }
 
 export function useClaudeLoginStatus(loginId: string | null) {

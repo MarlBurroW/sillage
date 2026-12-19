@@ -10,6 +10,7 @@ import type { StatusItem, StatusItemKey } from './status-bar'
 import type { SubAgent } from './subagents'
 import { useAgentUsage, usageAccountOf } from './usage'
 import { useConversationWorktree } from './worktrees'
+import { queryKeys } from './query-keys'
 
 /**
  * Everything the status line can show for one session, gathered from the folded journal and the
@@ -81,7 +82,7 @@ export function useStatusData({ conversation, stream, config, runningSubAgents, 
   const wasRunning = useRef(state.turnRunning)
   useEffect(() => {
     if (wasRunning.current && !state.turnRunning) {
-      void queryClient.invalidateQueries({ queryKey: ['conversation-stats', conversation.id] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversationStats.ofConversation(conversation.id) })
     }
     wasRunning.current = state.turnRunning
   }, [state.turnRunning, queryClient, conversation.id])

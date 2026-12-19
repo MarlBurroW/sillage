@@ -15,6 +15,7 @@ import { ContentSelection } from './export/ContentSelection'
 import { PrivacyReview } from './export/PrivacyReview'
 import { SharedLinks } from './export/SharedLinks'
 import { ExportTabs } from './export/controls'
+import { queryKeys } from '../../lib/query-keys'
 
 type Manual = ExportRenderRequest['manual']
 
@@ -85,7 +86,7 @@ export default function ExportDialog({ source, onClose }: { source: Conversation
     const share = await session.publish(expiresAt)
     if (share) {
       setPublished(share); setPublishOpen(false)
-      void client.invalidateQueries({ queryKey: ['conversation-shares', source.id] })
+      void client.invalidateQueries({ queryKey: queryKeys.conversationShares.ofConversation(source.id) })
     }
   }
   const activeLabel = draft?.status === 'analyzing' ? 'export.analyzing' : draft?.status === 'rendering' ? 'export.rendering' : 'export.preparing'

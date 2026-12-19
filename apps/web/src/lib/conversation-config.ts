@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { agentConfigSchema, type AgentConfig, type ConversationDto } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 interface Snapshot {
   chosen: AgentConfig | null
@@ -36,7 +37,7 @@ class ConfigWriter {
       try {
         await api.patch(`/api/conversations/${this.id}`, { config: chosen })
         if (revision !== this.revision) return
-        const key = ['conversation', this.id]
+        const key = queryKeys.conversation.detail(this.id)
         await this.client.cancelQueries({ queryKey: key })
         if (revision !== this.revision) return
         this.client.setQueryData<ConversationDto>(key, (current) => current ? { ...current, config: chosen } : current)

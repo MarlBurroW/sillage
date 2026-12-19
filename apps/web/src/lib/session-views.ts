@@ -3,7 +3,8 @@ import { useCallback, useSyncExternalStore } from 'react'
 import { DEFAULT_SESSION_VIEWS, type SessionView, type UserSettingsDto } from '@sillage/protocol'
 import { api } from './api'
 import { translate, type MessageKey } from './i18n'
-import { USER_SETTINGS_KEY, useUserSettings } from './user-settings'
+import { useUserSettings } from './user-settings'
+import { queryKeys } from './query-keys'
 
 const PRESET_NAMES: Record<NonNullable<SessionView['preset']>, MessageKey> = {
   attention: 'wall.preset.attention',
@@ -41,15 +42,15 @@ export function useSaveSessionViews() {
   return useMutation({
     mutationFn: (sessionViews: SessionView[]) => api.patch<UserSettingsDto>('/api/me/settings', { sessionViews }),
     onMutate: async (sessionViews) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, sessionViews })
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, sessionViews })
       return { previous }
     },
     onError: (_error, _views, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(USER_SETTINGS_KEY, settings),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
   })
 }
 

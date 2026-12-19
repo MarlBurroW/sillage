@@ -32,7 +32,7 @@ registerHooks({
   load: (url, context, next) => (url.endsWith('.css') ? { format: 'module', source: '', shortCircuit: true } : next(url, context)),
 })
 const { useAgentSettings } = await import('../src/components/chat/agent-settings')
-const { agentAccountsKey } = await import('../src/lib/agent-accounts')
+const { queryKeys } = await import('../src/lib/query-keys')
 
 /**
  * What the CLI settings show, per CLI (card 330). `useAgentSettings` feeds the composer's settings
@@ -237,7 +237,7 @@ function seed(scenario: Scenario): QueryClient {
   }
   client.setQueryData(['mcp', 'servers'], { servers: MCP_SERVERS, sillageServer: true, connections: {} })
   client.setQueryData(['skill-library', 'list', null], { skills: [], enabled: scenario.library !== false })
-  if (scenario.accounts && agent !== 'opencode') client.setQueryData(agentAccountsKey(agent), { accounts: ACCOUNTS[agent] })
+  if (scenario.accounts && agent !== 'opencode') client.setQueryData(queryKeys.agentAccounts.ofAgent(agent), { accounts: ACCOUNTS[agent] })
   const sandbox = scenario.sandbox === undefined ? { state: 'available', reason: null, checkedAt: 1 } : scenario.sandbox
   if (sandbox) client.setQueryData(['claude-sandbox-support'], sandbox)
   // An administrator sees the address the host CLI is signed into.

@@ -7,6 +7,7 @@ import type {
   RepoInstructionFileDto,
 } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 /** Where a project's instructions are kept, and the repository file read when that is the place. */
 export interface InstructionsPlace {
@@ -80,7 +81,7 @@ export function useUpdateProjectInstructions(projectId: string) {
     onSuccess: (data) => {
       queryClient.setQueryData(projectKey(projectId), data)
       // The mode is also present on the project.
-      void queryClient.invalidateQueries({ queryKey: ['projects'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
     },
   })
 }

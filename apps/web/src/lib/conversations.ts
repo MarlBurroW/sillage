@@ -11,14 +11,12 @@ import type {
   SillageEvent,
 } from '@sillage/protocol'
 import { api } from './api'
-
-export const conversationsKey = (projectId: string | null) => ['conversations', projectId]
-const ALL_CONVERSATIONS_KEY = ['conversations', 'all']
+import { queryKeys } from './query-keys'
 
 /** All visible conversations for the sidebar. One query rather than one per project. */
 export function useAllConversations(enabled = true) {
   return useQuery({
-    queryKey: ALL_CONVERSATIONS_KEY,
+    queryKey: queryKeys.conversations.visible(),
     enabled,
     queryFn: () => api.get<ConversationDto[]>('/api/conversations'),
     staleTime: 10_000,
@@ -37,8 +35,8 @@ export function useReorderConversations(projectId: string | null) {
       api.post<{ ok: true }>(projectId ? `/api/projects/${projectId}/conversations/order` : '/api/discussions/order', { ids }),
 
     onMutate: async (ids) => {
-      await queryClient.cancelQueries({ queryKey: ALL_CONVERSATIONS_KEY })
-      const previous = queryClient.getQueryData<ConversationDto[]>(ALL_CONVERSATIONS_KEY)
+      await queryClient.cancelQueries({ queryKey: queryKeys.conversations.visible() })
+      const previous = queryClient.getQueryData<ConversationDto[]>(queryKeys.conversations.visible())
       if (!previous) return { previous }
 
       // Leave everything else in place: put the reordered conversations back in the slots they
@@ -55,17 +53,17 @@ export function useReorderConversations(projectId: string | null) {
         const entry = reordered[index]
         if (entry) next[slot] = entry
       })
-      queryClient.setQueryData(ALL_CONVERSATIONS_KEY, next)
+      queryClient.setQueryData(queryKeys.conversations.visible(), next)
 
       return { previous }
     },
 
     onError: (_error, _ids, context) => {
       // Server rejection: restore the order known by the server.
-      if (context?.previous) queryClient.setQueryData(ALL_CONVERSATIONS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.conversations.visible(), context.previous)
     },
 
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['conversations'] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() }),
   })
 }
 
@@ -75,7 +73,7 @@ export function useReorderConversations(projectId: string | null) {
  * refetch; the server's order replaces it on the next read. Pinned rows keep their own block.
  */
 export function bumpConversationLocally(queryClient: QueryClient, conversationId: string) {
-  const previous = queryClient.getQueryData<ConversationDto[]>(ALL_CONVERSATIONS_KEY)
+  const previous = queryClient.getQueryData<ConversationDto[]>(queryKeys.conversations.visible())
   const index = previous?.findIndex((entry) => entry.id === conversationId) ?? -1
   if (!previous || index < 0) return
   const moved = previous[index]!
@@ -85,7 +83,7 @@ export function bumpConversationLocally(queryClient: QueryClient, conversationId
   if (first === index) return
   const next = previous.filter((entry) => entry.id !== conversationId)
   next.splice(first, 0, moved)
-  queryClient.setQueryData(ALL_CONVERSATIONS_KEY, next)
+  queryClient.setQueryData(queryKeys.conversations.visible(), next)
 }
 
 export function useRenameConversation() {
@@ -94,8 +92,8 @@ export function useRenameConversation() {
     mutationFn: ({ id, title }: { id: string; title: string }) =>
       api.patch<{ ok: true }>(`/api/conversations/${id}`, { title }),
     onSuccess: (_result, { id }) => {
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
-      void queryClient.invalidateQueries({ queryKey: ['conversation', id] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.detail(id) })
     },
   })
 }
@@ -106,9 +104,9 @@ export function useMoveConversation() {
     mutationFn: ({ id, project }: { id: string; project: string }) =>
       api.post<{ projectId: string; projectName: string; pending: boolean }>(`/api/conversations/${id}/move`, { project }),
     onSuccess: (_result, { id }) => {
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
-      void queryClient.invalidateQueries({ queryKey: ['conversation', id] })
-      void queryClient.invalidateQueries({ queryKey: ['cards'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.detail(id) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cards.root() })
     },
   })
 }
@@ -123,9 +121,9 @@ export function useSetConversationCard() {
     mutationFn: ({ id, cardId }: { id: string; cardId: string | null }) =>
       api.patch<{ ok: true }>(`/api/conversations/${id}`, { cardId }),
     onSuccess: (_result, { id }) => {
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
-      void queryClient.invalidateQueries({ queryKey: ['conversation', id] })
-      void queryClient.invalidateQueries({ queryKey: ['cards'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.detail(id) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cards.root() })
     },
   })
 }
@@ -136,8 +134,8 @@ export function useArchiveConversation() {
     mutationFn: ({ id, archived }: { id: string; archived: boolean }) =>
       api.patch<{ ok: true }>(`/api/conversations/${id}`, { archived }),
     onSuccess: (_result, { id }) => {
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
-      void queryClient.invalidateQueries({ queryKey: ['conversation', id] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.detail(id) })
     },
   })
 }
@@ -157,8 +155,8 @@ export function useToggleFavorite() {
         : api.delete<{ favorite: boolean }>(`/api/conversations/${id}/favorite`),
 
     onMutate: async ({ id, favorite }) => {
-      await queryClient.cancelQueries({ queryKey: ['conversations'] })
-      const previous = queryClient.getQueriesData<ConversationDto[]>({ queryKey: ['conversations'] })
+      await queryClient.cancelQueries({ queryKey: queryKeys.conversations.root() })
+      const previous = queryClient.getQueriesData<ConversationDto[]>({ queryKey: queryKeys.conversations.root() })
 
       for (const [key, list] of previous) {
         if (!list) continue
@@ -184,15 +182,15 @@ export function useToggleFavorite() {
     },
 
     onSettled: (_result, _error, { id }) => Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['conversations'] }),
-      queryClient.invalidateQueries({ queryKey: ['conversation', id] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.conversation.detail(id) }),
     ]),
   })
 }
 
 export function useConversations(projectId: string | undefined) {
   return useQuery({
-    queryKey: conversationsKey(projectId ?? ''),
+    queryKey: queryKeys.conversations.ofProject(projectId),
     queryFn: () => api.get<ConversationDto[]>(`/api/projects/${projectId}/conversations`),
     enabled: Boolean(projectId),
     staleTime: 15_000,
@@ -201,7 +199,7 @@ export function useConversations(projectId: string | undefined) {
 
 export function useConversation(conversationId: string | undefined, listed?: ConversationDto) {
   return useQuery({
-    queryKey: ['conversation', conversationId],
+    queryKey: queryKeys.conversation.detail(conversationId),
     queryFn: () => api.get<ConversationDto>(`/api/conversations/${conversationId}`),
     enabled: Boolean(conversationId),
     // A list's row holds the same fields: enough to lay the page out while its own read is on the way.
@@ -239,11 +237,11 @@ export function useCreateConversation(projectId: string | null) {
       }),
     onSuccess: (created) => {
       // The page opening next has it already: no loading screen between a draft and its conversation.
-      queryClient.setQueryData(['conversation', created.id], created)
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
-      void queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.setQueryData(queryKeys.conversation.detail(created.id), created)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
       // Starting from a card adds a session and may move its column: reread or the board behind would be stale.
-      void queryClient.invalidateQueries({ queryKey: ['cards'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cards.root() })
     },
   })
 }
@@ -253,8 +251,8 @@ export function useDeleteConversation() {
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/api/conversations/${id}`),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
-      void queryClient.invalidateQueries({ queryKey: ['projects'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
     },
   })
 }
@@ -384,7 +382,7 @@ export function handoffConversation(
 /** Context received from a continuation's source; absent in other conversations. */
 export function useHandoff(conversationId: string | undefined, enabled: boolean) {
   return useQuery({
-    queryKey: ['conversation', conversationId, 'handoff'],
+    queryKey: queryKeys.conversation.handoff(conversationId),
     queryFn: () => api.get<HandoffDto>(`/api/conversations/${conversationId}/handoff`),
     enabled: Boolean(conversationId) && enabled,
     staleTime: Infinity,

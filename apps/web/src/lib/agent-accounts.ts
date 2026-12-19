@@ -14,6 +14,7 @@ import type {
   StartAntigravityLogin,
 } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 /**
  * Additional CLI accounts of the current user, one source per CLI. Every CLI's routes follow
@@ -185,9 +186,8 @@ export function summarize<A extends ExtraAccountAgent>(agent: A, accounts: reado
   return accounts.map((account) => source.toSummary(account))
 }
 
-export const agentAccountsKey = (agent: ExtraAccountAgent | null) => ['agent-accounts', agent]
 /**
- * Outside `agentAccountsKey`, not nested under it, for the same reason as Claude's login (see
+ * Outside `queryKeys.agentAccounts`, not nested under it, for the same reason as Claude's login (see
  * `claude-accounts.ts`): invalidating the list must not reread a sign-in whose completion
  * invalidates the list.
  */
@@ -201,7 +201,7 @@ const fetchList = <A extends ExtraAccountAgent>(agent: A) => () => api.get<{ acc
 
 /** The account list query, shared with `useClaudeAccounts` so Claude's screens read the same cache. */
 export function accountListQuery<A extends ExtraAccountAgent>(agent: A) {
-  return { queryKey: agentAccountsKey(agent), queryFn: fetchList(agent), staleTime: LIST_STALE_TIME }
+  return { queryKey: queryKeys.agentAccounts.ofAgent(agent), queryFn: fetchList(agent), staleTime: LIST_STALE_TIME }
 }
 
 /**
@@ -211,7 +211,7 @@ export function accountListQuery<A extends ExtraAccountAgent>(agent: A) {
  */
 export function useAgentAccounts<A extends ExtraAccountAgent>(agent: A | null, enabled = true) {
   const query = useQuery({
-    queryKey: agentAccountsKey(agent),
+    queryKey: queryKeys.agentAccounts.ofAgent(agent),
     queryFn: agent === null ? skipToken : fetchList(agent),
     enabled,
     staleTime: LIST_STALE_TIME,
@@ -223,9 +223,9 @@ export function useAgentAccounts<A extends ExtraAccountAgent>(agent: A | null, e
 
 /** What a sign-in or sign-out changes beyond the login itself: the list, usage, maybe models. */
 function refreshAfterSignIn(queryClient: QueryClient, agent: HomeAccountAgent) {
-  void queryClient.invalidateQueries({ queryKey: agentAccountsKey(agent) })
-  void queryClient.invalidateQueries({ queryKey: ['usage'] })
-  if (ACCOUNT_SOURCES[agent].modelsFollowSignIn) void queryClient.invalidateQueries({ queryKey: ['agents', agent] })
+  void queryClient.invalidateQueries({ queryKey: queryKeys.agentAccounts.ofAgent(agent) })
+  void queryClient.invalidateQueries({ queryKey: queryKeys.usage.root() })
+  if (ACCOUNT_SOURCES[agent].modelsFollowSignIn) void queryClient.invalidateQueries({ queryKey: queryKeys.agents.ofAgent(agent) })
 }
 
 /**
@@ -236,7 +236,7 @@ export function useCreateAgentAccount() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ agent, label }: { agent: HomeAccountAgent; label: string }) => api.post<HomeAccount>(listPath(agent), { label }),
-    onSuccess: (_account, { agent }) => void queryClient.invalidateQueries({ queryKey: agentAccountsKey(agent) }),
+    onSuccess: (_account, { agent }) => void queryClient.invalidateQueries({ queryKey: queryKeys.agentAccounts.ofAgent(agent) }),
   })
 }
 
@@ -244,7 +244,7 @@ export function useRenameAgentAccount(agent: HomeAccountAgent) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, label }: { id: string; label: string }) => api.patch<void>(accountPath(agent, id), { label }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: agentAccountsKey(agent) }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.agentAccounts.ofAgent(agent) }),
   })
 }
 
@@ -252,7 +252,7 @@ export function useDeleteAgentAccount(agent: HomeAccountAgent) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(accountPath(agent, id)),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: agentAccountsKey(agent) }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.agentAccounts.ofAgent(agent) }),
   })
 }
 

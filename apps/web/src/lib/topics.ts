@@ -1,20 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ConversationDto, TopicDto, UserSettingsDto } from '@sillage/protocol'
 import { api } from './api'
-import { USER_SETTINGS_KEY, useUserSettings } from './user-settings'
+import { useUserSettings } from './user-settings'
+import { queryKeys } from './query-keys'
 
 /**
  * A project's topics: named, coloured groups of its sessions and cards. The session list, the
  * board, the draft page and the palette all read them here; each decides how to show them.
  */
 
-const topicsKey = (projectId: string) => ['topics', projectId]
-const ALL_CONVERSATIONS_KEY = ['conversations', 'all']
-
 /** Headings in their order. Agents create topics while working, so they refresh with the lists. */
 export function useTopics(projectId: string | null | undefined) {
   return useQuery({
-    queryKey: topicsKey(projectId ?? ''),
+    queryKey: queryKeys.topics.ofProject(projectId ?? ''),
     queryFn: () => api.get<TopicDto[]>(`/api/projects/${projectId}/topics`),
     enabled: Boolean(projectId),
     staleTime: 15_000,
@@ -27,9 +25,9 @@ function useTopicsMutation<T>(projectId: string, request: (input: T) => Promise<
   return useMutation({
     mutationFn: request,
     onSuccess: (topics) => {
-      queryClient.setQueryData(topicsKey(projectId), topics)
-      void queryClient.invalidateQueries({ queryKey: ['cards', projectId] })
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+      queryClient.setQueryData(queryKeys.topics.ofProject(projectId), topics)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cards.ofProject(projectId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
     },
   })
 }
@@ -38,7 +36,7 @@ export function useCreateTopic(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: { name: string; color?: string }) => api.post<TopicDto>(`/api/projects/${projectId}/topics`, input),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: topicsKey(projectId) }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.topics.ofProject(projectId) }),
   })
 }
 
@@ -58,17 +56,17 @@ export function useReorderTopics(projectId: string) {
   return useMutation({
     mutationFn: (ids: string[]) => api.post<TopicDto[]>(`/api/projects/${projectId}/topics/order`, { ids }),
     onMutate: (ids) => {
-      const previous = queryClient.getQueryData<TopicDto[]>(topicsKey(projectId))
+      const previous = queryClient.getQueryData<TopicDto[]>(queryKeys.topics.ofProject(projectId))
       if (previous) {
         const byId = new Map(previous.map((topic) => [topic.id, topic]))
-        queryClient.setQueryData(topicsKey(projectId), ids.map((id, position) => ({ ...byId.get(id)!, position })).filter((topic) => topic.id))
+        queryClient.setQueryData(queryKeys.topics.ofProject(projectId), ids.map((id, position) => ({ ...byId.get(id)!, position })).filter((topic) => topic.id))
       }
       return { previous }
     },
     onError: (_error, _ids, context) => {
-      if (context?.previous) queryClient.setQueryData(topicsKey(projectId), context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.topics.ofProject(projectId), context.previous)
     },
-    onSuccess: (topics) => queryClient.setQueryData(topicsKey(projectId), topics),
+    onSuccess: (topics) => queryClient.setQueryData(queryKeys.topics.ofProject(projectId), topics),
   })
 }
 
@@ -81,18 +79,18 @@ export function useSetConversationTopic() {
   return useMutation({
     mutationFn: ({ id, topicId }: { id: string; topicId: string | null }) => api.put<void>(`/api/conversations/${id}/topic`, { topicId }),
     onMutate: async ({ id, topicId }) => {
-      await queryClient.cancelQueries({ queryKey: ALL_CONVERSATIONS_KEY })
-      const previous = queryClient.getQueryData<ConversationDto[]>(ALL_CONVERSATIONS_KEY)
-      if (previous) queryClient.setQueryData(ALL_CONVERSATIONS_KEY, previous.map((entry) => (entry.id === id ? { ...entry, topicId } : entry)))
+      await queryClient.cancelQueries({ queryKey: queryKeys.conversations.visible() })
+      const previous = queryClient.getQueryData<ConversationDto[]>(queryKeys.conversations.visible())
+      if (previous) queryClient.setQueryData(queryKeys.conversations.visible(), previous.map((entry) => (entry.id === id ? { ...entry, topicId } : entry)))
       return { previous }
     },
     onError: (_error, _input, context) => {
-      if (context?.previous) queryClient.setQueryData(ALL_CONVERSATIONS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.conversations.visible(), context.previous)
     },
     onSettled: (_result, _error, { id }) => {
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
-      void queryClient.invalidateQueries({ queryKey: ['conversation', id] })
-      void queryClient.invalidateQueries({ queryKey: ['cards'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.detail(id) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cards.root() })
     },
   })
 }
@@ -108,15 +106,15 @@ export function useFoldedTopics() {
   const update = useMutation({
     mutationFn: (collapsedTopics: string[]) => api.patch<UserSettingsDto>('/api/me/settings', { collapsedTopics }),
     onMutate: async (collapsedTopics) => {
-      await queryClient.cancelQueries({ queryKey: USER_SETTINGS_KEY })
-      const previous = queryClient.getQueryData<UserSettingsDto>(USER_SETTINGS_KEY)
-      if (previous) queryClient.setQueryData(USER_SETTINGS_KEY, { ...previous, collapsedTopics })
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, collapsedTopics })
       return { previous }
     },
     onError: (_error, _ids, context) => {
-      if (context?.previous) queryClient.setQueryData(USER_SETTINGS_KEY, context.previous)
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (next) => queryClient.setQueryData(USER_SETTINGS_KEY, next),
+    onSuccess: (next) => queryClient.setQueryData(queryKeys.userSettings.root(), next),
   })
   const setFolded = (topicId: string, value: boolean) => {
     const next = new Set(folded)

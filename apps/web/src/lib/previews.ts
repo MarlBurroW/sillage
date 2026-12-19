@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { PREVIEW_SHARE_HOURS, PreviewCheckDto, PreviewListDto, PreviewOpenDto, PreviewShareDto, PreviewShareListDto, PreviewStopDto, PreviewTargetDto, StoppedPreviewListDto } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 /**
  * Dev-server previews (card #113): what can be previewed, and opening one. Screens decide the
@@ -77,7 +78,7 @@ export function useStopPreview() {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['previews'] })
-      void queryClient.invalidateQueries({ queryKey: ['services'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.services.root() })
     },
   })
 }

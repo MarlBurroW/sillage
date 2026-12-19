@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { useQueryClient } from '@tanstack/react-query'
 import type { ConversationDto, ConversationMetrics, ConversationStatus } from '@sillage/protocol'
 import { wsClient } from './ws-client'
+import { queryKeys } from './query-keys'
 
 /**
  * Socket-pushed statuses outside the REST cache. The conversation list is a snapshot taken at load
@@ -177,12 +178,12 @@ export function useStatusFeed(): void {
         // A session created elsewhere must enter the overview without reload. Its first status is
         // enough; later tokens do not trigger another query.
         if (!statuses.has(conversationId)) {
-          const known = queryClient.getQueryData<ConversationDto[]>(['conversations', 'all'])
+          const known = queryClient.getQueryData<ConversationDto[]>(queryKeys.conversations.visible())
           if (known && !known.some((entry) => entry.id === conversationId)) {
-            void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+            void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
             // An unknown thread may be a scheduled or benchmark run that just started.
-            void queryClient.invalidateQueries({ queryKey: ['schedules'] })
-            void queryClient.invalidateQueries({ queryKey: ['benchmarks'] })
+            void queryClient.invalidateQueries({ queryKey: queryKeys.schedules.root() })
+            void queryClient.invalidateQueries({ queryKey: queryKeys.benchmarks.root() })
           }
         }
         const metricsChanged = !sameMetrics(metrics.get(conversationId), pushed)
@@ -199,10 +200,10 @@ export function useStatusFeed(): void {
         if (wasBusy && !busy) {
           settledAt.set(conversationId, Date.now())
           // A completed turn may have committed or written in a worktree: reread worktrees.
-          void queryClient.invalidateQueries({ queryKey: ['worktree-status'] })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.root() })
           // Agents attach their sessions to cards and grow the tag catalog outside any route.
-          void queryClient.invalidateQueries({ queryKey: ['cards'] })
-          void queryClient.invalidateQueries({ queryKey: ['card-tags'] })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.cards.root() })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.cardTags.root() })
         }
         if (busy) settledAt.delete(conversationId)
         if (busy || wasBusy || (seqs.get(conversationId) ?? 0) !== lastNotableSeq) activity.set(conversationId, Date.now())
@@ -225,26 +226,26 @@ export function useStatusFeed(): void {
         seqs.clear()
         metrics.clear()
         emit()
-        void queryClient.invalidateQueries({ queryKey: ['project-folders'] })
-        void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.projectFolders.root() })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
       },
       onListsChanged: () => {
         if (listsTimer !== null) return
         listsTimer = window.setTimeout(() => {
           listsTimer = null
-          void queryClient.invalidateQueries({ queryKey: ['conversations'] })
-          void queryClient.invalidateQueries({ queryKey: ['projects'] })
-          void queryClient.invalidateQueries({ queryKey: ['schedules'] })
-          void queryClient.invalidateQueries({ queryKey: ['actions'] })
-          void queryClient.invalidateQueries({ queryKey: ['worktree-status'] })
-          void queryClient.invalidateQueries({ queryKey: ['project-folders'] })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.schedules.root() })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.actions.root() })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.root() })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.projectFolders.root() })
           // Agents attach their sessions to cards and grow the tag catalog outside any route.
-          void queryClient.invalidateQueries({ queryKey: ['cards'] })
-          void queryClient.invalidateQueries({ queryKey: ['card-tags'] })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.cards.root() })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.cardTags.root() })
           // Anyone in a shared project, and agents, add, rename and fill topics.
-          void queryClient.invalidateQueries({ queryKey: ['topics'] })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.topics.root() })
           // The open thread's header must also reflect renames or deletion elsewhere without requiring navigation away.
-          void queryClient.invalidateQueries({ queryKey: ['conversation'] })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.root() })
         }, LISTS_REFRESH_DELAY_MS)
       },
     })
@@ -265,7 +266,7 @@ export function useRevalidateLists(): () => void {
   const queryClient = useQueryClient()
   return useCallback(() => {
     wsClient.check()
-    void queryClient.refetchQueries({ queryKey: ['conversations'], type: 'active', stale: true })
+    void queryClient.refetchQueries({ queryKey: queryKeys.conversations.root(), type: 'active', stale: true })
   }, [queryClient])
 }
 
@@ -290,8 +291,8 @@ export function useRefreshLists(): { refreshing: boolean; refresh: () => void } 
       // `cancelRefetch: false`: reconnection just restarted the list query; join that read instead
       // of interrupting it with an identical one.
       await Promise.all([
-        queryClient.refetchQueries({ queryKey: ['conversations'], type: 'active' }, { cancelRefetch: false }),
-        queryClient.refetchQueries({ queryKey: ['projects'], type: 'active' }, { cancelRefetch: false }),
+        queryClient.refetchQueries({ queryKey: queryKeys.conversations.root(), type: 'active' }, { cancelRefetch: false }),
+        queryClient.refetchQueries({ queryKey: queryKeys.projects.root(), type: 'active' }, { cancelRefetch: false }),
       ])
     }
 

@@ -2,9 +2,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { configAccount, type AgentConfig, type AgentKind, type AgentUsage, type UsageResetOutcome, type UsageWindow } from '@sillage/protocol'
 import { api } from './api'
 import { translate, type MessageKey } from './i18n'
-
-/** `account` identifies an additional Claude account, null for the CLI login. */
-const usageKey = (agent: AgentKind, account: string | null) => ['usage', agent, account]
+import { queryKeys } from './query-keys'
 
 const usagePath = (agent: AgentKind, account: string | null, refresh: boolean) => {
   const params = new URLSearchParams()
@@ -19,7 +17,7 @@ const usagePath = (agent: AgentKind, account: string | null, refresh: boolean) =
  * the wall read an account shows that figure at once.
  */
 export function usageQuery(agent: AgentKind, account: string | null) {
-  return { queryKey: usageKey(agent, account), queryFn: () => api.get<AgentUsage>(usagePath(agent, account, false)) }
+  return { queryKey: queryKeys.usage.ofAccount(agent, account), queryFn: () => api.get<AgentUsage>(usagePath(agent, account, false)) }
 }
 
 /**
@@ -45,7 +43,7 @@ export function useRefreshUsage(agent: AgentKind, account: string | null = null)
 
   return async () => {
     const fresh = await api.get<AgentUsage>(usagePath(agent, account, true))
-    queryClient.setQueryData(usageKey(agent, account), fresh)
+    queryClient.setQueryData(queryKeys.usage.ofAccount(agent, account), fresh)
   }
 }
 
@@ -57,7 +55,7 @@ export function useConsumeUsageReset(agent: AgentKind, account: string | null = 
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api.post<{ outcome: UsageResetOutcome; resumed: number }>(`/api/agents/${agent}/usage/reset`, { account }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['usage', agent] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.usage.ofAgent(agent) }),
   })
 }
 
@@ -118,7 +116,7 @@ export function useAgentsUsage(agents: readonly AgentKind[], probe = true) {
 export function useAccountsUsage(agent: AgentKind, accounts: (string | null)[], enabled: boolean) {
   return useQueries({
     queries: accounts.map((account) => ({
-      queryKey: usageKey(agent, account),
+      queryKey: queryKeys.usage.ofAccount(agent, account),
       queryFn: () => api.get<AgentUsage>(usagePath(agent, account, false)),
       enabled,
       staleTime: 0,

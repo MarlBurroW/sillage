@@ -6,13 +6,13 @@ import type { MessageItem } from '../../lib/chat-fold'
 import {
   bumpConversationLocally,
   compactConversation,
-  conversationsKey,
   forkConversation,
   sendMessage,
   steerConversation,
 } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
 import { recordPerformance } from '../../lib/performance-diagnostics'
+import { queryKeys } from '../../lib/query-keys'
 
 type Submit = (text: string, attachmentIds: string[], mentions: string[], skills: string[], clientMessageId: string, voice?: boolean) => Promise<void>
 
@@ -60,7 +60,7 @@ export function useConversationActions({
       setActionError(null)
       try {
         const branch = await forkConversation(conversationId, message.seq - 1)
-        void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
         const draft = message.blocks
           .filter((block) => block.type === 'text')
           .map((block) => block.text)
@@ -110,7 +110,7 @@ export function useConversationActions({
     await sendMessage(conversationId, clientMessageId, text, attachmentIds, mentions, skills, voice)
     bumpConversationLocally(queryClient, conversationId)
     recordPerformance('send', { configMs, postMs: performance.now() - started - configMs })
-    void queryClient.invalidateQueries({ queryKey: conversationsKey(projectId) })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.ofProject(projectId) })
   }
 
   const steer: Submit = async (text, attachmentIds, mentions, skills, clientMessageId, voice) => {

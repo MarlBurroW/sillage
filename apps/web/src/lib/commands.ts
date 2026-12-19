@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { AgentKind, ProjectCommandsDto } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 /**
  * Slash commands recognized in the project directory before a conversation exists. After creation,
@@ -16,7 +17,7 @@ export function useProjectCommands(
   account: string | null = null,
 ) {
   return useQuery({
-    queryKey: ['project-commands', projectId, agent, worktreeId, account],
+    queryKey: queryKeys.projectCommands.list(projectId, agent, worktreeId, account),
     queryFn: () => {
       const params = new URLSearchParams({ agent })
       if (account) params.set('account', account)

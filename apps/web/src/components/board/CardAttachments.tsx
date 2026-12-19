@@ -6,6 +6,7 @@ import { api } from '../../lib/api'
 import { formatBytes, uploadAttachment } from '../../lib/attachments'
 import { useTranslate } from '../../lib/i18n'
 import { Button, IconButton, cx } from '../ui'
+import { queryKeys } from '../../lib/query-keys'
 
 export function CardAttachments({ cardId, projectId }: { cardId: string; projectId: string }) {
   const t = useTranslate()
@@ -17,7 +18,7 @@ export function CardAttachments({ cardId, projectId }: { cardId: string; project
   const key = ['card-attachments', cardId]
   const files = useQuery({ queryKey: key, queryFn: () => api.get<AttachmentDto[]>(endpoint) })
   const refresh = async () => {
-    await Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ['cards', projectId] })])
+    await Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: queryKeys.cards.ofProject(projectId) })])
   }
   const upload = useMutation({
     mutationFn: async (selected: File[]) => {

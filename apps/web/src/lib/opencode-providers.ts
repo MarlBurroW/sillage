@@ -13,6 +13,7 @@ import type {
   OpencodeProviderModelsListDto,
 } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 /**
  * OpenCode model providers, for administrators: a connection serves the whole machine. Secrets go
@@ -22,7 +23,7 @@ import { api } from './api'
 const PROVIDERS_KEY = ['opencode-providers']
 const CUSTOM_KEY = ['opencode-custom-providers']
 /** The model catalog lists what connected providers offer: it follows each change. */
-const MODELS_KEY = ['agents', 'opencode', 'models']
+const MODELS_KEY = queryKeys.agents.modelsOf('opencode')
 /** Every model of every provider, hidden ones included, with what is offered. */
 const PROVIDER_MODELS_KEY = ['opencode-provider-models']
 

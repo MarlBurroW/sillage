@@ -16,12 +16,13 @@ import {
 import { availabilityOf, unavailableReason, useAgentAvailability } from '../../lib/agents'
 import { ApiRequestError } from '../../lib/api'
 import { comparisonsFromBenchmark, newRowKey, presetBody, type LineupRow, type MeasuredRows } from '../../lib/benchmark-lineup'
-import { BENCHMARKS_KEY, useBenchmarkPresets, useUpdateBenchmarkLineup } from '../../lib/benchmarks'
+import { useBenchmarkPresets, useUpdateBenchmarkLineup } from '../../lib/benchmarks'
 import { useTranslate } from '../../lib/i18n'
 import { useUserSettings } from '../../lib/user-settings'
 import { Banner, Button, ConfirmDialog, IconButton } from '../ui'
 import { LineupEditor, type LockedRow } from './LineupEditor'
 import { SavePresetDialog } from './PresetDialogs'
+import { queryKeys } from '../../lib/query-keys'
 
 const ACTIVE = new Set<BenchmarkRunDto['status']>(['running', 'checking'])
 
@@ -161,8 +162,8 @@ export default function LineupDialog({ benchmark, intent, onClose }: {
           if (error instanceof ApiRequestError && error.code === 'benchmark_lineup_changed') {
             setStale(true)
             setFresh(null)
-            void queryClient.refetchQueries({ queryKey: BENCHMARKS_KEY }).then(() => {
-              const current = queryClient.getQueryData<BenchmarkDto[]>(BENCHMARKS_KEY)?.find((entry) => entry.id === benchmark.id)
+            void queryClient.refetchQueries({ queryKey: queryKeys.benchmarks.root() }).then(() => {
+              const current = queryClient.getQueryData<BenchmarkDto[]>(queryKeys.benchmarks.root())?.find((entry) => entry.id === benchmark.id)
               if (current) setFresh(current)
             })
           }
