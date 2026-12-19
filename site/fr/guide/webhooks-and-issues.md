@@ -63,7 +63,9 @@ Sous **Configuration**, la page de l’automatisation a cinq sections :
   sujet), si l’agent peut te demander une décision (voir plus bas), le champ
   **Sujet**, l’en-tête **En-tête d’identifiant de livraison** (pour ignorer un
   appel qu’un service envoie deux fois), et **Lancements par heure avant la pause** (10 par défaut). Au-delà, l’automatisation se met en pause et te
-  prévient : vérifie qu’elle ne se déclenche pas elle-même, puis **Reprendre**.
+  prévient dans Notifications, comme une tâche en échec (l’interrupteur
+  **Tâche planifiée en échec** règle les deux) : vérifie qu’elle ne se déclenche pas elle-même,
+  puis **Reprendre**.
   Les sessions qui marquent leurs propres publications GitHub ou GitLab sont reconnues et comptées
   dans une limite de chaîne de lancements, pour empêcher les boucles.
 
