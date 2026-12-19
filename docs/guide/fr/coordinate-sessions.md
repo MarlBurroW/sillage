@@ -1,12 +1,12 @@
 ---
-source: 58cfe627fb5c
+source: a76babf629c3
 title: Faire travailler des sessions ensemble
 nav: Sessions qui coopèrent
 summary: Laisse une session écrire à une autre, attendre qu’elle ait fini, déléguer du travail à une nouvelle session et atteindre tes autres projets.
 who: Toute personne qui travaille dans un projet. L’interrupteur qui laisse les agents d’un projet agir sur tes autres projets, et les familles d’outils du projet, sont réglés par le propriétaire du projet ; les défauts de l’instance, par un administrateur. Seul le propriétaire d’une conversation livre ou écarte un message retenu pour elle.
 editions: [desktop, server]
 where: ["{{ui:project.settings.title > project.section.agents > agentTools.project.title}} | /p/:project?section=agents", "{{ui:settings.title > settings.section.agentTools}} | /settings/outils-agents"]
-keywords: [multi-agent, déléguer, message, réveiller, notifier, orchestrer, parallèle, sous-session, start_session, inter-projets]
+keywords: [plusieurs agents, multi-agent, déléguer, message, réveiller, notifier, orchestrer, parallèle, sous-session, start_session, inter-projets]
 features: [coordination, cross-projects]
 related: [agent-tools, worktrees, board, topics, find-your-work, scheduled-tasks]
 ---

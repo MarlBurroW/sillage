@@ -1,9 +1,13 @@
 // Tracé artwork for the static site. Both themes share the same geometry.
 // Run with --check to verify the committed sheets without rewriting them.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { capabilityDrawings } from './site-art-capabilities.mjs'
 import { voiceCover } from './site-art-devblog.mjs'
+import { fleetDrawing } from './site-art-fleet.mjs'
+import { firstSession, guideBook } from './site-art-journey.mjs'
 import { pageDrawings } from './site-art-pages.mjs'
 import { routeDrawing } from './site-art-route.mjs'
+import { studioDrawing } from './site-art-studio.mjs'
 import { machines } from './site-art-systems.mjs'
 
 const output = new URL('../site/art/', import.meta.url)
@@ -60,6 +64,7 @@ function svg(width, height, body, defs = '') {
 }
 
 // Restart the sequence at sunrise and moonrise so the ridges and trees never shift.
+const landscapeSeed = 563567
 let seed
 const rand = () => {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -69,10 +74,10 @@ const round = (x) => +x.toFixed(1),
   mix = (a, b, t) => a + (b - a) * t
 const clamp = (x) => Math.min(Math.max(x, 0), 1)
 const path = (pts) => 'M' + pts.map(([x, y]) => round(x) + ' ' + round(y)).join(' ')
-function profile(knots, noise) {
+function profile(knots, noise, spacing = 8) {
   const points = []
   function split(x, y, u, v) {
-    if (u - x <= 8) {
+    if (u - x <= spacing) {
       points.push([x, y])
       return
     }
@@ -88,7 +93,7 @@ function profile(knots, noise) {
   return points
 }
 for (const mode of ['lake', 'light', 'dark']) {
-  seed = 563567
+  seed = landscapeSeed
   const dark = mode === 'dark'
   // Embed both palettes in the hero. An eclipse can happen mid-gust, even
   // offline. The other sheets only need one set of colours per file.
@@ -171,9 +176,9 @@ for (const mode of ['lake', 'light', 'dark']) {
     '</mask>'
   const cross = (x, y, r, c, opacity) =>
     line('M' + (x - r) + ' ' + y + 'h' + r * 2 + 'm-' + r + ' -' + r + 'v' + r * 2, c, 1.5, opacity)
-  function mountain(points, id, n, c, opacity, h = 380) {
+  function mountain(points, id, n, c, opacity, h = 380, spacing) {
     const knots = Array.from({ length: points.length / 2 }, (_, i) => points.slice(2 * i, 2 * i + 2))
-    const pts = profile(knots, 0.48)
+    const pts = profile(knots, 0.48, spacing)
     const top = path(pts)
     const face = top + 'V' + h + 'H' + pts[0][0] + 'Z'
     // Each contour tends toward the shoreline, changing direction as it passes a ridge.
@@ -268,8 +273,8 @@ for (const mode of ['lake', 'light', 'dark']) {
       'wind',
       line('M127 182h151m-79 -12h42m9 0h44m114 -21h91m13 0h23m-95 -13h31M830 160h120M863 150h113', edge, 1.7, 0.74),
     )
-  const ranges =
-    mountain(
+  const drawRanges = (draw) =>
+    draw(
       [
         0, 315, 55, 308, 130, 322, 198, 285, 232, 299, 308, 237, 343, 251, 375, 225, 406, 249, 456, 183, 512, 225, 538,
         203, 573, 204, 667, 275, 891, 224, 1000, 214,
@@ -279,7 +284,7 @@ for (const mode of ['lake', 'light', 'dark']) {
       edge,
       0.77,
     ) +
-    mountain(
+    draw(
       [
         0, 374, 212, 354, 260, 333, 310, 324, 350, 321, 412, 280, 461, 274, 528, 217, 556, 239, 585, 208, 622, 213, 641,
         204, 672, 203, 737, 132, 753, 134, 778, 85, 803, 113, 834, 167, 867, 153, 928, 222, 992, 161, 1010, 158,
@@ -289,7 +294,7 @@ for (const mode of ['lake', 'light', 'dark']) {
       blue,
       0.86,
     ) +
-    mountain(
+    draw(
       [
         295, 379, 423, 322, 477, 324, 535, 300, 600, 286, 680, 256, 710, 241, 772, 230, 806, 231, 863, 199, 887, 196,
         940, 149, 1010, 193,
@@ -299,13 +304,14 @@ for (const mode of ['lake', 'light', 'dark']) {
       indigo,
       0.74,
     ) +
-    mountain(
+    draw(
       [476, 380, 662, 341, 737, 320, 790, 301, 825, 287, 870, 286, 911, 256, 952, 236, 1010, 232],
       'base',
       11,
       indigo,
       0.88,
     )
+  const ranges = drawRanges(mountain)
   const pine = tone('pine', indigo, '#223766'),
     fir = tone('fir', blue, '#305284')
   // Reuse a single tree definition across the shoreline and both scenes.
@@ -325,10 +331,10 @@ for (const mode of ['lake', 'light', 'dark']) {
     }) +
     shape('M648 389l45-5 80-5 133-18 105-9v44H662Z', pine) +
     line('M641 393h170m-128 8h85M813 389h170', blue, 1.6)
-  const lake =
+  const drawWater = (count) =>
     box(0, 380, 1000, 252, 0, water) +
     line('M10 380H995', blue, 1.8, 0.85) +
-    many(160, () => {
+    many(count, () => {
       const x = rand() * 1000,
         y = rand(),
         v = 1 - y
@@ -342,7 +348,7 @@ for (const mode of ['lake', 'light', 'dark']) {
         round(0.06 + 0.36 * v),
       )
     }) +
-    many(40, () => {
+    many(count / 4, () => {
       const x = 660 + rand() * 360,
         y = rand()
       return seg(
@@ -355,6 +361,7 @@ for (const mode of ['lake', 'light', 'dark']) {
         round(0.12 + 0.25 * (1 - y)),
       )
     })
+  const lake = drawWater(160)
   const markers =
     dot(778, 85, 5, paper, blue, 2) +
     dot(778, 85, 2, blue) +
@@ -421,12 +428,11 @@ for (const mode of ['lake', 'light', 'dark']) {
     ) +
     line('M613 496h65m16 -2h32m-88 8h19', blue, 1.7)
   // Scale at the waterline so the stern still meets the three Git branches.
-  const boat =
-    layer('reflection', reflection) +
-    group(
-      layer('boat', rigging + layer('mainsail', mainsail) + layer('jib', jib) + hull),
-      'translate(515 492) scale(1.075) translate(-515 -492)',
-    )
+  const vessel = group(
+    layer('boat', rigging + layer('mainsail', mainsail) + layer('jib', jib) + hull),
+    'translate(515 492) scale(1.075) translate(-515 -492)',
+  )
+  const boat = layer('reflection', reflection) + vessel
   const wakes =
     shape('M-80 528C135 516 223 531 417 487C332 526 191 573 24 621Z', edge, 'none', 1, 0.12) +
     // On wide screens the agent links extend these curves beyond the left edge.
@@ -453,37 +459,52 @@ for (const mode of ['lake', 'light', 'dark']) {
       .join('')
   const land = sky + layer('ranges', ranges) + layer('water', lake) + layer('forest', forest) + layer('summit', markers)
   const panorama = (scene) => '<g mask="url(#horizon)">' + scene + layer('trails', wakes) + boat + '</g>'
+  const lakeStyle = () =>
+    '<style>' +
+    'svg[data-lake]{' +
+    day.join(';') +
+    '}' +
+    'svg:root[data-lake]:target,svg[data-lake][data-theme="dark"]{' +
+    night.join(';') +
+    '}' +
+    'svg[data-lake] [data-day]{display:var(--lake-day)}' +
+    'svg[data-lake] :is([data-night],[data-constellation]){display:var(--lake-night)}' +
+    '</style>'
   if (adaptive) {
     // Address the night version by fragment in backgrounds and social cards.
     // WebKit can use the OS scheme there even after a manual switch.
     day.push('--lake-day:inline', '--lake-night:none')
     night.push('--lake-day:none', '--lake-night:inline')
-    const style =
-      '<style>' +
-      'svg[data-lake]{' +
-      day.join(';') +
-      '}' +
-      'svg:root[data-lake]:target,svg[data-lake][data-theme="dark"]{' +
-      night.join(';') +
-      '}' +
-      'svg[data-lake] [data-day]{display:var(--lake-day)}' +
-      'svg[data-lake] :is([data-night],[data-constellation]){display:var(--lake-night)}' +
-      '</style>'
+    const style = lakeStyle()
     // Inline drawings share the page's fragment namespace.
     const hero = svg(1000, 660, panorama(land), style + defs + tree)
     emit(
       'lake.svg',
       hero.replace('<svg ', '<svg id="night" data-lake="" ').replace(/(id="|href="#|url\(#)/g, '$1wake-'),
     )
-    continue
+    const plates = capabilityDrawings(
+      { bg, blue, indigo, ink, warm, shade, edge, ice, bright },
+      { many, round, group, line, seg, shape, box, dot, symbol, mountain, pineAt },
+    )
+    const bounds = '<clipPath id="plate"><rect width="640" height="224"/></clipPath>'
+    emit('work.svg', svg(640, 6 * 224, plates, style + defs + tree + bounds).replace('<svg ', '<svg id="night" data-lake="" '))
   }
 
-  // Installation pages share a drawing of one workbench looking out over the lake.
-  const deskShadow = dark ? '#061024' : '#c3d2fa'
-  const split = dark ? '#425d99' : '#8198e1'
-  const border = dark ? '#99b6f2' : '#203a78'
-  const metal = dark ? '#1f3562' : '#e8eeff'
-  const tint = dark ? '#283f74' : '#b1c6ff'
+  // Detailed contours merge at the scale of the window and laptop screen.
+  // Keep the peaks and thin out the lines, with the same geometry at night.
+  const nextSeed = seed
+  seed = landscapeSeed
+  const distant = drawRanges((points, id, n, c, opacity) =>
+    mountain(points, id, Math.ceil(n / 2), c, opacity, 380, 18),
+  )
+  const windowView = distant + drawWater(72) + forest + markers
+  seed = nextSeed
+
+  const deskShadow = tone('desk-shadow', '#c3d2fa', '#061024')
+  const split = tone('split', '#8198e1', '#425d99')
+  const border = tone('border', '#203a78', '#99b6f2')
+  const metal = tone('metal', '#e8eeff', '#1f3562')
+  const tint = tone('tint', '#b1c6ff', '#283f74')
   const skyline = group(use('background', 'translate(-42 -89) scale(1.05 .69)'), '', 0.56)
   const edges =
     box(0, 0, 960, 320, 0, paper) +
@@ -520,17 +541,19 @@ for (const mode of ['lake', 'light', 'dark']) {
       line('M6 -3H66', paper, 2.5),
     'translate(86 207) scale(.93)',
   )
+  const keyboard =
+    shape('M286 252H644L698 278V282Q697 289 683 289H245Q233 289 233 281V278Z', metal, border, 3) +
+    shape('M234 278H698V282Q696 289 683 289H245Q236 289 234 282Z', tint, border, 2) +
+    shape('M313 254H622L641 267H284Z', tone('keys', border, paper)) +
+    many(15, (i) => seg(315 + i * 21, 254, 286 + i * 23.4, 267, split, 1.3, 1)) +
+    line('M301 259H630M291 263H634', split, 1.3) +
+    line('M402 278L409 270H526L534 278', split, 1.2) +
+    line('M431 280H494', border, 3)
   const laptop =
     shape('M286 255L310 41Q311 26 327 26H656Q669 26 667 42L644 255Z', dark ? tint : metal, border, 3) +
     shape('M290 251L313 41Q314 30 328 30H653Q665 30 663 44L641 251Z', '#172957') +
     group(box(0, 0, 1000, 660, 0, paper) + use('panorama'), 'matrix(.328 0 -.034 .301 327 42)') +
-    shape('M286 252H644L698 278V282Q697 289 683 289H245Q233 289 233 281V278Z', metal, border, 3) +
-    shape('M234 278H698V282Q696 289 683 289H245Q236 289 234 282Z', tint, border, 2) +
-    shape('M313 254H622L641 267H284Z', dark ? paper : border) +
-    many(15, (i) => seg(315 + i * 21, 254, 286 + i * 23.4, 267, split, 1.3, 1)) +
-    line('M301 259H630M291 263H634', split, 1.3) +
-    line('M402 278L409 270H526L534 278', split, 1.2) +
-    line('M431 280H494', border, 3) +
+    keyboard +
     dot(487, 36, 1.7, edge)
   function blade(iy) {
     return group(
@@ -559,10 +582,48 @@ for (const mode of ['lake', 'light', 'dark']) {
     line('M644 222l17 4v13M649 217l19 5v13M654 214l20 5v12', border, 1.2)
   const sceneDefs =
     '<clipPath id="floor"><rect width="960" height="320"/></clipPath><g id="background">' +
-    land +
+    sky + windowView +
     '</g><g id="panorama">' +
     panorama(use('background')) +
     '</g>'
+  if (adaptive) {
+    const studio = studioDrawing(
+      { paper, bg, blue, indigo, edge, shade, warm, metal, tint, border, split, bright, deskShadow },
+      { group, line, box, shape, dot, many, symbol, use, seg, round, pineAt },
+      { sun, constellation, boat, softShadow, coffee, books, keyboard, server },
+    )
+    const view = '<g id="shore">' + windowView + '</g>'
+    emit('studio.svg', svg(1800, 4 * 420, studio, lakeStyle() + defs + tree + view)
+      .replace('<svg ', '<svg id="night" data-lake="" '))
+    // The same boat can travel from the paper lake to the guide. Keep the
+    // water on its respective page. The mast and hull sit at (215, 412)
+    // within this square, at the same scale as the original lake.
+    emit('sailboat.svg', svg(450, 450, group(vessel, 'translate(-300 -80)'), lakeStyle() + defs)
+      .replace('<svg ', '<svg id="night" data-lake="" '))
+    const journey = firstSession(
+      { paper, bg, blue, indigo, ink, warm, shade, edge, ice, bright },
+      { many, round, group, shape, box, line, dot, seg, use, symbol, mountain, pineAt },
+      { reflection, wakes, agents },
+    )
+    emit('journey.svg', svg(1800, 6 * 360, journey.body, lakeStyle() + defs + tree + journey.defs)
+      .replace('<svg ', '<svg id="night" data-lake="" '))
+    const book = guideBook(
+      { paper, bg, blue, indigo, warm, shade, edge, ice, bright },
+      { group, line, shape, box, dot, seg, many, round, pineAt },
+      { reflection, wakes },
+    )
+    emit('guidebook.svg', svg(760, 3 * 520, book, lakeStyle() + defs + tree)
+      .replace('<svg ', '<svg id="night" data-lake="" '))
+    const fleet = fleetDrawing(
+      { paper, bg, blue, indigo, warm, edge, bright },
+      { many, group, shape, box, line, dot, seg, mountain, pineAt },
+      { sun, constellation, folder: journey.folder, letter: journey.letter },
+    )
+    emit('fleet.svg', svg(1800, 1200, fleet, lakeStyle() + defs + tree)
+      .replace('<svg ', '<svg id="night" data-lake="" '))
+    continue
+  }
+
   emit(
     'cabin-' + mode + '.svg',
     svg(
@@ -652,16 +713,12 @@ for (const mode of ['lake', 'light', 'dark']) {
     emit(name + '-' + mode + '.svg', svg(width * cols, (height * icons.length) / cols, inner, definitions))
   }
   sheet('kit', 4, 100, 100, items)
-  sheet(
-    'systems',
-    2,
-    192,
-    144,
-    machines(
-      { dark, bg, blue, indigo, edge, shade, warm, metal, tint, bright },
-      { group, line, box, shape, dot, many, symbol },
-    ),
+  const { systems, setup } = machines(
+    { dark, bg, blue, indigo, edge, shade, warm, metal, tint, bright },
+    { group, line, box, shape, dot, many, symbol },
   )
+  sheet('systems', 2, 192, 144, systems)
+  sheet('setup', 3, 192, 144, setup)
   sheet('flow', 2, 100, 100, hardware)
   const download =
     box(17, 60, 66, 23, 5, metal, blue, 3) +

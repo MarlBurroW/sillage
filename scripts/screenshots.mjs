@@ -5,6 +5,7 @@
  * search:reindex` so search palette has results).
  *
  *   SILLAGE_URL=http://127.0.0.1:7517 node scripts/screenshots.mjs
+ *   SILLAGE_SHOT_LOCALE=fr SILLAGE_SHOTS=handoff node scripts/screenshots.mjs # French edition
  *   SILLAGE_SHOTS=schedule node scripts/screenshots.mjs   # only some views
  *   SILLAGE_DEMO_CATALOG=1 node scripts/screenshots.mjs   # no CLI credentials needed
  *   SILLAGE_SHOT_FORMAT=webp node scripts/screenshots.mjs # optimized website assets
@@ -30,8 +31,10 @@ import { fileURLToPath } from 'node:url'
 const BASE_URL = process.env.SILLAGE_URL ?? 'http://127.0.0.1:7517'
 const USERNAME = process.env.SILLAGE_DEMO_USER ?? 'alex'
 const PASSWORD = process.env.SILLAGE_DEMO_PASSWORD ?? 'sillage-demo'
+const LOCALE = process.env.SILLAGE_SHOT_LOCALE ?? 'en'
+const french = LOCALE === 'fr'
 const OUT_DIR = process.env.SILLAGE_SHOT_DIR
-  ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'site', 'screenshots')
+  ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'site', 'screenshots', french ? 'fr' : '')
 const FORMAT = process.env.SILLAGE_SHOT_FORMAT === 'webp' ? 'webp' : 'png'
 // 2x WebP serves high-density screens; the site picks it with `srcset`.
 const HIGH_DENSITY = FORMAT === 'webp' && process.env.SILLAGE_SHOT_SCALE === '2'
@@ -128,10 +131,10 @@ function buildShots(t) {
       path: `/p/${t.nimbus.id}/c/${t.hero.id}`,
       waitFor: 'text=Offline fallback is in place',
       interact: async (page) => {
-        await page.getByRole('button', { name: 'Continue in another CLI...' }).click()
+        await page.getByRole('button', { name: french ? 'Continuer dans un autre CLI...' : 'Continue in another CLI...' }).click()
         const dialog = page.getByRole('dialog')
-        await dialog.getByText('Context carried over').waitFor({ timeout: 10000 })
-        await dialog.getByRole('button', { name: /^Continue with / }).waitFor({ timeout: 10000 })
+        await dialog.getByText(french ? 'Contexte transmis' : 'Context carried over').waitFor({ timeout: 10000 })
+        await dialog.getByRole('button', { name: french ? /^Continuer avec / : /^Continue with / }).waitFor({ timeout: 10000 })
         // Same as the card drawer: the focused close button may show its tooltip.
         await page.evaluate(() => document.activeElement?.blur())
       },
@@ -346,18 +349,18 @@ async function captureTheme(browser, theme, shots) {
   const context = await browser.newContext({
     viewport: VIEWPORT,
     deviceScaleFactor: 2,
-    locale: 'en-US',
+    locale: french ? 'fr-FR' : 'en-US',
     colorScheme: theme === 'light' ? 'light' : 'dark',
     serviceWorkers: 'block',
   })
-  await context.addInitScript(({ theme, values }) => {
-    localStorage.setItem('sillage.locale', 'en')
+  await context.addInitScript(({ theme, values, locale }) => {
+    localStorage.setItem('sillage.locale', locale)
     localStorage.setItem('sillage.theme', theme)
     document.documentElement.dataset.theme = theme
     for (const [key, value] of Object.entries(values)) {
       localStorage.setItem(`sillage.${key}`, String(value))
     }
-  }, { theme, values: APPEARANCE })
+  }, { theme, values: APPEARANCE, locale: LOCALE })
 
   const page = await context.newPage()
   if (process.env.SILLAGE_DEMO_CATALOG === '1') {
@@ -414,6 +417,10 @@ async function captureTheme(browser, theme, shots) {
 }
 
 async function main() {
+  if (!['en', 'fr'].includes(LOCALE)) throw new Error('Unsupported SILLAGE_SHOT_LOCALE')
+  if (french && process.env.SILLAGE_SHOTS !== 'handoff') {
+    throw new Error('SILLAGE_SHOT_LOCALE=fr requires SILLAGE_SHOTS=handoff')
+  }
   mkdirSync(OUT_DIR, { recursive: true })
   const browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
 

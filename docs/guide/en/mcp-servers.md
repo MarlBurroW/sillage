@@ -5,7 +5,7 @@ summary: Declare an integration once, for the whole instance or one project, and
 who: Global servers, an administrator. A project's servers, its owner. Anyone ticks global servers in their own conversations.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.mcp}} | /settings/mcp", "{{ui:project.settings.title > project.section.mcp}} | /p/:project?section=mcp", "{{ui:composer.settings.title > cliDefaults.mcp.label}}", "{{ui:tour.step.panel.title > panel.tab.mcp}}"]
-keywords: [integrations, tools, oauth, linear, notion, sentry, github, atlassian, connectors, model context protocol]
+keywords: [add an MCP server, integrations, tools, oauth, linear, notion, sentry, github, atlassian, connectors, model context protocol]
 features: [mcp, mcp-oauth, mcp-proposals]
 related: [secrets-and-git, agent-tools, skills, api-and-external-mcp]
 ---

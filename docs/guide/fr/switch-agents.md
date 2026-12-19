@@ -1,5 +1,5 @@
 ---
-source: 50ee3672440c
+source: b5202759afc5
 title: Changer d'agent, forker et relier des conversations
 nav: Passage de relais et forks
 summary: Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.
@@ -11,18 +11,18 @@ features: [handoff, session-references]
 related: [conversations, agent-accounts, projects, personal-discussions, coordinate-sessions]
 ---
 
-La session d'un agent appartient à son CLI : tu ne peux pas changer l'agent d'une conversation. Sillage te donne quatre façons de contourner cela, chacune démarrant un nouveau fil ou déplaçant un fil sans perdre l'historique : continuer dans un autre CLI, forker depuis un message, pointer vers une autre conversation, ou déplacer une conversation vers un autre projet.
+Chaque conversation reste liée au CLI qui l'a démarrée. Pour changer d'agent, ouvre une conversation liée à la première et choisis la quantité de contexte à transmettre. Tu peux aussi forker à partir d'un message, faire référence à une autre conversation ou déplacer un fil vers un autre projet.
 
-![La fenêtre qui continue une conversation dans un autre CLI](screenshot:handoff)
+![De Claude Code à Codex](screenshot:handoff)
 
 ## Continuer dans un autre CLI
 
-Utilise-le quand un autre agent convient mieux à l'étape suivante, ou quand le premier a atteint sa limite.
+Tu peux par exemple demander à Codex de relire une modification de Claude Code ou de reprendre le travail quand Claude Code atteint sa limite.
 
 1. Ouvre la conversation et clique sur {{ui:conversation.handoff.menu}} dans l'en-tête.
 2. Sous {{ui:conversation.handoff.agent}}, choisis un CLI. Celui en cours n'est pas proposé.
 3. Choisis son {{ui:composer.setting.model}} et, si tu en as plusieurs, son {{ui:draft.account.legend}}.
-4. Choisis {{ui:conversation.handoff.budget.label}} : 8k, 16k (par défaut), 32k ou 64k tokens.
+4. Sous {{ui:conversation.handoff.budget.label}}, garde le budget par défaut de 16 000 jetons ou choisis 8 000, 32 000 ou 64 000 jetons.
 5. Clique sur le bouton « Continuer avec … », qui nomme le CLI choisi.
 
 La nouvelle conversation s'ouvre dans le même worktree, sur la même carte et dans le même topic. Elle affiche {{ui:conversation.continuation.ready}} avec le {{ui:conversation.continuation.context}} : clique sur {{ui:conversation.continuation.start}} pour que l'agent reprenne à partir de là, ou écris ta prochaine demande dans le composeur. Ta demande n'est jamais raccourcie et devient le premier message du fil.

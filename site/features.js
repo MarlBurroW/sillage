@@ -28,16 +28,21 @@
     link.addEventListener('blur', () => pointTo(topic.value))
   }
   links[0]?.parentElement.addEventListener('pointerleave', () => pointTo(topic.value))
-  const features = [...document.querySelectorAll('[data-feature]')].map((element) => {
-    const content = [...element.querySelectorAll('.feature-title, .feature-description, .feature-detail p')]
-    return {
-      element, content,
-      category: element.closest('[data-feature-category]').id,
-      edition: element.dataset.editions,
-      text: normalizeSearch([...content.map((node) => node.textContent), element.dataset.keywords || ''].join(' ')),
-    }
-  })
+  const features = catalogEntries(catalog)
   const autoOpened = new Set()
+  const rows = new Map(categories.map((group) => [group, [...group.querySelectorAll('[data-feature]')]]))
+
+  // Sort within each topic, then promote the topic with the best match.
+  // Sort from the original document order so a reset restores it exactly.
+  function prioritize(items, scores) {
+    if (items.length < 2) return
+    const ordered = [...items].sort((a, b) => scores.get(b) - scores.get(a))
+    const parent = ordered[0].parentElement
+    ordered.forEach((element, index) => {
+      const current = parent.children[index]
+      if (current !== element) parent.insertBefore(element, current)
+    })
+  }
 
   function currentTarget() {
     try { return document.getElementById(decodeURIComponent(location.hash.slice(1))) } catch { return null }
@@ -56,42 +61,43 @@
     syncLanguageLinks((edition.value === 'all' ? '' : '?edition=' + edition.value) + anchor)
   }
 
-  function countLabel(count) {
-    return french
-      ? `${count} ${count === 1 ? 'fonctionnalité' : 'fonctionnalités'}`
-      : `${count} ${count === 1 ? 'feature' : 'features'}`
-  }
-
   function applyFilters() {
     const words = searchWords(search.value)
-    const counts = new Map(categories.map((group) => [group.id, 0]))
+    // A single letter can match almost every row. Wait for a term we
+    // can highlight before expanding all those explanations.
+    const showDetails = words.some((word) => word.length > 1)
+    const scores = new Map()
     const matches = []
     let total = 0
     catalog.toggleAttribute('data-catalog-searching', words.length > 0)
-    for (const { element, content, category, edition: available, text } of features) {
+    for (const { element, content, category, edition: available, index } of features) {
+      const score = featureRank(index, words)
       const visible = (topic.value === 'all' || topic.value === category)
         && (edition.value === 'all' || available === 'both' || available === edition.value)
-        && words.every((word) => text.includes(word))
+        && score >= 0
+      scores.set(element, visible ? score : 0)
       element.hidden = !visible
       if (visible) {
-        counts.set(category, counts.get(category) + 1)
-        if (words.length) matches.push(...content)
+        if (showDetails) matches.push(...content)
         total++
       }
       // A word can occur only in the explanation. Leave manually opened rows open on reset.
-      if (visible && words.length && !element.open) {
+      if (visible && showDetails && !element.open) {
         element.open = true
         autoOpened.add(element)
-      } else if (!words.length && autoOpened.has(element)) {
+      } else if (!showDetails && autoOpened.has(element)) {
         element.open = false
         autoOpened.delete(element)
       }
     }
-    categories.forEach((group) => {
-      const count = counts.get(group.id)
+    for (const [group, items] of rows) {
+      const count = items.filter((item) => !item.hidden).length
       group.hidden = !count
-      if (count) group.querySelector('.category-size').textContent = countLabel(count)
-    })
+      if (count) group.querySelector('.category-size').textContent = featureCountLabel(count)
+      scores.set(group, Math.max(...items.map((item) => scores.get(item))))
+      prioritize(items, scores)
+    }
+    prioritize(categories, scores)
     links.forEach((link) => {
       if (link.dataset.category === topic.value) link.setAttribute('aria-current', 'true')
       else link.removeAttribute('aria-current')
@@ -99,7 +105,7 @@
     pointTo(topic.value)
     highlightSearch(words, matches)
     const filtered = words.length > 0 || edition.value !== 'all' || topic.value !== 'all'
-    resultCount.textContent = countLabel(total) + (french
+    resultCount.textContent = featureCountLabel(total) + (french
       ? filtered ? ` sur ${features.length}` : ' à découvrir'
       : filtered ? ` of ${features.length}` : ' to explore')
     empty.hidden = total > 0

@@ -10,18 +10,18 @@ features: [handoff, session-references]
 related: [conversations, agent-accounts, projects, personal-discussions, coordinate-sessions]
 ---
 
-An agent's session belongs to its CLI: you cannot change the agent of a conversation. Sillage gives you four ways around that, each starting a new thread or relocating one without losing the history: continue in another CLI, fork from a message, point to another conversation, or move a conversation to another project.
+Each conversation stays with the CLI that started it. To switch agents, open a linked conversation and choose how much of the original thread to carry over. You can also fork from a message, reference another conversation or move a thread to a different project.
 
-![The dialog that continues a conversation in another CLI](screenshot:handoff)
+![From Claude Code to Codex](screenshot:handoff)
 
 ## Continue in another CLI
 
-Use it when another agent suits the next step better, or when the first one has hit its limit.
+For example, ask Codex to review a change Claude Code just made, or pick up the work when Claude Code hits its limit.
 
 1. Open the conversation and click {{ui:conversation.handoff.menu}} in the header.
 2. Under {{ui:conversation.handoff.agent}}, pick a CLI. The one in use is not offered.
 3. Pick its {{ui:composer.setting.model}} and, if you have several, its {{ui:draft.account.legend}}.
-4. Choose {{ui:conversation.handoff.budget.label}}: 8k, 16k (the default), 32k or 64k tokens.
+4. Under {{ui:conversation.handoff.budget.label}}, keep the default budget of 16k tokens or choose 8k, 32k or 64k.
 5. Click the "Continue with …" button, which names the chosen CLI.
 
 The new conversation opens in the same worktree, on the same card and topic. It shows {{ui:conversation.continuation.ready}} with the {{ui:conversation.continuation.context}}: click {{ui:conversation.continuation.start}} to let the agent pick up from there, or write your next request in the composer. Your request is never shortened and becomes the first message of the thread.

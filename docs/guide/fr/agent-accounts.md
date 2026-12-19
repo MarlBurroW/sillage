@@ -1,12 +1,12 @@
 ---
-source: 246733f27fb7
+source: f0ce05877dc4
 title: Utiliser plusieurs comptes par agent
 nav: Comptes par agent
 summary: Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.
 who: Chaque compte ajoute, renomme et supprime ses propres comptes d’agents, administrateurs compris. Les fournisseurs OpenCode sont globaux : un administrateur les connecte.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.claudeAccounts}} | /settings/comptes-claude", "{{ui:settings.title > settings.section.codexAccounts}} | /settings/comptes-codex", "{{ui:settings.title > settings.section.grokAccounts}} | /settings/comptes-grok", "{{ui:settings.title > settings.section.copilotAccounts}} | /settings/comptes-copilot", "{{ui:settings.title > settings.section.antigravityAccounts}} | /settings/comptes-antigravity", "{{ui:settings.title > settings.section.opencodeProviders}} | /settings/fournisseurs-opencode", "{{ui:composer.settings.title > composer.setting.account}}"]
-keywords: [abonnement, clé d’api, facturation, travail, perso, jeton, code d’appareil, fournisseur, chatgpt, supergrok, gemini, github, quota, modèles, masquer des modèles, openrouter, nanogpt]
+keywords: [multicompte, abonnement, clé d’api, facturation, travail, perso, jeton, code d’appareil, fournisseur, chatgpt, supergrok, gemini, github, quota, modèles, masquer des modèles, openrouter, nanogpt]
 features: [accounts]
 related: [connect-agents, usage-limits, composer-and-status-line, consumption, users-and-permissions]
 ---

@@ -1,12 +1,12 @@
 ---
-source: b046c59229c6
+source: 983cd1203cd3
 title: Régler ton apparence et tes préférences personnelles
 nav: Apparence et préférences
 summary: Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.
 who: Chaque compte règle les siennes. La langue de l’interface et les sons sont propres à chaque appareil.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.general}} | /settings/general", "{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille"]
-keywords: [thème, sombre, clair, contraste, réglages rapides, police, langue, français, anglais, fuseau horaire, horloge, 12 heures, 24 heures, son, volume, radio, claude fm, rss, atom, flux, mode concentration, coloration syntaxique]
+keywords: [changer le thème, thème, sombre, clair, contraste, réglages rapides, police, langue, français, anglais, fuseau horaire, horloge, 12 heures, 24 heures, son, volume, radio, claude fm, rss, atom, flux, mode concentration, coloration syntaxique]
 features: [reading, news]
 related: [voice, activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
 ---

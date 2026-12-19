@@ -11,9 +11,9 @@ const STRINGS = {
     loadingCapture: 'Loading screenshot…',
     missingCapture: 'Screenshot unavailable.',
     copied: 'Copied',
-    selectToCopy: 'Select to copy',
+    manualCopy: 'Copy manually',
     copyDone: 'Copied to the clipboard.',
-    copyFailed: 'Could not copy automatically. Select the text and copy it manually.',
+    copyFailed: 'Could not access the clipboard. Copy the text manually.',
     megabytes: 'MB',
   },
   fr: {
@@ -27,9 +27,9 @@ const STRINGS = {
     loadingCapture: 'Chargement de la capture…',
     missingCapture: 'Capture indisponible.',
     copied: 'Copié',
-    selectToCopy: 'Sélectionne pour copier',
+    manualCopy: 'Copie manuelle',
     copyDone: 'Copié dans le presse-papiers.',
-    copyFailed: 'Copie automatique impossible. Sélectionne le texte et copie-le à la main.',
+    copyFailed: 'Presse-papiers inaccessible. Copie le texte à la main.',
     megabytes: 'Mo',
   },
 }
@@ -162,7 +162,7 @@ if (topbar && menuToggle && navigation) {
     setMenuOpen(false)
     menuToggle.focus({ preventScroll: true })
   })
-  matchMedia('(max-width: 850px)').addEventListener('change', (event) => {
+  matchMedia('(max-width: 53.125em)').addEventListener('change', (event) => {
     if (!event.matches) setMenuOpen(false)
   })
   setMenuOpen(false)
@@ -172,10 +172,10 @@ if (topbar && menuToggle && navigation) {
 
 // Holding an arrow key down can outpace the browser's history limit.
 // Keep the controls and the explicit share link working in that case.
-function replaceAddress(url) {
-  if (new URL(url, location.href).href === location.href) return
+function replaceAddress(url, state = history.state) {
+  if (state === history.state && new URL(url, location.href).href === location.href) return
   try {
-    history.replaceState(history.state, '', url)
+    history.replaceState(state, '', url)
   } catch (error) {
     if (error.name !== 'SecurityError') throw error
   }
@@ -197,11 +197,56 @@ function searchWords(value) {
   return [...new Set(normalizeSearch(value).split(/\s+/).filter(Boolean))]
 }
 
+// Index the permanent slug as well as the localized copy. A visitor can
+// type "terminal" even when the heading says "Terminaux".
+function featureIndex(id, title, keywords = '', body = '') {
+  const text = normalizeSearch([id, title, keywords, body].join(' '))
+  return {
+    id, text, title: normalizeSearch(title), tags: searchWords(keywords),
+    prefixes: ' ' + text.replace(/[^\p{L}\d]+/gu, ' '),
+  }
+}
+
+function featureRank({ id, text, title, tags, prefixes }, words) {
+  let score = 0
+  for (const word of words) {
+    // Short queries like "git" may match GitHub, but never "agit".
+    if (/^[\p{L}\d]{1,3}$/u.test(word) ? !prefixes.includes(' ' + word) : !text.includes(word)) return -1
+    if (id === word || id === word + 's') score += 10
+    else if (tags.includes(word)) score += 5
+    else if (id.startsWith(word) || tags.some((tag) => tag.startsWith(word))) score++
+    if (title.startsWith(word)) score += 4
+    else if (title.includes(word)) score += 2
+  }
+  return score
+}
+
+// Keep the full catalog and the home finder searchable by the same words.
+// The finder reads an inert copy of features.html, including its keywords.
+function catalogEntries(scope) {
+  return [...scope.querySelectorAll('[data-feature]')].map((element) => {
+    const content = [...element.querySelectorAll('.feature-title, .feature-description, .feature-detail p')]
+    return {
+      element, content,
+      category: element.closest('[data-feature-category]').id,
+      edition: element.dataset.editions,
+      index: featureIndex(element.id, content[0].firstChild.textContent.trim(), element.dataset.keywords,
+        content.slice(1).map((node) => node.textContent).join(' ')),
+    }
+  })
+}
+
+function featureCountLabel(count) {
+  return document.documentElement.lang === 'fr'
+    ? `${count} ${count === 1 ? 'fonctionnalité' : 'fonctionnalités'}`
+    : `${count} ${count === 1 ? 'feature' : 'features'}`
+}
+
 // Highlight in the original text so a search for "resume" also marks "résumé".
 // A ligature or an ellipsis can expand to several characters when normalized.
-function highlightSearch(words, elements) {
+function highlightSearch(words, elements, name = 'search-match') {
   if (typeof Highlight !== 'function' || typeof StaticRange !== 'function' || !('highlights' in CSS)) return
-  CSS.highlights.delete('search-match')
+  CSS.highlights.delete(name)
   // Filter on the first keystroke, but avoid painting tens of thousands of single letters.
   const terms = words.filter((word) => word.length > 1)
   if (!terms.length) return
@@ -229,7 +274,7 @@ function highlightSearch(words, elements) {
       }
     }
   }
-  CSS.highlights.set('search-match', matches)
+  CSS.highlights.set(name, matches)
 }
 
 function searchShortcuts(search, reset) {
@@ -275,10 +320,12 @@ document.querySelectorAll('[data-tabs]').forEach((group) => {
     }
     tabs.forEach((other, index) => {
       const selected = other === tab
+      // Mark the choice first. Changing tabIndex on the focused tab can
+      // resolve styles immediately, including the first panorama transition.
+      panels[index].toggleAttribute('data-chosen', selected && chosen)
       other.setAttribute('aria-selected', String(selected))
       other.tabIndex = selected ? 0 : -1
       panels[index].hidden = !selected
-      panels[index].toggleAttribute('data-chosen', selected && chosen)
     })
     if (focus) tab.focus({ preventScroll: true })
     if (chosen) group.dispatchEvent(new CustomEvent('tabselect', { detail: tab.getAttribute('aria-controls') }))
@@ -352,9 +399,9 @@ function carryMarks(transition, destination) {
   })
   if (!group) return
   root.setAttribute('data-carry', '')
-  const icons = [...group.querySelectorAll('a > svg:first-child, button > svg:first-child')]
+  const icons = [...group.querySelectorAll('a > svg:first-child, button > svg:first-child, .yacht svg')]
   for (const icon of icons) {
-    const item = icon.parentElement
+    const item = icon.closest('a, button')
     const id = item.hash?.slice(1) || item.getAttribute('aria-controls')
     icon.style.viewTransitionName = id
     icon.style.viewTransitionClass = 'agent-mark'
@@ -372,11 +419,26 @@ if (document.querySelector('.hero-agents, .agent-tabs')) {
   addEventListener('pagereveal', (event) => carryMarks(event.viewTransition, window.navigation?.activation?.from?.url))
 }
 
+// Only lift the boat out of the book when the book is on screen. The
+// footer also links to the first step, several screens further down.
+const guideBoat = document.querySelector('.guidebook .sailboat')
+if (guideBoat) {
+  addEventListener('pageswap', ({ viewTransition, activation }) => {
+    if (!viewTransition || reducedMotion.matches || !activation?.entry?.url) return
+    const to = new URL(activation.entry.url)
+    if (!to.pathname.endsWith('/docs.html') || !['#start', '#start-open'].includes(to.hash)) return
+    const bounds = guideBoat.getBoundingClientRect()
+    if (bounds.top < 0 || bounds.bottom > innerHeight) return
+    root.dataset.carry = 'boat'
+    viewTransition.finished.finally(() => root.removeAttribute('data-carry'))
+  })
+}
+
 // Long pages: each section heading links to itself, so a reader can share where they are.
 if (!document.querySelector('.hero')) {
   document.querySelectorAll('main section[id]:not(.release-month):not(.feature-category)').forEach((section) => {
     const heading = section.querySelector('h2')
-    if (!heading || heading.closest('section[id]') !== section || heading.querySelector('.anchor')) return
+    if (!heading || heading.closest('section[id]') !== section || heading.querySelector('.anchor') || section.querySelector('.step-share')) return
     const link = document.createElement('a')
     link.className = 'anchor'
     link.href = `#${section.id}`
@@ -462,6 +524,33 @@ if (contents) {
   mark()
 }
 
+// Keep the results still through a tap until the keyboard actually
+// retreats. The visual viewport may shrink without a change to 100dvh.
+function fitSearchDialog(dialog, search) {
+  const viewport = window.visualViewport
+  if (!viewport) return
+  function fitSearch() {
+    if (viewport.scale !== 1 || innerHeight - viewport.height < 100 || !search.getClientRects().length) {
+      dialog.removeAttribute('data-keyboard')
+      return
+    }
+    dialog.dataset.keyboard = viewport.height < 280 ? 'short' : 'open'
+    dialog.style.setProperty('--visible-top', viewport.offsetTop + 'px')
+    dialog.style.setProperty('--visible-height', viewport.height + 'px')
+  }
+  search.addEventListener('focus', () => {
+    viewport.addEventListener('resize', fitSearch)
+    viewport.addEventListener('scroll', fitSearch)
+    fitSearch()
+  })
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return
+    viewport.removeEventListener('resize', fitSearch)
+    viewport.removeEventListener('scroll', fitSearch)
+    dialog.removeAttribute('data-keyboard')
+  })
+}
+
 function enhanceDialog(dialog, onClose) {
   if (!dialog || typeof dialog.showModal !== 'function') return false
   dialog.querySelectorAll('[data-dialog-close], [data-dialog-close-link]').forEach((control) => {
@@ -473,7 +562,10 @@ function enhanceDialog(dialog, onClose) {
     if (event.clientX < bounds.left || event.clientX > bounds.right ||
         event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close()
   })
-  if (onClose) dialog.addEventListener('close', onClose)
+  // A queued close can arrive after the player has opened at a new time.
+  if (onClose) dialog.addEventListener('close', () => {
+    if (!dialog.open) onClose()
+  })
   return true
 }
 
@@ -487,6 +579,7 @@ const zoomImage = zoomDialog?.querySelector('[data-zoom-image]')
 const zoomTitle = zoomDialog?.querySelector('[data-zoom-title]')
 const zoomSize = zoomDialog?.querySelector('[data-zoom-size]')
 const zoomViewport = zoomDialog?.querySelector('.zoom-viewport')
+const zoomFrame = zoomDialog?.querySelector('.zoom-frame')
 const zoomPosition = zoomDialog?.querySelector('[data-zoom-position]')
 const zoomMessage = zoomDialog?.querySelector('[data-zoom-message]')
 const gallery = tabGroups.find(({ group }) => group.id === 'gallery')
@@ -531,12 +624,19 @@ function syncZoomImage() {
     }
   }
   let url = image.currentSrc
+  let width
   if (zoomDialog.hasAttribute('data-actual-size')) {
     // The last candidate in each capture is its 2x original. Load it only on
     // demand: a 480px preview can otherwise shrink when zoomed on a 1x phone.
     const source = [...zoomTrigger.querySelectorAll('source')].find((item) => matchMedia(item.media).matches) || image
-    url = source.srcset.split(',').at(-1).trim().split(/\s+/)[0] || url
+    const [file, size] = source.srcset.split(',').at(-1).trim().split(/\s+/)
+    url = file || url
+    // Enlarge the preview immediately. A late original can then sharpen it
+    // without resizing the viewport or resetting a pan already in progress.
+    if (size?.endsWith('w')) width = parseInt(size, 10)
+    if (size?.endsWith('x')) width = parseFloat(size) * Number(image.getAttribute('width'))
   }
+  zoomImage.style.width = width ? width + 'px' : ''
   if (url) zoomImage.src = url
   else zoomImage.removeAttribute('src')
 }
@@ -551,24 +651,44 @@ function pointInCapture(event) {
   return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null
 }
 
-function centerCapture() {
-  if (!zoomPoint || !zoomImage.naturalWidth) return
-  zoomViewport.scrollTo(
-    zoomPoint.x * zoomImage.clientWidth - zoomViewport.clientWidth / 2,
-    zoomPoint.y * zoomImage.clientHeight - zoomViewport.clientHeight / 2,
-  )
-  if (zoomImage.complete) zoomPoint = null
+// With the toolbar button there's no tap position. Start where the subject of
+// the thumbnail begins, even if it is far from the top left of the original.
+function captureOrigin() {
+  if (!zoomTrigger.matches('.crop, [data-zoom-crop]')) return zoomPosition ? { x: .5, y: .5 } : null
+  const narrow = zoomTrigger.hasAttribute('data-narrow') && matchMedia('(max-width: 600px)').matches
+  const style = getComputedStyle(zoomTrigger)
+  const read = (key) => Number(style.getPropertyValue((narrow ? '--n' : '--') + key))
+  return { x: read('x'), y: read('y'), width: read('w') }
 }
 
-function setZoomSize(actualSize, point = { x: .5, y: .5 }) {
-  zoomPoint = actualSize && zoomPosition ? point : null
+function centerCapture() {
+  if (!zoomPoint || !zoomImage.naturalWidth) return
+  const { x, y, width } = zoomPoint
+  const left = width ? Math.max(0, zoomViewport.clientWidth - width * zoomImage.clientWidth) / 2 : zoomViewport.clientWidth / 2
+  zoomViewport.scrollTo(
+    x * zoomImage.clientWidth - left,
+    y * zoomImage.clientHeight - (width ? 0 : zoomViewport.clientHeight / 2),
+  )
+  if (zoomImage.complete || zoomImage.style.width) zoomPoint = null
+}
+
+function setZoomSize(actualSize, point) {
+  // A portrait dialog would shrink to a postage stamp inside a desktop
+  // capture on phones. Start at its crop, keep the full image for zoom.
+  if (zoomFrame) {
+    const crop = zoomTrigger?.dataset.zoomCrop
+    if (crop) zoomFrame.dataset.zoomCrop = crop
+    else delete zoomFrame.dataset.zoomCrop
+    zoomFrame.classList.toggle('crop', !!crop && !actualSize)
+  }
+  zoomPoint = actualSize ? point ?? captureOrigin() : null
   zoomDialog.toggleAttribute('data-actual-size', actualSize)
   if (zoomTrigger) syncZoomImage()
   if (zoomSize) {
-    const label = zoomSize.querySelector('span') || zoomSize
+    const label = zoomSize.querySelector('span')
     zoomSize.setAttribute('aria-pressed', String(actualSize))
     label.textContent = actualSize ? t.fit : t.zoom
-    if (zoomPosition) zoomSize.title = label.textContent
+    zoomSize.title = label.textContent
   }
   if (zoomPoint) centerCapture()
   else if (zoomViewport) zoomViewport.scrollTo(0, 0)
@@ -614,7 +734,8 @@ if (gallery) {
     if (zoomDialog?.open) showCapture(panels[next].querySelector('[data-layout="' + zoomDialog.dataset.layout + '"]'))
     return true
   }
-  gallery.group.querySelectorAll('[data-zoom]').forEach((shot) => onSwipe(shot, move))
+  // Swiping from a pin should page just like swiping from the image behind it.
+  group.querySelectorAll('[data-zoom], .landmarks').forEach((area) => onSwipe(area, move))
   if (zoomPosition) {
     // Both captures belong to the same tab, even on a narrow device where
     // there's only room for one of them on the page.
@@ -626,34 +747,6 @@ if (gallery) {
     })
     const share = zoomDialog.querySelector('[data-zoom-share]')
     if (share && zoomStatus) bindShare(share, zoomStatus, () => '#' + zoomTrigger.id)
-    let drag, moved
-    zoomImage.addEventListener('load', centerCapture)
-    zoomImage.draggable = false
-    zoomViewport.addEventListener('pointerdown', (event) => {
-      moved = false
-      if (event.pointerType !== 'mouse' || event.button || event.target !== zoomImage ||
-          !zoomDialog.hasAttribute('data-actual-size')) return
-      zoomViewport.setPointerCapture(event.pointerId)
-      drag = { x: event.clientX, y: event.clientY, left: zoomViewport.scrollLeft, top: zoomViewport.scrollTop }
-    })
-    zoomViewport.addEventListener('pointermove', (event) => {
-      if (drag && zoomViewport.hasPointerCapture(event.pointerId)) {
-        const dx = drag.x - event.clientX
-        const dy = drag.y - event.clientY
-        if (Math.hypot(dx, dy) > 4) moved = true
-        if (moved) zoomViewport.scrollTo(drag.left + dx, drag.top + dy)
-      }
-    })
-    zoomViewport.addEventListener('lostpointercapture', () => { drag = null })
-    zoomViewport.addEventListener('click', (event) => {
-      if (moved || zoomSize.disabled || !isPlainClick(event)) return
-      if (zoomDialog.hasAttribute('data-actual-size')) {
-        setZoomSize(false)
-      } else if (event.target === zoomImage) {
-        const point = pointInCapture(event)
-        if (point) setZoomSize(true, point)
-      }
-    })
     zoomDialog.querySelector('[data-zoom-prev]').addEventListener('click', () => move(-1))
     zoomDialog.querySelector('[data-zoom-next]').addEventListener('click', () => move(1))
     onSwipe(zoomViewport, (delta) => !zoomDialog.hasAttribute('data-actual-size') && move(delta))
@@ -679,6 +772,7 @@ if (zoomImage && enhanceDialog(zoomDialog, () => {
   zoomTrigger = null
   setZoomSize(false)
   zoomImage.removeAttribute('src')
+  zoomImage.style.width = ''
   zoomImage.alt = ''
   if (zoomTitle) zoomTitle.textContent = ''
 })) {
@@ -722,6 +816,43 @@ if (zoomImage && enhanceDialog(zoomDialog, () => {
     addEventListener('hashchange', openSharedCapture)
     openSharedCapture()
   }
+  let drag, moved
+  zoomImage.draggable = false
+  zoomViewport.addEventListener('pointerdown', (event) => {
+    moved = false
+    if (event.pointerType !== 'mouse' || event.button || event.target !== zoomImage ||
+        !zoomDialog.hasAttribute('data-actual-size')) return
+    zoomViewport.setPointerCapture(event.pointerId)
+    drag = { x: event.clientX, y: event.clientY, left: zoomViewport.scrollLeft, top: zoomViewport.scrollTop }
+  })
+  zoomViewport.addEventListener('pointermove', (event) => {
+    if (drag && zoomViewport.hasPointerCapture(event.pointerId)) {
+      const dx = drag.x - event.clientX
+      const dy = drag.y - event.clientY
+      if (Math.hypot(dx, dy) > 4) moved = true
+      if (moved) zoomViewport.scrollTo(drag.left + dx, drag.top + dy)
+    }
+  })
+  zoomViewport.addEventListener('lostpointercapture', () => { drag = null })
+  zoomViewport.addEventListener('click', (event) => {
+    if (moved || zoomSize.disabled || !isPlainClick(event)) return
+    if (zoomDialog.hasAttribute('data-actual-size')) {
+      setZoomSize(false)
+    } else if (event.target === zoomImage) {
+      const point = pointInCapture(event)
+      if (point) setZoomSize(true, point)
+    }
+  })
+  // Arrow keys pan even when the zoom button still has keyboard focus.
+  zoomDialog.addEventListener('keydown', (event) => {
+    if (!zoomDialog.hasAttribute('data-actual-size') || event.altKey || event.ctrlKey || event.metaKey) return
+    const dx = (event.key === 'ArrowRight') - (event.key === 'ArrowLeft')
+    const dy = (event.key === 'ArrowDown') - (event.key === 'ArrowUp')
+    if (!dx && !dy) return
+    event.preventDefault()
+    zoomViewport.scrollBy(dx * zoomViewport.clientWidth * .6, dy * zoomViewport.clientHeight * .6)
+  })
+  zoomImage.addEventListener('load', centerCapture)
   zoomImage.addEventListener('error', () => {
     // The preview is still useful if the high-resolution asset fails.
     if (zoomTrigger && zoomDialog.hasAttribute('data-actual-size')) setZoomSize(false)
@@ -743,6 +874,11 @@ const pauseFilms = () => films.forEach((video) => video.pause())
 // in the user's click handler and seek only to the last requested position.
 const pendingSeeks = new WeakMap()
 const filmTime = (film) => pendingSeeks.get(film) ?? film.currentTime
+const filmClock = (seconds) => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
+function tourStart(hash) {
+  const match = /^#tour=(\d{1,4})$/.exec(hash)
+  return match ? Number(match[1]) : undefined
+}
 function seekFilm(film, time) {
   if (!film.readyState) {
     pendingSeeks.set(film, time)
@@ -789,7 +925,7 @@ if (films.size && filmContent && enhanceDialog(filmDialog, pauseFilms)) {
     trigger.addEventListener('click', (event) => {
       if (!isPlainClick(event)) return
       event.preventDefault()
-      openFilm(trigger.dataset.filmOpen || 'film', true)
+      openFilm(trigger.dataset.filmOpen || 'film', true, tourStart(trigger.hash))
     })
   })
   // The narration has its own timings in each language. Seek to the displayed time,
@@ -802,30 +938,59 @@ if (films.size && filmContent && enhanceDialog(filmDialog, pauseFilms)) {
   })
   const revealFilmHash = () => {
     const name = location.hash.slice(1)
-    const moment = /^tour=(\d{1,4})$/.exec(name)
-    if (moment) openFilm('tour', false, Number(moment[1]))
+    const moment = tourStart(location.hash)
+    if (moment !== undefined) openFilm('tour', false, moment)
     else if (films.has(name)) openFilm(name)
   }
   addEventListener('hashchange', revealFilmHash)
   revealFilmHash()
 }
 
-// The home page's drawings wait off screen, and each starts its story once it is well in view.
-// The stylesheet holds them only while this script runs, so without it they simply play.
-const drawings = document.querySelectorAll('.tile-art, .currents, .flow, .screens')
+// The drawing and answers use native radios. Only the address and the
+// language switch need scripting, including a direct link from the FAQ.
+const situations = document.querySelector('.situations')
+if (situations) {
+  const choices = [...situations.querySelectorAll('input')]
+  const anchor = (radio) => '#' + (radio.id || 'get')
+  function restoreSituation() {
+    const selected = choices.find((radio) => anchor(radio) === location.hash)
+    if (!selected) return
+    selected.checked = true
+    syncLanguageLinks(location.hash)
+  }
+  situations.addEventListener('change', (event) => {
+    const hash = anchor(event.target)
+    replaceAddress(hash)
+    syncLanguageLinks(hash)
+  })
+  addEventListener('hashchange', restoreSituation)
+  restoreSituation()
+}
+
+// The drawings wait off screen, and each starts its story once it is well in view.
+// Without motion or a script the drawings show the end of each run.
+const drawings = document.querySelectorAll('.tile-art, .currents, .flow, .screens, .guidebook, .relay-scene')
 if (drawings.length) {
-  const sheets = document.querySelectorAll('.flow, .tile-figure, .harbour')
+  const sheets = document.querySelectorAll('.flow, .tile-art, .studio, .harbour, .guidebook')
+  const boats = document.querySelectorAll('.agent-table, .relay-scene')
   if ('IntersectionObserver' in window) {
     // These background sheets are several screens below the lake.
     // Load each a screen ahead, then keep it even when its motion pauses.
-    const preload = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue
-        entry.target.setAttribute('data-art-ready', '')
-        preload.unobserve(entry.target)
-      }
-    }, { rootMargin: '1000px 0px' })
-    sheets.forEach((drawing) => preload.observe(drawing))
+    function preload(items, rootMargin) {
+      if (!items.length) return
+      const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          entry.target.setAttribute('data-art-ready', '')
+          observer.unobserve(entry.target)
+        }
+      }, { rootMargin })
+      items.forEach((item) => observer.observe(item))
+    }
+    preload(sheets, '1000px 0px')
+    // The fleet sits directly below the gallery. Leave the first screen's
+    // bandwidth to the hero and the real product screenshots.
+    preload(boats, '480px 0px')
     const watcher = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         if (entry.intersectionRatio >= 0.4) entry.target.setAttribute('data-running', '')
@@ -834,7 +999,7 @@ if (drawings.length) {
     }, { threshold: [0, 0.4] })
     drawings.forEach((drawing) => watcher.observe(drawing))
   } else {
-    sheets.forEach((drawing) => drawing.setAttribute('data-art-ready', ''))
+    for (const drawing of [...sheets, ...boats]) drawing.setAttribute('data-art-ready', '')
     drawings.forEach((drawing) => drawing.setAttribute('data-running', ''))
   }
 }
@@ -941,7 +1106,10 @@ document.querySelectorAll('[data-copy]').forEach((button) => {
       button.setAttribute('data-copied', '')
       if (copyStatus) copyStatus.textContent = t.copyDone
     } catch {
-      if (label) label.textContent = t.selectToCopy
+      // Keep the command or prompt ready for a manual copy if the browser
+      // blocked both clipboard methods, even inside a scrollable code block.
+      if (source.getClientRects().length) window.getSelection()?.selectAllChildren(source)
+      if (label) label.textContent = t.manualCopy
       if (copyStatus) copyStatus.textContent = t.copyFailed
     }
     reset = setTimeout(() => {
@@ -995,3 +1163,16 @@ async function updateReleaseLinks() {
 }
 
 if (document.querySelector('[data-asset], [data-asset-size]')) updateReleaseLinks()
+
+// Leave the transfer to the browser. The matching instructions stay
+// within reach even if the user cancels or GitHub cannot serve the file.
+const setupGuides = [...document.querySelectorAll('.setup-guide a')]
+for (const link of document.querySelectorAll('a[data-asset]')) {
+  const guide = setupGuides.find((item) => item.dataset.guideFor === link.dataset.asset)
+  const steps = link.closest('.package-group')?.querySelector('.package-setup')
+  link.addEventListener('click', (event) => {
+    if (!isPlainClick(event)) return
+    if (steps) steps.open = true
+    if (guide) setupGuides.forEach((item) => item.toggleAttribute('data-current', item === guide))
+  })
+}

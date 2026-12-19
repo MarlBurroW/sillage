@@ -5,7 +5,7 @@ summary: Create API tokens, call the task API or the shared tool catalog from sc
 who: Each account creates and revokes its own tokens. A token acts as its owner, inside the projects the owner can see and the project restrictions chosen for the token.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.api}} | /settings/api"]
-keywords: [rest, bearer, token, key, scopes, automation, script, integration, ci, endpoint, stdio, ssh, streamable http, webhook, mcp client]
+keywords: [public API, rest, bearer, token, key, scopes, automation, script, integration, ci, endpoint, stdio, ssh, streamable http, webhook, mcp client]
 features: [task-api, external-mcp]
 related: [mcp-servers, agent-tools, webhooks-and-issues, scheduled-tasks, remote-access, users-and-permissions]
 ---

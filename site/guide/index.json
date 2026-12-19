@@ -933,6 +933,7 @@
      }
     ],
     "keywords": [
+     "multiple accounts",
      "subscription",
      "api key",
      "billing",
@@ -1003,6 +1004,7 @@
      }
     ],
     "keywords": [
+     "multicompte",
      "abonnement",
      "clé d’api",
      "facturation",
@@ -1159,6 +1161,8 @@
      }
     ],
     "keywords": [
+     "stop an agent",
+     "cancel",
      "session",
      "thread",
      "chat",
@@ -1224,6 +1228,8 @@
      }
     ],
     "keywords": [
+     "interrompre un agent",
+     "arrêter",
      "session",
      "fil",
      "chat",
@@ -1634,7 +1640,7 @@
      "coordinate-sessions"
     ],
     "translated": true,
-    "markdown": "# Switch agents, fork and link conversations\n\n> Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.\n\n- Where: **Continue in another CLI...**\n- Where: **Move to another project**\n- Where: **Fork**\n- Where: **Shortcuts › Session**\n- Who: Anyone who can read a conversation can continue it in another CLI or copy its reference; the new conversation is theirs. Forking and moving are for the conversation's owner.\n- Editions: Desktop and Server\n\nAn agent's session belongs to its CLI: you cannot change the agent of a conversation. Sillage gives you four ways around that, each starting a new thread or relocating one without losing the history: continue in another CLI, fork from a message, point to another conversation, or move a conversation to another project.\n\n![The dialog that continues a conversation in another CLI](https://usesillage.dev/screenshots/handoff-light.webp)\n\n## Continue in another CLI\n\nUse it when another agent suits the next step better, or when the first one has hit its limit.\n\n1. Open the conversation and click **Continue in another CLI...** in the header.\n2. Under **Continue with**, pick a CLI. The one in use is not offered.\n3. Pick its **Model** and, if you have several, its **Account**.\n4. Choose **Context carried over**: 8k, 16k (the default), 32k or 64k tokens.\n5. Click the \"Continue with …\" button, which names the chosen CLI.\n\nThe new conversation opens in the same worktree, on the same card and topic. It shows **Ready to continue** with the **Transferred context**: click **Continue with this context** to let the agent pick up from there, or write your next request in the composer. Your request is never shortened and becomes the first message of the thread.\n\n### What the next agent receives\n\nThe agent does not get a summary. It receives a selection of the old thread, in full text, with roles, in this priority order:\n\n1. the original request;\n2. the latest exchanges, working backward without skipping messages (interrupted turns are marked as partial);\n3. the tool calls inside that window, most recent first, with long inputs and outputs truncated.\n\nWhat does not fit is replaced by a reference saying which messages are missing, and the agent can read them back with the Sillage MCP server's `read_conversation` tool. Reasoning, attachments and each CLI's native tool state are not transferred. The budget is counted conservatively, one token per byte, so a larger budget leaves less room for the work ahead.\n\nThe block stays in the new conversation's instructions for its whole life. **Session details** in the header shows the exact text under **Context carried over from the source**, with a chip that links back to the source.\n\nProject memory is shared between CLIs and can contradict the transferred thread when an earlier session wrote something else: the agent is told the continued thread takes precedence.\n\n## Fork from a message\n\nA fork starts a new conversation with the same CLI that continues the history up to the message before the one you chose.\n\n1. Point at one of your messages and click **Fork**.\n2. Read the confirmation (**Fork from this message?**) and click **Fork**.\n\nThe original is untouched. The chosen message comes back in the branch's composer so you can rephrase it. The branch keeps the card and is titled like the original with \"(branche)\" added. For Claude Code, Codex, OpenCode and Grok Build the fork is native: the CLI branches its own session. Antigravity and Copilot have no native fork, so the branch starts a new session that receives the history as portable context, as in a handoff. The same holds for a conversation that was moved to another project.\n\n## Reference another conversation\n\nType `@@` in the composer to search sessions by title, agent or id. Pick one with <kbd>Enter</kbd> or <kbd>Tab</kbd>: the field shows its title, tinted, with the session's details on hover, and the agent receives a `session:` reference. The title goes as one piece: <kbd>Backspace</kbd> removes it whole. The sent message shows it as a link with a preview. Archived sessions appear once you type a search. In a project conversation, the **Shortcuts** menu under the composer also offers **Session**. **Copy reference** in a session's menu copies its reference to paste anywhere, and a pasted Sillage conversation address works too.\n\nReferences in your messages and in the agent's replies show the session's title, agent and state, and open the original thread. An agent receiving a reference can read that conversation through its Sillage tools.\n\nIn a project, the picker offers **Sessions in this project**. If the project has **Act on my other projects** turned on (**Project settings › Agents**), it offers **Sessions of your projects** instead, and references to those projects work. In a personal discussion it lists all the sessions you can read. A session you cannot read shows **Session unavailable**.\n\n## Move a conversation to another project\n\nUse it when a session was started in the wrong project.\n\n1. Click **Move to another project** in the header.\n2. Choose the **Destination project** (any project you own or that is shared, unless archived) and click **Move session**.\n\nThe conversation keeps its id, title, history, attachments and favorite mark, and its old link still opens it. If the agent is working, the move waits for the turn and background work to end. The next message starts a new native thread in the destination folder, with that project's instructions, memory, skills and MCP servers; the agent receives selected past messages and can reread the rest. Files and project memory are not moved. The card, topic and worktree are detached, and earlier revert points no longer apply. Moving into a shared project makes the conversation readable to its members (**This project is shared: its members will be able to read this conversation.**).\n\nOnly the owner can move a conversation. Personal discussions, scheduled runs and benchmark runs cannot be moved; a discussion becomes a project through **Create a project** (see [personal discussions](personal-discussions.md)). An agent can do the same with its `move_session` tool, after asking you for the destination.\n"
+    "markdown": "# Switch agents, fork and link conversations\n\n> Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.\n\n- Where: **Continue in another CLI...**\n- Where: **Move to another project**\n- Where: **Fork**\n- Where: **Shortcuts › Session**\n- Who: Anyone who can read a conversation can continue it in another CLI or copy its reference; the new conversation is theirs. Forking and moving are for the conversation's owner.\n- Editions: Desktop and Server\n\nEach conversation stays with the CLI that started it. To switch agents, open a linked conversation and choose how much of the original thread to carry over. You can also fork from a message, reference another conversation or move a thread to a different project.\n\n![From Claude Code to Codex](https://usesillage.dev/screenshots/handoff-light.webp)\n\n## Continue in another CLI\n\nFor example, ask Codex to review a change Claude Code just made, or pick up the work when Claude Code hits its limit.\n\n1. Open the conversation and click **Continue in another CLI...** in the header.\n2. Under **Continue with**, pick a CLI. The one in use is not offered.\n3. Pick its **Model** and, if you have several, its **Account**.\n4. Under **Context carried over**, keep the default budget of 16k tokens or choose 8k, 32k or 64k.\n5. Click the \"Continue with …\" button, which names the chosen CLI.\n\nThe new conversation opens in the same worktree, on the same card and topic. It shows **Ready to continue** with the **Transferred context**: click **Continue with this context** to let the agent pick up from there, or write your next request in the composer. Your request is never shortened and becomes the first message of the thread.\n\n### What the next agent receives\n\nThe agent does not get a summary. It receives a selection of the old thread, in full text, with roles, in this priority order:\n\n1. the original request;\n2. the latest exchanges, working backward without skipping messages (interrupted turns are marked as partial);\n3. the tool calls inside that window, most recent first, with long inputs and outputs truncated.\n\nWhat does not fit is replaced by a reference saying which messages are missing, and the agent can read them back with the Sillage MCP server's `read_conversation` tool. Reasoning, attachments and each CLI's native tool state are not transferred. The budget is counted conservatively, one token per byte, so a larger budget leaves less room for the work ahead.\n\nThe block stays in the new conversation's instructions for its whole life. **Session details** in the header shows the exact text under **Context carried over from the source**, with a chip that links back to the source.\n\nProject memory is shared between CLIs and can contradict the transferred thread when an earlier session wrote something else: the agent is told the continued thread takes precedence.\n\n## Fork from a message\n\nA fork starts a new conversation with the same CLI that continues the history up to the message before the one you chose.\n\n1. Point at one of your messages and click **Fork**.\n2. Read the confirmation (**Fork from this message?**) and click **Fork**.\n\nThe original is untouched. The chosen message comes back in the branch's composer so you can rephrase it. The branch keeps the card and is titled like the original with \"(branche)\" added. For Claude Code, Codex, OpenCode and Grok Build the fork is native: the CLI branches its own session. Antigravity and Copilot have no native fork, so the branch starts a new session that receives the history as portable context, as in a handoff. The same holds for a conversation that was moved to another project.\n\n## Reference another conversation\n\nType `@@` in the composer to search sessions by title, agent or id. Pick one with <kbd>Enter</kbd> or <kbd>Tab</kbd>: the field shows its title, tinted, with the session's details on hover, and the agent receives a `session:` reference. The title goes as one piece: <kbd>Backspace</kbd> removes it whole. The sent message shows it as a link with a preview. Archived sessions appear once you type a search. In a project conversation, the **Shortcuts** menu under the composer also offers **Session**. **Copy reference** in a session's menu copies its reference to paste anywhere, and a pasted Sillage conversation address works too.\n\nReferences in your messages and in the agent's replies show the session's title, agent and state, and open the original thread. An agent receiving a reference can read that conversation through its Sillage tools.\n\nIn a project, the picker offers **Sessions in this project**. If the project has **Act on my other projects** turned on (**Project settings › Agents**), it offers **Sessions of your projects** instead, and references to those projects work. In a personal discussion it lists all the sessions you can read. A session you cannot read shows **Session unavailable**.\n\n## Move a conversation to another project\n\nUse it when a session was started in the wrong project.\n\n1. Click **Move to another project** in the header.\n2. Choose the **Destination project** (any project you own or that is shared, unless archived) and click **Move session**.\n\nThe conversation keeps its id, title, history, attachments and favorite mark, and its old link still opens it. If the agent is working, the move waits for the turn and background work to end. The next message starts a new native thread in the destination folder, with that project's instructions, memory, skills and MCP servers; the agent receives selected past messages and can reread the rest. Files and project memory are not moved. The card, topic and worktree are detached, and earlier revert points no longer apply. Moving into a shared project makes the conversation readable to its members (**This project is shared: its members will be able to read this conversation.**).\n\nOnly the owner can move a conversation. Personal discussions, scheduled runs and benchmark runs cannot be moved; a discussion becomes a project through **Create a project** (see [personal discussions](personal-discussions.md)). An agent can do the same with its `move_session` tool, after asking you for the destination.\n"
    },
    "fr": {
     "title": "Changer d'agent, forker et relier des conversations",
@@ -1689,7 +1695,7 @@
      "coordinate-sessions"
     ],
     "translated": true,
-    "markdown": "# Changer d'agent, forker et relier des conversations\n\n> Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.\n\n- Où : **Continuer dans un autre CLI...**\n- Où : **Déplacer vers un autre projet**\n- Où : **Forker**\n- Où : **Raccourcis › Session**\n- Qui : Toute personne qui peut lire une conversation peut la continuer dans un autre CLI ou copier sa référence ; la nouvelle conversation lui appartient. Forker et déplacer reviennent au propriétaire de la conversation.\n- Éditions : Desktop et Server\n\nLa session d'un agent appartient à son CLI : tu ne peux pas changer l'agent d'une conversation. Sillage te donne quatre façons de contourner cela, chacune démarrant un nouveau fil ou déplaçant un fil sans perdre l'historique : continuer dans un autre CLI, forker depuis un message, pointer vers une autre conversation, ou déplacer une conversation vers un autre projet.\n\n![La fenêtre qui continue une conversation dans un autre CLI](https://usesillage.dev/screenshots/handoff-light.webp)\n\n## Continuer dans un autre CLI\n\nUtilise-le quand un autre agent convient mieux à l'étape suivante, ou quand le premier a atteint sa limite.\n\n1. Ouvre la conversation et clique sur **Continuer dans un autre CLI...** dans l'en-tête.\n2. Sous **Continuer avec**, choisis un CLI. Celui en cours n'est pas proposé.\n3. Choisis son **Modèle** et, si tu en as plusieurs, son **Compte**.\n4. Choisis **Contexte transmis** : 8k, 16k (par défaut), 32k ou 64k tokens.\n5. Clique sur le bouton « Continuer avec … », qui nomme le CLI choisi.\n\nLa nouvelle conversation s'ouvre dans le même worktree, sur la même carte et dans le même topic. Elle affiche **Prêt à continuer** avec le **Contexte transmis** : clique sur **Continuer avec ce contexte** pour que l'agent reprenne à partir de là, ou écris ta prochaine demande dans le composeur. Ta demande n'est jamais raccourcie et devient le premier message du fil.\n\n### Ce que reçoit le nouvel agent\n\nL'agent ne reçoit pas de résumé. Il reçoit une sélection de l'ancien fil, en texte intégral, avec les rôles, dans cet ordre de priorité :\n\n1. la demande d'origine ;\n2. les derniers échanges, en remontant depuis la fin sans sauter de message (les tours interrompus sont signalés comme partiels) ;\n3. les appels d'outils de cette fenêtre, les plus récents d'abord, avec les longues entrées et sorties tronquées.\n\nCe qui ne tient pas est remplacé par une référence qui dit quels messages manquent, et l'agent peut les relire avec l'outil `read_conversation` du serveur MCP de Sillage. La réflexion, les pièces jointes et l'état natif des outils de chaque CLI ne sont pas transférés. Le budget est compté de façon prudente, un token par octet : un budget plus grand laisse moins de place au travail à venir.\n\nCe bloc reste dans les consignes de la nouvelle conversation pendant toute sa vie. **Détails de la session**, dans l'en-tête, montre le texte exact sous **Contexte transmis depuis la source**, avec une pastille qui renvoie à la source.\n\nLa mémoire du projet est partagée entre les CLI et peut contredire le fil transféré quand une session antérieure a écrit autre chose : l'agent est prévenu que le fil continué prime.\n\n## Forker depuis un message\n\nUn fork démarre une nouvelle conversation avec le même CLI, qui reprend l'historique jusqu'au message précédant celui que tu as choisi.\n\n1. Pointe l'un de tes messages et clique sur **Forker**.\n2. Lis la confirmation (**Forker à partir de ce message ?**) et clique sur **Forker**.\n\nL'original n'est pas touché. Le message choisi revient dans le composeur de la branche pour que tu le reformules. La branche garde la carte et porte le titre de l'original avec « (branche) » ajouté. Pour Claude Code, Codex, OpenCode et Grok Build, le fork est natif : le CLI branche sa propre session. Antigravity et Copilot n'ont pas de fork natif : la branche démarre une nouvelle session qui reçoit l'historique comme contexte portable, comme dans un passage de relais. Il en va de même pour une conversation qui a été déplacée vers un autre projet.\n\n## Référencer une autre conversation\n\nTape `@@` dans le composeur pour chercher des sessions par titre, agent ou identifiant. Choisis-en une avec <kbd>Entrée</kbd> ou <kbd>Tab</kbd> : le champ affiche son titre, teinté, avec le détail de la session au survol, et l'agent reçoit une référence `session:`. Le titre forme un bloc : <kbd>Retour arrière</kbd> l'efface d'un coup. Le message envoyé l'affiche comme un lien avec un aperçu. Les sessions archivées apparaissent dès que tu tapes une recherche. Dans une conversation de projet, le menu **Raccourcis** sous le composeur propose aussi **Session**. **Copier la référence**, dans le menu d'une session, copie sa référence pour la coller où tu veux, et une adresse de conversation Sillage collée fonctionne aussi.\n\nLes références dans tes messages et dans les réponses de l'agent montrent le titre, l'agent et l'état de la session, et ouvrent le fil d'origine. Un agent qui reçoit une référence peut lire cette conversation avec ses outils Sillage.\n\nDans un projet, le sélecteur propose **Sessions de ce projet**. Si le projet a activé **Agir sur mes autres projets** (**Réglages du projet › Agents**), il propose **Sessions de tes projets** à la place, et les références vers ces projets fonctionnent. Dans une discussion personnelle, il liste toutes les sessions que tu peux lire. Une session que tu ne peux pas lire affiche **Session indisponible**.\n\n## Déplacer une conversation vers un autre projet\n\nUtilise-le quand une session a été démarrée dans le mauvais projet.\n\n1. Clique sur **Déplacer vers un autre projet** dans l'en-tête.\n2. Choisis le **Projet de destination** (tout projet qui t'appartient ou qui est partagé, sauf s'il est archivé) et clique sur **Déplacer la session**.\n\nLa conversation garde son identifiant, son titre, son historique, ses pièces jointes et sa marque de favori, et son ancien lien l'ouvre toujours. Si l'agent travaille, le déplacement attend la fin du tour et du travail de fond. Le message suivant démarre un nouveau fil natif dans le dossier de destination, avec les consignes, la mémoire, les skills et les serveurs MCP de ce projet ; l'agent reçoit une sélection de messages passés et peut relire le reste. Les fichiers et la mémoire du projet ne sont pas déplacés. La carte, le sujet et le worktree sont détachés, et les anciens points de retour en arrière ne s'appliquent plus. Déplacer vers un projet partagé rend la conversation lisible par ses membres (**Ce projet est partagé : ses membres pourront lire cette conversation.**).\n\nSeul le propriétaire peut déplacer une conversation. Les discussions personnelles, les exécutions planifiées et les exécutions de benchmark ne se déplacent pas ; une discussion devient un projet avec **Créer un projet** (vois les [discussions personnelles](personal-discussions.md)). Un agent peut faire de même avec son outil `move_session`, après t'avoir demandé la destination.\n"
+    "markdown": "# Changer d'agent, forker et relier des conversations\n\n> Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.\n\n- Où : **Continuer dans un autre CLI...**\n- Où : **Déplacer vers un autre projet**\n- Où : **Forker**\n- Où : **Raccourcis › Session**\n- Qui : Toute personne qui peut lire une conversation peut la continuer dans un autre CLI ou copier sa référence ; la nouvelle conversation lui appartient. Forker et déplacer reviennent au propriétaire de la conversation.\n- Éditions : Desktop et Server\n\nChaque conversation reste liée au CLI qui l'a démarrée. Pour changer d'agent, ouvre une conversation liée à la première et choisis la quantité de contexte à transmettre. Tu peux aussi forker à partir d'un message, faire référence à une autre conversation ou déplacer un fil vers un autre projet.\n\n![De Claude Code à Codex](https://usesillage.dev/screenshots/fr/handoff-light.webp)\n\n## Continuer dans un autre CLI\n\nTu peux par exemple demander à Codex de relire une modification de Claude Code ou de reprendre le travail quand Claude Code atteint sa limite.\n\n1. Ouvre la conversation et clique sur **Continuer dans un autre CLI...** dans l'en-tête.\n2. Sous **Continuer avec**, choisis un CLI. Celui en cours n'est pas proposé.\n3. Choisis son **Modèle** et, si tu en as plusieurs, son **Compte**.\n4. Sous **Contexte transmis**, garde le budget par défaut de 16 000 jetons ou choisis 8 000, 32 000 ou 64 000 jetons.\n5. Clique sur le bouton « Continuer avec … », qui nomme le CLI choisi.\n\nLa nouvelle conversation s'ouvre dans le même worktree, sur la même carte et dans le même topic. Elle affiche **Prêt à continuer** avec le **Contexte transmis** : clique sur **Continuer avec ce contexte** pour que l'agent reprenne à partir de là, ou écris ta prochaine demande dans le composeur. Ta demande n'est jamais raccourcie et devient le premier message du fil.\n\n### Ce que reçoit le nouvel agent\n\nL'agent ne reçoit pas de résumé. Il reçoit une sélection de l'ancien fil, en texte intégral, avec les rôles, dans cet ordre de priorité :\n\n1. la demande d'origine ;\n2. les derniers échanges, en remontant depuis la fin sans sauter de message (les tours interrompus sont signalés comme partiels) ;\n3. les appels d'outils de cette fenêtre, les plus récents d'abord, avec les longues entrées et sorties tronquées.\n\nCe qui ne tient pas est remplacé par une référence qui dit quels messages manquent, et l'agent peut les relire avec l'outil `read_conversation` du serveur MCP de Sillage. La réflexion, les pièces jointes et l'état natif des outils de chaque CLI ne sont pas transférés. Le budget est compté de façon prudente, un token par octet : un budget plus grand laisse moins de place au travail à venir.\n\nCe bloc reste dans les consignes de la nouvelle conversation pendant toute sa vie. **Détails de la session**, dans l'en-tête, montre le texte exact sous **Contexte transmis depuis la source**, avec une pastille qui renvoie à la source.\n\nLa mémoire du projet est partagée entre les CLI et peut contredire le fil transféré quand une session antérieure a écrit autre chose : l'agent est prévenu que le fil continué prime.\n\n## Forker depuis un message\n\nUn fork démarre une nouvelle conversation avec le même CLI, qui reprend l'historique jusqu'au message précédant celui que tu as choisi.\n\n1. Pointe l'un de tes messages et clique sur **Forker**.\n2. Lis la confirmation (**Forker à partir de ce message ?**) et clique sur **Forker**.\n\nL'original n'est pas touché. Le message choisi revient dans le composeur de la branche pour que tu le reformules. La branche garde la carte et porte le titre de l'original avec « (branche) » ajouté. Pour Claude Code, Codex, OpenCode et Grok Build, le fork est natif : le CLI branche sa propre session. Antigravity et Copilot n'ont pas de fork natif : la branche démarre une nouvelle session qui reçoit l'historique comme contexte portable, comme dans un passage de relais. Il en va de même pour une conversation qui a été déplacée vers un autre projet.\n\n## Référencer une autre conversation\n\nTape `@@` dans le composeur pour chercher des sessions par titre, agent ou identifiant. Choisis-en une avec <kbd>Entrée</kbd> ou <kbd>Tab</kbd> : le champ affiche son titre, teinté, avec le détail de la session au survol, et l'agent reçoit une référence `session:`. Le titre forme un bloc : <kbd>Retour arrière</kbd> l'efface d'un coup. Le message envoyé l'affiche comme un lien avec un aperçu. Les sessions archivées apparaissent dès que tu tapes une recherche. Dans une conversation de projet, le menu **Raccourcis** sous le composeur propose aussi **Session**. **Copier la référence**, dans le menu d'une session, copie sa référence pour la coller où tu veux, et une adresse de conversation Sillage collée fonctionne aussi.\n\nLes références dans tes messages et dans les réponses de l'agent montrent le titre, l'agent et l'état de la session, et ouvrent le fil d'origine. Un agent qui reçoit une référence peut lire cette conversation avec ses outils Sillage.\n\nDans un projet, le sélecteur propose **Sessions de ce projet**. Si le projet a activé **Agir sur mes autres projets** (**Réglages du projet › Agents**), il propose **Sessions de tes projets** à la place, et les références vers ces projets fonctionnent. Dans une discussion personnelle, il liste toutes les sessions que tu peux lire. Une session que tu ne peux pas lire affiche **Session indisponible**.\n\n## Déplacer une conversation vers un autre projet\n\nUtilise-le quand une session a été démarrée dans le mauvais projet.\n\n1. Clique sur **Déplacer vers un autre projet** dans l'en-tête.\n2. Choisis le **Projet de destination** (tout projet qui t'appartient ou qui est partagé, sauf s'il est archivé) et clique sur **Déplacer la session**.\n\nLa conversation garde son identifiant, son titre, son historique, ses pièces jointes et sa marque de favori, et son ancien lien l'ouvre toujours. Si l'agent travaille, le déplacement attend la fin du tour et du travail de fond. Le message suivant démarre un nouveau fil natif dans le dossier de destination, avec les consignes, la mémoire, les skills et les serveurs MCP de ce projet ; l'agent reçoit une sélection de messages passés et peut relire le reste. Les fichiers et la mémoire du projet ne sont pas déplacés. La carte, le sujet et le worktree sont détachés, et les anciens points de retour en arrière ne s'appliquent plus. Déplacer vers un projet partagé rend la conversation lisible par ses membres (**Ce projet est partagé : ses membres pourront lire cette conversation.**).\n\nSeul le propriétaire peut déplacer une conversation. Les discussions personnelles, les exécutions planifiées et les exécutions de benchmark ne se déplacent pas ; une discussion devient un projet avec **Créer un projet** (vois les [discussions personnelles](personal-discussions.md)). Un agent peut faire de même avec son outil `move_session`, après t'avoir demandé la destination.\n"
    }
   },
   {
@@ -2415,6 +2421,8 @@
      }
     ],
     "keywords": [
+     "website",
+     "site",
      "dev server",
      "vite",
      "next",
@@ -2470,6 +2478,7 @@
      }
     ],
     "keywords": [
+     "site web",
      "serveur de dev",
      "vite",
      "next",
@@ -2823,6 +2832,7 @@
      }
     ],
     "keywords": [
+     "multiple agents",
      "multi-agent",
      "delegate",
      "message",
@@ -2868,6 +2878,7 @@
      }
     ],
     "keywords": [
+     "plusieurs agents",
      "multi-agent",
      "déléguer",
      "message",
@@ -3139,6 +3150,7 @@
      }
     ],
     "keywords": [
+     "add an MCP server",
      "integrations",
      "tools",
      "oauth",
@@ -3191,6 +3203,7 @@
      }
     ],
     "keywords": [
+     "ajouter un serveur MCP",
      "intégrations",
      "outils",
      "oauth",
@@ -3548,6 +3561,7 @@
      }
     ],
     "keywords": [
+     "schedule a task",
      "cron",
      "recurring",
      "interval",
@@ -3593,6 +3607,7 @@
      }
     ],
     "keywords": [
+     "planifier une tâche",
      "cron",
      "récurrent",
      "intervalle",
@@ -3877,6 +3892,7 @@
      }
     ],
     "keywords": [
+     "public API",
      "rest",
      "bearer",
      "token",
@@ -3923,6 +3939,7 @@
      }
     ],
     "keywords": [
+     "API publique",
      "rest",
      "bearer",
      "jeton",
@@ -4505,6 +4522,7 @@
      }
     ],
     "keywords": [
+     "change the theme",
      "theme",
      "dark",
      "light",
@@ -4576,6 +4594,7 @@
      }
     ],
     "keywords": [
+     "changer le thème",
      "thème",
      "sombre",
      "clair",
@@ -4638,6 +4657,7 @@
     ],
     "keywords": [
      "database",
+     "stored conversations",
      "sqlite",
      "disk",
      "size",
@@ -4686,6 +4706,7 @@
     ],
     "keywords": [
      "base de données",
+     "conversations stockées",
      "sqlite",
      "disque",
      "taille",

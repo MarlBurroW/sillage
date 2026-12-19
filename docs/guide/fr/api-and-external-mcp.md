@@ -1,12 +1,12 @@
 ---
-source: cafd559d55fd
+source: a2e8c8f29233
 title: Piloter Sillage depuis tes propres outils
 nav: API et MCP externe
 summary: Crée des jetons d’API, appelle l’API des tâches ou le catalogue d’outils partagé depuis des scripts, et connecte un CLI ou une application externe au serveur MCP de Sillage.
 who: Chaque compte crée et révoque ses propres jetons. Un jeton agit comme son propriétaire, dans les projets que celui-ci voit et selon les restrictions de projet choisies pour le jeton.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.api}} | /settings/api"]
-keywords: [rest, bearer, jeton, clé, portées, automatisation, script, intégration, ci, endpoint, stdio, ssh, streamable http, webhook, client mcp]
+keywords: [API publique, rest, bearer, jeton, clé, portées, automatisation, script, intégration, ci, endpoint, stdio, ssh, streamable http, webhook, client mcp]
 features: [task-api, external-mcp]
 related: [mcp-servers, agent-tools, webhooks-and-issues, scheduled-tasks, remote-access, users-and-permissions]
 ---

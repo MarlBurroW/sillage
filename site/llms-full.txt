@@ -1221,18 +1221,18 @@ Under a turn that changed files, a line reads "N files changed in this turn" wit
 - Who: Anyone who can read a conversation can continue it in another CLI or copy its reference; the new conversation is theirs. Forking and moving are for the conversation's owner.
 - Editions: Desktop and Server
 
-An agent's session belongs to its CLI: you cannot change the agent of a conversation. Sillage gives you four ways around that, each starting a new thread or relocating one without losing the history: continue in another CLI, fork from a message, point to another conversation, or move a conversation to another project.
+Each conversation stays with the CLI that started it. To switch agents, open a linked conversation and choose how much of the original thread to carry over. You can also fork from a message, reference another conversation or move a thread to a different project.
 
-![The dialog that continues a conversation in another CLI](https://usesillage.dev/screenshots/handoff-light.webp)
+![From Claude Code to Codex](https://usesillage.dev/screenshots/handoff-light.webp)
 
 ### Continue in another CLI
 
-Use it when another agent suits the next step better, or when the first one has hit its limit.
+For example, ask Codex to review a change Claude Code just made, or pick up the work when Claude Code hits its limit.
 
 1. Open the conversation and click **Continue in another CLI...** in the header.
 2. Under **Continue with**, pick a CLI. The one in use is not offered.
 3. Pick its **Model** and, if you have several, its **Account**.
-4. Choose **Context carried over**: 8k, 16k (the default), 32k or 64k tokens.
+4. Under **Context carried over**, keep the default budget of 16k tokens or choose 8k, 32k or 64k.
 5. Click the "Continue with …" button, which names the chosen CLI.
 
 The new conversation opens in the same worktree, on the same card and topic. It shows **Ready to continue** with the **Transferred context**: click **Continue with this context** to let the agent pick up from there, or write your next request in the composer. Your request is never shortened and becomes the first message of the thread.

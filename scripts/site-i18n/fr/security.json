@@ -62,7 +62,6 @@
   "An image a message embeds from a web address is loaded by your browser from that address. Fonts ship with Sillage: nothing is fetched from a font service.": "Une image qu’un message intègre depuis une adresse web est chargée par ton navigateur depuis cette adresse. Les polices sont livrées avec Sillage : rien n’est récupéré auprès d’un service de polices.",
   "Who can reach it": "Qui peut y accéder",
   "Server listens on <0/>, port 7317. Reach it through Tailscale, another VPN or an HTTPS reverse proxy, and never expose that port to the internet directly.": "Server écoute sur <0/>, port 7317. Accède-y par Tailscale, un autre VPN ou un reverse proxy HTTPS, et n’expose jamais ce port directement sur Internet.",
-  "Remote access guide": "Guide de l’accès distant",
   "Accounts on Server": "Comptes sur Server",
   "Passwords are hashed with Argon2id. A session is a random token, stored hashed, in an HttpOnly cookie that is Secure over HTTPS, valid 30 days. Changing a password signs out the account’s other sessions. There is no two-factor authentication yet.": "Les mots de passe sont hachés avec Argon2id. Une session est un jeton aléatoire, stocké sous forme hachée, dans un cookie HttpOnly qui est Secure en HTTPS, valable 30 jours. Changer un mot de passe déconnecte les autres sessions du compte. Il n’y a pas encore d’authentification à deux facteurs.",
   "Requests": "Requêtes",

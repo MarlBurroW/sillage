@@ -9,18 +9,18 @@
 - Qui : Toute personne qui peut lire une conversation peut la continuer dans un autre CLI ou copier sa référence ; la nouvelle conversation lui appartient. Forker et déplacer reviennent au propriétaire de la conversation.
 - Éditions : Desktop et Server
 
-La session d'un agent appartient à son CLI : tu ne peux pas changer l'agent d'une conversation. Sillage te donne quatre façons de contourner cela, chacune démarrant un nouveau fil ou déplaçant un fil sans perdre l'historique : continuer dans un autre CLI, forker depuis un message, pointer vers une autre conversation, ou déplacer une conversation vers un autre projet.
+Chaque conversation reste liée au CLI qui l'a démarrée. Pour changer d'agent, ouvre une conversation liée à la première et choisis la quantité de contexte à transmettre. Tu peux aussi forker à partir d'un message, faire référence à une autre conversation ou déplacer un fil vers un autre projet.
 
-![La fenêtre qui continue une conversation dans un autre CLI](https://usesillage.dev/screenshots/handoff-light.webp)
+![De Claude Code à Codex](https://usesillage.dev/screenshots/fr/handoff-light.webp)
 
 ## Continuer dans un autre CLI
 
-Utilise-le quand un autre agent convient mieux à l'étape suivante, ou quand le premier a atteint sa limite.
+Tu peux par exemple demander à Codex de relire une modification de Claude Code ou de reprendre le travail quand Claude Code atteint sa limite.
 
 1. Ouvre la conversation et clique sur **Continuer dans un autre CLI...** dans l'en-tête.
 2. Sous **Continuer avec**, choisis un CLI. Celui en cours n'est pas proposé.
 3. Choisis son **Modèle** et, si tu en as plusieurs, son **Compte**.
-4. Choisis **Contexte transmis** : 8k, 16k (par défaut), 32k ou 64k tokens.
+4. Sous **Contexte transmis**, garde le budget par défaut de 16 000 jetons ou choisis 8 000, 32 000 ou 64 000 jetons.
 5. Clique sur le bouton « Continuer avec … », qui nomme le CLI choisi.
 
 La nouvelle conversation s'ouvre dans le même worktree, sur la même carte et dans le même topic. Elle affiche **Prêt à continuer** avec le **Contexte transmis** : clique sur **Continuer avec ce contexte** pour que l'agent reprenne à partir de là, ou écris ta prochaine demande dans le composeur. Ta demande n'est jamais raccourcie et devient le premier message du fil.

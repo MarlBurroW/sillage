@@ -92,5 +92,117 @@ export function machines(
     box(117, 86, 57, 32, 4, metal, rim, 2.4) +
     logo(132, 88, 0.28, blue) +
     slab('M117 117H174L181 121L178 124H109L108 121Z', tint, 2)
-  return [mac, pc, penguin, network]
+
+  // The download and the setup instructions use the same pen and baseline.
+  // macOS and Windows reverse the order of the app and Git.
+  const folder =
+    floor +
+    slab('M31 112V47Q31 40 39 40H78L90 53H151Q158 53 158 60V112Z', tint) +
+    group(
+      box(0, 0, 66, 64, 13, bg, rim, 3) +
+        box(5, 5, 56, 54, 9, metal) +
+        logo(9, 8, .48, blue),
+      'translate(77 8) rotate(9)',
+    ) +
+    slab('M20 70Q18 63 26 63H138Q144 63 147 70L158 112Q159 119 152 119H41Q34 119 32 112Z', metal) +
+    line('M32 71H131M41 110H78', blue, 2) +
+    line('M90 73V104M78 93L90 105L102 93', warm, 6)
+
+  const branch =
+    floor +
+    group(
+      box(0, 0, 76, 76, 8, warm, rim, 2.8) +
+        line('M25 3V55M25 24H55V54', bright, 5) +
+        dot(25, 55, 7, bright) + dot(25, 24, 7, bright) + dot(55, 54, 7, bright),
+      'translate(78 13) rotate(45)',
+    ) +
+    slab('M147 40Q167 33 151 52L145 59L157 72L175 57Q180 91 150 89L118 122Q109 129 101 120Q94 113 102 105L134 73Q125 53 147 40Z', metal) +
+    line('M117 105L139 83', blue, 2) +
+    dot(110, 113, 3.5, bg, rim, 1.8)
+
+  const notice =
+    floor +
+    slab('M39 37L89 15L140 37V62Q140 100 89 123Q39 100 39 62Z', metal) +
+    slab('M49 44L89 26L130 44V62Q130 93 89 112Q49 93 49 62Z', bg, 2) +
+    logo(59, 37, .6, blue) +
+    slab('M103 114L130 62Q136 52 142 62L170 114Q173 122 163 122H110Q99 122 103 114Z', warm) +
+    line('M136 79V98', bright, 5) +
+    dot(136, 110, 3.5, bright)
+
+  const chip =
+    floor +
+    many(4, (i) =>
+      group(
+        many(7, (n) => pen('M' + (66 + 10 * n) + ' 17V32', 4)),
+        'rotate(' + i * 90 + ' 96 69)',
+      ),
+    ) +
+    box(52, 26, 88, 86, 7, metal, rim, 3) +
+    box(61, 35, 70, 68, 5, tint, blue, 2) +
+    box(69, 43, 54, 52, 5, bg, rim, 2.3) +
+    logo(74, 47, .44, blue) +
+    dot(130, 102, 4, warm, rim, 1.7)
+
+  const parcel =
+    floor +
+    slab('M35 42L94 18L155 42V101L95 124L35 101Z', metal) +
+    slab('M35 42L94 18L155 42L95 66Z', bg) +
+    slab('M95 66L155 42V101L95 124Z', tint) +
+    slab('M63 31L80 24L142 47V71L134 69L125 80V54Z', warm, 1.8) +
+    group(shape(symbol, blue), 'matrix(.43 .15 0 .45 43 51)') +
+    pen('M111 104l30-11M125 105l16-6')
+
+  const portable =
+    floor +
+    slab('M58 120Q48 120 48 110V29Q48 19 58 19H113L142 49V110Q142 120 132 120Z', bg) +
+    slab('M113 19V41Q113 49 121 49H142Z', tint) +
+    logo(59, 39, .52, blue) +
+    pen('M63 96H96M63 105H82') +
+    dot(130, 97, 26, warm, rim, 3) +
+    shape('M124 84L142 97L124 110Z', bright)
+
+  const host =
+    floor +
+    many(2, (i) =>
+      group(
+        slab('M31 39L60 17H162L135 39Z', metal) +
+          slab('M135 39L162 17V51L135 72Z', tint) +
+          box(30, 38, 106, 34, 5, bg, rim, 2.8) +
+          box(38, 45, 59, 20, 2, metal, edge, 2) +
+          many(9, (j) => pen('M' + (44 + j * 6) + ' 50v10', 2.8)) +
+          dot(109, 55, 3.2, blue) +
+          dot(123, 55, 4, i ? blue : warm),
+        'translate(0 ' + (48 - i * 36) + ')',
+      ),
+    ) +
+    group(shape(symbol, blue), 'matrix(.38 0 -.31 .17 86 31)')
+
+  const account =
+    floor +
+    box(25, 30, 130, 82, 9, metal, rim, 2.7) +
+    box(31, 36, 118, 70, 5, bg, edge, 1.6) +
+    box(81, 39, 19, 4, 2, tint) +
+    dot(63, 64, 13, tint, blue, 2.4) +
+    shape('M42 96Q43 80 63 80Q82 80 84 96Z', metal, blue, 2.6) +
+    logo(98, 45, .36, blue) +
+    slab('M114 94A22 22 0 1 0 114 108H130V118H142V108H153V118H162L174 104L166 94Z', warm) +
+    dot(90, 101, 6, bg, rim, 1.9)
+
+  const devices =
+    floor +
+    box(25, 36, 112, 78, 8, metal, rim, 3) +
+    box(33, 44, 96, 62, 3, bg, blue, 2.2) +
+    logo(57, 51, .51, blue) +
+    slab('M25 111H137L145 119Q146 124 141 124H20Q15 124 16 119Z', tint) +
+    box(122, 54, 46, 74, 7, navy, rim, 2.5) +
+    box(127, 59, 36, 64, 3, bg) +
+    logo(130, 76, .3, blue) +
+    pen('M141 117H149') +
+    line('M118 24Q145 1 172 24M129 34Q145 21 161 34', blue, 4) +
+    dot(145, 44, 4, warm)
+
+  return {
+    systems: [mac, pc, penguin, network],
+    setup: [folder, branch, notice, chip, parcel, portable, host, account, devices],
+  }
 }

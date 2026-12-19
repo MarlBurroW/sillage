@@ -14,7 +14,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-5">
+  <link rel="stylesheet" href="../style.css?v=trace-6">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -27,8 +27,8 @@
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-1" defer></script>
+  <script src="../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-2" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -45,30 +45,118 @@
     </div>
   </header>
   <main id="main">
+    <script>
+      // Resolve an incoming step before slow deferred scripts or a shared
+      // transition can display the installation drawing in its place.
+      document.addEventListener('readystatechange', () => {
+        const target = document.getElementById(location.hash.slice(1))
+        if (!target?.matches('#start, .first-step')) return
+        if (target.matches('.first-step')) {
+          const group = target.closest('.first-session')
+          group.querySelector('[data-initial]').removeAttribute('data-initial')
+          target.setAttribute('data-initial', '')
+          group.querySelector('[aria-selected="true"]').setAttribute('aria-selected', 'false')
+          document.getElementById(target.getAttribute('aria-labelledby')).setAttribute('aria-selected', 'true')
+        }
+        // Leave history restoration and an early user scroll alone.
+        if (!scrollY && performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+          target.scrollIntoView({ behavior: 'instant' })
+        }
+      }, { once: true })
+      // On phones the browser may draw the first frame before the deferred
+      // scripts run or the fragment scrolls into place.
+      addEventListener('pagereveal', ({ viewTransition }) => {
+        if (!viewTransition || !['#start', '#start-open'].includes(location.hash)) return
+        const from = window.navigation?.activation?.from?.url
+        if (!from || !/\/(?:index\.html|download\.html)?$/.test(new URL(from).pathname)) return
+        const destination = document.querySelector(location.hash)
+        if (!destination) return viewTransition.skipTransition()
+        const root = document.documentElement
+        root.dataset.carry = 'boat'
+        destination.scrollIntoView({ behavior: 'instant' })
+        viewTransition.finished.finally(() => root.removeAttribute('data-carry'))
+      })
+    </script>
     <section class="page-intro wrap" aria-labelledby="docs-title">
       <h1 id="docs-title">Documentation</h1>
       <p class="lede">Configure Sillage, connecte ton premier agent et suis un projet du ticket à la fusion.</p>
       <div class="guide-search-slot"></div>
-      <div class="page-intro-meta"><a class="link" href="#guides">Parcourir par thème</a> <a class="link" href="guide/interface-tour.html">Te repérer dans l’interface</a> <a class="link" href="../llms.txt">llms.txt pour les agents</a></div>
+      <div class="page-intro-meta"><a class="link" href="#guides">Parcourir par thème</a> <a class="link" href="guide/interface-tour.html">Te repérer dans l’interface</a> <a class="link" href="#start">Ta première session</a></div>
     </section>
 
     <section class="section band" id="start" aria-labelledby="start-title">
-      <div class="wrap">
-        <div class="section-head">
+      <div class="wrap first-session" data-tabs>
+        <div class="first-head">
           <h2 id="start-title">Ta première session</h2>
-          <p>De l’installation à la reprise d’une session sur ton téléphone en six étapes. <a class="link" href="guide/getting-started.html">Suivre le guide pas à pas</a></p>
+          <div class="first-tools">
+            <a class="link" href="guide/getting-started.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Guide complet</span></a>
+            <div class="step-share" hidden>
+              <button type="button" class="copy-link" title="Copier le lien vers cette étape" aria-label="Copier le lien vers cette étape"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.5-.54l-3 3a5 5 0 0 0 7.07 7.07l1.72-1.71"/></svg></button>
+              <span class="share-status" role="status"></span>
+            </div>
+          </div>
         </div>
-        <ol class="steps start-steps">
-          <li><h3><a href="download.html">Installe Sillage</a></h3><p>Choisis Desktop pour ton ordinateur ou Server pour une machine que tu contrôles.</p></li>
-          <li><h3><a href="guide/interface-tour.html">Ouvre ton espace de travail</a></h3><p>Ouvre l’application ou accède à Server dans ton navigateur. Laisse-toi guider au premier lancement.</p></li>
-          <li><h3><a href="guide/connect-agents.html">Connecte un agent</a></h3><p>Installe son CLI depuis les Réglages. Connecte-toi avec ton abonnement ou ta clé d’API.</p></li>
-          <li><h3><a href="guide/projects.html">Ouvre un projet</a></h3><p>Choisis un dépôt sur cette machine ou crée un projet dans un nouveau dossier.</p></li>
-          <li><h3><a href="guide/conversations.html">Lance une conversation</a></h3><p>Choisis un agent et demande-lui « Comment ce projet est-il organisé ? »</p></li>
-          <li><h3><a href="guide/remote-access.html">Continue sur ton téléphone</a></h3><p>Configure l’accès à distance et rouvre la même session sur un autre appareil.</p></li>
+        <ol class="steps" role="tablist" aria-labelledby="start-title" aria-orientation="vertical">
+          <li role="presentation"><button type="button" id="step-install" role="tab" aria-selected="true" aria-controls="start-install" disabled><span aria-hidden="true">1</span> <span>Installe Sillage</span></button></li>
+          <li role="presentation"><button type="button" id="step-open" role="tab" aria-selected="false" aria-controls="start-open" tabindex="-1" disabled><span aria-hidden="true">2</span> <span>Ouvre Sillage</span></button></li>
+          <li role="presentation"><button type="button" id="step-agent" role="tab" aria-selected="false" aria-controls="start-agent" tabindex="-1" disabled><span aria-hidden="true">3</span> <span>Connecte un agent</span></button></li>
+          <li role="presentation"><button type="button" id="step-project" role="tab" aria-selected="false" aria-controls="start-project" tabindex="-1" disabled><span aria-hidden="true">4</span> <span>Ouvre un projet</span></button></li>
+          <li role="presentation"><button type="button" id="step-ask" role="tab" aria-selected="false" aria-controls="start-ask" tabindex="-1" disabled><span aria-hidden="true">5</span> <span>Pose une question</span></button></li>
+          <li role="presentation"><button type="button" id="step-phone" role="tab" aria-selected="false" aria-controls="start-phone" tabindex="-1" disabled><span aria-hidden="true">6</span> <span>Continue sur ton téléphone</span></button></li>
         </ol>
+        <div class="first-stage">
+          <div class="crossing" aria-hidden="true">
+            <i class="peaks"></i><i class="banks"></i>
+            <span class="sailboat"></span>
+            <div class="landings"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="step-reader">
+            <div class="step-copy" aria-live="polite">
+              <div class="first-step" data-initial role="tabpanel" id="start-install" aria-labelledby="step-install">
+                <h3>Installe Sillage</h3>
+                <p>Choisis Desktop pour travailler sur cet ordinateur, ou Server pour lancer tes agents sur une machine que tu contrôles.</p>
+                <div class="step-actions"><a class="link" href="download.html#compare">Comparer les éditions</a> <a class="link" href="download.html">Télécharger</a></div>
+              </div>
+              <div class="first-step" role="tabpanel" id="start-open" aria-labelledby="step-open">
+                <h3>Ouvre Sillage</h3>
+                <p>Lance Desktop ou ouvre l’adresse de ton serveur. Sur un nouveau serveur, crée le premier compte administrateur.</p>
+                <div class="step-actions"><a class="link" href="guide/interface-tour.html">Découvrir l’interface</a></div>
+              </div>
+              <div class="first-step" role="tabpanel" id="start-agent" aria-labelledby="step-agent">
+                <h3>Connecte un agent</h3>
+                <p>Un seul agent suffit. Utilise le compte déjà connecté sur cette machine ou ajoute un compte dans les Réglages.</p>
+                <div class="step-actions"><a class="link" href="guide/connect-agents.html">Se connecter</a> <a class="link" href="agents.html#compare">Comparer les agents</a></div>
+              </div>
+              <div class="first-step" role="tabpanel" id="start-project" aria-labelledby="step-project">
+                <h3>Ouvre un projet</h3>
+                <p>Choisis un dossier, clone un dépôt ou essaie le projet d’exemple. Il contient un test qui échoue exprès.</p>
+                <div class="step-actions"><a class="link" href="guide/projects.html">Créer un projet</a></div>
+              </div>
+              <div class="first-step" role="tabpanel" id="start-ask" aria-labelledby="step-ask">
+                <h3>Pose une question</h3>
+                <p>Essaie cette consigne dans une nouvelle session. <q id="starter-prompt">Comment est organisé ce projet ? Où sont les tests ? Ne modifie aucun fichier.</q></p>
+                <div class="step-actions">
+                  <button class="copy-button" type="button" data-copy="#starter-prompt" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8h13v13H8zM15 5V3H3v12h2"/></svg><span data-copy-label>Copier la consigne</span></button>
+                  <a class="link" href="guide/conversations.html">Guide du chat</a>
+                </div>
+              </div>
+              <div class="first-step" role="tabpanel" id="start-phone" aria-labelledby="step-phone">
+                <h3>Continue sur ton téléphone</h3>
+                <p>Garde la machine éveillée. Active l’accès distant sur Desktop ou ouvre l’adresse de ton serveur sur ton téléphone.</p>
+                <div class="step-actions"><a class="link" href="guide/remote-access.html">Accès distant</a> <a class="link" href="index.html#get-phone">Comparer les éditions</a></div>
+              </div>
+            </div>
+            <div class="step-keys" hidden>
+              <button type="button" aria-label="Étape précédente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+              <button type="button" aria-label="Étape suivante"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+            </div>
+            <p id="copy-status" class="sr-only" role="status"></p>
+          </div>
+        </div>
       </div>
     </section>
 
+    <script src="../pages.js?v=trace-6" defer></script>
     <section id="guides" class="section guide-index" aria-label="Guide d’utilisation">
       <div class="wrap">
         <div class="guide-topics">
@@ -135,7 +223,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
-    <a class="link guide-browse" href="docs.html#guides">Parcourir par thème</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Thèmes du guide"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>Tous les thèmes</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="docs.html#guides"><span>Parcourir par thème</span><span hidden>Ouvrir tout le guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">

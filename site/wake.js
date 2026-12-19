@@ -254,6 +254,9 @@
   function connect(entrance = false) {
     if (!scene) return
     const bounds = lake.getBoundingClientRect()
+    // A hidden preview reports zero size. Keep the last valid route until
+    // ResizeObserver supplies the lake's new dimensions.
+    if (!bounds.width || !bounds.height) return
     const frame = hero.getBoundingClientRect()
     const scale = bounds.width / 1000
     // Keep the focusable target outside the aria-hidden artwork.
@@ -320,6 +323,7 @@
 
   function send(agent) {
     if (!scene.connections) connect()
+    if (!scene.connections) return
     route.querySelector('[data-pulse]')?.remove()
     const pulse = element(route, 'g', { 'data-pulse': '' })
     for (const [i, { path, lane, track }] of scene.connections.entries()) {

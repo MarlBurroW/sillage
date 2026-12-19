@@ -1,12 +1,12 @@
 ---
-source: 8fb2d0c3f666
+source: bd287b0ef631
 title: Brancher des serveurs MCP
 nav: Serveurs MCP
 summary: Déclare une intégration une seule fois, pour toute l’instance ou pour un projet, et chaque agent qui doit s’en servir la reçoit.
 who: Serveurs globaux, un administrateur. Serveurs d’un projet, son propriétaire. Chacun coche les serveurs globaux dans ses propres conversations.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.mcp}} | /settings/mcp", "{{ui:project.settings.title > project.section.mcp}} | /p/:project?section=mcp", "{{ui:composer.settings.title > cliDefaults.mcp.label}}", "{{ui:tour.step.panel.title > panel.tab.mcp}}"]
-keywords: [intégrations, outils, oauth, linear, notion, sentry, github, atlassian, connecteurs, model context protocol]
+keywords: [ajouter un serveur MCP, intégrations, outils, oauth, linear, notion, sentry, github, atlassian, connecteurs, model context protocol]
 features: [mcp, mcp-oauth, mcp-proposals]
 related: [secrets-and-git, agent-tools, skills, api-and-external-mcp]
 ---

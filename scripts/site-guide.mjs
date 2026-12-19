@@ -72,9 +72,6 @@ const STRINGS = {
     untranslated: '',
     callout: { NOTE: 'Note', TIP: 'Tip', WARNING: 'Watch out' },
     menu: 'Guide',
-    zoomLabel: 'Product screenshot',
-    zoomIn: 'Zoom in',
-    closeShot: 'Close screenshot',
     enlarge: (alt) => `Enlarge: ${alt}`,
     titleSuffix: 'Sillage guide',
   },
@@ -100,9 +97,6 @@ const STRINGS = {
     untranslated: 'Cette page n’est pas encore traduite : voici sa version anglaise.',
     callout: { NOTE: 'Note', TIP: 'Astuce', WARNING: 'Attention' },
     menu: 'Guide',
-    zoomLabel: 'Capture du produit',
-    zoomIn: 'Agrandir',
-    closeShot: 'Fermer la capture',
     enlarge: (alt) => `Agrandir : ${alt}`,
     titleSuffix: 'guide de Sillage',
   },
@@ -248,22 +242,30 @@ function imageSize(url) {
 // [ \t]* rather than \s*: the blank line after the capture must survive, or the next block joins it.
 const SCREENSHOT_LINE = /^!\[([^\]]*)\]\(screenshot:([\w-]+)\)[ \t]*$/gm
 
-/** The capture's format: WebP, the site's own, or PNG for the few made only for the README. */
-function screenshotFormat(name) {
-  return ['webp', 'png'].find((extension) => existsSync(new URL(`screenshots/${name}-light.${extension}`, site)) && existsSync(new URL(`screenshots/${name}-dark.${extension}`, site))) ?? null
+/** Only use a local capture if the reader can switch themes without changing languages. */
+function screenshotSource(id, lang) {
+  for (const name of lang === 'en' ? [id] : [`${lang}/${id}`, id]) {
+    for (const format of ['webp', 'png']) {
+      const bothThemes = (density) => ['light', 'dark'].every((theme) =>
+        existsSync(new URL(`screenshots/${name}${density}-${theme}.${format}`, site)))
+      if (bothThemes('')) return { name, format, has2x: bothThemes('-2x') }
+    }
+  }
+  return null
 }
 
-function screenshotHtml(alt, name, prefix, strings, file) {
-  const format = screenshotFormat(name)
-  if (!format) {
-    fail(file, `no screenshot site/screenshots/${name}-{light,dark}.{webp,png}`)
+function screenshotHtml(alt, id, prefix, strings, file, lang) {
+  const shot = screenshotSource(id, lang)
+  if (!shot) {
+    fail(file, `no screenshot site/screenshots/${id}-{light,dark}.{webp,png}`)
     return ''
   }
+  const { name, format, has2x } = shot
   const { width, height } = imageSize(new URL(`screenshots/${name}-light.${format}`, site))
-  const has2x = existsSync(new URL(`screenshots/${name}-2x-light.${format}`, site))
   const set = (theme) => `${prefix}screenshots/${name}-${theme}.${format} ${width}w${has2x ? `, ${prefix}screenshots/${name}-2x-${theme}.${format} ${width * 2}w` : ''}`
   const sizes = '(max-width: 900px) 100vw, 46rem'
-  return `<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="${escapeHtml(strings.enlarge(alt))}"><picture><source srcset="${set('dark')}" sizes="${sizes}" media="(prefers-color-scheme: dark)"><img src="${prefix}screenshots/${name}-light.${format}" srcset="${set('light')}" sizes="${sizes}" width="${width}" height="${height}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"></picture></button><figcaption>${escapeHtml(alt)}</figcaption></figure>`
+  const crop = id === 'handoff' ? ' data-zoom-crop="handoff"' : ''
+  return `<figure class="guide-shot"><button class="shot" type="button" data-zoom${crop} disabled aria-label="${escapeHtml(strings.enlarge(alt))}"><picture><source srcset="${set('dark')}" sizes="${sizes}" media="(prefers-color-scheme: dark)"><img src="${prefix}screenshots/${name}-light.${format}" srcset="${set('light')}" sizes="${sizes}" width="${width}" height="${height}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"></picture></button><figcaption>${escapeHtml(alt)}</figcaption></figure>`
 }
 
 /* Markdown */
@@ -406,9 +408,12 @@ function editionText(editions, strings) {
 }
 
 /** Markdown for agents: interface labels in bold, screenshots and site links absolute. */
-function agentMarkdown(body, catalog, file) {
+function agentMarkdown(body, catalog, file, lang) {
   return resolveUi(body, catalog, file, 'markdown')
-    .replace(SCREENSHOT_LINE, (_, alt, name) => `![${alt}](${ORIGIN}screenshots/${name}-light.${screenshotFormat(name) ?? 'webp'})`)
+    .replace(SCREENSHOT_LINE, (_, alt, id) => {
+      const shot = screenshotSource(id, lang)
+      return shot ? `![${alt}](${ORIGIN}screenshots/${shot.name}-light.${shot.format})` : alt
+    })
     .trim()
 }
 
@@ -536,9 +541,6 @@ function pageHtml(context, entry, lang) {
   const sourceLang = entry.untranslated ? 'en' : lang
   const tools = `<p class="guide-tools"><a href="${entry.slug}.md" type="text/markdown">${ICONS.markdown}${escapeHtml(strings.markdown)}</a><a href="${REPOSITORY}/blob/main/docs/guide/${sourceLang}/${entry.slug}.md">${ICONS.edit}${escapeHtml(strings.edit)}</a></p>`
   const notice = entry.untranslated ? `<p class="guide-untranslated" lang="${lang}">${escapeHtml(strings.untranslated)}</p>` : ''
-  const zoom = entry.hasScreenshots
-    ? `\n  <dialog class="zoom-dialog" data-zoom-dialog aria-label="${escapeHtml(strings.zoomLabel)}">\n    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">${escapeHtml(strings.zoomIn)}</button><button class="icon-button" type="button" data-dialog-close aria-label="${escapeHtml(strings.closeShot)}">${icon('<path d="m6 6 12 12M18 6 6 18"/>')}</button></div>\n    <div class="zoom-viewport"><img data-zoom-image alt=""></div>\n  </dialog>`
-    : ''
   const main = `<main id="main">
     <header class="guide-hero" data-section="${section.id}"${entry.untranslated ? ' lang="en"' : ''}>
       <div class="guide-hero-inner wrap">
@@ -566,7 +568,7 @@ ${articleBody(context, entry, lang)}
       ${toc}
     </div>
   </main>`
-  const tail = zoom ? shell.tail.replace('</body>', `${zoom}\n</body>`) : shell.tail
+  const tail = entry.hasScreenshots ? shell.tail.replace('</body>', `\n${context.viewers[lang]}\n</body>`) : shell.tail
   const content = lang === 'fr' ? typesetFrench(main) : main
   return `<!-- Built by scripts/site-guide.mjs from docs/guide/${sourceLang}/${entry.slug}.md: edit the source, not this file. -->\n${pageHead(shell.head, entry, lang)}${content}${tail}`
 }
@@ -695,7 +697,14 @@ async function build() {
   const slugs = listed
   const features = new Set([...readFileSync(new URL('features.html', site), 'utf8').matchAll(/<details class="feature-row" id="([^"]+)"/g)].map((match) => match[1]))
   const catalogs = Object.fromEntries(LANGUAGES.map((lang) => [lang, loadCatalog(lang)]))
-  const context = { sections, order, slugs, features, entries: {} }
+  // Match the devblog: one viewer template for every real capture, already translated.
+  const viewers = Object.fromEntries(LANGUAGES.map((lang) => {
+    const file = lang === 'en' ? 'agents.html' : `${lang}/agents.html`
+    const dialog = readFileSync(new URL(file, site), 'utf8').match(/  <dialog class="zoom-dialog"[\s\S]*?<\/dialog>/)
+    if (!dialog) throw new Error(`Missing screenshot viewer in ${file}`)
+    return [lang, dialog[0]]
+  }))
+  const context = { sections, order, slugs, features, viewers, entries: {} }
   // Anchors are slugs of the target's headings in the same language: checked once every page is read.
   const anchors = []
 
@@ -728,12 +737,13 @@ async function build() {
       }
       validatePage(page, context)
       // An English page standing in for a missing translation names the English buttons too.
-      const catalog = catalogs[untranslated ? 'en' : lang]
+      const sourceLang = untranslated ? 'en' : lang
+      const catalog = catalogs[sourceLang]
       const prefix = lang === 'en' ? '../' : '../../'
       let hasScreenshots = false
       const source = page.body.replace(SCREENSHOT_LINE, (_, alt, name) => {
         hasScreenshots = true
-        return screenshotHtml(alt, name, prefix, strings, page.file)
+        return screenshotHtml(alt, name, prefix, strings, page.file, sourceLang)
       })
       const env = {
         file: page.file,
@@ -777,7 +787,7 @@ async function build() {
         keywords: page.data.keywords ?? [],
         features: page.data.features ?? [],
         related: page.data.related ?? [],
-        body: agentMarkdown(page.body, catalog, page.file),
+        body: agentMarkdown(page.body, catalog, page.file, sourceLang),
         html,
         toc: env.toc,
         ids: env.ids,

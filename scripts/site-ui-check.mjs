@@ -230,6 +230,50 @@ async function checkTabs(page, firstId, lastId, nextId) {
 const folderOf = (page) => new URL(page.url()).pathname.slice(1).replace(/[^/]*$/, '')
 const isFrench = (page) => folderOf(page) === 'fr/'
 
+async function checkStudio(page, theme) {
+  const view = page.locator('.studio')
+  await view.scrollIntoViewIfNeeded()
+  if (await page.locator('html.js').count()) await page.locator('.studio[data-art-ready]').waitFor()
+  const asset = await view.evaluate((el) => getComputedStyle(el, '::before').backgroundImage)
+  assert.ok(asset.endsWith('art/studio.svg' + (theme === 'dark' ? '#night' : '') + '")'), asset)
+  const buttons = page.locator('.install-way .button')
+  const positions = () => buttons.evaluateAll((els) => els.map((el) => el.offsetTop))
+  const initial = await positions()
+  assert.equal(initial.length, 2)
+  assert.equal(initial[0], initial[1], 'Both editions are offered side by side, including on phones')
+  const radios = page.locator('.situations').getByRole('radio')
+  assert.equal(await radios.count(), 3)
+  await radios.first().focus()
+  for (const situation of ['laptop', 'phone', 'sleep']) {
+    if (situation !== 'laptop') await page.keyboard.press('ArrowRight')
+    const radio = page.locator('.situations input:checked')
+    assert.equal(await radio.inputValue(), situation)
+    const descriptions = await page.locator('.situation-copy p:visible').evaluateAll((els) => els.map((el) => el.id))
+    assert.deepEqual(descriptions, ['desktop-' + situation, 'server-' + situation])
+    assert.equal(await radio.getAttribute('aria-describedby'), 'home-desktop ' + descriptions[0] + ' home-server ' + descriptions[1])
+    assert.deepEqual(await positions(), initial, 'Changing situation never moves the download links')
+    const art = await view.evaluate(async (el) => {
+      const motion = el.getAnimations({ subtree: true })
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (reduced && motion.length) throw new Error('Reduced motion must switch situations instantly')
+      if (motion.some((animation) => !Number.isFinite(animation.effect.getComputedTiming().endTime))) {
+        throw new Error('The workbench must settle when left alone')
+      }
+      await Promise.all(motion.map((animation) => animation.finished))
+      const lid = getComputedStyle(el.querySelector('.lid'), '::after')
+      const phones = [...el.querySelectorAll('.studio-phone')].map((phone) => getComputedStyle(phone))
+      return {
+        folded: new DOMMatrixReadOnly(lid.transform).m22 === 1,
+        visible: phones.every((style) => style.opacity === '1'),
+        different: phones[0].backgroundPositionX !== phones[1].backgroundPositionX,
+        moving: el.getAnimations({ subtree: true }).length,
+      }
+    })
+    assert.deepEqual(art, { folded: situation === 'sleep', visible: situation !== 'laptop', different: situation === 'sleep', moving: 0 })
+  }
+  await radios.first().check()
+}
+
 async function checkEditionArt(page, theme) {
   const cabins = page.locator('.cabin img')
   assert.equal(await cabins.count(), 2, 'Desktop and Server share the lake')
@@ -294,12 +338,14 @@ async function checkHome(page) {
     return [...doc.querySelectorAll('[data-feature] .feature-title')].map((title) => {
       const copy = title.cloneNode(true)
       copy.querySelectorAll('.edition-label').forEach((label) => label.remove())
-      return copy.textContent.replace(/\s+/g, ' ').trim()
+      return [title.closest('[data-feature]').id, copy.textContent.replace(/\s+/g, ' ').trim()]
     })
   })
-  const drifting = await page.locator('.current').evaluateAll((rows) => rows.map((row) => [...row.children].map((run) => [...run.children].map((name) => name.textContent.replace(/\s+/g, ' ').trim()))))
+  const drifting = await page.locator('.current').evaluateAll((rows) => rows.map((row) =>
+    [...row.children].map((run) => [...run.children].map((name) => [name.dataset.tool, name.textContent.replace(/\s+/g, ' ').trim()]))))
   for (const [first, second] of drifting) assert.deepEqual(first, second, 'Each current holds its names twice, for a seamless loop')
   assert.deepEqual(drifting.flatMap(([run]) => run).sort(), [...catalog].sort(), 'The currents name the features of the catalog: run node scripts/site-currents.mjs')
+  assert.equal(await page.locator('.tile-open').count(), 6)
   // The closing tile counts what the tiles leave out, and names the catalog's size.
   const closing = await page.locator('.tile-catalog').textContent()
   assert.ok(closing.includes(String(catalog.length)), 'The closing tile names the number of features')
@@ -318,9 +364,10 @@ async function checkHome(page) {
   await page.locator('.tile-catalog').scrollIntoViewIfNeeded()
   await page.waitForFunction((total) => document.querySelector('.tile-figure span').textContent === total, String(catalog.length))
   assert.equal(await page.locator('#how .flow a').count(), 4)
-  for (const [selector, pseudo, asset] of [
-    ['.flow a', '::before', `art/route-${themeName}.svg`],
-    ['.tile-figure i', null, `art/kit-${themeName}.svg`],
+  for (const [selector, pseudo, asset, positions] of [
+    ['.flow a', '::before', `art/route-${themeName}.svg`, 4],
+    ['.tile-figure i', null, `art/kit-${themeName}.svg`, 4],
+    ['.bento .tile-art:not(.tile-figure)', '::after', 'art/work.svg' + (themeName === 'dark' ? '#night' : '') + '")', 6],
   ]) {
     await page.locator(selector).first().scrollIntoViewIfNeeded()
     await page.waitForFunction((target) => document.querySelector(target).closest('[data-art-ready]') !== null, selector)
@@ -328,7 +375,7 @@ async function checkHome(page) {
       const style = getComputedStyle(object, part)
       return [style.backgroundImage, style.backgroundPosition]
     }), pseudo)
-    assert.equal(new Set(sources.map(([, position]) => position)).size, 4)
+    assert.equal(new Set(sources.map(([, position]) => position)).size, positions)
     assert.ok(sources.every(([image]) => image.includes(asset)), asset)
   }
   const harbour = page.locator('.harbour')
@@ -341,7 +388,7 @@ async function checkHome(page) {
   assert.ok(layers.every(([url]) => url.includes(`art/harbour-${themeName}.svg`)))
   assert.equal(new Set(layers.map(([, position]) => position)).size, 3)
   await page.evaluate(() => scrollTo(0, 0))
-  await checkEditionArt(page, themeName)
+  await checkStudio(page, themeName)
   const phone = page.viewportSize().width <= 600
   for (const view of ['conversation', 'board', 'code', 'activity', 'usage']) {
     await page.locator(`#tab-${view}`).click()
@@ -399,6 +446,109 @@ async function checkHome(page) {
   assert.ok(await page.locator('#preview-usage').isVisible(), 'Screenshot deep links reveal the correct panel')
 }
 
+// The labels, the highlighted pixels on both layouts and the link to the
+// guide must describe the same thing, even when arriving from another page.
+async function checkLandmarks() {
+  const page = await openPage('fr/features.html#git')
+  const note = page.locator('.landmark-detail')
+  await page.locator('#git .feature-spot').click()
+  await note.waitFor()
+  assert.equal(new URL(page.url()).hash, '#spot-files')
+  await note.locator('[data-spot-share]').click()
+  assert.equal(await page.evaluate(() => window.copiedCommand), base + 'fr/index.html#spot-files')
+  assert.ok(await page.locator('#preview-code').isVisible())
+  assert.match(await note.locator('a').getAttribute('href'), /guide\/files-editor-git\.html#.+/)
+  assert.equal(await page.locator('[data-exploring] .landmark-window:visible').count(), 2)
+  await page.locator('[data-lang-switch]').click()
+  await page.waitForURL(base + 'index.html#spot-files')
+  await note.waitFor()
+  await page.locator('[data-theme-toggle]').click()
+  await page.waitForFunction(() => document.querySelector('.landmark-lens div').style.backgroundImage.includes('-dark.webp'))
+  await note.locator('a').focus()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(new URL(page.url()).hash, '#spot-line')
+  assert.ok(await note.locator('a:focus').isVisible())
+  assert.ok((await note.locator('a').getAttribute('href')).endsWith('#point-the-agent-at-lines-of-code'))
+  await page.keyboard.press('Escape')
+  assert.ok(await note.isHidden())
+  assert.ok(await page.locator('#spot-files button:focus').isVisible())
+  assert.equal(new URL(page.url()).hash, '#preview-code')
+
+  // Only the dark 1x phone capture is scrolled differently. The edit
+  // is 55% down that screenshot, not at the blank space above it.
+  await page.goto(base + 'index.html#spot-edit')
+  const mobileEdit = page.locator('#preview-conversation .handset .landmark-window')
+  await mobileEdit.waitFor()
+  const fileRow = await mobileEdit.evaluate((el) => {
+    const row = el.getBoundingClientRect()
+    const image = el.parentElement.querySelector('img').getBoundingClientRect()
+    return (row.top + row.height / 2 - image.top) / image.height
+  })
+  assert.ok(Math.abs(fileRow - .55) < .01, 'The ring targets CityList.tsx on the dark phone')
+
+  for (const width of [1440, 601, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const tab of await page.locator('#gallery [role="tab"]').all()) {
+      await tab.click()
+      const pins = page.locator('#gallery [role="tabpanel"]:visible .landmarks button')
+      const names = await pins.evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')))
+      assert.equal(names.length, 3)
+      await pins.first().click()
+      for (const [index, title] of names.entries()) {
+        if (index) await page.keyboard.press('ArrowRight')
+        assert.equal(await note.locator('h3').textContent(), title)
+        assert.ok(await note.evaluate((card) => {
+          const box = (el) => el.getBoundingClientRect()
+          const apart = (a, b) => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom
+          const shots = [...card.closest('.screens').querySelectorAll('.shot')].filter((shot) => shot.offsetWidth)
+          const crop = card.querySelector('.landmark-lens div')
+          return (!crop.offsetWidth || crop.style.backgroundImage.includes(shots[0].querySelector('img').currentSrc)) &&
+            apart(box(card.querySelector('a')), box(card.querySelector('.landmark-controls'))) &&
+            shots.every((shot) => {
+              const frame = box(shot.querySelector('.landmark-window'))
+              return frame.width > 0 && frame.height > 0 && apart(box(card), frame)
+            })
+        }), `${title} at ${width}px: the note leaves the highlighted area and the guide link visible`)
+      }
+      await note.locator('.landmark-close').click()
+    }
+  }
+  // Use browser text preferences, not a CSS override: the navigation's
+  // media queries must adapt to the same font size as the content.
+  const session = await page.context().newCDPSession(page)
+  await session.send('Page.setFontSizes', { fontSizes: { standard: 20 } })
+  await page.goto(base + 'fr/index.html#spot-edit')
+  await note.waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  const edit = await mobileEdit.boundingBox()
+  const card = await note.boundingBox()
+  assert.ok(card.y > edit.y + edit.height || card.y + card.height < edit.y, 'Large text leaves the edited file visible')
+  for (const width of [320, 960, 1200]) {
+    await page.setViewportSize({ width, height: 900 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Large text fits at ${width}px`)
+    assert.ok((await page.locator('.topbar').boundingBox()).height < 90, 'One row with large text')
+  }
+  // A shared landmark can reach the viewport before its lazy capture.
+  // Reading on during the download must not send us back to the gallery.
+  const gate = Promise.withResolvers()
+  await page.route('**/screenshots/panel-git-*.webp', async (route) => {
+    await gate.promise
+    await route.continue()
+  })
+  const loading = page.waitForRequest(/\/screenshots\/panel-git-(?!mobile)/)
+  await page.goto(base + 'index.html#spot-files', { waitUntil: 'domcontentloaded' })
+  await loading
+  await page.locator('#preview-code').waitFor()
+  assert.ok(await page.locator('.explore').isDisabled())
+  assert.ok((await page.locator('[data-lang-switch]').getAttribute('href')).endsWith('#spot-files'))
+  await page.evaluate(() => { scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }) })
+  gate.resolve()
+  await page.waitForFunction(() => !document.querySelector('.explore').disabled)
+  assert.ok(await note.isHidden())
+  assert.ok(await page.locator('.footer').evaluate((footer) => footer.getBoundingClientRect().top < innerHeight))
+  await page.context().close()
+}
+
 async function checkSharedCapture() {
   // A phone can receive a computer screenshot link even though the page only
   // shows its narrow layout. A tap zooms into the selected detail on the 2x file.
@@ -442,6 +592,57 @@ async function checkSharedCapture() {
     const tabs = document.querySelector('#gallery .tabs').getBoundingClientRect()
     return tabs.top >= document.querySelector('.topbar').getBoundingClientRect().bottom && tabs.bottom < innerHeight
   })
+  await page.context().close()
+}
+
+// Delay the original until the reader has panned. Changing the resolution
+// of a guide screenshot must neither move it nor reset a gesture.
+async function checkCapturePanning() {
+  const page = await openPage('fr/guide/switch-agents.html', {
+    viewport: { width: 1200, height: 900 }, colorScheme: 'dark',
+  })
+  const original = Promise.withResolvers()
+  await page.route('**/screenshots/fr/handoff-2x-dark.webp', async (route) => {
+    await original.promise
+    await route.continue()
+  })
+  const example = page.locator('.guide-shot button').first()
+  await example.click()
+  const image = page.locator('[data-zoom-image]')
+  const frame = page.locator('.zoom-viewport')
+  const position = () => frame.evaluate((el) => [el.scrollLeft, el.scrollTop])
+  await image.waitFor()
+  await image.evaluate((img) => img.decode())
+  assert.match(await image.getAttribute('src'), /screenshots\/fr\/handoff-dark\.webp$/)
+  const box = await image.boundingBox()
+  assert.ok(await page.locator('.zoom-frame.crop').isVisible())
+  await page.mouse.click(box.x + box.width * .6, box.y + box.height * .4)
+  await page.locator('[data-zoom-dialog][data-actual-size]').waitFor()
+  const enlarged = await image.boundingBox()
+  const viewport = await frame.boundingBox()
+  assert.equal(enlarged.width, 3200)
+  // A click lands on a whole CSS pixel in the fitted picture.
+  const tolerance = 1 + enlarged.width / box.width
+  assert.ok(Math.abs(enlarged.x + enlarged.width * .6 - viewport.x - viewport.width / 2) < tolerance)
+  assert.ok(Math.abs(enlarged.y + enlarged.height * .4 - viewport.y - viewport.height / 2) < tolerance)
+  const [x, y] = await position()
+  await page.mouse.move(600, 450)
+  await page.mouse.down()
+  await page.mouse.move(490, 370, { steps: 4 })
+  await page.mouse.up()
+  assert.deepEqual(await position(), [x + 110, y + 80])
+  original.resolve()
+  await page.waitForFunction(() => {
+    const img = document.querySelector('[data-zoom-image]')
+    return img.complete && img.naturalWidth === 3200 && img.currentSrc.endsWith('/fr/handoff-2x-dark.webp')
+  })
+  assert.deepEqual(await position(), [x + 110, y + 80])
+  await page.keyboard.press('ArrowLeft')
+  assert.ok((await position())[0] < x)
+  await page.mouse.click(600, 450)
+  assert.equal(await page.locator('[data-zoom-size]').getAttribute('aria-pressed'), 'false')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.activeElement.matches('.guide-shot button'))
   await page.context().close()
 }
 
@@ -505,6 +706,12 @@ async function checkSwipes() {
   assert.equal(await lake.locator('[data-gust]').count(), 0, 'Scrolling across the sail is not a tap')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await shot.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await page.locator('#spot-worktree button').tap()
+  await swipe(page.locator('.landmark-detail'), -130)
+  await page.waitForURL(base + 'fr/index.html#spot-edit')
+  assert.ok(await page.locator('#preview-conversation .landmark-detail').isVisible())
+  await page.locator('.landmark-close').tap()
+  // Start on a pin. It must not swallow a swipe or turn it into a tap.
   await swipe(shot, -160)
   await page.locator('#preview-board').waitFor()
   assert.ok(await dialog.isHidden())
@@ -523,6 +730,165 @@ async function checkSwipes() {
   await swipe(shot, 8, -120)
   await page.waitForFunction((y) => scrollY > y, before)
   assert.ok(await page.locator('#preview-code').isVisible())
+  const row = page.locator('.current').first()
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await swipe(row, -210)
+  await page.waitForFunction(() => document.querySelector('.current').scrollLeft > 0)
+  const finder = page.locator('.finder')
+  assert.ok(await finder.isHidden(), 'Scrolling the names does not open a preview')
+  await page.locator('.tile-open').first().tap()
+  await page.locator('#tool-worktrees').tap()
+  await swipe(finder.locator('.finder-art'), -132)
+  assert.equal(await finder.locator('.finder-page').getAttribute('href'), 'features.html#activity')
+  await finder.locator('.finder-pager button').first().tap()
+  assert.equal(await finder.locator('.finder-page').getAttribute('href'), 'features.html#worktrees')
+  await page.goto(base + 'fr/docs.html#start-ask')
+  const crossing = page.locator('.crossing')
+  await crossing.scrollIntoViewIfNeeded()
+  const y = await page.evaluate(() => scrollY)
+  await swipe(crossing, -135)
+  await page.waitForURL(base + 'fr/docs.html#start-phone')
+  await swipe(crossing, 135)
+  await page.waitForURL(base + 'fr/docs.html#start-ask')
+  assert.equal(await page.evaluate(() => scrollY), y)
+  await swipe(crossing, 0, -88)
+  await page.waitForFunction((initial) => scrollY > initial, y)
+  assert.equal(page.url(), base + 'fr/docs.html#start-ask')
+  await page.context().close()
+}
+
+// Intercept the binary but let the browser start a genuine download. A
+// setup guide may accompany a link without taking over navigation.
+async function checkSetupLinks() {
+  const page = await openPage('fr/download.html#install-desktop', { viewport: { width: 320, height: 844 } })
+  await releaseResolved(page)
+  await page.route(releases + '**', (route) => route.fulfill({
+    headers: { 'Content-Disposition': 'attachment', 'Content-Type': 'application/octet-stream' },
+    body: 'test',
+  }))
+  const download = async (link) => {
+    const initial = page.url()
+    const task = page.waitForEvent('download')
+    await link.click()
+    const file = await task
+    assert.equal(file.url(), await link.getAttribute('href'))
+    await file.delete()
+    assert.equal(page.url(), initial)
+  }
+  for (const suffix of packages) {
+    const link = page.locator('.package-link[data-asset="' + suffix + '"]')
+    const guide = page.locator('.package-group').filter({ has: link }).locator('.package-setup')
+    await download(link)
+    assert.ok(await guide.locator('.setup-steps').isVisible())
+    assert.equal(await page.locator('.package-setup[open]').count(), 1)
+    await guide.locator('summary').click()
+  }
+
+  await page.goto(base + 'fr/index.html#get')
+  await releaseResolved(page)
+  const guide = page.locator('.setup-guide a:visible')
+  const guideHeight = () => page.locator('.setup-guide').evaluate((el) => el.offsetHeight)
+  const initialHeight = await guideHeight()
+  assert.equal(await guide.getAttribute('href'), 'guide/install-desktop.html')
+  for (const [file, section] of [['mac-arm64.dmg', 'macos'], ['win-x64.exe', 'windows']]) {
+    const link = page.locator('.install-list a[data-asset="' + file + '"]')
+    await download(link)
+    assert.equal(await guide.getAttribute('href'), 'guide/install-desktop.html#installer-sur-' + section)
+    assert.equal(await guideHeight(), initialHeight, 'Switching the guide does not move the Server instructions')
+  }
+  await guide.click()
+  await page.waitForURL(base + 'fr/guide/install-desktop.html#installer-sur-windows')
+  assert.ok(await page.locator('#installer-sur-windows').isVisible())
+  await page.context().close()
+}
+
+async function checkSituationLinks() {
+  const page = await openPage('fr/download.html#compare', { viewport: { width: 390, height: 844 } })
+  const checkChoice = async (value, hash) => {
+    await page.waitForURL((url) => url.hash === hash)
+    // The address changes before the browser delivers hashchange.
+    await page.locator('.situations input[value="' + value + '"]:checked').waitFor({ timeout: 3000 })
+    assert.ok((await page.locator('[data-lang-switch]').getAttribute('href')).endsWith(hash))
+  }
+  await page.locator('.comparison-scroll a[href="index.html#get-phone"]').click()
+  await checkChoice('phone', '#get-phone')
+  const checkFrame = async (top) => {
+    const header = await page.locator('.topbar').boundingBox()
+    assert.ok((await page.locator(top).boundingBox()).y >= header.y + header.height, top + ' must clear the fixed header')
+    assert.ok(await page.locator('.install-way .button').last().evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+      'Both installation actions must be in view')
+  }
+  await checkFrame('#get-title')
+
+  const position = await page.evaluate(() => scrollY)
+  await page.locator('#get-sleep').check()
+  await checkChoice('sleep', '#get-sleep')
+  assert.equal(await page.evaluate(() => scrollY), position, 'Selecting a situation must not scroll the page')
+  await page.locator('[data-lang-switch]').click()
+  await page.waitForURL(base + 'index.html#get-sleep')
+  await checkChoice('sleep', '#get-sleep')
+
+  await page.locator('.situations input[value="laptop"]').check()
+  await checkChoice('laptop', '#get')
+  const faq = page.locator('#faq details:has(a[href="#get-sleep"])')
+  await faq.locator('summary').click()
+  await faq.locator('a').click()
+  await checkChoice('sleep', '#get-sleep')
+  await page.goBack()
+  await checkChoice('laptop', '#get')
+
+  // On a short laptop the whole comparison fits. On a smaller phone
+  // a direct link to a situation should prioritise the drawing and answers.
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await page.goto(base + 'index.html#get-phone')
+  await checkChoice('phone', '#get-phone')
+  await checkFrame('#get-title')
+  await page.goto(base + 'index.html#get')
+  await checkFrame('#get-title')
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto(base + 'index.html#get-sleep')
+  await checkChoice('sleep', '#get-sleep')
+  await checkFrame('.studio')
+  await page.context().close()
+}
+
+async function checkEditionTextSize() {
+  const page = await openPage('fr/index.html#get', { viewport: { width: 320, height: 900 } })
+  const cdp = await page.context().newCDPSession(page)
+  const readable = async (selector) => {
+    const fits = await page.locator(selector).evaluateAll((els) => els.every((el, i) => {
+      const current = el.getBoundingClientRect()
+      const prev = els[i - 1]?.getBoundingClientRect()
+      return el.scrollWidth <= el.clientWidth + 1 && current.right <= innerWidth &&
+        (!prev || prev.right <= current.left || prev.bottom <= current.top)
+    }))
+    assert.ok(fits, selector + ' stays legible when text is enlarged')
+  }
+  const checkCommand = async () => {
+    const command = page.locator('.command:visible')
+    assert.ok(await command.evaluate((el) => {
+      const code = el.querySelector('pre')
+      const button = el.querySelector('button')
+      return code.clientWidth >= el.clientWidth - 1 && code.scrollWidth <= code.clientWidth &&
+        code.getBoundingClientRect().bottom <= button.getBoundingClientRect().top + 1
+    }), 'The copy button leaves the entire line to the command at large text sizes')
+    await command.locator('button').click()
+    assert.equal(await page.evaluate(() => window.copiedCommand), (await command.locator('code').textContent()).trim())
+  }
+  for (const standard of [24, 32]) {
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard } })
+    await readable('.situations label')
+    await readable('.install-way .button')
+    await checkCommand()
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
+  }
+  await page.goto(base + 'fr/download.html#install-desktop')
+  await page.evaluate(() => document.fonts.ready)
+  await readable('.editions [role="tab"]')
+  await checkTabs(page, 'edition-desktop-tab', 'edition-server-tab', 'edition-server-tab')
+  await page.locator('#edition-server-tab').click()
+  assert.ok(await page.locator('.server-lead h3').evaluate((el) => el.offsetWidth >= el.parentElement.offsetWidth / 2))
+  await checkCommand()
   await page.context().close()
 }
 
@@ -545,6 +911,17 @@ async function checkDownloadPage(page) {
       assert.equal(await group.isVisible(), platform === 'all' || await group.getAttribute('data-platform-group') === platform)
     }
     assert.equal(await page.locator('[data-platform-note]:visible').count(), platform === 'all' ? 6 : 2)
+    assert.equal(await page.locator('.package-setup .setup-steps:visible').count(), platform === 'all' ? 0 : 1)
+    if (platform !== 'all') {
+      const steps = page.locator('[data-platform-group="' + platform + '"] .setup-steps li')
+      const art = await steps.evaluateAll((items) => items.map((item) => {
+        const style = getComputedStyle(item, '::before')
+        return [style.backgroundImage, style.backgroundPosition]
+      }))
+      assert.equal(new Set(art.map(([, position]) => position)).size, 3)
+      const theme = await page.locator('html').getAttribute('data-theme')
+      assert.ok(art.every(([url]) => url.includes('art/setup-' + theme + '.svg')))
+    }
     assert.equal(new URL(page.url()).searchParams.get('platform'), platform === 'all' ? null : platform)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Platform filter ${platform} fits the page`)
   }
@@ -565,6 +942,7 @@ async function checkDownloadPage(page) {
     assert.ok((await link.getAttribute('href')).endsWith('download.html?platform=linux#install'))
   }
   assert.ok(await page.locator('#install-command').isVisible())
+  assert.equal(await page.locator('#install .setup-steps li:visible').count(), 3)
   await checkTheme(page, 'download.html (Server)', await page.locator('html').getAttribute('data-theme'))
   await page.locator('[data-copy]').click()
   assert.equal(await page.evaluate(() => window.copiedCommand), (await page.locator('#install-command').textContent()).trim())
@@ -596,9 +974,191 @@ async function checkPair(page, first, second, onlyDifferences = false) {
   assert.ok(await matrix.evaluate((table) => table.scrollWidth <= table.clientWidth))
 }
 
+// The same two picks drive the sails, the comparison and the direction
+// of the handoff. Follow real links so a lost query or fragment is visible.
+async function checkAgentFleet() {
+  const page = await openPage('fr/index.html#agents', {
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark',
+  })
+  const table = page.locator('.agent-table')
+  const ids = await table.locator('.agent-row').evaluateAll((links) => links.map((link) => link.hash.slice('#agent-'.length)))
+  assert.deepEqual([...ids].sort(), Object.keys(AGENT_CAPABILITIES).sort())
+  await page.locator('.agent-table[data-art-ready]').waitFor()
+  assert.ok(await table.evaluate((el) => getComputedStyle(el, '::before').backgroundImage.includes('fleet.svg#night')))
+  const fields = page.locator('.fleet-choices select')
+  const swap = page.locator('.fleet-choices button')
+  const compare = page.locator('.fleet-links .button')
+  const handoff = page.locator('.fleet-links .link')
+  for (const first of ids) {
+    if (await fields.last().inputValue() === first) await swap.tap()
+    else await fields.first().selectOption(first)
+    for (const second of ids) {
+      if (first === second) continue
+      await fields.last().selectOption(second)
+      const pair = first + ',' + second
+      assert.equal(await compare.getAttribute('href'), 'agents.html?pair=' + pair + '#compare')
+      assert.equal(await handoff.getAttribute('href'), 'agents.html?pair=' + pair + '#handoff')
+      assert.deepEqual(await table.locator('[data-chosen]').evaluateAll((boats) =>
+        boats.map((boat) => boat.dataset.rig).sort()), [first, second].sort())
+      assert.deepEqual(await fields.evaluateAll((items) => items.map((item) =>
+        item.querySelector('option:disabled').value)), [second, first])
+    }
+  }
+
+  await fields.last().selectOption('opencode')
+  const path = '?pair=copilot,opencode'
+  assert.ok((await page.locator('[data-lang-switch]').getAttribute('href')).endsWith(path + '#agents'))
+  await handoff.tap()
+  await page.waitForURL(base + 'fr/agents.html' + path + '#handoff')
+  await checkPair(page, 'copilot', 'opencode')
+  await page.locator('.relay-scene[data-art-ready]').waitFor()
+  assert.equal(await page.locator('#handoff [data-recipient]').textContent(), 'OpenCode')
+  assert.equal(await page.locator('#handoff [data-sender]').textContent(), 'GitHub Copilot')
+  const sails = () => page.locator('.relay-scene .berth').evaluateAll((boats) => boats.map((el) => [
+    el.querySelector('use').getAttribute('href'), getComputedStyle(el, '::after').clipPath.endsWith(' 0%)'),
+  ]))
+  assert.deepEqual(await sails(), [['#mark-copilot', false], ['#mark-opencode', true]])
+  await page.locator('[data-cargo="project"] summary').tap()
+  assert.deepEqual(await sails(), [['#mark-copilot', true], ['#mark-opencode', true]])
+  await page.locator('[data-cargo="source"] summary').tap()
+  assert.deepEqual(await sails(), [['#mark-copilot', true], ['#mark-opencode', false]])
+  assert.equal(await page.locator('#handoff details[open]').count(), 1)
+  await swap.focus()
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await sails(), [['#mark-opencode', true], ['#mark-copilot', false]])
+  await checkPair(page, 'opencode', 'copilot')
+  assert.equal(await page.locator('.relay-scene').evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+
+  const example = page.locator('.relay-example button')
+  await example.tap()
+  const viewport = page.locator('.zoom-viewport')
+  await page.waitForFunction(() => document.querySelector('[data-zoom-image]').naturalWidth > 0)
+  assert.ok(await viewport.evaluate((el) => el.clientHeight > el.clientWidth && el.scrollWidth === el.clientWidth))
+  assert.match(await page.locator('[data-zoom-title]').textContent(), /Claude Code.*Codex/)
+  await page.locator('[data-zoom-size]').tap()
+  await page.waitForFunction(() => {
+    const img = document.querySelector('.zoom-frame img')
+    return img.complete && img.currentSrc.includes('/screenshots/fr/handoff-2x-')
+  })
+  assert.ok(await viewport.evaluate((el) => {
+    const img = el.querySelector('img')
+    return Math.abs(el.scrollLeft / img.clientWidth - .3613) < .01 && Math.abs(el.scrollTop / img.clientHeight - .098) < .01
+  }), 'The zoom button starts on the dialog heading')
+  await page.keyboard.press('Escape')
+  assert.ok(await example.evaluate((el) => document.activeElement === el))
+
+  await page.locator('.relay-links [href="#compare"]').tap()
+  await page.waitForURL(base + 'fr/agents.html?pair=opencode,copilot#compare')
+  await page.locator('.compare-tools input').check()
+  await page.locator('.compare-tail a').tap()
+  await page.waitForURL(base + 'fr/agents.html?pair=opencode,copilot&diff=1#handoff')
+  // Changing the number of differences above must not move the reader's fingers.
+  const top = (await fields.first().boundingBox()).y
+  await fields.first().selectOption('antigravity')
+  assert.ok(Math.abs((await fields.first().boundingBox()).y - top) < 2)
+  await page.locator('[data-lang-switch]').tap()
+  await page.waitForURL(base + 'agents.html?pair=antigravity,copilot&diff=1#handoff')
+  await checkPair(page, 'antigravity', 'copilot', true)
+  assert.equal(await fields.first().inputValue(), 'antigravity')
+  assert.equal(await page.locator('.agent-matrix tbody a').count(), 7)
+  await page.context().close()
+}
+
+async function checkFleetTransition() {
+  const page = await openPage('index.html?pair=opencode,copilot#agents', {
+    viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference',
+  })
+  await page.addInitScript(() => {
+    addEventListener('pagereveal', ({ viewTransition }) => {
+      if (!viewTransition) return
+      window.crew = viewTransition.ready.then(() => document.getAnimations().map((animation) =>
+        animation.effect.pseudoElement).filter((name) => name?.startsWith('::view-transition-group(fleet-')).sort())
+    })
+  })
+  await page.locator('.fleet-links .link').click()
+  await page.waitForURL(base + 'agents.html?pair=opencode,copilot#handoff')
+  const marks = ['::view-transition-group(fleet-copilot)', '::view-transition-group(fleet-opencode)']
+  await page.waitForFunction(() => window.crew)
+  assert.deepEqual(await page.evaluate(() => window.crew), marks)
+  await page.waitForFunction(() => !document.documentElement.hasAttribute('data-carry'))
+  await page.locator('.fleet-choices button').click()
+  await page.waitForFunction(() => !document.querySelector('.relay-scene').getAnimations({ subtree: true }).length)
+  assert.equal(await page.locator('[data-sender]').textContent(), 'GitHub Copilot')
+  await page.goBack()
+  await page.waitForURL(base + 'index.html?pair=opencode,copilot#agents')
+  await page.waitForFunction(() => window.crew)
+  assert.deepEqual(await page.evaluate(() => window.crew), marks)
+  await page.waitForFunction(() => !document.documentElement.hasAttribute('data-carry'))
+  assert.equal(await page.locator('.fleet-choices select').first().inputValue(), 'opencode')
+  assert.equal(await page.locator('[style*="view-transition-name"]').count(), 0)
+  const destination = page.locator('.fleet-choices select').last()
+  if (await destination.evaluate((el) => getComputedStyle(el).appearance === 'base-select')) {
+    await destination.focus()
+    await page.keyboard.press('Space')
+    await destination.locator('option[value="claude"]').waitFor()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Enter')
+    assert.equal(await destination.inputValue(), 'claude')
+    assert.equal(await page.locator('.fleet-links .link').getAttribute('href'), 'agents.html?pair=opencode,claude#handoff')
+  }
+  await page.context().close()
+}
+
+// Late scripts must not push the handoff out from under a visitor arriving
+// directly from the home page. Hold the image too, independently of the UI.
+async function checkFleetFallbacks() {
+  const page = await openPage('fr/index.html', { viewport: { width: 390, height: 844 } })
+  const script = Promise.withResolvers()
+  const capture = Promise.withResolvers()
+  await page.route('**/agents.js*', async (route) => {
+    await script.promise
+    await route.continue()
+  })
+  await page.route('**/screenshots/fr/handoff-*.webp', async (route) => {
+    await capture.promise
+    await route.continue()
+  })
+  await page.goto(base + 'fr/agents.html?pair=opencode,copilot#handoff', { waitUntil: 'commit' })
+  await page.waitForFunction(() => document.readyState === 'interactive' && !document.querySelector('script[blocking]'))
+  const scene = page.locator('.relay-scene')
+  await page.locator('#handoff').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }))
+  const top = (await scene.boundingBox()).y
+  script.resolve()
+  await page.waitForLoadState('domcontentloaded')
+  assert.ok(Math.abs((await scene.boundingBox()).y - top) < 2)
+  await page.locator('.relay-example button').click()
+  await page.locator('.zoom-dialog [data-zoom-message]').waitFor()
+  assert.ok(await page.locator('[data-zoom-size]').isDisabled())
+  capture.resolve()
+  await page.locator('.zoom-frame img').waitFor()
+  await page.keyboard.press('Escape')
+
+  const cdp = await page.context().newCDPSession(page)
+  await page.goto(base + 'fr/index.html?pair=antigravity,copilot#agents')
+  await page.setViewportSize({ width: 320, height: 844 })
+  for (const standard of [16, 24, 32]) {
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard } })
+    assert.ok(await page.locator('.roster').evaluate((section) => [...section.querySelectorAll(
+      '.agent-name, .agent-choice, .fleet-choices, .fleet-links'
+    )].every((item) => item.scrollWidth <= item.clientWidth + 1 && item.getBoundingClientRect().right <= innerWidth)))
+  }
+  await page.context().close()
+
+  const plain = await openPage('index.html#agents', { javaScriptEnabled: false })
+  assert.equal(await plain.locator('.roster .agent-row:visible').count(), 6)
+  assert.ok(await plain.locator('.fleet-choices').isHidden())
+  // The marks still need a solid background if the SVG cannot be fetched.
+  assert.ok(await plain.locator('.roster .yacht').evaluateAll((items) => items.every((el) =>
+    [null, '::before'].every((layer) => getComputedStyle(el, layer).backgroundImage.includes('radial-gradient')))))
+  await plain.locator('.fleet-links .link').click()
+  assert.ok(await plain.locator('.relay-example picture img').isVisible())
+  assert.equal(await plain.locator('.agent-matrix tbody td:visible').count(), 42)
+  await plain.context().close()
+}
+
 async function checkAgentLinks() {
   const page = await openPage('index.html', { viewport: { width: 320, height: 800 } })
-  await page.locator('.roster a[href*="?pair="]').click()
+  await page.locator('.roster a[href$="#compare"]').click()
   await page.locator('.agent-matrix[data-pair]').waitFor()
   await checkPair(page, 'claude', 'codex')
   await page.locator('.agent-matrix select').first().selectOption('copilot')
@@ -630,6 +1190,14 @@ async function checkAgentLinks() {
   await page.keyboard.press('Escape')
   assert.ok(await share.evaluate((button) => document.activeElement === button))
   await page.locator('.compare-tools .share-status').waitFor({ state: 'hidden' })
+  await page.goto(base + 'fr/agents.html#agent-grok')
+  await page.locator('.agent-jumps [href$="#handoff"]').click()
+  await page.waitForURL(base + 'fr/agents.html?pair=grok,claude#handoff')
+  await page.locator('[data-lang-switch]').click()
+  await page.waitForURL(base + 'agents.html?pair=grok,claude#handoff')
+  assert.equal(await page.locator('#agent-tab-grok').getAttribute('aria-selected'), 'true')
+  assert.equal(await page.locator('.relay-example img').getAttribute('src'), 'screenshots/handoff-light.webp')
+  await checkPair(page, 'grok', 'claude')
   for (const pair of ['codex,codex', 'bad,codex', 'claude,codex,grok']) {
     await page.goto(base + 'agents.html?pair=' + pair + '&diff=1#compare')
     assert.equal(await page.locator('.agent-matrix tbody td:visible').count(), 42)
@@ -668,6 +1236,208 @@ async function checkAgents(page) {
   await page.waitForFunction(() => document.querySelector('.agent-tabs .tabs').getBoundingClientRect().top >= document.querySelector('.topbar').getBoundingClientRect().bottom)
 }
 
+// The labels in the page work immediately. Opening the finder is the
+// first reason to request the full catalog, even on a slow connection.
+async function checkFinder() {
+  const page = await openPage('index.html#capabilities')
+  const dialog = page.locator('.finder')
+  const input = dialog.locator('input')
+  const options = dialog.getByRole('option')
+  assert.ok(await page.evaluate(() => performance.getEntriesByType('resource').every(({ name }) => !name.endsWith('/features.html'))))
+  let requests = 0
+  const gate = Promise.withResolvers()
+  await page.route('**/features.html', async (route) => {
+    requests++
+    await gate.promise
+    await route.continue()
+  })
+  const cards = page.locator('.tile-open')
+  await cards.first().click()
+  assert.equal(await options.count(), await page.locator('.tile').first().locator('.tile-links a').count())
+  assert.equal(await input.getAttribute('aria-activedescendant'), 'tool-worktrees')
+  await input.press('ArrowDown')
+  assert.equal(await dialog.locator('.finder-page').getAttribute('href'), 'features.html#activity')
+  assert.ok(await dialog.locator('.finder-guide').isHidden())
+  gate.resolve()
+  await dialog.locator('.finder-guide').waitFor()
+  assert.equal(await dialog.locator('.finder-guide').getAttribute('href'), 'guide/session-wall.html')
+  assert.equal(await input.getAttribute('aria-activedescendant'), 'tool-activity', 'The response keeps the selected entry')
+  await dialog.locator('.finder-spot').click()
+  await page.locator('#preview-activity .landmark-detail').waitFor()
+  assert.equal(new URL(page.url()).hash, '#spot-permission')
+  await page.goBack()
+  await page.waitForURL('**/index.html#capabilities')
+  await dialog.locator('.finder-spot:focus').waitFor()
+  assert.equal(await input.getAttribute('aria-activedescendant'), 'tool-activity')
+  assert.equal(await options.count(), await page.locator('.tile').first().locator('.tile-links a').count())
+  await page.goForward()
+  await page.locator('#preview-activity .landmark-detail').waitFor()
+  assert.ok(await dialog.isHidden())
+  await page.goBack()
+  await dialog.locator('.finder-spot:focus').waitFor()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  assert.ok(await cards.first().evaluate((el) => el === document.activeElement))
+  await page.keyboard.press('Control+k')
+  assert.ok(await input.evaluate((el) => el === document.activeElement))
+  const total = await page.locator('.current-run:first-child [data-tool]').count()
+  assert.equal(await options.count(), total)
+  await checkSearchOrder(input, options, 'en', 'tool-')
+  await input.fill('webhook')
+  assert.equal(await dialog.locator('.finder-edition').textContent(), 'Server')
+  assert.equal(await dialog.locator('.finder-page').getAttribute('href'), 'features.html#webhooks')
+  assert.equal(await dialog.locator('.finder-browse').getAttribute('href'), 'features.html?q=webhook#catalog')
+  await input.fill('does-not-exist')
+  assert.equal(await options.count(), 0)
+  assert.ok(await dialog.locator('article').isHidden())
+  assert.equal(await input.getAttribute('aria-activedescendant'), null)
+  await dialog.locator('.finder-scope button').click()
+  assert.equal(await options.count(), total)
+  await input.press('ArrowUp')
+  assert.equal(await options.last().getAttribute('aria-selected'), 'true')
+  assert.ok(await options.last().evaluate((el) =>
+    el.getBoundingClientRect().bottom <= el.parentElement.getBoundingClientRect().bottom + 1))
+  await input.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  for (const card of await page.locator('.tile:has(.tile-open)').all()) {
+    await card.locator('button').click()
+    const targets = (links) => links.evaluateAll((items) => items.map((item) => item.getAttribute('href')))
+    assert.deepEqual(await targets(options), await targets(card.locator('.tile-tools a')))
+    const drawing = await card.locator('.tile-art').getAttribute('class')
+    assert.equal(await dialog.locator('.tile-art').getAttribute('class'), drawing)
+    await input.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    assert.ok(await card.locator('button:focus').isVisible())
+  }
+  assert.equal(requests, 1)
+  await page.context().close()
+}
+
+// A phone keyboard can shrink just the visual viewport and pan the page.
+// Headless Chromium has no software keyboard of its own.
+async function resizeKeyboard(page, width, height, available) {
+  await page.setViewportSize({ width, height })
+  await page.evaluate((visible) => {
+    Object.defineProperty(visualViewport, 'height', { value: visible, configurable: true })
+    Object.defineProperty(visualViewport, 'offsetTop', { value: 38, configurable: true })
+    visualViewport.dispatchEvent(new Event('resize'))
+  }, available)
+}
+
+async function checkFinderOnPhone() {
+  const page = await openPage('fr/index.html#capabilities', {
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark',
+  })
+  const dialog = page.locator('.finder')
+  const input = dialog.locator('input')
+  // An unavailable preview must not strand someone who wants the full page.
+  await page.route('**/features.html', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }), { times: 1 })
+  await page.locator('.current [data-tool="native-agents"]').first().tap()
+  await dialog.locator('.finder-description').filter({ hasText: 'indisponible' }).waitFor()
+  assert.equal(await dialog.locator('.finder-page').getAttribute('href'), 'features.html#native-agents')
+  await dialog.locator('[data-dialog-close]').tap()
+  await page.locator('.finder-open').tap()
+  await input.fill('dictee')
+  const option = page.locator('#tool-dictation[data-category]')
+  await option.waitFor()
+  assert.ok((await dialog.boundingBox()).height < 400, 'A short list fits its results')
+  for (const [width, height, available] of [[390, 844, 490], [844, 390, 145], [568, 320, 131]]) {
+    await resizeKeyboard(page, width, height, available)
+    for (const control of [input, option, dialog.locator('[data-dialog-close]')]) {
+      const box = await control.boundingBox()
+      assert.ok(box && box.y >= 38 && box.y + box.height <= 38 + available, 'Finder stays above the keyboard')
+    }
+    await input.fill('not-a-result')
+    assert.ok(await input.evaluate((field) => {
+      const rect = field.getBoundingClientRect()
+      return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === field
+    }), 'The empty state never covers the search field')
+    await input.fill('dictee')
+  }
+  await option.tap()
+  await resizeKeyboard(page, 390, 844, 844)
+  assert.equal(await dialog.locator('h2').innerText(), 'Dictée et mode vocal')
+  assert.equal(await dialog.locator('.finder-edition').innerText(), 'Desktop et Server')
+  assert.equal(await dialog.locator('.finder-guide').getAttribute('href'), 'guide/voice.html')
+  assert.ok(await dialog.locator('.finder-demo').isHidden())
+  await dialog.locator('.finder-guide').tap()
+  await page.waitForURL('**/fr/guide/voice.html')
+  await page.goBack()
+  await dialog.locator('.finder-guide:focus').waitFor()
+  assert.equal(await dialog.locator('h2').innerText(), 'Dictée et mode vocal')
+  await dialog.locator('.finder-back').tap()
+  assert.equal(await input.inputValue(), 'dictee')
+  assert.ok(await option.isVisible())
+  await dialog.locator('.finder-browse').tap()
+  await page.waitForURL('**/fr/features.html?q=dictee#catalog')
+  await page.goBack()
+  await dialog.locator('.finder-browse:focus').waitFor()
+  assert.ok(await option.isVisible())
+  assert.equal(await input.inputValue(), 'dictee')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  await page.waitForFunction(() => !history.state?.finder)
+  await page.reload()
+  assert.ok(await dialog.isHidden())
+  await page.context().close()
+}
+
+// Each quote in the two recordings starts at a different time. A clip
+// opens over the finder and hands the exact selection back on close.
+async function checkFinderTour() {
+  for (const [folder, width, time] of [['', 1440, 138], ['fr/', 320, 134]]) {
+    const page = await openPage(folder + 'index.html#capabilities', { viewport: { width, height: 800 } })
+    const picker = page.locator('.finder')
+    const demo = picker.locator('.finder-demo')
+    const player = page.locator('[data-film-dialog]')
+    const captions = await readFile(resolve(site, 'film', folder, 'tour.vtt'), 'utf8')
+    const starts = new Set([...captions.matchAll(/^(\d+):(\d+)\.\d+ -->/gm)].map(([, m, s]) => 60 * Number(m) + Number(s)))
+    const moments = await page.locator('.current-run:first-child [data-tour]').evaluateAll((items) =>
+      items.map((item) => [item.dataset.tool, Number(item.dataset.tour)]))
+    for (const [id, at] of moments) assert.ok(starts.has(at), `${folder}#${id}: demo should begin at a caption`)
+    await page.locator('.finder-open').click()
+    await picker.locator('input').fill('git')
+    await page.locator('#tool-worktrees[data-category]').click()
+    assert.equal(await demo.getAttribute('href'), '#tour=' + time)
+    assert.ok(await page.evaluate(() => performance.getEntriesByType('resource').every(({ name }) => !name.endsWith('.mp4'))))
+    await demo.click()
+    await player.waitFor()
+    const playing = () => page.waitForFunction((start) => {
+      const film = document.querySelector('[data-film="tour"]')
+      return !film.paused && !film.seeking && film.readyState >= 2 && film.currentTime >= start && film.currentTime < start + 3
+    }, time)
+    await playing()
+    // Close and reopen before the first close event has been delivered.
+    await page.evaluate(() => new Promise((resolve) => {
+      const dialog = document.querySelector('[data-film-dialog]')
+      dialog.addEventListener('close', () => resolve(), { once: true })
+      dialog.close()
+      document.querySelector('.finder-demo').click()
+    }))
+    await playing()
+    await page.keyboard.press('Escape')
+    await player.waitFor({ state: 'hidden' })
+    await page.waitForFunction(() => document.querySelector('[data-film="tour"]').paused)
+    assert.equal(await picker.locator('input').inputValue(), 'git')
+    assert.ok(await demo.evaluate((link) => document.activeElement === link))
+    assert.equal(await picker.locator('.finder-page').getAttribute('href'), 'features.html#worktrees')
+    await page.context().close()
+  }
+}
+
+// A primary entry should beat a passing mention, even if its title
+// omits the term entirely (e.g. "terminal" in the French "Terminaux").
+async function checkSearchOrder(input, rows, lang, prefix = '') {
+  const cases = { git: 'git', terminal: 'terminals', benchmark: 'benchmarks', mac: 'desktop', actions: 'project-actions' }
+  if (lang === 'fr') Object.assign(cases, { activite: 'activity', 'acces distant': 'remote-access', 'serveur': 'server' })
+  for (const [query, id] of Object.entries(cases)) {
+    await input.fill(query)
+    assert.equal(await rows.first().getAttribute('id'), prefix + id, query)
+  }
+  await input.fill('git')
+  assert.ok(await rows.evaluateAll((items) => items.every((el) => !el.id.endsWith('command-palette'))))
+}
+
 async function checkCatalog(page) {
   const folder = folderOf(page)
   const term = (await page.locator('#checkpoints .feature-title').textContent()).split(/\s+/).sort((a, b) => b.length - a.length)[0].toLowerCase()
@@ -684,11 +1454,15 @@ async function checkCatalog(page) {
   const topics = await page.locator('[data-feature-category]').evaluateAll((groups) => groups.map((group) => group.id))
   assert.deepEqual(await page.locator('.catalog-topics a').evaluateAll((links) => links.map((link) => link.dataset.category)), topics)
   assert.deepEqual(await page.locator('#feature-topic option').evaluateAll((options) => options.map((option) => option.value)), ['all', ...topics])
+  await page.locator('#feature-search').fill('g')
+  assert.equal(await page.locator('[data-feature][open]').count(), 0, 'One letter filters without expanding the whole catalog')
+  await checkSearchOrder(page.locator('#feature-search'), page.locator('[data-feature]:visible'), lang)
   await page.locator('#feature-search').fill(lang === 'fr' ? 'dictee' : 'dictation')
   assert.ok(await page.locator('#dictation .feature-guide').isVisible())
   assert.ok(await page.evaluate(() => !CSS.highlights || CSS.highlights.get('search-match')?.size > 0), 'Search marks the accented spelling')
   await page.locator('#feature-search').press('Escape')
   assert.equal(await page.locator('#feature-search').inputValue(), '')
+  assert.deepEqual(await page.locator('[data-feature]').evaluateAll((rows) => rows.map((row) => row.id)), targets.map(([id]) => id))
   await page.locator('#feature-search').fill(term)
   assert.ok(await page.locator('#checkpoints').isVisible())
   assert.equal(await page.locator('#checkpoints').getAttribute('open'), '')
@@ -805,8 +1579,8 @@ async function checkDocs(page) {
   assert.equal(await input.evaluate((field) => document.activeElement === field), true)
   await input.press('ArrowDown')
   assert.equal(await results.nth(1).getAttribute('aria-selected'), 'true')
-  await input.fill('nomatchxyz')
-  assert.equal(await results.count(), 0)
+  await input.fill(isFrench(page) ? 'Comment ouvrir mon projet nomatchxyz ?' : 'How do I open my project nomatchxyz?')
+  assert.equal(await results.count(), 0, 'Simplifying a question must preserve unknown nouns')
   assert.equal(await input.getAttribute('aria-activedescendant'), null)
   await input.fill(isFrench(page) ? 'projet' : 'project')
   assert.ok((await results.first().getAttribute('href')).endsWith('/guide/projects.html'))
@@ -815,14 +1589,239 @@ async function checkDocs(page) {
   assert.ok((await results.first().getAttribute('href')).endsWith('/guide/board.html'))
   await input.fill(isFrench(page) ? 'activer l acces a distance' : 'turn on remote access')
   assert.ok((await results.first().getAttribute('href')).includes('/guide/remote-access.html#'))
+  const phrases = isFrench(page) ? [
+    ['Comment utiliser les worktrees ?', 'worktrees.html'],
+    ['Comment installer Sillage sur Windows ?', 'install-desktop.html#installer-sur-windows'],
+    ['Comment ouvrir un projet ?', 'getting-started.html#5-ouvrir-ou-creer-un-projet'],
+    ['Où sont stockées mes conversations ?', 'storage-and-backup.html'],
+    ['Comment activer le mode vocal ?', 'voice.html'],
+    ['Comment planifier une tâche ?', 'scheduled-tasks.html'],
+  ] : [
+    ['How do I use worktrees?', 'worktrees.html'],
+    ['How to install Sillage on Windows?', 'install-desktop.html#install-on-windows'],
+    ['How do I open a project?', 'getting-started.html#5-open-or-create-a-project'],
+    ['Where are my conversations stored?', 'storage-and-backup.html'],
+    ['How do I enable voice mode?', 'voice.html'],
+    ['How do I schedule a task?', 'scheduled-tasks.html'],
+  ]
+  for (const [phrase, href] of phrases) {
+    await input.fill(phrase)
+    assert.equal(await results.first().getAttribute('href'), base + folderOf(page) + 'guide/' + href, phrase)
+  }
   await input.press('Escape')
   assert.ok(await page.locator('.guide-search').isHidden())
+  const shortcut = page.locator('.page-intro a[href="#guides"]')
+  await shortcut.click()
+  const topics = page.locator('.guide-sections button')
+  const articles = page.locator('.guide-articles a')
+  assert.deepEqual(await topics.evaluateAll((els) => els.map((el) => el.dataset.section)), guideIndex.sections.map((s) => s.id))
+  assert.ok(await topics.first().evaluate((el) => document.activeElement === el), 'Topic browsing keeps the phone keyboard down')
+  await topics.first().press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
+  const agents = guideIndex.sections[1]
+  assert.deepEqual(await articles.evaluateAll((els) => els.map((el) => el.pathname.split('/').pop())), agents.pages.map((id) => id + '.html'))
+  assert.ok(await articles.first().evaluate((el) => document.activeElement === el))
+  await page.keyboard.press('ArrowLeft')
+  assert.ok(await topics.nth(1).evaluate((el) => document.activeElement === el))
+  const before = await input.boundingBox()
+  await input.fill('kanban')
+  const after = await input.boundingBox()
+  assert.equal(after.x, before.x, 'Typing in the topic browser must not move the search field')
+  assert.equal(after.y, before.y)
+  assert.ok(await page.locator('.guide-directory').isHidden())
+  assert.ok((await results.first().getAttribute('href')).endsWith('/guide/board.html'))
+  await page.locator('.guide-browse').click()
+  assert.ok(await topics.first().isVisible())
+  await page.keyboard.press('Escape')
+  assert.ok(await shortcut.evaluate((el) => document.activeElement === el))
+  assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').filter(({ name }) => name.endsWith('/guide/search.json')).length), 1)
+}
+
+async function checkFirstSession() {
+  const page = await openPage('fr/index.html#faq', { colorScheme: 'dark' })
+  const logo = page.locator('.guidebook[data-art-ready]')
+  await logo.waitFor()
+  assert.ok(await logo.evaluate((el) => getComputedStyle(el).backgroundImage.endsWith('/art/guidebook.svg#night")')))
+  await page.locator('.book-link').click()
+  await page.waitForURL(base + 'fr/docs.html#start')
+  await page.evaluate(() => document.fonts.ready)
+  const list = page.locator('.steps')
+  const step = page.locator('.steps [aria-selected="true"]')
+  const arrow = page.locator('.step-keys button')
+  const anchors = ['install', 'open', 'agent', 'project', 'ask', 'phone']
+  const height = await page.locator('.first-session').evaluate((el) => el.offsetHeight)
+  assert.equal(await list.getAttribute('aria-orientation'), 'vertical')
+  assert.equal(await arrow.first().getAttribute('aria-disabled'), 'true')
+  for (const [index, id] of anchors.entries()) {
+    if (index) await step.press('ArrowDown')
+    assert.equal(await step.getAttribute('aria-controls'), 'start-' + id)
+    assert.equal(await page.locator('.first-step:visible').getAttribute('id'), 'start-' + id)
+    assert.equal(await page.locator('.first-session').evaluate((el) => el.offsetHeight), height)
+    const stop = page.locator('.landings i:visible')
+    assert.equal(await stop.count(), 1)
+    assert.equal(await stop.evaluate((el) => [...el.parentElement.children].indexOf(el)), index)
+    assert.ok(await stop.evaluate((el) => {
+      const stage = el.closest('.crossing')
+      return getComputedStyle(el).backgroundImage.endsWith('/art/journey.svg#night")') &&
+        Math.abs(el.getBoundingClientRect().left - stage.getBoundingClientRect().left) < 1
+    }))
+  }
+  assert.equal(await arrow.last().getAttribute('aria-disabled'), 'true')
+  await arrow.first().click()
+  assert.equal(page.url(), base + 'fr/docs.html#start-ask')
+  await page.locator('.step-share button').click()
+  assert.equal(await page.evaluate(() => window.copiedCommand), page.url())
+  await page.locator('[data-lang-switch]').click()
+  await page.waitForURL(base + 'docs.html#start-ask')
+  assert.ok(await page.locator('#start-ask').isVisible())
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('.steps[aria-orientation="horizontal"]').waitFor()
+  const copy = page.locator('[data-copy="#starter-prompt"]')
+  assert.ok((await copy.locator('[data-copy-label]').boundingBox()).width > 20)
+  await copy.click()
+  assert.equal(await page.evaluate(() => window.copiedCommand), await page.locator('#starter-prompt').textContent())
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw new Error('Permission denied') }
+    document.execCommand = () => false
+  })
+  await copy.click()
+  assert.equal(await page.evaluate(() => window.getSelection().toString()), await page.locator('#starter-prompt').textContent())
+  await page.locator('.step-share button').click()
+  assert.equal(await page.evaluate(() => window.getSelection().toString()), page.url())
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('.step-share [role="status"]').isHidden())
+  await step.press('ArrowRight')
+  assert.equal(page.url(), base + 'docs.html#start-phone')
+  await step.press('Home')
+  assert.ok(await page.locator('#start-install').isVisible())
+  await page.goto(base + 'fr/download.html')
+  await page.locator('.open-guide .button-primary').click()
+  await page.waitForURL(base + 'fr/docs.html#start-open')
+  assert.ok(await page.locator('#start-open').isVisible())
+  await page.context().close()
+}
+
+// A page that's even briefly wider than the phone aborts a shared transition.
+// Measure the incoming frame, before the intro drawing has settled.
+async function checkGuideTransition() {
+  const page = await openPage('fr/index.html#faq', {
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference',
+  })
+  await page.addInitScript(() => {
+    addEventListener('pagereveal', ({ viewTransition }) => {
+      window.revealWidth = innerWidth
+      if (!viewTransition) return
+      window.sailing = viewTransition.ready.then(() => document.getAnimations().some(
+        (motion) => motion.effect?.pseudoElement === '::view-transition-group(sailing)'
+      ), () => false)
+    })
+  })
+  const book = page.locator('.guidebook')
+  await book.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await page.locator('.guidebook[data-art-ready]').waitFor()
+  await page.locator('.book-link').tap()
+  await page.waitForURL(base + 'fr/docs.html#start')
+  await page.waitForFunction(() => window.revealWidth)
+  assert.equal(await page.evaluate(() => window.revealWidth), 390)
+  assert.equal(await page.evaluate(() => window.sailing), true, 'Keep the boat through the page change')
+  await page.waitForFunction(() => !document.documentElement.hasAttribute('data-carry'))
+  assert.ok((await page.locator('#start-title').boundingBox()).y >= (await page.locator('.topbar').boundingBox()).height)
+  await page.locator('#step-phone').tap()
+  await page.waitForFunction(() => document.querySelector('.crossing .sailboat').getAnimations().length)
+  await page.waitForFunction(() => !document.querySelector('.crossing').getAnimations({ subtree: true }).length)
+  assert.equal(await page.locator('.landings i:visible').count(), 1)
+  await page.goto(base + 'fr/features.html')
+  await page.waitForFunction(() => window.revealWidth)
+  assert.equal(await page.evaluate(() => window.revealWidth), 390)
+  await page.context().close()
+}
+
+async function checkGuideOnPhone() {
+  const page = await openPage('fr/guide/getting-started.html', {
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+  })
+  // A shared step must be readable as soon as the document arrives.
+  const main = Promise.withResolvers()
+  await page.route('**/main.js*', async (route) => {
+    await main.promise
+    await route.continue()
+  }, { times: 1 })
+  await page.goto(base + 'fr/docs.html#start-ask', { waitUntil: 'commit' })
+  const prompt = page.locator('#start-ask')
+  await prompt.waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  assert.ok(await page.locator('#step-ask').isDisabled())
+  const before = await prompt.locator('.link').boundingBox()
+  assert.ok(before.y > 0 && before.y + before.height <= 844)
+  main.resolve()
+  await page.waitForLoadState('load')
+  const after = await prompt.locator('.link').boundingBox()
+  assert.ok(Math.abs(before.x - after.x) <= 1 && Math.abs(before.y - after.y) <= 2)
+
+  const input = page.locator('.guide-query input')
+  const result = page.locator('#guide-results a').first()
+  // Switch from browsing to typing before a slow index arrives.
+  const loaded = Promise.withResolvers()
+  await page.route('**/guide/search.json', async (route) => {
+    await loaded.promise
+    await route.continue()
+  }, { times: 1 })
+  await page.locator('.page-intro a[href="#guides"]').tap()
+  await page.locator('.guide-search-status').filter({ hasText: 'Chargement' }).waitFor()
+  await input.fill('git')
+  loaded.resolve()
+  await result.waitFor()
+  assert.ok(await page.locator('.guide-directory').isHidden())
+  for (const [width, height, available] of [[390, 844, 490], [844, 390, 145], [568, 320, 131]]) {
+    await resizeKeyboard(page, width, height, available)
+    assert.ok(await result.evaluate((el) => {
+      const row = el.getBoundingClientRect()
+      const list = el.closest('ul').getBoundingClientRect()
+      return row.top >= list.top && row.bottom <= list.bottom + 1 &&
+        row.bottom <= visualViewport.offsetTop + visualViewport.height
+    }), 'Show a complete result above the keyboard')
+  }
+  await input.press('Escape')
+
+  const cdp = await page.context().newCDPSession(page)
+  for (const [width, standard] of [[320, 32], [1440, 28]]) {
+    await page.setViewportSize({ width, height: 800 })
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard } })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
+    await page.locator('.page-intro a[href="#guides"]').click()
+    await page.locator('.guide-sections [data-section="planning"]').click()
+    assert.ok(await page.locator('.guide-search').evaluate((el) => el.scrollWidth <= el.clientWidth),
+      'A collapsed topic heading must not widen the dialog at large font sizes')
+    await page.keyboard.press('Escape')
+  }
+  await page.context().close()
 }
 
 async function checkGuideSearch(folder) {
   const page = await openPage(folder + 'guide/remote-access.html')
   const input = page.locator('.guide-query input')
   const selected = page.locator('#guide-results [aria-selected="true"]')
+  // Exercise the same index as the browser. Shared titles may tie, but each
+  // distinct section title must take the reader straight to that heading.
+  const entries = JSON.parse(readFileSync(resolve(site, folder, 'guide/search.json'), 'utf8'))
+  const missed = await page.evaluate((entries) => {
+    const search = guideSearchIndex(entries, document.documentElement.lang === 'fr')
+    const targets = new Map()
+    for (const { title, slug, headings } of entries) {
+      for (const { text, id } of [{ text: title }, ...headings]) {
+        const key = normalizeSearch(text)
+        targets.set(key, targets.has(key) ? null : { text, slug, id })
+      }
+    }
+    const missed = []
+    for (const target of targets.values()) {
+      if (!target) continue
+      const first = search(target.text).matches[0]
+      if (first?.page.slug !== target.slug || first?.heading?.id !== target.id) missed.push(target.text)
+    }
+    return missed
+  }, entries)
+  assert.deepEqual(missed, [])
   const index = base + folder + 'guide/search.json'
   // An unavailable index should leave a route to the topics and allow a retry.
   await page.route(index, (route) => route.fulfill({ json: [] }), { times: 1 })
@@ -1063,6 +2062,7 @@ try {
   console.log('PASS language switch to the same page and back')
 
   const choices = await openPage('download.html?platform=linux#install-desktop')
+  assert.ok(await choices.locator('[data-platform-group="linux"] .setup-steps').isVisible())
   await choices.locator('#edition-server-tab').click()
   await choices.locator('[data-lang-switch]').click()
   await choices.waitForURL('**/fr/download.html?platform=linux#install')
@@ -1073,14 +2073,31 @@ try {
   await choices.locator('[data-lang-menu] a').click()
   await choices.waitForURL('**/download.html?platform=windows#install-desktop')
   assert.equal(await choices.locator('[data-platform-group]:visible').getAttribute('data-platform-group'), 'windows')
+  assert.ok(await choices.locator('[data-platform-group="windows"] .setup-steps').isVisible())
   await choices.context().close()
-  console.log('PASS edition and platform preserved across languages')
+  console.log('PASS edition, platform and setup instructions preserved across languages')
+  await checkSetupLinks()
+  console.log('PASS six packages and two home page downloads leave the matching setup instructions in reach')
 
+  await checkFirstSession()
+  await checkGuideTransition()
+  await checkGuideOnPhone()
+  console.log('PASS illustrated first session, step links, keyboard controls, translations and prompt copy')
+  await checkFinder()
+  console.log('PASS home page feature search, ranking, keyboard navigation and round trips through the gallery')
+  await checkFinderOnPhone()
+  console.log('PASS mobile search, software keyboard, network fallback and return from the guide and catalog')
+  await checkFinderTour()
+  console.log('PASS feature videos, local caption times and return to the selected result')
+  await checkAgentFleet()
+  await checkFleetTransition()
+  await checkFleetFallbacks()
+  console.log('PASS six boats, thirty handoff directions, transfer details, real capture and return to the fleet')
   await checkAgentLinks()
   console.log('PASS agent comparison, filters, share links and languages')
 
   const navigation = await openPage('index.html', { viewport: { width: 390, height: 844 }, colorScheme: 'light' })
-  assert.ok(await navigation.evaluate(() => performance.getEntriesByType('resource').every(({ name }) => !/\/art\/(route|flow|kit)-(light|dark)\.svg$/.test(name))),
+  assert.ok(await navigation.evaluate(() => performance.getEntriesByType('resource').every(({ name }) => !/\/art\/(?:(?:route|flow|kit)-(?:light|dark)|work|guidebook|journey|fleet)\.svg/.test(name))),
     'The offscreen sheets wait for the reader to approach them')
   await navigation.locator('[data-theme-toggle]').click()
   for (const file of ['features.html', 'agents.html', 'docs.html', 'devblog.html', 'changelog.html', 'download.html']) {
@@ -1118,7 +2135,11 @@ try {
   await navigation.context().close()
   console.log('PASS cross-page mobile navigation, theme persistence and desktop menu reset')
   await checkSwipes()
+  await checkLandmarks()
+  console.log('PASS gallery details, catalog links, matching highlights and keyboard navigation')
   await checkSharedCapture()
+  await checkCapturePanning()
+  console.log('PASS localized guide captures, precise zoom and panning while the original loads')
   await checkDelayedCapture()
   for (const width of [1440, 800, 390, 320]) {
     const page = await openPage('fr/index.html', { viewport: { width, height: 900 } })
@@ -1170,9 +2191,15 @@ try {
     const narrow = await openPage(file, { viewport: { width, height: 800 } })
     assert.ok((await narrow.locator('.topbar').boundingBox()).height < 72, `${file}: the top bar fits one row at ${width}px`)
     assert.ok(await narrow.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${file}: fits at ${width}px`)
+    assert.ok(await narrow.locator('.nav-inner .brand').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      'The first link leaves room for the entire wordmark')
     await narrow.context().close()
   }
   console.log('PASS one-row top bar in both languages from 360 to 960px')
+  await checkSituationLinks()
+  console.log('PASS edition links, language switching, stable scroll position and Back from the FAQ')
+  await checkEditionTextSize()
+  console.log('PASS stacked controls, keyboard navigation and copy buttons at up to 200% browser text size')
 
   // Two films share one dialog: the narrated tour and the two-minute film. A link plays its own
   // film and shows only that one; a direct address opens it without playing.
@@ -1331,15 +2358,8 @@ try {
     await search.fill('telephone')
     const result = page.locator('.tour-cues button:visible').first()
     await result.waitFor()
-    // Headless Chromium has no software keyboard. Only the visual viewport
-    // shrinks in this case, and the browser may pan to the focused field.
     for (const [width, height, available] of [[390, 844, 490], [568, 320, 131]]) {
-      await page.setViewportSize({ width, height })
-      await page.evaluate((visible) => {
-        Object.defineProperty(visualViewport, 'height', { value: visible, configurable: true })
-        Object.defineProperty(visualViewport, 'offsetTop', { value: 38, configurable: true })
-        visualViewport.dispatchEvent(new Event('resize'))
-      }, available)
+      await resizeKeyboard(page, width, height, available)
       for (const item of [search, result, page.locator('[data-film-dialog] [data-dialog-close]')]) {
         const box = await item.boundingBox()
         assert.ok(box && box.y >= 38 && box.y + box.height <= 38 + available, 'Search, first result and close button stay above the keyboard')
@@ -1357,6 +2377,19 @@ try {
   await animated.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.effect?.getTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))))
   assert.equal(await animated.locator('h1').evaluate((element) => getComputedStyle(element).opacity), '1', 'The headline is fully visible after its entrance')
   assert.equal(await animated.locator('.gallery').evaluate((element) => getComputedStyle(element).opacity), '1', 'Real captures are fully visible')
+  // A collapsed preview has no size. ResizeObserver should keep the last
+  // valid coordinates and reconnect the links once the lake is visible.
+  const currentFrame = await animated.locator('.hero-trace').getAttribute('viewBox')
+  const hiddenFrame = await animated.locator('.hero').evaluate(async (hero) => {
+    hero.hidden = true
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const box = hero.querySelector('.hero-trace').getAttribute('viewBox')
+    hero.hidden = false
+    return box
+  })
+  assert.equal(hiddenFrame, currentFrame, 'The wake stays finite while hidden')
+  await animated.waitForFunction(() => document.querySelector('[data-wake]').width > 0)
+
   // Moving over the water draws a ripple, even after the initial shimmer has stopped.
   const water = animated.locator('[data-wake]')
   const bounds = await water.boundingBox()
@@ -1480,6 +2513,13 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${file}: no-JavaScript layout fits the viewport`)
     for (const panel of await page.getByRole('tabpanel').all()) assert.ok(await panel.isVisible(), `${file}: all panels remain readable without JavaScript`)
     if (file === 'index.html') {
+      await checkStudio(page, colorScheme)
+      assert.equal(await page.locator('.finder-open').getAttribute('href'), 'features.html#catalog')
+      assert.equal(await page.locator('.tile-tools summary:visible').count(), 6)
+      await page.locator('.tile-tools summary').first().click()
+      assert.ok(await page.locator('.tile-links a[href="features.html#worktrees"]').isVisible())
+      assert.ok(await page.locator('.gallery .explore').isHidden())
+      assert.equal(await page.locator('.landmarks button:visible').count(), 0)
       // Without the dialog the tour plays in the page; the short film stays one link away.
       assert.ok(await page.locator('#film video[data-film="tour"]').isVisible())
       assert.equal(await page.locator('video[data-film="tour"]').getAttribute('controls'), '')
@@ -1496,10 +2536,18 @@ try {
       assert.ok(await page.locator('#install-command').isVisible())
       for (const suffix of packages) assert.ok(await page.locator(`[data-asset="${suffix}"]`).isVisible())
       assert.ok(await page.locator('[data-platform-filter]').isHidden())
+      for (const note of await page.locator('.package-setup').all()) {
+        await note.locator('summary').click()
+        assert.equal(await note.locator('li:visible').count(), 3)
+      }
     }
     if (file === 'docs.html') {
       assert.equal(await page.locator('.guide-entry:visible').count(), guideIndex.pages.length)
       assert.ok(await page.locator('.guide-search-open').isHidden())
+      assert.equal(await page.locator('.first-step h3:visible').count(), 6)
+      assert.ok(await page.locator('.steps').isHidden())
+      assert.equal(await page.locator('.step-keys button:visible').count(), 0)
+      assert.ok(await page.locator('#starter-prompt').isVisible())
     }
     if (file === 'features.html') {
       assert.equal(await page.locator('[data-feature]:visible').count(), await page.locator('[data-feature]').count())
