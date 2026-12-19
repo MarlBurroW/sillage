@@ -22,7 +22,7 @@ export function registerV1Routes(
   lifecycle: LifecycleRegistry,
 ): void {
   registerDiscoveryRoutes(app, ctx, services.registry, services.sessions)
-  registerProjectCreationRoutes(app, ctx)
+  registerProjectCreationRoutes(app, ctx, services.events)
   registerTaskRoutes(app, ctx, services)
   registerMcpRoutes(app, ctx, lifecycle)
 }

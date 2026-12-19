@@ -17,6 +17,7 @@ import { registerInstructionRoutes } from '../src/http/routes/instructions.js'
 import { registerProjectRoutes } from '../src/http/routes/projects.js'
 import { claudeMdExcludes, instructionsAppendix, readPersonalInstructions, writePersonalInstructions } from '../src/instructions/store.js'
 import type { TerminalManager } from '../src/terminals/terminal-manager.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 async function harness(t: TestContext, { admin = true } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-instructions-'))
@@ -45,7 +46,7 @@ async function harness(t: TestContext, { admin = true } = {}) {
   })
   registerErrorHandler(app)
   const ctx = { db, config: { paths: { data: dir } } as Config }
-  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: { aliveCount: () => 0 } as unknown as TerminalManager })
+  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: { aliveCount: () => 0 } as unknown as TerminalManager, events: new AppEvents() })
   registerInstructionRoutes(app, ctx)
   t.after(() => app.close())
 

@@ -34,7 +34,7 @@ export async function continueInProject(
     bytes += info.size
     selected.push({ path, absolute })
   }
-  const project = await createProject(ctx, userId, body.project)
+  const project = await createProject(ctx, events, userId, body.project)
   const copied: string[] = []
   try {
     const space = await statfs(project.workspacePath).catch(() => null)
@@ -63,6 +63,7 @@ export async function continueInProject(
   } catch (error) {
     for (const file of copied) await rm(file, { force: true })
     ctx.db.delete(projects).where(eq(projects.id, project.id)).run()
+    events.listsChanged({ reach: 'shared', kinds: ['projects'] })
     if ((error as NodeJS.ErrnoException).code === 'ENOSPC') throw badRequest('handoff_disk_full', 'Not enough free space in the project folder to copy the selected files.')
     throw error
   }

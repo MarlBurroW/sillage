@@ -214,7 +214,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
 
   registerHealthRoutes(app, lifecycle)
   registerAuthRoutes(app, ctx)
-  registerProjectRoutes(app, ctx, { attachments, cloneJobs: new CloneJobs(), terminals, sessions })
+  registerProjectRoutes(app, ctx, { attachments, cloneJobs: new CloneJobs(), terminals, sessions, events: services.events })
   registerConversationRoutes(app, ctx, services)
   registerExportRoutes(app, ctx, log, lifecycle)
   registerCheckpointRoutes(app, ctx, sessions)

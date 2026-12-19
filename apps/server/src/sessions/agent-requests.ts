@@ -13,6 +13,7 @@ import { continueInProject } from '../conversations/continue-in-project.js'
 import { personalMemoryDir, writePersonalMemory } from '../memory/personal.js'
 import { createProject } from '../projects/create.js'
 import { attachProjectFolder } from '../projects/folders.js'
+import { readProjectImageFile, writeProjectImage } from '../projects/image.js'
 import { deleteProject } from '../projects/delete.js'
 import { CROSS_PROJECTS_OFF, crossProjectsEnabled } from '../projects/cross-projects.js'
 import { searchTree } from '../search/search-files.js'
@@ -339,7 +340,7 @@ export class AgentRequests {
           const result = await continueInProject(this.ctx, { sessions: this.sessions, events: this.events }, conversation, userId, payload)
           this.settle(request.id, `Project “${result.project.name}” created at ${result.project.workspacePath}. Continue in session:${result.conversation.id} (${conversationPath(result.conversation)}). The brief is saved and visible there. ${payload.prompt ? 'The requested first turn has been sent.' : 'The session is ready: use message_session with this ID to begin the next action; do not create a second continuation.'} This discussion stays personal and its original files are preserved.`, false, result.conversation.id)
         } else {
-          const project = await createProject(this.ctx, userId, payload)
+          const project = await createProject(this.ctx, this.events, userId, payload)
           this.settle(request.id, `Project “${project.name}” created: ${project.id}, ${project.workspacePath}.`, false)
         }
         return
@@ -459,7 +460,7 @@ export class AgentRequests {
         if (!conversation || conversation.projectId !== null || !this.attachments || !this.terminals) throw new Refusal('Project deletion is unavailable here.')
         // The project's cascade must not erase this request before the caller reads its result.
         this.ctx.db.update(agentRequests).set({ projectId: null }).where(eq(agentRequests.id, request.id)).run()
-        await deleteProject(this.ctx, project.id, userId, this.attachments, this.terminals, this.sessions)
+        await deleteProject(this.ctx, { attachments: this.attachments, terminals: this.terminals, sessions: this.sessions, events: this.events }, project.id, userId)
         this.settle(request.id, `Project “${project.name}” removed from Sillage. Its directory is preserved: ${project.workspacePath}.`, false)
         return
       }
@@ -467,9 +468,19 @@ export class AgentRequests {
       if (request.kind === 'attach_project_folder') {
         if (conversation?.projectId !== project.id) throw new Refusal('A project session can attach folders to its own project.')
         const { path } = openExplorerFolderBodySchema.parse(payload)
-        const folder = await attachProjectFolder(this.ctx, user, project.id, path)
-        this.events.listsChanged({ reach: 'shared', kinds: ['folders'] })
+        const folder = await attachProjectFolder(this.ctx, this.events, user, project.id, path)
         this.settle(request.id, `Available in the Files menu for all members of “${project.name}”: ${folder.path}`, false)
+        return
+      }
+      if (request.kind === 'set_project_image') {
+        // The interface's rule: a project's image belongs to its owner.
+        if (project.ownerId !== userId) throw new Refusal("A project's image belongs to its owner, and this session runs for another account. Leave it as it is.")
+        if (typeof payload.path !== 'string' || !payload.path) throw new Refusal('The `path` parameter is required.')
+        const provisional = payload.provisional === true
+        writeProjectImage(this.ctx.db, this.events, project.id, { ...await readProjectImageFile(payload.path), provisional })
+        this.settle(request.id, provisional
+          ? 'Project image set as provisional: later sessions will be reminded to replace it when the project has a real logo.'
+          : 'Project image updated.', false)
         return
       }
       if (request.kind === 'start_session') {

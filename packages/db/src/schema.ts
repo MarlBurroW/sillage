@@ -689,6 +689,8 @@ export const agentRequests = sqliteTable(
       enum: [
         'create_project',
         'attach_project_folder',
+        // Written by the daemon so other tabs see the new image; the MCP server only resolves the path.
+        'set_project_image',
         'delete_project',
         'continue_in_project',
         'move_session',

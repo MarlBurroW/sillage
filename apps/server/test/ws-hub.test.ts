@@ -211,7 +211,7 @@ test('chaque route de LIST_ROUTES existe', async (t) => {
   const app = Fastify()
   // Collaborators are never invoked; only route registration matters.
   const sessions = stubSessions()
-  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: {} as TerminalManager })
+  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: {} as TerminalManager, events: new AppEvents() })
   registerConversationRoutes(app, ctx, { log: {} as EventLog, sessions, events: new AppEvents(), registry: {} as AgentRegistry, attachments: {} as AttachmentStore, webhooks: {} as WebhookService })
   registerClaudeSessionRoutes(app, ctx, { log: {} as EventLog, sessions, events: new AppEvents(), registry: {} as AgentRegistry })
   registerV1Routes(app, ctx, { log: {} as EventLog, sessions, events: new AppEvents(), registry: {} as AgentRegistry, webhooks: {} as WebhookService }, new LifecycleRegistry(app.log))
