@@ -316,21 +316,30 @@ stays on your machine, what Sillage contacts, and how to report a vulnerability
 
 The project uses TypeScript, React, Fastify, SQLite and Electron.
 
-To run it from source, start with the [development setup](docs/install.md#from-source-development)
-and the [specification](docs/SPEC.md).
+To run it from source, start with the [development setup](docs/install.md#from-source-development).
+[ARCHITECTURE.md](docs/ARCHITECTURE.md) is the map of the code: processes, packages, how a CLI
+plugs in, the journal, the data directory and the tests. The [specification](docs/SPEC.md) keeps
+the locked decisions and invariants, with dated amendments where the product moved on. Each CLI
+other than Claude Code has its own document in [docs/](docs/).
 
 <details>
 <summary>Repository layout</summary>
 
 ```text
-apps/web           React interface and PWA
-apps/server        API, conversations and agent supervision
-apps/desktop       Electron desktop app
-packages/protocol  Shared schemas and types
-packages/db        Database schema and migrations
-deploy/            Docker, Helm and service templates
-docs/              Guides and technical references
-site/              Public website and screenshots
+apps/web                    React interface and PWA
+apps/server                 Daemon: API, journal, agent supervision and the CLI adapters
+apps/desktop                Electron desktop app
+apps/browser-extension      Extension that lets agents use tabs of your own browser
+packages/protocol           Schemas and types shared by the server and its clients
+packages/db                 Database schema and migrations
+packages/codex-bindings     Codex app-server types, generated (pnpm codex:types)
+packages/opencode-bindings  OpenCode server types, generated from its OpenAPI (pnpm opencode:types)
+deploy/                     Docker, Helm and service templates
+docs/                       Technical references, and the user guide's sources (docs/guide)
+scripts/                    UI checks, type generators, build and site tooling
+site/                       Public website and screenshots
+.agents/skills/             Skills for agents working on Sillage (integrate-cli)
+.githooks/                  commit-msg and pre-commit hooks, enabled by pnpm install
 ```
 
 </details>
