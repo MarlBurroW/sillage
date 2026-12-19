@@ -10,6 +10,7 @@ import Fastify from 'fastify'
 import { SchemaNewerError, checkMigrations, openDatabase, runMigrations } from '@sillage/db'
 import { loadConfig } from '../src/config.js'
 import { registerHealthRoutes } from '../src/http/routes/health.js'
+import { LifecycleRegistry } from '../src/lifecycle/registry.js'
 import { runPendingMigrations } from '../src/migrations.js'
 
 /** Operability guards: migration order, a schema newer than the release, config keys that do nothing, health evidence. */
@@ -132,8 +133,10 @@ test('unknown and retired config keys are named instead of silently ignored', as
 
 test('health stays ok and reports the event loop and the schema state', async (t) => {
   const app = Fastify()
-  registerHealthRoutes(app)
-  t.after(() => app.close())
+  const lifecycle = new LifecycleRegistry()
+  registerHealthRoutes(app, lifecycle)
+  lifecycle.start(app.log)
+  t.after(async () => { await app.close(); await lifecycle.stop(app.log) })
   const body = (await app.inject({ url: '/api/health' })).json()
   assert.equal(body.status, 'ok')
   assert.deepEqual(Object.keys(body.loop).sort(), ['maxMs', 'p99Ms'])

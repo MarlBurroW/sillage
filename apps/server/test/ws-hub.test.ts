@@ -30,6 +30,7 @@ import { registerActionRoutes } from '../src/http/routes/actions.js'
 import type { ActionRunner } from '../src/actions/actions.js'
 import type { TaskScheduler } from '../src/scheduler/task-scheduler.js'
 import { registerV1Routes } from '../src/http/v1/index.js'
+import { LifecycleRegistry } from '../src/lifecycle/registry.js'
 import { LIST_ROUTES, registerWebSocketHub } from '../src/ws/hub.js'
 
 async function database(t: TestContext) {
@@ -216,7 +217,7 @@ test('chaque route de LIST_ROUTES existe', async (t) => {
   registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: {} as TerminalManager })
   registerConversationRoutes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry, attachments: {} as AttachmentStore, webhooks: {} as WebhookService })
   registerClaudeSessionRoutes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry })
-  registerV1Routes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry, webhooks: {} as WebhookService })
+  registerV1Routes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry, webhooks: {} as WebhookService }, new LifecycleRegistry())
   registerScheduleRoutes(app, ctx, { sessions, registry: {} as AgentRegistry, tasks: {} as TaskScheduler, automations: {} as AutomationReceiver })
   registerAutomationRoutes(app, ctx, {} as AutomationReceiver)
   registerActionRoutes(app, ctx, sessions, {} as ActionRunner)

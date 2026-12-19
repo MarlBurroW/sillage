@@ -14,6 +14,7 @@ import type { DiskUsageDto, ResourcesDto, ServiceAppDto, ServiceDto } from '@sil
 import type { Config } from '../src/config.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerResourceRoutes } from '../src/http/routes/resources.js'
+import { LifecycleRegistry } from '../src/lifecycle/registry.js'
 import { parseDu, sillagePlace } from '../src/resources/disk-usage.js'
 import { busyPercent, diskMargin, mountPoint, parseLimit, parseMeminfo, parseMemoryStat, parseNetDev, parsePressure, parseProcStat } from '../src/resources/readings.js'
 import { consumerKey, otherName, type RawConsumer } from '../src/resources/sampler.js'
@@ -139,8 +140,9 @@ test('API: a session appears with its title for its owner, folded for others; di
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-test-user']))).get()
   })
   registerErrorHandler(app)
-  registerResourceRoutes(app, { db, config: { paths: { data: dir } } as Config } as Parameters<typeof registerResourceRoutes>[1])
-  t.after(() => app.close())
+  const lifecycle = new LifecycleRegistry()
+  registerResourceRoutes(app, { db, config: { paths: { data: dir } } as Config } as Parameters<typeof registerResourceRoutes>[1], lifecycle)
+  t.after(async () => { await app.close(); await lifecycle.stop(app.log) })
   const read = async (user: string) => (await app.inject({ method: 'GET', url: '/api/resources', headers: { 'x-test-user': user } })).json<ResourcesDto>()
 
   let mine: ResourcesDto['consumers'] = null

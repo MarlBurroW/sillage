@@ -181,6 +181,19 @@ difference: conversation continues. This makes the concurrent-session cap accept
 `interrupted` and appends explicit `error` events to their journals. None remains
 stuck in a misleading “in progress” state.
 
+**Daemon start and stop.** Building the services starts nothing: every loop, sweep
+and timer starts in a `start` registered in a lifecycle registry, which starts its
+entries in order and stops them in reverse, each stop on its own step so one failing
+does not skip the next (`apps/server/src/lifecycle/`). The daemon's registry holds,
+in start order, previews, terminals, sessions with browsers, account sign-ins, then
+every producer of work (webhooks, housekeeping, relay, agent requests, tasks,
+benchmarks, board, decisions, usage-limit resumes, prices, storage, background
+jobs); the HTTP application's registry starts after it and stops after it, the
+server first, then what only HTTP uses. Producers stop together, before the runners.
+A periodic pass in progress, a background batch (history import, backfills, image
+move) or a housekeeping job is waited for at most 2 s, its signal aborted so it ends
+at its next row; the whole stop keeps its 12 s deadline.
+
 **Turns.** One implementation, `TurnLifecycle`, serves every runner: opening, closing
 with an outcome, and the interrupt watchdog bound to the turn it was armed for.
 Differences between CLIs are declared options, such as prompts that outlive the turn.
@@ -2118,6 +2131,7 @@ sillage/
         main.ts          process: configuration, services, HTTP, signals, shutdown
         composition.ts   every service built once in dependency order (createServices),
                          started once the logger exists, stopped in order (stopServices)
+        lifecycle/       start/stop registry, PeriodicTask, background jobs
         http/            Fastify routes; buildApp(services) registers them
         ws/              WebSocket hub, subscriptions, fan-out
         agents/

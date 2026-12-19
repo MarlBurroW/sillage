@@ -13,6 +13,7 @@ import { EventLog } from '../src/events/event-log.js'
 import { ConversationExports } from '../src/exports/service.js'
 import { scanFields, maskFields } from '../src/exports/redaction.js'
 import { registerExportRoutes } from '../src/http/routes/exports.js'
+import { LifecycleRegistry } from '../src/lifecycle/registry.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import type { Config } from '../src/config.js'
 
@@ -37,8 +38,10 @@ async function fixture(t: TestContext) {
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? ''))).get()
   })
   registerErrorHandler(app)
-  const service = registerExportRoutes(app, ctx, log)
-  t.after(async () => { await app.close(); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
+  const lifecycle = new LifecycleRegistry()
+  const service = registerExportRoutes(app, ctx, log, lifecycle)
+  lifecycle.start(app.log)
+  t.after(async () => { await app.close(); await lifecycle.stop(app.log); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
   const add = (event: unknown) => log.append('c', sillageEventSchema.parse(event))
   const message = (id: string, role: 'user' | 'assistant', text: string) => add({ type: 'message.completed', messageId: id, role, blocks: [{ type: 'text', text }], parentToolCallId: null })
   async function wait(id: string, status: ExportDraftDto['status']) {

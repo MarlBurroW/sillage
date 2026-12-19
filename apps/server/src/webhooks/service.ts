@@ -1,6 +1,7 @@
 import { conversationPath, turnOutcome } from '@sillage/protocol'
 import { createHmac, randomUUID } from 'node:crypto'
 import { and, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
+import type { FastifyBaseLogger } from 'fastify'
 import {
   apiTaskOptions,
   apiTokens,
@@ -13,6 +14,7 @@ import type { JournalEntry, WebhookFailureReason, WebhookPayload } from '@sillag
 import type { EventLog } from '../events/event-log.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { detach } from '../detach.js'
+import { PeriodicTask } from '../lifecycle/periodic-task.js'
 
 /** Task webhook delivery and response-deadline monitoring. Listen to all journal events but retain only API tasks whose token or task declares a URL. Persist deliveries before their first attempt so restarts retry unsent notifications, whose loss callers cannot detect. Always deliver regardless of humans viewing conversations: never inherit push `isWatched` filtering, designed for humans already at their screens rather than machine callers. */
 
@@ -56,8 +58,11 @@ interface TaskTarget {
 
 export class WebhookService {
   private unsubscribe: (() => void) | null = null
-  private timer: NodeJS.Timeout | null = null
-  private scanning = false
+  /**
+   * One scan at a time. Not cut short at shutdown: what `shutdownFlush` queued is attempted until
+   * the stop stops waiting, and stays queued for the next start otherwise.
+   */
+  private readonly scans = new PeriodicTask({ name: 'webhook delivery', everyMs: SCAN_INTERVAL_MS, first: 'start', run: () => this.deliverDue() })
   /** Armed deadlines by requestId, lost on restart like requests themselves. */
   private readonly deadlines = new Map<string, NodeJS.Timeout>()
   /** Latest API message per conversation for correlating subsequent `task.completed`. In memory: after restart correlation is null, as the payload contract specifies. */
@@ -71,18 +76,18 @@ export class WebhookService {
     private readonly publicUrl: string,
   ) {}
 
-  start(): void {
+  start(logger?: FastifyBaseLogger): void {
     this.unsubscribe = this.log.subscribeAll((entry) => this.onEvent(entry))
-    this.timer = setInterval(() => detach(this.deliverDue(), 'webhook delivery'), SCAN_INTERVAL_MS)
-    this.timer.unref()
-    detach(this.deliverDue(), 'webhook delivery')
+    this.scans.start(logger)
   }
 
-  stop(): void {
+  /** Waits for the scan in progress (bounded, `PeriodicTask`); none starts afterwards. */
+  stop(): Promise<void> {
     this.unsubscribe?.()
-    if (this.timer) clearInterval(this.timer)
+    const stopped = this.scans.stop()
     for (const timer of this.deadlines.values()) clearTimeout(timer)
     this.deadlines.clear()
+    return stopped
   }
 
   /** Called by v1 routes on every send to correlate the next turn. */
@@ -349,32 +354,26 @@ export class WebhookService {
       })
       .run()
 
-    detach(this.deliverDue(), 'webhook delivery')
+    detach(this.scans.tick(), 'webhook delivery')
   }
 
-  /** Attempts all due deliveries, one pass at a time. */
+  /** Attempts all due deliveries; `scans` runs one pass at a time. */
   private async deliverDue(): Promise<void> {
-    if (this.scanning) return
-    this.scanning = true
-    try {
-      const due = this.db
-        .select()
-        .from(webhookDeliveries)
-        .where(
-          and(
-            isNull(webhookDeliveries.deliveredAt),
-            isNotNull(webhookDeliveries.nextAttemptAt),
-            lte(webhookDeliveries.nextAttemptAt, Date.now()),
-          ),
-        )
-        .limit(50)
-        .all()
+    const due = this.db
+      .select()
+      .from(webhookDeliveries)
+      .where(
+        and(
+          isNull(webhookDeliveries.deliveredAt),
+          isNotNull(webhookDeliveries.nextAttemptAt),
+          lte(webhookDeliveries.nextAttemptAt, Date.now()),
+        ),
+      )
+      .limit(50)
+      .all()
 
-      for (const delivery of due) {
-        await this.attempt(delivery.id, delivery.tokenId, delivery.url, delivery.payload, delivery.attempts)
-      }
-    } finally {
-      this.scanning = false
+    for (const delivery of due) {
+      await this.attempt(delivery.id, delivery.tokenId, delivery.url, delivery.payload, delivery.attempts)
     }
   }
 

@@ -153,7 +153,7 @@ export class TerminalError extends Error {
 export class TerminalManager {
   private readonly terminals = new Map<string, ManagedTerminal>()
   private readonly storeDir: string
-  private readonly flushTimer: NodeJS.Timeout
+  private flushTimer: NodeJS.Timeout | null = null
   private readonly bellListener: ((bell: TerminalBell) => void) | null
 
   constructor(
@@ -166,8 +166,13 @@ export class TerminalManager {
     this.bellListener = options.bell ?? null
     this.storeDir = join(config.paths.data, 'terminals')
     mkdirSync(this.storeDir, { recursive: true })
+    // Restored at once, before any route can list them: reading their files starts no shell.
     this.restore()
+  }
 
+  /** Writes changed screens to disk every half minute, so a crash loses that much at most. */
+  startFlushing(): void {
+    if (this.flushTimer) return
     this.flushTimer = setInterval(() => this.persistDirty(), FLUSH_INTERVAL_MS)
     this.flushTimer.unref()
   }
@@ -649,7 +654,8 @@ export class TerminalManager {
 
   /** Daemon shutdown writes screens then kills processes while retaining files, which restore entries as interrupted after restart. Resolves once the shells are gone. */
   async shutdown(): Promise<void> {
-    clearInterval(this.flushTimer)
+    if (this.flushTimer) clearInterval(this.flushTimer)
+    this.flushTimer = null
     const gone: Promise<void>[] = []
     for (const managed of this.terminals.values()) {
       if (managed.idleTimer) clearTimeout(managed.idleTimer)

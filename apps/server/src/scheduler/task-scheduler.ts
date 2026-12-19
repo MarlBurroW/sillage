@@ -25,6 +25,7 @@ import { launchRefusal } from '../sessions/agent-requests.js'
 import { checkStateDir, firstLine, runCheck } from './check.js'
 import { readCadence } from './tasks.js'
 import { detach } from '../detach.js'
+import { PeriodicTask } from '../lifecycle/periodic-task.js'
 import { NotificationContentError, type Notifications } from '../notifications/dispatcher.js'
 import { NoticeContentError, noticeLinks, noticeRunButtons, readNoticeFiles } from '../notifications/notice-content.js'
 import { parseCheckNotice } from './check-notice.js'
@@ -38,13 +39,11 @@ const TICK_MS = 5000
 const SUMMARY_MAX_CHARS = 2000
 
 export class TaskScheduler {
-  private timer: NodeJS.Timeout | null = null
-  private busy = false
   private logger: FastifyBaseLogger | null = null
   /** Tasks currently launching runs. CLI startup takes seconds, during which 'run now' must not create duplicates. */
   private readonly firing = new Set<string>()
-  /** Wake requested during a sweep: run another immediately afterward. */
-  private again = false
+  /** One sweep at a time; a wake requested during one runs another right after it. */
+  private readonly loop = new PeriodicTask({ name: 'scheduled task pass', everyMs: TICK_MS, run: (signal) => this.sweep(Date.now(), signal) })
 
   constructor(
     private readonly ctx: AppContext,
@@ -64,42 +63,37 @@ export class TaskScheduler {
       .set({ status: 'failed', finishedAt: Date.now(), error: 'Interrupted by a Sillage restart during the check.' })
       .where(eq(scheduledRuns.status, 'checking'))
       .run()
-    this.timer = setInterval(() => detach(this.tick(), 'scheduled task pass'), TICK_MS)
-    this.timer.unref()
+    this.loop.start(logger)
   }
 
-  stop(): void {
-    if (this.timer) clearInterval(this.timer)
-    this.timer = null
+  /** Waits for the sweep in progress (bounded, `PeriodicTask`); none starts afterwards. */
+  stop(): Promise<void> {
+    return this.loop.stop()
   }
 
-  async tick(now = Date.now()): Promise<void> {
-    if (this.busy) return
-    this.busy = true
+  /** One sweep at `now`, unless one is running. */
+  tick(now = Date.now()): Promise<void> {
+    return this.loop.tick((signal) => this.sweep(now, signal))
+  }
+
+  private async sweep(now: number, signal: AbortSignal): Promise<void> {
     try {
       // Handle active runs first: completed runs release capacity for waiting work
       // within the same sweep.
       await this.settleRuns(now)
+      // A stopping daemon launches no run: the next start finds them due.
+      if (signal.aborted) return
       await this.fireDue(now)
+      if (signal.aborted) return
       await this.drainWebhooks()
     } catch (err) {
       this.logger?.error({ err }, 'scheduled task sweep failed')
-    } finally {
-      this.busy = false
-    }
-    if (this.again) {
-      this.again = false
-      setImmediate(() => detach(this.tick(), 'scheduled task pass'))
     }
   }
 
   /** Immediate sweep so accepted webhooks need not wait five seconds. During a sweep, request another immediately afterward. */
   kick(): void {
-    if (this.busy) {
-      this.again = true
-      return
-    }
-    detach(this.tick(), 'scheduled task pass')
+    this.loop.kick()
   }
 
   /** Whether sessions run, launch or already have queued calls. */

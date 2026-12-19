@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { assertNothingRunning, assertWebSocket, assertWholeGraph, bootRealApp } from './composition-support.js'
+import { assertNothingRunning, assertStarted, assertWebSocket, assertWholeGraph, bootRealApp } from './composition-support.js'
 
 /** The Server edition assembled as `main.ts` does: health, a signed-in WebSocket, an ordered stop that leaves nothing running. */
 
 test('the Server daemon builds every service, answers health and the hub, and stops cleanly', async (t) => {
-  const { services, boot, port, stop, intervals } = await bootRealApp(t, 'server')
+  const { services, boot, app, port, stop, timers } = await bootRealApp(t, 'server')
   assertWholeGraph(services, 'server')
+  assertStarted(services, app, timers)
   assert.deepEqual(boot, { heapReport: null, recovered: [], orphans: 0, orphanOutputs: 0 })
 
   const health = await fetch(`http://127.0.0.1:${port}/api/health`)
@@ -31,5 +32,5 @@ test('the Server daemon builds every service, answers health and the hub, and st
   await assertWebSocket(port, cookie, services)
 
   assert.deepEqual(await stop(), [], 'every shutdown step succeeds')
-  await assertNothingRunning(intervals)
+  await assertNothingRunning(timers)
 })

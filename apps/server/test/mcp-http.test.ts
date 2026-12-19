@@ -11,6 +11,7 @@ import { bearerSecret, createApiToken, resolveApiToken } from '../src/auth/api-t
 import type { Config } from '../src/config.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerMcpRoutes } from '../src/http/v1/mcp.js'
+import { LifecycleRegistry } from '../src/lifecycle/registry.js'
 
 /** MCP HTTP bridge: one real server process per API-token-protected session. Tools themselves are covered by `mcp-global.test.ts`. */
 
@@ -38,8 +39,10 @@ async function harness(t: TestContext, scopes: ApiScope[] = ['mcp'], projectIds:
   })
   registerErrorHandler(app)
   const config = { paths: { database: dbPath, memory: join(dir, 'memory') } } as unknown as Config
-  registerMcpRoutes(app, { db, config })
-  t.after(() => app.close())
+  // The daemon stops the bridge, and the server processes of its sessions, once the server has closed.
+  const lifecycle = new LifecycleRegistry()
+  registerMcpRoutes(app, { db, config }, lifecycle)
+  t.after(async () => { await app.close(); await lifecycle.stop(app.log) })
 
   let counter = 0
   const post = (message: object, session?: string, auth = `Bearer ${secret}`) =>

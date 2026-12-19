@@ -49,14 +49,17 @@ export class JournalMediaMaintenance {
 
   /**
    * Moves one conversation's inline images, a few rows per transaction. Rows without images are
-   * not rewritten: reading them is the cost, writing only happens where bytes move.
+   * not rewritten: reading them is the cost, writing only happens where bytes move. An aborted
+   * `signal` ends it between two transactions, the conversation left to finish next time: rows
+   * already moved hold no image any more, and the next pass skips them.
    */
-  async moveConversation(conversationId: string): Promise<{ events: number; bytes: number; done: boolean }> {
+  async moveConversation(conversationId: string, signal?: AbortSignal): Promise<{ events: number; bytes: number; done: boolean }> {
     let cursor = 0
     let moved = 0
     let saved = 0
     for (;;) {
-      if (await this.room() <= 0) return { events: moved, bytes: saved, done: false }
+      const room = await this.room()
+      if (signal?.aborted || room <= 0) return { events: moved, bytes: saved, done: false }
       const batch = this.db.select({ seq: events.seq }).from(events)
         .where(and(eq(events.conversationId, conversationId), gt(events.seq, cursor),
           sql`(instr(${events.payload}, '"base64"') > 0 or instr(${events.payload}, ';base64,') > 0
@@ -93,8 +96,8 @@ export class JournalMediaMaintenance {
     return { events: moved, bytes: saved, done: true }
   }
 
-  /** Moves every journal still holding inline images, largest first, until done or short of space. */
-  async moveAll(log?: FastifyBaseLogger): Promise<MoveProgress> {
+  /** Moves every journal still holding inline images, largest first, until done, short of space or stopped (`signal`). */
+  async moveAll(log?: FastifyBaseLogger, signal?: AbortSignal): Promise<MoveProgress> {
     const progress: MoveProgress = { conversations: 0, events: 0, bytes: 0, paused: false }
     if (this.running) return progress
     this.running = true
@@ -102,10 +105,12 @@ export class JournalMediaMaintenance {
       for (;;) {
         const next = this.db.select({ id: conversations.id }).from(conversations)
           .where(eq(conversations.journalMediaMoved, false)).orderBy(desc(conversations.journalBytes)).limit(1).get()
-        if (!next) break
-        const result = await this.moveConversation(next.id)
+        if (!next || signal?.aborted) break
+        const result = await this.moveConversation(next.id, signal)
         progress.events += result.events
         progress.bytes += result.bytes
+        // Stopped rather than short of space: nothing to warn about.
+        if (signal?.aborted) break
         if (!result.done) { progress.paused = true; break }
         progress.conversations += 1
         if (result.events) log?.info({ conversationId: next.id, events: result.events, bytes: result.bytes }, 'journal images moved to the media store')

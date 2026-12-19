@@ -14,6 +14,7 @@ import { collectHandoffItems, readHandoffItems } from '../src/conversations/hand
 import { EventLog } from '../src/events/event-log.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerV1Routes } from '../src/http/v1/index.js'
+import { LifecycleRegistry } from '../src/lifecycle/registry.js'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import type { Config } from '../src/config.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -139,8 +140,9 @@ test('public task events page in bytes, filter in SQL and never loop on a filter
   registerErrorHandler(app)
   const ctx = { db, config: { server: { port: 7317, publicUrl: 'https://example.test' }, paths: {}, limits: { maxConcurrentSessions: 4 } } as unknown as Config }
   const sessions = { statusBus: new EventEmitter() } as unknown as SessionManager
-  registerV1Routes(app, ctx, { log, sessions, registry: { all: () => [] } as unknown as AgentRegistry, webhooks: {} as unknown as WebhookService })
-  t.after(() => app.close())
+  const lifecycle = new LifecycleRegistry()
+  registerV1Routes(app, ctx, { log, sessions, registry: { all: () => [] } as unknown as AgentRegistry, webhooks: {} as unknown as WebhookService }, lifecycle)
+  t.after(async () => { await app.close(); await lifecycle.stop(app.log) })
   const page = async (query: string) => {
     const response = await app.inject({ url: `/api/v1/tasks/task/events?${query}`, headers: { authorization: `Bearer ${secret}` } })
     assert.equal(response.statusCode, 200, response.body)

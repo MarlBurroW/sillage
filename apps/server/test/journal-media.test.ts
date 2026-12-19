@@ -132,6 +132,35 @@ test('journals written before the move are rewritten in place, and the move wait
   assert.equal((await maintenance.moveAll()).conversations, 0)
 })
 
+test('a stopping daemon ends the move between two batches, and the next move finishes the journal', async (t) => {
+  const { db, media, conversation, stored } = setup(t)
+  conversation('old')
+  const before = new EventLog(db)
+  // One batch of twenty rows, then five more.
+  for (let i = 0; i < 25; i++) {
+    const image = png()
+    before.append('old', viewed(image), rawResult(image))
+  }
+  const stopping = new AbortController()
+  let rooms = 0
+  // The shutdown comes while the first batch is written: the check before the next one sees it.
+  const stopped = new JournalMediaMaintenance(db, media, async () => {
+    if (++rooms === 2) stopping.abort()
+    return Infinity
+  })
+  const progress = await stopped.moveAll(undefined, stopping.signal)
+  assert.deepEqual([progress.conversations, progress.events, progress.paused], [0, 20, false], 'stopped, not short of space')
+  assert.equal(rooms, 2, 'no batch after the stop')
+  assert.ok(stored('old', 20).payload.includes(MEDIA_MARKER))
+  assert.ok(!stored('old', 21).payload.includes(MEDIA_MARKER), 'the second batch is left as it was')
+  assert.equal(db.select({ moved: conversations.journalMediaMoved }).from(conversations).get()!.moved, false)
+
+  const next = await new JournalMediaMaintenance(db, media, async () => Infinity).moveAll()
+  assert.deepEqual([next.conversations, next.events], [1, 5], 'rows already moved are not rewritten')
+  assert.ok(stored('old', 25).payload.includes(MEDIA_MARKER))
+  assert.equal(db.select({ moved: conversations.journalMediaMoved }).from(conversations).get()!.moved, true)
+})
+
 test('journal rows of several megabytes are moved and lightened within a 128 MiB JS heap', { timeout: 90_000 }, async () => {
   const { execFile } = await import('node:child_process')
   const { promisify } = await import('node:util')

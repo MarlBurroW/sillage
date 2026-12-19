@@ -28,10 +28,11 @@ async function main(): Promise<void> {
   if (INSTANCE_PROFILE === 'desktop') scrubLauncherEnv()
   // Lock, migrations and every service, in dependency order (composition.ts).
   const { services, boot } = await createServices(config)
-  const { db, previews, notifications, turnUsage } = services
+  const { db, previews, notifications, turnUsage, background } = services
   const app = await buildApp(services)
-  // What waited for the logger, before listening so no request meets a stopped service.
-  startServices(services, boot, app.log)
+  // What waited for the logger, the daemon's then the HTTP application's (composition.ts),
+  // before listening so no request meets a stopped service.
+  startServices(services, boot, app)
 
   // Before card #127, catalog probes opened their sessions in the home folder, where Antigravity
   // left its system skills. Before listening: no Antigravity session can be running there yet.
@@ -46,8 +47,9 @@ async function main(): Promise<void> {
   }
   if (boot.heapReport) app.log.warn(boot.heapReport, 'the previous server process ran out of JavaScript memory')
   void new ServerHeap(db, detectChannel()).started(boot.heapReport, notifications).catch((err: unknown) => app.log.warn({ err }, 'server memory notice failed'))
-  // After listening: reading years of journals must not delay the first page.
-  void turnUsage.importHistory().catch((err: unknown) => app.log.warn({ err }, 'Turn usage history import failed'))
+  // After listening: reading years of journals must not delay the first page. Like the backfill
+  // below, it stops between two conversations at shutdown and resumes at the next start.
+  background.run((signal) => turnUsage.importHistory(signal).catch((err: unknown) => app.log.warn({ err }, 'Turn usage history import failed')))
   // Once, for conversations journaled before rows kept an excerpt: one grouped read of the message index.
   try {
     const excerpts = backfillExcerpts(db)
@@ -57,9 +59,9 @@ async function main(): Promise<void> {
   }
 
   // Same reason: in the background, one conversation at a time.
-  void backfillProgressUpdates(db)
+  background.run((signal) => backfillProgressUpdates(db, signal)
     .then((messages) => { if (messages) app.log.info({ messages }, 'Claude progress updates moved out of reasoning') })
-    .catch((err: unknown) => app.log.warn({ err }, 'Claude progress update backfill failed'))
+    .catch((err: unknown) => app.log.warn({ err }, 'Claude progress update backfill failed')))
 
   // Desktop waits for this announcement before opening windows: servers already
   // respond and user sessions are ready for cookies.
@@ -102,7 +104,8 @@ async function main(): Promise<void> {
       console.error('sillage: shutdown did not finish in time, exiting')
       process.exit(code || 1)
     }, SHUTDOWN_DEADLINE_MS).unref()
-    // Producers of work, then runners and browsers, then HTTP, the database and the lock (composition.ts).
+    // Producers of work, then runners and browsers, then HTTP and what only it used, the database
+    // and the lock (composition.ts).
     await stopServices(services, app)
     process.exit(code)
   }

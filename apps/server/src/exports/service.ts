@@ -20,6 +20,7 @@ import { conversationOutputsRoot } from '../conversations/outputs.js'
 import { scanFields, maskFields } from './redaction.js'
 import { exportText } from './labels.js'
 import { renderExport } from './render.js'
+import { PeriodicTask } from '../lifecycle/periodic-task.js'
 
 interface Draft {
   id: string; conversationId: string; userId: string; agent: AgentKind
@@ -34,21 +35,23 @@ interface Draft {
 export class ConversationExports {
   private drafts = new Map<string, Draft>()
   private directory: string
-  private timer: ReturnType<typeof setInterval>
-  private cleaning = false
+  /** Expired drafts and withdrawn shares, at start (what the previous process left) and every minute; failures wait for the next pass. */
+  private readonly sweeps = new PeriodicTask({ name: 'conversation export cleanup', everyMs: 60_000, first: 'start', run: () => this.sweep().catch(() => {}) })
   private publishing = new Set<string>()
 
   constructor(private ctx: AppContext, private log: EventLog, private publicSharing = instanceCapabilities(INSTANCE_PROFILE).publicConversationSharing) {
     this.directory = join(ctx.config.paths.data, 'conversation-exports')
-    this.timer = setInterval(() => { void this.cleanup().catch(() => {}) }, 60_000)
-    this.timer.unref()
-    void this.cleanup().catch(() => {})
+  }
+
+  start(): void {
+    this.sweeps.start()
   }
 
   async stop(): Promise<void> {
-    clearInterval(this.timer)
+    const swept = this.sweeps.stop()
     for (const draft of this.drafts.values()) draft.controller.abort()
     this.drafts.clear()
+    await swept
   }
 
   private owner(conversationId: string, userId: string) {
@@ -268,28 +271,29 @@ export class ConversationExports {
     if (draft.file) await rm(draft.file, { force: true })
   }
 
-  async cleanup(): Promise<void> {
-    if (this.cleaning) return
-    this.cleaning = true
-    try {
-      for (const draft of this.drafts.values()) {
-        if (draft.expiresAt <= Date.now() || !this.ctx.db.select({ id: conversations.id }).from(conversations).where(eq(conversations.id, draft.conversationId)).get()) {
-          await this.cancel(draft.id, draft.userId)
-        }
+  /** One cleanup pass, unless one is running; its failure is the caller's, unlike a timer's pass. */
+  cleanup(): Promise<void> {
+    return this.sweeps.tick(() => this.sweep())
+  }
+
+  private async sweep(): Promise<void> {
+    for (const draft of this.drafts.values()) {
+      if (draft.expiresAt <= Date.now() || !this.ctx.db.select({ id: conversations.id }).from(conversations).where(eq(conversations.id, draft.conversationId)).get()) {
+        await this.cancel(draft.id, draft.userId)
       }
-      const activeFiles = new Set([...this.drafts.values()].flatMap(draft => draft.file ? [draft.file] : []))
-      const files = await readdir(this.directory).catch(() => [])
-      for (const name of files) {
-        const file = join(this.directory, name)
-        if (this.publishing.has(file)) continue
-        const share = /^share-([A-Za-z0-9_-]{32})\.html$/.exec(name)
-        if (share) {
-          if (!this.activeShare(share[1]!)) await rm(file, { force: true })
-        } else if (/^draft-[a-f0-9-]+-\d+\.html$/.test(name) && !activeFiles.has(file)) {
-          const info = await stat(file).catch(() => null)
-          if (info && info.mtimeMs < Date.now() - EXPORT_TTL_MS) await rm(file, { force: true })
-        }
+    }
+    const activeFiles = new Set([...this.drafts.values()].flatMap(draft => draft.file ? [draft.file] : []))
+    const files = await readdir(this.directory).catch(() => [])
+    for (const name of files) {
+      const file = join(this.directory, name)
+      if (this.publishing.has(file)) continue
+      const share = /^share-([A-Za-z0-9_-]{32})\.html$/.exec(name)
+      if (share) {
+        if (!this.activeShare(share[1]!)) await rm(file, { force: true })
+      } else if (/^draft-[a-f0-9-]+-\d+\.html$/.test(name) && !activeFiles.has(file)) {
+        const info = await stat(file).catch(() => null)
+        if (info && info.mtimeMs < Date.now() - EXPORT_TTL_MS) await rm(file, { force: true })
       }
-    } finally { this.cleaning = false }
+    }
   }
 }

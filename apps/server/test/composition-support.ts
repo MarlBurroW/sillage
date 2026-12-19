@@ -7,13 +7,15 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { TestContext } from 'node:test'
+import type { FastifyInstance } from 'fastify'
 import type { InstanceProfile } from '@sillage/protocol'
 import type { Services } from '../src/composition.js'
 
 /**
- * The daemon's own assembly (`createServices`, `buildApp`, `stopServices`) on a throwaway data
- * directory, listening on a free loopback port: what `main.ts` does, minus signals, the launcher
- * handshake and the periodic services' start.
+ * The daemon's own assembly (`createServices`, `buildApp`, `startServices`, `stopServices`) on a
+ * throwaway data directory, listening on a free loopback port: what `main.ts` does, minus signals,
+ * the launcher handshake and the work it starts once listening. The network is refused outside
+ * loopback: the price lists are the only thing a fresh instance fetches at start.
  *
  * Nothing under `src/` is imported before the environment is set: the instance profile is read
  * once at import, and the paths when the configuration loads. Each test file runs in its own
@@ -35,10 +37,16 @@ export async function bootRealApp(t: TestContext, profile: InstanceProfile) {
     delete process.env[name]
   }
   if (profile === 'desktop') process.env.SILLAGE_PROFILE = 'desktop'
-  const intervals = trackIntervals()
+  const timers = trackTimers()
+  const realFetch = globalThis.fetch
+  globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input))
+    return url.hostname === '127.0.0.1' ? realFetch(input, init) : Promise.reject(new Error(`no network in the smoke test: ${url.host}`))
+  }) as typeof fetch
+  t.after(() => { globalThis.fetch = realFetch })
 
   const { loadConfig } = await import('../src/config.js')
-  const { createServices, stopServices } = await import('../src/composition.js')
+  const { createServices, startServices, stopServices } = await import('../src/composition.js')
   const { buildApp } = await import('../src/http/app.js')
   const { INSTANCE_PROFILE } = await import('../src/instance/profile.js')
   assert.equal(INSTANCE_PROFILE, profile)
@@ -48,6 +56,7 @@ export async function bootRealApp(t: TestContext, profile: InstanceProfile) {
   for (const agent of Object.values(config.agents)) agent.enabled = false
   const { services, boot } = await createServices(config)
   const app = await buildApp(services)
+  startServices(services, boot, app)
   let stopped = false
   const stop = async () => {
     stopped = true
@@ -57,28 +66,78 @@ export async function bootRealApp(t: TestContext, profile: InstanceProfile) {
   t.after(async () => { if (!stopped) await stop() })
   await app.listen({ host: '127.0.0.1', port: 0 })
   const { port } = app.server.address() as AddressInfo
-  return { services, boot, app, port, stop, intervals }
+  return { services, boot, app, port, stop, timers }
 }
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url))
+/** Timeouts this long are planned work (the image move a minute after start), not a pass's own wait. */
+const PLANNED_MS = 10_000
+
+export interface Timers {
+  /** Intervals started by the daemon's code and not cleared, by where they started. */
+  intervals: () => string[]
+  /** Timeouts of `PLANNED_MS` or more, neither fired nor cleared. */
+  planned: () => string[]
+}
 
 /**
- * Intervals started by the daemon's own code and not cleared yet, by where they started. Patched
- * on the globals before anything under `src/` runs: periodic loops call them at start time.
+ * Timers started by the daemon's own code and still pending, by where they started (the first
+ * frames under `src/`: `PeriodicTask` starts every loop's interval, its caller names the loop).
+ * Patched on the globals before anything under `src/` runs: loops call them at start time.
  */
-function trackIntervals(): () => string[] {
-  const live = new Map<unknown, string>()
-  const { setInterval: set, clearInterval: clear, clearTimeout: clearOnce } = globalThis
+function trackTimers(): Timers {
+  const intervals = new Map<unknown, string>()
+  const planned = new Map<unknown, string>()
+  const origin = () => {
+    const frames = new Error().stack?.split('\n').filter((frame) => frame.includes(SRC)).slice(0, 2) ?? []
+    return frames.map((frame) => frame.trim().replace(SRC, 'src/')).join(' ← ')
+  }
+  const { setInterval: set, clearInterval: clear, setTimeout: once, clearTimeout: clearOnce } = globalThis
   globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
     const timer = set(...args)
-    const origin = new Error().stack?.split('\n').find((frame) => frame.includes(SRC))
-    if (origin) live.set(timer, origin.trim().replace(SRC, 'src/'))
+    const where = origin()
+    if (where) intervals.set(timer, where)
     return timer
   }) as typeof setInterval
-  globalThis.clearInterval = (timer) => { live.delete(timer); clear(timer) }
+  globalThis.setTimeout = ((callback: (...rest: unknown[]) => void, ms?: number, ...rest: unknown[]) => {
+    const where = (ms ?? 0) >= PLANNED_MS ? origin() : ''
+    const timer = once((...given: unknown[]) => {
+      planned.delete(timer)
+      callback(...given)
+    }, ms, ...rest)
+    if (where) planned.set(timer, where)
+    return timer
+  }) as typeof setTimeout
+  globalThis.clearInterval = (timer) => { intervals.delete(timer); clear(timer) }
   // Clears intervals too: some stops use it for every timer they hold.
-  globalThis.clearTimeout = (timer) => { live.delete(timer); clearOnce(timer) }
-  return () => [...live.values()]
+  globalThis.clearTimeout = (timer) => { intervals.delete(timer); planned.delete(timer); clearOnce(timer) }
+  return { intervals: () => [...intervals.values()], planned: () => [...planned.values()] }
+}
+
+/**
+ * The registries in start order, as `registerDaemonLifecycle` and `buildApp` mean them: stopped
+ * in reverse, the daemon's first. Compared whole, so a service added, dropped or moved shows here.
+ */
+export const DAEMON_ORDER = [
+  ['previews'], ['terminals'], ['sessions', 'browsers'], ['accountLogins'],
+  ['webhooks', 'scheduler', 'relay', 'agentRequests', 'tasks', 'benchmarks', 'board', 'decisions', 'usageLimits', 'prices', 'storage', 'background'],
+]
+export const HTTP_ORDER = [
+  ['loopDelay'], ['exports'], ['cliInstaller'], ['quotas'], ['claudeHostStatus'], ['opencodeProviders'], ['mcpBridge'],
+  ['news'], ['updateNotices'], ['resources'], ['http'],
+]
+
+/** What `startServices` started through the registries: one loop of each kind, by the file that runs it. */
+export function assertStarted(services: Services, app: FastifyInstance, timers: Timers): void {
+  assert.deepEqual(services.lifecycle.order(), DAEMON_ORDER)
+  assert.deepEqual(app.lifecycle.order(), HTTP_ORDER)
+  const running = timers.intervals().join('\n')
+  for (const file of ['terminal-manager.ts', 'browser/manager.ts', 'browser/sites.ts', 'webhooks/service.ts', 'session-relay.ts',
+    'agent-requests.ts', 'task-scheduler.ts', 'benchmarks/runner.ts', 'board-sync.ts', 'decisions/service.ts', 'resume-service.ts',
+    'pricing/catalog.ts', 'routes/health.ts', 'exports/service.ts', 'v1/mcp.ts', 'news/service.ts', 'ws/hub.ts']) {
+    assert.ok(running.includes(file), `no interval from ${file} after startServices:\n${running}`)
+  }
+  assert.match(timers.planned().join('\n'), /storage\/service\.ts/, 'the image move is planned a minute after start')
 }
 
 
@@ -96,8 +155,9 @@ export function assertWholeGraph(services: Services, profile: InstanceProfile): 
  * one does not keep the process alive: `node --test` exiting is no proof. What holds the process
  * (a listener, a referenced timer) gets a moment for closes already under way.
  */
-export async function assertNothingRunning(intervals: () => string[]): Promise<void> {
-  assert.deepEqual(intervals(), [], 'intervals survived the stop')
+export async function assertNothingRunning(timers: Timers): Promise<void> {
+  assert.deepEqual(timers.intervals(), [], 'intervals survived the stop')
+  assert.deepEqual(timers.planned(), [], 'planned work survived the stop')
   const holding = () => process.getActiveResourcesInfo().filter((kind) => kind === 'Timeout' || kind === 'TCPServerWrap')
   for (let i = 0; i < 60 && holding().length > 0; i++) await delay(50)
   assert.deepEqual(holding(), [], 'a timer or a listener keeps the process alive')

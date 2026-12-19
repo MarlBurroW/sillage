@@ -19,6 +19,7 @@ import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerConversationRoutes } from '../src/http/routes/conversations.js'
 import { registerV1Routes } from '../src/http/v1/index.js'
+import { LifecycleRegistry } from '../src/lifecycle/registry.js'
 import { SessionOperations } from '../src/sessions/agent-requests-sessions.js'
 import { Refusal } from '../src/sessions/agent-requests-shared.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -89,8 +90,9 @@ async function harness(t: TestContext) {
   registerErrorHandler(app)
   const webhooks = { trackMessage() {}, taskStopped() {} } as unknown as WebhookService
   registerConversationRoutes(app, ctx, { log, sessions, registry, attachments: new AttachmentStore(db, join(dir, 'uploads')), webhooks })
-  registerV1Routes(app, ctx, { log, sessions, registry, webhooks })
-  t.after(() => app.close())
+  const lifecycle = new LifecycleRegistry()
+  registerV1Routes(app, ctx, { log, sessions, registry, webhooks }, lifecycle)
+  t.after(async () => { await app.close(); await lifecycle.stop(app.log) })
 
   const api = (url: string, payload: object) =>
     app.inject({ method: 'POST', url, headers: { authorization: `Bearer ${secret}` }, payload })

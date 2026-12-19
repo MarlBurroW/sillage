@@ -19,7 +19,7 @@ import type { EventLog } from '../events/event-log.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import type { SessionManager } from '../sessions/session-manager.js'
-import { detach } from '../detach.js'
+import { PeriodicTask } from '../lifecycle/periodic-task.js'
 
 /** Minute precision suffices: the CLI's reset time is itself rounded. */
 const TICK_MS = 30_000
@@ -56,9 +56,8 @@ export class UsageLimitResumeService {
   /** Conversations whose resume message is being sent: their user message must not count as a person writing. */
   private readonly resuming = new Set<string>()
   private unsubscribe: (() => void) | null = null
-  private timer: NodeJS.Timeout | null = null
   private logger: FastifyBaseLogger | null = null
-  private ticking = false
+  private readonly loop = new PeriodicTask({ name: 'usage-limit resume pass', everyMs: TICK_MS, first: 'start', run: (signal) => this.pass(signal) })
 
   constructor(
     private readonly db: Db,
@@ -70,16 +69,14 @@ export class UsageLimitResumeService {
   start(logger: FastifyBaseLogger): void {
     this.logger = logger
     this.unsubscribe = this.log.subscribeAll((entry) => this.observe(entry))
-    this.timer = setInterval(() => detach(this.tick(), 'usage-limit resume pass'), TICK_MS)
-    this.timer.unref()
-    detach(this.tick(), 'usage-limit resume pass')
+    this.loop.start(logger)
   }
 
-  stop(): void {
+  /** Waits for the pass in progress (bounded, `PeriodicTask`); none starts afterwards. */
+  stop(): Promise<void> {
     this.unsubscribe?.()
     this.unsubscribe = null
-    if (this.timer) clearInterval(this.timer)
-    this.timer = null
+    return this.loop.stop()
   }
 
   /** Follows one conversation's turn through its journal; synchronous so the resolution never races the next event. */
@@ -253,9 +250,11 @@ export class UsageLimitResumeService {
   }
 
   /** Sends due resumes. Each one is checked against the session's current state: the journal may have missed a change while the daemon was down. */
-  async tick(): Promise<void> {
-    if (this.ticking) return
-    this.ticking = true
+  tick(): Promise<void> {
+    return this.loop.tick()
+  }
+
+  private async pass(signal: AbortSignal): Promise<void> {
     try {
       const now = Date.now()
       const due = this.db
@@ -263,11 +262,13 @@ export class UsageLimitResumeService {
         .from(usageLimitResumes)
         .where(and(eq(usageLimitResumes.status, 'scheduled'), isNull(usageLimitResumes.resolvedAt), lte(usageLimitResumes.resumeAt, now)))
         .all()
-      for (const row of due) await this.resume(row)
+      for (const row of due) {
+        // Still due at the next start, whose first pass comes at once.
+        if (signal.aborted) return
+        await this.resume(row)
+      }
     } catch (err) {
       this.logger?.warn({ err }, 'usage limit resume pass failed')
-    } finally {
-      this.ticking = false
     }
   }
 

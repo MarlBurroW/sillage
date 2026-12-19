@@ -70,6 +70,8 @@ import { watchMergedCards } from './worktrees/merged-cards.js'
 import { WorktreeStatusService } from './worktrees/status-service.js'
 import { WorktreeRemoteStatus } from './worktrees/remote-status.js'
 import { detach } from './detach.js'
+import { BackgroundJobs } from './lifecycle/background-jobs.js'
+import { LifecycleRegistry, stopStep, type Lifecycle } from './lifecycle/registry.js'
 import { takeHeapReport, watchHeap } from './instance/heap.js'
 import { conversationOutputsRoot, migrateLegacyOutputsRoot } from './conversations/outputs.js'
 import { MockupStore, mockupsRoot } from './mockups/store.js'
@@ -142,6 +144,10 @@ export interface Services {
   storage: StorageService
   automations: AutomationReceiver
   scheduler: Scheduler
+  /** One-off work after boot (history import, backfills), stopped between batches before the database closes. */
+  background: BackgroundJobs
+  /** Everything above that runs once started, in start order; `stopServices` stops it in reverse. */
+  lifecycle: LifecycleRegistry
 }
 
 /** What building the services found, for the log once it exists (it comes with the app). */
@@ -300,8 +306,6 @@ export async function createServices(config: Config): Promise<{ services: Servic
   // Agents' offers to set up the user's browser; linking one lets the waiting conversations go on.
   const userBrowserOffers = new UserBrowserOffers(log, sessions)
   const news = new NewsService(db)
-  // Followed sites of browser profiles: scheduled visits, and a notification when one signs out.
-  browsers.sites.start()
   // User- or agent-scheduled tasks executed in fresh sessions.
   const tasks = new TaskScheduler(ctx, sessions, registry, log, notifications)
   // Session launches and cards requested by agents through MCP, built once everything they reach exists.
@@ -343,24 +347,99 @@ export async function createServices(config: Config): Promise<{ services: Servic
   // but start after the logger exists.
   const scheduler = new Scheduler()
 
-  return {
-    services: {
-      config, db, sqlite, lock, journalMediaStore, log, journalMedia, opencodeProviders, opencodeModels, registry,
-      secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers,
-      userBrowsers, mcpOAuth, sessions, browserSignins, previews, mockups, terminals, actions, webhooks, relay,
-      worktreeStatus, decisions, usageLimits, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
-      agentRequests, benchmarkRunner, storage, automations, scheduler,
-    },
-    boot: { heapReport, recovered, orphans, orphanOutputs },
+  const services: Services = {
+    config, db, sqlite, lock, journalMediaStore, log, journalMedia, opencodeProviders, opencodeModels, registry,
+    secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers,
+    userBrowsers, mcpOAuth, sessions, browserSignins, previews, mockups, terminals, actions, webhooks, relay,
+    worktreeStatus, decisions, usageLimits, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
+    agentRequests, benchmarkRunner, storage, automations, scheduler,
+    background: new BackgroundJobs(), lifecycle: new LifecycleRegistry(),
   }
+  const boot: BootReport = { heapReport, recovered, orphans, orphanOutputs }
+  registerDaemonLifecycle(services, boot)
+  return { services, boot }
 }
 
 /**
- * Starts what waited for the logger `buildApp` creates. Before `listen`, so nothing a client asks
+ * The daemon's services that run once started, in start order; they stop in reverse. A service
+ * registered after another may use it while it starts and until it has stopped: the runners
+ * (sessions, browsers, terminals) come before what gives them work, so every producer of work has
+ * stopped before `stopAll` takes its snapshot of the CLIs, or one could start a CLI after it.
+ *
+ * Nothing here starts in a constructor: building the services leaves nothing running, and the
+ * HTTP application's own services (`buildApp`, `app.lifecycle`) start after these.
+ */
+function registerDaemonLifecycle(services: Services, boot: BootReport): void {
+  const {
+    lifecycle, db, config, attachments, notifications, previews, terminals, sessions, browsers, accounts, webhooks, scheduler,
+    relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, prices, storage, background,
+  } = services
+  lifecycle
+    // Last of the daemon's to stop, just before HTTP: previews answer until the sessions behind them have stopped.
+    .add({ name: 'previews', stop: () => previews?.close() })
+    .add({ name: 'terminals', start: () => terminals.startFlushing(), stop: () => terminals.shutdown() })
+    // Stopped together: sessions slow to stop must not leave browsers to the deadline, their profiles unsaved.
+    .together([
+      { name: 'sessions', stop: () => sessions.stopAll() },
+      // Its idle sweep, the tab titles watched browsers show, and the followed sites' visits.
+      { name: 'browsers', start: () => browsers.startUpkeep(), stop: () => browsers.shutdown() },
+    ])
+    // Ended through a signal or a restart, a sign-in still waiting (`grok login --device-auth`
+    // ignores stdin) would outlive the daemon on Desktop or launchd, its half-made account home left.
+    .add({ name: 'accountLogins', stop: () => accounts.closeAll() })
+    // Every producer of new work, in the order `main.ts` started them before the registry. They
+    // stop together, before the runners: each waits a moment for its pass in progress
+    // (`PeriodicTask`), and one at a time those moments would add up against the deadline.
+    .together([
+      {
+        name: 'webhooks',
+        // Before listen, to miss nothing: every API task killed by restart must notify its caller.
+        start: (log) => { webhooks.start(log); webhooks.sessionEnded(boot.recovered) },
+        // Before stopAll expires requests: statuses still identify in-flight work, and persisted
+        // deliveries will send at next startup.
+        stop: () => { webhooks.shutdownFlush(); return webhooks.stop() },
+      },
+      {
+        name: 'scheduler',
+        start: (log) => {
+          registerMaintenanceJobs(scheduler, { db, attachments, log, config, storage, notifications })
+          scheduler.start(log)
+        },
+        stop: () => scheduler.stop(),
+      },
+      // After `recoverInterrupted` (createServices): statuses choosing steering versus restart
+      // must describe this process's runners rather than the previous process's.
+      running('relay', relay),
+      running('agentRequests', agentRequests),
+      // Also after `recoverInterrupted`: restart-interrupted runs must show 'interrupted' instead
+      // of 'running' until their maximum duration.
+      running('tasks', tasks),
+      running('benchmarks', benchmarkRunner),
+      running('board', board),
+      running('decisions', decisions),
+      running('usageLimits', usageLimits),
+      running('prices', prices),
+      // Its calm-moment watcher would take the sessions stopping for idleness and restart; it also
+      // moves journal images in the background, from a minute after startup.
+      running('storage', storage),
+      // What `main.ts` starts once listening; stopped with the rest, between two batches.
+      background,
+    ])
+}
+
+/** A service with its own `start(logger)` and `stop`, under the name its shutdown step logs. */
+function running(name: string, service: { start(log: FastifyBaseLogger): void; stop(): Promise<void> | void }): Lifecycle {
+  return { name, start: (log) => service.start(log), stop: () => service.stop() }
+}
+
+/**
+ * Starts what waited for the logger `buildApp` creates: the daemon's services, then the HTTP
+ * application's (where its `onReady` hooks ran them). Before `listen`, so nothing a client asks
  * for meets a service that has not started.
  */
-export function startServices(services: Services, boot: BootReport, logger: FastifyBaseLogger): void {
-  const { db, config, attachments, notifications, push, automations, webhooks, scheduler, relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, prices, storage } = services
+export function startServices(services: Services, boot: BootReport, app: FastifyInstance): void {
+  const { push, automations, lifecycle } = services
+  const logger = app.log
   push.setLogger(logger)
   automations.setLogger(logger)
   if (boot.orphans > 0) logger.info({ orphans: boot.orphans }, 'pieces jointes orphelines supprimees')
@@ -368,66 +447,21 @@ export function startServices(services: Services, boot: BootReport, logger: Fast
   if (boot.recovered.length > 0) {
     logger.info({ recovered: boot.recovered.length }, 'conversations marquees interrompues apres redemarrage')
   }
-  // After buildApp for logging, before listen to miss nothing:
-  // every API task killed by restart must notify its caller.
-  webhooks.start()
-  webhooks.sessionEnded(boot.recovered)
-
-  registerMaintenanceJobs(scheduler, { db, attachments, log: logger, config, storage, notifications })
-  scheduler.start(logger)
-  // After `recoverInterrupted`: statuses choosing steering versus restart
-  // must describe this process's runners rather than the previous process's.
-  relay.start(logger)
-  agentRequests.start(logger)
-  // Also after `recoverInterrupted`: restart-interrupted runs must show
-  // 'interrupted' instead of 'running' until their maximum duration.
-  tasks.start(logger)
-  benchmarkRunner.start(logger)
-  board.start(logger)
-  decisions.start(logger)
-  usageLimits.start(logger)
-  prices.start()
-  // Journals written before images moved out still carry them: move them in the background, a
-  // minute after startup so the move never competes with reconnecting tabs.
-  storage.start(logger)
-  setTimeout(() => { void storage.moveImages().catch((err: unknown) => logger.warn({ err }, 'journal image move failed')) }, 60_000).unref()
+  lifecycle.start(logger)
+  app.lifecycle.start(logger)
 }
 
 /**
- * The ordered stop, each step on its own: one that throws used to skip the rest, leaving CLIs
- * unstopped and the database open. Returns the steps that failed, already logged.
+ * The ordered stop: the daemon's services in reverse, then the HTTP application's in reverse, the
+ * server first (it answers while the turns stop, as it always has: card:200 may move it ahead),
+ * then the database and the lock. Each step on its own: one that throws used to skip the rest,
+ * leaving CLIs unstopped and the database open. Returns the steps that failed, already logged.
  */
 export async function stopServices(services: Services, app: FastifyInstance): Promise<string[]> {
-  const { webhooks, scheduler, relay, agentRequests, tasks, board, decisions, benchmarkRunner, usageLimits, storage, prices, accounts, sessions, browsers, terminals, previews, sqlite, lock } = services
-  const failed: string[] = []
-  const step = async (name: string, run: () => unknown) => {
-    try {
-      await run()
-    } catch (err) {
-      failed.push(name)
-      app.log.error({ err, step: name }, 'shutdown step failed')
-    }
-  }
-  // Before stopAll expires requests: statuses still identify in-flight work,
-  // and persisted deliveries will send at next startup.
-  await step('webhooks', () => { webhooks.shutdownFlush(); webhooks.stop() })
-  // Every producer of new work stops before the runners do, or it could start a CLI after the
-  // snapshot `stopAll` takes. `stopAll` itself refuses any new runner from then on.
-  for (const [name, service] of [['scheduler', scheduler], ['relay', relay], ['agentRequests', agentRequests], ['tasks', tasks],
-    ['board', board], ['decisions', decisions], ['benchmarks', benchmarkRunner], ['usageLimits', usageLimits],
-    // Storage's calm-moment watcher would take the sessions stopping below for idleness and restart.
-    ['storage', storage], ['prices', prices]] as const) {
-    await step(name, () => service.stop())
-  }
-  // Ended through a signal or a restart, a sign-in still waiting (`grok login --device-auth`
-  // ignores stdin) would outlive the daemon on Desktop or launchd, its half-made account home left.
-  await step('accountLogins', () => accounts.closeAll())
-  // Together: sessions slow to stop must not leave browsers to the deadline, their profiles unsaved.
-  await Promise.all([step('sessions', () => sessions.stopAll()), step('browsers', () => browsers.shutdown())])
-  await step('terminals', () => terminals.shutdown())
-  await step('previews', () => previews?.close())
-  await step('http', () => app.close())
-  await step('database', () => sqlite.close())
+  const { lifecycle, sqlite, lock } = services
+  const failed = await lifecycle.stop(app.log)
+  await app.lifecycle.stop(app.log, failed)
+  await stopStep(app.log, failed, 'database', () => sqlite.close())
   lock.release()
   return failed
 }

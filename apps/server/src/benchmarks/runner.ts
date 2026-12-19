@@ -65,6 +65,7 @@ import type { SessionManager } from '../sessions/session-manager.js'
 import { listDeliverables } from './deliverables.js'
 import { readRunMetrics, readWaitingMs, RUN_METRICS_VERSION, upgradeSnapshot } from './metrics.js'
 import { detach } from '../detach.js'
+import { PeriodicTask } from '../lifecycle/periodic-task.js'
 import { conversationWorking, restingRunVerdict } from '../conversations/run-verdict.js'
 
 /**
@@ -283,10 +284,9 @@ function variantToDto(variant: BenchmarkVariant, announced: string | null, effor
 type Outcome = { status: 'succeeded' | 'failed' | 'timed_out'; error: string | null }
 
 export class BenchmarkRunner {
-  private timer: NodeJS.Timeout | null = null
-  private busy = false
-  private again = false
   private logger: FastifyBaseLogger | null = null
+  /** One sweep at a time; a creation or a cancellation during one asks for another right after it. */
+  private readonly loop = new PeriodicTask({ name: 'benchmark runner pass', everyMs: TICK_MS, run: (signal) => this.sweep(Date.now(), signal) })
   /** Runs whose CLI is starting: a sweep during those seconds must not launch them twice. */
   private readonly launching = new Set<string>()
   /** Runs whose follow-up is being sent: their rows reopen only once the message is announced. */
@@ -314,39 +314,33 @@ export class BenchmarkRunner {
     // A script killed with the previous process never reported: settle those runs again, which
     // reruns the script against the folder the session left.
     this.ctx.db.update(benchmarkRuns).set({ status: 'running' }).where(eq(benchmarkRuns.status, 'checking')).run()
-    this.timer = setInterval(() => detach(this.tick(), 'benchmark runner pass'), TICK_MS)
-    this.timer.unref()
+    this.loop.start(logger)
   }
 
-  stop(): void {
-    if (this.timer) clearInterval(this.timer)
-    this.timer = null
+  /** Waits for the sweep in progress (bounded, `PeriodicTask`); none starts afterwards. */
+  stop(): Promise<void> {
+    return this.loop.stop()
   }
 
   /** Immediate sweep after a creation or cancellation, instead of waiting for the interval. */
   kick(): void {
-    if (this.busy) {
-      this.again = true
-      return
-    }
-    detach(this.tick(), 'benchmark runner pass')
+    this.loop.kick()
   }
 
-  async tick(now = Date.now()): Promise<void> {
-    if (this.busy) return
-    this.busy = true
+  /** One sweep at `now`, unless one is running. */
+  tick(now = Date.now()): Promise<void> {
+    return this.loop.tick((signal) => this.sweep(now, signal))
+  }
+
+  private async sweep(now: number, signal: AbortSignal): Promise<void> {
     try {
       // Settle first: a finished sequential run frees its slot within the same sweep.
       await this.settle(now)
+      // A stopping daemon launches no run: the next start finds them pending.
+      if (signal.aborted) return
       await this.launchPending()
     } catch (err) {
       this.logger?.error({ err }, 'benchmark sweep failed')
-    } finally {
-      this.busy = false
-    }
-    if (this.again) {
-      this.again = false
-      setImmediate(() => detach(this.tick(), 'benchmark runner pass'))
     }
   }
 

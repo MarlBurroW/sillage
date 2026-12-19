@@ -16,6 +16,7 @@ import { registerTerminalHub } from '../ws/terminal-hub.js'
 import { registerWebSocketHub } from '../ws/hub.js'
 import { BENCHMARK_PREVIEW_PREFIX, MAX_ATTACHMENT_BYTES } from '@sillage/protocol'
 import type { Services } from '../composition.js'
+import { LifecycleRegistry } from '../lifecycle/registry.js'
 import type { AppContext } from './context.js'
 import { DomainError, errorBody, registerErrorHandler, unauthorized, forbidden, conflict } from './errors.js'
 import { serializeRequest } from './redact.js'
@@ -129,7 +130,9 @@ import { registerPreviewRoutes } from '../previews/routes.js'
 /**
  * The HTTP application over the daemon's services (`composition.ts`). Each registration takes what
  * it uses from `services` by name; what only HTTP needs (installers, quotas, release checks) is
- * built here, with its `onReady` / `onClose` hooks.
+ * built here and registered in `app.lifecycle`, last of which the server itself: `startServices`
+ * starts them once the daemon's services run, and `stopServices` stops them in reverse once the
+ * daemon's have stopped, the server first, so no request reaches what has stopped.
  */
 export async function buildApp(services: Services): Promise<FastifyInstance> {
   const {
@@ -152,6 +155,8 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
     trustProxy: true,
   })
 
+  const lifecycle = new LifecycleRegistry()
+  app.decorate('lifecycle', lifecycle)
   registerErrorHandler(app)
   // Only Desktop has a launcher-owned port to forward through Tailscale Serve.
   const remoteAccess = INSTANCE_PROFILE === 'desktop' ? new RemoteAccessService(ctx.db, new SystemTailscaleCli(), app.log) : null
@@ -213,11 +218,11 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
     if (!request.user) throw unauthorized()
   })
 
-  registerHealthRoutes(app)
+  registerHealthRoutes(app, lifecycle)
   registerAuthRoutes(app, ctx)
   registerProjectRoutes(app, ctx, { attachments, cloneJobs: new CloneJobs(), terminals, sessions })
   registerConversationRoutes(app, ctx, services)
-  registerExportRoutes(app, ctx, log)
+  registerExportRoutes(app, ctx, log, lifecycle)
   registerCheckpointRoutes(app, ctx, sessions)
   registerSessionMessageRoutes(app, ctx, relay)
   registerClaudeSessionRoutes(app, ctx, services)
@@ -251,10 +256,9 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
       }
     },
   })
-  app.addHook('onClose', async () => { cliInstaller.close() })
+  lifecycle.add({ name: 'cliInstaller', stop: () => cliInstaller.close() })
   const quotas = new QuotaBoard(ctx.db, log)
-  app.addHook('onReady', async () => { quotas.start() })
-  app.addHook('onClose', async () => { quotas.stop() })
+  lifecycle.add({ name: 'quotas', start: () => quotas.start(), stop: () => quotas.stop() })
   registerAgentRoutes(app, ctx, { registry, installer: cliInstaller, accounts, prices, quotas })
   registerQuotaRoutes(app, ctx, quotas, accounts)
   registerMcpRoutes(app, ctx, (serverId, formerProjectId) => sessions.reloadMcpServer(serverId, formerProjectId), { log, secrets, sessions }, oauth)
@@ -277,8 +281,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   // So do agents' offers to turn a feature on.
   registerFeatureProposalRoutes(app, ctx, new FeatureProposals(ctx.db, log, INSTANCE_PROFILE, { settingsChanged: (userId) => notifications.settingsChanged(userId) }))
   const claudeHostStatus = new ClaudeHostStatus(ctx.db, () => registry.adapter('claude').cli.executable(), notifications, undefined, ctx.config.agents.claude.enabled)
-  app.addHook('onReady', async () => { claudeHostStatus.start(app.log) })
-  app.addHook('onClose', async () => { claudeHostStatus.stop() })
+  lifecycle.add({ name: 'claudeHostStatus', start: (logger) => claudeHostStatus.start(logger), stop: () => claudeHostStatus.stop() })
   // A renewed host sign-in must show at once, not after the five-minute cache.
   const claude = accounts.kits.claude
   claude.login.onHostSignedIn(async () => { await claudeHostStatus.read(true) })
@@ -289,7 +292,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerHostLoginRoutes(app, HostLogins.of(accounts))
   // The adapter reads both stores from `createServices` on: these routes only write them.
   const opencode = registry.adapter('opencode') as OpencodeAdapter
-  app.addHook('onClose', async () => { opencode.providers.close() })
+  lifecycle.add({ name: 'opencodeProviders', stop: () => opencode.providers.close() })
   registerOpencodeProviderRoutes(app, opencode.providers, services.opencodeProviders, {
     list: (force) => opencode.providerModels(force),
     set: (provider, shown) => services.opencodeModels.set(provider, shown),
@@ -300,7 +303,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerBoardLinkRoutes(app, ctx, board)
   registerUserRoutes(app, ctx)
   registerApiTokenRoutes(app, ctx, registry)
-  registerV1Routes(app, ctx, services)
+  registerV1Routes(app, ctx, services, lifecycle)
   registerAttachmentRoutes(app, attachments, ctx)
   registerPushRoutes(app, push)
   registerDecisionRoutes(app, decisions)
@@ -317,6 +320,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerSttRoutes(app, ctx, secrets)
   registerVoiceRoutes(app, ctx, secrets)
   const news = registerNewsRoutes(app, ctx, services.news)
+  lifecycle.add({ name: 'news', start: () => news.start(), stop: () => news.stop() })
   registerUserSettingsRoutes(app, ctx, {
     appearanceChanged: (userId) => userBrowsers.themeChanged(userId),
     newsEnabled: () => detach(news.refreshSubscribed(), 'news refresh'),
@@ -327,13 +331,12 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   const releases = new ReleaseChecker()
   registerSystemRoutes(app, ctx, releases)
   const updateNotices = new UpdateNotices(ctx.db, releases, notifications, detectChannel())
-  app.addHook('onReady', async () => { updateNotices.start(app.log) })
-  app.addHook('onClose', async () => { updateNotices.stop() })
+  lifecycle.add({ name: 'updateNotices', start: (logger) => updateNotices.start(logger), stop: () => updateNotices.stop() })
   if (remoteAccess) registerRemoteAccessRoutes(app, remoteAccess)
   // Agents' background shells stop through their CLI, which then does not wake the agent.
   const stopCliTask = (conversationId: string, taskId: string) => sessions.stopBackgroundTask(conversationId, taskId)
   registerServiceRoutes(app, ctx, stopCliTask)
-  registerResourceRoutes(app, ctx)
+  registerResourceRoutes(app, ctx, lifecycle)
   registerStorageRoutes(app, storage)
   registerPreviewRoutes(app, ctx, previews, stopCliTask)
   registerTreeRoutes(app, ctx)
@@ -351,6 +354,9 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
 
   await registerWebClient(app, ctx)
 
+  // Registered last, so stopped first of the HTTP application's: the server stops taking
+  // requests and closes its connections (the WebSocket hub's own hook), then what it served stops.
+  lifecycle.add({ name: 'http', stop: () => app.close() })
   return app
 }
 

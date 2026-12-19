@@ -293,6 +293,8 @@ describe('browsers', { skip: process.platform === 'win32' ? 'the stand-in is a s
   test('a browser that no longer answers is given up on, at its third missed check', async (t) => {
     t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
     const { dir, browsers, conversation, devtools, watch } = await harness(t)
+    // The minute's health check is part of the upkeep the daemon starts with its services.
+    browsers.startUpkeep()
     const own = conversation('c1')
     await browsers.openFor(own)
     const view = watch(own)

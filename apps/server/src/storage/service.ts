@@ -12,6 +12,7 @@ import { workingSessions } from '../conversations/working.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import { diskMargin, mountPoint } from '../resources/readings.js'
 import { restartService } from '../restart.js'
+import { settlesWithin, STOP_WAIT_MS } from '../lifecycle/registry.js'
 import { cancelCompaction, compactionState, freeBytes, isVolatile, pageStats, pendingCompaction, requestCompaction, sameDisk, vacuumMode } from './compaction.js'
 import { StorageMeasure } from './measure.js'
 import { deleteArchived, estimates, lightenArchived } from './retention.js'
@@ -24,6 +25,8 @@ const RECLAIM_PAGES = 2048
 /** One alert of each kind a day at most: the condition usually lasts. */
 const ALERT_EVERY_MS = 24 * 60 * 60 * 1000
 const IDLE_CHECK_MS = 30_000
+/** After startup, before journals still holding images are moved: the move never competes with reconnecting tabs. */
+const MOVE_AFTER_START_MS = 60_000
 
 export interface StorageServiceDeps {
   db: Db
@@ -42,8 +45,13 @@ export interface StorageServiceDeps {
 export class StorageService {
   readonly measure: StorageMeasure
   private reclaiming = false
-  private moving = false
+  private moving: Promise<void> | null = null
   private idleTimer: NodeJS.Timeout | null = null
+  private moveTimer: NodeJS.Timeout | null = null
+  /** Aborted by `stop`: the image move, the space given back and the nightly pass end between two steps. */
+  private readonly stopping = new AbortController()
+  /** What runs in the background, for `stop` to wait for before the database closes. */
+  private readonly running = new Set<Promise<unknown>>()
   private log: FastifyBaseLogger | null = null
 
   constructor(private readonly deps: StorageServiceDeps) {
@@ -54,11 +62,40 @@ export class StorageService {
     this.log = log
     // A conversion planned for a calm moment survives restarts: keep watching for one.
     if (pendingCompaction(this.deps.dataDir)?.when === 'idle') this.watchIdle()
+    // Journals written before images moved out still carry them: move them in the background.
+    this.moveTimer = setTimeout(() => {
+      this.moveTimer = null
+      this.moveImages().catch((err: unknown) => log.warn({ err }, 'journal image move failed'))
+    }, MOVE_AFTER_START_MS)
+    this.moveTimer.unref()
   }
 
-  stop(): void {
+  /**
+   * Stops watching for a calm moment and the image move planned at start, and ends the background
+   * work in progress (image move, space given back, nightly pass) after its current step, waiting
+   * for it a moment at most (`STOP_WAIT_MS`): it writes to the database that closes next.
+   */
+  async stop(): Promise<void> {
+    this.stopWatchingIdle()
+    if (this.moveTimer) clearTimeout(this.moveTimer)
+    this.moveTimer = null
+    this.stopping.abort()
+    if (this.running.size === 0) return
+    if (!await settlesWithin(Promise.allSettled([...this.running]), STOP_WAIT_MS)) {
+      this.log?.warn('storage work still running at shutdown, not waited for')
+    }
+  }
+
+  private stopWatchingIdle(): void {
     if (this.idleTimer) clearInterval(this.idleTimer)
     this.idleTimer = null
+  }
+
+  /** `work`, tracked until it settles so that `stop` can wait for it. */
+  private track<T>(work: Promise<T>): Promise<T> {
+    this.running.add(work)
+    void work.finally(() => this.running.delete(work)).catch(() => undefined)
+    return work
   }
 
   status(): StorageDto {
@@ -89,7 +126,7 @@ export class StorageService {
         bytes: row.bytes, updatedAt: row.updatedAt, archived: row.archivedAt !== null,
         imageShare: measure?.conversations[row.id] && row.bytes ? Math.min(1, measure.conversations[row.id]![0] / row.bytes) : measure ? 0 : null,
       })),
-      move: { pendingConversations: pending?.count ?? 0, pendingBytes: pending?.bytes ?? 0, running: this.moving, paused: !this.moving && (pending?.count ?? 0) > 0 && disk < moveFreeFloor(total), floor: moveFreeFloor(total) },
+      move: { pendingConversations: pending?.count ?? 0, pendingBytes: pending?.bytes ?? 0, running: this.moving !== null, paused: !this.moving && (pending?.count ?? 0) > 0 && disk < moveFreeFloor(total), floor: moveFreeFloor(total) },
       settings,
       retention: estimates(db, STORAGE_RETENTION_DAYS, measure?.conversations ?? null, 'lighten'),
       deletion: estimates(db, STORAGE_DELETE_DAYS, null, 'delete'),
@@ -130,31 +167,37 @@ export class StorageService {
 
   cancelCompaction(): void {
     cancelCompaction(this.deps.dataDir)
-    this.stop()
+    this.stopWatchingIdle()
   }
 
   /** Gives free pages back to the disk, a few megabytes per step. Incremental mode only. */
-  async reclaim(): Promise<number> {
+  reclaim(): Promise<number> {
     const { sqlite } = this.deps
-    if (this.reclaiming || vacuumMode(sqlite) !== 'incremental') return 0
+    if (this.reclaiming || this.stopping.signal.aborted || vacuumMode(sqlite) !== 'incremental') return Promise.resolve(0)
     this.reclaiming = true
-    const before = pageStats(sqlite).pages
-    try {
-      while (pageStats(sqlite).free > 0) {
-        sqlite.pragma(`incremental_vacuum(${RECLAIM_PAGES})`)
-        await delay(20)
+    return this.track((async () => {
+      const before = pageStats(sqlite).pages
+      try {
+        // A stopping daemon keeps what it gave back; the next pass gives the rest.
+        while (pageStats(sqlite).free > 0 && !this.stopping.signal.aborted) {
+          sqlite.pragma(`incremental_vacuum(${RECLAIM_PAGES})`)
+          await delay(20)
+        }
+      } finally {
+        this.reclaiming = false
       }
-    } finally {
-      this.reclaiming = false
-    }
-    return (before - pageStats(sqlite).pages) * pageStats(sqlite).pageSize
+      return (before - pageStats(sqlite).pages) * pageStats(sqlite).pageSize
+    })())
   }
 
-  /** Moves inline images in the background; one run at a time. */
-  async moveImages(): Promise<void> {
-    if (this.moving) return
-    this.moving = true
-    try { await this.deps.media.moveAll(this.log ?? undefined) } finally { this.moving = false }
+  /** Moves inline images in the background; one run at a time, ended between two batches by `stop`. */
+  moveImages(): Promise<void> {
+    if (this.moving) return Promise.resolve()
+    if (this.stopping.signal.aborted) return Promise.resolve()
+    const moving = this.track(this.deps.media.moveAll(this.log ?? undefined, this.stopping.signal).then(() => undefined))
+      .finally(() => { this.moving = null })
+    this.moving = moving
+    return moving
   }
 
   async lightenNow(): Promise<{ sessions: number; bytes: number }> {
@@ -165,22 +208,28 @@ export class StorageService {
     return result
   }
 
-  /** Nightly pass, with archiving: images, rules, orphans, space back, alerts. */
+  /** Nightly pass, with archiving: images, rules, orphans, space back, alerts. A stop ends it between two of them. */
   async nightly(): Promise<void> {
     const { db, media } = this.deps
     const settings = readStorageSettings(db)
+    const stopped = () => this.stopping.signal.aborted
     await this.moveImages()
+    if (stopped()) return
     if (settings.retentionDays !== null) {
       const lightened = await lightenArchived(db, settings.retentionDays)
       if (lightened.sessions) this.log?.info(lightened, 'archived sessions lightened')
     }
+    if (stopped()) return
     if (settings.deleteArchivedDays !== null) {
       const deleted = await deleteArchived(db, settings.deleteArchivedDays, this.deps.deleteConversation)
       if (deleted.sessions) this.log?.info(deleted, 'archived sessions deleted')
     }
+    if (stopped()) return
     const removed = await media.collect()
     if (removed) this.log?.info({ removed }, 'unreferenced journal images removed')
+    if (stopped()) return
     await this.reclaim()
+    if (stopped()) return
     await this.alert(settings)
   }
 
@@ -220,10 +269,10 @@ export class StorageService {
     if (this.idleTimer || !this.deps.canRestart) return
     let calmSince: number | null = null
     this.idleTimer = setInterval(() => {
-      if (!pendingCompaction(this.deps.dataDir)) return this.stop()
+      if (!pendingCompaction(this.deps.dataDir)) return this.stopWatchingIdle()
       if (workingSessions(this.deps.db) > 0) { calmSince = null; return }
       calmSince ??= Date.now()
-      if (Date.now() - calmSince >= IDLE_CHECK_MS) { this.stop(); restartService() }
+      if (Date.now() - calmSince >= IDLE_CHECK_MS) { this.stopWatchingIdle(); restartService() }
     }, 5_000)
     this.idleTimer.unref()
   }

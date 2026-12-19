@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import type { Services } from '../../composition.js'
+import type { LifecycleRegistry } from '../../lifecycle/registry.js'
 import type { AppContext } from '../context.js'
 import { registerDiscoveryRoutes } from './discovery.js'
 import { registerMcpRoutes } from './mcp.js'
@@ -17,9 +18,11 @@ export function registerV1Routes(
   app: FastifyInstance,
   ctx: AppContext,
   services: Pick<Services, 'log' | 'sessions' | 'registry' | 'webhooks'>,
+  /** The HTTP application's own: the MCP bridge holds a process per API session. */
+  lifecycle: LifecycleRegistry,
 ): void {
   registerDiscoveryRoutes(app, ctx, services.registry, services.sessions)
   registerProjectCreationRoutes(app, ctx)
   registerTaskRoutes(app, ctx, services)
-  registerMcpRoutes(app, ctx)
+  registerMcpRoutes(app, ctx, lifecycle)
 }

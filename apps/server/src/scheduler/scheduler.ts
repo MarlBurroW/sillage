@@ -1,5 +1,6 @@
 import { Cron } from 'croner'
 import type { FastifyBaseLogger } from 'fastify'
+import { settlesWithin, STOP_WAIT_MS } from '../lifecycle/registry.js'
 
 export interface ScheduledJob {
   /** Kebab-case identifier used unchanged in logs. */
@@ -13,6 +14,8 @@ export interface ScheduledJob {
 export class Scheduler {
   private readonly jobs = new Map<string, ScheduledJob>()
   private readonly armed = new Map<string, Cron>()
+  /** Runs in progress, for `stop` to wait for: they write to the database that closes after it. */
+  private readonly running = new Set<Promise<void>>()
   /** Set by `start` when the scheduler becomes active. Null beforehand because the application logger exists only after application construction, whereas jobs are declared earlier. */
   private log: FastifyBaseLogger | null = null
 
@@ -44,9 +47,14 @@ export class Scheduler {
     }
   }
 
-  stop(): void {
+  /** Disarms every job and waits for a run in progress, `STOP_WAIT_MS` at most (the nightly storage pass ends early with storage's own stop). */
+  async stop(): Promise<void> {
     for (const cron of this.armed.values()) cron.stop()
     this.armed.clear()
+    if (this.running.size === 0) return
+    if (!await settlesWithin(Promise.allSettled([...this.running]), STOP_WAIT_MS)) {
+      this.log?.warn({ jobs: this.running.size }, 'scheduled job still running at shutdown, not waited for')
+    }
   }
 
   private arm(job: ScheduledJob, log: FastifyBaseLogger): void {
@@ -64,7 +72,11 @@ export class Scheduler {
         // Pending jobs must not keep processes alive during shutdown.
         unref: true,
       },
-      () => this.run(job, log),
+      () => {
+        const run = this.run(job, log).finally(() => this.running.delete(run))
+        this.running.add(run)
+        return run
+      },
     )
     this.armed.set(job.name, cron)
   }

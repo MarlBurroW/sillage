@@ -10,15 +10,18 @@ const DONE_KEY = 'claudeProgressUpdatesBackfill'
 /**
  * Gives threads journaled before Sillage recognized Claude's progress updates the messages they
  * hid inside reasoning, once. The native message kept beside each event still carries the mark;
- * journals lightened by retention no longer do and stay as they are.
+ * journals lightened by retention no longer do and stay as they are. An aborted `signal` ends it
+ * between two journals, not marked done: the next start goes over them again, and those already
+ * rewritten have nothing left to change.
  */
-export async function backfillProgressUpdates(db: Db): Promise<number> {
+export async function backfillProgressUpdates(db: Db, signal?: AbortSignal): Promise<number> {
   if (db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, DONE_KEY)).get()) return 0
   // Latest first: those threads are the likeliest to be opened meanwhile.
   const ids = db.select({ id: conversations.id }).from(conversations)
     .where(eq(conversations.agent, 'claude')).orderBy(desc(conversations.updatedAt)).all()
   let total = 0
   for (const { id } of ids) {
+    if (signal?.aborted) return total
     total += backfillConversation(db, id)
     // Inside the daemon: let requests through between journals.
     await delay(5)

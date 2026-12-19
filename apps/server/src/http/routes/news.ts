@@ -10,12 +10,11 @@ import { requireUser } from '../require-user.js'
 
 /**
  * Returns the feeds' service, so that switching the news on elsewhere fetches them at once too.
- * The daemon passes its own, shared with agents who turn the news on when asked; tests leave it out.
+ * The daemon passes its own, shared with agents who turn the news on when asked, and starts and
+ * stops it with the HTTP application (`buildApp`); tests leave it out.
  */
 export function registerNewsRoutes(app: FastifyInstance, ctx: AppContext, news = new NewsService(ctx.db)): NewsService {
   const attempts = new Map<string, { count: number; until: number }>()
-  app.addHook('onReady', async () => { news.start() })
-  app.addHook('onClose', async () => { await news.stop() })
   app.get('/api/news', async (request) => news.read(requireUser(request).id))
   app.put('/api/me/news', async (request) => {
     const user = requireUser(request)

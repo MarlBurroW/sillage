@@ -30,6 +30,7 @@ import {
   type GitHubIssue,
 } from './github-issues.js'
 import { detach } from '../detach.js'
+import { PeriodicTask } from '../lifecycle/periodic-task.js'
 
 /** Send Sillage changes quickly; poll GitHub less often. */
 const TICK_MS = 15_000
@@ -128,9 +129,8 @@ function httpError(err: unknown): DomainError {
 
 /** GitHub-linked board keeps cards synchronized with issues and sends Sillage changes back. No dirty flags: retain the latest remote snapshot, then differing cards indicate local changes. This automatically covers all card routes and `advanceCardOnLaunch`. When both sides changed, send before reading so the latest local action wins. */
 export class BoardSync {
-  private timer: NodeJS.Timeout | null = null
   private logger: FastifyBaseLogger | null = null
-  private ticking = false
+  private readonly loop = new PeriodicTask({ name: 'board sync pass', everyMs: TICK_MS, first: 'start', run: (signal) => this.pass(signal) })
   /** One queue per project prevents reads and publications from racing. */
   private readonly queues = new Map<string, Promise<unknown>>()
   private readonly syncing = new Set<string>()
@@ -148,16 +148,15 @@ export class BoardSync {
 
   start(logger: FastifyBaseLogger): void {
     this.logger = logger
-    this.timer = setInterval(() => detach(this.tick(), 'board sync pass'), TICK_MS)
-    this.timer.unref()
-    detach(this.tick(), 'board sync pass')
+    this.loop.start(logger)
   }
 
-  stop(): void {
-    if (this.timer) clearInterval(this.timer)
-    this.timer = null
+  /** Waits for the pass in progress (bounded, `PeriodicTask`); none starts afterwards. */
+  stop(): Promise<void> {
+    const stopped = this.loop.stop()
     for (const timer of this.kickTimers.values()) clearTimeout(timer)
     this.kickTimers.clear()
+    return stopped
   }
 
   hasCredential(userId: string): boolean {
@@ -183,7 +182,7 @@ export class BoardSync {
 
   /** Send local changes without awaiting the next pass. */
   kick(projectId: string): void {
-    if (!this.timer || this.kickTimers.has(projectId)) return
+    if (!this.loop.started || this.kickTimers.has(projectId)) return
     const timer = setTimeout(() => {
       this.kickTimers.delete(projectId)
       void this.run(projectId, false).catch(() => {})
@@ -192,21 +191,24 @@ export class BoardSync {
     this.kickTimers.set(projectId, timer)
   }
 
-  async tick(): Promise<void> {
-    if (this.ticking) return
-    this.ticking = true
+  /** One pass over every linked board, unless one is running. */
+  tick(): Promise<void> {
+    return this.loop.tick()
+  }
+
+  private async pass(signal: AbortSignal): Promise<void> {
     try {
       this.failOrphanNotes()
       const links = this.ctx.db.select().from(boardLinks).all()
       for (const link of links) {
+        // The boards a stopping daemon has not reached wait for the next start.
+        if (signal.aborted) break
         const due = !link.lastSyncedAt || Date.now() - link.lastSyncedAt >= PULL_EVERY_MS
         await this.run(link.projectId, due).catch(() => {})
       }
     } catch (err) {
       // Like its sibling ticks: a busy or failing database is retried at the next tick.
       this.logger?.error({ err }, 'board sync tick failed')
-    } finally {
-      this.ticking = false
     }
   }
 

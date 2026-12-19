@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { z } from 'zod'
 import type { FastifyInstance, FastifyReply } from 'fastify'
+import type { LifecycleRegistry } from '../../lifecycle/registry.js'
 import { exportOptionsSchema, exportPublishSchema, exportRenderSchema, exportSelectionSchema } from '@sillage/protocol'
 import type { AppContext } from '../context.js'
 import type { EventLog } from '../../events/event-log.js'
@@ -20,9 +21,9 @@ function headers(reply: FastifyReply): FastifyReply {
     .header('content-security-policy', EXPORT_CSP + '; ' + EXPORT_SANDBOX)
 }
 
-export function registerExportRoutes(app: FastifyInstance, ctx: AppContext, log: EventLog): ConversationExports {
+export function registerExportRoutes(app: FastifyInstance, ctx: AppContext, log: EventLog, lifecycle: LifecycleRegistry): ConversationExports {
   const exports = new ConversationExports(ctx, log)
-  app.addHook('onClose', () => exports.stop())
+  lifecycle.add({ name: 'exports', start: () => exports.start(), stop: () => exports.stop() })
   const idOf = (params: unknown) => z.object({ id: z.string().min(1).max(200) }).parse(params).id
 
   app.post('/api/conversations/:id/exports', (request, reply) => {

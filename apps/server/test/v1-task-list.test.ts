@@ -11,6 +11,7 @@ import { conversations, openDatabase, projects, runMigrations, users } from '@si
 import { DEFAULT_CONFIGS } from '@sillage/protocol'
 import { bearerSecret, createApiToken, resolveApiToken } from '../src/auth/api-tokens.js'
 import { registerV1Routes } from '../src/http/v1/index.js'
+import { LifecycleRegistry } from '../src/lifecycle/registry.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { EventLog } from '../src/events/event-log.js'
 import type { AgentRegistry } from '../src/agents/registry.js'
@@ -43,9 +44,10 @@ test('the v1 task list follows the project read rule, like the task it links to'
   })
   registerErrorHandler(app)
   const sessions = { statusBus: new EventEmitter() } as unknown as SessionManager
+  const lifecycle = new LifecycleRegistry()
   registerV1Routes(app, ctx, { log: new EventLog(db), sessions, registry: { all: () => [] } as unknown as AgentRegistry,
-    webhooks: { trackMessage() {}, taskStopped() {} } as unknown as WebhookService })
-  t.after(async () => { await app.close(); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
+    webhooks: { trackMessage() {}, taskStopped() {} } as unknown as WebhookService }, lifecycle)
+  t.after(async () => { await app.close(); await lifecycle.stop(app.log); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
   const get = (url: string) => app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${secret}` } })
   // Both scopes: the tasks this token launched, and every task of its account.
   const listed = async () => Promise.all(['token', 'user'].map(async (scope) =>

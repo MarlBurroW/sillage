@@ -436,6 +436,15 @@ export class BrowserManager {
     this.history = new BrowserHistory(db)
     this.favicons = new FaviconStore(join(root, 'favicons'))
     this.key = loadKey(join(root, 'key'))
+  }
+
+  /**
+   * The idle sweep (idle browsers closed, silent ones given up on, deleted profiles cleared), the
+   * titles of watched browsers' tabs, and the followed sites' scheduled visits. Browsers open on
+   * demand without it; `shutdown` stops all three.
+   */
+  startUpkeep(): void {
+    if (this.sweeper) return
     this.sweeper = setInterval(() => this.sweep(), 60_000)
     this.sweeper.unref()
     // Watched browsers get their titles refreshed for the tab list.
@@ -445,6 +454,8 @@ export class BrowserManager {
       }
     }, 2000)
     this.titles.unref()
+    // Followed sites of browser profiles: scheduled visits, and a notification when one signs out.
+    this.sites.start()
   }
 
   private get root(): string {
@@ -1207,11 +1218,14 @@ export class BrowserManager {
    */
   async shutdown(): Promise<void> {
     this.stopping.abort()
-    this.sites.stop()
+    // Not awaited first: its visit in progress ends as its browser closes below.
+    const sites = this.sites.stop()
     if (this.sweeper) clearInterval(this.sweeper)
     if (this.titles) clearInterval(this.titles)
+    this.sweeper = null
+    this.titles = null
     for (const browser of [...this.running.values()]) this.end(browser).catch(ignore)
-    await within(Promise.allSettled([...this.launching.values(), ...this.closing.values()]), SHUTDOWN_MS)
+    await within(Promise.allSettled([...this.launching.values(), ...this.closing.values(), sites]), SHUTDOWN_MS)
   }
 
   /**
