@@ -1,4 +1,4 @@
-import { conversationPath, sessionReference } from '@sillage/protocol'
+import { conversationPath, newConversationPath, sessionReference } from '@sillage/protocol'
 import type { ConversationDto, ProjectDto } from '@sillage/protocol'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -259,7 +259,7 @@ function ConversationMenuItems({
                 // Leave the view only if it is the deleted conversation, falling back to the
                 // project's usual landing view rather than choosing a new home preference.
                 onSuccess: () => {
-                  if (wasOpen) navigate(conversation.projectId ? projectViewPath(conversation.projectId, projectView) : '/discussions/new')
+                  if (wasOpen) navigate(conversation.projectId ? projectViewPath(conversation.projectId, projectView) : newConversationPath(null))
                 },
               })
             }}

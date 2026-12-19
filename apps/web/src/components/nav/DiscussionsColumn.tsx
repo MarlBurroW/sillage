@@ -1,4 +1,4 @@
-import type { ConversationDto } from '@sillage/protocol'
+import { newConversationPath, type ConversationDto } from '@sillage/protocol'
 import { Archive, Brain, ChevronRight, FolderOpen, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
@@ -25,7 +25,7 @@ export function DiscussionsColumn({ conversations, toggleFavorite }: { conversat
     <>
       <ColumnHead title={t('discussions.title')} actions={
         <Tooltip label={t('discussions.new')} side="bottom">
-          <NavLink to="/discussions/new" onClick={onNavigate} aria-label={t('discussions.new')} className="sidebar-add-session"><Plus size={16} /></NavLink>
+          <NavLink to={newConversationPath(null)} onClick={onNavigate} aria-label={t('discussions.new')} className="sidebar-add-session"><Plus size={16} /></NavLink>
         </Tooltip>
       } />
       <ul className="sidebar-project-links">

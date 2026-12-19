@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { ArrowUpRight, Check, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { DecisionDto } from '@sillage/protocol'
+import { conversationPath, type DecisionDto } from '@sillage/protocol'
 import { openDecision, useAnswerDecision, useDecision, useOpenDecision } from '../../lib/decisions'
 import { useTranslate } from '../../lib/i18n'
 import { Markdown } from '../chat/Markdown'
@@ -124,7 +124,7 @@ function DecisionBody({ decision }: { decision: DecisionDto }) {
 
       <footer className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-4">
         <Link
-          to={worktree ? `/p/${decision.projectId}#worktrees` : `/p/${decision.projectId}/c/${decision.conversationId}`}
+          to={worktree ? `/p/${decision.projectId}#worktrees` : conversationPath({ projectId: decision.projectId, id: decision.conversationId })}
           onClick={() => openDecision(null)}
           className="inline-flex min-h-9 items-center gap-1 text-sm text-ink-faint hover:text-accent"
         >

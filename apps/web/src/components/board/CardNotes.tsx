@@ -1,7 +1,7 @@
 import { AlertTriangle, ExternalLink, Loader2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { CardExternalDto, CardNoteDto } from '@sillage/protocol'
+import { conversationPath, type CardExternalDto, type CardNoteDto } from '@sillage/protocol'
 import { useAddCardNote, useCardNotes, useCardNoteSaving, useDeleteCardNote } from '../../lib/cards'
 import { useCardNoteDraft } from '../../lib/card-drafts'
 import { useCurrentUser } from '../../lib/session'
@@ -137,7 +137,7 @@ function Note({
             {/* Deleted conversations remove links but leave notes. */}
             {note.author.conversationId ? (
               <Link
-                to={`/p/${projectId}/c/${note.author.conversationId}`}
+                to={conversationPath({ projectId, id: note.author.conversationId })}
                 className="min-w-0 truncate hover:text-ink"
               >
                 {note.author.conversationTitle}

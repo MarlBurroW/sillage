@@ -6,7 +6,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Loader, Maximize2, Radio, Search, Ticket, Volume2, VolumeX, X } from 'lucide-react'
 import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
-import { SEARCH_MIN_QUERY, sessionReference } from '@sillage/protocol'
+import { newConversationPath, SEARCH_MIN_QUERY, sessionReference } from '@sillage/protocol'
 import type { ProjectActionDto } from '@sillage/protocol'
 import { useQueryClient } from '@tanstack/react-query'
 import { actionView, useActions, useRunAction } from '../lib/actions'
@@ -445,7 +445,7 @@ export function CommandPalette({
         saveDraft(key, { text, attachments: [], mentions: [], skills: [] })
         // An open draft of this project already read its saved text: hand it the new one directly.
         if (draft && currentProjectId === projectId) prefillComposer(text)
-        else navigate(`/p/${projectId}/c/new`)
+        else navigate(newConversationPath(projectId))
       },
       card: async () => {
         const card = await createCard({ title: text })

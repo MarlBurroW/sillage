@@ -14,7 +14,7 @@ import { DraftConversationPage } from './routes/DraftConversationPage'
 import { HomePage } from './routes/HomePage'
 import { LoginPage } from './routes/LoginPage'
 import { LinkBrowserPage } from './routes/LinkBrowserPage'
-import { USER_BROWSER_LINK_BROWSER_PATH } from '@sillage/protocol'
+import { newConversationPath, USER_BROWSER_LINK_BROWSER_PATH } from '@sillage/protocol'
 import { BoardPage } from './routes/BoardPage'
 import { ProjectPage } from './routes/ProjectPage'
 import { NewProjectPage } from './routes/NewProjectPage'
@@ -185,7 +185,7 @@ export function App() {
         <Route path={USER_BROWSER_LINK_BROWSER_PATH} element={<LinkBrowserPage />} />
         <Route element={<AppShell />}>
           <Route path="/" element={<HomePage />} />
-          <Route path="/discussions" element={<Navigate to="/discussions/new" replace />} />
+          <Route path="/discussions" element={<Navigate to={newConversationPath(null)} replace />} />
           <Route path="/discussions/new" element={<DraftConversationPage key="personal" />} />
           <Route path="/discussions/files" element={<Suspense fallback={null}><DiscussionFilesPage /></Suspense>} />
           <Route path="/discussions/memory" element={<Suspense fallback={null}><PersonalMemoryPage /></Suspense>} />

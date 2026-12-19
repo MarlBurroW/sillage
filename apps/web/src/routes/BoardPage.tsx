@@ -25,7 +25,7 @@ import { ArrowDownUp, Check, ChevronDown, ChevronRight, Folder, LayoutGrid, List
 import { Suspense, useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { CARD_CLOSED_COLUMNS, CARD_COLUMNS, type BoardLinkDto, type BoardOrder, type CardColumn, type CardDto } from '@sillage/protocol'
+import { CARD_CLOSED_COLUMNS, CARD_COLUMNS, newConversationPath, type BoardLinkDto, type BoardOrder, type CardColumn, type CardDto } from '@sillage/protocol'
 import { BoardLinkDialog } from '../components/board/BoardLinkDialog'
 import { CardTagsDialog } from '../components/board/CardTagsDialog'
 import { useCardTags } from '../lib/card-tags'
@@ -387,7 +387,7 @@ export function BoardPage() {
               size="sm"
               // `from`: navigating from here to a conversation must not make its draft the
               // project home page when the user came from the board.
-              onClick={() => navigate(`/p/${projectId}/c/new`, { state: { from: 'board' } })}
+              onClick={() => navigate(newConversationPath(projectId), { state: { from: 'board' } })}
             >
               <span className="hidden sm:inline">{t('board.newConversation')}</span>
               <span className="sm:hidden">{t('board.newConversation.short')}</span>

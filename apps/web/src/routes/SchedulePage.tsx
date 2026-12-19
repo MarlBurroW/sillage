@@ -1,7 +1,7 @@
 import { ArrowUpRight, CalendarClock, TriangleAlert, ChevronRight, FlaskConical, Pause, Pencil, Play, Plus, ShieldAlert, SlidersHorizontal, Trash2, Webhook, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import type { ScheduleRunStatus, ScheduledRunDto, ScheduledTaskDto } from '@sillage/protocol'
+import { conversationPath, type ScheduleRunStatus, type ScheduledRunDto, type ScheduledTaskDto } from '@sillage/protocol'
 import { AgentIcon } from '../components/AgentIcon'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { CheckApprovalDialog } from '../components/schedule/CheckReview'
@@ -357,7 +357,7 @@ function RunRow({ run, projectId }: { run: ScheduledRunDto; projectId: string })
       ) : null}
       {run.conversationId ? (
         <Link
-          to={`/p/${projectId}/c/${run.conversationId}`}
+          to={conversationPath({ projectId, id: run.conversationId })}
           className={cx(className, 'transition-colors hover:bg-surface-high hover:text-ink')}
         >
           {body}

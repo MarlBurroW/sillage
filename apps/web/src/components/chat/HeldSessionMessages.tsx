@@ -1,7 +1,7 @@
 import { Hand, Send, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { parseSessionMessage } from '@sillage/protocol'
+import { conversationPath, parseSessionMessage } from '@sillage/protocol'
 import type { HeldSessionMessage } from '../../lib/chat-fold'
 import { discardSessionMessage, releaseSessionMessage } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
@@ -61,7 +61,7 @@ export function HeldSessionMessages({
               <span className="shrink-0">{t('sessionMessage.held.from')}</span>
               {envelope && projectId ? (
                 <Link
-                  to={`/p/${projectId}/c/${envelope.from}`}
+                  to={conversationPath({ projectId, id: envelope.from })}
                   className="min-w-0 truncate font-medium text-ink hover:text-accent hover:underline"
                 >
                   {sender}

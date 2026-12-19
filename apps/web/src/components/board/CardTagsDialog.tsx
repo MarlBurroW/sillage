@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Bot, Combine, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CARD_TAG_COLORS, CARD_TAG_DESCRIPTION_MAX, CARD_TAG_NAME_MAX, type CardTagDto } from '@sillage/protocol'
+import { CARD_TAG_COLORS, CARD_TAG_DESCRIPTION_MAX, CARD_TAG_NAME_MAX, conversationPath, type CardTagDto } from '@sillage/protocol'
 import { useCardTagSettings, useCardTags, useCreateCardTag, useDeleteCardTag, useMergeCardTag, useUpdateCardTag } from '../../lib/card-tags'
 import { useTranslate } from '../../lib/i18n'
 import { Banner, Button, ConfirmDialog, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator, MenuSwatch, MenuSwatchRow, Switch } from '../ui'
@@ -140,7 +140,7 @@ function TagRow({ tag, others, projectId }: { tag: CardTagDto; others: CardTagDt
         {tag.createdBy ? (
           <p className="mt-1 flex items-center gap-1 text-[0.6875rem] text-ink-faint">
             <Bot size={11} className="shrink-0" />
-            <Link to={`/p/${projectId}/c/${tag.createdBy.conversationId}`} className="truncate hover:text-accent hover:underline">
+            <Link to={conversationPath({ projectId, id: tag.createdBy.conversationId })} className="truncate hover:text-accent hover:underline">
               {t('board.tags.createdBy', { title: tag.createdBy.title })}
             </Link>
           </p>

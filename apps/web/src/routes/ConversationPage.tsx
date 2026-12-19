@@ -1,5 +1,5 @@
 import { isNotFound, PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
-import { conversationPath, type ConversationDto } from '@sillage/protocol'
+import { conversationPath, newConversationPath, type ConversationDto } from '@sillage/protocol'
 import { useConcentration } from '../lib/concentration'
 import { ThreadLoading } from '../components/ThreadLoading'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
@@ -261,7 +261,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   if (!conversationId) return null
   if (conversationPending) return <PageLoading label={t('conversation.loading')} />
   if (!conversation && isNotFound(conversationError)) {
-    return <PageNotFound title={t('conversation.notFound')} back={{ to: projectId ? `/p/${projectId}/c/new` : '/discussions/new', label: t('draft.title') }} />
+    return <PageNotFound title={t('conversation.notFound')} back={{ to: newConversationPath(projectId ?? null), label: t('draft.title') }} />
   }
   if (!conversation) return <PageLoadError retry={() => void reloadConversation()} />
   if (!config) return null

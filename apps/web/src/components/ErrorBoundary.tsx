@@ -1,3 +1,4 @@
+import { newConversationPath } from '@sillage/protocol'
 import { AlertTriangle, Home, RefreshCw, RotateCcw } from 'lucide-react'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -75,7 +76,7 @@ export function PageCrash({ error, reset }: { error: Error; reset: () => void })
   const t = useTranslate()
   const navigate = useNavigate()
   const project = /^\/p\/([^/]+)\//.exec(useLocation().pathname)?.[1]
-  const exit = project ? `/p/${project}/board` : '/discussions/new'
+  const exit = project ? `/p/${project}/board` : newConversationPath(null)
   return (
     <div role="alert" className="mx-auto flex max-w-md flex-col gap-3 p-6">
       <h2 className="flex items-center gap-2 font-semibold">

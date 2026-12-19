@@ -1,4 +1,4 @@
-import { conversationPath } from '@sillage/protocol'
+import { conversationPath, newConversationPath } from '@sillage/protocol'
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useProjects } from '../lib/projects'
@@ -33,8 +33,8 @@ export function HomePage() {
     if (recent) return conversationPath(recent)
 
     const first = projects?.[0]
-    if (first) return `/p/${first.id}/c/new`
+    if (first) return newConversationPath(first.id)
 
-    return '/discussions/new'
+    return newConversationPath(null)
   }
 }

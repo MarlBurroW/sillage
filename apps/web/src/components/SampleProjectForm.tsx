@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Globe, Lock, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { ProjectDto } from '@sillage/protocol'
+import { newConversationPath, type ProjectDto } from '@sillage/protocol'
 import { ApiRequestError, api } from '../lib/api'
 import { useTranslate } from '../lib/i18n'
 import { useCapability } from '../lib/instance'
@@ -43,7 +43,7 @@ export function SampleProjectForm() {
     try {
       const project = await api.post<ProjectDto>('/api/projects/sample', { parentDir, folderPaths, visibility })
       await queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
-      navigate(`/p/${project.id}/c/new`)
+      navigate(newConversationPath(project.id))
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : String(err))
     } finally {

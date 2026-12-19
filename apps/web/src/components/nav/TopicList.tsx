@@ -1,7 +1,7 @@
 import { DndContext, closestCenter, useDroppable, type DragEndEvent, type DragOverEvent } from '@dnd-kit/core'
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { TOPIC_COLORS, type ConversationDto, type TopicDto } from '@sillage/protocol'
+import { newConversationPath, TOPIC_COLORS, type ConversationDto, type TopicDto } from '@sillage/protocol'
 import { ArrowDown, ArrowUp, ChevronRight, MoreHorizontal, Pencil, Plus, SquareKanban, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { NavLink, useMatch, useNavigate } from 'react-router-dom'
@@ -145,7 +145,7 @@ export function TopicList({ projectId, active, matches, filtering, toggleFavorit
                 </SortableContext>
               </ul>
             ) : !isFolded && !filtering ? (
-              <NavLink to={`/p/${projectId}/c/new?topic=${topic.id}`} onClick={onNavigate} className="nav-topic-empty">
+              <NavLink to={newConversationPath(projectId, { topic: topic.id })} onClick={onNavigate} className="nav-topic-empty">
                 <Plus size={13} />{t('shell.project.newSession')}
               </NavLink>
             ) : null}
@@ -222,12 +222,12 @@ function TopicHeading({ projectId, topic, topics, count, folded, counts, first, 
       {renaming ? null : (
         <span className="nav-topic-actions">
           <Tooltip label={t('shell.topics.newSession')}>
-            <NavLink to={`/p/${projectId}/c/new?topic=${topic.id}`} onClick={onNavigate} aria-label={t('shell.topics.newSessionIn', { name: topic.name })} className="nav-topic-action nav-topic-new">
+            <NavLink to={newConversationPath(projectId, { topic: topic.id })} onClick={onNavigate} aria-label={t('shell.topics.newSessionIn', { name: topic.name })} className="nav-topic-action nav-topic-new">
               <Plus size={13} />
             </NavLink>
           </Tooltip>
           <Menu trigger={<button type="button" className="nav-topic-action" aria-label={t('shell.topics.actions', { name: topic.name })}><MoreHorizontal size={14} /></button>}>
-            <MenuItem icon={<Plus size={14} />} onSelect={() => go(`/p/${projectId}/c/new?topic=${topic.id}`)}>{t('shell.topics.newSession')}</MenuItem>
+            <MenuItem icon={<Plus size={14} />} onSelect={() => go(newConversationPath(projectId, { topic: topic.id }))}>{t('shell.topics.newSession')}</MenuItem>
             <MenuItem icon={<SquareKanban size={14} />} onSelect={() => go(`/p/${projectId}/board?topic=${topic.id}`)}>{t('shell.topics.cards')}</MenuItem>
             <MenuItem icon={<Pencil size={14} />} onSelect={() => setRenaming(true)}>{t('shell.rename')}</MenuItem>
             <MenuItem icon={<ArrowUp size={14} />} disabled={first} onSelect={() => move(-1)}>{t('shell.topics.up')}</MenuItem>

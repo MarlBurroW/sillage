@@ -3,7 +3,7 @@ import { TooltipButton } from '../ui/Tooltip'
 import { MoreHorizontal, ChevronRight, FileText, GitBranch, MessagesSquare } from 'lucide-react'
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { isAudioType, isPlayableMediaType, parseSessionMessage, type ContentBlock, type SessionMessageEnvelope } from '@sillage/protocol'
+import { conversationPath, isAudioType, isPlayableMediaType, parseSessionMessage, type ContentBlock, type SessionMessageEnvelope } from '@sillage/protocol'
 import { formatBytes } from '../../lib/format'
 import { renderableBlocks, type MessageItem } from '../../lib/chat-fold'
 import type { MessageResources } from '../../lib/markdown'
@@ -221,7 +221,7 @@ function PeerMessage({
   // A sender from another project (cross-project sessions) lives under that project's route.
   const { sessions } = useSessionReferences(null)
   const known = sessions.get(envelope.from)
-  const href = known ? sessionHref(known) : projectId && !envelope.project ? `/p/${projectId}/c/${envelope.from}` : null
+  const href = known ? sessionHref(known) : projectId && !envelope.project ? conversationPath({ projectId, id: envelope.from }) : null
   const sender = envelope.title || envelope.from
 
   return (
