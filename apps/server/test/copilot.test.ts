@@ -75,7 +75,8 @@ test('Copilot catalog puts Auto first, merges its two entries and reads per-mode
   assert.deepEqual(listing.models.models[0]!.efforts, [])
   assert.deepEqual(listing.models.models[1]!.efforts.map((effort) => effort.value), ['low', 'medium', 'high'])
   assert.equal(listing.models.models[1]!.defaultEffort, 'medium')
-  // `/model` changes state Sillage tracks; `/cwd` and `/session` would leave the conversation's directory or session.
+  // `/model` changes state Sillage tracks; `/cwd` and `/session` would leave the conversation's directory or session,
+  // `/add-dir` and `/remove-dir` (1.0.129) change folders outside its settings.
   assert.deepEqual(listing.commands.map((command) => command.name), ['compact', 'usage'])
   // The probe runs in an empty folder of Sillage's own, not in the shared temporary directory.
   assert.equal(JSON.parse(await readFile(join(root, 'launch.json'), 'utf8')).cwd, cwd)
@@ -883,4 +884,13 @@ test('a launch asks Copilot for reasoning summaries in the settings of its home'
   // The machine's home is the one named by the environment, here the test's own.
   await fixture(t)
   assert.equal(JSON.parse(await readFile(join(process.env.COPILOT_HOME!, 'settings.json'), 'utf8')).reasoningSummary, 'concise')
+})
+
+test('Copilot that refuses to start says why: a malformed settings.json stops 1.0.129', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'sillage-copilot-bad-settings-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  // Left as it is: Sillage never rewrites a settings file it cannot read.
+  await writeFile(join(home, 'settings.json'), '{\n  "reasoningSummary": "concise",\n')
+  const f = await fixture(t, { processEnv: { COPILOT_HOME: home } }, {}, { start: false })
+  await assert.rejects(f.runner.start(), /stopped \(code 1\): Error: User settings file .*settings\.json could not be parsed/)
 })

@@ -1,6 +1,6 @@
 # GitHub Copilot CLI integration
 
-Sillage installs `@github/copilot` from npm (pinned to **1.0.128**), starts one
+Sillage installs `@github/copilot` from npm (pinned to **1.0.129**), starts one
 `copilot --acp` per conversation and speaks **ACP** (Agent Client Protocol) over stdio,
 through the same handwritten client as Grok and Antigravity
 (`apps/server/src/agents/acp/client.ts`). Plain ACP is completed by Copilot's own
@@ -8,11 +8,11 @@ through the same handwritten client as Grok and Antigravity
 `apps/server/src/agents/copilot/`.
 
 Everything below was observed on the real **1.0.116** binary, in two ways that do not
-cover the same ground; **1.0.117** to **1.0.128** were then compared with it on the
+cover the same ground; **1.0.117** to **1.0.129** were then compared with it on the
 scripted provider only (see [1.0.117](#10117), [1.0.118](#10118), [1.0.119](#10119),
 [1.0.120](#10120), [1.0.121](#10121), [1.0.122](#10122), [1.0.123](#10123),
-[1.0.124](#10124), [1.0.125](#10125), [1.0.126](#10126), [1.0.127](#10127) and
-[1.0.128](#10128)):
+[1.0.124](#10124), [1.0.125](#10125), [1.0.126](#10126), [1.0.127](#10127),
+[1.0.128](#10128) and [1.0.129](#10129)):
 
 - **A scripted model provider.** Copilot accepts a model provider of your own
   (`COPILOT_PROVIDER_BASE_URL`), which needs no GitHub sign-in. A local server that
@@ -49,7 +49,7 @@ requests) is listed under [Not yet verified](#not-yet-verified).
 | Plan review | Not offered over ACP: plan mode exposes no `exit_plan_mode` tool to an ACP client. Plan mode itself works. | Scripted (tool list of plan mode). |
 | Composer | Model, effort when the model has one, Auto profile, mode (Agent, Plan, Autopilot), permissions (Manual, Assisted, Allow all), skill library, MCP servers. With Auto, a notice names the model that answered. | Scripted and signed in. Efforts and a multi-model catalog only with the fixture. |
 | Attachments | Images inline, other files and `@` mentions as resource links, picked skills as embedded Markdown. | Scripted: the image reaches the model, the linked file is named in the prompt, the embedded resource is attached. |
-| Commands | Published live and for drafts. `/model` and `/clear` are hidden like for the other CLIs; `/cwd`, `/add-dir` and `/session` too, which would move the session out of what Sillage tracks. | Scripted: `/usage`, `/context`, `/env`, `/compact` and a skill's own command answer as replies. |
+| Commands | Published live and for drafts. `/model` and `/clear` are hidden like for the other CLIs; `/cwd`, `/add-dir`, `/remove-dir` and `/session` too, which would move the session out of what Sillage tracks. | Scripted: `/usage`, `/context`, `/env`, `/compact` and a skill's own command answer as replies. |
 | Compaction | The compact action sends `/compact`; Copilot's events say when it starts and what it saved. Automatic compaction is reported the same way. | Scripted (manual). |
 | Skills | One `--plugin-dir` per library skill; each is also a slash command. The skills Copilot finds by itself (the repository's, the user's) are offered too, from `session.skills_loaded`. Reload is a restart before the next turn. | Scripted: listed in the model's skills, command expands the skill. |
 | MCP | Servers go in a private `--additional-mcp-config` file (stdio, HTTP, SSE), so a server of the same name in Copilot's own files cannot replace them. Health follows Copilot's events: pending, connected, failed with its reason. Servers from Copilot's own files and its built-in GitHub server show as external. | Scripted with one working and one broken stdio server, and with a same-named broken server in `mcp-config.json` (1.0.116, 1.0.117). No per-server reconnect call. |
@@ -213,7 +213,7 @@ Quirks of 1.0.116 the next maintainer must know, still true of 1.0.117 unless sa
 
 ## Deliberate differences
 
-- **`/cwd`, `/add-dir`, `/session`** are not offered.
+- **`/cwd`, `/add-dir`, `/remove-dir`, `/session`** are not offered.
 - **Repository instructions are not masked**: `--no-custom-instructions` is ignored
   under `--acp`, so a repository that holds `AGENTS.md` or `CLAUDE.md` reaches the
   model twice when SILLAGE.md repeats it.
@@ -626,6 +626,47 @@ differs:
   recurring `/every` schedule after eight consecutive access denials with a warning
   (`session.schedule_cancelled` and `session.warning`, both shown), and stop repeated
   automatic compaction that frees nothing.
+
+## 1.0.129
+
+Compared with 1.0.128 on the scripted provider (19 Dec 2026), with fresh `COPILOT_HOME`
+and `COPILOT_CACHE_HOME` folders; no signed-in turn. `initialize`, the `session/new`
+answer, the frames of a turn with a shell call, the permission options (a path outside the
+allowed folders still offers Allow once, Always allow, Deny) and launches with every flag
+Sillage passes (`--auto-tier balance|intelligence`, `--add-dir`, `--plugin-dir`,
+`--additional-mcp-config`) are identical. What differs:
+
+- **A malformed `settings.json` stops the launch.** "Non-interactive runs now exit with an
+  error instead of silently ignoring malformed JSON", and `--acp` counts: the process
+  writes `Error: User settings file … could not be parsed … Fix … and try again.` on stderr
+  and exits 1 before `initialize`. 1.0.128 started normally. Sillage leaves a settings file
+  it cannot read alone (`reasoning-summary.ts`); the start error now carries the last lines
+  of stderr, so the conversation names the file to fix instead of an exit code alone. The
+  keys Sillage writes (`reasoningSummary`, `storeTokenPlaintext`) raise no warning.
+- **Saved folders.** `/add-dir <dir> --save` keeps file access for the repository in
+  `permissions-config.json`, `/list-dirs` shows it, `/remove-dir` revokes it. Sillage
+  already hides `/add-dir` (a conversation's folders come from its settings), so
+  `/remove-dir` is hidden too. "Always allow" on a path prompt stays a session grant over
+  ACP: nothing is saved. `/list-dirs` does not show `--add-dir` folders, on 1.0.128 either.
+- **Project `.copilot/` files.** Skills in `.copilot/skills/` load in a trusted folder
+  (`trustedFolders` in the home's `config.json`) and arrive in `session.skills_loaded`
+  like the repository's other skills; nothing loads in an untrusted one, which is what a
+  fresh home is. The `sillage` server of `--additional-mcp-config` stayed in place with a
+  same-named server in `.copilot/mcp-config.json`.
+- **`/escalate`** ("continue the current task with a stronger model or workflow", Escalate
+  & Fix) is announced but answers "disabled; enable the ESCALATE_COMMAND feature flag". It
+  stays in the command list, as GitHub may enable it per account; the model it switches to
+  should then show through the Auto notice (not verified: the command is off here). `session.escalated` / `session.escalation_reset`
+  (experimental) record it; Sillage does not subscribe.
+- `session-events.schema.json` also adds Fusion rating events (only sent to a client that
+  opts in through the SDK), an `approvalPolicy` on `permission.requested` and sandbox
+  counts on `tool.execution_complete`; `api.schema.json` adds `includeAdditionalDirectories`
+  (SDK only) and an experimental `parkOnAutopilotBlock`. ACP exposes none of them.
+- `copilot help config` drops `claude-fable-5`, `claude-opus-4.8-fast`, `gemini-4-argon`,
+  `gemini-3.8-flash` and `grok-4.6` from its model examples; Sillage reads the catalog from
+  `session/new`. The release notes also add a `sandbox.computerUseBypass` setting, OAuth
+  `auth.redirectPath` for remote MCP servers, and a clearer state for MCP tools waiting for
+  sign-in.
 
 ## Sources
 
