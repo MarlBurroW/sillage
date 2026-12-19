@@ -7,7 +7,7 @@ import { HttpError } from '../http/errors.js'
 import { requireAdmin, requireUser } from '../http/require-user.js'
 import { INSTANCE_PROFILE } from '../instance/profile.js'
 import { parseStopId, previewTargets, recordSeen, seenPreviews } from './targets.js'
-import { canReadConversation } from '../http/routes/conversations.js'
+import { canReadConversation } from '../conversations/access.js'
 import { serviceView, type CliTaskStopper } from '../services/visible.js'
 import { HEALTH_PATH, type PreviewService, type PreviewShareRow } from './service.js'
 import { frameOpener } from './frame-policy.js'
@@ -40,14 +40,14 @@ export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, pre
   /** The conversation's servers that ran, for the thread's "stopped" lines. */
   app.get<{ Params: { conversationId: string } }>('/api/previews/conversations/:conversationId', async (request): Promise<StoppedPreviewListDto> => {
     const user = requireUser(request)
-    if (!canReadConversation(ctx, request.params.conversationId, user.id)) throw new HttpError(404, 'conversation_not_found', 'Conversation not found.')
+    if (!canReadConversation(ctx.db, request.params.conversationId, user.id)) throw new HttpError(404, 'conversation_not_found', 'Conversation not found.')
     return { previews: seenPreviews(ctx, request.params.conversationId) }
   })
 
   /** Dismisses a stopped server's line; it comes back, title kept, if the server listens again. */
   app.delete<{ Params: { conversationId: string; port: string } }>('/api/previews/conversations/:conversationId/:port', async (request, reply) => {
     const user = requireUser(request)
-    if (!canReadConversation(ctx, request.params.conversationId, user.id)) throw new HttpError(404, 'conversation_not_found', 'Conversation not found.')
+    if (!canReadConversation(ctx.db, request.params.conversationId, user.id)) throw new HttpError(404, 'conversation_not_found', 'Conversation not found.')
     ctx.db.update(previewLabels).set({ seenAt: null })
       .where(and(eq(previewLabels.conversationId, request.params.conversationId), eq(previewLabels.port, Number(request.params.port)))).run()
     return reply.status(204).send()

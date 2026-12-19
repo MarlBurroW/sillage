@@ -15,7 +15,7 @@ import type { EventLog } from '../../events/event-log.js'
 import type { AppContext } from '../context.js'
 import { HttpError, badRequest, forbidden, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
-import { canReadConversation } from './conversations.js'
+import { canReadConversation } from '../../conversations/access.js'
 
 /**
  * Current user's git forge access.
@@ -116,7 +116,7 @@ export function registerGitAccessRoutes(
   app.post<{ Params: { id: string; requestId: string } }>('/api/conversations/:id/git-access/:requestId', async (request, reply) => {
     const user = requireUser(request)
     const body = resolveGitAccessBodySchema.parse(request.body)
-    if (!canReadConversation(ctx, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
+    if (!canReadConversation(ctx.db, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
     const conversation = ctx.db.select({ userId: conversations.userId, agent: conversations.agent }).from(conversations).where(eq(conversations.id, request.params.id)).get()
     if (!conversation || conversation.userId !== user.id) throw forbidden('conversation_write_forbidden', 'Only the conversation owner can write to it.')
     const pending = pendingGitAccess(log, request.params.id)
