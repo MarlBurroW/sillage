@@ -3309,7 +3309,7 @@ export const en = {
   'tool.summary.list': 'List files in {path}',
   'tool.summary.search': 'Search for {query}',
   'tool.summary.searchIn': 'Search for {query} in {path}',
-  'tool.summary.sleep': 'Wait {seconds} s',
+  'tool.summary.sleep': 'Wait {duration}',
   'tool.search.patternLabel': 'Pattern',
   'tool.search.queryLabel': 'Search',
   'tool.search.results': 'Results',
@@ -3901,7 +3901,6 @@ export const en = {
   'usage.overage.disabledHint': 'No extra usage on this account: the session will stop when the window runs out',
   'usage.quota.resetAt': 'Quota resets on {date}',
   'usage.billed.perUse': 'Billed per use',
-  'usage.cost.amount': '{amount} $',
 
   // Composer - session status
   'composer.status.warm.title': 'The CLI process is running: the next message is sent immediately.',
@@ -6047,7 +6046,6 @@ export const en = {
   'notifications.notice.task': 'Open the task',
   'schedule.check.timedOut': "time limit reached",
   'schedule.check.exitCode': "exit {code}",
-  'schedule.check.duration': "{seconds} s",
   'schedule.check.stdout': "Output, passed to the agent",
   'schedule.check.stderr': "Errors",
   'schedule.check.emptyOutput': "(nothing)",

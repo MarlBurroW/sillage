@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES } from '@sillage/protocol'
-import { formatBytes } from './attachments'
+import { formatBytes } from './format'
 import { translate, translateError } from './i18n'
 import { workspaceApiBase, type WorkspaceScope } from './workspace-scope'
 

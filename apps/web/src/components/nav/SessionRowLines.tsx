@@ -1,7 +1,7 @@
 import { agentConfigSchema, effortOf, worktreeDisplayState, type ConversationDto, type ConversationMetrics, type WorktreeStatusDto } from '@sillage/protocol'
 import { ArrowDown, ArrowRightLeft, ArrowUp, CalendarDays, CircleCheck, CircleX, Clock, GitFork, GitMerge, GitPullRequest, KeyRound, TriangleAlert, Zap } from 'lucide-react'
 import { Fragment, useMemo, type ReactNode } from 'react'
-import { formatCount, formatUsd } from '../../lib/consumption'
+import { formatCompactCount, formatUsd } from '../../lib/format'
 import { useAllConversations } from '../../lib/conversations'
 import { compactRelativeDate, formatShortDate } from '../../lib/dates'
 import { EFFORT_KEYS } from '../../lib/effort-labels'
@@ -123,7 +123,7 @@ export function SessionRowLines({ conversation, fields, signals, metrics, unread
     )
   }
   if (has('turns')) lineC.push(<span key="turns" className="sidebar-session-item">{t(metrics.turnCount > 1 ? 'sessionRows.turns.many' : 'sessionRows.turns.one', { count: metrics.turnCount })}</span>)
-  if (has('tokens') && metrics.tokens !== null) lineC.push(<span key="tokens" className="sidebar-session-item">{t('sessionRows.tokens', { count: formatCount(metrics.tokens, locale) })}</span>)
+  if (has('tokens') && metrics.tokens !== null) lineC.push(<span key="tokens" className="sidebar-session-item">{t('sessionRows.tokens', { count: formatCompactCount(metrics.tokens, locale) })}</span>)
   if (has('model') && metrics.model) lineC.push(<span key="model" className="sidebar-session-item sidebar-session-grow"><code>{metrics.model}</code></span>)
   if (effort) lineC.push(<span key="effort" className="sidebar-session-item">{t('sessionRows.effort', { level: EFFORT_KEYS[effort] ? t(EFFORT_KEYS[effort]!) : effort })}</span>)
   if (has('account') && account) lineC.push(<span key="account" className="sidebar-session-item sidebar-session-grow"><KeyRound size={11} aria-hidden /><span>{account}</span></span>)

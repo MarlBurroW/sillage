@@ -2,8 +2,8 @@ import { ChartColumn, HardDrive, MemoryStick } from 'lucide-react'
 import type { AgentKind, ConsumptionReport, QuotaSubject, ResourcesDto, UsageWindow } from '@sillage/protocol'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { cx } from '../ui'
-import { formatBytes } from '../../lib/attachments'
-import { formatCount, formatUsd, totalTokens, useTodayConsumption } from '../../lib/consumption'
+import { totalTokens, useTodayConsumption } from '../../lib/consumption'
+import { formatBytes, formatCompactCount, formatUsd } from '../../lib/format'
 import { useLocale, useTranslate } from '../../lib/i18n'
 import { useNow } from '../../lib/now'
 import { useQuotas } from '../../lib/quotas'
@@ -137,7 +137,7 @@ export function indicatorPieces(item: WallIndicator, data: IndicatorData, contex
     case 'today': {
       if (!data.today) return []
       const { total, sessions } = data.today
-      const tokens = t('usage.tokens.total', { count: formatCount(totalTokens(total), locale) })
+      const tokens = t('usage.tokens.total', { count: formatCompactCount(totalTokens(total), locale) })
       const cost = formatUsd(total.costUsd, locale)
       const name = t('wall.indicator.today.name')
       return [{

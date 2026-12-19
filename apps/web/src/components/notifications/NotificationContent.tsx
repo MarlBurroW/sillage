@@ -1,6 +1,6 @@
 import { Download, FileText } from 'lucide-react'
 import type { AttachmentDto } from '@sillage/protocol'
-import { formatBytes } from '../../lib/attachments'
+import { formatBytes } from '../../lib/format'
 import { CardRefContext } from '../../lib/card-refs'
 import { Markdown } from '../chat/Markdown'
 import { ImageGallery } from '../chat/ImageViewer'

@@ -2,7 +2,8 @@ import { SkillLoading, SkillSpinner } from './SkillLoading'
 import { ExternalLink, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { LibrarySkillScope } from '@sillage/protocol'
-import { locale, useTranslate } from '../../lib/i18n'
+import { formatCount } from '../../lib/format'
+import { useTranslate } from '../../lib/i18n'
 import { useDiscoveryDescription, useSavedSkillSearch, useSkillSearch, type DiscoverableSkill } from '../../lib/skill-sources'
 import { Badge, Banner, Button, EmptyState, Field, Select } from '../ui'
 import { InstallSkillDialog } from './InstallSkillDialog'
@@ -95,7 +96,7 @@ function DiscoveryInfo({ candidate }: { candidate: DiscoverableSkill }) {
       </div>
     </div> : <p className="text-sm text-ink-faint">{t('skills.discovery.noDescription')}</p>}
     {result ? <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-faint">
-      <span>{t('skills.discovery.installs', { count: result.installs.toLocaleString(locale()) })}</span>
+      <span>{t('skills.discovery.installs', { count: formatCount(result.installs) })}</span>
       <a href={directoryUrl!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-ink-soft hover:underline">
         {t('skills.discovery.directoryPage')}<ExternalLink size={12} />
       </a>

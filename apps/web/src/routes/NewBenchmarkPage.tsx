@@ -29,7 +29,7 @@ import { MobileNavigationButton } from '../components/MobileNavigation'
 import { AGENT_LABELS } from '../components/AgentIcon'
 import { Banner, Button, Field, IconButton, InfoHint, cx } from '../components/ui'
 import { availabilityOf, unavailableReason, useAgentAvailability } from '../lib/agents'
-import { discardAttachment, formatBytes, uploadAttachment } from '../lib/attachments'
+import { discardAttachment, uploadAttachment } from '../lib/attachments'
 import {
   comparisonDrafts,
   comparisonsFromBenchmark,
@@ -44,7 +44,8 @@ import {
   type LineupRow,
 } from '../lib/benchmark-lineup'
 import { useBenchmarkPresets, useBenchmarks, useCreateBenchmark, useUpdateBenchmarkPreset } from '../lib/benchmarks'
-import { formatCount, useTranslate } from '../lib/i18n'
+import { formatBytes, formatCount } from '../lib/format'
+import { useTranslate } from '../lib/i18n'
 import { useUserSettings } from '../lib/user-settings'
 import { useMediaQuery } from '../lib/viewport'
 

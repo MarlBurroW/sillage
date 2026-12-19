@@ -4,7 +4,7 @@ import { MoreHorizontal, ChevronRight, FileText, GitBranch, MessagesSquare } fro
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { isAudioType, isPlayableMediaType, parseSessionMessage, type ContentBlock, type SessionMessageEnvelope } from '@sillage/protocol'
-import { formatBytes } from '../../lib/attachments'
+import { formatBytes } from '../../lib/format'
 import { renderableBlocks, type MessageItem } from '../../lib/chat-fold'
 import type { MessageResources } from '../../lib/markdown'
 import { MockupMessageContext } from '../../lib/mockups'

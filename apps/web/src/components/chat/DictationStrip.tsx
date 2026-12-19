@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { formatClock } from '../../lib/format'
 import { useTranslate } from '../../lib/i18n'
 import type { DictationState } from '../../lib/voice/dictation'
 import { cx } from '../ui'
@@ -38,12 +39,11 @@ export function DictationStrip({ state, takeLevel, className }: {
     return () => clearInterval(timer)
   }, [recording, takeLevel])
 
-  const seconds = Math.floor(elapsed / 1_000)
   return (
     <div role="status" aria-label={t('composer.dictate.recording')} className={cx('flex items-center gap-2 px-1', className)}>
       <span className={cx('size-2 shrink-0 rounded-full bg-critical', recording ? 'animate-pulse' : 'opacity-40')} />
       <span className="shrink-0 text-xs text-ink-soft tabular-nums">
-        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+        {formatClock(elapsed)}
       </span>
       {!recording ? (
         // Late: the last words usually come before anyone could read it.

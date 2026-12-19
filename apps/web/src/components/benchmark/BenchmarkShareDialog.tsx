@@ -11,7 +11,7 @@ import {
   type BenchmarkShareDto,
   type BenchmarkShareOptions,
 } from '@sillage/protocol'
-import { formatBytes } from '../../lib/attachments'
+import { formatBytes } from '../../lib/format'
 import {
   benchmarkArchiveUrl,
   openPagePreview,

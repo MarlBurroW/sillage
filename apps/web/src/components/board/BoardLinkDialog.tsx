@@ -16,7 +16,7 @@ import {
 import { useResetHiddenIssues, useSaveBoardLink, useSyncBoard, useUnlinkBoard } from '../../lib/board-link'
 import { startingConfig } from '../../lib/card-launch'
 import { translateError, useTranslate } from '../../lib/i18n'
-import { formatAgo } from '../../lib/loops'
+import { formatAgo } from '../../lib/format'
 import { useUserSettings } from '../../lib/user-settings'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { useAgentSettings } from '../chat/agent-settings'

@@ -5,7 +5,7 @@ import { toolEdits, type EditPresentation } from './tool-edits'
 import type { ToolItem } from './chat-fold'
 import { translate, type MessageKey } from './i18n'
 import { EFFORT_KEYS } from './effort-labels'
-import { formatTokens } from './tokens'
+import { formatDuration, formatTokens } from './format'
 
 export type ToolOrigin = { kind: 'native' | 'sillage' | 'mcp'; server: string; name: string }
 
@@ -224,7 +224,7 @@ export function toolSummary(tool: ToolItem, edits: EditPresentation | null = too
   const subject = SUBJECT_TOOLS.has(tool.name) ? text(input, 'subject') : null
   if (subject) return { text: subject, mono: false }
   if (tool.name === 'Sleep' && typeof input?.durationMs === 'number' && Number.isFinite(input.durationMs)) {
-    return { text: translate('tool.summary.sleep', { seconds: input.durationMs / 1000 }), mono: false }
+    return { text: translate('tool.summary.sleep', { duration: formatDuration(input.durationMs) }), mono: false }
   }
   const keys = web && input?.type === 'findInPage' ? ['pattern', 'query', 'url']
     : web && input?.type === 'openPage' ? ['url', 'query']

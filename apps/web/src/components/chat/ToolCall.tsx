@@ -1,4 +1,4 @@
-import { formatBytes } from '../../lib/attachments'
+import { formatBytes, formatDuration } from '../../lib/format'
 import { Logo } from '../Logo'
 import { toolEdits } from '../../lib/tool-edits'
 import { toolWebInput } from '../../lib/tool-web-input'
@@ -76,18 +76,6 @@ export function ToolStatusIcon({ status }: { status: ToolItem['status'] }) {
   if (status === 'failed') return <CircleAlert size={13} className="shrink-0 text-critical" />
   if (status === 'interrupted') return <CircleSlash size={13} className="shrink-0 text-ink-faint" />
   return <CircleCheck size={13} className="shrink-0 text-positive" />
-}
-
-/**
- * Duration at suitable precision. Name minutes instead of accumulating seconds: multi-minute
- * subagents are common and 185.0 s requires repeated mental conversion.
- */
-export function formatDuration(ms: number): string {
-  if (ms < 1000) return `${ms} ms`
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`
-
-  const seconds = Math.round(ms / 1000)
-  return `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')} s`
 }
 
 /** File language declared by the call, when available. */

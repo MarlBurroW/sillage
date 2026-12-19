@@ -210,7 +210,7 @@ try {
       }
       assert.match(await heading('agent-effort').innerText(),/Auditer le module/,'The description stays the summary')
       assert.match(await heading('advisor').innerText(),/Conseiller[\s\S]*claude-opus-5-5/,'The advisor row names the consulted model')
-      assert.equal(await heading('advisor').locator('.sg-tool-qualifier').textContent(),'25.5 k tokens')
+      assert.equal(await heading('advisor').locator('.sg-tool-qualifier').textContent(),'25,5 k tokens')
       assert.equal(await heading('advisor-text').locator('.sg-tool-qualifier').count(),0,'No usage reported, no pill')
       for (const [id,expected] of [['codex-edit','+1−1'],['claude-edit','+2−1'],['opencode-patch','+2−1'],['write','+3']]) {
         assert.equal(await heading(id).locator('.sg-tool-counts').textContent(),expected)

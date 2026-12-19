@@ -45,11 +45,3 @@ export async function uploadAttachment(file: File, endpoint = '/api/attachments'
 export function discardAttachment(id: string): Promise<void> {
   return api.delete<void>(`/api/attachments/${id}`)
 }
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} o`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} ko`
-  // Gigabytes serve explorer uploads rather than attachments capped at 20 MB: a 4300.5 MB label is unreadable.
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} Mo`
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} Go`
-}

@@ -4,12 +4,11 @@ import { worktreeDisplayState, type StatusBarFormat, type UsageWindow } from '@s
 import { AGENT_LABELS, AgentIcon } from '../../AgentIcon'
 import { WORKTREE_STATE_TEXT, WorktreeStateIcon } from '../../WorktreeTag'
 import { cx } from '../../ui'
-import { formatUsd } from '../../../lib/consumption'
 import type { Locale, MessageKey, MessageParams } from '../../../lib/i18n'
 import { useNow } from '../../../lib/now'
 import type { StatusData } from '../../../lib/status-data'
 import type { StatusItem } from '../../../lib/status-bar'
-import { formatTokens } from '../../../lib/tokens'
+import { formatClock, formatTokens, formatUsd } from '../../../lib/format'
 import { shortWindowLabel } from '../../../lib/usage'
 import { readContext } from '../../../lib/context-usage'
 import { CRITICAL_RATIO, GaugeRingArcs, WARN_RATIO, contextDetail } from '../ContextMeter'
@@ -98,15 +97,6 @@ export function ListGauge({ ratio, fill, mark }: { ratio: number; fill?: number;
       <span className={cx('tabular-nums', TONE_TEXT[toneOf(ratio)])}>{Math.round(ratio * 100)} %</span>
     </span>
   )
-}
-
-/** A clock face, `2:14` or `1:02:14`: tool durations' `12.0 s` would flicker at each tick. */
-export function formatClock(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000))
-  const hours = Math.floor(total / 3600)
-  const minutes = Math.floor((total % 3600) / 60)
-  const seconds = String(total % 60).padStart(2, '0')
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`
 }
 
 /** Ticks only while mounted, that is while a turn runs and the clock is on the line. */

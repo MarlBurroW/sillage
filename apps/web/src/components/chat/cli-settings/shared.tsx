@@ -10,8 +10,8 @@ import {
 } from '@sillage/protocol'
 import { catalogModel, effortLabel, effortsFor } from '../../../lib/agents'
 import { withAccount, type AccountConfig } from '../../../lib/agent-accounts'
-import { locale, type MessageKey, type MessageParams } from '../../../lib/i18n'
-import { formatContextWindow } from '../../../lib/tokens'
+import type { MessageKey, MessageParams } from '../../../lib/i18n'
+import { formatContextWindow, formatCount } from '../../../lib/format'
 import { setting, type SettingChoice, type SettingGroup, type SettingOption, type SummarySegment } from '../ComposerSettings'
 
 /**
@@ -78,7 +78,7 @@ export interface SettingsModel {
 
 /** A model's context window as the picker shows it; nothing when no source knows it. */
 export function contextMeta(tokens: number | null | undefined, t: Translate): SettingOption['meta'] {
-  return tokens ? { text: formatContextWindow(tokens), label: t('composer.model.context', { count: tokens.toLocaleString(locale()) }) } : undefined
+  return tokens ? { text: formatContextWindow(tokens), label: t('composer.model.context', { count: formatCount(tokens) }) } : undefined
 }
 
 /**

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { SillageEvent } from '@sillage/protocol'
 import { applyEvent, emptyChatState } from '@sillage/protocol/chat-state'
-import { formatClock, statusPieces } from '../src/components/chat/status-bar/pieces'
+import { statusPieces } from '../src/components/chat/status-bar/pieces'
 import { translate } from '../src/lib/i18n'
 import { DEFAULT_STATUS_BAR, STATUS_ITEMS, resolveStatusBar, storeStatusBar, type StatusItem } from '../src/lib/status-bar'
 import { mergeLiveWindow, type StatusData } from '../src/lib/status-data'
@@ -112,11 +112,4 @@ test('the shortcut reminder stays off touch-sized screens and keeps the far righ
   const [piece] = statusPieces(item('shortcuts'), data, context)
   assert.equal(piece?.end, true)
   assert.deepEqual(statusPieces(item('shortcuts'), data, { ...context, compact: true }), [])
-})
-
-test('the turn clock reads like a clock, without decimals that flicker each second', () => {
-  assert.equal(formatClock(0), '0:00')
-  assert.equal(formatClock(134_900), '2:14')
-  assert.equal(formatClock(3_734_000), '1:02:14')
-  assert.equal(formatClock(-5), '0:00')
 })

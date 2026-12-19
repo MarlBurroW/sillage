@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AgentIcon } from '../../../apps/web/src/components/AgentIcon'
 import { Badge, Banner, Button, IconButton, Segmented, cx } from '../../../apps/web/src/components/ui'
 import { Tooltip } from '../../../apps/web/src/components/ui/Tooltip'
-import { formatBytes } from '../../../apps/web/src/lib/attachments'
+import { formatBytes } from '../../../apps/web/src/lib/format'
 import type { Consumer, ConsumerKind, Edition, Role, Snapshot } from './data'
 
 const HISTORY = 60

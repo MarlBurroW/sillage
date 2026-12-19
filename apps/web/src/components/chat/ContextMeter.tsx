@@ -1,6 +1,7 @@
 import type { ContextState } from '../../lib/chat-fold'
 import { readContext, type ContextReading } from '../../lib/context-usage'
-import { useTranslate, type MessageKey, type MessageParams } from '../../lib/i18n'
+import { formatTokens } from '../../lib/format'
+import { locale, useTranslate, type MessageKey, type MessageParams } from '../../lib/i18n'
 import { cx } from '../ui'
 
 /** Beyond this threshold compaction approaches and indicator tone changes. */
@@ -9,17 +10,13 @@ export const CRITICAL_RATIO = 0.9
 
 const RADIUS = 7
 
-function formatTokens(count: number): string {
-  if (count < 1000) return String(count)
-  if (count < 1_000_000) return `${Math.round(count / 1000)} k`
-  return `${(count / 1_000_000).toFixed(1)} M`
-}
+const wholeTokens = (count: number) => formatTokens(count, locale(), { whole: true })
 
 /**
  * The three figures behind a context gauge: used, where auto-compaction starts, window. One text
  * for the composer's ring and the status line's piece, which show the same gauge.
  */
-export function contextDetail(reading: ContextReading, t: (key: MessageKey, params?: MessageParams) => string, format: (count: number) => string = formatTokens): string {
+export function contextDetail(reading: ContextReading, t: (key: MessageKey, params?: MessageParams) => string, format: (count: number) => string = wholeTokens): string {
   const used = format(reading.usedTokens)
   const max = format(reading.maxTokens)
   return reading.thresholdTokens === null

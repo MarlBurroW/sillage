@@ -2,7 +2,7 @@ import type { WorkflowAgent, WorkflowAgentState, WorkflowProgress } from '@silla
 import { ChevronRight, Circle, CircleCheck, CircleDot, CircleX } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
-import { formatTokens } from '../../lib/tokens'
+import { formatTokens } from '../../lib/format'
 import { workflowPhaseGroups } from '../../lib/workflows'
 import { Tooltip } from '../ui/Tooltip'
 import { cx } from '../ui'

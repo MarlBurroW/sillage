@@ -42,7 +42,7 @@ import {
   useWaitingRuns,
   type MetricKey,
 } from '../lib/benchmarks'
-import { formatBytes } from '../lib/attachments'
+import { formatBytes } from '../lib/format'
 import { downloadText } from '../lib/download'
 import { relativeDate } from '../lib/dates'
 import { locale, useTranslate } from '../lib/i18n'

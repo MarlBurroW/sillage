@@ -17,7 +17,8 @@ import { ApiRequestError } from '../../lib/api'
 import { useProjectMemory } from '../../lib/memory'
 import { useProjectDefaults } from '../../lib/user-settings'
 import { formatDateTime } from '../../lib/dates'
-import { locale, useTranslate } from '../../lib/i18n'
+import { formatCount } from '../../lib/format'
+import { useTranslate } from '../../lib/i18n'
 import {
   mergedForImport,
   placeOf,
@@ -127,7 +128,7 @@ export function MarkdownEditor({
           </>
         ) : null}
         <span className="text-xs text-ink-faint">
-          {t('instructions.count', { count: text.length.toLocaleString(locale()) })}
+          {t('instructions.count', { count: formatCount(text.length) })}
         </span>
         {footer}
       </div>

@@ -4,7 +4,7 @@ import type { TaskItem } from '../../lib/chat-fold'
 import { useTranslate } from '../../lib/i18n'
 import { cx } from '../ui'
 import { Markdown } from './Markdown'
-import { formatDuration } from './ToolCall'
+import { formatDuration } from '../../lib/format'
 
 /**
  * Report from work completed outside a turn. Collapse by default: late thousand-word reports may

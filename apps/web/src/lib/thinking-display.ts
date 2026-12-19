@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { formatDuration } from './format'
 import type { MessageKey } from './i18n'
 
 /**
@@ -84,7 +85,5 @@ export function useThinkingShown(): boolean {
  */
 export function thinkingDuration(ms: number): string | null {
   const seconds = Math.round(ms / 1000)
-  if (seconds < 1) return null
-  if (seconds < 60) return `${seconds} s`
-  return `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')} s`
+  return seconds < 1 ? null : formatDuration(seconds * 1000)
 }

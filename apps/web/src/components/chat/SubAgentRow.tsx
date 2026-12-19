@@ -4,7 +4,8 @@ import { useTranslate } from '../../lib/i18n'
 import type { SubAgent } from '../../lib/subagents'
 import { subAgentLabel, subAgentSubtitle } from '../../lib/subagents'
 import { cx } from '../ui'
-import { ToolStatusIcon, formatDuration } from './ToolCall'
+import { formatDuration } from '../../lib/format'
+import { ToolStatusIcon } from './ToolCall'
 
 /** One second: slower ticks look frozen, faster ones add no information. */
 const TICK_MS = 1000
