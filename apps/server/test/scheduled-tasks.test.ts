@@ -30,7 +30,7 @@ import type { AgentRegistry } from '../src/agents/registry.js'
 import type { Config } from '../src/config.js'
 import { EventLog } from '../src/events/event-log.js'
 import { TaskScheduler, buildRunPrompt } from '../src/scheduler/task-scheduler.js'
-import { runCheck, runScript, verdictOf } from '../src/scheduler/check.js'
+import { runCheck, runScript, signalCheckTree, verdictOf } from '../src/scheduler/check.js'
 import { parseCheckNotice } from '../src/scheduler/check-notice.js'
 import { approveScheduleCheck, createScheduledTask, deleteScheduledTask, updateScheduledTask } from '../src/scheduler/tasks.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
@@ -39,7 +39,7 @@ import { ScheduleRequests } from '../src/sessions/agent-requests-schedules.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { Notifications, OutgoingNotification } from '../src/notifications/dispatcher.js'
 import { writeDateFormat } from '../src/settings/user-settings.js'
-import { killAfter, running, writtenPids } from './process-support.js'
+import { goneWithin, killAfter, running, writtenPids } from './process-support.js'
 
 const MINUTE = 60_000
 
@@ -644,8 +644,8 @@ test('an aborted script ends with what it started, SIGKILLed when it ignores SIG
   abort.abort()
   const result = await pending
   assert.ok(Date.now() - aborted >= 900, 'SIGTERM was ignored: SIGKILL ended the group after the grace')
-  assert.equal(running(shell!), false)
-  assert.equal(running(sleep!), false)
+  assert.ok(await goneWithin(shell!))
+  assert.ok(await goneWithin(sleep!))
   assert.equal(result.exitCode, null)
   assert.equal(result.timedOut, false)
   assert.match(result.stderr, /Interrupted: Sillage stopped/)
@@ -654,6 +654,22 @@ test('an aborted script ends with what it started, SIGKILLed when it ignores SIG
   const late = await runScript('touch started', { cwd: dir, env: {}, timeoutMs: 60_000, description: 'test', signal: abort.signal })
   assert.equal(existsSync(join(dir, 'started')), false)
   assert.equal(late.exitCode, null)
+})
+
+test('a check is signalled through its group, and on Windows never through the ID of a root already gone', () => {
+  const calls: unknown[] = []
+  const kill = (pid: number, signal: NodeJS.Signals, platform?: NodeJS.Platform) => { calls.push([pid, signal, platform]) }
+  const alive = { pid: 42, exitCode: null, signalCode: null }
+  const exited = { pid: 42, exitCode: 1, signalCode: null }
+  const killed = { pid: 42, exitCode: null, signalCode: 'SIGTERM' as const }
+  signalCheckTree(alive, 'SIGTERM', { platform: 'win32', kill })
+  // `taskkill` ended the tree at once; Windows may since have given its root's ID to another process.
+  signalCheckTree(exited, 'SIGKILL', { platform: 'win32', kill })
+  signalCheckTree(killed, 'SIGKILL', { platform: 'win32', kill })
+  // A process group outlives its leader while what the script started still runs.
+  signalCheckTree(exited, 'SIGKILL', { platform: 'linux', kill })
+  signalCheckTree({ pid: undefined, exitCode: null, signalCode: null }, 'SIGTERM', { platform: 'linux', kill })
+  assert.deepEqual(calls, [[42, 'SIGTERM', 'win32'], [42, 'SIGKILL', 'linux']])
 })
 
 test('stopping the scheduler ends a check still running; its run stays checking for the next start', async (t) => {
@@ -665,8 +681,8 @@ test('stopping the scheduler ends a check still running; its run stays checking 
 
   await scheduler.stop()
   // Its own process group, and under systemd its own scope: nothing but the stop ended them.
-  assert.equal(running(shell!), false, 'the check outlived the scheduler')
-  assert.equal(running(sleep!), false, 'what the check started outlived the scheduler')
+  assert.ok(await goneWithin(shell!), 'the check outlived the scheduler')
+  assert.ok(await goneWithin(sleep!), 'what the check started outlived the scheduler')
   // Ended, not failed: no verdict, no failure announced, no session.
   assert.deepEqual(runs().map((run) => run.status), ['checking'])
   assert.deepEqual(notified, [])

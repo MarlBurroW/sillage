@@ -18,7 +18,7 @@ import { benchmarkRuns, benchmarks as benchmarkTable, conversations, events, ope
 import { BenchmarkRunner, benchmarkInputDir } from '../src/benchmarks/runner.js'
 import { eq } from 'drizzle-orm'
 import type { AppContext } from '../src/http/context.js'
-import { killAfter, running, writtenPids } from './process-support.js'
+import { goneWithin, killAfter, writtenPids } from './process-support.js'
 
 /** Journal entries at the given millisecond offsets, in order. */
 function journal(steps: [number, SillageEvent][]): JournalEntry[] {
@@ -656,8 +656,8 @@ test('benchmark check: stopping the runner ends a script still running; its run 
   killAfter(t, shell!, sleep!)
 
   await runner.stop()
-  assert.equal(running(shell!), false, 'the check outlived the runner')
-  assert.equal(running(sleep!), false, 'what the check started outlived the runner')
+  assert.ok(await goneWithin(shell!), 'the check outlived the runner')
+  assert.ok(await goneWithin(sleep!), 'what the check started outlived the runner')
   // No verdict from a script cut short: the next start reruns it.
   assert.equal(status(), 'checking')
 })

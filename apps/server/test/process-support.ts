@@ -23,6 +23,21 @@ export function running(pid: number): boolean {
   }
 }
 
+/**
+ * Whether `pid` is gone within `ms`. A process its stop ended may still be on its way out when the
+ * stop resolves: the stop waits for the pipes to close, and an exiting process closes them before
+ * the kernel shows it as a zombie, a moment a loaded machine can stretch. One that outlived the
+ * stop is still running at the deadline.
+ */
+export async function goneWithin(pid: number, ms = 2000): Promise<boolean> {
+  const deadline = Date.now() + ms
+  while (running(pid)) {
+    if (Date.now() > deadline) return false
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  return true
+}
+
 /** The process IDs a script wrote to these files in `dir`, once all are there. */
 export async function writtenPids(dir: string, files: string[]): Promise<number[]> {
   const deadline = Date.now() + 10_000

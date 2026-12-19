@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { chmod, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -182,6 +182,25 @@ export class ScriptRuns {
   }
 }
 
+/**
+ * Sends `signal` to a check's processes. Elsewhere than Windows they are the script's process
+ * group, which outlives its leader while what it started runs: the group gets the signal whatever
+ * the leader did. Windows has no groups: `taskkill /T` walks the tree from the root's ID, which the
+ * system may give another process once the root has exited. Past that point a call would end a
+ * stranger's tree and could no longer reach this one (an orphan has no parent left to be found
+ * through), so none is made: the second of a timeout's or a stop's two signals, or a timeout after
+ * the script exited with something still holding its output.
+ */
+export function signalCheckTree(
+  child: Pick<ChildProcess, 'pid' | 'exitCode' | 'signalCode'>,
+  signal: NodeJS.Signals,
+  { platform = process.platform, kill = killTree }: { platform?: NodeJS.Platform; kill?: typeof killTree } = {},
+): void {
+  if (child.pid === undefined) return
+  if (platform === 'win32' && (child.exitCode !== null || child.signalCode !== null)) return
+  kill(child.pid, signal, platform)
+}
+
 function execute(
   argv: string[],
   cwd: string,
@@ -221,9 +240,7 @@ function execute(
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     })
-    const kill = (signal: NodeJS.Signals) => {
-      if (child.pid) killTree(child.pid, signal)
-    }
+    const kill = (signal: NodeJS.Signals) => signalCheckTree(child, signal)
     let killer: NodeJS.Timeout | undefined
     const terminate = (graceMs: number) => {
       kill('SIGTERM')
