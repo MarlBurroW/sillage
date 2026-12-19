@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-6">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="See the tokens and API-equivalent cost of your agents by period, CLI, model, project, Sillage account and session, and what a single session used.">
   <meta property="og:url" content="https://usesillage.dev/guide/consumption.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-2" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-insights">Insights and sharing</a></p>
           <h1>Understand token consumption and cost</h1>
           <p class="lede">See the tokens and API-equivalent cost of your agents by period, CLI, model, project, Sillage account and session, and what a single session used.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -145,10 +149,10 @@
 <li>The context window gauge, the worktree state and the linked card, if any.</li>
 <li>The model, the account the session runs on, and the size of its history.</li>
 </ul>
-<p>The cost is priced exactly as on the consumption page. The session list can also show cost, tokens, context and turns on each row: pick the <span class="ui-path"><span class="ui">Usage</span></span> or <span class="ui-path"><span class="ui">Complete</span></span> preset in <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Appearance</span></span>, see <a href="appearance-and-preferences.html">appearance-and-preferences</a>.</p>
+<p>The cost is priced exactly as on the consumption page. The session list can also show cost, tokens, context and turns on each row: pick the <span class="ui-path"><span class="ui">Usage</span></span> or <span class="ui-path"><span class="ui">Complete</span></span> preset in <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Appearance</span></span>, see <a href="appearance-and-preferences.html">Appearance and preferences</a>.</p>
 <h2 id="show-the-cost-in-the-status-line" data-alternate="afficher-le-cout-dans-la-barre-d-etat">Show the cost in the status line<a class="anchor" href="#show-the-cost-in-the-status-line" aria-label="Link to this section">#</a></h2>
-<p>Inside a conversation, the status line can show the session's cost. Click <span class="ui-path"><span class="ui">Customize the status line</span></span>, turn on <span class="ui-path"><span class="ui">API-equivalent cost</span></span>, and drag it where you want it. <span class="ui-path"><span class="ui">Session tokens</span></span> (on by default) and <span class="ui-path"><span class="ui">Last turn tokens</span></span> sit beside it. The cost item hides itself when it is zero. See <a href="composer-and-status-line.html">composer-and-status-line</a>.</p>
-<p>For subscription quotas rather than cost, see <a href="usage-limits.html">usage-limits</a>.</p>
+<p>Inside a conversation, the status line can show the session's cost. Click <span class="ui-path"><span class="ui">Customize the status line</span></span>, turn on <span class="ui-path"><span class="ui">API-equivalent cost</span></span>, and drag it where you want it. <span class="ui-path"><span class="ui">Session tokens</span></span> (on by default) and <span class="ui-path"><span class="ui">Last turn tokens</span></span> sit beside it. The cost item hides itself when it is zero. See <a href="composer-and-status-line.html">Composer and status line</a>.</p>
+<p>For subscription quotas rather than cost, see <a href="usage-limits.html">Usage limits</a>.</p>
         </div>
         <footer class="guide-footer">
           <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="usage-limits.html"><strong>Handle subscription limits and resume after them</strong><span>See how much of your subscription quota is used, know what happens when a limit stops a turn, and let Sillage resume the session once the limit lifts.</span></a><a href="agent-accounts.html"><strong>Use several accounts per agent</strong><span>Add extra subscriptions or API keys for an agent, then choose which one each conversation runs on.</span></a><a href="composer-and-status-line.html"><strong>Set up the composer and the status line</strong><span>Choose the model, effort and permissions of a conversation, pin the controls you use most, pick what the status line shows, and dictate a prompt.</span></a><a href="find-your-work.html"><strong>Find your conversations, files and commands</strong><span>Search messages, projects, cards and files from the palette, search inside a thread, filter the session list, and move around with the keyboard.</span></a><a href="appearance-and-preferences.html"><strong>Set your appearance and personal preferences</strong><span>Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio and news feeds.</span></a></div></section>

@@ -14,7 +14,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-6">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -25,10 +25,13 @@
   <meta property="og:description" content="Télécharge Sillage Desktop pour macOS, Windows ou Linux, ou installe Sillage Server en une commande sur un hôte que tu contrôles.">
   <meta property="og:url" content="https://usesillage.dev/fr/download.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/download.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un colis illustre les téléchargements de Sillage Desktop et Server.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../pages.js?v=trace-6" defer onerror="document.querySelector('[data-platform-filter]').hidden = true"></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../pages.js?v=trace-7" defer onerror="document.querySelector('[data-platform-filter]').hidden = true"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -78,15 +81,15 @@
               <ol class="setup-steps">
                 <li data-drawing="folder">
                   <h4>Déplace Sillage dans Applications</h4>
-                  <p>Ouvre le <code>.dmg</code> et glisse Sillage dans Applications pour que l’appli puisse se mettre à jour.</p>
+                  <p>Ouvre le <code>.dmg</code> et glisse Sillage dans Applications pour que l’app puisse se mettre à jour.</p>
                 </li>
                 <li data-drawing="git">
                   <h4>Vérifie que tu as Git</h4>
                   <p>S’il te manque Git, installe les outils en ligne de commande d’Apple.</p>
                 </li>
                 <li data-drawing="notice">
-                  <h4>Ouvre l’appli</h4>
-                  <p>L’appli n’est pas encore notariée. Si macOS la bloque, consulte le <a class="link" href="guide/install-desktop.html#installer-sur-macos">guide de démarrage</a>.</p>
+                  <h4>Ouvre l’app</h4>
+                  <p>L’app n’est pas encore notariée. Si macOS la bloque, consulte le <a class="link" href="guide/install-desktop.html#installer-sur-macos">guide de démarrage</a>.</p>
                 </li>
               </ol>
             </details>
@@ -98,16 +101,16 @@
               <summary>Premier lancement sur Windows</summary>
               <ol class="setup-steps">
                 <li data-drawing="git">
-                  <h4>Installe Git pour Windows</h4>
-                  <p>Sillage utilise Git et Bash, tous deux fournis avec <a class="link" href="https://git-scm.com/download/win">Git pour Windows</a>.</p>
+                  <h4>Installe Git for Windows</h4>
+                  <p>Sillage utilise Git et Bash, tous deux fournis avec <a class="link" href="https://git-scm.com/download/win">Git for Windows</a>.</p>
                 </li>
                 <li data-drawing="folder">
                   <h4>Lance l’installeur</h4>
                   <p>Ouvre le fichier <code>.exe</code>. Sillage s’installe pour ton compte, sans droits d’administration.</p>
                 </li>
                 <li data-drawing="notice">
-                  <h4>Ouvre l’appli</h4>
-                  <p>L’appli n’est pas encore signée. Si SmartScreen affiche une alerte, consulte le <a class="link" href="guide/install-desktop.html#installer-sur-windows">guide de démarrage</a>.</p>
+                  <h4>Ouvre l’app</h4>
+                  <p>L’app n’est pas encore signée. Si SmartScreen affiche une alerte, consulte le <a class="link" href="guide/install-desktop.html#installer-sur-windows">guide de démarrage</a>.</p>
                 </li>
               </ol>
             </details>
@@ -145,7 +148,7 @@
             <div data-platform-note="linux"><dt>Linux</dt><dd>x64 ou arm64, sur Ubuntu 22.04, Debian 12 ou une distribution plus récente.</dd></div>
             <div><dt>Agents</dt><dd>Installe les CLI depuis l’application, puis connecte-toi avec tes propres comptes. Un CLI déjà installé sur l’ordinateur est pris en compte.</dd></div>
             <div><dt>Mémoire</dt><dd>Sillage lui-même demande peu. Chaque session en cours consomme ce dont son CLI a besoin : une session Claude Code prend 400 à 500 Mo.</dd></div>
-            <div><dt>Téléphone</dt><dd>Active <a class="link" href="guide/remote-access.html#desktop-activer-l-acces-a-distance">l’accès distant avec Tailscale</a>. Garde l’appli ouverte et l’ordinateur allumé.</dd></div>
+            <div><dt>Téléphone</dt><dd>Active <a class="link" href="guide/remote-access.html#desktop-activer-l-acces-a-distance">l’accès distant avec Tailscale</a>. Garde l’app ouverte et l’ordinateur allumé.</dd></div>
           </dl>
         </div>
       </div>
@@ -201,7 +204,7 @@
             <h3 id="server-guides-title">Guides</h3>
             <p>Les autres façons d’installer Server, et comment y accéder depuis tes appareils.</p>
           </div>
-          <div class="install-list"><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md"><span>Installation et mises à jour</span><span>Le script, ses options, les mises à jour</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/remote-access.md"><span>Accès distant</span><span>Tailscale ou HTTPS</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#docker"><span>Docker</span><span>Image amd64 et arm64</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/windows.md"><span>Windows</span><span>Par WSL2</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md"><span>Kubernetes</span><span>Chart Helm</span></a></div>
+          <div class="install-list"><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md"><span>Installation et mises à jour</span><span>Le script, ses options, les mises à jour</span></a> <a href="guide/remote-access.html"><span>Accès distant</span><span>Tailscale ou HTTPS</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#docker"><span>Docker</span><span>Image amd64 et arm64</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/windows.md"><span>Windows</span><span>Par WSL2</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md"><span>Kubernetes</span><span>Chart Helm</span></a></div>
         </div>
       </div>
     </section>

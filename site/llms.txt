@@ -2,7 +2,7 @@
 
 > Sillage is a self-hosted workspace for coding agents: it runs the native CLIs of Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot, with conversations that persist, worktrees, a project board, shared instructions and memory, MCP servers, schedules and automations. It comes as Sillage Desktop (an app for one person on their computer) and Sillage Server (a service reachable from a browser and a phone).
 
-The user guide below explains what Sillage can do and where each setting lives in its interface. Each page states where to find the feature, who may change it and which editions offer it. Inside Sillage, agents read the same guide with the `sillage` MCP server's `search_guide` and `read_guide` tools, matched to the installed version. French versions live under https://usesillage.dev/fr/guide/.
+The user guide below explains what Sillage can do and where each setting lives in its interface. Each page states where to find the feature, who may change it and which editions offer it. Inside Sillage, agents read the same guide with the `sillage` MCP server's `search_guide` and `read_guide` tools, matched to the installed version. This website also covers features in development. See https://usesillage.dev/fr/docs.html#guides for the French guide.
 
 ## Get started
 

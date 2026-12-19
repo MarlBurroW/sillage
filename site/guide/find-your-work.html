@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-6">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Search messages, projects, cards and files from the palette, search inside a thread, filter the session list, and move around with the keyboard.">
   <meta property="og:url" content="https://usesillage.dev/guide/find-your-work.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-2" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
           <h1>Find your conversations, files and commands</h1>
           <p class="lede">Search messages, projects, cards and files from the palette, search inside a thread, filter the session list, and move around with the keyboard.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -146,11 +150,11 @@
 <p>In a project's column:</p>
 <ol>
 <li>Click <span class="ui-path"><span class="ui">Filter sessions</span></span> (the magnifier next to the heading), then type in <span class="ui-path"><span class="ui">Find a session…</span></span>. It matches titles, and worktree or branch names. <span class="ui-path"><span class="ui">Clear the filter</span></span> empties it, <kbd>Esc</kbd> closes it.</li>
-<li>Sessions grouped under topics fold and unfold; the filter opens the groups that match. See <a href="topics.html">topics</a>.</li>
+<li>Sessions grouped under topics fold and unfold; the filter opens the groups that match. See <a href="topics.html">Topics</a>.</li>
 <li>Archived sessions sit at the bottom under &quot;Archived&quot;, folded. Open it to read them, and use <span class="ui-path"><span class="ui">Unarchive</span></span> on a row to bring one back.</li>
 <li><span class="ui-path"><span class="ui">Refresh the list</span></span> reloads the list from the column's <code>…</code> menu.</li>
 </ol>
-<p>Point at a row to see a preview of the session's details, or open its <code>…</code> menu for rename, favorite, topic and archive actions (see <a href="conversations.html">conversations</a>).</p>
+<p>Point at a row to see a preview of the session's details, or open its <code>…</code> menu for rename, favorite, topic and archive actions (see <a href="conversations.html">Conversations</a>).</p>
 <h3 id="choose-what-each-row-shows" data-alternate="choisir-ce-que-chaque-ligne-montre">Choose what each row shows<a class="anchor" href="#choose-what-each-row-shows" aria-label="Link to this section">#</a></h3>
 <ol>
 <li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Appearance</span></span> and the <span class="ui-path"><span class="ui">Interface</span></span> category.</li>

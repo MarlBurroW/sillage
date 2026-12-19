@@ -85,7 +85,7 @@ if (sessionRoute) {
     back.setAttribute('aria-disabled', String(index === 0))
     next.setAttribute('aria-disabled', String(index === panels.length - 1))
     const { hash } = location
-    const target = document.getElementById(hash.slice(1))
+    const target = fragmentTarget(hash)
     syncLanguageLinks(target?.matches('#start, .first-step, #guides, .guide-group') ? hash : '')
   }
 

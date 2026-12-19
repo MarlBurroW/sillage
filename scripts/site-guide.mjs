@@ -97,7 +97,7 @@ const STRINGS = {
     untranslated: 'Cette page n’est pas encore traduite : voici sa version anglaise.',
     callout: { NOTE: 'Note', TIP: 'Astuce', WARNING: 'Attention' },
     menu: 'Guide',
-    enlarge: (alt) => `Agrandir : ${alt}`,
+    enlarge: (alt) => `Agrandir\u00a0: ${alt}`,
     titleSuffix: 'guide de Sillage',
   },
 }
@@ -432,7 +432,8 @@ function markdownDocument(entry, lang) {
 function shellOf(lang, slug) {
   const file = lang === 'en' ? 'docs.html' : `${lang}/docs.html`
   const html = readFileSync(new URL(file, site), 'utf8').replace(/^<!-- Built by [^\n]*\n/m, '')
-  const head = html.slice(0, html.indexOf('<main id="main">'))
+  // Articles share the docs shell, but never render the first-session panorama.
+  const head = html.slice(0, html.indexOf('<main id="main">')).replace(/^  <link [^>]+ data-docs-only>\n/gm, '')
   const tail = html.slice(html.indexOf('</main>') + '</main>'.length)
   const ownSwitch = lang === 'en' ? 'fr/docs.html' : '../docs.html'
   const otherSwitch = lang === 'en' ? `fr/guide/${slug}.html` : `../guide/${slug}.html`
@@ -440,12 +441,14 @@ function shellOf(lang, slug) {
   const rebase = (part) => part
     .replaceAll(`href="${ownSwitch}"`, `href="${otherSwitch}"`)
     .replace(/\b(href|src)="(?![a-z]+:|#|\/)([^"]*)"/g, '$1="../$2"')
-  return { head: rebase(head), tail: rebase(tail) }
+  const version = html.match(/<p class="guide-version">.*?<\/p>/)?.[0]
+  if (!version) throw new Error(`Missing guide version notice in ${file}`)
+  return { head: rebase(head), tail: rebase(tail), version: rebase(version) }
 }
 
 function pageHead(head, entry, lang) {
   const path = lang === 'en' ? `guide/${entry.slug}.html` : `${lang}/guide/${entry.slug}.html`
-  const title = `${entry.title}: ${STRINGS[lang].titleSuffix}`
+  const title = entry.title + STRINGS[lang].colon + STRINGS[lang].titleSuffix
   const description = escapeHtml(entry.summaryText)
   return head
     .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`)
@@ -499,7 +502,13 @@ function navHtml(context, lang, current, outline) {
 // two outlines diverge, instead of pointing to an unrelated section.
 function articleBody(context, entry, lang) {
   const other = context.entries[lang === 'en' ? 'fr' : 'en'].get(entry.slug)
-  const body = entry.html.trim()
+  // A Markdown cross-reference can use the slug as shorthand. Resolve
+  // only those labels, preserving descriptive link text and fragments.
+  const body = entry.html.trim().replace(/<a href="([a-z0-9-]+)\.html(#[^"]+)?">\1<\/a>/g,
+    (link, slug, hash = '') => {
+      const target = context.entries[lang].get(slug)
+      return target ? `<a href="${slug}.html${hash}">${escapeHtml(target.nav)}</a>` : link
+    })
   const headings = /<(h[234]) id="([^"]+)">/g
   const peer = [...other.html.matchAll(headings)]
   const local = [...body.matchAll(headings)]
@@ -548,6 +557,7 @@ function pageHtml(context, entry, lang) {
           <p class="guide-crumbs"><a href="../docs.html">${escapeHtml(strings.docs)}</a><span aria-hidden="true">/</span><a href="../docs.html#guide-${section.id}">${escapeHtml(section.title[lang])}</a></p>
           <h1>${escapeHtml(entry.title)}</h1>
           <p class="lede">${entry.summaryHtml}</p>
+          ${shell.version}
           ${notice}
         </div>
         ${card}
@@ -651,7 +661,7 @@ function llms(index) {
     '',
     '> Sillage is a self-hosted workspace for coding agents: it runs the native CLIs of Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot, with conversations that persist, worktrees, a project board, shared instructions and memory, MCP servers, schedules and automations. It comes as Sillage Desktop (an app for one person on their computer) and Sillage Server (a service reachable from a browser and a phone).',
     '',
-    'The user guide below explains what Sillage can do and where each setting lives in its interface. Each page states where to find the feature, who may change it and which editions offer it. Inside Sillage, agents read the same guide with the `sillage` MCP server\'s `search_guide` and `read_guide` tools, matched to the installed version. French versions live under https://usesillage.dev/fr/guide/.',
+    'The user guide below explains what Sillage can do and where each setting lives in its interface. Each page states where to find the feature, who may change it and which editions offer it. Inside Sillage, agents read the same guide with the `sillage` MCP server\'s `search_guide` and `read_guide` tools, matched to the installed version. This website also covers features in development. See https://usesillage.dev/fr/docs.html#guides for the French guide.',
     '',
   ]
   for (const section of index.sections) {
@@ -831,6 +841,21 @@ async function build() {
   }
   for (const lang of LANGUAGES) {
     const directory = lang === 'en' ? 'guide/' : `${lang}/guide/`
+    // Keep /guide/ and /fr/guide/ usable for readers as well as clients
+    // requesting the machine index explicitly at /guide/index.json.
+    const label = escapeHtml(STRINGS[lang].guide)
+    outputs.set(new URL(`${directory}index.html`, site).href, `<!doctype html>
+<html lang="${lang}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="0;url=../docs.html#guides">
+  <link rel="canonical" href="${ORIGIN}${lang === 'en' ? '' : lang + '/'}docs.html">
+  <title>${label} · Sillage</title>
+</head>
+<body><a href="../docs.html#guides">${label}</a></body>
+</html>
+`)
     outputs.set(new URL(`${directory}search.json`, site).href, `[\n${searchIndex(context, lang)}\n]\n`)
   }
   outputs.set(new URL('guide/index.json', site).href, `${JSON.stringify(index, null, 1)}\n`)

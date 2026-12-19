@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-6">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Choose the model, effort and permissions of a conversation, pin the controls you use most, pick what the status line shows, and dictate a prompt.">
   <meta property="og:url" content="https://usesillage.dev/guide/composer-and-status-line.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-2" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
           <h1>Set up the composer and the status line</h1>
           <p class="lede">Choose the model, effort and permissions of a conversation, pin the controls you use most, pick what the status line shows, and dictate a prompt.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -98,7 +102,7 @@
 <li><strong>Account</strong>: which of your accounts the session bills to.</li>
 <li><strong>CLI-specific settings</strong>: speed, sandbox, network and approval reviewer for Codex, bash confinement, budget, reply style, advisor or the model that runs web searches for Claude Code, web search for Grok Build, and so on. The web search model (Claude Code 2.1.349 or later, ignored by older versions) can be <strong>Session model</strong>, so the conversation's own model reads the results, or a cheaper one for long sessions; changing it restarts the session.</li>
 <li><strong><span class="ui-path"><span class="ui">Reviewer</span></span></strong> (Codex): who answers its approval requests. <span class="ui-path"><span class="ui">You</span></span> get them as permission cards; <span class="ui-path"><span class="ui">Automatic review</span></span> lets a Codex reviewer model allow or deny each one by risk, on your quota. See <a href="conversations.html#answer-the-agent">denied actions</a>.</li>
-<li><strong>MCP servers and skills</strong>: which of the instance's servers and the skill library the session receives. See <a href="mcp-servers.html">MCP servers</a> and <a href="skills.html">skills</a>.</li>
+<li><strong>MCP servers and skills</strong>: which of the instance's servers and the skill library the session receives. See <a href="mcp-servers.html">MCP servers</a> and <a href="skills.html">Skills</a>.</li>
 </ul>
 <p>On a phone, the model chip opens the whole panel. Where an option list depends on a login you just changed, a reload button asks the CLI again.</p>
 <h2 id="keep-these-settings-for-the-next-sessions" data-alternate="garder-ces-reglages-pour-les-prochaines-sessions">Keep these settings for the next sessions<a class="anchor" href="#keep-these-settings-for-the-next-sessions" aria-label="Link to this section">#</a></h2>
@@ -193,7 +197,7 @@
 </tbody>
 </table></div>
 <p>When the CLI says where it compacts on its own (Claude Code and OpenCode 2 do; OpenCode from its first answer on a model), the context gauge marks that point with a tick and its percentage counts up to it: 100 % means auto-compaction. Hover the gauge for the tokens used, the threshold and the window. The ring beside the composer, session rows and session previews give the same percentage.</p>
-<p>By default the line shows the CLI, quota, tokens, running agents and the shortcut reminder. For quotas and limits, see <a href="usage-limits.html">usage limits</a> and <a href="consumption.html">consumption</a>.</p>
+<p>By default the line shows the CLI, quota, tokens, running agents and the shortcut reminder. For quotas and limits, see <a href="usage-limits.html">usage limits</a> and <a href="consumption.html">Consumption</a>.</p>
 <h2 id="dictate-a-prompt" data-alternate="dicter-un-prompt">Dictate a prompt<a class="anchor" href="#dictate-a-prompt" aria-label="Link to this section">#</a></h2>
 <p>Click <span class="ui-path"><span class="ui">Dictate a message</span></span> (the microphone) and speak. Your words are written at the cursor as you say them, underlined for as long as they may change. Click <span class="ui-path"><span class="ui">Stop dictation</span></span>, or press <kbd>Esc</kbd>, when you are done.</p>
 <ul>

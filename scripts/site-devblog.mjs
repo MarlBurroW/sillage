@@ -72,6 +72,7 @@ export async function buildArticles() {
       .replace(/<title>.*?<\/title>/, () => `<title>${title} · Sillage ${tag}</title>`)
       .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]+/g, (_, open) => open + summary.replaceAll('"', '&quot;'))
       .replace('<meta property="og:title" content="Devblog">', () => `<meta property="og:title" content="${title.replaceAll('"', '&quot;')}">`)
+      .replace(/(<meta property="og:image:alt" content=")[^"]+/, (_, open) => open + field(cover, /<img [^>]*alt="([^"]+)"/))
       .replace('content="website"', 'content="article"')
       .replace('</head>', `  <meta property="article:published_time" content="${date}">\n</head>`)
       .replaceAll('/devblog.html"', `/${page}"`)

@@ -106,15 +106,15 @@
       demo.href = '#tour=' + tool.start
       demo.querySelector('span').textContent = filmClock(Number(tool.start))
     }
-    const words = searchWords(input.value)
+    const words = questionWords(input.value)
     if (tool.summary) {
       // If the match is buried in a long explanation, show just that
       // sentence so the links to the guide and gallery stay in reach.
       const visible = normalizeSearch([tool.label, tool.short, tool.summary].join(' '))
       const missing = words.filter((word) => !visible.includes(word))
-      const excerpt = missing.length && tool.detail?.split(/(?<=[.!?])\s+/).find((sentence) =>
+      const excerpt = missing.length && tool.detail?.match(/.+?(?:[.!?](?=\s|$)|$)/g)?.find((sentence) =>
         missing.some((word) => normalizeSearch(sentence).includes(word)))
-      description.textContent = excerpt || tool.summary
+      description.textContent = excerpt ? excerpt.trim() : tool.summary
     } else if (state === 'loading') description.textContent = french ? 'Chargement…' : 'Loading…'
     else description.textContent = french ? 'Aperçu indisponible. Retrouve la fiche dans le catalogue.' : 'Preview unavailable. Open the full entry in the catalog.'
     page.href = 'features.html#' + tool.id
@@ -144,7 +144,7 @@
 
   function render(preferred, reveal = false) {
     const keepFocus = list.contains(document.activeElement)
-    const words = searchWords(input.value)
+    const words = questionWords(input.value)
     const related = !words.length && group
     if (related) matches = group.tools
     else if (words.length) {
@@ -300,8 +300,10 @@
     button.type = 'button'
     button.className = 'tile-open'
     button.setAttribute('aria-haspopup', 'dialog')
-    button.textContent = featureCountLabel(collection.tools.length)
-    button.setAttribute('aria-label', collection.name + ' ' + button.textContent)
+    const examples = collection.tools.slice(0, 2).map((tool) => tool.short).join(' · ')
+    const more = collection.tools.length - 2
+    button.textContent = examples + (more > 0 ? ' +' + more : '')
+    button.setAttribute('aria-label', [collection.name, button.textContent, featureCountLabel(collection.tools.length)].join(', '))
     button.addEventListener('click', () => open(collection))
     collection.button = button
     details.hidden = true

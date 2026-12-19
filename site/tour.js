@@ -286,7 +286,8 @@
     showCurrent()
   }
 
-  track.addEventListener('load', loadCues)
+  // Opening the player can load captions before anyone asks for the transcript.
+  track.addEventListener('load', () => { if (!text.hidden) loadCues() })
   track.addEventListener('error', loadCues)
   tools.addEventListener('tabselect', showText)
   if (window.ResizeObserver) {
@@ -301,7 +302,11 @@
     position.hidden = tools.hidden = !tour
     status.textContent = ''
     if (!tour) return
-    if (!chapters.length) buildChapters()
+    if (!chapters.length) {
+      // Load captions on first open, then respect the native player's CC switch.
+      if (track.track.mode === 'disabled') track.track.mode = 'showing'
+      buildChapters()
+    }
     requestAnimationFrame(() => {
       updateTime()
       showText()

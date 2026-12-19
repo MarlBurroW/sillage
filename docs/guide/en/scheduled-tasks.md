@@ -5,7 +5,7 @@ summary: Start an agent on an interval, in time windows at varying times, on a c
 who: Anyone working in the project (owner or member) creates tasks. A task is edited, run, paused or deleted by its creator or the project's owner; other members see it and its run history. Agents can create tasks themselves when the schedules tool family is on.
 editions: [desktop, server]
 where: ["{{ui:shell.project.views > schedule.sidebar.heading}} | /p/:project/schedules"]
-keywords: [schedule a task, cron, recurring, interval, time window, random, any time, times a day, jitter, unattended, watch, routine, timer, once, check script, token savings]
+keywords: [every morning, automate, schedule a task, cron, recurring, interval, time window, random, any time, times a day, jitter, unattended, watch, routine, timer, once, check script, token savings]
 features: [schedules, check-scripts]
 related: [webhooks-and-issues, agent-tools, activity-and-notifications, usage-limits, projects]
 ---

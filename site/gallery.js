@@ -200,7 +200,7 @@
     status.textContent = ''
     updateLink(pin.parentElement.id)
     active.setAttribute('aria-expanded', 'true')
-    detail.querySelector('h3').textContent = pin.getAttribute('aria-label')
+    detail.querySelector('#landmark-title').textContent = pin.getAttribute('aria-label')
     const text = pin.nextElementSibling.cloneNode(true)
     text.hidden = false
     detail.querySelector('.landmark-text').replaceChildren(text)
@@ -281,7 +281,7 @@
   // into view also starts the lazy image load for a shared link.
   function followLink() {
     close()
-    const item = document.getElementById(location.hash.slice(1))
+    const item = fragmentTarget()
     if (!item?.matches('.landmarks li')) return
     requested = item.querySelector('button')
     syncLanguageLinks(location.hash)

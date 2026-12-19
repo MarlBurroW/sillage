@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Retrouver conversations, fichiers et commandes: guide de Sillage</title>
+  <title>Retrouver conversations, fichiers et commandes : guide de Sillage</title>
   <meta name="description" content="Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/find-your-work.html">
   <link rel="alternate" type="text/markdown" href="find-your-work.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-6">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/find-your-work.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-2" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
           <h1>Retrouver conversations, fichiers et commandes</h1>
           <p class="lede">Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -72,7 +76,7 @@
       </nav>
       <article class="guide-article">
         <div class="guide-body">
-<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : La palette de recherche qui trouve une carte, une conversation et des extraits de messages"><picture><source srcset="../../screenshots/search-dark.webp 1600w, ../../screenshots/search-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/search-light.webp" srcset="../../screenshots/search-light.webp 1600w, ../../screenshots/search-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="La palette de recherche qui trouve une carte, une conversation et des extraits de messages" loading="lazy" decoding="async"></picture></button><figcaption>La palette de recherche qui trouve une carte, une conversation et des extraits de messages</figcaption></figure>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : La palette de recherche qui trouve une carte, une conversation et des extraits de messages"><picture><source srcset="../../screenshots/search-dark.webp 1600w, ../../screenshots/search-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/search-light.webp" srcset="../../screenshots/search-light.webp 1600w, ../../screenshots/search-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="La palette de recherche qui trouve une carte, une conversation et des extraits de messages" loading="lazy" decoding="async"></picture></button><figcaption>La palette de recherche qui trouve une carte, une conversation et des extraits de messages</figcaption></figure>
 <h2 id="ouvrir-la-palette" data-alternate="open-the-palette">Ouvrir la palette<a class="anchor" href="#ouvrir-la-palette" aria-label="Lien vers cette section">#</a></h2>
 <p>Appuie sur <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>Cmd</kbd> <kbd>K</kbd> sur Mac), ou clique sur <span class="ui-path"><span class="ui">Rechercher</span></span> en haut du rail. <span class="ui-path"><span class="ui ui-long">Tape pour chercher dans les projets, conversations, fichiers, cartes, skills et réglages.</span></span></p>
 <p>Avant de taper, la palette place en premier ce qui t'attend (<span class="ui-path"><span class="ui">À traiter</span></span>) : les sessions qui demandent une réponse, celles qui ont échoué sans que tu l'aies vu, et les décisions ouvertes. Viennent ensuite tes conversations récentes et des raccourcis.</p>
@@ -138,11 +142,11 @@
 <p>Dans la colonne d'un projet :</p>
 <ol>
 <li>Clique sur <span class="ui-path"><span class="ui">Filtrer les sessions</span></span> (la loupe à côté du titre), puis tape dans <span class="ui-path"><span class="ui">Rechercher une session…</span></span>. Le filtre porte sur les titres et sur les noms de worktree ou de branche. <span class="ui-path"><span class="ui">Effacer le filtre</span></span> le vide, <kbd>Échap</kbd> le ferme.</li>
-<li>Les sessions rangées sous des topics se replient et se déplient ; le filtre ouvre les groupes qui correspondent. Vois les <a href="topics.html">topics</a>.</li>
+<li>Les sessions rangées sous des topics se replient et se déplient ; le filtre ouvre les groupes qui correspondent. Vois les <a href="topics.html">Topics</a>.</li>
 <li>Les sessions archivées sont au bas de la colonne sous « Archivées », repliées. Ouvre ce pli pour les lire, et utilise <span class="ui-path"><span class="ui">Désarchiver</span></span> sur une ligne pour en ramener une.</li>
 <li><span class="ui-path"><span class="ui">Rafraîchir la liste</span></span> recharge la liste depuis le menu <code>…</code> de la colonne.</li>
 </ol>
-<p>Survole une ligne pour voir un aperçu des détails de la session, ou ouvre son menu <code>…</code> pour renommer, mettre en favori, classer dans un topic ou archiver (vois les <a href="conversations.html">conversations</a>).</p>
+<p>Survole une ligne pour voir un aperçu des détails de la session, ou ouvre son menu <code>…</code> pour renommer, mettre en favori, classer dans un topic ou archiver (vois les <a href="conversations.html">Conversations</a>).</p>
 <h3 id="choisir-ce-que-chaque-ligne-montre" data-alternate="choose-what-each-row-shows">Choisir ce que chaque ligne montre<a class="anchor" href="#choisir-ce-que-chaque-ligne-montre" aria-label="Lien vers cette section">#</a></h3>
 <ol>
 <li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Apparence</span></span> et la catégorie <span class="ui-path"><span class="ui">Interface</span></span>.</li>

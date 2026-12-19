@@ -44,10 +44,6 @@
     })
   }
 
-  function currentTarget() {
-    try { return document.getElementById(decodeURIComponent(location.hash.slice(1))) } catch { return null }
-  }
-
   function writeUrl({ push = false, hash } = {}) {
     const url = new URL(location.href)
     if (search.value.trim()) url.searchParams.set('q', search.value.trim())
@@ -55,14 +51,14 @@
     if (edition.value !== 'all') url.searchParams.set('edition', edition.value)
     else url.searchParams.delete('edition')
     if (hash !== undefined) url.hash = hash
-    if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url)
+    writeFilterAddress(url, push)
     // Keep the subject, edition and exact feature, but not words from the other language.
-    const anchor = currentTarget()?.matches('#catalog, [data-feature-category], [data-feature]') ? url.hash : ''
+    const anchor = fragmentTarget()?.matches('#catalog, [data-feature-category], [data-feature]') ? url.hash : ''
     syncLanguageLinks((edition.value === 'all' ? '' : '?edition=' + edition.value) + anchor)
   }
 
   function applyFilters() {
-    const words = searchWords(search.value)
+    const words = questionWords(search.value)
     // A single letter can match almost every row. Wait for a term we
     // can highlight before expanding all those explanations.
     const showDetails = words.some((word) => word.length > 1)
@@ -117,7 +113,7 @@
     const params = new URL(location.href).searchParams
     search.value = params.get('q') || ''
     edition.value = ['desktop', 'server'].includes(params.get('edition')) ? params.get('edition') : 'all'
-    const target = currentTarget()
+    const target = fragmentTarget()
     const feature = features.find(({ element }) => element === target)
     topic.value = categories.includes(target) ? target.id : feature?.category || 'all'
     if (feature) {

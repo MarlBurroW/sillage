@@ -1,12 +1,12 @@
 ---
-source: bfd1ffb24276
+source: fa6907c11527
 title: Gérer les limites d’abonnement et reprendre après elles
 nav: Limites d’usage
 summary: Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.
 who: Tout ici est personnel : les quotas suivent le compte sur lequel tourne une conversation, et le réglage de reprise automatique suit ton compte Sillage. Dépenser une remise à zéro gratuite sur la connexion propre du CLI revient aux administrateurs.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.usageLimits}} | /settings/limites", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications"]
-keywords: [quota, limite de débit, 5h, hebdomadaire, fenêtre, remise à zéro, dépassement, crédits, reprise, attente, forfait, usage]
+keywords: [limiter les dépenses, quota, limite de débit, 5h, hebdomadaire, fenêtre, remise à zéro, dépassement, crédits, reprise, attente, forfait, usage]
 features: [usage-resume]
 related: [agent-accounts, composer-and-status-line, consumption, activity-and-notifications, scheduled-tasks, features]
 ---

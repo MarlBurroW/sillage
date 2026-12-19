@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Démarrer avec Sillage: guide de Sillage</title>
+  <title>Démarrer avec Sillage : guide de Sillage</title>
   <meta name="description" content="De zéro à une première conversation avec un agent, puis la reprendre depuis un autre appareil.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/getting-started.html">
   <link rel="alternate" type="text/markdown" href="getting-started.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-6">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="De zéro à une première conversation avec un agent, puis la reprendre depuis un autre appareil.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/getting-started.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-2" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Premiers pas</a></p>
           <h1>Démarrer avec Sillage</h1>
           <p class="lede">De zéro à une première conversation avec un agent, puis la reprendre depuis un autre appareil.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -81,8 +85,8 @@
 <p>Si tu hésites, commence par Desktop. <a href="desktop-or-server.html">Desktop ou Server</a> les compare.</p>
 <h2 id="2-installer-et-ouvrir" data-alternate="2-install-and-open-it">2. Installer et ouvrir<a class="anchor" href="#2-installer-et-ouvrir" aria-label="Lien vers cette section">#</a></h2>
 <ol>
-<li>Desktop : suis <a href="install-desktop.html">install-desktop</a>, puis ouvre Sillage. La fenêtre s’ouvre toute seule et tu es déjà connecté.</li>
-<li>Server : suis <a href="install-server.html">install-server</a>, puis ouvre son adresse dans un navigateur.</li>
+<li>Desktop : suis <a href="install-desktop.html">Installer Desktop</a>, puis ouvre Sillage. La fenêtre s’ouvre toute seule et tu es déjà connecté.</li>
+<li>Server : suis <a href="install-server.html">Installer Server</a>, puis ouvre son adresse dans un navigateur.</li>
 </ol>
 <h2 id="3-passer-le-premier-lancement" data-alternate="3-go-through-the-first-run">3. Passer le premier lancement<a class="anchor" href="#3-passer-le-premier-lancement" aria-label="Lien vers cette section">#</a></h2>
 <p>La première fois, Sillage ouvre quelques écrans, puis une conversation avec l’un de tes agents, qui règle le reste. Rien n’y est définitif : tout se règle ensuite dans les réglages.</p>
@@ -121,7 +125,7 @@
 <h2 id="4-installer-et-connecter-un-agent" data-alternate="4-install-and-sign-in-an-agent">4. Installer et connecter un agent<a class="anchor" href="#4-installer-et-connecter-un-agent" aria-label="Lien vers cette section">#</a></h2>
 <p>Un seul agent connecté suffit pour commencer. À l’étape <span class="ui-path"><span class="ui">Tes agents</span></span> du premier lancement, chaque CLI indique s’il est installé et connecté. Les CLI connectés passent en premier et les autres restent repliés, sauf si aucun n’est connecté : chacun s’ouvre alors sur la façon de le connecter. Un CLI absent a un bouton d’installation sur sa ligne, pour les administrateurs. Si aucun n’est installé, l’étape propose de commencer par Claude Code ; les autres comptes sont invités à s’adresser à un administrateur.</p>
 <p>Sillage réutilise la connexion qu’un CLI garde déjà sur la machine. Pour utiliser un autre abonnement ou une clé d’API, ajoute un compte depuis la même étape ou depuis <span class="ui-path"><span class="ui">Réglages</span></span>. Sur Server, installer un CLI est le travail de l’administrateur.</p>
-<p>Plus tard, installe et mets à jour les CLI depuis <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Versions des CLI</span></span>. Voir <a href="connect-agents.html">connect-agents</a> et <a href="agent-accounts.html">agent-accounts</a>.</p>
+<p>Plus tard, installe et mets à jour les CLI depuis <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Versions des CLI</span></span>. Voir <a href="connect-agents.html">Les CLI des agents</a> et <a href="agent-accounts.html">Comptes par agent</a>.</p>
 <h2 id="5-ouvrir-ou-creer-un-projet" data-alternate="5-open-or-create-a-project">5. Ouvrir ou créer un projet<a class="anchor" href="#5-ouvrir-ou-creer-un-projet" aria-label="Lien vers cette section">#</a></h2>
 <p>Un projet est un dossier de la machine qui fait tourner Sillage. La discussion de bienvenue se termine par <span class="ui-path"><span class="ui">Créer mon premier projet</span></span>, qui ouvre <span class="ui-path"><span class="ui">Nouveau projet</span></span>. Choisis l’<span class="ui-path"><span class="ui">Origine du workspace</span></span> :</p>
 <ul>
@@ -131,18 +135,18 @@
 <li><span class="ui-path"><span class="ui">Projet d’essai</span></span> : un petit dépôt écrit par Sillage, avec des tests qui échouent exprès, pour voir un agent lire, corriger et proposer un commit sans aucun risque.</li>
 </ul>
 <p>Si tu as dit à la discussion de bienvenue que tu n’es pas technique, la page ne demande qu’un nom : le projet va dans <code>projects</code>, dans ton dossier personnel, et <span class="ui-path"><span class="ui">Plus d’options</span></span> montre les choix ci-dessus, sauf le projet d’essai.</p>
-<p>Donne-lui un <span class="ui-path"><span class="ui">Nom</span></span> et clique sur <span class="ui-path"><span class="ui">Créer le projet</span></span>. Plus tard, l’entrée <span class="ui-path"><span class="ui">Ajouter au rail</span></span> du rail ouvre la liste de tes projets avec un bouton <span class="ui-path"><span class="ui">Nouveau projet</span></span>. Plus de détails dans <a href="projects.html">projects</a>.</p>
+<p>Donne-lui un <span class="ui-path"><span class="ui">Nom</span></span> et clique sur <span class="ui-path"><span class="ui">Créer le projet</span></span>. Plus tard, l’entrée <span class="ui-path"><span class="ui">Ajouter au rail</span></span> du rail ouvre la liste de tes projets avec un bouton <span class="ui-path"><span class="ui">Nouveau projet</span></span>. Plus de détails dans <a href="projects.html">Projets</a>.</p>
 <h2 id="6-lancer-une-premiere-conversation" data-alternate="6-start-a-first-conversation">6. Lancer une première conversation<a class="anchor" href="#6-lancer-une-premiere-conversation" aria-label="Lien vers cette section">#</a></h2>
 <ol>
 <li>Ouvre le projet dans le rail, puis clique sur le bouton <span class="ui-path"><span class="ui">Nouvelle session</span></span> de sa colonne.</li>
 <li>Sous <span class="ui-path"><span class="ui">Agent</span></span>, choisis l’agent qui va travailler. Si tu as dit à la discussion de bienvenue que tu n’es pas technique, la page montre seulement l’agent à qui tu as parlé en dernier et le composeur ; <span class="ui-path"><span class="ui">Plus d’options</span></span> montre les autres agents et réglages, et <span class="ui-path"><span class="ui">Moins d’options</span></span> les replie.</li>
 <li>Écris dans le composeur et envoie. <kbd>Entrée</kbd> envoie, <kbd>Maj</kbd> <kbd>Entrée</kbd> ajoute une ligne.</li>
 </ol>
-<p>L’agent travaille dans le dossier du projet, et la conversation montre ce qu’il fait. Un tour continue de tourner navigateur fermé. Voir <a href="conversations.html">conversations</a> et <a href="composer-and-status-line.html">composer-and-status-line</a>. Pour d’abord faire le tour de l’écran, vois <a href="interface-tour.html">interface-tour</a>.</p>
-<p>Si tu n’as pas encore de projet, <span class="ui-path"><span class="ui">Discussions</span></span> dans le rail lance une conversation personnelle, hors de tout projet (<a href="personal-discussions.html">personal-discussions</a>).</p>
+<p>L’agent travaille dans le dossier du projet, et la conversation montre ce qu’il fait. Un tour continue de tourner navigateur fermé. Voir <a href="conversations.html">Conversations</a> et <a href="composer-and-status-line.html">Composeur et barre d’état</a>. Pour d’abord faire le tour de l’écran, vois <a href="interface-tour.html">L’interface</a>.</p>
+<p>Si tu n’as pas encore de projet, <span class="ui-path"><span class="ui">Discussions</span></span> dans le rail lance une conversation personnelle, hors de tout projet (<a href="personal-discussions.html">Discussions personnelles</a>).</p>
 <h2 id="7-la-reprendre-depuis-un-autre-appareil" data-alternate="7-pick-it-up-from-another-device">7. La reprendre depuis un autre appareil<a class="anchor" href="#7-la-reprendre-depuis-un-autre-appareil" aria-label="Lien vers cette section">#</a></h2>
 <ul>
-<li><strong>Server</strong> : ouvre la même adresse depuis un autre ordinateur ou un téléphone et connecte-toi. Les conversations et les tours en cours vivent sur l’instance, et tes réglages suivent ton compte : tu retrouves tout là où tu l’as laissé. Atteindre l’adresse depuis l’extérieur de chez toi demande un chemin d’accès : voir <a href="remote-access.html">remote-access</a>.</li>
+<li><strong>Server</strong> : ouvre la même adresse depuis un autre ordinateur ou un téléphone et connecte-toi. Les conversations et les tours en cours vivent sur l’instance, et tes réglages suivent ton compte : tu retrouves tout là où tu l’as laissé. Atteindre l’adresse depuis l’extérieur de chez toi demande un chemin d’accès : voir <a href="remote-access.html">Accès distant</a>.</li>
 <li><strong>Desktop</strong> : l’app n’écoute que sur cet ordinateur. Pour la suivre depuis un téléphone, active <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accès distant</span></span>, qui passe par Tailscale. Les notifications sur téléphone n’existent pas dans Desktop.</li>
 </ul>
 <aside class="callout callout-note" data-label="Note">

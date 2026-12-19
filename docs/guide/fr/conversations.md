@@ -1,12 +1,12 @@
 ---
-source: 6c040e9e91b5
+source: ebcaf1ce3b9d
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
 who: Toute personne qui peut ouvrir le projet y démarre des conversations. Seul le propriétaire d'une conversation y écrit ; les autres membres d'un projet partagé la lisent.
 editions: [desktop, server]
 where: ["{{ui:shell.project.sessions}} | /p/:project/c/new", "{{ui:discussions.title}} | /discussions/new", "{{ui:composer.settings.title}}", "{{ui:settings.title > settings.section.files > files.outside.title}} | /settings/fichiers"]
-keywords: [interrompre un agent, arrêter, session, fil, chat, prompt, file d'attente, infléchir, orienter, interrompre, question en aparté, aparté, btw, permissions, pièces jointes, images, sorties, liens de fichiers, archiver, supprimer, renommer, reprendre, journal]
+keywords: [file de messages, interrompre un agent, arrêter, session, fil, chat, prompt, file d'attente, infléchir, orienter, interrompre, question en aparté, aparté, btw, permissions, pièces jointes, images, sorties, liens de fichiers, archiver, supprimer, renommer, reprendre, journal]
 features: [native-agents, persistent-sessions, queue-and-steer, media]
 related: [composer-and-status-line, tool-activity, switch-agents, find-your-work, worktrees, personal-discussions]
 ---

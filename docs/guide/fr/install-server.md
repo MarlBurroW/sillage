@@ -1,12 +1,12 @@
 ---
-source: 78133e0ff06f
+source: c4a5726353c1
 title: Installer Sillage Server
 nav: Installer Server
 summary: Mets Sillage sur un hôte que tu maîtrises avec le script en une ligne, Docker, Kubernetes ou WSL2, crée le premier administrateur et garde le service en marche.
 who: Installer et mettre à jour le service revient à l’administrateur de l’hôte. Le premier compte créé dans le navigateur devient l’administrateur de Sillage.
 editions: [server]
 where: ["{{ui:settings.title > settings.section.about}} | /settings/a-propos", "{{ui:settings.title > settings.section.accounts}} | /settings/comptes"]
-keywords: [installer, script, docker, compose, kubernetes, helm, wsl2, macos, systemd, launchd, auto-hébergé, port 7317, premier compte, administrateur, sauvegarde]
+keywords: [installer sur un serveur, installer, script, docker, compose, kubernetes, helm, wsl2, macos, systemd, launchd, auto-hébergé, port 7317, premier compte, administrateur, sauvegarde]
 features: [server]
 related: [getting-started, desktop-or-server, remote-access, users-and-permissions, updates-and-release-notes, storage-and-backup, connect-agents]
 ---

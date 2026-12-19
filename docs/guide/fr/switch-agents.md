@@ -1,19 +1,19 @@
 ---
-source: b5202759afc5
+source: ec30a3914244
 title: Changer d'agent, forker et relier des conversations
 nav: Passage de relais et forks
 summary: Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.
 who: Toute personne qui peut lire une conversation peut la continuer dans un autre CLI ou copier sa référence ; la nouvelle conversation lui appartient. Forker et déplacer reviennent au propriétaire de la conversation.
 editions: [desktop, server]
 where: ["{{ui:conversation.handoff.menu}}", "{{ui:conversation.move.title}}", "{{ui:message.fork.action}}", "{{ui:composer.insert.trigger > composer.insert.session}}"]
-keywords: [passage de relais, continuer, autre CLI, claude vers codex, branche, bifurquer, forker, fork, contexte, transfert, @@, référence de session, déplacer projet]
+keywords: [passer le relais, passer de Claude à Codex, passage de relais, continuer, autre CLI, claude vers codex, branche, bifurquer, forker, fork, contexte, transfert, @@, référence de session, déplacer projet]
 features: [handoff, session-references]
 related: [conversations, agent-accounts, projects, personal-discussions, coordinate-sessions]
 ---
 
 Chaque conversation reste liée au CLI qui l'a démarrée. Pour changer d'agent, ouvre une conversation liée à la première et choisis la quantité de contexte à transmettre. Tu peux aussi forker à partir d'un message, faire référence à une autre conversation ou déplacer un fil vers un autre projet.
 
-![De Claude Code à Codex](screenshot:handoff)
+![Relais depuis Claude Code avec Codex sélectionné et 16k jetons de contexte](screenshot:handoff)
 
 ## Continuer dans un autre CLI
 
@@ -22,7 +22,7 @@ Tu peux par exemple demander à Codex de relire une modification de Claude Code 
 1. Ouvre la conversation et clique sur {{ui:conversation.handoff.menu}} dans l'en-tête.
 2. Sous {{ui:conversation.handoff.agent}}, choisis un CLI. Celui en cours n'est pas proposé.
 3. Choisis son {{ui:composer.setting.model}} et, si tu en as plusieurs, son {{ui:draft.account.legend}}.
-4. Sous {{ui:conversation.handoff.budget.label}}, garde le budget par défaut de 16 000 jetons ou choisis 8 000, 32 000 ou 64 000 jetons.
+4. Sous {{ui:conversation.handoff.budget.label}}, garde le budget par défaut de 16k jetons ou choisis 8k, 32k ou 64k jetons.
 5. Clique sur le bouton « Continuer avec … », qui nomme le CLI choisi.
 
 La nouvelle conversation s'ouvre dans le même worktree, sur la même carte et dans le même topic. Elle affiche {{ui:conversation.continuation.ready}} avec le {{ui:conversation.continuation.context}} : clique sur {{ui:conversation.continuation.start}} pour que l'agent reprenne à partir de là, ou écris ta prochaine demande dans le composeur. Ta demande n'est jamais raccourcie et devient le premier message du fil.

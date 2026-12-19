@@ -181,6 +181,33 @@ function replaceAddress(url, state = history.state) {
   }
 }
 
+// WebKit limits history writes in a burst. Always filter immediately, but
+// coalesce rapid edits and never write a pending query after navigation.
+let pendingFilter, lastFilterEdit = 0, quickEdits = 0
+function writeFilterAddress(url, push) {
+  clearTimeout(pendingFilter)
+  const previous = location.href
+  if (url.href === previous) return
+  const now = performance.now()
+  quickEdits = !push && now - lastFilterEdit < 150 ? quickEdits + 1 : 0
+  lastFilterEdit = now
+  if (quickEdits > 20) {
+    pendingFilter = setTimeout(() => {
+      if (location.href === previous) replaceAddress(url, null)
+    }, 150)
+  } else if (push) {
+    try { history.pushState(null, '', url) } catch (error) {
+      if (error.name !== 'SecurityError') throw error
+    }
+  } else replaceAddress(url, null)
+}
+
+// A fragment can be empty, malformed or point at a missing section.
+function fragmentTarget(hash = location.hash) {
+  if (hash.length < 2) return null
+  try { return document.getElementById(decodeURIComponent(hash.slice(1))) } catch { return null }
+}
+
 // Keep only the selected options and anchors that exist in both translations.
 function syncLanguageLinks(suffix) {
   document.querySelectorAll('[data-lang-switch], [data-lang-menu] a').forEach((link) => {
@@ -197,6 +224,26 @@ function searchWords(value) {
   return [...new Set(normalizeSearch(value).split(/\s+/).filter(Boolean))]
 }
 
+// Questions in the guide and the feature catalog use the same vocabulary.
+// Keep literal searches (including code and version numbers) in the tour
+// transcript and release notes independent of this normalization.
+const noiseWords = new Set((document.documentElement.lang === 'fr'
+  ? 'comment est ce que qu quoi pourquoi combien c ca je j ai peux puis ou un une le la les des de du a l d sur avec dans mon ma mes me se depuis pour et en au sont il peut on sillage'
+  : 'how much can could do does did have i you it what why where is are a an the my in to of on from with for and sillage'
+).split(' '))
+
+function questionWords(value) {
+  const tokens = searchWords(value.replace(/[^\p{L}\p{M}\d]+/gu, ' '))
+  const words = tokens.filter((word) => !noiseWords.has(word))
+  return words.length ? words : tokens
+}
+
+// One unmatched word in three is enough to tolerate a detail like
+// “morning” without turning “project xyz” into a search for “project”.
+function enoughTerms(found, total, subjects = total) {
+  return found >= total - Math.floor(subjects / 3)
+}
+
 // Index the permanent slug as well as the localized copy. A visitor can
 // type "terminal" even when the heading says "Terminaux".
 function featureIndex(id, title, keywords = '', body = '') {
@@ -209,16 +256,19 @@ function featureIndex(id, title, keywords = '', body = '') {
 
 function featureRank({ id, text, title, tags, prefixes }, words) {
   let score = 0
-  for (const word of words) {
+  let found = 0
+  for (let word of words) {
     // Short queries like "git" may match GitHub, but never "agit".
-    if (/^[\p{L}\d]{1,3}$/u.test(word) ? !prefixes.includes(' ' + word) : !text.includes(word)) return -1
+    if (word.length >= 5 && word.endsWith('s') && !text.includes(word)) word = word.slice(0, -1)
+    if (word.length <= 3 ? !prefixes.includes(' ' + word) : !text.includes(word)) continue
+    found++
     if (id === word || id === word + 's') score += 10
     else if (tags.includes(word)) score += 5
     else if (id.startsWith(word) || tags.some((tag) => tag.startsWith(word))) score++
     if (title.startsWith(word)) score += 4
     else if (title.includes(word)) score += 2
   }
-  return score
+  return enoughTerms(found, words.length) ? score + found * 4 : -1
 }
 
 // Keep the full catalog and the home finder searchable by the same words.
@@ -238,7 +288,7 @@ function catalogEntries(scope) {
 
 function featureCountLabel(count) {
   return document.documentElement.lang === 'fr'
-    ? `${count} ${count === 1 ? 'fonctionnalité' : 'fonctionnalités'}`
+    ? `${count} ${count <= 1 ? 'fonctionnalité' : 'fonctionnalités'}`
     : `${count} ${count === 1 ? 'feature' : 'features'}`
 }
 
@@ -354,13 +404,7 @@ document.querySelectorAll('[data-tabs]').forEach((group) => {
 })
 
 function revealHash(hash, follow = false) {
-  if (!hash || hash === '#') return
-  let target
-  try {
-    target = document.getElementById(decodeURIComponent(hash.slice(1)))
-  } catch {
-    return
-  }
+  const target = fragmentTarget(hash)
   if (!target) return
   tabGroups.forEach(({ tabs, panels, select }) => {
     const index = panels.findIndex((panel) => panel === target || panel.contains(target))
@@ -468,7 +512,7 @@ if (guideCard) {
     if (event.key === 'Escape') closeMenus(event)
   })
   function translateHeading() {
-    const alternate = document.getElementById(location.hash.slice(1))?.dataset.alternate
+    const alternate = fragmentTarget()?.dataset.alternate
     syncLanguageLinks(alternate ? '#' + alternate : '')
   }
   addEventListener('hashchange', translateHeading)
@@ -562,6 +606,13 @@ function enhanceDialog(dialog, onClose) {
     if (event.clientX < bounds.left || event.clientX > bounds.right ||
         event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close()
   })
+  // On a direct link the browser follows the fragment *after* showModal,
+  // sometimes dropping focus back on the body. Leave user focus alone.
+  addEventListener('pageshow', () => {
+    if (dialog.open && !dialog.contains(document.activeElement)) {
+      dialog.querySelector('[data-dialog-close]')?.focus({ preventScroll: true })
+    }
+  })
   // A queued close can arrive after the player has opened at a new time.
   if (onClose) dialog.addEventListener('close', () => {
     if (!dialog.open) onClose()
@@ -585,7 +636,7 @@ const zoomMessage = zoomDialog?.querySelector('[data-zoom-message]')
 const gallery = tabGroups.find(({ group }) => group.id === 'gallery')
 const zoomStatus = zoomDialog?.querySelector('.share-status')
 const sharedCapture = () => {
-  const target = document.getElementById(location.hash.slice(1))
+  const target = fragmentTarget()
   return target?.matches('#gallery [data-zoom]') ? target : null
 }
 let zoomTrigger, zoomPoint
@@ -683,6 +734,8 @@ function setZoomSize(actualSize, point) {
   }
   zoomPoint = actualSize ? point ?? captureOrigin() : null
   zoomDialog.toggleAttribute('data-actual-size', actualSize)
+  if (actualSize) zoomViewport.tabIndex = 0
+  else zoomViewport.removeAttribute('tabindex')
   if (zoomTrigger) syncZoomImage()
   if (zoomSize) {
     const label = zoomSize.querySelector('span')
@@ -724,7 +777,10 @@ if (gallery) {
     if (panelHash()) replaceAddress(hash)
     syncLanguageLinks(hash)
   })
-  const syncPanel = () => syncLanguageLinks(panelHash() ? location.hash : '')
+  const syncPanel = () => {
+    const section = fragmentTarget()?.matches('main > section[id]')
+    syncLanguageLinks(panelHash() || section ? location.hash : '')
+  }
   addEventListener('hashchange', syncPanel)
   syncPanel()
   const move = (delta) => {
@@ -969,7 +1025,7 @@ if (situations) {
 
 // The drawings wait off screen, and each starts its story once it is well in view.
 // Without motion or a script the drawings show the end of each run.
-const drawings = document.querySelectorAll('.tile-art, .currents, .flow, .screens, .guidebook, .relay-scene')
+const drawings = document.querySelectorAll('.tile-art, .flow, .screens, .guidebook, .relay-scene')
 if (drawings.length) {
   const sheets = document.querySelectorAll('.flow, .tile-art, .studio, .harbour, .guidebook')
   const boats = document.querySelectorAll('.agent-table, .relay-scene')

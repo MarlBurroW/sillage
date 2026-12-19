@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Travailler en parallèle avec les worktrees: guide de Sillage</title>
+  <title>Travailler en parallèle avec les worktrees : guide de Sillage</title>
   <meta name="description" content="Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/worktrees.html">
   <link rel="alternate" type="text/markdown" href="worktrees.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-6">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/worktrees.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-2" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-projects">Projets et code</a></p>
           <h1>Travailler en parallèle avec les worktrees</h1>
           <p class="lede">Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -86,7 +90,7 @@
 <li>Écris ton message et envoie-le.</li>
 </ol>
 <p>Un nom de branche n’accepte que des lettres, des chiffres et <code>. _ - /</code>. Le panneau, les terminaux et les actions de la conversation travaillent ensuite dans ce dossier.</p>
-<p>Depuis le <a href="board.html">board</a>, une carte travaille par défaut dans son propre worktree, et une carte qui en a déjà un le reprend ; sous <span class="ui-path"><span class="ui">Dossier de travail</span></span>, le panneau de lancement propose plutôt <span class="ui-path"><span class="ui">Dossier du projet</span></span>.</p>
+<p>Depuis le <a href="board.html">Board</a>, une carte travaille par défaut dans son propre worktree, et une carte qui en a déjà un le reprend ; sous <span class="ui-path"><span class="ui">Dossier de travail</span></span>, le panneau de lancement propose plutôt <span class="ui-path"><span class="ui">Dossier du projet</span></span>.</p>
 <h2 id="lire-l-etat-d-un-worktree" data-alternate="read-the-state-of-a-worktree">Lire l’état d’un worktree<a class="anchor" href="#lire-l-etat-d-un-worktree" aria-label="Lien vers cette section">#</a></h2>
 <p>Chaque état a une couleur et une icône, les mêmes partout :</p>
 <div class="table-scroll"><table class="stack-rows">

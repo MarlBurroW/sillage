@@ -5,7 +5,7 @@ summary: See how much of your subscription quota is used, know what happens when
 who: Everything here is personal: quotas follow the account a conversation runs on, and the automatic resume setting follows your Sillage account. Spending a free reset on the CLI's own sign-in is for administrators.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.usageLimits}} | /settings/limites", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications"]
-keywords: [quota, rate limit, 5h, weekly, window, reset, overage, credits, resume, wait, plan, usage]
+keywords: [spending limits, quota, rate limit, 5h, weekly, window, reset, overage, credits, resume, wait, plan, usage]
 features: [usage-resume]
 related: [agent-accounts, composer-and-status-line, consumption, activity-and-notifications, scheduled-tasks, features]
 ---

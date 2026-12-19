@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>S’orienter dans l’interface: guide de Sillage</title>
+  <title>S’orienter dans l’interface : guide de Sillage</title>
   <meta name="description" content="Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/interface-tour.html">
   <link rel="alternate" type="text/markdown" href="interface-tour.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-6">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/interface-tour.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-2" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Premiers pas</a></p>
           <h1>S’orienter dans l’interface</h1>
           <p class="lede">Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -89,7 +93,7 @@
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Activité</span></span></th>
-<td>Toutes les sessions en cours ou qui t’attendent, tous projets confondus. Une pastille chiffrée compte ce qui attend une réponse. Sur un écran large, la page à côté devient le mur des sessions (<a href="session-wall.html">session-wall</a>).</td>
+<td>Toutes les sessions en cours ou qui t’attendent, tous projets confondus. Une pastille chiffrée compte ce qui attend une réponse. Sur un écran large, la page à côté devient le mur des sessions (<a href="session-wall.html">Mur de sessions</a>).</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Notifications</span></span></th>
@@ -117,11 +121,11 @@
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Apparence</span></span></th>
-<td>Un panneau par-dessus la page avec les principaux réglages d’apparence, pas un espace : <a href="appearance-and-preferences.html#depuis-le-rail">appearance-and-preferences</a>.</td>
+<td>Un panneau par-dessus la page avec les principaux réglages d’apparence, pas un espace : <a href="appearance-and-preferences.html#depuis-le-rail">Apparence et préférences</a>.</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Services</span></span>, <span class="ui-path"><span class="ui">Ressources</span></span>, <span class="ui-path"><span class="ui">Consommation</span></span></th>
-<td>Des pages d’outils en pleine largeur : <a href="services-and-resources.html">services-and-resources</a> et <a href="consumption.html">consumption</a>.</td>
+<td>Des pages d’outils en pleine largeur : <a href="services-and-resources.html">Services et ressources</a> et <a href="consumption.html">Consommation</a>.</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Paramètres</span></span></th>
@@ -137,10 +141,10 @@
 <h2 id="la-colonne" data-alternate="the-column">La colonne<a class="anchor" href="#la-colonne" aria-label="Lien vers cette section">#</a></h2>
 <p>La colonne liste ce que contient l’espace choisi. <span class="ui-path"><span class="ui">Services</span></span>, <span class="ui-path"><span class="ui">Ressources</span></span>, <span class="ui-path"><span class="ui">Consommation</span></span> et <span class="ui-path"><span class="ui">Paramètres</span></span> n’en ont pas : ils prennent toute la largeur.</p>
 <ul>
-<li><strong><span class="ui-path"><span class="ui">Activité</span></span></strong> : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne ouvre cette session par-dessus le mur (<a href="session-wall.html">session-wall</a>). Les questions et les décisions en attente se traitent ici : voir <a href="activity-and-notifications.html">activity-and-notifications</a>.</li>
+<li><strong><span class="ui-path"><span class="ui">Activité</span></span></strong> : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne ouvre cette session par-dessus le mur (<a href="session-wall.html">Mur de sessions</a>). Les questions et les décisions en attente se traitent ici : voir <a href="activity-and-notifications.html">Activité et notifications</a>.</li>
 <li><strong><span class="ui-path"><span class="ui">Notifications</span></span></strong> : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.</li>
 <li><strong><span class="ui-path"><span class="ui">Discussions</span></span></strong> : les conversations personnelles, plus <span class="ui-path"><span class="ui">Mémoire personnelle</span></span> et <span class="ui-path"><span class="ui">Dossiers des discussions</span></span>.</li>
-<li><strong><span class="ui-path"><span class="ui">Benchmarks</span></span></strong> : tes comparaisons de modèles (<a href="benchmarks.html">benchmarks</a>).</li>
+<li><strong><span class="ui-path"><span class="ui">Benchmarks</span></span></strong> : tes comparaisons de modèles (<a href="benchmarks.html">Benchmarks</a>).</li>
 <li><strong>Un projet</strong> : son nom et son dossier en haut, un menu d’actions du projet, puis la <strong>barre des vues</strong>, puis les sessions.</li>
 </ul>
 <h3 id="la-barre-des-vues-d-un-projet" data-alternate="a-project-s-views-bar">La barre des vues d’un projet<a class="anchor" href="#la-barre-des-vues-d-un-projet" aria-label="Lien vers cette section">#</a></h3>
@@ -155,15 +159,15 @@
 <tbody>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Board</span></span></th>
-<td>Les cartes du projet : <a href="board.html">board</a>. Le chiffre compte les cartes ouvertes, en ambre quand certaines attendent une relecture.</td>
+<td>Les cartes du projet : <a href="board.html">Board</a>. Le chiffre compte les cartes ouvertes, en ambre quand certaines attendent une relecture.</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Worktrees</span></span></th>
-<td>Apparaît dès que le projet a des worktrees en plus : <a href="worktrees.html">worktrees</a>.</td>
+<td>Apparaît dès que le projet a des worktrees en plus : <a href="worktrees.html">Worktrees</a>.</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Automatisations</span></span></th>
-<td>Les tâches planifiées et les automatisations du projet : <a href="scheduled-tasks.html">scheduled-tasks</a>.</td>
+<td>Les tâches planifiées et les automatisations du projet : <a href="scheduled-tasks.html">Tâches planifiées</a>.</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Réglages</span></span></th>
@@ -172,20 +176,20 @@
 </tbody>
 </table></div>
 <h3 id="la-liste-des-sessions" data-alternate="the-sessions-list">La liste des sessions<a class="anchor" href="#la-liste-des-sessions" aria-label="Lien vers cette section">#</a></h3>
-<p>Sous la barre, <span class="ui-path"><span class="ui">Sessions</span></span> liste les conversations du projet, regroupées par topics quand tu en utilises (<a href="topics.html">topics</a>). Trois boutons se trouvent dans son titre : <span class="ui-path"><span class="ui">Filtrer les sessions</span></span>, <span class="ui-path"><span class="ui">Nouveau topic</span></span> et <span class="ui-path"><span class="ui">Nouvelle session</span></span>. Les sessions archivées sont dans une section repliée en dessous, titrée par leur nombre. L’aspect d’une ligne est un réglage (<a href="appearance-and-preferences.html">appearance-and-preferences</a>).</p>
+<p>Sous la barre, <span class="ui-path"><span class="ui">Sessions</span></span> liste les conversations du projet, regroupées par topics quand tu en utilises (<a href="topics.html">Topics</a>). Trois boutons se trouvent dans son titre : <span class="ui-path"><span class="ui">Filtrer les sessions</span></span>, <span class="ui-path"><span class="ui">Nouveau topic</span></span> et <span class="ui-path"><span class="ui">Nouvelle session</span></span>. Les sessions archivées sont dans une section repliée en dessous, titrée par leur nombre. L’aspect d’une ligne est un réglage (<a href="appearance-and-preferences.html">Apparence et préférences</a>).</p>
 <h2 id="la-conversation" data-alternate="the-conversation">La conversation<a class="anchor" href="#la-conversation" aria-label="Lien vers cette section">#</a></h2>
 <p>Une conversation a trois parties.</p>
 <p><strong>L’en-tête</strong> porte le titre et, à droite, une barre d’actions. Selon la conversation, elle contient :</p>
 <ul>
 <li><span class="ui-path"><span class="ui">Consommation du compte</span></span>, les consignes du projet (ou <span class="ui-path"><span class="ui">Mémoire et consignes</span></span> dans une conversation personnelle) et <span class="ui-path"><span class="ui ui-long">Rechercher dans la conversation</span></span>.</li>
 <li><span class="ui-path"><span class="ui">Exporter et partager</span></span> (réservé au propriétaire de la conversation), <span class="ui-path"><span class="ui">Compacter le contexte</span></span> et <span class="ui-path"><span class="ui">Détails de la session</span></span>.</li>
-<li><span class="ui-path"><span class="ui">Créer un projet</span></span> dans une conversation personnelle, <span class="ui-path"><span class="ui ui-long">Continuer dans un autre CLI...</span></span> pour la passer à un autre agent (<a href="switch-agents.html">switch-agents</a>), et <span class="ui-path"><span class="ui ui-long">Déplacer vers un autre projet</span></span> là où le déplacement est permis.</li>
-<li>Dans une conversation de projet, <span class="ui-path"><span class="ui">Lier à une carte</span></span> (ou, une fois une carte liée, un bouton qui l’affiche ou la masque dans le panneau), et <span class="ui-path"><span class="ui">Actions</span></span> pour les actions du projet (<a href="terminals-and-actions.html">terminals-and-actions</a>).</li>
-<li><span class="ui-path"><span class="ui ui-long">Activer le mode concentration</span></span>, qui ne garde que la conversation à l’écran (<a href="appearance-and-preferences.html">appearance-and-preferences</a>).</li>
+<li><span class="ui-path"><span class="ui">Créer un projet</span></span> dans une conversation personnelle, <span class="ui-path"><span class="ui ui-long">Continuer dans un autre CLI...</span></span> pour la passer à un autre agent (<a href="switch-agents.html">Passage de relais et forks</a>), et <span class="ui-path"><span class="ui ui-long">Déplacer vers un autre projet</span></span> là où le déplacement est permis.</li>
+<li>Dans une conversation de projet, <span class="ui-path"><span class="ui">Lier à une carte</span></span> (ou, une fois une carte liée, un bouton qui l’affiche ou la masque dans le panneau), et <span class="ui-path"><span class="ui">Actions</span></span> pour les actions du projet (<a href="terminals-and-actions.html">Terminaux et actions</a>).</li>
+<li><span class="ui-path"><span class="ui ui-long">Activer le mode concentration</span></span>, qui ne garde que la conversation à l’écran (<a href="appearance-and-preferences.html">Apparence et préférences</a>).</li>
 <li>Dans le coin tout à droite, <span class="ui-path"><span class="ui">Ouvrir le panneau</span></span> ou <span class="ui-path"><span class="ui">Fermer le panneau</span></span>.</li>
 </ul>
 <p><strong>Le fil</strong> montre les messages, les appels d’outils et ce que l’agent a modifié.</p>
-<p><strong>Le composeur</strong> est en bas : écris ton message, et utilise les contrôles autour pour le modèle et l’effort, les permissions et les autres réglages de la conversation. Voir <a href="composer-and-status-line.html">composer-and-status-line</a>. Dans une nouvelle conversation, tu choisis d’abord l’agent, sous <span class="ui-path"><span class="ui">Agent</span></span>.</p>
+<p><strong>Le composeur</strong> est en bas : écris ton message, et utilise les contrôles autour pour le modèle et l’effort, les permissions et les autres réglages de la conversation. Voir <a href="composer-and-status-line.html">Composeur et barre d’état</a>. Dans une nouvelle conversation, tu choisis d’abord l’agent, sous <span class="ui-path"><span class="ui">Agent</span></span>.</p>
 <h2 id="le-panneau" data-alternate="the-panel">Le panneau<a class="anchor" href="#le-panneau" aria-label="Lien vers cette section">#</a></h2>
 <p>Le panneau se tient à côté de la conversation. Il s’ouvre et se ferme avec le bouton du panneau dans l’en-tête ou <kbd>Ctrl</kbd> <kbd>.</kbd>. Ses onglets sont alignés sur une bande étroite à son bord gauche :</p>
 <div class="table-scroll"><table class="stack-rows">
@@ -200,7 +204,7 @@
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Fichiers</span></span></th>
 <td><div class="column-label" aria-hidden="true">Affiché</div><div>Toujours</div></td>
-<td><div class="column-label" aria-hidden="true">Contenu</div><div>Les fichiers du projet et l’éditeur : <a href="files-editor-git.html">files-editor-git</a>.</div></td>
+<td><div class="column-label" aria-hidden="true">Contenu</div><div>Les fichiers du projet et l’éditeur : <a href="files-editor-git.html">Fichiers, éditeur et Git</a>.</div></td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Git</span></span></th>
@@ -215,7 +219,7 @@
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Terminaux</span></span></th>
 <td><div class="column-label" aria-hidden="true">Affiché</div><div>Dans un projet</div></td>
-<td><div class="column-label" aria-hidden="true">Contenu</div><div>Les terminaux : <a href="terminals-and-actions.html">terminals-and-actions</a>.</div></td>
+<td><div class="column-label" aria-hidden="true">Contenu</div><div>Les terminaux : <a href="terminals-and-actions.html">Terminaux et actions</a>.</div></td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Actions</span></span></th>
@@ -225,7 +229,7 @@
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Aperçu</span></span></th>
 <td><div class="column-label" aria-hidden="true">Affiché</div><div>Dans un projet, tant qu’un serveur de dev écoute (toujours sur Desktop)</div></td>
-<td><div class="column-label" aria-hidden="true">Contenu</div><div><a href="previews.html">previews</a>.</div></td>
+<td><div class="column-label" aria-hidden="true">Contenu</div><div><a href="previews.html">Aperçus</a>.</div></td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Carte</span></span></th>
@@ -240,18 +244,18 @@
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Navigateur</span></span></th>
 <td><div class="column-label" aria-hidden="true">Affiché</div><div>Là où les agents peuvent utiliser un navigateur</div></td>
-<td><div class="column-label" aria-hidden="true">Contenu</div><div><a href="browsers.html">browsers</a>.</div></td>
+<td><div class="column-label" aria-hidden="true">Contenu</div><div><a href="browsers.html">Navigateurs</a>.</div></td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">MCP</span></span></th>
 <td><div class="column-label" aria-hidden="true">Affiché</div><div>Dans une conversation</div></td>
-<td><div class="column-label" aria-hidden="true">Contenu</div><div>Les serveurs MCP reçus par la session : <a href="mcp-servers.html">mcp-servers</a>.</div></td>
+<td><div class="column-label" aria-hidden="true">Contenu</div><div>Les serveurs MCP reçus par la session : <a href="mcp-servers.html">Serveurs MCP</a>.</div></td>
 </tr>
 </tbody>
 </table></div>
 <p>Les conversations personnelles n’ont pas de projet : elles n’ont donc pas les onglets propres aux projets.</p>
 <h2 id="la-palette-de-commandes" data-alternate="the-command-palette">La palette de commandes<a class="anchor" href="#la-palette-de-commandes" aria-label="Lien vers cette section">#</a></h2>
-<p><span class="ui-path"><span class="ui">Rechercher</span></span> dans le rail, ou <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> sur Mac) depuis n’importe où, ouvre une recherche sur les projets, les conversations et leurs messages, les fichiers, cartes, automatisations, skills, serveurs MCP, réglages et commandes, classés et regroupés par projet. Tape pour filtrer, <kbd>↑</kbd> et <kbd>↓</kbd> pour te déplacer, <kbd>Entrée</kbd> pour ouvrir, <kbd>Échap</kbd> pour fermer. Dans un projet, la palette commence dans ce projet ; appuie de nouveau sur le raccourci pour chercher partout. Voir <a href="find-your-work.html">find-your-work</a>.</p>
+<p><span class="ui-path"><span class="ui">Rechercher</span></span> dans le rail, ou <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> sur Mac) depuis n’importe où, ouvre une recherche sur les projets, les conversations et leurs messages, les fichiers, cartes, automatisations, skills, serveurs MCP, réglages et commandes, classés et regroupés par projet. Tape pour filtrer, <kbd>↑</kbd> et <kbd>↓</kbd> pour te déplacer, <kbd>Entrée</kbd> pour ouvrir, <kbd>Échap</kbd> pour fermer. Dans un projet, la palette commence dans ce projet ; appuie de nouveau sur le raccourci pour chercher partout. Voir <a href="find-your-work.html">Recherche et palette</a>.</p>
 <p>Appuie sur <kbd>?</kbd> hors d’un champ de texte pour la liste des raccourcis clavier (<span class="ui-path"><span class="ui">Raccourcis clavier</span></span>).</p>
 <h2 id="les-reglages" data-alternate="settings">Les réglages<a class="anchor" href="#les-reglages" aria-label="Lien vers cette section">#</a></h2>
 <p><span class="ui-path"><span class="ui">Paramètres</span></span> est une page à part avec la liste des sections à gauche (une liste dans laquelle on entre, sur téléphone), regroupées sous <span class="ui-path"><span class="ui">Personnel</span></span>, <span class="ui-path"><span class="ui">Agents</span></span>, <span class="ui-path"><span class="ui">Projets et outils</span></span> et <span class="ui-path"><span class="ui">Administration</span></span>, plus un champ de recherche. Les administrateurs voient plus de sections que les autres comptes, et certaines dépendent de l’édition : Desktop n’a pas de section <span class="ui-path"><span class="ui">Compte</span></span>, <span class="ui-path"><span class="ui">Notifications</span></span> ni <span class="ui-path"><span class="ui">Comptes</span></span>, et seul Desktop a <span class="ui-path"><span class="ui">Accès distant</span></span>. L’adresse de chaque section est <code>/settings/&lt;section&gt;</code>.</p>
@@ -259,7 +263,7 @@
 <h2 id="sur-telephone" data-alternate="on-a-phone">Sur téléphone<a class="anchor" href="#sur-telephone" aria-label="Lien vers cette section">#</a></h2>
 <p>Il n’y a pas de rail à l’écran. Le bouton de menu en haut à gauche (<span class="ui-path"><span class="ui">Ouvrir la navigation</span></span>) ouvre un tiroir qui contient le rail et la colonne. Choisir un espace avec une liste garde le tiroir ouvert dessus ; choisir une session ou une page d’outils le ferme. Le panneau recouvre la page au lieu de se tenir à côté.</p>
 <h2 id="te-faire-montrer-une-partie" data-alternate="have-a-part-pointed-out">Te faire montrer une partie<a class="anchor" href="#te-faire-montrer-une-partie" aria-label="Lien vers cette section">#</a></h2>
-<p>Dans la discussion de bienvenue, demande à l’agent où se trouve quelque chose : il peut montrer le rail, la colonne, le composeur, le panneau ou la palette, qui ressort alors avec une courte légende. Sur un téléphone, il montre le bouton de menu qui ouvre le rail et la colonne. <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui ui-long">Ouvrir la discussion de bienvenue</span></span> ouvre une nouvelle discussion de bienvenue ; rien de ce que tu as réglé n’est défait. Voir <a href="getting-started.html">getting-started</a>.</p>
+<p>Dans la discussion de bienvenue, demande à l’agent où se trouve quelque chose : il peut montrer le rail, la colonne, le composeur, le panneau ou la palette, qui ressort alors avec une courte légende. Sur un téléphone, il montre le bouton de menu qui ouvre le rail et la colonne. <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui ui-long">Ouvrir la discussion de bienvenue</span></span> ouvre une nouvelle discussion de bienvenue ; rien de ce que tu as réglé n’est défait. Voir <a href="getting-started.html">Premiers pas avec Sillage</a>.</p>
         </div>
         <footer class="guide-footer">
           <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="getting-started.html"><strong>Démarrer avec Sillage</strong><span>De zéro à une première conversation avec un agent, puis la reprendre depuis un autre appareil.</span></a><a href="conversations.html"><strong>Travailler dans une conversation</strong><span>Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</span></a><a href="composer-and-status-line.html"><strong>Régler le composeur et la barre d'état</strong><span>Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.</span></a><a href="projects.html"><strong>Créer et gérer des projets</strong><span>Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.</span></a><a href="find-your-work.html"><strong>Retrouver conversations, fichiers et commandes</strong><span>Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.</span></a><a href="activity-and-notifications.html"><strong>Savoir quand Sillage a besoin de toi</strong><span>Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.</span></a><a href="files-editor-git.html"><strong>Parcourir les fichiers, éditer le code et relire les changements Git</strong><span>Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.</span></a><a href="appearance-and-preferences.html"><strong>Régler ton apparence et tes préférences personnelles</strong><span>Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.</span></a></div></section>

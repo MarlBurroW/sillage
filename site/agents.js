@@ -167,7 +167,7 @@
       boat.dataset.rig = crew[i]
       boat.querySelector('use').setAttribute('href', prefix + crew[i])
     })
-    const anchor = document.getElementById(location.hash.slice(1))
+    const anchor = fragmentTarget()
     syncLanguageLinks(query() + (anchor?.matches('.agent-panel, .agent-maker, #compare, #handoff') ? location.hash : ''))
   }
 

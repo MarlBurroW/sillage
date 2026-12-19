@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Atteindre Sillage depuis un téléphone ou un autre ordinateur: guide de Sillage</title>
+  <title>Atteindre Sillage depuis un téléphone ou un autre ordinateur : guide de Sillage</title>
   <meta name="description" content="Donne à Sillage une adresse HTTPS privée, ouvre-le depuis tes autres appareils, installe-le comme une app et active les notifications push.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/remote-access.html">
   <link rel="alternate" type="text/markdown" href="remote-access.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-6">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Donne à Sillage une adresse HTTPS privée, ouvre-le depuis tes autres appareils, installe-le comme une app et active les notifications push.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/remote-access.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-2" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Premiers pas</a></p>
           <h1>Atteindre Sillage depuis un téléphone ou un autre ordinateur</h1>
           <p class="lede">Donne à Sillage une adresse HTTPS privée, ouvre-le depuis tes autres appareils, installe-le comme une app et active les notifications push.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -136,7 +140,7 @@ tailscale serve status
 <li>Dans l’onglet <span class="ui-path"><span class="ui">Alertes</span></span>, la colonne <span class="ui-path"><span class="ui">Appareils</span></span> choisit ce qui arrive sur tes appareils : décisions, demandes d’agents, tours terminés, limites d’usage, tâches planifiées en échec et plus. Ces choix valent pour tous tes appareils.</li>
 </ol>
 <p><span class="ui-path"><span class="ui">Appareils abonnés</span></span> liste chaque appareil, avec un moyen de le retirer. Rien n’est envoyé à l’appareil où Sillage est ouvert devant toi : il affiche une notification dans la page à la place. Une notification ne rend pas joignable un hôte hors ligne.</p>
-<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : Réglages, Notifications : chaque type d’alerte, dans Sillage et sur les appareils"><picture><source srcset="../../screenshots/editions-dark.webp 1600w, ../../screenshots/editions-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/editions-light.webp" srcset="../../screenshots/editions-light.webp 1600w, ../../screenshots/editions-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="Réglages, Notifications : chaque type d’alerte, dans Sillage et sur les appareils" loading="lazy" decoding="async"></picture></button><figcaption>Réglages, Notifications : chaque type d’alerte, dans Sillage et sur les appareils</figcaption></figure>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : Réglages, Notifications : chaque type d’alerte, dans Sillage et sur les appareils"><picture><source srcset="../../screenshots/editions-dark.webp 1600w, ../../screenshots/editions-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/editions-light.webp" srcset="../../screenshots/editions-light.webp 1600w, ../../screenshots/editions-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="Réglages, Notifications : chaque type d’alerte, dans Sillage et sur les appareils" loading="lazy" decoding="async"></picture></button><figcaption>Réglages, Notifications : chaque type d’alerte, dans Sillage et sur les appareils</figcaption></figure>
 <h2 id="quand-ca-ne-marche-pas" data-alternate="when-it-does-not-work">Quand ça ne marche pas<a class="anchor" href="#quand-ca-ne-marche-pas" aria-label="Lien vers cette section">#</a></h2>
 <div class="table-scroll"><table>
 <thead>
@@ -160,7 +164,7 @@ tailscale serve status
 </tr>
 <tr>
 <th scope="row">L’aperçu d’un serveur de dev ne s’ouvre pas</th>
-<td>Il lui faut son propre chemin : exposer Sillage n’expose pas les autres ports. Voir <a href="previews.html">previews</a></td>
+<td>Il lui faut son propre chemin : exposer Sillage n’expose pas les autres ports. Voir <a href="previews.html">Aperçus</a></td>
 </tr>
 </tbody>
 </table></div>

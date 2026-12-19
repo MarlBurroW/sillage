@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Documentation : Sillage</title>
-  <meta name="description" content="Le guide d’utilisation de Sillage : installe Desktop ou Server, connecte tes agents et trouve où se trouve chaque fonctionnalité dans l’interface. Lisible aussi par les agents.">
+  <meta name="description" content="Installe Sillage Desktop ou Server, connecte tes agents et retrouve chaque fonctionnalité dans l’interface. Tes agents lisent le même guide.">
   <link rel="canonical" href="https://usesillage.dev/fr/docs.html">
   <link rel="alternate" hreflang="en" href="https://usesillage.dev/docs.html">
   <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/docs.html">
@@ -14,7 +14,8 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-6">
+  <link rel="preload" href="../art/journey.svg" as="image" fetchpriority="high" media="(max-width: 53.125em)" data-docs-only>
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -22,13 +23,16 @@
   <meta property="og:locale" content="fr_FR">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Documentation de Sillage">
-  <meta property="og:description" content="Le guide d’utilisation de Sillage : installe Desktop ou Server, connecte tes agents et trouve où se trouve chaque fonctionnalité dans l’interface. Lisible aussi par les agents.">
+  <meta property="og:description" content="Installe Sillage Desktop ou Server, connecte tes agents et retrouve chaque fonctionnalité dans l’interface. Tes agents lisent le même guide.">
   <meta property="og:url" content="https://usesillage.dev/fr/docs.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-2" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -82,6 +86,7 @@
       <p class="lede">Configure Sillage, connecte ton premier agent et suis un projet du ticket à la fusion.</p>
       <div class="guide-search-slot"></div>
       <div class="page-intro-meta"><a class="link" href="#guides">Parcourir par thème</a> <a class="link" href="guide/interface-tour.html">Te repérer dans l’interface</a> <a class="link" href="#start">Ta première session</a></div>
+      <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="changelog.html">Vérifie ta version</a></p>
     </section>
 
     <section class="section band" id="start" aria-labelledby="start-title">
@@ -129,7 +134,7 @@
               </div>
               <div class="first-step" role="tabpanel" id="start-project" aria-labelledby="step-project">
                 <h3>Ouvre un projet</h3>
-                <p>Choisis un dossier, clone un dépôt ou essaie le projet d’exemple. Il contient un test qui échoue exprès.</p>
+                <p>Choisis un dossier, clone un dépôt ou essaie le projet d’exemple. Deux tests échouent exprès pour que tu puisses les corriger avec un agent.</p>
                 <div class="step-actions"><a class="link" href="guide/projects.html">Créer un projet</a></div>
               </div>
               <div class="first-step" role="tabpanel" id="start-ask" aria-labelledby="step-ask">
@@ -137,7 +142,7 @@
                 <p>Essaie cette consigne dans une nouvelle session. <q id="starter-prompt">Comment est organisé ce projet ? Où sont les tests ? Ne modifie aucun fichier.</q></p>
                 <div class="step-actions">
                   <button class="copy-button" type="button" data-copy="#starter-prompt" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8h13v13H8zM15 5V3H3v12h2"/></svg><span data-copy-label>Copier la consigne</span></button>
-                  <a class="link" href="guide/conversations.html">Guide du chat</a>
+                  <a class="link" href="guide/conversations.html">Guide des conversations</a>
                 </div>
               </div>
               <div class="first-step" role="tabpanel" id="start-phone" aria-labelledby="step-phone">
@@ -156,7 +161,7 @@
       </div>
     </section>
 
-    <script src="../pages.js?v=trace-6" defer></script>
+    <script src="../pages.js?v=trace-7" defer></script>
     <section id="guides" class="section guide-index" aria-label="Guide d’utilisation">
       <div class="wrap">
         <div class="guide-topics">

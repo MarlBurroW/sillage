@@ -11,7 +11,7 @@
 
 Each conversation stays with the CLI that started it. To switch agents, open a linked conversation and choose how much of the original thread to carry over. You can also fork from a message, reference another conversation or move a thread to a different project.
 
-![From Claude Code to Codex](https://usesillage.dev/screenshots/handoff-light.webp)
+![Handoff from Claude Code with Codex selected and a context budget of 16k tokens](https://usesillage.dev/screenshots/handoff-light.webp)
 
 ## Continue in another CLI
 

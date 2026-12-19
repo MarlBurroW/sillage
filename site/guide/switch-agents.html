@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-6">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.">
   <meta property="og:url" content="https://usesillage.dev/guide/switch-agents.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-2" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
           <h1>Switch agents, fork and link conversations</h1>
           <p class="lede">Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -81,7 +85,7 @@
       <article class="guide-article">
         <div class="guide-body">
 <p>Each conversation stays with the CLI that started it. To switch agents, open a linked conversation and choose how much of the original thread to carry over. You can also fork from a message, reference another conversation or move a thread to a different project.</p>
-<figure class="guide-shot"><button class="shot" type="button" data-zoom data-zoom-crop="handoff" disabled aria-label="Enlarge: From Claude Code to Codex"><picture><source srcset="../screenshots/handoff-dark.webp 1600w, ../screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/handoff-light.webp" srcset="../screenshots/handoff-light.webp 1600w, ../screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="From Claude Code to Codex" loading="lazy" decoding="async"></picture></button><figcaption>From Claude Code to Codex</figcaption></figure>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom data-zoom-crop="handoff" disabled aria-label="Enlarge: Handoff from Claude Code with Codex selected and a context budget of 16k tokens"><picture><source srcset="../screenshots/handoff-dark.webp 1600w, ../screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/handoff-light.webp" srcset="../screenshots/handoff-light.webp 1600w, ../screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="Handoff from Claude Code with Codex selected and a context budget of 16k tokens" loading="lazy" decoding="async"></picture></button><figcaption>Handoff from Claude Code with Codex selected and a context budget of 16k tokens</figcaption></figure>
 <h2 id="continue-in-another-cli" data-alternate="continuer-dans-un-autre-cli">Continue in another CLI<a class="anchor" href="#continue-in-another-cli" aria-label="Link to this section">#</a></h2>
 <p>For example, ask Codex to review a change Claude Code just made, or pick up the work when Claude Code hits its limit.</p>
 <ol>

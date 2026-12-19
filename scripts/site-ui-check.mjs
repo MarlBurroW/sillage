@@ -341,10 +341,11 @@ async function checkHome(page) {
       return [title.closest('[data-feature]').id, copy.textContent.replace(/\s+/g, ' ').trim()]
     })
   })
-  const drifting = await page.locator('.current').evaluateAll((rows) => rows.map((row) =>
-    [...row.children].map((run) => [...run.children].map((name) => [name.dataset.tool, name.textContent.replace(/\s+/g, ' ').trim()]))))
-  for (const [first, second] of drifting) assert.deepEqual(first, second, 'Each current holds its names twice, for a seamless loop')
-  assert.deepEqual(drifting.flatMap(([run]) => run).sort(), [...catalog].sort(), 'The currents name the features of the catalog: run node scripts/site-currents.mjs')
+  const names = await page.locator('.current-run [data-tool]').evaluateAll((items) =>
+    items.map((name) => [name.dataset.tool, name.textContent.replace(/\s+/g, ' ').trim()]))
+  assert.deepEqual(names.sort(), [...catalog].sort(), 'The currents name each feature once: run node scripts/site-currents.mjs')
+  assert.ok(await page.locator('.currents').evaluate((el) => el.getAnimations({ subtree: true })
+    .every((a) => a.effect.getTiming().iterations !== Infinity)), 'The catalog stays still at rest')
   assert.equal(await page.locator('.tile-open').count(), 6)
   // The closing tile counts what the tiles leave out, and names the catalog's size.
   const closing = await page.locator('.tile-catalog').textContent()
@@ -496,7 +497,7 @@ async function checkLandmarks() {
       await pins.first().click()
       for (const [index, title] of names.entries()) {
         if (index) await page.keyboard.press('ArrowRight')
-        assert.equal(await note.locator('h3').textContent(), title)
+        assert.equal(await note.locator('h2').textContent(), title)
         assert.ok(await note.evaluate((card) => {
           const box = (el) => el.getBoundingClientRect()
           const apart = (a, b) => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom
@@ -576,6 +577,10 @@ async function checkSharedCapture() {
   assert.equal(await page.evaluate(() => window.copiedCommand), base + 'fr/index.html#preview-code-phone')
   await page.reload()
   await viewer.waitFor()
+  assert.ok(await viewer.evaluate((el) => el.contains(document.activeElement)), 'A shared capture owns keyboard focus')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await viewer.locator('[data-zoom-position]').textContent(), '4 / 5')
+  await page.keyboard.press('ArrowLeft')
   assert.equal(await viewer.getAttribute('data-layout'), 'phone')
   await viewer.locator('[data-dialog-close]').tap()
   await page.waitForFunction(() => document.activeElement.id === 'preview-code-phone')
@@ -1133,6 +1138,14 @@ async function checkFleetFallbacks() {
   await page.locator('.zoom-frame img').waitFor()
   await page.keyboard.press('Escape')
 
+  // A regular link home needs no cross-document snapshot of the pair.
+  await page.addInitScript(() => document.addEventListener('readystatechange', () => {
+    window.waitingForBoats = !!document.querySelector('script[src*="agents.js"][blocking]')
+  }, { once: true }))
+  await page.locator('header a.brand').click()
+  await page.waitForURL(base + 'fr/index.html')
+  assert.equal(await page.evaluate(() => window.waitingForBoats), false)
+
   const cdp = await page.context().newCDPSession(page)
   await page.goto(base + 'fr/index.html?pair=antigravity,copilot#agents')
   await page.setViewportSize({ width: 320, height: 844 })
@@ -1300,6 +1313,9 @@ async function checkFinder() {
   await input.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
   for (const card of await page.locator('.tile:has(.tile-open)').all()) {
+    const examples = await card.locator('.tile-tools a').evaluateAll((links) => links.slice(0, 2).map((link) => link.firstChild.textContent.trim()))
+    const label = await card.locator('button').innerText()
+    assert.ok(examples.every((name) => label.includes(name)))
     await card.locator('button').click()
     const targets = (links) => links.evaluateAll((items) => items.map((item) => item.getAttribute('href')))
     assert.deepEqual(await targets(options), await targets(card.locator('.tile-tools a')))
@@ -1427,9 +1443,73 @@ async function checkFinderTour() {
 
 // A primary entry should beat a passing mention, even if its title
 // omits the term entirely (e.g. "terminal" in the French "Terminaux").
+async function checkSystemColors() {
+  for (const [file, selector] of [
+    ['index.html', '#gallery .tabs [aria-selected="true"]'],
+    ['agents.html?pair=claude,codex#compare', '.compare-tools [aria-pressed="true"]'],
+    ['download.html?platform=mac', '.platform-filter [aria-pressed="true"]'],
+  ]) {
+    const page = await openPage(file, { forcedColors: 'active' })
+    const selected = page.locator(selector).first()
+    await selected.waitFor()
+    assert.ok(await selected.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return style.outlineStyle !== 'none' && style.textDecorationLine.includes('underline')
+    }), file + ' keeps the selection visible when the OS replaces fills and shadows')
+    await page.context().close()
+  }
+}
+
+async function checkHistoryLimit() {
+  for (const [file, field, empty] of [
+    ['features.html', '#feature-search', '[data-catalog-empty]'],
+    ['changelog.html', '#release-search', '[data-changelog-empty]'],
+  ]) {
+    const page = await openPage(file)
+    // WebKit can refuse a write after a burst. Results must never lag the field.
+    await page.evaluate(() => {
+      history.replaceState = () => { throw new DOMException('Too many updates', 'SecurityError') }
+    })
+    await page.locator(field).fill('nomatchxyz')
+    assert.ok(await page.locator(empty).isVisible(), file + ' shows an empty search result')
+    await page.locator(field).fill('voice')
+    assert.ok(await page.locator(empty).isHidden(), file + ' still reacts after a history error')
+    await page.context().close()
+  }
+}
+
+async function checkHomeSearch(folder) {
+  const page = await openPage(folder + 'index.html#capabilities', { reducedMotion: 'no-preference' })
+  const input = page.locator('.finder input')
+  const first = page.locator('.finder [role="option"]').first()
+  await page.locator('.finder-open').click()
+  await page.locator('.finder [role="option"][data-category]').first().waitFor()
+  for (const tile of await page.locator('.tile:has(.tile-tools)').all()) {
+    const phrase = await tile.locator('h3').innerText()
+    await input.fill(phrase)
+    const hits = await tile.locator('.tile-links a').evaluateAll((links) => links.map((link) => link.hash))
+    assert.ok(hits.includes(await first.evaluate((link) => link.hash)), phrase)
+  }
+  await checkSearchOrder(input, page.locator('.finder [role="option"]'), folder ? 'fr' : 'en', 'tool-')
+  await input.press('Escape')
+  for (const id of ['how', 'faq', 'capabilities']) {
+    await page.evaluate((id) => { location.hash = id }, id)
+    await page.waitForFunction((id) => document.querySelector('[data-lang-switch]').hash === '#' + id, id)
+  }
+  await page.goto(base + folder + 'index.html#film')
+  await page.locator('[data-film-dialog][open]').waitFor()
+  assert.ok(await page.locator('[data-film-dialog]').evaluate((el) => el.contains(document.activeElement)))
+  await page.context().close()
+}
+
 async function checkSearchOrder(input, rows, lang, prefix = '') {
   const cases = { git: 'git', terminal: 'terminals', benchmark: 'benchmarks', mac: 'desktop', actions: 'project-actions' }
   if (lang === 'fr') Object.assign(cases, { activite: 'activity', 'acces distant': 'remote-access', 'serveur': 'server' })
+  Object.assign(cases, lang === 'fr' ? {
+    'planifier': 'schedules', 'continuer sur mon téléphone': 'remote-access', 'combien ça coûte ?': 'consumption',
+  } : {
+    'schedule a task every morning': 'schedules', 'run two agents in parallel': 'worktrees', 'compare two agents': 'benchmarks',
+  })
   for (const [query, id] of Object.entries(cases)) {
     await input.fill(query)
     assert.equal(await rows.first().getAttribute('id'), prefix + id, query)
@@ -1577,6 +1657,8 @@ async function checkDocs(page) {
   await results.first().waitFor()
   assert.equal(await page.locator('.guide-search-status').getAttribute('data-section'), 'start')
   assert.equal(await input.evaluate((field) => document.activeElement === field), true)
+  await input.press('Control+k')
+  assert.ok(await input.isVisible())
   await input.press('ArrowDown')
   assert.equal(await results.nth(1).getAttribute('aria-selected'), 'true')
   await input.fill(isFrench(page) ? 'Comment ouvrir mon projet nomatchxyz ?' : 'How do I open my project nomatchxyz?')
@@ -1596,6 +1678,10 @@ async function checkDocs(page) {
     ['Où sont stockées mes conversations ?', 'storage-and-backup.html'],
     ['Comment activer le mode vocal ?', 'voice.html'],
     ['Comment planifier une tâche ?', 'scheduled-tasks.html'],
+    ['installer sur un serveur', 'install-server.html'],
+    ['passer le relais', 'switch-agents.html'],
+    ['file de messages', 'conversations.html'],
+    ['ajouter un deuxième compte', 'agent-accounts.html'],
   ] : [
     ['How do I use worktrees?', 'worktrees.html'],
     ['How to install Sillage on Windows?', 'install-desktop.html#install-on-windows'],
@@ -1603,6 +1689,10 @@ async function checkDocs(page) {
     ['Where are my conversations stored?', 'storage-and-backup.html'],
     ['How do I enable voice mode?', 'voice.html'],
     ['How do I schedule a task?', 'scheduled-tasks.html'],
+    ['what is a skill?', 'skills.html'],
+    ['hand over', 'switch-agents.html'],
+    ['message queue', 'conversations.html'],
+    ['add a second account', 'agent-accounts.html'],
   ]
   for (const [phrase, href] of phrases) {
     await input.fill(phrase)
@@ -1970,6 +2060,8 @@ async function checkLanguage(page, file, french) {
 try {
   execFileSync(process.execPath, [fileURLToPath(new URL('./site-art.mjs', import.meta.url)), '--check'])
   console.log('PASS both themes built from the same artwork')
+  execFileSync(process.execPath, [fileURLToPath(new URL('./site-assets.mjs', import.meta.url))])
+  console.log('PASS all local assets in the Pages build')
   // The French pages must be built from the current English ones, with every text translated.
   try {
     execFileSync(process.execPath, [fileURLToPath(new URL('./site-i18n.mjs', import.meta.url)), '--check'], { stdio: 'pipe' })
@@ -2046,7 +2138,13 @@ try {
     }
   }
   console.log(`PASS ${guideSlugs.length} guide pages in English and French: layout, theme, list, language, links`)
-  for (const folder of ['', 'fr/']) await checkGuideSearch(folder)
+  for (const folder of ['', 'fr/']) {
+    await checkHomeSearch(folder)
+    await checkGuideSearch(folder)
+  }
+  await checkSystemColors()
+  await checkHistoryLimit()
+  console.log('PASS selected controls in forced colors and live results under browser history limits')
   await checkGuideChapters()
   console.log('PASS local guide search, retry, mobile chapter navigation and translated heading links')
 
@@ -2275,6 +2373,9 @@ try {
       await page.waitForFunction(() => document.querySelector('[data-film="tour"]').readyState > 0)
       assert.deepEqual(await video.evaluate((el) => [el.paused, el.currentTime]), [true, 42])
       assert.equal(await dialog.locator('.tour-scenes button').count(), 5)
+      assert.equal(await video.evaluate((el) => el.textTracks[0].mode), 'showing')
+      // The transcript must still work after someone turns captions off.
+      await video.evaluate((el) => { el.textTracks[0].mode = 'disabled' })
       await dialog.locator('.tour-wave input').press('ArrowRight')
       assert.equal(await video.evaluate((el) => el.currentTime), 43)
       await dialog.locator('.tour-scenes button').nth(2).click()

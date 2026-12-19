@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Exporter et partager une conversation: guide de Sillage</title>
+  <title>Exporter et partager une conversation : guide de Sillage</title>
   <meta name="description" content="Construis une copie autonome d'une conversation, vérifie qu'elle ne contient ni identifiants ni données personnelles, puis télécharge-la ou publie un lien public.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/export-and-share.html">
   <link rel="alternate" type="text/markdown" href="export-and-share.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-6">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Construis une copie autonome d'une conversation, vérifie qu'elle ne contient ni identifiants ni données personnelles, puis télécharge-la ou publie un lien public.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/export-and-share.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-2" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-insights">Suivi et partage</a></p>
           <h1>Exporter et partager une conversation</h1>
           <p class="lede">Construis une copie autonome d'une conversation, vérifie qu'elle ne contient ni identifiants ni données personnelles, puis télécharge-la ou publie un lien public.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -73,7 +77,7 @@
       <article class="guide-article">
         <div class="guide-body">
 <p>Un export est une page HTML unique qui contient la conversation que tu as sélectionnée, avec ses styles et les images que tu as choisies. Elle fonctionne hors ligne, n'exécute aucun JavaScript et ne change pas quand la conversation continue : c'est une copie figée. Avant qu'elle ne sorte, Sillage cherche des identifiants et des informations personnelles et te laisse les masquer. Tu peux envoyer le fichier toi-même ou, sur Server, le publier à une adresse pour des personnes sans compte.</p>
-<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : L'aperçu final d'un export, avec le bouton qui crée un lien public"><picture><source srcset="../../screenshots/sharing-dark.webp 1600w, ../../screenshots/sharing-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/sharing-light.webp" srcset="../../screenshots/sharing-light.webp 1600w, ../../screenshots/sharing-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="L'aperçu final d'un export, avec le bouton qui crée un lien public" loading="lazy" decoding="async"></picture></button><figcaption>L'aperçu final d'un export, avec le bouton qui crée un lien public</figcaption></figure>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : L'aperçu final d'un export, avec le bouton qui crée un lien public"><picture><source srcset="../../screenshots/sharing-dark.webp 1600w, ../../screenshots/sharing-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/sharing-light.webp" srcset="../../screenshots/sharing-light.webp 1600w, ../../screenshots/sharing-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="L'aperçu final d'un export, avec le bouton qui crée un lien public" loading="lazy" decoding="async"></picture></button><figcaption>L'aperçu final d'un export, avec le bouton qui crée un lien public</figcaption></figure>
 <h2 id="preparer-un-export" data-alternate="prepare-an-export">Préparer un export<a class="anchor" href="#preparer-un-export" aria-label="Lien vers cette section">#</a></h2>
 <ol>
 <li>Ouvre la conversation et clique sur <span class="ui-path"><span class="ui">Exporter et partager</span></span> dans l'en-tête (aussi dans la palette). La fenêtre s'ouvre sur <span class="ui-path"><span class="ui">Préparer un export</span></span>, en trois étapes : <span class="ui-path"><span class="ui">Contenu</span></span>, <span class="ui-path"><span class="ui">Confidentialité</span></span> et <span class="ui-path"><span class="ui">Aperçu</span></span>.</li>

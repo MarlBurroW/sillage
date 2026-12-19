@@ -11,7 +11,7 @@
 
 Chaque conversation reste liée au CLI qui l'a démarrée. Pour changer d'agent, ouvre une conversation liée à la première et choisis la quantité de contexte à transmettre. Tu peux aussi forker à partir d'un message, faire référence à une autre conversation ou déplacer un fil vers un autre projet.
 
-![De Claude Code à Codex](https://usesillage.dev/screenshots/fr/handoff-light.webp)
+![Relais depuis Claude Code avec Codex sélectionné et 16k jetons de contexte](https://usesillage.dev/screenshots/fr/handoff-light.webp)
 
 ## Continuer dans un autre CLI
 
@@ -20,7 +20,7 @@ Tu peux par exemple demander à Codex de relire une modification de Claude Code 
 1. Ouvre la conversation et clique sur **Continuer dans un autre CLI...** dans l'en-tête.
 2. Sous **Continuer avec**, choisis un CLI. Celui en cours n'est pas proposé.
 3. Choisis son **Modèle** et, si tu en as plusieurs, son **Compte**.
-4. Sous **Contexte transmis**, garde le budget par défaut de 16 000 jetons ou choisis 8 000, 32 000 ou 64 000 jetons.
+4. Sous **Contexte transmis**, garde le budget par défaut de 16k jetons ou choisis 8k, 32k ou 64k jetons.
 5. Clique sur le bouton « Continuer avec … », qui nomme le CLI choisi.
 
 La nouvelle conversation s'ouvre dans le même worktree, sur la même carte et dans le même topic. Elle affiche **Prêt à continuer** avec le **Contexte transmis** : clique sur **Continuer avec ce contexte** pour que l'agent reprenne à partir de là, ou écris ta prochaine demande dans le composeur. Ta demande n'est jamais raccourcie et devient le premier message du fil.

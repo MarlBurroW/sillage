@@ -1,12 +1,12 @@
 ---
-source: c3be3b195453
+source: bf48a5d3fc94
 title: Gérer les comptes et savoir qui peut changer quoi
 nav: Comptes et droits
 summary: Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.
 who: Créer des comptes, changer les rôles et les réglages globaux, un administrateur. La configuration d’un projet, son propriétaire. Les préférences personnelles, chaque compte. Les membres d’un projet partagé lisent sa configuration et y travaillent.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.accounts}} | /settings/comptes", "{{ui:settings.title > settings.section.account}} | /settings/compte", "{{ui:project.settings.title > project.section.general}} | /p/:project?section=general"]
-keywords: [utilisateurs, admin, administrateur, membre, rôle, mot de passe, partage, projet partagé, privé, propriétaire, permissions, connexion]
+keywords: [qui peut voir mes projets, accès aux projets, utilisateurs, admin, administrateur, membre, rôle, mot de passe, partage, projet partagé, privé, propriétaire, permissions, connexion]
 features: []
 related: [projects, desktop-or-server, remote-access, instructions-and-memory, mcp-servers, secrets-and-git, export-and-share]
 ---

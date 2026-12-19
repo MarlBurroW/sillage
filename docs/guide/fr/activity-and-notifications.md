@@ -1,12 +1,12 @@
 ---
-source: f5f0f96ad41c
+source: 455f53de91c1
 title: Savoir quand Sillage a besoin de toi
 nav: Activité et notifications
 summary: Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.
 who: Chaque compte voit et traite ses propres sessions, décisions et notifications. Les sons se règlent par appareil ; le push s’active par appareil, et les interrupteurs d’alerte valent pour tous tes appareils. Les notifications push n’existent que sur Server.
 editions: [desktop, server]
 where: ["{{ui:tour.step.rail.title > shell.overview.heading}} | /wall", "{{ui:tour.step.rail.title > notifications.page.title}} | /notifications", "{{ui:decision.page.title}} | /decisions", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications"]
-keywords: [alertes, non lu, pastille, toast, push, pwa, favicon, titre de l’onglet, en attente, permission, historique, silence, cloche]
+keywords: [agent attend, alertes, non lu, pastille, toast, push, pwa, favicon, titre de l’onglet, en attente, permission, historique, silence, cloche]
 features: [attention, decisions, notifications]
 related: [session-wall, webhooks-and-issues, scheduled-tasks, usage-limits, interface-tour, conversations]
 ---

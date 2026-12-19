@@ -5,14 +5,14 @@ summary: Continue a conversation in another CLI, fork it from an earlier message
 who: Anyone who can read a conversation can continue it in another CLI or copy its reference; the new conversation is theirs. Forking and moving are for the conversation's owner.
 editions: [desktop, server]
 where: ["{{ui:conversation.handoff.menu}}", "{{ui:conversation.move.title}}", "{{ui:message.fork.action}}", "{{ui:composer.insert.trigger > composer.insert.session}}"]
-keywords: [handoff, continue, another CLI, claude to codex, branch, fork, context, transfer, @@, session reference, move project]
+keywords: [hand over, switch from Claude to Codex, handoff, continue, another CLI, claude to codex, branch, fork, context, transfer, @@, session reference, move project]
 features: [handoff, session-references]
 related: [conversations, agent-accounts, projects, personal-discussions, coordinate-sessions]
 ---
 
 Each conversation stays with the CLI that started it. To switch agents, open a linked conversation and choose how much of the original thread to carry over. You can also fork from a message, reference another conversation or move a thread to a different project.
 
-![From Claude Code to Codex](screenshot:handoff)
+![Handoff from Claude Code with Codex selected and a context budget of 16k tokens](screenshot:handoff)
 
 ## Continue in another CLI
 

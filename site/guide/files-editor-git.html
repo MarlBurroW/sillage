@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-6">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.">
   <meta property="og:url" content="https://usesillage.dev/guide/files-editor-git.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-2" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-projects">Projects and code</a></p>
           <h1>Browse files, edit code and review Git changes</h1>
           <p class="lede">The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -97,7 +101,7 @@
 </aside>
 <p>Symbolic links inside the working folder open normally; one that leads outside it does not open. Very large folders show their first entries: search for a name to find the others.</p>
 <h3 id="switch-folder" data-alternate="changer-de-dossier">Switch folder<a class="anchor" href="#switch-folder" aria-label="Link to this section">#</a></h3>
-<p>The folder name under the panel title opens a switcher. <span class="ui-path"><span class="ui">Session folder</span></span> (or <span class="ui-path"><span class="ui">Project folder</span></span> from a project view) is the default. It also lists <span class="ui-path"><span class="ui">Project folders</span></span> (see <a href="projects.html#folders-beyond-the-repository">projects</a>) and <span class="ui-path"><span class="ui">Recently opened</span></span>, and <span class="ui-path"><span class="ui">Open a folder…</span></span> browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off <span class="ui-path"><span class="ui">Files outside projects</span></span> in <span class="ui-path"><span class="ui">Settings</span></span> › <span class="ui-path"><span class="ui">Files</span></span>, only the project's folders remain: <span class="ui-path"><span class="ui">Open a folder…</span></span> and <span class="ui-path"><span class="ui">Recently opened</span></span> disappear.</p>
+<p>The folder name under the panel title opens a switcher. <span class="ui-path"><span class="ui">Session folder</span></span> (or <span class="ui-path"><span class="ui">Project folder</span></span> from a project view) is the default. It also lists <span class="ui-path"><span class="ui">Project folders</span></span> (see <a href="projects.html#folders-beyond-the-repository">Projects</a>) and <span class="ui-path"><span class="ui">Recently opened</span></span>, and <span class="ui-path"><span class="ui">Open a folder…</span></span> browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off <span class="ui-path"><span class="ui">Files outside projects</span></span> in <span class="ui-path"><span class="ui">Settings</span></span> › <span class="ui-path"><span class="ui">Files</span></span>, only the project's folders remain: <span class="ui-path"><span class="ui">Open a folder…</span></span> and <span class="ui-path"><span class="ui">Recently opened</span></span> disappear.</p>
 <h2 id="edit-a-file" data-alternate="editer-un-fichier">Edit a file<a class="anchor" href="#edit-a-file" aria-label="Link to this section">#</a></h2>
 <p>Click a file to open it in a tab of the editor. <span class="ui-path"><span class="ui">Open files</span></span> lists the open tabs; <span class="ui-path"><span class="ui">Close others</span></span> and <span class="ui-path"><span class="ui">Close all</span></span> tidy them.</p>
 <ul>

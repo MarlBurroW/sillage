@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Installer Sillage Server: guide de Sillage</title>
+  <title>Installer Sillage Server : guide de Sillage</title>
   <meta name="description" content="Mets Sillage sur un hôte que tu maîtrises avec le script en une ligne, Docker, Kubernetes ou WSL2, crée le premier administrateur et garde le service en marche.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/install-server.html">
   <link rel="alternate" type="text/markdown" href="install-server.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-6">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Mets Sillage sur un hôte que tu maîtrises avec le script en une ligne, Docker, Kubernetes ou WSL2, crée le premier administrateur et garde le service en marche.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/install-server.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-2" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Premiers pas</a></p>
           <h1>Installer Sillage Server</h1>
           <p class="lede">Mets Sillage sur un hôte que tu maîtrises avec le script en une ligne, Docker, Kubernetes ou WSL2, crée le premier administrateur et garde le service en marche.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -72,8 +76,8 @@
       </nav>
       <article class="guide-article">
         <div class="guide-body">
-<p>Sillage Server est un service sur une machine que tu maîtrises : une machine Linux, un Mac, un conteneur ou un cluster. Tu l’ouvres depuis un navigateur, et les agents tournent sur cette machine sous son compte système. Par défaut, il écoute sur l’interface de boucle locale de l’hôte, port 7317 ; pour l’atteindre depuis d’autres appareils, voir <a href="remote-access.html">remote-access</a>.</p>
-<p>Choisis l’installation qui convient à l’hôte. Chacune s’ouvre sur le premier lancement dans le navigateur ; sans compte dans la base, il crée le premier, et ce compte est l’administrateur. Voir <a href="getting-started.html">getting-started</a>.</p>
+<p>Sillage Server est un service sur une machine que tu maîtrises : une machine Linux, un Mac, un conteneur ou un cluster. Tu l’ouvres depuis un navigateur, et les agents tournent sur cette machine sous son compte système. Par défaut, il écoute sur l’interface de boucle locale de l’hôte, port 7317 ; pour l’atteindre depuis d’autres appareils, voir <a href="remote-access.html">Accès distant</a>.</p>
+<p>Choisis l’installation qui convient à l’hôte. Chacune s’ouvre sur le premier lancement dans le navigateur ; sans compte dans la base, il crée le premier, et ce compte est l’administrateur. Voir <a href="getting-started.html">Premiers pas avec Sillage</a>.</p>
 <h2 id="linux-avec-le-script-en-une-ligne" data-alternate="linux-with-the-one-line-script">Linux, avec le script en une ligne<a class="anchor" href="#linux-avec-le-script-en-une-ligne" aria-label="Lien vers cette section">#</a></h2>
 <p>Il faut Linux x64 ou arm64 avec systemd, plus curl, tar et Git. Dans le terminal de l’hôte :</p>
 <div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-12" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-12"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/MarlBurroW/sillage/main/install.sh | bash
@@ -87,7 +91,7 @@
 <li>Mémoire du serveur seul : 1 Go, sans compter les agents ; l’atteindre redémarre Sillage. <span class="ui-path"><span class="ui">Ressources</span></span> montre l’usage et comment l’augmenter. Les installations antérieures à ce réglage gardent 256 Mo jusqu’à ce que tu relances le script : la mise à jour depuis l’interface n’y change rien.</li>
 </ul>
 <h2 id="macos-apple-silicon" data-alternate="macos-apple-silicon">macOS (Apple Silicon)<a class="anchor" href="#macos-apple-silicon" aria-label="Lien vers cette section">#</a></h2>
-<p>Lance la même commande dans le Terminal. Git doit être présent : sinon, lance d’abord <code>xcode-select --install</code>. Le script installe sous <code>~/.local/share/sillage</code> et fait tourner Sillage comme un agent launchd : il démarre avec ta session et continue Terminal fermé, mais rien ne tourne pendant la veille du Mac. Pour une app dans sa propre fenêtre, utilise plutôt <a href="install-desktop.html">install-desktop</a>.</p>
+<p>Lance la même commande dans le Terminal. Git doit être présent : sinon, lance d’abord <code>xcode-select --install</code>. Le script installe sous <code>~/.local/share/sillage</code> et fait tourner Sillage comme un agent launchd : il démarre avec ta session et continue Terminal fermé, mais rien ne tourne pendant la veille du Mac. Pour une app dans sa propre fenêtre, utilise plutôt <a href="install-desktop.html">Installer Desktop</a>.</p>
 <ul>
 <li>Journaux : <code>tail -f ~/.local/share/sillage/logs/sillage.log</code> (non tourné).</li>
 <li>Arrêt : <code>launchctl bootout gui/$(id -u)/io.github.marlburrow.sillage</code>. Relancer le script le redémarre.</li>
@@ -135,14 +139,14 @@ docker compose up -d
 </div>
 <p>Ouvre l’hôte de l’ingress : le premier lancement crée le premier compte. Sans navigateur, <code>kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js</code> fait la même chose. Sillage tourne en un seul réplica : son état est une base SQLite sur un volume <code>ReadWriteOnce</code>, donne-lui donc une classe de stockage bloc plutôt que du NFS. Le <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md">README du chart</a> couvre l’ingress, les délais WebSocket, les sorties réseau, les navigateurs des agents là où le cluster applique un profil seccomp, et ce qu’il faut sauvegarder.</p>
 <h2 id="le-premier-compte" data-alternate="the-first-account">Le premier compte<a class="anchor" href="#le-premier-compte" aria-label="Lien vers cette section">#</a></h2>
-<p>L’étape de compte du premier lancement demande un <span class="ui-path"><span class="ui">Nom affiché</span></span>, un <span class="ui-path"><span class="ui">Identifiant</span></span> et un <span class="ui-path"><span class="ui">Mot de passe</span></span>. Ce compte administre l’instance. Il n’y a pas d’inscription libre : un administrateur crée les autres comptes dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Comptes</span></span>, avec un mot de passe temporaire que chacun peut remplacer au début de son propre premier lancement, à sa première connexion. Voir <a href="users-and-permissions.html">users-and-permissions</a>.</p>
+<p>L’étape de compte du premier lancement demande un <span class="ui-path"><span class="ui">Nom affiché</span></span>, un <span class="ui-path"><span class="ui">Identifiant</span></span> et un <span class="ui-path"><span class="ui">Mot de passe</span></span>. Ce compte administre l’instance. Il n’y a pas d’inscription libre : un administrateur crée les autres comptes dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Comptes</span></span>, avec un mot de passe temporaire que chacun peut remplacer au début de son propre premier lancement, à sa première connexion. Voir <a href="users-and-permissions.html">Comptes et droits</a>.</p>
 <p>Les agents et le terminal tournent sous l’utilisateur système de l’hôte : qui se connecte peut lire et écrire les fichiers de cet utilisateur. Utilise un mot de passe solide et garde Sillage derrière un VPN ou un proxy HTTPS protégé, plutôt qu’ouvert sur Internet.</p>
 <h2 id="installer-les-agents" data-alternate="install-the-agents">Installer les agents<a class="anchor" href="#installer-les-agents" aria-label="Lien vers cette section">#</a></h2>
-<p>Les CLI sont facultatifs à l’installation. Installe et connecte ceux que tu veux depuis l’étape <span class="ui-path"><span class="ui">Tes agents</span></span> du premier lancement, ou plus tard depuis <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Versions des CLI</span></span>. Sur Server, installer des CLI revient aux administrateurs. Voir <a href="connect-agents.html">connect-agents</a>.</p>
+<p>Les CLI sont facultatifs à l’installation. Installe et connecte ceux que tu veux depuis l’étape <span class="ui-path"><span class="ui">Tes agents</span></span> du premier lancement, ou plus tard depuis <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Versions des CLI</span></span>. Sur Server, installer des CLI revient aux administrateurs. Voir <a href="connect-agents.html">Les CLI des agents</a>.</p>
 <h2 id="mettre-a-jour" data-alternate="update">Mettre à jour<a class="anchor" href="#mettre-a-jour" aria-label="Lien vers cette section">#</a></h2>
-<p>Sillage prévient les administrateurs quand une version sort et ce qu’elle change. Chaque installation se met à jour à sa façon : voir <a href="updates-and-release-notes.html">updates-and-release-notes</a>.</p>
+<p>Sillage prévient les administrateurs quand une version sort et ce qu’elle change. Chaque installation se met à jour à sa façon : voir <a href="updates-and-release-notes.html">Mises à jour et notes de version</a>.</p>
 <h2 id="sauvegarder" data-alternate="back-up">Sauvegarder<a class="anchor" href="#sauvegarder" aria-label="Lien vers cette section">#</a></h2>
-<p>Tout vit dans le dossier de données : <code>~/.local/share/sillage</code> pour le script et macOS, le volume de données pour Docker et Helm (monté sur <code>/home/node/.local/share/sillage</code> dans le conteneur). Voir <a href="storage-and-backup.html">storage-and-backup</a> et le <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#back-up-and-restore">guide d’installation</a>.</p>
+<p>Tout vit dans le dossier de données : <code>~/.local/share/sillage</code> pour le script et macOS, le volume de données pour Docker et Helm (monté sur <code>/home/node/.local/share/sillage</code> dans le conteneur). Voir <a href="storage-and-backup.html">Stockage et sauvegardes</a> et le <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#back-up-and-restore">guide d’installation</a>.</p>
 <p>Pour tous les cas en détail, voir le <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md">guide d’installation</a>.</p>
         </div>
         <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>

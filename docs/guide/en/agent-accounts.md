@@ -5,7 +5,7 @@ summary: Add extra subscriptions or API keys for an agent, then choose which one
 who: Each account adds, renames and deletes its own agent accounts, administrators included. OpenCode providers are global, so an administrator connects them.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.claudeAccounts}} | /settings/comptes-claude", "{{ui:settings.title > settings.section.codexAccounts}} | /settings/comptes-codex", "{{ui:settings.title > settings.section.grokAccounts}} | /settings/comptes-grok", "{{ui:settings.title > settings.section.copilotAccounts}} | /settings/comptes-copilot", "{{ui:settings.title > settings.section.antigravityAccounts}} | /settings/comptes-antigravity", "{{ui:settings.title > settings.section.opencodeProviders}} | /settings/fournisseurs-opencode", "{{ui:composer.settings.title > composer.setting.account}}"]
-keywords: [multiple accounts, subscription, api key, billing, work, personal, token, device code, provider, chatgpt, supergrok, gemini, github, quota, models, hide models, openrouter, nanogpt]
+keywords: [second account, multiple accounts, subscription, api key, billing, work, personal, token, device code, provider, chatgpt, supergrok, gemini, github, quota, models, hide models, openrouter, nanogpt]
 features: [accounts]
 related: [connect-agents, usage-limits, composer-and-status-line, consumption, users-and-permissions]
 ---

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /*
- * Fills the home page's "currents": the names of every feature of the catalog, drifting in three
+ * Fills the home page's "currents": the names of every feature of the catalog, in three
  * rows above the capabilities. They are read from features.html, in each language, and written
  * between the <!-- currents --> markers of that language's index.html, so the home page cannot
- * name a feature the catalog no longer has. Each row holds its names twice: the loop is seamless.
+ * name a feature the catalog no longer has.
  *
  *   node scripts/site-currents.mjs     # every language that has a features.html
  *
@@ -88,7 +88,7 @@ export async function fillCurrents(folder = '') {
   }
   const html = rows.map((row) => {
     const run = `<div class="current-run">${row.map(name).join('')}</div>`
-    return `        <div class="current" tabindex="-1">${run}${run}</div>`
+    return `        <div class="current" tabindex="-1">${run}</div>`
   }).join('\n')
   const next = `${home.slice(0, from + start.length)}\n${html}\n        ${home.slice(to)}`
   if (next !== home) await writeFile(new URL(`${folder}index.html`, site), next)

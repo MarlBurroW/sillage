@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-6">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Start a conversation with an agent, steer it or ask it a side question while it works, answer its requests, and keep, rename, archive or delete it.">
   <meta property="og:url" content="https://usesillage.dev/guide/conversations.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-2" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
           <h1>Work in a conversation</h1>
           <p class="lede">Start a conversation with an agent, steer it or ask it a side question while it works, answer its requests, and keep, rename, archive or delete it.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -99,7 +103,7 @@
 <li>An existing worktree, listed by name. It is marked <span class="ui-path"><span class="ui">Uncommitted changes</span></span> when it holds changes.</li>
 <li><span class="ui-path"><span class="ui">New worktree...</span></span>: type a <span class="ui-path"><span class="ui">Branch name</span></span> (an existing branch is reused as is), optionally the branch to start <span class="ui-path"><span class="ui">From</span></span>, then click <span class="ui-path"><span class="ui">Create</span></span>.</li>
 </ul>
-<p>Starting from a board card suggests the card's worktree, or a branch named after the card. See <a href="worktrees.html">worktrees</a>.</p>
+<p>Starting from a board card suggests the card's worktree, or a branch named after the card. See <a href="worktrees.html">Worktrees</a>.</p>
 <h3 id="resume-a-session-started-in-a-terminal" data-alternate="reprendre-une-session-lancee-dans-un-terminal">Resume a session started in a terminal<a class="anchor" href="#resume-a-session-started-in-a-terminal" aria-label="Link to this section">#</a></h3>
 <p>For Claude Code, OpenCode, Antigravity and Copilot, a draft in the project folder lists the CLI's own earlier sessions under &quot;Or resume a … session&quot;. Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.</p>
 <h2 id="send-queue-and-steer" data-alternate="envoyer-mettre-en-file-et-inflechir">Send, queue and steer<a class="anchor" href="#send-queue-and-steer" aria-label="Link to this section">#</a></h2>
@@ -146,12 +150,12 @@
 <li><span class="ui-path"><span class="ui">Rename</span></span>, or double-click the title. A name you set is never replaced by the agent's suggestion.</li>
 <li><span class="ui-path"><span class="ui">Add to favorites</span></span>, to find it under <span class="ui-path"><span class="ui">Favorites</span></span> in Activity.</li>
 <li><span class="ui-path"><span class="ui">Copy reference</span></span>: copies a <code>session:</code> reference to paste in a message or a card. It stays valid after a rename or an archive.</li>
-<li><span class="ui-path"><span class="ui">Move to</span></span>, to file it under a topic. See <a href="topics.html">topics</a>.</li>
+<li><span class="ui-path"><span class="ui">Move to</span></span>, to file it under a topic. See <a href="topics.html">Topics</a>.</li>
 <li><span class="ui-path"><span class="ui">Archive</span></span>: the conversation leaves the list and moves under the &quot;Archived&quot; fold at the bottom of the column. Archiving also removes its revert points.</li>
 <li><span class="ui-path"><span class="ui">Delete</span></span>: removes the conversation after a confirmation. For a personal discussion, its folder and your personal memory are kept.</li>
 </ul>
 <p>Only the owner can rename, archive or delete. Other members of a shared project can open the conversation read-only (<span class="ui-path"><span class="ui">Read-only conversation</span></span>).</p>
-<p>An administrator can also have inactive conversations archived on a schedule, in <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Archiving</span></span>: a conversation is filed only once its owner has read it through, and never while it is running, waiting for an answer or still carrying background work. See <a href="storage-and-backup.html#archive-conversations">storage-and-backup</a>.</p>
+<p>An administrator can also have inactive conversations archived on a schedule, in <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Archiving</span></span>: a conversation is filed only once its owner has read it through, and never while it is running, waiting for an answer or still carrying background work. See <a href="storage-and-backup.html#archive-conversations">Storage and backups</a>.</p>
 <h2 id="what-the-header-offers" data-alternate="ce-que-propose-l-en-tete">What the header offers<a class="anchor" href="#what-the-header-offers" aria-label="Link to this section">#</a></h2>
 <p>The bar at the top of a conversation holds <span class="ui-path"><span class="ui">Account usage</span></span>, instructions, <span class="ui-path"><span class="ui">Search the conversation</span></span>, <span class="ui-path"><span class="ui">Ask a side question</span></span> (see <a href="#ask-a-side-question">above</a>), <span class="ui-path"><span class="ui">Export and share</span></span> for the owner (see <a href="export-and-share.html">export and share</a>), <span class="ui-path"><span class="ui">Compact the context</span></span> for CLIs that support it (only between turns), <span class="ui-path"><span class="ui">Session details</span></span>, <span class="ui-path"><span class="ui">Continue in another CLI...</span></span> and <span class="ui-path"><span class="ui">Move to another project</span></span> (see <a href="switch-agents.html">switch agents</a>), the link to a card, the actions launcher and the focus mode button. A personal discussion has <span class="ui-path"><span class="ui">Create a project</span></span> instead of the project actions. The panel button opens the side panel beside the thread.</p>
 <aside class="callout callout-note" data-label="Note">

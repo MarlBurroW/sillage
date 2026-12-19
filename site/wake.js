@@ -436,7 +436,9 @@
     start = performance.now()
     if (!home || !Element.prototype.animate) return fallback()
     try {
-      const file = document.querySelector('[data-lake-source]').href
+      // A fetch preload is downloaded twice by WebKit. Resolve relative to the
+      // script so the same drawing works at the site root and under /fr/.
+      const file = new URL('art/lake.svg', document.currentScript.src)
       const response = await fetch(file, { signal: AbortSignal.timeout(2200) })
       if (!response.ok) throw new Error('Lake unavailable')
       drawing = new DOMParser().parseFromString(await response.text(), 'image/svg+xml').documentElement

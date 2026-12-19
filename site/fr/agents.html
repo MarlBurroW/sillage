@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agents : Sillage</title>
-  <meta name="description" content="Comment Sillage fonctionne avec Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI : comptes, modèles, contexte partagé et passage d’une conversation d’un agent à l’autre.">
+  <meta name="description" content="Compare les six agents de Sillage. Connecte tes comptes, choisis un modèle et passe le relais à un autre agent avec le contexte de la conversation.">
   <link rel="canonical" href="https://usesillage.dev/fr/agents.html">
   <link rel="alternate" hreflang="en" href="https://usesillage.dev/agents.html">
   <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/agents.html">
@@ -14,7 +14,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-6">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -22,13 +22,16 @@
   <meta property="og:locale" content="fr_FR">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Six agents de code, un seul espace de travail">
-  <meta property="og:description" content="Comment Sillage fonctionne avec Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI : comptes, modèles, contexte partagé et passage d’une conversation d’un agent à l’autre.">
+  <meta property="og:description" content="Compare les six agents de Sillage. Connecte tes comptes, choisis un modèle et passe le relais à un autre agent avec le contexte de la conversation.">
   <meta property="og:url" content="https://usesillage.dev/fr/agents.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/agents.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Six voiliers représentent les six agents de code de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../agents.js?v=1" defer blocking="render"></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../agents.js?v=trace-7" defer blocking="render"></script>
   <script>
     // Capture the right boats on a trip between pages. Give the deferred
     // scripts a short head start, but never wait for a stalled connection.
@@ -101,8 +104,8 @@
       <div class="agent-panel" id="agent-codex" role="tabpanel" aria-labelledby="agent-tab-codex">
         <div class="agent-summary">
           <p class="agent-maker" id="codex"><svg aria-hidden="true"><use href="#mark-codex"/></svg>OpenAI</p>
-          <h2>Reprends le fil avec Codex.</h2>
-          <p>Retrouve ta tâche sur sa branche. Examine le diff, demande une seconde lecture à Codex avec <code>/review</code> et garde ses remarques à côté du code.</p>
+          <h2>Relis les changements avec Codex.</h2>
+          <p>Ouvre le diff de ta branche, demande une seconde lecture à Codex avec <code>/review</code> et garde ses remarques à côté du code.</p>
           <div class="agent-guides"><a class="link" href="guide/agent-accounts.html#ajouter-un-compte-codex-grok-ou-copilot">Connecter Codex</a> <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/accounts.md#codex">Référence technique</a></div>
         </div>
         <div class="facts">
@@ -286,7 +289,7 @@
           <div class="relay-notes">
             <details name="handoff" data-cargo="messages" open>
               <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 3 10l7 3 3 8 8-18ZM10 13l11-10"/></svg><span>Ce que reçoit <span data-recipient>Codex</span></span></summary>
-              <p>Ta demande initiale, puis les derniers échanges et des extraits d’appels d’outils. Par défaut, tu transmets jusqu’à 16 000 jetons. Tu peux aussi choisir 8 000, 32 000 ou 64 000 jetons.</p>
+              <p>Ta demande initiale, puis les derniers échanges et des extraits d’appels d’outils. Par défaut, tu transmets jusqu’à 16k jetons. Tu peux aussi choisir 8k, 32k ou 64k jetons.</p>
             </details>
             <details name="handoff" data-cargo="project">
               <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V5h7l2 3h9v11z M3 11h18"/></svg>Ce que les deux agents partagent</summary>
@@ -299,7 +302,7 @@
             <div class="relay-links">
               <a class="link" href="#compare" hidden>Comparer ces agents</a>
               <a class="link" href="guide/switch-agents.html#continuer-dans-un-autre-cli">Guide du relais</a>
-              <figure class="relay-example"><button data-zoom-crop="handoff" class="shot crop" type="button" data-zoom disabled aria-label="Voir un exemple de relais de Claude Code à Codex" aria-haspopup="dialog"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z M4 16l5-5 5 5 2-2 4 4M15 9h.01"/></svg>Voir un exemple</span><picture><source srcset="../screenshots/fr/handoff-dark.webp 1600w, ../screenshots/fr/handoff-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" media="(prefers-color-scheme: dark)"><img src="../screenshots/fr/handoff-light.webp" srcset="../screenshots/fr/handoff-light.webp 1600w, ../screenshots/fr/handoff-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" width="1600" height="1000" alt="La boîte de dialogue « Continuer dans un autre CLI », avec Codex choisi parmi cinq agents, un modèle et un budget de 16 000 jetons" loading="lazy" decoding="async"></picture></button><figcaption class="caption">De Claude Code à Codex</figcaption></figure>
+              <figure class="relay-example"><button data-zoom-crop="handoff" class="shot crop" type="button" data-zoom disabled aria-label="Voir un exemple de relais de Claude Code à Codex" aria-haspopup="dialog"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z M4 16l5-5 5 5 2-2 4 4M15 9h.01"/></svg>Voir un exemple</span><picture><source srcset="../screenshots/fr/handoff-dark.webp 1600w, ../screenshots/fr/handoff-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" media="(prefers-color-scheme: dark)"><img src="../screenshots/fr/handoff-light.webp" srcset="../screenshots/fr/handoff-light.webp 1600w, ../screenshots/fr/handoff-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" width="1600" height="1000" alt="La boîte de dialogue « Continuer dans un autre CLI », avec Codex choisi parmi cinq agents, un modèle et un budget de 16k jetons" loading="lazy" decoding="async"></picture></button><figcaption class="caption">De Claude Code à Codex</figcaption></figure>
             </div>
           </div>
         </div>

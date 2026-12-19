@@ -5,7 +5,7 @@ summary: See which sessions wait on you, answer questions and decisions from one
 who: Each account sees and answers its own sessions, decisions and notifications. Sounds are set per device; push is turned on per device, and the alert switches apply to all your devices. Push notifications exist on Server only.
 editions: [desktop, server]
 where: ["{{ui:tour.step.rail.title > shell.overview.heading}} | /wall", "{{ui:tour.step.rail.title > notifications.page.title}} | /notifications", "{{ui:decision.page.title}} | /decisions", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications"]
-keywords: [alerts, unread, badge, toast, push, pwa, favicon, tab title, awaiting input, permission, history, mute, bell]
+keywords: [agent waiting, alerts, unread, badge, toast, push, pwa, favicon, tab title, awaiting input, permission, history, mute, bell]
 features: [attention, decisions, notifications]
 related: [session-wall, webhooks-and-issues, scheduled-tasks, usage-limits, interface-tour, conversations]
 ---

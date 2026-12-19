@@ -36,7 +36,7 @@ const RAW = new Set(['script', 'style'])
 const INLINE = new Set(['a', 'abbr', 'b', 'br', 'code', 'em', 'i', 'img', 'kbd', 'mark', 'picture', 'q', 's', 'small', 'span', 'strong', 'sub', 'sup', 'svg', 'time', 'u', 'wbr'])
 const OPAQUE = new Set(['br', 'code', 'img', 'kbd', 'picture', 'svg', 'wbr'])
 const TRANSLATED_ATTRIBUTES = new Set(['alt', 'title', 'aria-label', 'placeholder', 'data-keywords'])
-const TRANSLATED_META = new Set(['description', 'og:title', 'og:description', 'twitter:title', 'twitter:description'])
+const TRANSLATED_META = new Set(['description', 'og:title', 'og:description', 'og:image:alt', 'twitter:title', 'twitter:description'])
 const URL_ATTRIBUTES = new Set(['href', 'src', 'poster', 'data-poster'])
 // Article slugs are shared, but heading ids come from the localized Markdown.
 const guideHeading = (name, value) => name === 'href' && /^guide\/[a-z0-9-]+\.html#.+/.test(value)

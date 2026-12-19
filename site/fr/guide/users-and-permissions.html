@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Gérer les comptes et savoir qui peut changer quoi: guide de Sillage</title>
+  <title>Gérer les comptes et savoir qui peut changer quoi : guide de Sillage</title>
   <meta name="description" content="Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/users-and-permissions.html">
   <link rel="alternate" type="text/markdown" href="users-and-permissions.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-6">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/users-and-permissions.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-2" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-admin">Administration</a></p>
           <h1>Gérer les comptes et savoir qui peut changer quoi</h1>
           <p class="lede">Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -78,7 +82,7 @@
 </aside>
 <h2 id="server-et-desktop" data-alternate="server-and-desktop">Server et Desktop<a class="anchor" href="#server-et-desktop" aria-label="Lien vers cette section">#</a></h2>
 <p>Server est un service sur un hôte que tu contrôles, avec autant de comptes que tu en crées. Le premier compte, créé par le premier lancement au démarrage de l’instance, est administrateur. Il n’y a pas d’inscription libre.</p>
-<p>Desktop est pensé pour une seule personne. Il a un compte unique, administrateur, ouvert par le lanceur : pas de mot de passe, pas de page de connexion, pas de liste de comptes, et pas de partage de projets. Tout ce que cette page dit sur la création de comptes et le partage ne vaut que pour Server. Voir <a href="desktop-or-server.html">desktop-or-server</a>.</p>
+<p>Desktop est pensé pour une seule personne. Il a un compte unique, administrateur, ouvert par le lanceur : pas de mot de passe, pas de page de connexion, pas de liste de comptes, et pas de partage de projets. Tout ce que cette page dit sur la création de comptes et le partage ne vaut que pour Server. Voir <a href="desktop-or-server.html">Desktop ou Server</a>.</p>
 <h2 id="qui-peut-changer-quoi" data-alternate="who-may-change-what">Qui peut changer quoi<a class="anchor" href="#qui-peut-changer-quoi" aria-label="Lien vers cette section">#</a></h2>
 <p>Sillage applique une seule règle à tout ce qui a une portée :</p>
 <div class="table-scroll"><table class="stack-rows">
@@ -134,9 +138,9 @@
 <li>Règle-la sur <span class="ui-path"><span class="ui">Partagé</span></span> et enregistre.</li>
 </ol>
 <p>Un projet partagé affiche une icône de partage dans la navigation. Les autres comptes le voient alors, avec son board, ses fichiers et ses conversations, et peuvent y démarrer leurs propres sessions. Ils voient ses réglages en lecture seule, avec un avis qui nomme le propriétaire. Chaque compte n’écrit que dans ses propres conversations : celles des autres dans le projet se lisent, mais on ne peut pas y écrire. Le propriétaire reste celui qui change la configuration du projet.</p>
-<p>Repasse le projet en <span class="ui-path"><span class="ui">Privé</span></span> pour le masquer de nouveau. Pour confier à quelqu’un une seule conversation ou un lien en lecture seule plutôt qu’un projet, voir <a href="export-and-share.html">export-and-share</a>.</p>
+<p>Repasse le projet en <span class="ui-path"><span class="ui">Privé</span></span> pour le masquer de nouveau. Pour confier à quelqu’un une seule conversation ou un lien en lecture seule plutôt qu’un projet, voir <a href="export-and-share.html">Exporter et partager</a>.</p>
 <h2 id="ou-vit-le-travail-de-chaque-compte" data-alternate="where-each-account-s-work-lives">Où vit le travail de chaque compte<a class="anchor" href="#ou-vit-le-travail-de-chaque-compte" aria-label="Lien vers cette section">#</a></h2>
-<p>Les sessions, les comptes d’agents supplémentaires, les identifiants git et les préférences suivent le compte qui les a créés. Un autre compte, même administrateur, ne peut pas choisir les comptes d’agents supplémentaires de quelqu’un ni se servir de ses identifiants : voir <a href="agent-accounts.html">agent-accounts</a> et <a href="secrets-and-git.html">secrets-and-git</a>. Les chiffres de consommation, eux, couvrent toute l’instance pour chaque compte : voir <a href="consumption.html">consumption</a>.</p>
+<p>Les sessions, les comptes d’agents supplémentaires, les identifiants git et les préférences suivent le compte qui les a créés. Un autre compte, même administrateur, ne peut pas choisir les comptes d’agents supplémentaires de quelqu’un ni se servir de ses identifiants : voir <a href="agent-accounts.html">Comptes par agent</a> et <a href="secrets-and-git.html">Secrets et accès Git</a>. Les chiffres de consommation, eux, couvrent toute l’instance pour chaque compte : voir <a href="consumption.html">Consommation</a>.</p>
         </div>
         <footer class="guide-footer">
           <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="projects.html"><strong>Créer et gérer des projets</strong><span>Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.</span></a><a href="desktop-or-server.html"><strong>Choisir entre Desktop et Server</strong><span>Sillage existe en deux éditions, avec les mêmes agents et les mêmes outils de projet ; cette page dit ce qui diffère, pour que tu choisisses.</span></a><a href="remote-access.html"><strong>Atteindre Sillage depuis un téléphone ou un autre ordinateur</strong><span>Donne à Sillage une adresse HTTPS privée, ouvre-le depuis tes autres appareils, installe-le comme une app et active les notifications push.</span></a><a href="instructions-and-memory.html"><strong>Donner aux agents des consignes partagées et une mémoire de projet</strong><span>Écris les règles que suivent tous les agents, pour toi, pour tout le monde et par projet, et relis ce que les agents ont appris sur un projet.</span></a><a href="mcp-servers.html"><strong>Brancher des serveurs MCP</strong><span>Déclare une intégration une seule fois, pour toute l’instance ou pour un projet, et chaque agent qui doit s’en servir la reçoit.</span></a><a href="secrets-and-git.html"><strong>Stocker des secrets et donner un accès Git aux agents</strong><span>Garde les jetons dans le coffre chiffré de Sillage, référence-les depuis des serveurs MCP, et laisse les commandes git et gh de tes agents utiliser ton jeton GitHub.</span></a><a href="export-and-share.html"><strong>Exporter et partager une conversation</strong><span>Construis une copie autonome d'une conversation, vérifie qu'elle ne contient ni identifiants ni données personnelles, puis télécharge-la ou publie un lien public.</span></a></div></section>

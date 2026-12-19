@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-6">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="How Server and Desktop learn about and apply an update, and where to read what each version brings.">
   <meta property="og:url" content="https://usesillage.dev/guide/updates-and-release-notes.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-6" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-2" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-admin">Administration</a></p>
           <h1>Keep Sillage up to date and read what changed</h1>
           <p class="lede">How Server and Desktop learn about and apply an update, and where to read what each version brings.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -80,7 +84,7 @@
       </nav>
       <article class="guide-article">
         <div class="guide-body">
-<p>Sillage tells you when a new version is out, updates itself where it can, and shows what each version brings. The versions of the agent CLIs are a separate matter: see <a href="connect-agents.html">connect-agents</a>.</p>
+<p>Sillage tells you when a new version is out, updates itself where it can, and shows what each version brings. The versions of the agent CLIs are a separate matter: see <a href="connect-agents.html">Agent CLIs</a>.</p>
 <h2 id="see-your-version-and-check-for-updates" data-alternate="voir-ta-version-et-chercher-une-mise-a-jour">See your version and check for updates<a class="anchor" href="#see-your-version-and-check-for-updates" aria-label="Link to this section">#</a></h2>
 <p>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span></span>. The <span class="ui-path"><span class="ui">Version</span></span> group shows the <span class="ui-path"><span class="ui">Installed</span></span> version, the <span class="ui-path"><span class="ui">Latest released</span></span> one and the build date. Administrators can click <span class="ui-path"><span class="ui">Check now</span></span>. When a newer release exists, <span class="ui-path"><span class="ui">Update available</span></span> shows up, a dot marks <span class="ui-path"><span class="ui">About</span></span> in the list of settings and, for administrators, <span class="ui-path"><span class="ui">Settings</span></span> in the rail. On Desktop, the rail's dot waits until the new version is downloaded and ready.</p>
 <p>On Server, Sillage checks every hour. Administrators receive one notification per new version; for a script or macOS install, it has a button leading to the update.</p>
@@ -94,7 +98,7 @@
 </ul>
 <p>Accounts that are not administrators see <span class="ui-path"><span class="ui ui-long">Ask an administrator to perform the update.</span></span>.</p>
 <aside class="callout callout-tip" data-label="Tip">
-<p>Back up the data directory before a big jump, and restore onto the same release or a newer one: an older release refuses a database a newer one migrated. See <a href="storage-and-backup.html">storage-and-backup</a>.</p>
+<p>Back up the data directory before a big jump, and restore onto the same release or a newer one: an older release refuses a database a newer one migrated. See <a href="storage-and-backup.html">Storage and backups</a>.</p>
 </aside>
 <h2 id="update-desktop" data-alternate="mettre-desktop-a-jour">Update Desktop<a class="anchor" href="#update-desktop" aria-label="Link to this section">#</a></h2>
 <p>The app checks for updates when it starts and then every four hours, and downloads a new version in the background. <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span></span> shows the download, then the version that is ready. If a newer release comes out while a version waits, the app downloads it in its place: it keeps checking every four hours, and right away when <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span></span> lists a newer release. Click <span class="ui-path"><span class="ui">Restart and update</span></span> and confirm: Sillage closes, installs and reopens. Running conversations are interrupted and resume with the next message; your data stays where it is.</p>
