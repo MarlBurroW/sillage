@@ -59,7 +59,7 @@ import {
 } from '../../conversations/handoff.js'
 import { conversationMetrics, type UsageSummary } from '../../conversations/metrics.js'
 import type { PriceCatalog } from '../../pricing/catalog.js'
-import { conversationsUsage } from '../../pricing/conversation-usage.js'
+import { conversationsUsage, usageSummary } from '../../pricing/conversation-usage.js'
 import type { WebhookService } from '../../webhooks/service.js'
 import { assertWorktreeBelongs } from '../v1/access.js'
 import { advanceCardOnLaunch, assertCardInProject, readCardLink } from '../../board/cards.js'
@@ -131,7 +131,6 @@ export function conversationToDto(
     lastSeq: row.lastSeq,
     lastNotableSeq: row.lastNotableSeq,
     lastReadSeq,
-    costUsd: row.costUsd,
     inputTokens: row.inputTokens,
     outputTokens: row.outputTokens,
     metrics: conversationMetrics(row, listed.usage),
@@ -559,12 +558,14 @@ export function registerConversationRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     const conversation = await loadReadable(id, user.id)
+    // Priced like a list row, so the conversation's only cost field says the same in both reads.
     return conversationToDto(
       conversation,
       user.id,
       readCursor(id, user.id),
       readCardLink(ctx, conversation.cardId),
       isFavorite(id, user.id),
+      { ownerName: null, usage: prices ? usageSummary(ctx.db, prices, id) : null },
     )
   })
 

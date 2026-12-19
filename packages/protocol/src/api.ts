@@ -563,7 +563,12 @@ export interface ConversationDto {
    * visit.
    */
   lastReadSeq: number
-  costUsd: number
+  /**
+   * The CLIs' own token counters, summed as turns end. The conversation's cost is
+   * `metrics.costUsd` alone, priced from the recorded turns like the details and the consumption
+   * page. The row's sum of CLI-reported costs used to travel here too and could disagree with it:
+   * a CLI that reports no cost leaves that sum at zero, the others price at their own rates.
+   */
   inputTokens: number
   outputTokens: number
   metrics: ConversationMetrics
