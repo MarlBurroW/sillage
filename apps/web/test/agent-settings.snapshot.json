@@ -1,0 +1,3580 @@
+{
+  "claude defaults": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {
+            "value": "default",
+            "label": "Default: Opus",
+            "hint": "Use the default model · claude-opus-5-5",
+            "meta": {"text":"1M","label":"Context window: 1,000,000 tokens"}
+          },
+          {
+            "value": "opus",
+            "label": "Opus",
+            "hint": "Opus 5.5 for complex work · claude-opus-5-5",
+            "meta": {"text":"1M","label":"Context window: 1,000,000 tokens"}
+          },
+          {
+            "value": "sonnet",
+            "label": "Sonnet",
+            "hint": "Sonnet for daily tasks · claude-sonnet-5",
+            "meta": {"text":"200k","label":"Context window: 200,000 tokens"}
+          },
+          {"value":"haiku","label":"Haiku","hint":"Fastest"}
+        ],
+        "value": "default",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {
+          "default": {"model":"default"},
+          "opus": {"model":"opus"},
+          "sonnet": {"model":"sonnet"},
+          "haiku": {"model":"haiku"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [
+          {"value":"low","label":"Low"},
+          {"value":"medium","label":"Medium"},
+          {"value":"high","label":"High"},
+          {"value":"xhigh","label":"Extra high"},
+          {"value":"max","label":"Max"}
+        ],
+        "value": "medium",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {
+          "low": {"effort":"low"},
+          "medium": {},
+          "high": {"effort":"high"},
+          "xhigh": {"effort":"xhigh"},
+          "max": {"effort":"max"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "speed",
+        "label": "Speed",
+        "options": [
+          {"value":"standard","label":"Standard","hint":"The model’s usual speed and price"},
+          {"value":"fast","label":"Fast","hint":"Up to 2.5× faster, billed to usage credits outside the plan"}
+        ],
+        "active": "fast",
+        "value": "standard",
+        "icon": "Zap",
+        "refresh": null,
+        "writes": {"standard":{},"fast":{"fastMode":true},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "ultracode",
+        "label": "Ultracode",
+        "options": [
+          {"value":"off","label":"Off","hint":"Workflows run only on request, or with the word “ultracode” in a message"},
+          {
+            "value": "on",
+            "label": "Ultracode",
+            "hint": "Multi-agent workflows on every substantive task, at any effort level: far more tokens",
+            "tone": "caution"
+          }
+        ],
+        "active": "on",
+        "value": "off",
+        "icon": "UsersRound",
+        "refresh": null,
+        "writes": {"off":{},"on":{"ultracode":true},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "promptSuggestions",
+        "label": "Suggestions",
+        "options": [
+          {"value":"off","label":"Off","hint":"No next-message suggestion, as in the interactive CLI"},
+          {
+            "value": "on",
+            "label": "Suggested",
+            "hint": "Suggests your next message after each turn: one extra request that rereads the conversation"
+          }
+        ],
+        "active": "on",
+        "value": "off",
+        "icon": "Lightbulb",
+        "refresh": null,
+        "writes": {"off":{},"on":{"promptSuggestions":true},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "bashSandbox",
+        "label": "Bash sandbox",
+        "options": [
+          {"value":"off","label":"Off","hint":"Bash commands follow the permission mode, with access to the whole machine"},
+          {
+            "value": "on",
+            "label": "Confined",
+            "hint": "Bash writes only in the workspace, cannot read SSH or cloud logins, and goes online through a filtering proxy; confined commands run without asking",
+            "disabled": false
+          }
+        ],
+        "value": "off",
+        "icon": "Box",
+        "refresh": {"busy":false},
+        "writes": {"off":{},"on":{"bashSandbox":true},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"host@example.com","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"},
+          {"value":"key","label":"Key"}
+        ],
+        "value": "cli-default",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {"cli-default":{},"work":{"account":"work"},"key":{"account":"key"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"manual","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto","label":"Automatic","hint":"Claude decides, asks when unsure"},
+          {"value":"acceptEdits","label":"Edits accepted","hint":"Writes go through without asking"},
+          {"value":"plan","label":"Plan","hint":"Analysis only, no changes"},
+          {"value":"dontAsk","label":"Don't ask","hint":"No prompts, refusals are silent"},
+          {
+            "value": "bypassPermissions",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "manual",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "manual": {},
+          "auto": {"permissionMode":"auto"},
+          "acceptEdits": {"permissionMode":"acceptEdits"},
+          "plan": {"permissionMode":"plan"},
+          "dontAsk": {"permissionMode":"dontAsk"},
+          "bypassPermissions": {"permissionMode":"bypassPermissions"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "budget",
+        "label": "Budget per conversation",
+        "options": [
+          {"value":"none","label":"No cap","hint":"The conversation runs until you stop it"},
+          {"value":"2","label":"Up to $2"},
+          {"value":"5","label":"Up to $5"},
+          {"value":"10","label":"Up to $10"},
+          {"value":"25","label":"Up to $25"},
+          {"value":"50","label":"Up to $50"}
+        ],
+        "value": "none",
+        "icon": "Wallet",
+        "refresh": null,
+        "writes": {
+          "2": {"maxBudgetUsd":2},
+          "5": {"maxBudgetUsd":5},
+          "10": {"maxBudgetUsd":10},
+          "25": {"maxBudgetUsd":25},
+          "50": {"maxBudgetUsd":50},
+          "none": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "outputStyle",
+        "label": "Reply style",
+        "options": [
+          {"value":"cli-default","label":"Default","hint":"Claude Code’s usual style"},
+          {"value":"Explanatory","label":"Explanatory"},
+          {"value":"Learning","label":"Learning"}
+        ],
+        "value": "cli-default",
+        "icon": "MessageSquareText",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "Explanatory": {"outputStyle":"Explanatory"},
+          "Learning": {"outputStyle":"Learning"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "advisor",
+        "label": "Advisor",
+        "options": [
+          {"value":"cli-default","label":"None","hint":"Claude consults no other model"},
+          {"value":"opus","label":"Opus","hint":"claude-opus-5-5 · Consulted when Claude asks, billed per consultation"},
+          {"value":"sonnet","label":"Sonnet","hint":"claude-sonnet-5 · Consulted when Claude asks, billed per consultation"},
+          {"value":"haiku","label":"Haiku","hint":"Consulted when Claude asks, billed per consultation"}
+        ],
+        "value": "cli-default",
+        "icon": "UserRoundSearch",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "opus": {"advisorModel":"opus"},
+          "sonnet": {"advisorModel":"sonnet"},
+          "haiku": {"advisorModel":"haiku"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "webSearchModel",
+        "label": "Web search model",
+        "options": [
+          {
+            "value": "cli-default",
+            "label": "Default",
+            "hint": "Claude Code picks the model that runs web searches. Choosing one needs Claude Code 2.1.349 or later; older versions ignore it"
+          },
+          {
+            "value": "inherit",
+            "label": "Session model",
+            "hint": "The model of this conversation runs the search and reads the results itself"
+          },
+          {"value":"opus","label":"Opus","hint":"claude-opus-5-5 · Runs web searches and summarizes the results"},
+          {"value":"sonnet","label":"Sonnet","hint":"claude-sonnet-5 · Runs web searches and summarizes the results"},
+          {"value":"haiku","label":"Haiku","hint":"Runs web searches and summarizes the results"}
+        ],
+        "value": "cli-default",
+        "icon": "Search",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "inherit": {"webSearchModel":"inherit"},
+          "opus": {"webSearchModel":"opus"},
+          "sonnet": {"webSearchModel":"sonnet"},
+          "haiku": {"webSearchModel":"haiku"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Default: Opus"},{"key":"effort","label":"Medium"},{"key":"permission","label":"Ask"}],
+    "mcp": {
+      "servers": ["global","here"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": false,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":{"strictMcp":true}}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "claude everything set, waiting for a restart": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {
+            "value": "default",
+            "label": "Default: Opus",
+            "hint": "Use the default model · claude-opus-5-5",
+            "meta": {"text":"1M","label":"Context window: 1,000,000 tokens"}
+          },
+          {
+            "value": "opus",
+            "label": "Opus",
+            "hint": "Opus 5.5 for complex work · claude-opus-5-5",
+            "meta": {"text":"1M","label":"Context window: 1,000,000 tokens"}
+          },
+          {
+            "value": "sonnet",
+            "label": "Sonnet",
+            "hint": "Sonnet for daily tasks · claude-sonnet-5",
+            "meta": {"text":"200k","label":"Context window: 200,000 tokens"}
+          },
+          {"value":"haiku","label":"Haiku","hint":"Fastest"}
+        ],
+        "value": "opus",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {
+          "default": {"model":"default"},
+          "opus": {},
+          "sonnet": {"model":"sonnet","effort":"medium","fastMode":false,"ultracode":false},
+          "haiku": {"model":"haiku","effort":"medium","fastMode":false,"ultracode":false},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [
+          {"value":"low","label":"Low"},
+          {"value":"medium","label":"Medium"},
+          {"value":"high","label":"High"},
+          {"value":"xhigh","label":"Extra high"},
+          {"value":"max","label":"Max"}
+        ],
+        "value": "max",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {
+          "low": {"effort":"low"},
+          "medium": {"effort":"medium"},
+          "high": {"effort":"high"},
+          "xhigh": {"effort":"xhigh"},
+          "max": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "speed",
+        "label": "Speed",
+        "options": [
+          {"value":"standard","label":"Standard","hint":"The model’s usual speed and price"},
+          {"value":"fast","label":"Fast","hint":"Up to 2.5× faster, billed to usage credits outside the plan"}
+        ],
+        "active": "fast",
+        "value": "fast",
+        "icon": "Zap",
+        "refresh": null,
+        "writes": {"standard":{"fastMode":false},"fast":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "ultracode",
+        "label": "Ultracode",
+        "options": [
+          {"value":"off","label":"Off","hint":"Workflows run only on request, or with the word “ultracode” in a message"},
+          {
+            "value": "on",
+            "label": "Ultracode",
+            "hint": "Multi-agent workflows on every substantive task, at any effort level: far more tokens",
+            "tone": "caution"
+          }
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "UsersRound",
+        "refresh": null,
+        "writes": {"off":{"ultracode":false},"on":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "promptSuggestions",
+        "label": "Suggestions",
+        "options": [
+          {"value":"off","label":"Off","hint":"No next-message suggestion, as in the interactive CLI"},
+          {
+            "value": "on",
+            "label": "Suggested",
+            "hint": "Suggests your next message after each turn: one extra request that rereads the conversation"
+          }
+        ],
+        "active": "on",
+        "value": "on",
+        "notice": "In force: Off",
+        "icon": "Lightbulb",
+        "refresh": null,
+        "writes": {"off":{"promptSuggestions":false},"on":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "bashSandbox",
+        "label": "Bash sandbox",
+        "options": [
+          {"value":"off","label":"Off","hint":"Bash commands follow the permission mode, with access to the whole machine"},
+          {"value":"on","label":"Confined","hint":"Unavailable on this machine: bubblewrap is missing","disabled":true}
+        ],
+        "value": "on",
+        "notice": "In force: Off",
+        "icon": "Box",
+        "refresh": {"busy":false},
+        "writes": {"off":{"bashSandbox":false},"on":"nothing","__not-offered__":"nothing"}
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"host@example.com","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"},
+          {"value":"key","label":"Key"},
+          {"value":"deleted","label":"Deleted account","hint":"Saved setting"}
+        ],
+        "value": "deleted",
+        "notice": "In force: Work",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"account":null},
+          "work": {"account":"work"},
+          "key": {"account":"key"},
+          "deleted": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"manual","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto","label":"Automatic","hint":"Claude decides, asks when unsure"},
+          {"value":"acceptEdits","label":"Edits accepted","hint":"Writes go through without asking"},
+          {"value":"plan","label":"Plan","hint":"Analysis only, no changes"},
+          {"value":"dontAsk","label":"Don't ask","hint":"No prompts, refusals are silent"},
+          {
+            "value": "bypassPermissions",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "bypassPermissions",
+        "notice": "In force: Ask",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "manual": {"permissionMode":"manual"},
+          "auto": {"permissionMode":"auto"},
+          "acceptEdits": {"permissionMode":"acceptEdits"},
+          "plan": {"permissionMode":"plan"},
+          "dontAsk": {"permissionMode":"dontAsk"},
+          "bypassPermissions": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "budget",
+        "label": "Budget per conversation",
+        "options": [
+          {"value":"none","label":"No cap","hint":"The conversation runs until you stop it"},
+          {"value":"2","label":"Up to $2"},
+          {"value":"5","label":"Up to $5"},
+          {"value":"10","label":"Up to $10"},
+          {"value":"25","label":"Up to $25"},
+          {"value":"50","label":"Up to $50"},
+          {"value":"7","label":"Up to $7","hint":"Saved setting"}
+        ],
+        "value": "7",
+        "icon": "Wallet",
+        "refresh": null,
+        "writes": {
+          "2": {"maxBudgetUsd":2},
+          "5": {"maxBudgetUsd":5},
+          "7": {},
+          "10": {"maxBudgetUsd":10},
+          "25": {"maxBudgetUsd":25},
+          "50": {"maxBudgetUsd":50},
+          "none": {"maxBudgetUsd":null},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "outputStyle",
+        "label": "Reply style",
+        "options": [
+          {"value":"cli-default","label":"Default","hint":"Claude Code’s usual style"},
+          {"value":"Explanatory","label":"Explanatory"},
+          {"value":"Learning","label":"Learning"},
+          {"value":"Old style","label":"Old style","hint":"Saved setting"}
+        ],
+        "value": "Old style",
+        "icon": "MessageSquareText",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"outputStyle":""},
+          "Explanatory": {"outputStyle":"Explanatory"},
+          "Learning": {"outputStyle":"Learning"},
+          "Old style": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "advisor",
+        "label": "Advisor",
+        "options": [
+          {"value":"cli-default","label":"None","hint":"Claude consults no other model"},
+          {"value":"opus","label":"Opus","hint":"claude-opus-5-5 · Consulted when Claude asks, billed per consultation"},
+          {"value":"sonnet","label":"Sonnet","hint":"claude-sonnet-5 · Consulted when Claude asks, billed per consultation"},
+          {"value":"haiku","label":"Haiku","hint":"Consulted when Claude asks, billed per consultation"}
+        ],
+        "value": "sonnet",
+        "icon": "UserRoundSearch",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"advisorModel":""},
+          "opus": {"advisorModel":"opus"},
+          "sonnet": {},
+          "haiku": {"advisorModel":"haiku"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "webSearchModel",
+        "label": "Web search model",
+        "options": [
+          {
+            "value": "cli-default",
+            "label": "Default",
+            "hint": "Claude Code picks the model that runs web searches. Choosing one needs Claude Code 2.1.349 or later; older versions ignore it"
+          },
+          {
+            "value": "inherit",
+            "label": "Session model",
+            "hint": "The model of this conversation runs the search and reads the results itself"
+          },
+          {"value":"opus","label":"Opus","hint":"claude-opus-5-5 · Runs web searches and summarizes the results"},
+          {"value":"sonnet","label":"Sonnet","hint":"claude-sonnet-5 · Runs web searches and summarizes the results"},
+          {"value":"haiku","label":"Haiku","hint":"Runs web searches and summarizes the results"}
+        ],
+        "value": "inherit",
+        "notice": "In force: Default",
+        "icon": "Search",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"webSearchModel":""},
+          "inherit": {},
+          "opus": {"webSearchModel":"opus"},
+          "sonnet": {"webSearchModel":"sonnet"},
+          "haiku": {"webSearchModel":"haiku"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "off",
+        "notice": "In force: Delivered",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{"skillLibrary":true},"off":{},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"Opus"},
+      {"key":"effort","label":"Max"},
+      {"key":"speed","label":"Fast"},
+      {"key":"ultracode","label":"Ultracode","tone":"caution"},
+      {"key":"account","label":"Deleted account"},
+      {"key":"permission","label":"Allow everything","tone":"caution"}
+    ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": ["global"],
+      "sillage": false,
+      "strict": true,
+      "disabled": true,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{},"strict":{}}
+    },
+    "mcpPanel": {"presentation":"panel","selected":["global"]},
+    "catalogError": null
+  },
+  "claude saved values the catalog no longer lists": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"claude-opus-4[1m]","label":"claude-opus-4[1m]","hint":"Saved setting"},
+          {
+            "value": "default",
+            "label": "Default: Opus",
+            "hint": "Use the default model · claude-opus-5-5",
+            "meta": {"text":"1M","label":"Context window: 1,000,000 tokens"}
+          },
+          {
+            "value": "opus",
+            "label": "Opus",
+            "hint": "Opus 5.5 for complex work · claude-opus-5-5",
+            "meta": {"text":"1M","label":"Context window: 1,000,000 tokens"}
+          },
+          {
+            "value": "sonnet",
+            "label": "Sonnet",
+            "hint": "Sonnet for daily tasks · claude-sonnet-5",
+            "meta": {"text":"200k","label":"Context window: 200,000 tokens"}
+          },
+          {"value":"haiku","label":"Haiku","hint":"Fastest"}
+        ],
+        "value": "claude-opus-4[1m]",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {
+          "claude-opus-4[1m]": {"effort":"medium"},
+          "default": {"model":"default"},
+          "opus": {"model":"opus"},
+          "sonnet": {"model":"sonnet"},
+          "haiku": {"model":"haiku","effort":"medium"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "promptSuggestions",
+        "label": "Suggestions",
+        "options": [
+          {"value":"off","label":"Off","hint":"No next-message suggestion, as in the interactive CLI"},
+          {
+            "value": "on",
+            "label": "Suggested",
+            "hint": "Suggests your next message after each turn: one extra request that rereads the conversation"
+          }
+        ],
+        "active": "on",
+        "value": "off",
+        "icon": "Lightbulb",
+        "refresh": null,
+        "writes": {"off":{},"on":{"promptSuggestions":true},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "bashSandbox",
+        "label": "Bash sandbox",
+        "options": [
+          {"value":"off","label":"Off","hint":"Bash commands follow the permission mode, with access to the whole machine"},
+          {"value":"on","label":"Confined","hint":"Could not check whether this machine can run it: timed out","disabled":true}
+        ],
+        "value": "off",
+        "icon": "Box",
+        "refresh": {"busy":false},
+        "writes": {"off":{},"on":"nothing","__not-offered__":"nothing"}
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"host@example.com","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"},
+          {"value":"key","label":"Key"}
+        ],
+        "value": "work",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {"cli-default":{"account":null},"work":{},"key":{"account":"key"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"manual","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto","label":"Automatic","hint":"Claude decides, asks when unsure"},
+          {"value":"acceptEdits","label":"Edits accepted","hint":"Writes go through without asking"},
+          {"value":"plan","label":"Plan","hint":"Analysis only, no changes"},
+          {"value":"dontAsk","label":"Don't ask","hint":"No prompts, refusals are silent"},
+          {
+            "value": "bypassPermissions",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "acceptEdits",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "manual": {"permissionMode":"manual"},
+          "auto": {"permissionMode":"auto"},
+          "acceptEdits": {},
+          "plan": {"permissionMode":"plan"},
+          "dontAsk": {"permissionMode":"dontAsk"},
+          "bypassPermissions": {"permissionMode":"bypassPermissions"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "budget",
+        "label": "Budget per conversation",
+        "options": [
+          {"value":"none","label":"No cap","hint":"The conversation runs until you stop it"},
+          {"value":"2","label":"Up to $2"},
+          {"value":"5","label":"Up to $5"},
+          {"value":"10","label":"Up to $10"},
+          {"value":"25","label":"Up to $25"},
+          {"value":"50","label":"Up to $50"}
+        ],
+        "value": "25",
+        "icon": "Wallet",
+        "refresh": null,
+        "writes": {
+          "2": {"maxBudgetUsd":2},
+          "5": {"maxBudgetUsd":5},
+          "10": {"maxBudgetUsd":10},
+          "25": {},
+          "50": {"maxBudgetUsd":50},
+          "none": {"maxBudgetUsd":null},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "outputStyle",
+        "label": "Reply style",
+        "options": [
+          {"value":"cli-default","label":"Default","hint":"Claude Code’s usual style"},
+          {"value":"Explanatory","label":"Explanatory"},
+          {"value":"Learning","label":"Learning"}
+        ],
+        "value": "cli-default",
+        "icon": "MessageSquareText",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "Explanatory": {"outputStyle":"Explanatory"},
+          "Learning": {"outputStyle":"Learning"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "advisor",
+        "label": "Advisor",
+        "options": [
+          {"value":"cli-default","label":"None","hint":"Claude consults no other model"},
+          {"value":"opus","label":"Opus","hint":"claude-opus-5-5 · Consulted when Claude asks, billed per consultation"},
+          {"value":"sonnet","label":"Sonnet","hint":"claude-sonnet-5 · Consulted when Claude asks, billed per consultation"},
+          {"value":"haiku","label":"Haiku","hint":"Consulted when Claude asks, billed per consultation"},
+          {"value":"retired","label":"retired","hint":"Saved setting"}
+        ],
+        "value": "retired",
+        "icon": "UserRoundSearch",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"advisorModel":""},
+          "opus": {"advisorModel":"opus"},
+          "sonnet": {"advisorModel":"sonnet"},
+          "haiku": {"advisorModel":"haiku"},
+          "retired": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "webSearchModel",
+        "label": "Web search model",
+        "options": [
+          {
+            "value": "cli-default",
+            "label": "Default",
+            "hint": "Claude Code picks the model that runs web searches. Choosing one needs Claude Code 2.1.349 or later; older versions ignore it"
+          },
+          {
+            "value": "inherit",
+            "label": "Session model",
+            "hint": "The model of this conversation runs the search and reads the results itself"
+          },
+          {"value":"opus","label":"Opus","hint":"claude-opus-5-5 · Runs web searches and summarizes the results"},
+          {"value":"sonnet","label":"Sonnet","hint":"claude-sonnet-5 · Runs web searches and summarizes the results"},
+          {"value":"haiku","label":"Haiku","hint":"Runs web searches and summarizes the results"},
+          {"value":"retired","label":"retired","hint":"Saved setting"}
+        ],
+        "value": "retired",
+        "icon": "Search",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"webSearchModel":""},
+          "inherit": {"webSearchModel":"inherit"},
+          "opus": {"webSearchModel":"opus"},
+          "sonnet": {"webSearchModel":"sonnet"},
+          "haiku": {"webSearchModel":"haiku"},
+          "retired": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"claude-opus-4[1m]"},
+      {"key":"account","label":"Work"},
+      {"key":"permission","label":"Edits accepted"}
+    ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": false,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":{"strictMcp":true}}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "claude sonnet, no fast mode or ultracode": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {
+            "value": "default",
+            "label": "Default: Opus",
+            "hint": "Use the default model · claude-opus-5-5",
+            "meta": {"text":"1M","label":"Context window: 1,000,000 tokens"}
+          },
+          {
+            "value": "opus",
+            "label": "Opus",
+            "hint": "Opus 5.5 for complex work · claude-opus-5-5",
+            "meta": {"text":"1M","label":"Context window: 1,000,000 tokens"}
+          },
+          {
+            "value": "sonnet",
+            "label": "Sonnet",
+            "hint": "Sonnet for daily tasks · claude-sonnet-5",
+            "meta": {"text":"200k","label":"Context window: 200,000 tokens"}
+          },
+          {"value":"haiku","label":"Haiku","hint":"Fastest"}
+        ],
+        "value": "sonnet",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {
+          "default": {"model":"default"},
+          "opus": {"model":"opus"},
+          "sonnet": {"fastMode":false,"ultracode":false},
+          "haiku": {"model":"haiku","effort":"medium","fastMode":false,"ultracode":false},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [{"value":"low","label":"Low"},{"value":"medium","label":"Medium"},{"value":"high","label":"High"}],
+        "value": "high",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {"low":{"effort":"low"},"medium":{"effort":"medium"},"high":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "promptSuggestions",
+        "label": "Suggestions",
+        "options": [
+          {"value":"off","label":"Off","hint":"No next-message suggestion, as in the interactive CLI"},
+          {
+            "value": "on",
+            "label": "Suggested",
+            "hint": "Suggests your next message after each turn: one extra request that rereads the conversation"
+          }
+        ],
+        "active": "on",
+        "value": "off",
+        "icon": "Lightbulb",
+        "refresh": null,
+        "writes": {"off":{},"on":{"promptSuggestions":true},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "bashSandbox",
+        "label": "Bash sandbox",
+        "options": [
+          {"value":"off","label":"Off","hint":"Bash commands follow the permission mode, with access to the whole machine"},
+          {"value":"on","label":"Confined","hint":"Could not check whether this machine can run it","disabled":true}
+        ],
+        "value": "off",
+        "icon": "Box",
+        "refresh": {"busy":false},
+        "writes": {"off":{},"on":"nothing","__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"manual","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto","label":"Automatic","hint":"Claude decides, asks when unsure"},
+          {"value":"acceptEdits","label":"Edits accepted","hint":"Writes go through without asking"},
+          {"value":"plan","label":"Plan","hint":"Analysis only, no changes"},
+          {"value":"dontAsk","label":"Don't ask","hint":"No prompts, refusals are silent"},
+          {
+            "value": "bypassPermissions",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "manual",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "manual": {},
+          "auto": {"permissionMode":"auto"},
+          "acceptEdits": {"permissionMode":"acceptEdits"},
+          "plan": {"permissionMode":"plan"},
+          "dontAsk": {"permissionMode":"dontAsk"},
+          "bypassPermissions": {"permissionMode":"bypassPermissions"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "budget",
+        "label": "Budget per conversation",
+        "options": [
+          {"value":"none","label":"No cap","hint":"The conversation runs until you stop it"},
+          {"value":"2","label":"Up to $2"},
+          {"value":"5","label":"Up to $5"},
+          {"value":"10","label":"Up to $10"},
+          {"value":"25","label":"Up to $25"},
+          {"value":"50","label":"Up to $50"}
+        ],
+        "value": "none",
+        "icon": "Wallet",
+        "refresh": null,
+        "writes": {
+          "2": {"maxBudgetUsd":2},
+          "5": {"maxBudgetUsd":5},
+          "10": {"maxBudgetUsd":10},
+          "25": {"maxBudgetUsd":25},
+          "50": {"maxBudgetUsd":50},
+          "none": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "outputStyle",
+        "label": "Reply style",
+        "options": [
+          {"value":"cli-default","label":"Default","hint":"Claude Code’s usual style"},
+          {"value":"Explanatory","label":"Explanatory"},
+          {"value":"Learning","label":"Learning"}
+        ],
+        "value": "cli-default",
+        "icon": "MessageSquareText",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "Explanatory": {"outputStyle":"Explanatory"},
+          "Learning": {"outputStyle":"Learning"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "advisor",
+        "label": "Advisor",
+        "options": [
+          {"value":"cli-default","label":"None","hint":"Claude consults no other model"},
+          {"value":"opus","label":"Opus","hint":"claude-opus-5-5 · Consulted when Claude asks, billed per consultation"},
+          {"value":"sonnet","label":"Sonnet","hint":"claude-sonnet-5 · Consulted when Claude asks, billed per consultation"},
+          {"value":"haiku","label":"Haiku","hint":"Consulted when Claude asks, billed per consultation"}
+        ],
+        "value": "cli-default",
+        "icon": "UserRoundSearch",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "opus": {"advisorModel":"opus"},
+          "sonnet": {"advisorModel":"sonnet"},
+          "haiku": {"advisorModel":"haiku"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "webSearchModel",
+        "label": "Web search model",
+        "options": [
+          {
+            "value": "cli-default",
+            "label": "Default",
+            "hint": "Claude Code picks the model that runs web searches. Choosing one needs Claude Code 2.1.349 or later; older versions ignore it"
+          },
+          {
+            "value": "inherit",
+            "label": "Session model",
+            "hint": "The model of this conversation runs the search and reads the results itself"
+          },
+          {"value":"opus","label":"Opus","hint":"claude-opus-5-5 · Runs web searches and summarizes the results"},
+          {"value":"sonnet","label":"Sonnet","hint":"claude-sonnet-5 · Runs web searches and summarizes the results"},
+          {"value":"haiku","label":"Haiku","hint":"Runs web searches and summarizes the results"}
+        ],
+        "value": "cli-default",
+        "icon": "Search",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "inherit": {"webSearchModel":"inherit"},
+          "opus": {"webSearchModel":"opus"},
+          "sonnet": {"webSearchModel":"sonnet"},
+          "haiku": {"webSearchModel":"haiku"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Sonnet"},{"key":"effort","label":"High"},{"key":"permission","label":"Ask"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": false,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":{"strictMcp":true}}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "claude haiku, no effort levels": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {
+            "value": "default",
+            "label": "Default: Opus",
+            "hint": "Use the default model · claude-opus-5-5",
+            "meta": {"text":"1M","label":"Context window: 1,000,000 tokens"}
+          },
+          {
+            "value": "opus",
+            "label": "Opus",
+            "hint": "Opus 5.5 for complex work · claude-opus-5-5",
+            "meta": {"text":"1M","label":"Context window: 1,000,000 tokens"}
+          },
+          {
+            "value": "sonnet",
+            "label": "Sonnet",
+            "hint": "Sonnet for daily tasks · claude-sonnet-5",
+            "meta": {"text":"200k","label":"Context window: 200,000 tokens"}
+          },
+          {"value":"haiku","label":"Haiku","hint":"Fastest"}
+        ],
+        "value": "haiku",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {
+          "default": {"model":"default"},
+          "opus": {"model":"opus"},
+          "sonnet": {"model":"sonnet"},
+          "haiku": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "promptSuggestions",
+        "label": "Suggestions",
+        "options": [
+          {"value":"off","label":"Off","hint":"No next-message suggestion, as in the interactive CLI"},
+          {
+            "value": "on",
+            "label": "Suggested",
+            "hint": "Suggests your next message after each turn: one extra request that rereads the conversation"
+          }
+        ],
+        "active": "on",
+        "value": "off",
+        "icon": "Lightbulb",
+        "refresh": null,
+        "writes": {"off":{},"on":{"promptSuggestions":true},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "bashSandbox",
+        "label": "Bash sandbox",
+        "options": [
+          {"value":"off","label":"Off","hint":"Bash commands follow the permission mode, with access to the whole machine"},
+          {
+            "value": "on",
+            "label": "Confined",
+            "hint": "Bash writes only in the workspace, cannot read SSH or cloud logins, and goes online through a filtering proxy; confined commands run without asking",
+            "disabled": false
+          }
+        ],
+        "value": "off",
+        "icon": "Box",
+        "refresh": {"busy":false},
+        "writes": {"off":{},"on":{"bashSandbox":true},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"manual","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto","label":"Automatic","hint":"Claude decides, asks when unsure"},
+          {"value":"acceptEdits","label":"Edits accepted","hint":"Writes go through without asking"},
+          {"value":"plan","label":"Plan","hint":"Analysis only, no changes"},
+          {"value":"dontAsk","label":"Don't ask","hint":"No prompts, refusals are silent"},
+          {
+            "value": "bypassPermissions",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "plan",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "manual": {"permissionMode":"manual"},
+          "auto": {"permissionMode":"auto"},
+          "acceptEdits": {"permissionMode":"acceptEdits"},
+          "plan": {},
+          "dontAsk": {"permissionMode":"dontAsk"},
+          "bypassPermissions": {"permissionMode":"bypassPermissions"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "budget",
+        "label": "Budget per conversation",
+        "options": [
+          {"value":"none","label":"No cap","hint":"The conversation runs until you stop it"},
+          {"value":"2","label":"Up to $2"},
+          {"value":"5","label":"Up to $5"},
+          {"value":"10","label":"Up to $10"},
+          {"value":"25","label":"Up to $25"},
+          {"value":"50","label":"Up to $50"}
+        ],
+        "value": "none",
+        "icon": "Wallet",
+        "refresh": null,
+        "writes": {
+          "2": {"maxBudgetUsd":2},
+          "5": {"maxBudgetUsd":5},
+          "10": {"maxBudgetUsd":10},
+          "25": {"maxBudgetUsd":25},
+          "50": {"maxBudgetUsd":50},
+          "none": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "outputStyle",
+        "label": "Reply style",
+        "options": [
+          {"value":"cli-default","label":"Default","hint":"Claude Code’s usual style"},
+          {"value":"Explanatory","label":"Explanatory"},
+          {"value":"Learning","label":"Learning"}
+        ],
+        "value": "cli-default",
+        "icon": "MessageSquareText",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "Explanatory": {"outputStyle":"Explanatory"},
+          "Learning": {"outputStyle":"Learning"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "advisor",
+        "label": "Advisor",
+        "options": [
+          {"value":"cli-default","label":"None","hint":"Claude consults no other model"},
+          {"value":"opus","label":"Opus","hint":"claude-opus-5-5 · Consulted when Claude asks, billed per consultation"},
+          {"value":"sonnet","label":"Sonnet","hint":"claude-sonnet-5 · Consulted when Claude asks, billed per consultation"},
+          {"value":"haiku","label":"Haiku","hint":"Consulted when Claude asks, billed per consultation"}
+        ],
+        "value": "cli-default",
+        "icon": "UserRoundSearch",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "opus": {"advisorModel":"opus"},
+          "sonnet": {"advisorModel":"sonnet"},
+          "haiku": {"advisorModel":"haiku"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "webSearchModel",
+        "label": "Web search model",
+        "options": [
+          {
+            "value": "cli-default",
+            "label": "Default",
+            "hint": "Claude Code picks the model that runs web searches. Choosing one needs Claude Code 2.1.349 or later; older versions ignore it"
+          },
+          {
+            "value": "inherit",
+            "label": "Session model",
+            "hint": "The model of this conversation runs the search and reads the results itself"
+          },
+          {"value":"opus","label":"Opus","hint":"claude-opus-5-5 · Runs web searches and summarizes the results"},
+          {"value":"sonnet","label":"Sonnet","hint":"claude-sonnet-5 · Runs web searches and summarizes the results"},
+          {"value":"haiku","label":"Haiku","hint":"Runs web searches and summarizes the results"}
+        ],
+        "value": "cli-default",
+        "icon": "Search",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "inherit": {"webSearchModel":"inherit"},
+          "opus": {"webSearchModel":"opus"},
+          "sonnet": {"webSearchModel":"sonnet"},
+          "haiku": {"webSearchModel":"haiku"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Haiku"},{"key":"permission","label":"Plan"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": false,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":{"strictMcp":true}}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "claude before the catalog answers": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [{"value":"sonnet","label":"sonnet","hint":"Saved setting"}],
+        "value": "sonnet",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"sonnet":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "promptSuggestions",
+        "label": "Suggestions",
+        "options": [
+          {"value":"off","label":"Off","hint":"No next-message suggestion, as in the interactive CLI"},
+          {
+            "value": "on",
+            "label": "Suggested",
+            "hint": "Suggests your next message after each turn: one extra request that rereads the conversation"
+          }
+        ],
+        "active": "on",
+        "value": "off",
+        "icon": "Lightbulb",
+        "refresh": null,
+        "writes": {"off":{},"on":{"promptSuggestions":true},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "bashSandbox",
+        "label": "Bash sandbox",
+        "options": [
+          {"value":"off","label":"Off","hint":"Bash commands follow the permission mode, with access to the whole machine"},
+          {"value":"on","label":"Confined","hint":"Checking whether this machine can run it…","disabled":true}
+        ],
+        "value": "off",
+        "icon": "Box",
+        "refresh": {"busy":true},
+        "writes": {"off":{},"on":"nothing","__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"manual","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto","label":"Automatic","hint":"Claude decides, asks when unsure"},
+          {"value":"acceptEdits","label":"Edits accepted","hint":"Writes go through without asking"},
+          {"value":"plan","label":"Plan","hint":"Analysis only, no changes"},
+          {"value":"dontAsk","label":"Don't ask","hint":"No prompts, refusals are silent"},
+          {
+            "value": "bypassPermissions",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "manual",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "manual": {},
+          "auto": {"permissionMode":"auto"},
+          "acceptEdits": {"permissionMode":"acceptEdits"},
+          "plan": {"permissionMode":"plan"},
+          "dontAsk": {"permissionMode":"dontAsk"},
+          "bypassPermissions": {"permissionMode":"bypassPermissions"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "budget",
+        "label": "Budget per conversation",
+        "options": [
+          {"value":"none","label":"No cap","hint":"The conversation runs until you stop it"},
+          {"value":"2","label":"Up to $2"},
+          {"value":"5","label":"Up to $5"},
+          {"value":"10","label":"Up to $10"},
+          {"value":"25","label":"Up to $25"},
+          {"value":"50","label":"Up to $50"}
+        ],
+        "value": "none",
+        "icon": "Wallet",
+        "refresh": null,
+        "writes": {
+          "2": {"maxBudgetUsd":2},
+          "5": {"maxBudgetUsd":5},
+          "10": {"maxBudgetUsd":10},
+          "25": {"maxBudgetUsd":25},
+          "50": {"maxBudgetUsd":50},
+          "none": {},
+          "__not-offered__": "nothing"
+        }
+      }
+    ],
+    "summary": [{"key":"model","label":"sonnet"},{"key":"permission","label":"Ask"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": false,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":{"strictMcp":true}}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "codex defaults": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"gpt-6","label":"GPT-6","hint":"Flagship · default"},
+          {"value":"gpt-6-mini","label":"GPT-6 mini","hint":"Cheaper"}
+        ],
+        "value": "gpt-6",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {
+          "gpt-6": {"model":"gpt-6","reasoningEffort":"medium"},
+          "gpt-6-mini": {"model":"gpt-6-mini","reasoningEffort":"low"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [{"value":"default","label":"Default"},{"value":"plan","label":"Plan"}],
+        "value": "default",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"default":{},"plan":{"collaborationMode":"plan"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [
+          {"value":"low","label":"Low"},
+          {"value":"medium","label":"Medium"},
+          {"value":"high","label":"High"},
+          {"value":"xhigh","label":"Extra high"}
+        ],
+        "value": "medium",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {
+          "low": {"reasoningEffort":"low"},
+          "medium": {"reasoningEffort":"medium"},
+          "high": {"reasoningEffort":"high"},
+          "xhigh": {"reasoningEffort":"xhigh"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"}
+        ],
+        "value": "cli-default",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {"cli-default":{},"work":{"account":"work"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "approval",
+        "label": "Approvals",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"The policy configured in Codex applies"},
+          {"value":"untrusted","label":"Untrusted","hint":"Only safe commands run on their own"},
+          {"value":"on-request","label":"On request","hint":"Codex asks when it finds it useful"},
+          {"value":"never","label":"Never","hint":"No prompts, failures are reported to the model","tone":"caution"}
+        ],
+        "value": "on-request",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"askForApproval":""},
+          "untrusted": {"askForApproval":"untrusted"},
+          "on-request": {},
+          "never": {"askForApproval":"never"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "reviewer",
+        "label": "Reviewer",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"approvals_reviewer in config.toml; you if unset"},
+          {"value":"user","label":"You","hint":"Each approval comes to you as a card"},
+          {"value":"auto_review","label":"Automatic review","hint":"A Codex reviewer allows or denies by risk, using quota"}
+        ],
+        "value": "cli-default",
+        "icon": "ShieldUser",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "user": {"approvalsReviewer":"user"},
+          "auto_review": {"approvalsReviewer":"auto_review"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "sandbox",
+        "label": "Sandbox",
+        "options": [
+          {"value":"read-only","label":"Read only","hint":"No writes possible"},
+          {"value":"workspace-write","label":"Workspace write","hint":"Writes limited to the project"},
+          {
+            "value": "danger-full-access",
+            "label": "Full access",
+            "hint": "No safeguards, reserve for risk-free folders",
+            "tone": "caution"
+          }
+        ],
+        "value": "workspace-write",
+        "icon": "Box",
+        "refresh": null,
+        "writes": {
+          "read-only": {"sandbox":"read-only"},
+          "workspace-write": {},
+          "danger-full-access": {"sandbox":"danger-full-access"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "speed",
+        "label": "Speed",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"Follows service_tier in config.toml; standard speed if unset"},
+          {"value":"default","label":"Standard","hint":"Usual speed and quota use"},
+          {"value":"priority","label":"Fast","hint":"Twice the quota"}
+        ],
+        "value": "cli-default",
+        "icon": "Zap",
+        "refresh": null,
+        "writes": {"cli-default":{},"default":{"serviceTier":"default"},"priority":{"serviceTier":"priority"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "network",
+        "label": "Network",
+        "options": [
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "Follows network_access in config.toml; off if unset, and in read only"
+          },
+          {"value":"on","label":"Allowed","hint":"Sandboxed commands reach the network: npm install, git fetch, curl"},
+          {"value":"off","label":"Blocked","hint":"No connections from the sandbox: installs and git fetch fail"}
+        ],
+        "value": "cli-default",
+        "icon": "Globe",
+        "refresh": null,
+        "writes": {"cli-default":{},"on":{"networkAccess":"on"},"off":{"networkAccess":"off"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"GPT-6"},{"key":"effort","label":"Medium"},{"key":"sandbox","label":"Workspace write"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "codex full access, fast tier, chosen account": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"gpt-6","label":"GPT-6","hint":"Flagship · default"},
+          {"value":"gpt-6-mini","label":"GPT-6 mini","hint":"Cheaper"}
+        ],
+        "value": "gpt-6",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"gpt-6":{},"gpt-6-mini":{"model":"gpt-6-mini","reasoningEffort":"low","serviceTier":""},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [{"value":"default","label":"Default"},{"value":"plan","label":"Plan"}],
+        "value": "plan",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"default":{"collaborationMode":"default"},"plan":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [
+          {"value":"low","label":"Low"},
+          {"value":"medium","label":"Medium"},
+          {"value":"high","label":"High"},
+          {"value":"xhigh","label":"Extra high"}
+        ],
+        "value": "xhigh",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {
+          "low": {"reasoningEffort":"low"},
+          "medium": {"reasoningEffort":"medium"},
+          "high": {"reasoningEffort":"high"},
+          "xhigh": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"}
+        ],
+        "value": "work",
+        "notice": "In force: CLI sign-in",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {"cli-default":{"account":null},"work":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "approval",
+        "label": "Approvals",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"The policy configured in Codex applies"},
+          {"value":"untrusted","label":"Untrusted","hint":"Only safe commands run on their own"},
+          {"value":"on-request","label":"On request","hint":"Codex asks when it finds it useful"},
+          {"value":"never","label":"Never","hint":"No prompts, failures are reported to the model","tone":"caution"}
+        ],
+        "value": "never",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"askForApproval":""},
+          "untrusted": {"askForApproval":"untrusted"},
+          "on-request": {"askForApproval":"on-request"},
+          "never": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "sandbox",
+        "label": "Sandbox",
+        "options": [
+          {"value":"read-only","label":"Read only","hint":"No writes possible"},
+          {"value":"workspace-write","label":"Workspace write","hint":"Writes limited to the project"},
+          {
+            "value": "danger-full-access",
+            "label": "Full access",
+            "hint": "No safeguards, reserve for risk-free folders",
+            "tone": "caution"
+          }
+        ],
+        "value": "danger-full-access",
+        "icon": "Box",
+        "refresh": null,
+        "writes": {
+          "read-only": {"sandbox":"read-only"},
+          "workspace-write": {"sandbox":"workspace-write"},
+          "danger-full-access": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "speed",
+        "label": "Speed",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"Follows service_tier in config.toml; standard speed if unset"},
+          {"value":"default","label":"Standard","hint":"Usual speed and quota use"},
+          {"value":"priority","label":"Fast","hint":"Twice the quota"}
+        ],
+        "value": "priority",
+        "icon": "Zap",
+        "refresh": null,
+        "writes": {"cli-default":{"serviceTier":""},"default":{"serviceTier":"default"},"priority":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"GPT-6"},
+      {"key":"effort","label":"Extra high"},
+      {"key":"account","label":"Work"},
+      {"key":"speed","label":"Fast"},
+      {"key":"approval","label":"Never","tone":"caution"},
+      {"key":"sandbox","label":"Full access","tone":"caution"}
+    ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "codex never asks inside its sandbox": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"gpt-6","label":"GPT-6","hint":"Flagship · default"},
+          {"value":"gpt-6-mini","label":"GPT-6 mini","hint":"Cheaper"}
+        ],
+        "value": "gpt-6",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {
+          "gpt-6": {"model":"gpt-6","reasoningEffort":"medium"},
+          "gpt-6-mini": {"model":"gpt-6-mini","reasoningEffort":"low"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [{"value":"default","label":"Default"},{"value":"plan","label":"Plan"}],
+        "value": "default",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"default":{},"plan":{"collaborationMode":"plan"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [
+          {"value":"low","label":"Low"},
+          {"value":"medium","label":"Medium"},
+          {"value":"high","label":"High"},
+          {"value":"xhigh","label":"Extra high"}
+        ],
+        "value": "medium",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {
+          "low": {"reasoningEffort":"low"},
+          "medium": {"reasoningEffort":"medium"},
+          "high": {"reasoningEffort":"high"},
+          "xhigh": {"reasoningEffort":"xhigh"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "approval",
+        "label": "Approvals",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"The policy configured in Codex applies"},
+          {"value":"untrusted","label":"Untrusted","hint":"Only safe commands run on their own"},
+          {"value":"on-request","label":"On request","hint":"Codex asks when it finds it useful"},
+          {"value":"never","label":"Never","hint":"No prompts, failures are reported to the model","tone":"caution"}
+        ],
+        "value": "never",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"askForApproval":""},
+          "untrusted": {"askForApproval":"untrusted"},
+          "on-request": {"askForApproval":"on-request"},
+          "never": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "sandbox",
+        "label": "Sandbox",
+        "options": [
+          {"value":"read-only","label":"Read only","hint":"No writes possible"},
+          {"value":"workspace-write","label":"Workspace write","hint":"Writes limited to the project"},
+          {
+            "value": "danger-full-access",
+            "label": "Full access",
+            "hint": "No safeguards, reserve for risk-free folders",
+            "tone": "caution"
+          }
+        ],
+        "value": "workspace-write",
+        "icon": "Box",
+        "refresh": null,
+        "writes": {
+          "read-only": {"sandbox":"read-only"},
+          "workspace-write": {},
+          "danger-full-access": {"sandbox":"danger-full-access"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "speed",
+        "label": "Speed",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"Follows service_tier in config.toml; standard speed if unset"},
+          {"value":"default","label":"Standard","hint":"Usual speed and quota use"},
+          {"value":"priority","label":"Fast","hint":"Twice the quota"}
+        ],
+        "value": "cli-default",
+        "icon": "Zap",
+        "refresh": null,
+        "writes": {"cli-default":{},"default":{"serviceTier":"default"},"priority":{"serviceTier":"priority"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "network",
+        "label": "Network",
+        "options": [
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "Follows network_access in config.toml; off if unset, and in read only"
+          },
+          {"value":"on","label":"Allowed","hint":"Sandboxed commands reach the network: npm install, git fetch, curl"},
+          {"value":"off","label":"Blocked","hint":"No connections from the sandbox: installs and git fetch fail"}
+        ],
+        "value": "on",
+        "icon": "Globe",
+        "refresh": null,
+        "writes": {"cli-default":{"networkAccess":""},"on":{},"off":{"networkAccess":"off"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"GPT-6"},{"key":"effort","label":"Medium"},{"key":"approval","label":"Never","tone":"caution"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "codex granular approval, automatic review": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"gpt-6","label":"GPT-6","hint":"Flagship · default"},
+          {"value":"gpt-6-mini","label":"GPT-6 mini","hint":"Cheaper"}
+        ],
+        "value": "gpt-6-mini",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"gpt-6":{"model":"gpt-6"},"gpt-6-mini":{"reasoningEffort":"low","serviceTier":""},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [{"value":"default","label":"Default"},{"value":"plan","label":"Plan"}],
+        "value": "default",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"default":{},"plan":{"collaborationMode":"plan"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [
+          {"value":"xhigh","label":"Extra high","hint":"Saved setting"},
+          {"value":"low","label":"Low"},
+          {"value":"medium","label":"Medium"}
+        ],
+        "value": "xhigh",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {"xhigh":{},"low":{"reasoningEffort":"low"},"medium":{"reasoningEffort":"medium"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "approval",
+        "label": "Approvals",
+        "options": [
+          {"value":"granular","label":"Granular","hint":"Set outside Sillage","disabled":true},
+          {"value":"cli-default","label":"CLI default","hint":"The policy configured in Codex applies"},
+          {"value":"untrusted","label":"Untrusted","hint":"Only safe commands run on their own"},
+          {"value":"on-request","label":"On request","hint":"Codex asks when it finds it useful"},
+          {"value":"never","label":"Never","hint":"No prompts, failures are reported to the model","tone":"caution"}
+        ],
+        "value": "granular",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "granular": "nothing",
+          "cli-default": {"askForApproval":""},
+          "untrusted": {"askForApproval":"untrusted"},
+          "on-request": {"askForApproval":"on-request"},
+          "never": {"askForApproval":"never"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "reviewer",
+        "label": "Reviewer",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"approvals_reviewer in config.toml; you if unset"},
+          {"value":"user","label":"You","hint":"Each approval comes to you as a card"},
+          {"value":"auto_review","label":"Automatic review","hint":"A Codex reviewer allows or denies by risk, using quota"}
+        ],
+        "value": "auto_review",
+        "icon": "ShieldUser",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"approvalsReviewer":""},
+          "user": {"approvalsReviewer":"user"},
+          "auto_review": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "sandbox",
+        "label": "Sandbox",
+        "options": [
+          {"value":"read-only","label":"Read only","hint":"No writes possible"},
+          {"value":"workspace-write","label":"Workspace write","hint":"Writes limited to the project"},
+          {
+            "value": "danger-full-access",
+            "label": "Full access",
+            "hint": "No safeguards, reserve for risk-free folders",
+            "tone": "caution"
+          }
+        ],
+        "value": "read-only",
+        "icon": "Box",
+        "refresh": null,
+        "writes": {
+          "read-only": {},
+          "workspace-write": {"sandbox":"workspace-write"},
+          "danger-full-access": {"sandbox":"danger-full-access"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "network",
+        "label": "Network",
+        "options": [
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "Follows network_access in config.toml; off if unset, and in read only"
+          },
+          {"value":"on","label":"Allowed","hint":"Sandboxed commands reach the network: npm install, git fetch, curl"},
+          {"value":"off","label":"Blocked","hint":"No connections from the sandbox: installs and git fetch fail"}
+        ],
+        "value": "cli-default",
+        "icon": "Globe",
+        "refresh": null,
+        "writes": {"cli-default":{},"on":{"networkAccess":"on"},"off":{"networkAccess":"off"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"GPT-6 mini"},
+      {"key":"effort","label":"Extra high"},
+      {"key":"reviewer","label":"Automatic review"},
+      {"key":"sandbox","label":"Read only"}
+    ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "codex before the catalog answers": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [],
+        "value": "",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"__not-offered__":"nothing"}
+      },
+      {
+        "key": "approval",
+        "label": "Approvals",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"The policy configured in Codex applies"},
+          {"value":"untrusted","label":"Untrusted","hint":"Only safe commands run on their own"},
+          {"value":"on-request","label":"On request","hint":"Codex asks when it finds it useful"},
+          {"value":"never","label":"Never","hint":"No prompts, failures are reported to the model","tone":"caution"}
+        ],
+        "value": "on-request",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"askForApproval":""},
+          "untrusted": {"askForApproval":"untrusted"},
+          "on-request": {},
+          "never": {"askForApproval":"never"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "reviewer",
+        "label": "Reviewer",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"approvals_reviewer in config.toml; you if unset"},
+          {"value":"user","label":"You","hint":"Each approval comes to you as a card"},
+          {"value":"auto_review","label":"Automatic review","hint":"A Codex reviewer allows or denies by risk, using quota"}
+        ],
+        "value": "cli-default",
+        "icon": "ShieldUser",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "user": {"approvalsReviewer":"user"},
+          "auto_review": {"approvalsReviewer":"auto_review"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "sandbox",
+        "label": "Sandbox",
+        "options": [
+          {"value":"read-only","label":"Read only","hint":"No writes possible"},
+          {"value":"workspace-write","label":"Workspace write","hint":"Writes limited to the project"},
+          {
+            "value": "danger-full-access",
+            "label": "Full access",
+            "hint": "No safeguards, reserve for risk-free folders",
+            "tone": "caution"
+          }
+        ],
+        "value": "workspace-write",
+        "icon": "Box",
+        "refresh": null,
+        "writes": {
+          "read-only": {"sandbox":"read-only"},
+          "workspace-write": {},
+          "danger-full-access": {"sandbox":"danger-full-access"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "network",
+        "label": "Network",
+        "options": [
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "Follows network_access in config.toml; off if unset, and in read only"
+          },
+          {"value":"on","label":"Allowed","hint":"Sandboxed commands reach the network: npm install, git fetch, curl"},
+          {"value":"off","label":"Blocked","hint":"No connections from the sandbox: installs and git fetch fail"}
+        ],
+        "value": "cli-default",
+        "icon": "Globe",
+        "refresh": null,
+        "writes": {"cli-default":{},"on":{"networkAccess":"on"},"off":{"networkAccess":"off"},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Default"},{"key":"sandbox","label":"Workspace write"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "opencode defaults": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {
+            "value": "openai/gpt-6",
+            "label": "GPT-6",
+            "hint": "",
+            "group": "Recent",
+            "meta": {"text":"400k","label":"Context window: 400,000 tokens"},
+            "shortcut": true
+          },
+          {
+            "value": "anthropic/claude-sonnet",
+            "label": "Claude Sonnet",
+            "hint": "default",
+            "group": "Anthropic",
+            "meta": {"text":"200k","label":"Context window: 200,000 tokens"}
+          },
+          {
+            "value": "openai/gpt-6",
+            "label": "GPT-6",
+            "hint": "",
+            "group": "OpenAI",
+            "meta": {"text":"400k","label":"Context window: 400,000 tokens"}
+          }
+        ],
+        "value": "anthropic/claude-sonnet",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {
+          "openai/gpt-6": {"model":"openai/gpt-6"},
+          "anthropic/claude-sonnet": {"model":"anthropic/claude-sonnet"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "mode",
+        "label": "Agent",
+        "options": [{"value":"build","label":"Build","hint":"Default agent"},{"value":"plan","label":"Plan"}],
+        "value": "build",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"build":{},"plan":{"primaryAgent":"plan"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "effort",
+        "label": "Variant",
+        "options": [
+          {"value":"cli-default","label":"Default","hint":"The model's own settings"},
+          {"value":"high","label":"High"},
+          {"value":"max","label":"Max"}
+        ],
+        "value": "cli-default",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {"cli-default":{},"high":{"variant":"high"},"max":{"variant":"max"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission-edit",
+        "label": "File edits",
+        "options": [
+          {"value":"ask","label":"Ask","hint":"OpenCode stops and asks each time"},
+          {"value":"allow","label":"Allow","hint":"Runs without asking","tone":"caution"},
+          {"value":"deny","label":"Deny","hint":"Refused without asking"},
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "The rule from your opencode.json applies; without one, OpenCode allows"
+          }
+        ],
+        "value": "ask",
+        "icon": "FilePen",
+        "refresh": null,
+        "writes": {
+          "ask": {},
+          "allow": {"permissions":{"edit":"allow","bash":"ask","webfetch":""}},
+          "deny": {"permissions":{"edit":"deny","bash":"ask","webfetch":""}},
+          "cli-default": {"permissions":{"edit":"","bash":"ask","webfetch":""}},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "permission-bash",
+        "label": "Commands",
+        "options": [
+          {"value":"ask","label":"Ask","hint":"OpenCode stops and asks each time"},
+          {"value":"allow","label":"Allow","hint":"Runs without asking","tone":"caution"},
+          {"value":"deny","label":"Deny","hint":"Refused without asking"},
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "The rule from your opencode.json applies; without one, OpenCode allows"
+          }
+        ],
+        "value": "ask",
+        "icon": "SquareTerminal",
+        "refresh": null,
+        "writes": {
+          "ask": {},
+          "allow": {"permissions":{"edit":"ask","bash":"allow","webfetch":""}},
+          "deny": {"permissions":{"edit":"ask","bash":"deny","webfetch":""}},
+          "cli-default": {"permissions":{"edit":"ask","bash":"","webfetch":""}},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "permission-webfetch",
+        "label": "Web fetches",
+        "options": [
+          {"value":"ask","label":"Ask","hint":"OpenCode stops and asks each time"},
+          {"value":"allow","label":"Allow","hint":"Runs without asking","tone":"caution"},
+          {"value":"deny","label":"Deny","hint":"Refused without asking"},
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "The rule from your opencode.json applies; without one, OpenCode allows"
+          }
+        ],
+        "value": "cli-default",
+        "icon": "Globe",
+        "refresh": null,
+        "writes": {
+          "ask": {"permissions":{"edit":"ask","bash":"ask","webfetch":"ask"}},
+          "allow": {"permissions":{"edit":"ask","bash":"ask","webfetch":"allow"}},
+          "deny": {"permissions":{"edit":"ask","bash":"ask","webfetch":"deny"}},
+          "cli-default": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Claude Sonnet"},{"key":"permission","label":"Asks first"}],
+    "mcp": {
+      "servers": ["global","elsewhere"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "opencode custom agent, variant, open permissions": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {
+            "value": "openai/gpt-6",
+            "label": "GPT-6",
+            "hint": "",
+            "group": "Recent",
+            "meta": {"text":"400k","label":"Context window: 400,000 tokens"},
+            "shortcut": true
+          },
+          {
+            "value": "anthropic/claude-sonnet",
+            "label": "Claude Sonnet",
+            "hint": "default",
+            "group": "Anthropic",
+            "meta": {"text":"200k","label":"Context window: 200,000 tokens"}
+          },
+          {
+            "value": "openai/gpt-6",
+            "label": "GPT-6",
+            "hint": "",
+            "group": "OpenAI",
+            "meta": {"text":"400k","label":"Context window: 400,000 tokens"}
+          }
+        ],
+        "value": "anthropic/claude-sonnet",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"openai/gpt-6":{"model":"openai/gpt-6","variant":""},"anthropic/claude-sonnet":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "mode",
+        "label": "Agent",
+        "options": [
+          {"value":"reviewer","label":"reviewer","hint":"Saved setting"},
+          {"value":"build","label":"Build","hint":"Default agent"},
+          {"value":"plan","label":"Plan"}
+        ],
+        "value": "reviewer",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"reviewer":{},"build":{"primaryAgent":"build"},"plan":{"primaryAgent":"plan"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "effort",
+        "label": "Variant",
+        "options": [
+          {"value":"cli-default","label":"Default","hint":"The model's own settings"},
+          {"value":"high","label":"High"},
+          {"value":"max","label":"Max"}
+        ],
+        "value": "max",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {"cli-default":{"variant":""},"high":{"variant":"high"},"max":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission-edit",
+        "label": "File edits",
+        "options": [
+          {"value":"ask","label":"Ask","hint":"OpenCode stops and asks each time"},
+          {"value":"allow","label":"Allow","hint":"Runs without asking","tone":"caution"},
+          {"value":"deny","label":"Deny","hint":"Refused without asking"},
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "The rule from your opencode.json applies; without one, OpenCode allows"
+          }
+        ],
+        "value": "allow",
+        "notice": "In force: Ask",
+        "icon": "FilePen",
+        "refresh": null,
+        "writes": {
+          "ask": {"permissions":{"edit":"ask","bash":"allow","webfetch":"deny"}},
+          "allow": {},
+          "deny": {"permissions":{"edit":"deny","bash":"allow","webfetch":"deny"}},
+          "cli-default": {"permissions":{"edit":"","bash":"allow","webfetch":"deny"}},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "permission-bash",
+        "label": "Commands",
+        "options": [
+          {"value":"ask","label":"Ask","hint":"OpenCode stops and asks each time"},
+          {"value":"allow","label":"Allow","hint":"Runs without asking","tone":"caution"},
+          {"value":"deny","label":"Deny","hint":"Refused without asking"},
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "The rule from your opencode.json applies; without one, OpenCode allows"
+          }
+        ],
+        "value": "allow",
+        "notice": "In force: Ask",
+        "icon": "SquareTerminal",
+        "refresh": null,
+        "writes": {
+          "ask": {"permissions":{"edit":"allow","bash":"ask","webfetch":"deny"}},
+          "allow": {},
+          "deny": {"permissions":{"edit":"allow","bash":"deny","webfetch":"deny"}},
+          "cli-default": {"permissions":{"edit":"allow","bash":"","webfetch":"deny"}},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "permission-webfetch",
+        "label": "Web fetches",
+        "options": [
+          {"value":"ask","label":"Ask","hint":"OpenCode stops and asks each time"},
+          {"value":"allow","label":"Allow","hint":"Runs without asking","tone":"caution"},
+          {"value":"deny","label":"Deny","hint":"Refused without asking"},
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "The rule from your opencode.json applies; without one, OpenCode allows"
+          }
+        ],
+        "value": "deny",
+        "notice": "In force: CLI default",
+        "icon": "Globe",
+        "refresh": null,
+        "writes": {
+          "ask": {"permissions":{"edit":"allow","bash":"allow","webfetch":"ask"}},
+          "allow": {"permissions":{"edit":"allow","bash":"allow","webfetch":"allow"}},
+          "deny": {},
+          "cli-default": {"permissions":{"edit":"allow","bash":"allow","webfetch":""}},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "notice": "In force: Off",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"Claude Sonnet"},
+      {"key":"effort","label":"Max"},
+      {"key":"mode","label":"reviewer"},
+      {"key":"permission-edit","label":"Edits allowed","tone":"caution"},
+      {"key":"permission-bash","label":"Commands allowed","tone":"caution"}
+    ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "opencode model without variants": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {
+            "value": "openai/gpt-6",
+            "label": "GPT-6",
+            "hint": "",
+            "group": "Recent",
+            "meta": {"text":"400k","label":"Context window: 400,000 tokens"},
+            "shortcut": true
+          },
+          {
+            "value": "anthropic/claude-sonnet",
+            "label": "Claude Sonnet",
+            "hint": "default",
+            "group": "Anthropic",
+            "meta": {"text":"200k","label":"Context window: 200,000 tokens"}
+          },
+          {
+            "value": "openai/gpt-6",
+            "label": "GPT-6",
+            "hint": "",
+            "group": "OpenAI",
+            "meta": {"text":"400k","label":"Context window: 400,000 tokens"}
+          }
+        ],
+        "value": "openai/gpt-6",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"openai/gpt-6":{},"anthropic/claude-sonnet":{"model":"anthropic/claude-sonnet"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "mode",
+        "label": "Agent",
+        "options": [{"value":"build","label":"Build","hint":"Default agent"},{"value":"plan","label":"Plan"}],
+        "value": "plan",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"build":{"primaryAgent":"build"},"plan":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission-edit",
+        "label": "File edits",
+        "options": [
+          {"value":"ask","label":"Ask","hint":"OpenCode stops and asks each time"},
+          {"value":"allow","label":"Allow","hint":"Runs without asking","tone":"caution"},
+          {"value":"deny","label":"Deny","hint":"Refused without asking"},
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "The rule from your opencode.json applies; without one, OpenCode allows"
+          }
+        ],
+        "value": "ask",
+        "icon": "FilePen",
+        "refresh": null,
+        "writes": {
+          "ask": {},
+          "allow": {"permissions":{"edit":"allow","bash":"deny","webfetch":""}},
+          "deny": {"permissions":{"edit":"deny","bash":"deny","webfetch":""}},
+          "cli-default": {"permissions":{"edit":"","bash":"deny","webfetch":""}},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "permission-bash",
+        "label": "Commands",
+        "options": [
+          {"value":"ask","label":"Ask","hint":"OpenCode stops and asks each time"},
+          {"value":"allow","label":"Allow","hint":"Runs without asking","tone":"caution"},
+          {"value":"deny","label":"Deny","hint":"Refused without asking"},
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "The rule from your opencode.json applies; without one, OpenCode allows"
+          }
+        ],
+        "value": "deny",
+        "icon": "SquareTerminal",
+        "refresh": null,
+        "writes": {
+          "ask": {"permissions":{"edit":"ask","bash":"ask","webfetch":""}},
+          "allow": {"permissions":{"edit":"ask","bash":"allow","webfetch":""}},
+          "deny": {},
+          "cli-default": {"permissions":{"edit":"ask","bash":"","webfetch":""}},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "permission-webfetch",
+        "label": "Web fetches",
+        "options": [
+          {"value":"ask","label":"Ask","hint":"OpenCode stops and asks each time"},
+          {"value":"allow","label":"Allow","hint":"Runs without asking","tone":"caution"},
+          {"value":"deny","label":"Deny","hint":"Refused without asking"},
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "The rule from your opencode.json applies; without one, OpenCode allows"
+          }
+        ],
+        "value": "cli-default",
+        "icon": "Globe",
+        "refresh": null,
+        "writes": {
+          "ask": {"permissions":{"edit":"ask","bash":"deny","webfetch":"ask"}},
+          "allow": {"permissions":{"edit":"ask","bash":"deny","webfetch":"allow"}},
+          "deny": {"permissions":{"edit":"ask","bash":"deny","webfetch":"deny"}},
+          "cli-default": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"GPT-6"},{"key":"mode","label":"Plan"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "opencode before the catalog answers": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [{"value":"openai/gpt-6","label":"openai/gpt-6","hint":"Saved setting"}],
+        "value": "openai/gpt-6",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"openai/gpt-6":{"variant":""},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "mode",
+        "label": "Agent",
+        "options": [{"value":"build","label":"build","hint":"Saved setting"}],
+        "value": "build",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"build":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission-edit",
+        "label": "File edits",
+        "options": [
+          {"value":"ask","label":"Ask","hint":"OpenCode stops and asks each time"},
+          {"value":"allow","label":"Allow","hint":"Runs without asking","tone":"caution"},
+          {"value":"deny","label":"Deny","hint":"Refused without asking"},
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "The rule from your opencode.json applies; without one, OpenCode allows"
+          }
+        ],
+        "value": "ask",
+        "icon": "FilePen",
+        "refresh": null,
+        "writes": {
+          "ask": {},
+          "allow": {"permissions":{"edit":"allow","bash":"ask","webfetch":""}},
+          "deny": {"permissions":{"edit":"deny","bash":"ask","webfetch":""}},
+          "cli-default": {"permissions":{"edit":"","bash":"ask","webfetch":""}},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "permission-bash",
+        "label": "Commands",
+        "options": [
+          {"value":"ask","label":"Ask","hint":"OpenCode stops and asks each time"},
+          {"value":"allow","label":"Allow","hint":"Runs without asking","tone":"caution"},
+          {"value":"deny","label":"Deny","hint":"Refused without asking"},
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "The rule from your opencode.json applies; without one, OpenCode allows"
+          }
+        ],
+        "value": "ask",
+        "icon": "SquareTerminal",
+        "refresh": null,
+        "writes": {
+          "ask": {},
+          "allow": {"permissions":{"edit":"ask","bash":"allow","webfetch":""}},
+          "deny": {"permissions":{"edit":"ask","bash":"deny","webfetch":""}},
+          "cli-default": {"permissions":{"edit":"ask","bash":"","webfetch":""}},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "permission-webfetch",
+        "label": "Web fetches",
+        "options": [
+          {"value":"ask","label":"Ask","hint":"OpenCode stops and asks each time"},
+          {"value":"allow","label":"Allow","hint":"Runs without asking","tone":"caution"},
+          {"value":"deny","label":"Deny","hint":"Refused without asking"},
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "The rule from your opencode.json applies; without one, OpenCode allows"
+          }
+        ],
+        "value": "cli-default",
+        "icon": "Globe",
+        "refresh": null,
+        "writes": {
+          "ask": {"permissions":{"edit":"ask","bash":"ask","webfetch":"ask"}},
+          "allow": {"permissions":{"edit":"ask","bash":"ask","webfetch":"allow"}},
+          "deny": {"permissions":{"edit":"ask","bash":"ask","webfetch":"deny"}},
+          "cli-default": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"openai/gpt-6"},{"key":"effort","label":"high"},{"key":"permission","label":"Asks first"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "grok defaults": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"grok-5","label":"Grok 5","hint":"Reasoning · default"},
+          {"value":"grok-5-fast","label":"Grok 5 Fast","hint":"Quick"}
+        ],
+        "value": "grok-5",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"grok-5":{"model":"grok-5","reasoningEffort":"high"},"grok-5-fast":{"model":"grok-5-fast"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [{"value":"low","label":"Low"},{"value":"high","label":"High"}],
+        "value": "high",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {"low":{"reasoningEffort":"low"},"high":{"reasoningEffort":"high"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"default","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto","label":"Automatic","hint":"Grok decides, asks when unsure"},
+          {"value":"plan","label":"Plan","hint":"Analysis only, no changes"},
+          {
+            "value": "bypassPermissions",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "default",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "default": {},
+          "auto": {"permissionMode":"auto"},
+          "plan": {"permissionMode":"plan"},
+          "bypassPermissions": {"permissionMode":"bypassPermissions"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"}
+        ],
+        "value": "cli-default",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {"cli-default":{},"work":{"account":"work"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "webSearch",
+        "label": "Web search",
+        "options": [
+          {"value":"on","label":"On","hint":"The agent can search the web and read pages"},
+          {"value":"off","label":"Off","hint":"No web search or page fetching"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "Globe",
+        "refresh": null,
+        "writes": {"on":{},"off":{"webSearch":false},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Grok 5"},{"key":"effort","label":"High"},{"key":"permission","label":"Ask"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "grok fast model, no web search, waiting for a restart": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"grok-5","label":"Grok 5","hint":"Reasoning · default"},
+          {"value":"grok-5-fast","label":"Grok 5 Fast","hint":"Quick"}
+        ],
+        "value": "grok-5-fast",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"grok-5":{"model":"grok-5","reasoningEffort":"high"},"grok-5-fast":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"default","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto","label":"Automatic","hint":"Grok decides, asks when unsure"},
+          {"value":"plan","label":"Plan","hint":"Analysis only, no changes"},
+          {
+            "value": "bypassPermissions",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "bypassPermissions",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "default": {"permissionMode":"default"},
+          "auto": {"permissionMode":"auto"},
+          "plan": {"permissionMode":"plan"},
+          "bypassPermissions": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"}
+        ],
+        "value": "work",
+        "notice": "In force: CLI sign-in",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {"cli-default":{"account":null},"work":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "webSearch",
+        "label": "Web search",
+        "options": [
+          {"value":"on","label":"On","hint":"The agent can search the web and read pages"},
+          {"value":"off","label":"Off","hint":"No web search or page fetching"}
+        ],
+        "active": "on",
+        "value": "off",
+        "notice": "In force: On",
+        "icon": "Globe",
+        "refresh": null,
+        "writes": {"on":{"webSearch":true},"off":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "off",
+        "notice": "In force: Delivered",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{"skillLibrary":true},"off":{},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"Grok 5 Fast"},
+      {"key":"account","label":"Work"},
+      {"key":"permission","label":"Allow everything","tone":"caution"}
+    ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "grok saved effort the model dropped": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"grok-5","label":"Grok 5","hint":"Reasoning · default"},
+          {"value":"grok-5-fast","label":"Grok 5 Fast","hint":"Quick"}
+        ],
+        "value": "grok-5",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {
+          "grok-5": {"reasoningEffort":"high"},
+          "grok-5-fast": {"model":"grok-5-fast","reasoningEffort":""},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [
+          {"value":"medium","label":"Medium","hint":"Saved setting"},
+          {"value":"low","label":"Low"},
+          {"value":"high","label":"High"}
+        ],
+        "value": "medium",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {"medium":{},"low":{"reasoningEffort":"low"},"high":{"reasoningEffort":"high"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"default","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto","label":"Automatic","hint":"Grok decides, asks when unsure"},
+          {"value":"plan","label":"Plan","hint":"Analysis only, no changes"},
+          {
+            "value": "bypassPermissions",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "auto",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "default": {"permissionMode":"default"},
+          "auto": {},
+          "plan": {"permissionMode":"plan"},
+          "bypassPermissions": {"permissionMode":"bypassPermissions"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "webSearch",
+        "label": "Web search",
+        "options": [
+          {"value":"on","label":"On","hint":"The agent can search the web and read pages"},
+          {"value":"off","label":"Off","hint":"No web search or page fetching"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "Globe",
+        "refresh": null,
+        "writes": {"on":{},"off":{"webSearch":false},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Grok 5"},{"key":"effort","label":"Medium"},{"key":"permission","label":"Automatic"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "antigravity defaults": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"gemini-4-pro","label":"Gemini 4 Pro","hint":"Pro · default"},
+          {"value":"gemini-4-flash","label":"Gemini 4 Flash","hint":"Flash"}
+        ],
+        "value": "gemini-4-pro",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {
+          "gemini-4-pro": {"model":"gemini-4-pro","reasoningEffort":"low"},
+          "gemini-4-flash": {"model":"gemini-4-flash"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [{"value":"low","label":"Low"},{"value":"high","label":"High"}],
+        "value": "low",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {"low":{"reasoningEffort":"low"},"high":{"reasoningEffort":"high"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"default","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto_edit","label":"Edits accepted","hint":"Writes go through without asking"},
+          {
+            "value": "yolo",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "default",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {"default":{},"auto_edit":{"permissionMode":"auto_edit"},"yolo":{"permissionMode":"yolo"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"}
+        ],
+        "value": "cli-default",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {"cli-default":{},"work":{"account":"work"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Gemini 4 Pro"},{"key":"effort","label":"Low"},{"key":"permission","label":"Ask"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "antigravity yolo on another account": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"gemini-4-pro","label":"Gemini 4 Pro","hint":"Pro · default"},
+          {"value":"gemini-4-flash","label":"Gemini 4 Flash","hint":"Flash"}
+        ],
+        "value": "gemini-4-pro",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"gemini-4-pro":{},"gemini-4-flash":{"model":"gemini-4-flash","reasoningEffort":""},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [{"value":"low","label":"Low"},{"value":"high","label":"High"}],
+        "value": "high",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {"low":{"reasoningEffort":"low"},"high":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"default","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto_edit","label":"Edits accepted","hint":"Writes go through without asking"},
+          {
+            "value": "yolo",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "yolo",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "default": {"permissionMode":"default"},
+          "auto_edit": {"permissionMode":"auto_edit"},
+          "yolo": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"}
+        ],
+        "value": "work",
+        "notice": "In force: CLI sign-in",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"model":"","reasoningEffort":"","account":null},
+          "work": {"model":"","reasoningEffort":""},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "notice": "In force: Off",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"Gemini 4 Pro"},
+      {"key":"effort","label":"High"},
+      {"key":"account","label":"Work"},
+      {"key":"permission","label":"Allow everything","tone":"caution"}
+    ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "antigravity before the catalog answers": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [],
+        "value": "",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"default","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto_edit","label":"Edits accepted","hint":"Writes go through without asking"},
+          {
+            "value": "yolo",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "auto_edit",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {"default":{"permissionMode":"default"},"auto_edit":{},"yolo":{"permissionMode":"yolo"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Default"},{"key":"permission","label":"Edits accepted"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "copilot defaults (Auto model)": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [{"value":"auto","label":"Auto","hint":"Copilot picks · default"},{"value":"gpt-6","label":"GPT-6","hint":"OpenAI"}],
+        "value": "auto",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"auto":{"model":"auto"},"gpt-6":{"model":"gpt-6","reasoningEffort":"medium"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "autoTier",
+        "label": "Auto profile",
+        "options": [
+          {"value":"cli-default","label":"Copilot setting","hint":"The profile saved in Copilot, balance otherwise"},
+          {"value":"balance","label":"Balance","hint":"Weighs speed against capability"},
+          {"value":"intelligence","label":"Intelligence","hint":"Favors the most capable models"}
+        ],
+        "value": "cli-default",
+        "icon": "Zap",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "balance": {"autoTier":"balance"},
+          "intelligence": {"autoTier":"intelligence"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"}
+        ],
+        "value": "cli-default",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {"cli-default":{},"work":{"account":"work"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [
+          {"value":"agent","label":"Agent","hint":"Copilot works and asks along the way"},
+          {"value":"plan","label":"Plan","hint":"Copilot plans multi-step work before acting"},
+          {
+            "value": "autopilot",
+            "label": "Autopilot",
+            "hint": "Runs to completion without asking, all permissions on (experimental)",
+            "tone": "caution"
+          }
+        ],
+        "value": "agent",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"agent":{},"plan":{"mode":"plan"},"autopilot":{"mode":"autopilot"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"off","label":"Manual","hint":"Asks before each tool, path and URL"},
+          {
+            "value": "auto",
+            "label": "Assisted",
+            "hint": "A Copilot model approves what it judges safe and asks otherwise; not a security boundary"
+          },
+          {"value":"on","label":"Allow all","hint":"Approves every tool, path and URL","tone":"caution"}
+        ],
+        "value": "off",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {"off":{},"auto":{"allowAll":"auto"},"on":{"allowAll":"on"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Auto"},{"key":"permission","label":"Manual"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "copilot fixed model in autopilot": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [{"value":"auto","label":"Auto","hint":"Copilot picks · default"},{"value":"gpt-6","label":"GPT-6","hint":"OpenAI"}],
+        "value": "gpt-6",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"auto":{"model":"auto","reasoningEffort":""},"gpt-6":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [{"value":"low","label":"Low"},{"value":"medium","label":"Medium"},{"value":"high","label":"High"}],
+        "value": "high",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {"low":{"reasoningEffort":"low"},"medium":{"reasoningEffort":"medium"},"high":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"}
+        ],
+        "value": "work",
+        "notice": "In force: CLI sign-in",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {"cli-default":{"account":null},"work":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [
+          {"value":"agent","label":"Agent","hint":"Copilot works and asks along the way"},
+          {"value":"plan","label":"Plan","hint":"Copilot plans multi-step work before acting"},
+          {
+            "value": "autopilot",
+            "label": "Autopilot",
+            "hint": "Runs to completion without asking, all permissions on (experimental)",
+            "tone": "caution"
+          }
+        ],
+        "value": "autopilot",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"agent":{"mode":"agent"},"plan":{"mode":"plan"},"autopilot":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"off","label":"Manual","hint":"Asks before each tool, path and URL"},
+          {
+            "value": "auto",
+            "label": "Assisted",
+            "hint": "A Copilot model approves what it judges safe and asks otherwise; not a security boundary"
+          },
+          {"value":"on","label":"Allow all","hint":"Approves every tool, path and URL","tone":"caution"}
+        ],
+        "value": "on",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {"off":{"allowAll":"off"},"auto":{"allowAll":"auto"},"on":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"GPT-6"},
+      {"key":"effort","label":"High"},
+      {"key":"mode","label":"Autopilot","tone":"caution"},
+      {"key":"permission","label":"Allow all","tone":"caution"}
+    ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "copilot Auto with a saved routing profile": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [{"value":"auto","label":"Auto","hint":"Copilot picks · default"},{"value":"gpt-6","label":"GPT-6","hint":"OpenAI"}],
+        "value": "auto",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"auto":{},"gpt-6":{"model":"gpt-6","reasoningEffort":"medium"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "autoTier",
+        "label": "Auto profile",
+        "options": [
+          {"value":"cli-default","label":"Copilot setting","hint":"The profile saved in Copilot, balance otherwise"},
+          {"value":"balance","label":"Balance","hint":"Weighs speed against capability"},
+          {"value":"intelligence","label":"Intelligence","hint":"Favors the most capable models"},
+          {"value":"premium","label":"premium","hint":"Saved setting"}
+        ],
+        "value": "premium",
+        "notice": "In force: Copilot setting",
+        "icon": "Zap",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"autoTier":""},
+          "balance": {"autoTier":"balance"},
+          "intelligence": {"autoTier":"intelligence"},
+          "premium": {},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [
+          {"value":"agent","label":"Agent","hint":"Copilot works and asks along the way"},
+          {"value":"plan","label":"Plan","hint":"Copilot plans multi-step work before acting"},
+          {
+            "value": "autopilot",
+            "label": "Autopilot",
+            "hint": "Runs to completion without asking, all permissions on (experimental)",
+            "tone": "caution"
+          }
+        ],
+        "value": "plan",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"agent":{"mode":"agent"},"plan":{},"autopilot":{"mode":"autopilot"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"off","label":"Manual","hint":"Asks before each tool, path and URL"},
+          {
+            "value": "auto",
+            "label": "Assisted",
+            "hint": "A Copilot model approves what it judges safe and asks otherwise; not a security boundary"
+          },
+          {"value":"on","label":"Allow all","hint":"Approves every tool, path and URL","tone":"caution"}
+        ],
+        "value": "auto",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {"off":{"allowAll":"off"},"auto":{},"on":{"allowAll":"on"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "notice": "In force: Off",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"Auto"},
+      {"key":"autoTier","label":"premium"},
+      {"key":"mode","label":"Plan"},
+      {"key":"permission","label":"Assisted"}
+    ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "copilot before the catalog answers": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [],
+        "value": "",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"__not-offered__":"nothing"}
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [
+          {"value":"agent","label":"Agent","hint":"Copilot works and asks along the way"},
+          {"value":"plan","label":"Plan","hint":"Copilot plans multi-step work before acting"},
+          {
+            "value": "autopilot",
+            "label": "Autopilot",
+            "hint": "Runs to completion without asking, all permissions on (experimental)",
+            "tone": "caution"
+          }
+        ],
+        "value": "agent",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"agent":{},"plan":{"mode":"plan"},"autopilot":{"mode":"autopilot"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"off","label":"Manual","hint":"Asks before each tool, path and URL"},
+          {
+            "value": "auto",
+            "label": "Assisted",
+            "hint": "A Copilot model approves what it judges safe and asks otherwise; not a security boundary"
+          },
+          {"value":"on","label":"Allow all","hint":"Approves every tool, path and URL","tone":"caution"}
+        ],
+        "value": "off",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {"off":{},"auto":{"allowAll":"auto"},"on":{"allowAll":"on"},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Default"},{"key":"permission","label":"Manual"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  }
+}

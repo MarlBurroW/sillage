@@ -371,7 +371,8 @@ user (`apps/server/src/skill-library/agent-install.ts`, on the model of
 **Conversation**:
 
 - “Skill library” toggle added in `components/chat/agent-settings.tsx` for both
-  CLIs, next to Sillage MCP. The same hook supplies the composer, account defaults,
+  CLIs, next to Sillage MCP (now `skillLibraryGroups` in `cli-settings/shared.tsx`,
+  shared by every CLI). The same hook supplies the composer, account defaults,
   and project defaults;
 - nothing else needed in the composer: skills arrive in `/` through Claude's
   command catalog and in `$` through `skills/list`.

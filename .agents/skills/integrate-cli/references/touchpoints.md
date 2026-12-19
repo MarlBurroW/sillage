@@ -107,12 +107,13 @@ Server:
 - `cli/demo-seed.ts`: demo conversations used for screenshots. Optional.
 
 Web:
-- `components/chat/agent-settings.tsx`, `useAgentSettings`: see §3. **Without a branch for
-  the kind, the composer chip simply does not render.**
+- `components/chat/agent-settings.tsx`, `useAgentSettings`: see §3. Its `CLI_SETTINGS`
+  table is exhaustive, so typecheck asks for the kind's row in `components/chat/cli-settings/`.
 - `components/onboarding/AgentsStep.tsx` and `AccountChoice.tsx` offer accounts by the
   `accounts` capability, which tests tie to `ACCOUNT_SOURCES` and to the server's providers.
-- `components/chat/AccountChoice.tsx`: Copilot's unread-gauge note and Antigravity's model
-  reset on an account change are still comparisons by name.
+- `components/chat/AccountChoice.tsx`: Copilot's unread-gauge note is still a comparison by
+  name. An account change goes through `withAccount` (`lib/agent-accounts.ts`), like the
+  composer's account group.
 - `routes/DraftConversationPage.tsx`: the account argument to `useProjectCommands`, set for
   Antigravity only today.
 - `routes/ApiTokensSettingsPage.tsx`, `components/ApiTokenPermissionsEditor.tsx`,
@@ -167,14 +168,22 @@ Tests and scripts that count CLIs:
 
 ## 3. Interface
 
-**`useAgentSettings` in `agent-settings.tsx`** is an if/else chain. The new CLI needs:
+**`useAgentSettings` in `agent-settings.tsx`** gathers what every CLI's settings read
+(catalog, accounts, skill library, applied configuration) and builds them through
+`CLI_SETTINGS`, an exhaustive table of one function per CLI, `(ctx) => SettingsModel`. The new
+CLI needs `components/chat/cli-settings/<kind>.tsx`, returning its `groups` and `summary`, and
+its row in the table. Build the shared settings from `cli-settings/shared.tsx` rather than
+copying them:
+- `modelGroup`: clamps the effort to the new model's levels; `follow` adjusts what else depends
+  on the model (Claude's fast mode, Codex's speed tier);
+- `effortGroups` / `effortSegments` on `EFFORT_FIELD`: an `EffortStyle` says how an empty
+  effort reads (`catalog` default, or OpenCode's `entry`) and narrows an enum field (Claude);
+- `accountGroups` / `accountSegments` for every kind in `ExtraAccountAgent`;
+- `skillLibraryGroups`, with `live` when the CLI takes the library without a restart (Codex).
 
-- its `const <kind> = config.agent === '<kind>' ? config : null` line;
-- an entry in `effortSetting` if it uses `reasoningEffort`;
-- an `account` group and summary segment on `accountOptions`, which every kind in
-  `ExtraAccountAgent` gets from its accounts;
-- its permission options, labeled in the native vocabulary;
-- a branch that builds `groups`, `summary` and `mcp`.
+Then add its permission options, labeled in the native vocabulary, and `strictMcp` in the
+model if the CLI can refuse servers it was not given. The MCP control is built by the hook.
+`agent-settings.test.ts` snapshots every CLI's settings: add a scenario for the new kind.
 
 **Group keys are a contract.** They are stored in `composerLayout`, so keep them stable.
 
@@ -182,9 +191,11 @@ Tests and scripts that count CLIs:
   `effort` renders `EffortSlider`.
 - A `mode` or `permission` group with the value `plan` shows the Plan status.
 - A summary segment with `tone: 'caution'` raises the warning style, for permissive modes.
-- When catalogs differ per account, clear `model` and effort on an account change. See
-  Antigravity's branch and `AccountChoice.tsx`.
-- `appliedLabel`/`notice()` show "pending until restart" from `appliedConfig`.
+- When the model list follows the account, set `modelsFollowSignIn` in `ACCOUNT_SOURCES`:
+  `withAccount` then clears `model` and effort on an account change, in the composer and
+  `AccountChoice.tsx`.
+- `pendingNotice` (`appliedLabel`/`notice()`) shows "pending until restart" from `appliedConfig`,
+  for settings the CLI reads only at launch.
 
 **Generic, nothing to add:**
 - draft agent cards (`agentKindSchema.options`);

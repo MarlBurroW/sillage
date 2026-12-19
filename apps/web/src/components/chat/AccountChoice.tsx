@@ -1,7 +1,7 @@
 import { useCliSignInLabel } from '../../lib/account-name'
 import type { CSSProperties } from 'react'
 import { configAccount, type AgentConfig, type AgentUsage, type UsageWindow } from '@sillage/protocol'
-import { isExtraAccountAgent, useAgentAccounts, type AccountSummary } from '../../lib/agent-accounts'
+import { isExtraAccountAgent, useAgentAccounts, withAccount, type AccountSummary } from '../../lib/agent-accounts'
 import { useAgentCapabilities } from '../../lib/agents'
 import { useTranslate } from '../../lib/i18n'
 import { busiestWindows, useAccountsUsage } from '../../lib/usage'
@@ -222,7 +222,7 @@ export function AccountChoice({
             row={row}
             selected={row.value === value}
             roomy={row.value === roomy}
-            onSelect={() => onChange({ ...config, account: row.value === CLI_ACCOUNT ? null : row.value, ...(config.agent === 'antigravity' ? { model: '', reasoningEffort: '' } : {}) })}
+            onSelect={() => onChange(withAccount(config, row.value === CLI_ACCOUNT ? null : row.value))}
           />
         ))}
       </div>

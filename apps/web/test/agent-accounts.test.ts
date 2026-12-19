@@ -3,7 +3,7 @@ import { afterEach, test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query'
-import type { AgentKind, AntigravityAccount, ClaudeAccount, CodexAccount, CopilotAccount, GrokAccount } from '@sillage/protocol'
+import { DEFAULT_CONFIGS, effortOf, withEffort, type AgentKind, type AntigravityAccount, type ClaudeAccount, type CodexAccount, type CopilotAccount, type GrokAccount } from '@sillage/protocol'
 import {
   ACCOUNT_SOURCES,
   accountListQuery,
@@ -13,6 +13,8 @@ import {
   useAgentAccounts,
   useStartAccountLogin,
   useStopAccountLogin,
+  withAccount,
+  type AccountConfig,
   type ExtraAccountAgent,
   type HomeAccountAgent,
   type StartLoginBody,
@@ -167,4 +169,18 @@ test('signing out rereads the sign-in, the list and usage', async () => {
   assert.deepEqual(requests, [{ method: 'DELETE', url: '/api/grok-accounts/g1/login', body: undefined }])
   assert.deepEqual(invalidated, [['agent-login', 'grok', 'g1'], ['agent-accounts', 'grok'], ['usage']])
   client.clear()
+})
+
+test('an account change clears model and effort only where the model list follows the account', () => {
+  for (const agent of Object.keys(ACCOUNT_SOURCES) as ExtraAccountAgent[]) {
+    const config = { ...withEffort(DEFAULT_CONFIGS[agent], 'high'), model: 'chosen', account: 'old' } as AccountConfig
+    const next = withAccount(config, 'new')
+    assert.equal(next.account, 'new')
+    const cleared = ACCOUNT_SOURCES[agent].modelsFollowSignIn
+    assert.equal(next.model, cleared ? '' : 'chosen', agent)
+    assert.equal(effortOf(next), cleared ? '' : 'high', agent)
+    assert.equal(withAccount(config, null).account, null)
+  }
+  // Antigravity alone today: its catalog is the signed-in plan's (the screens used to test its name).
+  assert.deepEqual(Object.entries(ACCOUNT_SOURCES).filter(([, source]) => source.modelsFollowSignIn).map(([agent]) => agent), ['antigravity'])
 })

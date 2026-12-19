@@ -1,6 +1,8 @@
 import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { CLI_DEFAULT, withEffort } from '@sillage/protocol'
 import type {
+  AgentConfigOf,
   AgentKind,
   AntigravityAccount,
   AntigravityLoginStatusDto,
@@ -130,6 +132,19 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
 /** False for OpenCode, and for a CLI a newer server knows but this build does not. */
 export function isExtraAccountAgent(agent: AgentKind | null): agent is ExtraAccountAgent {
   return agent !== null && Object.hasOwn(ACCOUNT_SOURCES, agent)
+}
+
+/** Configurations that name an account: those of the CLIs in `ACCOUNT_SOURCES`. */
+export type AccountConfig = AgentConfigOf<ExtraAccountAgent>
+
+/**
+ * The configuration on another account, `null` being the CLI's own sign-in. When the CLI's model
+ * list depends on the account (`modelsFollowSignIn`), the saved model and effort may not exist on
+ * the new one, so they go back to the CLI's choice rather than fail the next turn.
+ */
+export function withAccount<C extends AccountConfig>(config: C, account: string | null): C {
+  const next = { ...config, account }
+  return ACCOUNT_SOURCES[config.agent].modelsFollowSignIn ? withEffort({ ...next, model: CLI_DEFAULT }, CLI_DEFAULT) : next
 }
 
 /** Each account as screens outside settings show it. */
