@@ -213,7 +213,19 @@ export class EventLog {
     return entry
   }
 
-  /** Appends translated CLI transcript events (imports/resynchronization) with original dates in one transaction. Hundreds of individual transactions would multiply fsyncs and partial failure would silently truncate history. Broadcast per event like `append` so subscribed tabs see resynchronization live. */
+  /**
+   * Appends translated CLI transcript events (imports/resynchronization) with original dates in one transaction. Hundreds of individual transactions would multiply fsyncs and partial failure would silently truncate history. Broadcast per event like `append` so subscribed tabs see resynchronization live.
+   *
+   * Never on the cross-conversation channel (`subscribeAll`), and with no "historical" flag for
+   * its listeners to check instead: an imported turn happened elsewhere, earlier, and every one of
+   * them reacts to the present. Webhooks would report days-old turns as `task.completed` and arm
+   * reply deadlines on requests nobody can answer; the usage-limit resume would resume a turn a
+   * rejected quota once stopped; the quota board would take an old rate limit for the current
+   * one; the mockup store would freeze today's file under a message written before it changed;
+   * worktree status would schedule a refresh for each imported turn. A flag would have to be
+   * honoured by each of them, and by every later listener: leaving imports out keeps the safe
+   * answer the default.
+   */
   appendBatch(
     conversationId: string,
     batch: { ts: number; event: SillageEvent; raw?: unknown }[],
@@ -834,7 +846,7 @@ export class EventLog {
     return () => this.bus.off(conversationId, listener)
   }
 
-  /** All conversations for cross-cutting consumers such as webhooks. Deliberately excluded from `appendBatch`: transcript replay is not activity, and per-import notifications would flood callers with days-old turns. */
+  /** Live events of all conversations, for cross-cutting consumers such as webhooks. Imports (`appendBatch`) never come through here: see there why. */
   subscribeAll(listener: (entry: JournalEntry) => void): () => void {
     this.bus.on(ALL_EVENTS, listener)
     return () => this.bus.off(ALL_EVENTS, listener)

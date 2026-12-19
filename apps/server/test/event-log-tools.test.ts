@@ -43,3 +43,29 @@ test('native tool lookup keeps the latest nonempty raw of each kind within its c
     sqlite.close()
   }
 })
+
+test('imports reach the conversation\'s own subscribers but never the cross-conversation channel', () => {
+  const { db, sqlite } = openDatabase(':memory:')
+  try {
+    runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+    db.insert(users).values({ id: 'u', username: 'u', displayName: 'u', passwordHash: '', createdAt: 1 }).run()
+    db.insert(projects).values({ id: 'p', name: 'Test', workspacePath: '/tmp', ownerId: 'u', visibility: 'private', createdAt: 1 }).run()
+    db.insert(conversations).values({ id: 'c', projectId: 'p', userId: 'u', title: 'c', agent: 'claude', config: '{}', status: 'idle', createdAt: 1, updatedAt: 1 }).run()
+    const log = new EventLog(db)
+    log.thread.stop()
+    const tab: number[] = []
+    const global: number[] = []
+    log.subscribe('c', (entry) => tab.push(entry.seq))
+    log.subscribeAll((entry) => global.push(entry.seq))
+    const ended = { type: 'turn.completed' as const, stopReason: 'imported', outcome: 'completed' as const, costUsd: 0, inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 }
+
+    log.append('c', { type: 'turn.started' })
+    log.appendBatch('c', [{ ts: 1, event: { type: 'turn.started' } }, { ts: 2, event: ended }])
+    log.append('c', ended)
+    assert.deepEqual(tab, [1, 2, 3, 4])
+    // Webhooks, worktree status, quotas, the usage-limit resume and mockups react to the present.
+    assert.deepEqual(global, [1, 4])
+  } finally {
+    sqlite.close()
+  }
+})
