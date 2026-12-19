@@ -45,6 +45,70 @@ Changes in the 1.x line that matter to Sillage:
   nor the installer). Moving to OpenCode 2 remains an explicit action: `/update`
   or `opencode upgrade --major`.
 
+## Ending OpenCode 1 support (proposal)
+
+> **Proposal, not in force.** Written for the project owner to validate or amend
+> (card:329). Until the decision is recorded here with its date, 1.x stays
+> supported as described above.
+
+**Where things stand, December 19, 2026.** Sillage installs 2.x and accepts 1.x
+through `alsoSupported` (`1.19.5`; 1.19.6 passes the same caret check). Upstream,
+the last 1.x release is 1.19.6 (November 17, 2026), still the `latest` tag of the
+npm `opencode-ai` package; with it, OpenCode 1 Desktop offers the upgrade to
+2.0. Fifteen 2.x releases followed in the next month (2.3.1 to 2.6.4) and no 1.x
+one. Upstream has announced no end date for 1.x. Most OpenCode features Sillage
+added since supporting 2.x (November 24) work on 2.x only: the providers page,
+side questions, background tasks, native session import, MCP elicitations.
+
+**What keeping 1.x costs.** A second runner (`runner.ts`, about 1,000 lines) with
+its configuration, catalog (`catalog.ts`) and tool translation, the 1.x bindings,
+the `opencode-server.mjs` fixture and its tests, and a branch on the major in
+`adapter.ts`, `model-catalog.ts`, `probe.ts`, `providers.ts`, `server.ts` and
+`runner-switch.ts`. Every change to what runners must guarantee (the runner
+contract, `test/runner-contract.ts`) is made and checked on both.
+
+**Proposed criterion.** Drop 1.x in the first Sillage release after all three
+hold:
+
+1. **Upstream has moved on**: no 1.x release of `opencode-ai` for 90 days
+   (`npm view opencode-ai time`), so not before February 15, 2027; or upstream
+   announces the end of 1.x, whichever comes first.
+2. **No visible use**: no `opencode-server@v1` event journaled in the last 30 days
+   on the instances the maintainers run (query below), and no issue or report from
+   a 1.x user in the last 60 days. Sillage sends no telemetry, so other instances
+   can only show up through issues and through step 3.
+3. **1.x users warned one release ahead**: a release removes `1.19.5` from
+   `alsoSupported`, so Settings › CLI versions flags 1.x as off target and offers
+   the update with its migration note, and its release notes say the next release
+   drops 1.x.
+
+A 1.x break that would need new work in the 1.x runner (a changed route or event,
+a fix only shipped in 2.x) brings the decision forward without waiting for step 1.
+
+**Who decides.** The project owner, who publishes releases. A maintainer gathers
+the three signals and proposes the removal on a card with the figures; the owner
+validates it, and the decision goes here with its date.
+
+**What dropping means.** The 1.x runner, configuration and catalog, the 1.x-only
+parts of `tools.ts`, the root entry of `@sillage/opencode-bindings`, the 1.x fixture
+and tests, and the branches on the major go; `runner-switch.ts` goes with them once
+one runner is left. `version-guard.ts` should then reject 1.x before launch with
+a readable reason, as it does for majors above 2. Old journals stay readable:
+`describeEdit` and `forkCut` keep accepting `opencode-server@v1` raws, and the
+helpers 2.x shares in `tools.ts` stay. Conversations begun on 1.x resume on 2.x,
+whose first start migrates the session database.
+
+Step 2 on an instance (read-only; scans only OpenCode conversations):
+
+```sh
+sqlite3 -readonly ~/.local/share/sillage/sillage.db "
+  SELECT count(DISTINCT conversation_id), datetime(max(ts) / 1000, 'unixepoch')
+  FROM events
+  WHERE conversation_id IN (SELECT id FROM conversations WHERE agent = 'opencode')
+    AND raw_format = 'opencode-server@v1'
+    AND ts > (strftime('%s', 'now') - 30 * 86400) * 1000"
+```
+
 ## Launch settings and session settings
 
 opencode reads permissions, MCP servers, and skill directories from its

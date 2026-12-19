@@ -42,6 +42,7 @@ import { failedStatuses } from '../mcp-registry.js'
 import { describeOutgoingMessage } from '../outgoing.js'
 import { agentProcessEnv } from '../process-env.js'
 import { journalDeath } from '../session-close.js'
+import { toSlashCommands } from './catalog.js'
 import { fromOpencodeMcpStatus, sameLaunchConfig, toOpencodeConfig } from './config.js'
 import { describeSessionError, isAbort, type SessionError } from './errors.js'
 import { parseModel } from './model.js'
@@ -980,14 +981,4 @@ function isDirectory(path: string): boolean {
   } catch {
     return false
   }
-}
-
-/** Common-format opencode commands. hints lists expected $1, $ARGUMENTS… */
-export function toSlashCommands(commands: Command[]) {
-  return commands.map((command) => ({
-    name: command.name,
-    description: command.description ?? '',
-    argumentHint: command.hints.join(' '),
-    aliases: [],
-  }))
 }

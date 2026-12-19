@@ -7,7 +7,7 @@ import { usableSlashCommands } from '@sillage/protocol'
 import { CachedProbe, CachedProbeMap } from '../cached-probe.js'
 import { withProbeServer } from './probe.js'
 import type { OpencodeServer } from './server.js'
-import { toSlashCommands } from './runner.js'
+import { toSlashCommands } from './catalog.js'
 import { readAgents2, readCommands2, readModels2, toSlashCommands2 } from './v2/catalog.js'
 
 /**
