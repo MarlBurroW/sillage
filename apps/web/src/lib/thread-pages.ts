@@ -1,4 +1,4 @@
-import { deserializeChatState, type ChatState, type ThreadPage } from '@sillage/protocol/chat-state'
+import { deserializeChatState, type ChatItem, type ChatState, type ThreadPage } from '@sillage/protocol/chat-state'
 import { api } from './api'
 import { translate } from './i18n'
 
@@ -21,11 +21,18 @@ export async function fetchThreadPage(id: string, signal: AbortSignal, before?: 
   }
 }
 
-/** Page and patches describe one exact cursor, including edits to previously loaded rows. A live event for a message omitted from the loaded pages creates a row at its own position; the server's row for that ID, at the original position, replaces it here. */
+/**
+ * The rows the fold looks up by ID before creating one, so a thread holds one per ID: messages, and
+ * notices a CLI keeps up to date (Copilot's retries).
+ */
+const ONE_PER_ID = new Set<ChatItem['kind']>(['message', 'notice'])
+const rowKey = (item: ChatItem) => `${item.kind}:${item.id}`
+
+/** Page and patches describe one exact cursor, including edits to previously loaded rows. A live event for a message or notice omitted from the loaded pages creates a row at its own position; the server's row for that ID, at the original position, replaces it here. */
 export function mergeThreadPage(current: ChatState, page: ChatState): ChatState {
-  const known = new Map(page.items.flatMap((item) => (item.kind === 'message' ? [[item.id, item.position]] : [])))
+  const known = new Map(page.items.flatMap((item) => (ONE_PER_ID.has(item.kind) ? [[rowKey(item), item.position]] : [])))
   const items = new Map(current.items
-    .filter((item) => item.kind !== 'message' || known.get(item.id) === undefined || known.get(item.id) === item.position)
+    .filter((item) => !ONE_PER_ID.has(item.kind) || known.get(rowKey(item)) === undefined || known.get(rowKey(item)) === item.position)
     .map((item) => [item.position, item]))
   for (const item of page.items) items.set(item.position, item)
   const checkpoints = new Map(current.checkpoints.map((item) => [item.key, item]))
@@ -36,4 +43,13 @@ export function mergeThreadPage(current: ChatState, page: ChatState): ChatState 
     tasks: new Map([...current.tasks, ...page.tasks]),
     checkpoints: [...checkpoints.values()].sort((a,b) => a.seq-b.seq),
     editTurns: [...edits.values()].sort((a,b) => (a.seq ?? a.ts)-(b.seq ?? b.ts)) }
+}
+
+/**
+ * An older page joins the rows already loaded, unless the server reset the window: the reader was
+ * ahead of its projection or too far behind to be sent updates, and the page then holds the
+ * thread's latest end, read anew.
+ */
+export function joinThreadPage(current: ChatState, page: { state: ChatState; reset: boolean }): ChatState {
+  return page.reset ? page.state : mergeThreadPage(current, page.state)
 }

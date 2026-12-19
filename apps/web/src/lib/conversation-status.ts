@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { ConversationDto, ConversationMetrics, ConversationStatus } from '@sillage/protocol'
-import { wsClient } from './ws-client'
+import { wsClient, type StatusWatcher } from './ws-client'
 import { queryKeys } from './query-keys'
 
 /**
@@ -64,6 +64,7 @@ function sameMetrics(a: ConversationMetrics | undefined, b: ConversationMetrics)
     a.model === b.model &&
     a.context?.usedTokens === b.context?.usedTokens &&
     a.context?.maxTokens === b.context?.maxTokens &&
+    a.context?.autoCompactTokens === b.context?.autoCompactTokens &&
     a.costUsd === b.costUsd &&
     a.tokens === b.tokens &&
     a.statusChangedAt === b.statusChangedAt &&
@@ -164,97 +165,109 @@ export function useStatusFeed(): void {
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    let listsTimer: number | null = null
-
-    const stop = wsClient.watchStatuses({
-      onStatus: ({
-        conversationId,
-        status,
-        background,
-        loops: loopCount,
-        lastNotableSeq,
-        metrics: pushed,
-      }) => {
-        // A session created elsewhere must enter the overview without reload. Its first status is
-        // enough; later tokens do not trigger another query.
-        if (!statuses.has(conversationId)) {
-          const known = queryClient.getQueryData<ConversationDto[]>(queryKeys.conversations.visible())
-          if (known && !known.some((entry) => entry.id === conversationId)) {
-            void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
-            // An unknown thread may be a scheduled or benchmark run that just started.
-            void queryClient.invalidateQueries({ queryKey: queryKeys.schedules.root() })
-            void queryClient.invalidateQueries({ queryKey: queryKeys.benchmarks.root() })
-          }
-        }
-        const metricsChanged = !sameMetrics(metrics.get(conversationId), pushed)
-        const changed =
-          metricsChanged ||
-          statuses.get(conversationId) !== status ||
-          (backgrounds.get(conversationId) ?? 0) !== background ||
-          (loops.get(conversationId) ?? 0) !== loopCount ||
-          (seqs.get(conversationId) ?? 0) !== lastNotableSeq
-        if (!changed) return
-        const previous = statuses.get(conversationId)
-        const wasBusy = previous === 'running' || previous === 'awaiting_input' || (backgrounds.get(conversationId) ?? 0) > 0
-        const busy = status === 'running' || status === 'awaiting_input' || background > 0
-        if (wasBusy && !busy) {
-          settledAt.set(conversationId, Date.now())
-          // A completed turn may have committed or written in a worktree: reread worktrees.
-          void queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.root() })
-          // Agents attach their sessions to cards and grow the tag catalog outside any route.
-          void queryClient.invalidateQueries({ queryKey: queryKeys.cards.root() })
-          void queryClient.invalidateQueries({ queryKey: queryKeys.cardTags.root() })
-        }
-        if (busy) settledAt.delete(conversationId)
-        if (busy || wasBusy || (seqs.get(conversationId) ?? 0) !== lastNotableSeq) activity.set(conversationId, Date.now())
-        statuses.set(conversationId, status)
-        backgrounds.set(conversationId, background)
-        loops.set(conversationId, loopCount)
-        seqs.set(conversationId, lastNotableSeq)
-        // Only when content changed: storing the object on every push would rerender detailed rows
-        // even for identical readings.
-        if (metricsChanged) metrics.set(conversationId, pushed)
-        emit()
-      },
-      onResync: () => {
-        // Pre-disconnect pushes are no longer authoritative: the refreshed list takes over and
-        // subsequent pushes build from it.
-        statuses.clear()
-        settledAt.clear()
-        backgrounds.clear()
-        loops.clear()
-        seqs.clear()
-        metrics.clear()
-        emit()
-        void queryClient.invalidateQueries({ queryKey: queryKeys.projectFolders.root() })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
-      },
-      onListsChanged: () => {
-        if (listsTimer !== null) return
-        listsTimer = window.setTimeout(() => {
-          listsTimer = null
-          void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
-          void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
-          void queryClient.invalidateQueries({ queryKey: queryKeys.schedules.root() })
-          void queryClient.invalidateQueries({ queryKey: queryKeys.actions.root() })
-          void queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.root() })
-          void queryClient.invalidateQueries({ queryKey: queryKeys.projectFolders.root() })
-          // Agents attach their sessions to cards and grow the tag catalog outside any route.
-          void queryClient.invalidateQueries({ queryKey: queryKeys.cards.root() })
-          void queryClient.invalidateQueries({ queryKey: queryKeys.cardTags.root() })
-          // Anyone in a shared project, and agents, add, rename and fill topics.
-          void queryClient.invalidateQueries({ queryKey: queryKeys.topics.root() })
-          // The open thread's header must also reflect renames or deletion elsewhere without requiring navigation away.
-          void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.root() })
-        }, LISTS_REFRESH_DELAY_MS)
-      },
-    })
-
+    const feed = statusFeed(queryClient)
+    const stop = wsClient.watchStatuses(feed)
     return () => {
       stop()
-      if (listsTimer !== null) clearTimeout(listsTimer)
+      feed.dispose()
     }
   }, [queryClient])
+}
+
+/**
+ * The status stream's handlers, outside the hook so they run without React (the unit tests).
+ * `dispose` drops a list reread still waiting for its burst to end.
+ */
+export function statusFeed(queryClient: QueryClient): StatusWatcher & { dispose: () => void } {
+  let listsTimer: number | null = null
+
+  return {
+    onStatus: ({
+      conversationId,
+      status,
+      background,
+      loops: loopCount,
+      lastNotableSeq,
+      metrics: pushed,
+    }) => {
+      // A session created elsewhere must enter the overview without reload. Its first status is
+      // enough; later tokens do not trigger another query.
+      if (!statuses.has(conversationId)) {
+        const known = queryClient.getQueryData<ConversationDto[]>(queryKeys.conversations.visible())
+        if (known && !known.some((entry) => entry.id === conversationId)) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+          // An unknown thread may be a scheduled or benchmark run that just started.
+          void queryClient.invalidateQueries({ queryKey: queryKeys.schedules.root() })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.benchmarks.root() })
+        }
+      }
+      const metricsChanged = !sameMetrics(metrics.get(conversationId), pushed)
+      const changed =
+        metricsChanged ||
+        statuses.get(conversationId) !== status ||
+        (backgrounds.get(conversationId) ?? 0) !== background ||
+        (loops.get(conversationId) ?? 0) !== loopCount ||
+        (seqs.get(conversationId) ?? 0) !== lastNotableSeq
+      if (!changed) return
+      const previous = statuses.get(conversationId)
+      const wasBusy = previous === 'running' || previous === 'awaiting_input' || (backgrounds.get(conversationId) ?? 0) > 0
+      const busy = status === 'running' || status === 'awaiting_input' || background > 0
+      if (wasBusy && !busy) {
+        settledAt.set(conversationId, Date.now())
+        // A completed turn may have committed or written in a worktree: reread worktrees.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.root() })
+        // Agents attach their sessions to cards and grow the tag catalog outside any route.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.cards.root() })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.cardTags.root() })
+      }
+      if (busy) settledAt.delete(conversationId)
+      if (busy || wasBusy || (seqs.get(conversationId) ?? 0) !== lastNotableSeq) activity.set(conversationId, Date.now())
+      statuses.set(conversationId, status)
+      backgrounds.set(conversationId, background)
+      loops.set(conversationId, loopCount)
+      seqs.set(conversationId, lastNotableSeq)
+      // Only when content changed: storing the object on every push would rerender detailed rows
+      // even for identical readings.
+      if (metricsChanged) metrics.set(conversationId, pushed)
+      emit()
+    },
+    onResync: () => {
+      // Pre-disconnect pushes are no longer authoritative: the refreshed list takes over and
+      // subsequent pushes build from it.
+      statuses.clear()
+      settledAt.clear()
+      backgrounds.clear()
+      loops.clear()
+      seqs.clear()
+      metrics.clear()
+      emit()
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projectFolders.root() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+    },
+    onListsChanged: () => {
+      if (listsTimer !== null) return
+      listsTimer = window.setTimeout(() => {
+        listsTimer = null
+        void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.schedules.root() })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.actions.root() })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.root() })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.projectFolders.root() })
+        // Agents attach their sessions to cards and grow the tag catalog outside any route.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.cards.root() })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.cardTags.root() })
+        // Anyone in a shared project, and agents, add, rename and fill topics.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.topics.root() })
+        // The open thread's header must also reflect renames or deletion elsewhere without requiring navigation away.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.root() })
+      }, LISTS_REFRESH_DELAY_MS)
+    },
+    dispose: () => {
+      if (listsTimer !== null) clearTimeout(listsTimer)
+      listsTimer = null
+    },
+  }
 }
 
 /**

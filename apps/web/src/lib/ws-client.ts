@@ -115,6 +115,8 @@ class WsClient {
   private received = 0
   private probeTimer: number | null = null
   private probeDeadline = 0
+  /** A ping sent while an earlier deadline was pending, judged once that one finds the socket alive. */
+  private laterProbe: { before: number; deadline: number } | null = null
   private readonly openWaiters = new Set<() => void>()
   private disposed = false
   /** Distinguish first connection from reconnection, which alone requires resynchronization. */
@@ -235,7 +237,8 @@ class WsClient {
     listener.onConnectionChange(this.isOpen)
 
     return () => {
-      set.delete(listener)
+      // Once only: by a second call, the thread may have a new set of views of its own.
+      if (!set.delete(listener)) return
       if (set.size === 0) {
         this.listeners.delete(conversationId)
         this.cursors.delete(conversationId)
@@ -540,23 +543,37 @@ class WsClient {
    * Send a ping and consider the socket dead if nothing returns within the deadline. Count received
    * messages rather than trusting timer punctuality: browsers delay background timers, sometimes by
    * a minute, and a response may have arrived long before the timer fires. Keep an existing earlier
-   * deadline so a regular heartbeat cannot postpone a foreground liveness verdict.
+   * deadline so a regular heartbeat cannot postpone a foreground liveness verdict, and judge the
+   * later ping once that verdict finds the socket alive. Each beat falls due with the previous
+   * beat's deadline and runs first: its ping would go unwatched, and a socket that died after
+   * answering would wait a further beat to be replaced.
    */
   private probe(timeoutMs: number): void {
-    const before = this.received
-    const deadline = Date.now() + timeoutMs
+    const probe = { before: this.received, deadline: Date.now() + timeoutMs }
     this.send({ t: 'ping' })
-    if (this.probeTimer !== null && this.probeDeadline <= deadline) return
+    if (this.probeTimer !== null && this.probeDeadline <= probe.deadline) this.laterProbe = probe
+    else this.watchProbe(probe)
+  }
 
+  private watchProbe({ before, deadline }: { before: number; deadline: number }): void {
     this.clearProbe()
     this.probeDeadline = deadline
     this.probeTimer = window.setTimeout(() => {
       this.probeTimer = null
-      if (this.received === before && this.isOpen) this.recycle()
-    }, timeoutMs)
+      if (!this.isOpen) return
+      if (this.received === before) {
+        this.recycle()
+        return
+      }
+      const later = this.laterProbe
+      this.laterProbe = null
+      // Anything received since that ping answers it too.
+      if (later && this.received === later.before) this.watchProbe(later)
+    }, Math.max(deadline - Date.now(), 0))
   }
 
   private clearProbe(): void {
+    this.laterProbe = null
     if (this.probeTimer !== null) {
       clearTimeout(this.probeTimer)
       this.probeTimer = null

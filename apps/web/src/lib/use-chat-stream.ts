@@ -7,7 +7,7 @@ import { fetchJournal, type JournalPage } from './conversations'
 import { wsClient } from './ws-client'
 import { translate } from './i18n'
 import { ApiRequestError } from './api'
-import { fetchThreadPage, mergeThreadPage } from './thread-pages'
+import { fetchThreadPage, joinThreadPage } from './thread-pages'
 import { retainedBytes, JOURNAL_CACHE_BYTES, JOURNAL_CACHE_IDLE_MS } from './cache-budget'
 import { atNextBeat, leaveBeat } from './thread-beat'
 import { queryKeys } from './query-keys'
@@ -164,7 +164,7 @@ export function useChatStream(
             try {
               const page = await fetchThreadPage(id, signal, history === 'refresh' ? 0 : history ? before : undefined, history ? cursor : undefined)
               if (signal.aborted) return
-              currentState = history && !page.reset ? mergeThreadPage(currentState, page.state) : page.state
+              currentState = history ? joinThreadPage(currentState, page) : page.state
               cursor = page.cursor
               if (history !== 'refresh' || page.reset) {
                 before = page.before
