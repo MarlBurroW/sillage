@@ -1,0 +1,17 @@
+<!doctype html>
+<!--
+     Dev-only page for UI checks: scripts/checks/harness.mjs `mountComponent` opens it on the Vite
+     dev server and renders one component through src/check.tsx. `vite build` never builds it
+     (index.html is the only build input), so the production server answers 404 for it.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sillage UI check</title>
+  </head>
+  <body>
+    <div id="check"></div>
+    <script type="module" src="/src/check.tsx"></script>
+  </body>
+</html>

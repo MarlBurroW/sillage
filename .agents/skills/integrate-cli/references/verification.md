@@ -31,7 +31,10 @@ whichever matches the protocol. Requirements:
   `handoff`, `tool-presentation`, `replay`, `thread-projection`.
 
 **UI check** (`scripts/<kind>-ui-check.mjs`, registered as `test:<kind>-ui` in the root
-`package.json`). Copy `scripts/antigravity-ui-check.mjs`. It:
+`package.json` and listed in `scripts/checks/manifest.mjs`). Copy what
+`scripts/antigravity-ui-check.mjs` covers, but not its helpers: free ports, the server from source,
+the demo seed, sign-in, other Node processes and labels come from `scripts/checks/harness.mjs`
+(`startStack`, `stack.run`, `t`; its header shows how). It:
 
 - starts disposable servers with `tsx src/main.ts` and sets `SILLAGE_DATA_DIR`,
   `SILLAGE_PORT`, `SILLAGE_CONFIG` (`[agents.<kind>] binary = "<fixture>"`),
