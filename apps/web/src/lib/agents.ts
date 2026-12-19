@@ -5,7 +5,6 @@ import {
   type CliInstallStateDto,
   isCompatibleCliVersion,
   type AgentAvailabilityDto,
-  type AgentConfig,
   type AgentAvailabilityListDto,
   type AgentEffortDto,
   type AgentInfoDto,
@@ -187,11 +186,6 @@ export function versionMismatch(entry: AgentAvailabilityDto | undefined): string
   // `null` means unreadable, with nothing to report: only a confirmed false warrants a warning.
   if (isCompatibleCliVersion(release, entry.version) !== false) return null
   return translate('agent.version.mismatch', { installed: entry.version, preferred })
-}
-
-/** Account whose catalog a configuration needs: every CLI with additional accounts lists the models of the signed-in plan. */
-export function modelsAccount(config: AgentConfig): string | null {
-  return 'account' in config ? config.account : null
 }
 
 const modelsKey = (agent: AgentKind, account: string | null) => ['agents', agent, 'models', account]

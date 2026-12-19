@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Check, ExternalLink, MessageSquareReply, X } from '
 import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  configAccount,
   BENCHMARK_METRIC_DIRECTIONS,
   MAX_BENCHMARK_COMPARISON_VARIANTS,
   canFollowUp,
@@ -14,7 +15,6 @@ import {
   type BenchmarkRunDto,
   type BenchmarkVariantDto,
 } from '@sillage/protocol'
-import { modelsAccount } from '../../lib/agents'
 import { METRIC_KEYS, METRIC_LABELS, RUN_STATUS_LABELS, RUN_TONES, formatMetric, metricValue, type MetricKey } from '../../lib/benchmarks'
 import { useLiveStatus } from '../../lib/conversation-status'
 import { formatDate } from '../../lib/dates'
@@ -243,7 +243,7 @@ export function MeasuresTable({ benchmark, blocks, metricKeys, sort, onSort, sel
                       {[
                         AGENT_LABELS[variantAgent(variant)],
                         variant.technicalLabel !== variant.label ? variant.technicalLabel : null,
-                        modelsAccount(variant.config) ? t('benchmark.table.account') : null,
+                        configAccount(variant.config) ? t('benchmark.table.account') : null,
                         cliVersion(runs) ? `v${cliVersion(runs)}` : null,
                         variant.addedAt ? t('benchmark.page.added', { date: formatDate(variant.addedAt, { dateStyle: 'medium' }) }) : null,
                       ].filter(Boolean).join(' · ')}

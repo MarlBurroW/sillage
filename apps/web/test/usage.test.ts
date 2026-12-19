@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { AgentUsage } from '@sillage/protocol'
+import { DEFAULT_CONFIGS, agentConfigSchema, type AgentUsage } from '@sillage/protocol'
 import { busiestWindows, usageAccountOf } from '../src/lib/usage'
 
 const usage = (utilizations: (number | null)[]): AgentUsage => ({
@@ -19,10 +19,16 @@ test('the busiest windows come first and unreported ones are left out', () => {
   assert.deepEqual(busiestWindows(usage([null])), [])
 })
 
-test('only CLIs with extra accounts carry an account', () => {
-  assert.equal(usageAccountOf({ agent: 'codex', account: 'work' }), 'work')
-  assert.equal(usageAccountOf({ agent: 'claude' }), null)
-  // OpenCode has no extra accounts: a stale value from a previous CLI choice must be ignored.
-  assert.equal(usageAccountOf({ agent: 'opencode', account: 'stale' }), null)
+// card:312. A list of CLIs kept by hand missed Copilot when it gained accounts: its sessions on an
+// extra account read the host's quota. Every CLI whose configuration has an account must carry it.
+test('every CLI with extra accounts reads its usage on the chosen account', () => {
+  for (const [agent, defaults] of Object.entries(DEFAULT_CONFIGS)) {
+    const chosen = agentConfigSchema.parse({ ...defaults, account: 'work' })
+    assert.equal(usageAccountOf(chosen), 'account' in defaults ? 'work' : null, agent)
+    assert.equal(usageAccountOf(defaults), null, `${agent}, CLI login`)
+  }
+  assert.equal(usageAccountOf(agentConfigSchema.parse({ ...DEFAULT_CONFIGS.copilot, account: 'work' })), 'work')
+  // OpenCode has no extra accounts: a stale value left by a previous CLI choice is dropped by the schema.
+  assert.equal(usageAccountOf(agentConfigSchema.parse({ ...DEFAULT_CONFIGS.opencode, account: 'stale' })), null)
   assert.equal(usageAccountOf(null), null)
 })
