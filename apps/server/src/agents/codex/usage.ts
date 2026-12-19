@@ -175,7 +175,7 @@ export class CodexUsageReader {
       await client.initialize(CLIENT_INFO)
       return await run(client)
     } finally {
-      client.close()
+      await client.close()
     }
   }
 }

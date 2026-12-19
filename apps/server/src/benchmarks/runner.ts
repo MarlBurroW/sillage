@@ -60,7 +60,7 @@ import { createPersonalWorkspace } from '../conversations/personal-workspaces.js
 import { EventLog } from '../events/event-log.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound, conflict } from '../errors.js'
-import { runScript } from '../scheduler/check.js'
+import { runScript, ScriptRuns } from '../scheduler/check.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { listDeliverables } from './deliverables.js'
 import { readRunMetrics, readWaitingMs, RUN_METRICS_VERSION, upgradeSnapshot } from './metrics.js'
@@ -291,6 +291,8 @@ export class BenchmarkRunner {
   private readonly launching = new Set<string>()
   /** Runs whose follow-up is being sent: their rows reopen only once the message is announced. */
   private readonly followingUp = new Set<string>()
+  /** Check scripts, which run outside the sweeps and end with the runner. */
+  private readonly scripts = new ScriptRuns()
   /**
    * Short-lived stand-ins for run preview tokens, minted for the owner's live renderings. A link
    * hovered inside a production shows its address in the status bubble, which a recording or a
@@ -317,9 +319,13 @@ export class BenchmarkRunner {
     this.loop.start(logger)
   }
 
-  /** Waits for the sweep in progress (bounded, `PeriodicTask`); none starts afterwards. */
-  stop(): Promise<void> {
-    return this.loop.stop()
+  /**
+   * Waits for the sweep in progress and ends the check scripts running, both bounded
+   * (`PeriodicTask`, `ScriptRuns`); none starts afterwards. Their runs stay `checking`, which the
+   * next start settles again.
+   */
+  async stop(): Promise<void> {
+    await Promise.all([this.loop.stop(), this.scripts.stop(this.logger)])
   }
 
   /** Immediate sweep after a creation or cancellation, instead of waiting for the interval. */
@@ -943,7 +949,8 @@ export class BenchmarkRunner {
         const responseFile = join(scratch, 'response.txt')
         await writeFile(responseFile, run.conversationId ? (this.log.lastAssistantText(run.conversationId) ?? '') : '')
         const variant = readVariants(benchmark.variants).find((entry) => entry.id === run.variantId)
-        const script = await runScript(benchmark.checkScript ?? '', {
+        const script = await this.scripts.run((signal) => runScript(benchmark.checkScript ?? '', {
+          signal,
           cwd: folder,
           description: `${benchmark.name} · ${variant?.label ?? run.variantId}`,
           timeoutMs: benchmark.checkTimeoutSeconds * 1000,
@@ -961,7 +968,9 @@ export class BenchmarkRunner {
             SILLAGE_EFFORT: variant ? effortOf(variant.config) : '',
             SILLAGE_REPETITION: String(run.repetition),
           },
-        })
+        }))
+        // Ended by the runner's stop: the run stays `checking`, and the next start reruns the script.
+        if (this.scripts.stopped) return
         result = { ...script, passed: !script.timedOut && script.exitCode === 0 }
       }
     } catch (err) {

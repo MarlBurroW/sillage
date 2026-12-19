@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Deterministic protocol server without models, networking or real accounts.
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 
 let initialized = false
@@ -27,6 +27,11 @@ const emit = (scenario) => {
   for (const entry of scenario.requests ?? []) send(entry)
   for (const line of scenario.lines ?? []) process.stdout.write(`${line}\n`)
 }
+
+// `FIXTURE_PID_FILE` receives this process's ID; `FIXTURE_IGNORE_SIGTERM` stands for an
+// app-server that hangs on its way out, which only SIGKILL ends.
+if (process.env.FIXTURE_PID_FILE) writeFileSync(process.env.FIXTURE_PID_FILE, String(process.pid))
+if (process.env.FIXTURE_IGNORE_SIGTERM) process.on('SIGTERM', () => {})
 
 createInterface({ input: process.stdin }).on('line', (line) => {
   const message = JSON.parse(line)

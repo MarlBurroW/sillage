@@ -143,4 +143,5 @@ const port = Number(process.argv[process.argv.indexOf('--port') + 1])
 server.listen(port, '127.0.0.1', () => {
   console.log(`opencode server listening on http://127.0.0.1:${server.address().port}`)
 })
-process.on('SIGTERM', () => process.exit(0))
+// `FIXTURE_IGNORE_SIGTERM` stands for a server that hangs on its way out: only SIGKILL ends it.
+process.on('SIGTERM', () => { if (!process.env.FIXTURE_IGNORE_SIGTERM) process.exit(0) })

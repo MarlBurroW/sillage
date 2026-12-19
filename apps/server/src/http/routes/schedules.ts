@@ -14,7 +14,7 @@ import {
   type ScheduledTaskDto,
 } from '@sillage/protocol'
 import { createWebhook } from '../../automations/webhooks.js'
-import { checkStateDir, runCheck } from '../../scheduler/check.js'
+import { checkStateDir } from '../../scheduler/check.js'
 import {
   approveScheduleCheck,
   createScheduledTask,
@@ -142,7 +142,7 @@ export function registerScheduleRoutes(
           .orderBy(desc(scheduledRuns.startedAt))
           .get()
       : undefined
-    return runCheck(body.script, {
+    return tasks.testCheck(body.script, {
       taskId: task?.id ?? '',
       taskName: task?.name ?? '',
       projectId: project.id,

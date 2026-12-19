@@ -368,4 +368,5 @@ server.listen(port, '127.0.0.1', () => {
   // 2.x announces itself this way (probed 2.4.1).
   console.log(`server listening on http://127.0.0.1:${server.address().port}`)
 })
-process.on('SIGTERM', () => process.exit(0))
+// `FIXTURE_IGNORE_SIGTERM` stands for a server that hangs on its way out: only SIGKILL ends it.
+process.on('SIGTERM', () => { if (!process.env.FIXTURE_IGNORE_SIGTERM) process.exit(0) })

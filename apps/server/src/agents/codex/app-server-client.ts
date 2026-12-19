@@ -8,6 +8,7 @@ import type {
   RequestId,
 } from '@sillage/codex-bindings'
 import { detach } from '../../detach.js'
+import { stopProcess, STOP_GRACE_MS } from '../../platform/process-tree.js'
 
 /**
  * Methods and parameters come from the generated union: nonexistent methods or incorrect parameter
@@ -54,6 +55,8 @@ export interface CodexClientOptions {
    * nobody when none exist.
    */
   onExit?: (code: number | null) => void
+  /** Between SIGTERM and SIGKILL when the client closes; tests shorten it. */
+  stopGraceMs?: number
 }
 
 interface CallOptions {
@@ -71,6 +74,8 @@ export class CodexAppServerClient {
   private readonly pending = new Map<number, PendingCall>()
   private nextId = 1
   private closed = false
+  /** The process's end, once asked for: `close` after a failure waits for the same one. */
+  private ending: Promise<void> | null = null
   private readonly serverRequests = new Set<RequestId>()
 
   constructor(private readonly options: CodexClientOptions) {
@@ -102,7 +107,8 @@ export class CodexAppServerClient {
     if (this.closed) return
     this.closed = true
     this.reader.close()
-    this.child.kill()
+    // Gone already when it exited; ended in the background after a pipe error.
+    detach(this.end(), 'stopping codex app-server')
     this.serverRequests.clear()
     this.rejectAll(error)
     this.options.onExit?.(code)
@@ -240,12 +246,26 @@ export class CodexAppServerClient {
     this.pending.clear()
   }
 
-  close(): void {
-    if (this.closed) return
-    this.closed = true
-    this.serverRequests.clear()
-    this.reader.close()
-    this.child.kill()
-    this.rejectAll(new Error('Client Codex fermé.'))
+  /**
+   * Closes the client and resolves once the app-server has exited, bounded (`stopProcess`):
+   * SIGTERM, then SIGKILL. Never rejects. Closed again, or after a failure, it waits for the same
+   * exit.
+   */
+  close(): Promise<void> {
+    if (!this.closed) {
+      this.closed = true
+      this.serverRequests.clear()
+      this.reader.close()
+      this.rejectAll(new Error('Client Codex fermé.'))
+    }
+    return this.end()
+  }
+
+  /** Ends the process once, whoever asks first. */
+  private end(): Promise<void> {
+    this.ending ??= stopProcess(this.child, { graceMs: this.options.stopGraceMs ?? STOP_GRACE_MS }).then((gone) => {
+      if (!gone) process.stderr.write(`[codex] app-server (PID ${this.child.pid}) still running after SIGKILL, left behind\n`)
+    })
+    return this.ending
   }
 }

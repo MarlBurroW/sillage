@@ -1486,7 +1486,8 @@ export class CodexRunner implements AgentRunner {
       // turn/start the same way. Close the turn, then retire the process like a crash, so the
       // next message starts a fresh one on the same thread.
       if (this.turn.token === token) this.closeInterrupted()
-      client.close()
+      // Not waited for: the next message may start a fresh one at once, while this one is ended.
+      detach(client.close(), 'stopping a wedged codex app-server')
       this.onProcessExit(null)
     }
   }
@@ -1502,7 +1503,9 @@ export class CodexRunner implements AgentRunner {
     this.asyncQuestions.expireAll()
     this.turn.dispose()
     this.interactions.expireAll()
-    this.client?.close()
+    const client = this.client
     this.client = null
+    // Until its process is gone: a restart's next app-server, or the daemon's exit, follows.
+    await client?.close()
   }
 }

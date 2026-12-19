@@ -71,7 +71,7 @@ export class CodexLoginService implements HostLoginProvider {
       const identity = await this.readIdentity(client)
       return { state: identity.authMode ? 'connected' : 'disconnected', identity: identity.email }
     } finally {
-      client.close()
+      await client.close()
     }
   }
 
@@ -93,11 +93,11 @@ export class CodexLoginService implements HostLoginProvider {
         type: 'chatgptDeviceCode',
       } satisfies LoginAccountParams)
     } catch (err) {
-      client.close()
+      await client.close()
       throw err
     }
     if (started.type !== 'chatgptDeviceCode') {
-      client.close()
+      await client.close()
       throw new Error(`Codex a répondu par un flux « ${started.type} » au lieu du code d'appareil.`)
     }
 
@@ -120,7 +120,7 @@ export class CodexLoginService implements HostLoginProvider {
       this.store.setIdentity(accountId, await this.readIdentity(client))
       this.outcomes.set(accountId, { state: 'done' })
     } finally {
-      client.close()
+      await client.close()
     }
   }
 
@@ -130,7 +130,7 @@ export class CodexLoginService implements HostLoginProvider {
     try {
       this.store.setIdentity(accountId, await this.readIdentity(client))
     } finally {
-      client.close()
+      await client.close()
     }
   }
 
@@ -141,7 +141,7 @@ export class CodexLoginService implements HostLoginProvider {
     try {
       await client.call('account/logout', undefined as never)
     } finally {
-      client.close()
+      await client.close()
     }
     this.store.setIdentity(accountId, { authMode: null, email: null, planType: null })
     this.outcomes.delete(accountId)
@@ -153,7 +153,7 @@ export class CodexLoginService implements HostLoginProvider {
     if (!pending) return
     this.pending.delete(accountId)
     clearTimeout(pending.timer)
-    pending.client.close()
+    await pending.client.close()
   }
 
   async forget(accountId: string): Promise<void> {
@@ -187,7 +187,7 @@ export class CodexLoginService implements HostLoginProvider {
     } catch (err) {
       this.outcomes.set(accountId, { state: 'failed', error: err instanceof Error ? err.message : String(err) })
     } finally {
-      pending.client.close()
+      await pending.client.close()
     }
   }
 
@@ -214,7 +214,7 @@ export class CodexLoginService implements HostLoginProvider {
     try {
       await client.initialize(CLIENT_INFO)
     } catch (err) {
-      client.close()
+      await client.close()
       throw err
     }
     return client

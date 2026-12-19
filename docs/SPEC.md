@@ -193,6 +193,15 @@ server first, then what only HTTP uses. Producers stop together, before the runn
 A periodic pass in progress, a background batch (history import, backfills, image
 move) or a housekeeping job is waited for at most 2 s, its signal aborted so it ends
 at its next row; the whole stop keeps its 12 s deadline.
+A check script (scheduled task, benchmark, a form's trial) runs in a process group of
+its own, and under a user systemd in a scope of its own, outside the daemon's cgroup,
+so nothing else ends it with the daemon: its owner's stop sends the group SIGTERM, then
+SIGKILL a second later, and waits for it within the same 2 s. The run stays `checking`;
+the next start marks a task's run interrupted and checks a benchmark run again. A CLI
+server that a runner or a probe started (`opencode serve`, `codex app-server`) closes
+with SIGTERM, then SIGKILL 2 s later, and its close resolves once the process has
+exited, so a runner's stop returns with its CLI gone (`stopProcess`,
+`apps/server/src/platform/process-tree.ts`).
 
 **Turns.** One implementation, `TurnLifecycle`, serves every runner: opening, closing
 with an outcome, and the interrupt watchdog bound to the turn it was armed for.

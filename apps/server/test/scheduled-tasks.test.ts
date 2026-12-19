@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -29,7 +30,7 @@ import type { AgentRegistry } from '../src/agents/registry.js'
 import type { Config } from '../src/config.js'
 import { EventLog } from '../src/events/event-log.js'
 import { TaskScheduler, buildRunPrompt } from '../src/scheduler/task-scheduler.js'
-import { runCheck, verdictOf } from '../src/scheduler/check.js'
+import { runCheck, runScript, verdictOf } from '../src/scheduler/check.js'
 import { parseCheckNotice } from '../src/scheduler/check-notice.js'
 import { approveScheduleCheck, createScheduledTask, deleteScheduledTask, updateScheduledTask } from '../src/scheduler/tasks.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
@@ -38,6 +39,7 @@ import { ScheduleRequests } from '../src/sessions/agent-requests-schedules.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { Notifications, OutgoingNotification } from '../src/notifications/dispatcher.js'
 import { writeDateFormat } from '../src/settings/user-settings.js'
+import { killAfter, running, writtenPids } from './process-support.js'
 
 const MINUTE = 60_000
 
@@ -623,6 +625,60 @@ test('runCheck keeps its state between runs, but an essay works on a copy', asyn
   // Trials leave no state: real runs still see new work.
   assert.equal((await runCheck(script, context)).verdict, 'launch')
   assert.equal((await runCheck(script, context)).verdict, 'skip')
+})
+
+/** A check that starts a child of its own, then waits: what an abort has to end, as a group. */
+const LINGERING_CHECK = 'sleep 30 & echo $! > sleep.pid; echo $$ > shell.pid; wait'
+
+test('an aborted script ends with what it started, SIGKILLed when it ignores SIGTERM', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'sillage-check-abort-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const abort = new AbortController()
+  // Ignored signals are inherited: the sleep ignores SIGTERM too.
+  const pending = runScript(`trap '' TERM; ${LINGERING_CHECK}`, { cwd: dir, env: {}, timeoutMs: 60_000, description: 'test', signal: abort.signal })
+  const [shell, sleep] = await writtenPids(dir, ['shell.pid', 'sleep.pid'])
+  killAfter(t, shell!, sleep!)
+  assert.ok(running(shell!) && running(sleep!))
+
+  const aborted = Date.now()
+  abort.abort()
+  const result = await pending
+  assert.ok(Date.now() - aborted >= 900, 'SIGTERM was ignored: SIGKILL ended the group after the grace')
+  assert.equal(running(shell!), false)
+  assert.equal(running(sleep!), false)
+  assert.equal(result.exitCode, null)
+  assert.equal(result.timedOut, false)
+  assert.match(result.stderr, /Interrupted: Sillage stopped/)
+
+  // Aborted before it starts, a script starts nothing.
+  const late = await runScript('touch started', { cwd: dir, env: {}, timeoutMs: 60_000, description: 'test', signal: abort.signal })
+  assert.equal(existsSync(join(dir, 'started')), false)
+  assert.equal(late.exitCode, null)
+})
+
+test('stopping the scheduler ends a check still running; its run stays checking for the next start', async (t) => {
+  const { dir, scheduler, checkedTask, runs, sent, notified } = await harness(t)
+  const task = checkedTask(LINGERING_CHECK)
+  assert.equal((await scheduler.runNow(task.id)).status, 'checking')
+  const [shell, sleep] = await writtenPids(dir, ['shell.pid', 'sleep.pid'])
+  killAfter(t, shell!, sleep!)
+
+  await scheduler.stop()
+  // Its own process group, and under systemd its own scope: nothing but the stop ended them.
+  assert.equal(running(shell!), false, 'the check outlived the scheduler')
+  assert.equal(running(sleep!), false, 'what the check started outlived the scheduler')
+  // Ended, not failed: no verdict, no failure announced, no session.
+  assert.deepEqual(runs().map((run) => run.status), ['checking'])
+  assert.deepEqual(notified, [])
+  assert.deepEqual(sent, [])
+
+  // A form's trial during shutdown starts nothing either.
+  const trial = await scheduler.testCheck('touch tried', {
+    taskId: task.id, taskName: task.name, projectId: 'project', cwd: dir, stateDir: join(dir, 'state'),
+    firedAt: Date.now(), trigger: 'test', previous: null, timeoutMs: 20_000,
+  })
+  assert.equal(trial.verdict, 'error')
+  assert.equal(existsSync(join(dir, 'tried')), false)
 })
 
 test('a checked task only wakes the LLM when its script says so', async (t) => {

@@ -970,7 +970,8 @@ export class OpencodeRunner implements AgentRunner {
     const server = this.server
     this.server = null
     this.interactions.expireAll()
-    server?.close()
+    // Until its process is gone: a restart's next server, or the daemon's exit, follows.
+    await server?.close()
   }
 
 }
