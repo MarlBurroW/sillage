@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
-import { agentKindSchema, compareCliVersions, parseAgentConfig, PREFERRED_CLI_RELEASES, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
+import { agentKindSchema, compareCliVersions, parseAgentConfig, PREFERRED_CLI_RELEASES, type AgentAvailabilityDto, type AgentAvailabilityListDto, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
 import type { CliDescription } from '../../agents/cli-binary.js'
 import type { CliInstaller } from '../../agents/cli-install.js'
 import type { AgentAdapter, AgentRegistry } from '../../agents/registry.js'
@@ -81,13 +81,18 @@ export function registerAgentRoutes(
     // process launches, and serializing them would delay
     // the screen unnecessarily.
     const agents = await Promise.all(
-      registry.all().map(async (adapter) => ({
-        ...(await describe(adapter, force)),
-        preferredVersion: PREFERRED_CLI_RELEASES[adapter.kind].version,
-        install: installer.state(adapter.kind),
-      })),
+      registry.all().map(async (adapter): Promise<AgentAvailabilityDto> => {
+        const description = await describe(adapter, force)
+        return {
+          ...description,
+          preferredVersion: PREFERRED_CLI_RELEASES[adapter.kind].version,
+          install: installer.state(adapter.kind),
+          // From the same version the screen shows, so what it offers matches the release it names.
+          capabilities: adapter.capabilities(description.version),
+        }
+      }),
     )
-    return { agents }
+    return { agents } satisfies AgentAvailabilityListDto
   })
 
   /** Installs the recommended CLI version in Sillage's managed prefix. Returns before completion: packages weigh hundreds of megabytes, and waiting inside the request would depend on proxy patience. Progress is available through `GET /api/agents`. */

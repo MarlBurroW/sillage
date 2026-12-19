@@ -69,8 +69,13 @@ export interface AgentAdapter {
   readonly binary: string
   /** Installed CLI presence/version through PATH resolution. System binaries are not bundled, so absence is normal and must be visible in interfaces. */
   readonly cli: CliBinary
-  /** Capabilities from the shared protocol table prevent interfaces offering rejected actions; runners retain rejection as a safeguard. */
-  readonly capabilities: AgentCapabilities
+  /**
+   * What the CLI can do at `version`, as `cli.describe` read it (null when it did not answer or is
+   * missing): the `AGENT_CAPABILITIES` row, adjusted where a behaviour depends on the installed
+   * release, which Sillage does not choose. Interfaces read it from `/api/agents` and offer no
+   * action the CLI would reject; runners keep rejecting as a safeguard. Pure: no probe of its own.
+   */
+  capabilities(version: string | null): AgentCapabilities
   /** Provenance stamped on native journal payloads ('codex-app-server@v2', 'opencode-server@v1', 'grok-acp@v1'…). Bump when native protocol shapes change so old `raw` can use the correct reader. */
   readonly rawFormat: string
   createRunner(ctx: RunnerContext): AgentRunner
@@ -103,6 +108,14 @@ export interface AgentAdapter {
    * without a runner and resyncs it later, in `routes/claude-sessions.ts`.
    */
   readonly nativeSessions?: NativeSessionSource
+}
+
+/**
+ * What the installed CLI can do now, for server checks made before a runner exists: the version
+ * comes from the binary's cached probe (a minute), like `/api/agents`, so both agree.
+ */
+export async function installedCapabilities(adapter: AgentAdapter): Promise<AgentCapabilities> {
+  return adapter.capabilities((await adapter.cli.describe()).version)
 }
 
 export class AgentRegistry {

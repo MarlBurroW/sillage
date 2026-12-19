@@ -29,7 +29,7 @@ First add the kind to `agentKindSchema` in `packages/protocol/src/events.ts`. Th
 
 | File | Symbol | What to decide |
 |---|---|---|
-| `packages/protocol/src/capabilities.ts` | `AGENT_CAPABILITIES` | Nine flags: `steer`, `compact`, `resyncSessions`, `planReview`, `cliSessions`, `stopBackgroundTask`, `readBackgroundOutput`, `draftCommands`, `nativeFork`. Each flag says what was probed, and the existing rows comment on why. |
+| `packages/protocol/src/capabilities.ts` | `AGENT_CAPABILITIES` | Thirteen flags: `steer`, `compact`, `resyncSessions`, `planReview`, `cliSessions`, `stopBackgroundTask`, `readBackgroundOutput`, `draftCommands`, `nativeFork`, `sideQuestion`, `skillsAsCommands`, `accounts`, `budgetCap`. Each flag says what was probed, and the existing rows comment on why. The row describes the preferred release; the adapter's `capabilities(version)` adjusts it when an installed release differs, and screens read the result through `useAgentCapabilities`. |
 | `packages/protocol/src/cli-versions.ts` | `PREFERRED_CLI_RELEASES` | `{package, version}`. Compatibility uses caret rules, and a newer install is never downgraded. |
 | `packages/protocol/src/agent-config.ts` | `DEFAULT_CONFIGS` | Default config (see §2). |
 | `packages/protocol/src/user-settings.ts` | `ComposerLayout`, `AgentDefaults` interfaces | Composer layout and the user's defaults. |
@@ -89,7 +89,8 @@ Server:
 - `instructions/store.ts`: the string that lists the CLIs.
 - `memory/store.ts`: `memoryAppendixForCodex(…, nativeFileAccess)` and how the runner gets
   the appendix.
-- `agents/mcp-builtin.ts`: `builtinMcpEnabled` applies `strictMcp` to Claude only.
+- `agents/mcp-builtin.ts`: `declaredMcpOnly` applies `strictMcp` to Claude only; the built-in
+  server, the browser servers and the browser panel all ask it.
 - `agents/cli-install.ts`: npm is the default, so add a branch for anything else.
 - `mcp/sillage-mcp.mjs` lists the kinds by hand in four places: the `start_session`
   description, two enums, and the `list_models` enum.
@@ -103,21 +104,17 @@ Server:
   `hostLogin`.
 - `http/v1/config.ts`, `discovery.ts`, `tasks.ts`, `execution-policy.ts`,
   `routes/api-tokens.ts`: mostly generic through `EFFORT_FIELD`, but read them. Budget
-  handling is Claude only.
+  handling follows `budgetCap` (`hasBudgetCap`), which a protocol test ties to `maxBudgetUsd`
+  in the configuration.
 - `cli/demo-seed.ts`: demo conversations used for screenshots. Optional.
 
 Web:
 - `components/chat/agent-settings.tsx`, `useAgentSettings`: see §3. **Without a branch for
   the kind, the composer chip simply does not render.**
-- `components/onboarding/WelcomeStep.tsx` and `WorkStep.tsx`: the literal `ALL_AGENTS`
-  arrays. Also check the per-kind exclusions in `AgentsStep.tsx`, for example opencode has
-  no extra accounts.
-- `components/chat/AccountChoice.tsx`: the rows come from `useAgentAccounts`, but OpenCode's
-  exclusion, Copilot's unread-gauge note and Antigravity's model reset on an account change
-  are still comparisons by name.
-- `components/chat/Composer.tsx` `combinedCommands` and `SkillsControl.tsx`
-  `listsSkillsAsCommands`: both are `claude || grok` today. This matters if the CLI lists
-  skills as slash commands.
+- `components/onboarding/AgentsStep.tsx` and `AccountChoice.tsx` offer accounts by the
+  `accounts` capability, which tests tie to `ACCOUNT_SOURCES` and to the server's providers.
+- `components/chat/AccountChoice.tsx`: Copilot's unread-gauge note and Antigravity's model
+  reset on an account change are still comparisons by name.
 - `routes/DraftConversationPage.tsx`: the account argument to `useProjectCommands`, set for
   Antigravity only today.
 - `routes/ApiTokensSettingsPage.tsx`, `components/ApiTokenPermissionsEditor.tsx`,
@@ -130,8 +127,6 @@ Web:
   `--series-<kind>` variable per CLI, light and dark, taken in order from the reference
   palette. A kind in the list without its variable draws a transparent share
   (Copilot's first version did).
-- `components/chat/Composer.tsx` `combinedCommands`: the CLIs whose slash commands
-  include their skills.
 - `lib/use-chat-stream.ts`: query invalidation on notices, for example
   `antigravity_account_signed_out`.
 

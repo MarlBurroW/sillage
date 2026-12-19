@@ -10,7 +10,6 @@ import { and, eq } from 'drizzle-orm'
 import { statusPatch } from '../conversations/status-change.js'
 import { conversations, permissionRequests, type ConversationRow, type Db } from '@sillage/db'
 import {
-  AGENT_CAPABILITIES,
   AUTO_REVIEW_ALLOWED_NOTICE,
   AUTO_REVIEW_DENIED_NOTICE,
   configAccount,
@@ -22,7 +21,7 @@ import {
   type SideExchange,
   type SillageEvent,
 } from '@sillage/protocol'
-import type { AgentRegistry } from '../agents/registry.js'
+import { installedCapabilities, type AgentRegistry } from '../agents/registry.js'
 import { adoptSessionTitle } from '../conversations/title.js'
 import { checkpointBeforeProjectMove } from '../conversations/project-transfer.js'
 import type { SecretStore } from '../secrets/store.js'
@@ -768,12 +767,15 @@ export class SessionManager {
   async askSideQuestion(conversationId: string, question: string, history: SideExchange[], signal: AbortSignal): Promise<string> {
     this.assertOpen()
     const conversation = this.loadConversation(conversationId)
-    if (!AGENT_CAPABILITIES[conversation.agent].sideQuestion) {
-      throw badRequest('side_question_unsupported', 'This CLI cannot answer a side question without adding it to the conversation.')
-    }
-    if (!conversation.agentSessionId) throw noSideContext()
+    // Held from here: the binary whose version decides must not be replaced meanwhile.
     const release = this.useCli(conversation.agent)
     try {
+      // The installed release decides, as on the screen that offered the question: OpenCode 1.x
+      // has none.
+      if (!(await installedCapabilities(this.registry.adapter(conversation.agent))).sideQuestion) {
+        throw badRequest('side_question_unsupported', 'This CLI cannot answer a side question without adding it to the conversation.')
+      }
+      if (!conversation.agentSessionId) throw noSideContext()
       const restore = this.waitingForRestore(conversation)
       if (restore) await restore
       signal.throwIfAborted()

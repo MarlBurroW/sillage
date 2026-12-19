@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { conversations, type Db } from '@sillage/db'
 import { parseAgentConfig, type BrowserToolsReason } from '@sillage/protocol'
 import { agentToolsFor } from '../agents/agent-tools.js'
+import { declaredMcpOnly } from '../agents/mcp-builtin.js'
 import type { Config } from '../config.js'
 import type { BrowserManager } from './manager.js'
 
@@ -23,7 +24,7 @@ export function browserToolsAvailability(
 ): BrowserToolsAvailability {
   if (!agentToolsFor(db, config, conversation.projectId).browser) return { available: false, reason: 'family_off', error: null }
   const agentConfig = parseAgentConfig(conversation.config)
-  if (agentConfig.agent === 'claude' && agentConfig.strictMcp) return { available: false, reason: 'strict_mcp', error: null }
+  if (declaredMcpOnly(agentConfig)) return { available: false, reason: 'strict_mcp', error: null }
   return browsers.toolsAvailability()
 }
 

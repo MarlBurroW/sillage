@@ -22,7 +22,7 @@ import { processOrigins } from '../services/origins.js'
 import type { AgentRegistry } from '../agents/registry.js'
 import { resolveBinary } from '../agents/cli-binary.js'
 import { unattendedRetryEnv } from '../agents/claude/unattended-retries.js'
-import { builtinMcpEnabled, builtinMcpServer } from '../agents/mcp-builtin.js'
+import { builtinMcpEnabled, builtinMcpServer, declaredMcpOnly } from '../agents/mcp-builtin.js'
 import { sessionReferenceContext } from '../conversations/references.js'
 import { LEGACY_OUTPUTS_DIR_ENV, OUTPUTS_DIR_ENV, conversationOutputsRoot, ensureConversationOutputsDir } from '../conversations/outputs.js'
 import { publicUrlOf } from '../settings/app-settings.js'
@@ -291,7 +291,7 @@ export class RunnerContextFactory {
         // The family is reread here rather than taken from the launch: the panel hands the tools
         // to a running session (`reloadConfig`) switched on or installed since, and Claude adds a
         // server live (card #234).
-        const strict = current.agent === 'claude' && current.strictMcp
+        const strict = declaredMcpOnly(current)
         const browserFamily = this.browsers !== null && agentToolsFor(this.db, this.config, conversation.projectId).browser
         // A missing MCP server installs on the spot; this launch goes without, and gets it once ready.
         if (this.browsers && browserFamily && !strict) this.browsers.ensureTools()

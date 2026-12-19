@@ -36,7 +36,7 @@ Partir d'une carte du board suggère le worktree de la carte, ou une branche nom
 
 ### Reprendre une session lancée dans un terminal
 
-Pour Claude Code, OpenCode, Antigravity et Copilot, un brouillon dans le dossier du projet liste les sessions antérieures du CLI sous « Ou reprendre une session … ». Clique sur l'une d'elles pour l'adopter : Sillage ne copie rien et la conversation continue la même session. Évite de l'utiliser des deux côtés en même temps. La liste est masquée quand un worktree est sélectionné.
+Pour Claude Code, OpenCode (2.x), Antigravity et Copilot, un brouillon dans le dossier du projet liste les sessions antérieures du CLI sous « Ou reprendre une session … ». Clique sur l'une d'elles pour l'adopter : Sillage ne copie rien et la conversation continue la même session. Évite de l'utiliser des deux côtés en même temps. La liste est masquée quand un worktree est sélectionné.
 
 ## Envoyer, mettre en file et infléchir
 
@@ -61,7 +61,7 @@ Pour demander « tu en es où ? » ou « pourquoi ce choix ? » sans interrompre
 
 - La question utilise le modèle et le quota de la session, avec tout le contexte en entrée. Codex et OpenCode comptent ses jetons dans la consommation de la conversation ; Claude Code les compte avec le tour suivant ; Grok Build ne les rapporte pas.
 - Une session dont le CLI est arrêté est relancée pour répondre. Une session qui n'a encore jamais fait de tour n'a rien sur quoi répondre.
-- Claude Code, Codex, OpenCode (2.x) et Grok Build répondent en aparté. Google Antigravity et GitHub Copilot CLI n'offrent aucun moyen de le faire hors du fil : le bouton n'apparaît pas pour eux.
+- Claude Code, Codex, OpenCode (2.x) et Grok Build répondent en aparté. OpenCode 1.x, Google Antigravity et GitHub Copilot CLI n'offrent aucun moyen de le faire hors du fil : le bouton n'apparaît pas pour eux.
 - Seul le propriétaire de la conversation peut poser la question : elle consomme son quota.
 
 ## Répondre à l'agent

@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm'
 import Fastify from 'fastify'
 import { z } from 'zod'
 import { conversations, openDatabase, projects, runMigrations, users, type ConversationRow } from '@sillage/db'
-import type { AgentKind, ClaudeSessionDto } from '@sillage/protocol'
+import { PREFERRED_CLI_RELEASES, type AgentKind, type ClaudeSessionDto } from '@sillage/protocol'
 import { AgentRegistry, createAgentRegistry, type NativeSessionSource } from '../src/agents/registry.js'
 import { loadConfig } from '../src/config.js'
 import { notFound, registerErrorHandler } from '../src/http/errors.js'
@@ -182,6 +182,7 @@ test('native session import: every CLI whose sessions the draft page offers has 
   for (const adapter of createAgentRegistry(config).all()) {
     // Claude imports through its own module, `routes/claude-sessions.ts`.
     if (adapter.kind === 'claude') continue
-    assert.equal(Boolean(adapter.nativeSessions), adapter.capabilities.cliSessions, adapter.kind)
+    // At the release Sillage targets: an older one may offer less (OpenCode 1.x lists no sessions).
+    assert.equal(Boolean(adapter.nativeSessions), adapter.capabilities(PREFERRED_CLI_RELEASES[adapter.kind].version).cliSessions, adapter.kind)
   }
 })

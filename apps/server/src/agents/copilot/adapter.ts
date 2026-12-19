@@ -1,4 +1,4 @@
-import { AGENT_CAPABILITIES, CLI_DEFAULT, type AgentConfig, type AgentModelsDto, type AgentUsage, type ProjectCommandsDto } from '@sillage/protocol'
+import { AGENT_CAPABILITIES, CLI_DEFAULT, compareCliVersions, type AgentCapabilities, type AgentConfig, type AgentModelsDto, type AgentUsage, type ProjectCommandsDto } from '@sillage/protocol'
 import { join } from 'node:path'
 import { z } from 'zod'
 import type { Config } from '../../config.js'
@@ -12,10 +12,26 @@ import { CopilotRunner } from './runner.js'
 import { listCopilotSessions } from './sessions.js'
 import { copilotUsage, readObservedQuotas, saveObservedQuotas, type ObservedQuota } from './usage.js'
 
+/**
+ * First release with `_session/steering` (see docs/COPILOT.md, 1.0.125). An older one answers
+ * "Method not found" and announces nothing at `initialize`, so its runner cannot steer: a message
+ * sent during a turn could only wait in the queue.
+ */
+const STEERING_RELEASE = '1.0.125'
+const UNSTEERABLE: AgentCapabilities = { ...AGENT_CAPABILITIES.copilot, steer: false }
+
 export class CopilotAdapter implements AgentAdapter {
   readonly kind = 'copilot' as const
   readonly label = 'GitHub Copilot CLI'
-  readonly capabilities = AGENT_CAPABILITIES.copilot
+  /**
+   * Steering by release. An unreadable version keeps the table's row: the runner still checks what
+   * `initialize` announces, and a steer it cannot make is refused rather than lost.
+   */
+  capabilities(version: string | null): AgentCapabilities {
+    const older = version !== null && (compareCliVersions(version, STEERING_RELEASE) ?? 0) < 0
+    return older ? UNSTEERABLE : AGENT_CAPABILITIES.copilot
+  }
+
   /**
    * ACP v1 from `copilot --acp`, probed on 1.0.116. Event `raw` is the incoming `session/update`,
    * the `github.com/copilot/sessionEvent` notification an event was read from, or the

@@ -11,7 +11,7 @@ checkpoints, the edits panel and the activity line all work without UI changes.
 | Member | Duty |
 |---|---|
 | `kind`, `label`, `binary`, `cli` | `cli` is a `CliBinary`: presence, version and path. Absence is a normal state that the UI shows. |
-| `capabilities` | The row from `AGENT_CAPABILITIES`. |
+| `capabilities(version)` | The row from `AGENT_CAPABILITIES`, adjusted to the version `cli.describe` read when a behaviour depends on the installed release (OpenCode 1.x, Copilot before 1.0.125). Pure: `/api/agents` serves it, server checks read it through `installedCapabilities`. |
 | `rawFormat` | Provenance stamped on every `raw`, such as `'grok-acp@v1'`. **Bump it when native shapes change**, so old journals are read with the right reader. The journal is replayed indefinitely, so any field added later to a schema must be optional or defaulted. |
 | `createRunner(ctx)` | See below. |
 | `forkCut`, `fork` | Native fork from the journal (see History). |

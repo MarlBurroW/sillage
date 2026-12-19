@@ -11,8 +11,8 @@ const run = promisify(execFile)
 
 /** Installed agent CLI resolution and probing. System binaries are not release-guaranteed, so expose presence/version and show missing CLIs before first-turn failures. Search Sillage-managed npm prefixes then `process.env.PATH`, never hardcoded directories: systemd already supplies explicit minimal-service PATH and `spawn` uses the same. Other resolution would advertise CLIs the daemon cannot launch. */
 
-/** `describe` availability data excluding installation state, which belongs to `CliInstaller` rather than binaries. */
-export type CliDescription = Omit<AgentAvailabilityDto, 'preferredVersion' | 'install'>
+/** `describe` availability data excluding installation state, which belongs to `CliInstaller` rather than binaries, and capabilities, which the adapter derives from the version read here. */
+export type CliDescription = Omit<AgentAvailabilityDto, 'preferredVersion' | 'install' | 'capabilities'>
 
 /** Known CLI information after disk resolution. */
 export type CliStatus =

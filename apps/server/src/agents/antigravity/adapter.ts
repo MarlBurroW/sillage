@@ -1,4 +1,4 @@
-import { AGENT_CAPABILITIES, type AgentConfig, type AgentModelsDto, type AgentUsage, type ProjectCommandsDto } from '@sillage/protocol'
+import { AGENT_CAPABILITIES, type AgentCapabilities, type AgentConfig, type AgentModelsDto, type AgentUsage, type ProjectCommandsDto } from '@sillage/protocol'
 import { z } from 'zod'
 import type { Config } from '../../config.js'
 import { AcpClient } from '../acp/client.js'
@@ -16,7 +16,8 @@ import { listAntigravitySessions } from './sessions.js'
 export class AntigravityAdapter implements AgentAdapter {
   readonly kind = 'antigravity' as const
   readonly label = 'Google Antigravity'
-  readonly capabilities = AGENT_CAPABILITIES.antigravity
+  /** The same row for every release: no difference between versions is known for these behaviours. */
+  capabilities(): AgentCapabilities { return AGENT_CAPABILITIES.antigravity }
   readonly rawFormat = 'antigravity-acp@v1'
   readonly binary: string
   readonly cli: CliBinary

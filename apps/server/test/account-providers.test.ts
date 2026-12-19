@@ -7,9 +7,9 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { openDatabase, runMigrations, users, type ConversationRow } from '@sillage/db'
-import { agentKindSchema, defaultConfigFor, type AgentConfig, type AgentKind, type SillageEvent } from '@sillage/protocol'
+import { AGENT_CAPABILITIES, agentKindSchema, defaultConfigFor, type AgentConfig, type AgentKind, type SillageEvent } from '@sillage/protocol'
 import { createAccountKits } from '../src/agents/account-kits.js'
-import { AccountProviders, type AccountProvider } from '../src/agents/accounts.js'
+import { AccountProviders, NoAccountProvider, type AccountProvider } from '../src/agents/accounts.js'
 import type { EventLog } from '../src/events/event-log.js'
 import { DomainError } from '../src/http/errors.js'
 import { HostLogins } from '../src/host-logins.js'
@@ -119,6 +119,11 @@ test('every agent type has an account provider, and a missing account resolves t
 
   // The kinds the protocol lists are all registered, and nothing else is.
   assert.deepEqual(providers.all().map((provider) => provider.agent).sort(), [...agentKindSchema.options].sort())
+
+  // Screens offer accounts by the `accounts` capability: exactly the CLIs with a provider of their own.
+  for (const agent of agentKindSchema.options) {
+    assert.equal(!(providers.get(agent) instanceof NoAccountProvider), AGENT_CAPABILITIES[agent].accounts, agent)
+  }
 })
 
 test('an account that exists but never signed in falls back with the "not connected" notice', async (t) => {

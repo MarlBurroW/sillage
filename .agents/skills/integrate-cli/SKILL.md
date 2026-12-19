@@ -19,8 +19,10 @@ swallowed. This skill exists to prevent that.
 
 1. **Contract, not branches.** Server code outside adapters talks to `AgentAdapter`
    (`apps/server/src/agents/registry.ts`) and `AgentRunner` (`apps/server/src/agents/types.ts`).
-   The UI reads `AGENT_CAPABILITIES` (`packages/protocol/src/capabilities.ts`). This is
-   invariant I3 in `docs/SPEC.md`. To add behavior, fill a row or implement a method rather
+   The UI reads capabilities through `useAgentCapabilities` (`apps/web/src/lib/agents.ts`):
+   the CLI's `AGENT_CAPABILITIES` row (`packages/protocol/src/capabilities.ts`) as its adapter
+   adjusts it to the installed version, served by `/api/agents`. This is invariant I3 in
+   `docs/SPEC.md`. To add behavior, fill a row or implement a method rather
    than writing `if (agent === 'x')`. The code still has per-kind chains that typecheck does
    not catch, and some of them fall through to another CLI. Add an explicit case to each one
    (see [touchpoints](references/touchpoints.md)).

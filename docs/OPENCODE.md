@@ -361,8 +361,10 @@ no account was run out of quota.
 
 ## Outside the scope so far
 
-Cumulative cost, on both majors. On 1.x: MCP elicitations, background tasks and
-importing native sessions. On 2.x: tool titles (the stream carries none), the plan
+Cumulative cost, on both majors. On 1.x: MCP elicitations, background tasks,
+importing native sessions and side questions. The adapter describes a 1.x install
+without them (`OpencodeAdapter.capabilities`), so the interface does not offer them.
+On 2.x: tool titles (the stream carries none), the plan
 panel (2.x has no todo tool), and calls made inside Code Mode's `execute`, shown as
 one call.
 

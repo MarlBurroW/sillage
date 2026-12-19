@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { conversationHandoffs, conversationProjectMoves, conversations, events, openDatabase, projects, runMigrations, users } from '@sillage/db'
-import { defaultConfigFor, agentKindSchema } from '@sillage/protocol'
+import { AGENT_CAPABILITIES, defaultConfigFor, agentKindSchema } from '@sillage/protocol'
 import { AgentRegistry, type AgentAdapter } from '../src/agents/registry.js'
 import type { RunnerContext } from '../src/agents/types.js'
 import { loadConfig } from '../src/config.js'
@@ -50,7 +50,8 @@ async function harness(t: TestContext) {
   let stops = 0
   const registry = new AgentRegistry(agentKindSchema.options.map(kind => ({
     kind, label: kind, binary: 'sillage-test-no-cli', rawFormat: 'test',
-    cli: { managedDir: config.paths.agents, assertEnabled() {} },
+    cli: { managedDir: config.paths.agents, assertEnabled() {}, describe: async () => ({ version: null }) },
+    capabilities: () => AGENT_CAPABILITIES[kind],
     createRunner(context: RunnerContext) {
       contexts.push(context)
       return fakeRunner(context, {

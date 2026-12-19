@@ -39,13 +39,22 @@ export interface BuiltinMcpParams {
   welcome?: boolean
 }
 
-/** Null when disabled according to the contract above. `strictMcp` overrides activation: promising only declared servers cannot retain platform exceptions. */
 /** Marks the welcome conversation's server; Codex reads it to approve that server's tools in advance. */
 export const WELCOME_MCP_ENV = 'SILLAGE_MCP_WELCOME'
 
+/**
+ * The configuration promises the CLI only the MCP servers it declares (Claude's `strictMcp`): no
+ * server Sillage adds itself joins them, neither the built-in one nor the browsers'. The one test
+ * every launch and the browser panel make, so none of them hands over a server another withholds.
+ */
+export function declaredMcpOnly(config: AgentConfig): boolean {
+  return config.agent === 'claude' && config.strictMcp
+}
+
+/** Null when disabled according to the contract above. `strictMcp` overrides activation: promising only declared servers cannot retain platform exceptions. */
 export function builtinMcpEnabled(enabled: boolean, config: AgentConfig): boolean {
   if (!enabled || !config.sillageMcp) return false
-  return !(config.agent === 'claude' && config.strictMcp)
+  return !declaredMcpOnly(config)
 }
 
 export function builtinMcpServer(params: BuiltinMcpParams): McpServer | null {

@@ -1,5 +1,5 @@
 import type { ApiTokenRow } from '@sillage/db'
-import { EFFORT_FIELD, isPermissiveConfig, type AgentConfig, type AgentKind, type AgentModelDto, type ApiExecutionPolicy } from '@sillage/protocol'
+import { EFFORT_FIELD, hasBudgetCap, isPermissiveConfig, type AgentConfig, type AgentKind, type AgentModelDto, type ApiExecutionPolicy } from '@sillage/protocol'
 import { readExecutionPolicy } from '../../auth/api-tokens.js'
 import { forbidden } from '../errors.js'
 
@@ -25,7 +25,7 @@ export function assertExecutionAllowed(policy: ApiExecutionPolicy | null, config
       effort: String(effort || '(CLI default)'), allowed: rule.efforts.join(', '),
     })
   }
-  if (checkBudget && config.agent === 'claude' && rule.maxBudgetUsd !== null &&
+  if (checkBudget && hasBudgetCap(config) && rule.maxBudgetUsd !== null &&
     (config.maxBudgetUsd === null || config.maxBudgetUsd > rule.maxBudgetUsd)) {
     throw forbidden('token_budget_denied', 'This token allows a budget of at most {budget} USD per session.', { budget: rule.maxBudgetUsd })
   }

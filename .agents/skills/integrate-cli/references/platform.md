@@ -258,8 +258,8 @@ kind out of `ExtraAccountAgent`.
   (`/clear`, `/model`…). Add the CLI's own: an account switch, an in-TUI settings screen.
 - **Don't invent.** Never add commands the CLI doesn't publish, such as `/compact` or
   `/help`.
-- Arguments are passed through. Skills listed as commands need `combinedCommands` and
-  `listsSkillsAsCommands` (touchpoints).
+- Arguments are passed through. A CLI that lists its skills among its commands sets
+  `skillsAsCommands` in its capabilities row.
 - Web: `lib/commands.ts`, whose query key includes the account.
 
 ## Attachments and mentions

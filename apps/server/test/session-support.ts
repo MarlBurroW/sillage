@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Db } from '@sillage/db'
-import type { AgentKind } from '@sillage/protocol'
+import { AGENT_CAPABILITIES, type AgentKind } from '@sillage/protocol'
 import { createAccountKits } from '../src/agents/account-kits.js'
 import { AccountProviders } from '../src/agents/accounts.js'
 import { AgentRegistry, type AgentAdapter } from '../src/agents/registry.js'
@@ -39,11 +39,21 @@ export function fakeRunner(ctx: RunnerContext, overrides: Partial<AgentRunner> =
   }
 }
 
-/** An adapter launching no CLI: only what `SessionManager` reads to start and stop runners. */
-export function fakeAdapter(kind: AgentKind, managedDir: string, createRunner: (ctx: RunnerContext) => AgentRunner): AgentAdapter {
+/**
+ * An adapter launching no CLI: only what `SessionManager` reads to start and stop runners. Its
+ * version is unknown and its capabilities are the table's row, unless `version` and `capabilities`
+ * stand in for an installed release.
+ */
+export function fakeAdapter(
+  kind: AgentKind,
+  managedDir: string,
+  createRunner: (ctx: RunnerContext) => AgentRunner,
+  installed: { version?: string | null; capabilities?: AgentAdapter['capabilities'] } = {},
+): AgentAdapter {
   return {
     kind, label: kind, binary: 'sillage-test-no-cli', rawFormat: 'test',
-    cli: { managedDir, assertEnabled() {} },
+    cli: { managedDir, assertEnabled() {}, describe: async () => ({ version: installed.version ?? null }) },
+    capabilities: installed.capabilities ?? (() => AGENT_CAPABILITIES[kind]),
     createRunner,
   } as unknown as AgentAdapter
 }

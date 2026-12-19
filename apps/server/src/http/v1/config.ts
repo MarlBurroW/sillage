@@ -1,6 +1,7 @@
 import type { ApiTokenRow, ProjectRow } from '@sillage/db'
 import {
   EFFORT_FIELD,
+  hasBudgetCap,
   mergeAgentConfig,
   parseAgentConfig,
   readProjectDefaults,
@@ -87,7 +88,7 @@ export async function resolveTaskConfig(
   }
   let resolved = await registry.adapter(agent).resolveDefaults(merged)
   const cap = policy?.agents.find((rule) => rule.agent === agent)?.maxBudgetUsd
-  if (resolved.agent === 'claude' && cap != null && body.config?.maxBudgetUsd === undefined) {
+  if (hasBudgetCap(resolved) && cap != null && body.config?.maxBudgetUsd === undefined) {
     resolved = { ...resolved, maxBudgetUsd: Math.min(resolved.maxBudgetUsd ?? cap, cap) }
   }
   assertTokenExecution(token, resolved)

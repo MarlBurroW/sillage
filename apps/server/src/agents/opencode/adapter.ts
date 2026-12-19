@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import {
   AGENT_CAPABILITIES,
   CLI_DEFAULT,
+  type AgentCapabilities,
   type AgentConfig,
   type AgentModelDto,
   type AgentModelsDto,
@@ -30,6 +31,20 @@ import { OpencodeRunnerSwitch } from './runner-switch.js'
 import { describeEdit } from './tools.js'
 import { historyPages } from './v2/history.js'
 import { describeEdit as describeEdit2 } from './v2/tools.js'
+import { generationOf } from './version-guard.js'
+
+/**
+ * What a 1.x install cannot do. The table's row describes 2.x; the 1.x server has no `generate`
+ * route for side questions, reports no background work to stop or read, and keeps no history the
+ * runner could replay to adopt a session (`nativeSessions` lists none).
+ */
+const OPENCODE1_CAPABILITIES: AgentCapabilities = {
+  ...AGENT_CAPABILITIES.opencode,
+  sideQuestion: false,
+  stopBackgroundTask: false,
+  readBackgroundOutput: false,
+  cliSessions: false,
+}
 
 /** Fork cut: last retained opencode message, null when no agent output precedes requested point. */
 interface OpencodeForkCut {
@@ -59,7 +74,14 @@ export class OpencodeAdapter implements AgentAdapter {
   readonly kind = 'opencode' as const
   readonly label = 'OpenCode'
   readonly binary: string
-  readonly capabilities = AGENT_CAPABILITIES.opencode
+  /**
+   * By the server generation the runner will speak (`OpencodeRunnerSwitch`): an unreadable version
+   * counts as 1.x there too, so nothing is offered that its runner would refuse.
+   */
+  capabilities(version: string | null): AgentCapabilities {
+    return generationOf(version) === 2 ? AGENT_CAPABILITIES.opencode : OPENCODE1_CAPABILITIES
+  }
+
   /**
    * Default stamp: the 1.x server API (/session/..., GET /event), probed 1.18.25/1.19.0/1.19.3.
    * Runners on an OpenCode 2 binary stamp 'opencode-server@v2' themselves (see runner-switch.ts);

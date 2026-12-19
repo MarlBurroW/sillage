@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { agentConfigSchema } from './agent-config.js'
+import { AGENT_CAPABILITIES } from './capabilities.js'
 import { agentKindSchema, type AgentKind } from './events.js'
 
 /**
@@ -38,9 +39,9 @@ export const apiAgentPermissionSchema = z.object({
   agent: agentKindSchema,
   models: z.array(z.string().trim().min(1)).min(1).nullable().default(null),
   efforts: z.array(z.string().trim().min(1)).min(1).nullable().default(null),
-  /** Claude's per-session spending cap; other CLIs do not enforce a dollar budget. */
+  /** Per-session spending cap, for the CLIs that enforce one (`budgetCap`). */
   maxBudgetUsd: z.number().positive().nullable().default(null),
-}).strict().refine((rule) => rule.agent === 'claude' || rule.maxBudgetUsd === null, {
+}).strict().refine((rule) => AGENT_CAPABILITIES[rule.agent].budgetCap || rule.maxBudgetUsd === null, {
   message: 'Dollar budgets are supported only by Claude.',
 })
 export const apiExecutionPolicySchema = z.object({

@@ -2,6 +2,7 @@ import { useCliSignInLabel } from '../../lib/account-name'
 import type { CSSProperties } from 'react'
 import { configAccount, type AgentConfig, type AgentUsage, type UsageWindow } from '@sillage/protocol'
 import { isExtraAccountAgent, useAgentAccounts, type AccountSummary } from '../../lib/agent-accounts'
+import { useAgentCapabilities } from '../../lib/agents'
 import { useTranslate } from '../../lib/i18n'
 import { busiestWindows, useAccountsUsage } from '../../lib/usage'
 import { cx } from '../ui'
@@ -152,10 +153,15 @@ export function AccountChoice({
     null,
     ...accounts.filter((account) => account.kind !== 'apiKey').map((account) => account.id),
   ]
-  const usages = useAccountsUsage(config.agent, probed, enabled && config.agent !== 'opencode')
+  // A CLI without Sillage accounts has nothing to choose. OpenCode, the only one, has no quota of
+  // its own to show either: each model provider bills apart.
+  const { accounts: hasAccounts } = useAgentCapabilities(config.agent)
+  const usages = useAccountsUsage(config.agent, probed, enabled && hasAccounts)
   const usageOf = (account: string | null) => usages[probed.indexOf(account)]
 
-  if (config.agent === 'opencode') return null
+  // The second test only narrows the type: a CLI with accounts names one in its configuration
+  // (a protocol test holds them together).
+  if (!hasAccounts || !('account' in config)) return null
 
   const noteFor = (account: AccountSummary | null): string | undefined => {
     if (account?.kind === 'apiKey') return t('draft.account.apiKey')

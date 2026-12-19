@@ -74,13 +74,17 @@ export function opencodeVersion(binary: string): Promise<string | null> {
 }
 
 /**
- * API generation of a binary. Unreadable versions count as 1.x, the API spoken before 2.x existed:
+ * API generation of a version. Unreadable versions count as 1.x, the API spoken before 2.x existed:
  * a malformed --version says nothing about the server, and guessing 2 would break working 1.x
  * installs.
  */
-export async function opencodeGeneration(binary: string): Promise<OpencodeGeneration> {
-  const version = await opencodeVersion(binary)
+export function generationOf(version: string | null): OpencodeGeneration {
   return version && Number(version.split('.')[0]) >= 2 ? 2 : 1
+}
+
+/** API generation of a binary, which runners and probes speak; see `generationOf`. */
+export async function opencodeGeneration(binary: string): Promise<OpencodeGeneration> {
+  return generationOf(await opencodeVersion(binary))
 }
 
 /**

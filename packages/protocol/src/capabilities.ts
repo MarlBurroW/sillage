@@ -1,13 +1,20 @@
+import type { AgentConfig } from './agent-config.js'
 import type { AgentKind } from './events.js'
 
 /**
  * What each CLI can do beyond the shared contract.
  *
- * Single source shared by server and frontend: the UI does not offer actions the CLI would
- * reject (the button is absent rather than offered then refused), and the server still rejects
- * unsupported actions at runtime as a safety net. Check capabilities here rather than `agent
- * === 'codex'`: future CLIs inherit correct behavior by filling in their row, without hunting
- * down name comparisons.
+ * Shared by server and frontend: the UI does not offer actions the CLI would reject (the button
+ * is absent rather than offered then refused), and the server still rejects unsupported actions
+ * at runtime as a safety net. Check capabilities rather than `agent === 'codex'`: future CLIs
+ * inherit correct behavior by filling in their row, without hunting down name comparisons.
+ *
+ * `AGENT_CAPABILITIES` holds each CLI's row for the release Sillage targets
+ * (`PREFERRED_CLI_RELEASES`). Some behaviours depend on the installed release, which Sillage does
+ * not choose: the adapter adjusts its row from the version its probe read
+ * (`AgentAdapter.capabilities`), the server serves the result on `/api/agents`
+ * (`AgentAvailabilityDto.capabilities`) and screens read it through `useAgentCapabilities`. The
+ * static row stays the default: until the list arrives, and from a server older than that field.
  */
 export interface AgentCapabilities {
   /** Steer the current turn without interrupting it or opening another. */
@@ -47,12 +54,30 @@ export interface AgentCapabilities {
   /**
    * The CLI answers a side question (its `/btw`) from the session's context without adding it to
    * the thread, its native history or the next turn's context, idle or during a turn. OpenCode
-   * offers it from 2.x only: the 1.x server refuses it at runtime.
+   * offers it from 2.x only: its adapter turns it off for a 1.x install, whose server has no route
+   * for it.
    */
   sideQuestion: boolean
+  /**
+   * The CLI publishes its skills among its slash commands: one `/` reaches both, and its command
+   * list is the inventory of the skills its session loaded.
+   */
+  skillsAsCommands: boolean
+  /**
+   * Additional Sillage accounts, each signed in on its own and chosen per session (`account` in
+   * the configuration). OpenCode signs in per model provider for the whole instance instead.
+   */
+  accounts: boolean
+  /**
+   * A dollar cap per session (`maxBudgetUsd`), which the CLI enforces by ending the turn; API
+   * tokens can impose one on the sessions they start.
+   */
+  budgetCap: boolean
 }
 
 export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
+  // The only CLI with a dollar cap per session (`maxBudgetUsd`, Agent SDK). Its command list mixes
+  // skills with commands.
   claude: {
     steer: true,
     compact: true,
@@ -64,6 +89,9 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: true,
     sideQuestion: true,
+    skillsAsCommands: true,
+    accounts: true,
+    budgetCap: true,
   },
   codex: {
     steer: true,
@@ -76,12 +104,17 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: true,
     sideQuestion: true,
+    skillsAsCommands: false,
+    accounts: true,
+    budgetCap: false,
   },
+  // The 2.x row; the adapter adjusts it for a 1.x install (`OpencodeAdapter.capabilities`).
   // `steer` is true, probed on opencode 1.18.25 and 2.4.1: a prompt sent during a turn is consumed
   // at the next step of that turn. opencode's plan mode is a selectable agent; it submits nothing
   // for approval. Background tasks exist from 2.x (subagents, background shells), which can cancel
-  // them and page a shell's output; 1.x never reports any, so it never shows those controls.
-  // Native sessions are adoptable from 2.x, whose stored history the runner replays; 1.x lists none.
+  // them and page a shell's output; 1.x never reports any. Native sessions are adoptable from 2.x,
+  // whose stored history the runner replays; 1.x lists none. Side questions go through 2.x's
+  // `generate`. No Sillage accounts: OpenCode signs in per model provider, for the whole instance.
   opencode: {
     steer: true,
     compact: true,
@@ -93,6 +126,9 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: true,
     sideQuestion: true,
+    skillsAsCommands: false,
+    accounts: false,
+    budgetCap: false,
   },
   // Google ACP supports native import, but neither live steering, manual compaction nor side
   // questions (the 1.5.2 Python server; the Go CLI's `/btw` waits for card 268).
@@ -107,12 +143,16 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: false,
     sideQuestion: false,
+    skillsAsCommands: false,
+    accounts: true,
+    budgetCap: false,
   },
   // Grok Build speaks ACP plus `_x.ai/…` extensions: `interject` inserts a message
   // into the current turn; `exit_plan_mode` submits the plan (probed on 1.0.62). Its
   // slash commands arrive with `initialize`, without opening a session. Background work
   // writes to a file the runner reads; only the model stops it (`kill_command_or_subagent`).
-  // `_x.ai/btw` answers a side question, idle or mid-turn (probed on 1.0.106).
+  // `_x.ai/btw` answers a side question, idle or mid-turn (probed on 1.0.106). Library skills
+  // are listed among the slash commands, as Claude's are.
   grok: {
     steer: true,
     compact: true,
@@ -124,9 +164,13 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: true,
     sideQuestion: true,
+    skillsAsCommands: true,
+    accounts: true,
+    budgetCap: false,
   },
   // GitHub Copilot CLI 1.0.116 over ACP. A prompt sent during a turn cancels it; 1.0.125 steers
-  // through `_session/steering` instead, and an older install leaves the message queued.
+  // through `_session/steering` instead, and the adapter turns `steer` off for an older install,
+  // where the message could only wait in the queue (`CopilotAdapter.capabilities`).
   // `/compact` is a slash command the runner sends as a prompt. Plan mode offers no review
   // request to an ACP client (no `exit_plan_mode` tool). Sessions started in a terminal
   // are listed by `session/list` and adopted from the history `session/load` replays; later
@@ -134,6 +178,8 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
   // model (`stop_bash`). Slash commands need a session, which a probe opens without a turn.
   // No fork RPC (`session/fork`: Method not found). Its `/btw` is terminal-only: no ACP method
   // answers a side question (probed on 1.0.125), and the command sent as a prompt would be a turn.
+  // Each library skill is also a slash command (`--plugin-dir`), and so are the skills Copilot finds
+  // by itself: its command list carries them all, as Claude's and Grok's do.
   copilot: {
     steer: true,
     compact: true,
@@ -145,5 +191,19 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: false,
     sideQuestion: false,
+    skillsAsCommands: true,
+    accounts: true,
+    budgetCap: false,
   },
+}
+
+/** Configurations of the CLIs with a dollar cap per session. */
+export type BudgetCappedConfig = Extract<AgentConfig, { maxBudgetUsd: number | null }>
+
+/**
+ * Whether this configuration's CLI takes a dollar cap (`budgetCap`), narrowed to the configurations
+ * carrying `maxBudgetUsd`. A protocol test keeps the capability and the field in agreement.
+ */
+export function hasBudgetCap(config: AgentConfig): config is BudgetCappedConfig {
+  return AGENT_CAPABILITIES[config.agent].budgetCap
 }

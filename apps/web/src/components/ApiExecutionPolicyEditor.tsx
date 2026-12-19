@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ApiAgentPermission, ApiExecutionPolicy, AgentKind } from '@sillage/protocol'
 import { AGENT_LABELS, AgentIcon } from './AgentIcon'
 import { Field, Select, cx } from './ui'
-import { effortLabel, useAgentModels } from '../lib/agents'
+import { effortLabel, useAgentCapabilities, useAgentModels } from '../lib/agents'
 import { useTranslate } from '../lib/i18n'
 
 export const unrestrictedAgent = (agent: AgentKind): ApiAgentPermission => ({ agent, models: null, efforts: null, maxBudgetUsd: null })
@@ -32,6 +32,8 @@ export function ApiExecutionPolicyEditor({ value, onChange }: { value: ApiExecut
 function RuleFields({ rule, onChange }: { rule: ApiAgentPermission; onChange: (value: ApiAgentPermission) => void }) {
   const t = useTranslate()
   const { data: catalog, isPending, error } = useAgentModels(rule.agent)
+  // A dollar cap only for a CLI that enforces one: the server refuses it for the others.
+  const { budgetCap } = useAgentCapabilities(rule.agent)
   const models = catalog?.models ?? []
   const efforts = [...new Map(models.filter((model) => !rule.models || rule.models.includes(model.value))
     .flatMap((model) => model.efforts).map((effort) => [effort.value, effort])).values()]
@@ -41,7 +43,7 @@ function RuleFields({ rule, onChange }: { rule: ApiAgentPermission; onChange: (v
     <AllowedValues label={t('apiTokens.policy.efforts')} allLabel={t('apiTokens.policy.allEfforts')} value={rule.efforts}
       options={efforts.map((effort) => ({ value: effort.value, label: effortLabel(t, effort) }))} onChange={(efforts) => onChange({ ...rule, efforts })} />
     {isPending || error ? <p className="text-xs text-ink-faint xl:col-span-2">{t(isPending ? 'apiTokens.policy.loading' : 'apiTokens.policy.unavailable')}</p> : null}
-    {rule.agent === 'claude' ? <Field label={t('apiTokens.policy.budget')} hint={t('apiTokens.policy.budgetHint')} type="number" min="0.01" step="0.01" value={rule.maxBudgetUsd ?? ''} placeholder={t('apiTokens.policy.noBudget')}
+    {budgetCap ? <Field label={t('apiTokens.policy.budget')} hint={t('apiTokens.policy.budgetHint')} type="number" min="0.01" step="0.01" value={rule.maxBudgetUsd ?? ''} placeholder={t('apiTokens.policy.noBudget')}
       onChange={(event) => onChange({ ...rule, maxBudgetUsd: event.target.value ? Number(event.target.value) : null })} /> : null}
   </div>
 }

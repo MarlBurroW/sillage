@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { agentToolOverridesSchema, type AgentToolSettings } from './agent-tools.js'
 import { agentConfigSchema, type CodexMode } from './agent-config.js'
+import type { AgentCapabilities } from './capabilities.js'
 // Type-only imports in both directions: `cards.ts` needs conversation status,
 // and this file needs the card badge. Nothing survives at runtime,
 // so there is no module cycle.
@@ -1055,6 +1056,12 @@ export interface AgentAvailabilityDto {
   /** Version targeted by this Sillage release and used by installation. */
   preferredVersion: string
   install: CliInstallStateDto
+  /**
+   * What the installed CLI can do: its `AGENT_CAPABILITIES` row as the adapter adjusts it to
+   * `version` (an OpenCode 1.x install answers no side question). Absent from servers older than
+   * this field: screens then fall back on the static row (`useAgentCapabilities`).
+   */
+  capabilities: AgentCapabilities
 }
 
 /**

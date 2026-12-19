@@ -1,7 +1,8 @@
 import { Check, ChevronDown, Download, KeyRound, Loader, Plus, TerminalSquare, Wrench } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { AgentAvailabilityDto, AgentKind } from '@sillage/protocol'
-import { useAgentAvailability, useAgentInstall } from '../../lib/agents'
+import { isExtraAccountAgent } from '../../lib/agent-accounts'
+import { useAgentAvailability, useAgentCapabilities, useAgentInstall } from '../../lib/agents'
 import { useExtraAccounts, type ExtraAccountAgent } from '../../lib/extra-accounts'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useAgentsUsage } from '../../lib/usage'
@@ -135,11 +136,13 @@ function AgentToolsSection() {
 
 function AgentRow({ entry, plan, checking, opensItself }: { entry: AgentAvailabilityDto; plan: string | null; checking: boolean; opensItself: boolean }) {
   const t = useTranslate()
-  const label = AGENT_LABELS[entry.agent]
+  const agent = entry.agent
+  const label = AGENT_LABELS[agent]
   const install = useAgentInstall(entry, label)
-  // OpenCode has no Sillage accounts: it logs into its providers through its own CLI, so the
-  // sign-in sentence must not point at an account section that is not there.
-  const hasAccounts = entry.agent !== 'opencode'
+  // A CLI without Sillage accounts (OpenCode logs into its providers through its own CLI): the
+  // sign-in sentence must not point at an account section that is not there. The capability says
+  // whether the CLI has accounts; `ACCOUNT_SOURCES` whether this build can show them.
+  const hasAccounts = useAgentCapabilities(agent).accounts && isExtraAccountAgent(agent)
   // A click decides once made.
   const [chosen, setChosen] = useState<boolean | null>(null)
   const open = entry.installed && (chosen ?? (opensItself && plan === null))
@@ -222,7 +225,7 @@ function AgentRow({ entry, plan, checking, opensItself }: { entry: AgentAvailabi
           </Section>
 
           {/* Then optional accounts for those needing them. */}
-          {entry.agent !== 'opencode' ? <ExtraAccounts agent={entry.agent} cliConnected={plan !== null} /> : null}
+          {hasAccounts ? <ExtraAccounts agent={agent} cliConnected={plan !== null} /> : null}
         </div>
       ) : null}
     </Card>

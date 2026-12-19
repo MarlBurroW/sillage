@@ -5,7 +5,6 @@ import { ThreadLoading } from '../components/ThreadLoading'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { AGENT_CAPABILITIES } from '@sillage/protocol'
 import { AGENT_LABELS } from '../components/AgentIcon'
 import { ApiRequestError } from '../lib/api'
 import { refreshFileLinks } from '../lib/file-links'
@@ -16,7 +15,7 @@ import { ConversationMinimap } from '../components/chat/ConversationMinimap'
 import { ConversationWorktreeBar } from '../components/chat/ConversationWorktreeBar'
 import { ThreadSearch } from '../components/chat/ThreadSearch'
 import { SideQuestionPanel } from '../components/chat/SideQuestionPanel'
-import { useAgentModels, useMentionableAgents } from '../lib/agents'
+import { useAgentCapabilities, useAgentModels, useMentionableAgents } from '../lib/agents'
 import { syncClaudeConversation } from '../lib/claude-sessions'
 import { cx } from '../components/ui'
 import {
@@ -120,6 +119,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // server-side, so only probe the conversation's agent.
   const { data: catalog } = useAgentModels(conversation?.agent ?? 'claude', Boolean(conversation))
   const mentionable = useMentionableAgents(conversation?.agent ?? 'claude', Boolean(conversation))
+  const capabilities = useAgentCapabilities(conversation?.agent)
   const { data: worktrees } = useWorktrees(conversation?.projectId)
   // Already loaded for the sidebar: fork origin is available without an extra
   // request.
@@ -211,15 +211,15 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
    * Recovered events arrive through the WebSocket subscription like live events, requiring no
    * reload.
    */
+  const resync = capabilities.resyncSessions
   useEffect(() => {
-    if (!conversationId || !conversation?.isOwner) return
-    if (!AGENT_CAPABILITIES[conversation.agent].resyncSessions) return
+    if (!conversationId || !conversation?.isOwner || !resync) return
     syncClaudeConversation(conversationId).catch((err: unknown) => {
       // Failed catch-up does not prevent conversation use, but hiding it would make
       // apparently incomplete threads impossible to diagnose.
       console.error('Resynchronisation du transcript CLI impossible :', err)
     })
-  }, [conversationId, conversation?.agent, conversation?.isOwner])
+  }, [conversationId, conversation?.isOwner, resync])
 
   // Spawn calls exist only within their thread: retaining selection across conversations
   // would open the panel on a nonexistent sub-agent.
@@ -269,7 +269,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // advertise an action the server rejects.
   const canSteer =
     isOwner &&
-    AGENT_CAPABILITIES[conversation.agent].steer &&
+    capabilities.steer &&
     (stream.status === 'running' || stream.status === 'awaiting_input')
   const worktree = worktrees?.find((entry) => entry.id === conversation.worktreeId)
   const project = projects?.find((entry) => entry.id === conversation.projectId)
@@ -280,11 +280,12 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     ? allConversations?.find((entry) => entry.id === conversation.handoffFromId)
     : undefined
 
-  const canCompact = isOwner && AGENT_CAPABILITIES[conversation.agent].compact && features('compact')
+  const canCompact = isOwner && capabilities.compact && features('compact')
   const compactBusy = actions.compacting || stream.state.compacting
   const canMove = isOwner && Boolean(conversation.projectId) && !conversation.scheduleId && !conversation.benchmarkId
   // Spends the owner's quota and may resume their CLI, like a message.
-  const canAskAside = isOwner && AGENT_CAPABILITIES[conversation.agent].sideQuestion && features('sideQuestion')
+  // The installed release decides: OpenCode 1.x has no side questions, so none is offered.
+  const canAskAside = isOwner && capabilities.sideQuestion && features('sideQuestion')
   const turnOpen = stream.status === 'running' || stream.status === 'awaiting_input'
 
   // Spoken words join the current turn when the CLI can take them. A turn that ended meanwhile

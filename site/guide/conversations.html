@@ -105,7 +105,7 @@
 </ul>
 <p>Starting from a board card suggests the card's worktree, or a branch named after the card. See <a href="worktrees.html">Worktrees</a>.</p>
 <h3 id="resume-a-session-started-in-a-terminal" data-alternate="reprendre-une-session-lancee-dans-un-terminal">Resume a session started in a terminal<a class="anchor" href="#resume-a-session-started-in-a-terminal" aria-label="Link to this section">#</a></h3>
-<p>For Claude Code, OpenCode, Antigravity and Copilot, a draft in the project folder lists the CLI's own earlier sessions under &quot;Or resume a … session&quot;. Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.</p>
+<p>For Claude Code, OpenCode (2.x), Antigravity and Copilot, a draft in the project folder lists the CLI's own earlier sessions under &quot;Or resume a … session&quot;. Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.</p>
 <h2 id="send-queue-and-steer" data-alternate="envoyer-mettre-en-file-et-inflechir">Send, queue and steer<a class="anchor" href="#send-queue-and-steer" aria-label="Link to this section">#</a></h2>
 <p>Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. While the agent works you can keep writing:</p>
 <ul>
@@ -123,7 +123,7 @@
 <ul>
 <li>The question uses the session's model and quota, with the whole context as input. Codex and OpenCode count its tokens in the conversation's consumption; Claude Code counts them with the next turn; Grok Build does not report them.</li>
 <li>A session whose CLI is stopped is resumed to answer. One that has never run a turn has nothing to answer from yet.</li>
-<li>Claude Code, Codex, OpenCode (2.x) and Grok Build answer side questions. Google Antigravity and GitHub Copilot CLI offer no way to do it outside the thread, so the button is not shown for them.</li>
+<li>Claude Code, Codex, OpenCode (2.x) and Grok Build answer side questions. OpenCode 1.x, Google Antigravity and GitHub Copilot CLI offer no way to do it outside the thread, so the button is not shown for them.</li>
 <li>Only the conversation's owner can ask: the question spends their quota.</li>
 </ul>
 <h2 id="answer-the-agent" data-alternate="repondre-a-l-agent">Answer the agent<a class="anchor" href="#answer-the-agent" aria-label="Link to this section">#</a></h2>
