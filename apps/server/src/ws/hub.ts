@@ -16,7 +16,7 @@ import type { SessionManager, StatusBroadcast } from '../sessions/session-manage
 import type { AppContext } from '../context.js'
 import { canReadConversation, readConversationState } from '../conversations/access.js'
 import { watchDirectory } from '../tree-watch.js'
-import { workspaceScope } from '../http/routes/workspace-scopes.js'
+import { scopeDirectory } from '../workspace-scopes.js'
 import { DomainError } from '../errors.js'
 import { resolveInside } from '../workspace.js'
 
@@ -249,7 +249,7 @@ class Connection {
     let cwd: string | null = null
     if (paths.length > 0) {
       try {
-        cwd = workspaceScope[scope].cwdOf(this.ctx.db, id, this.userId)
+        cwd = scopeDirectory[scope](this.ctx.db, id, this.userId)
       } catch (err) {
         this.send({
           t: 'error',
@@ -320,7 +320,7 @@ class Connection {
     for (const [key, watches] of this.treeWatches) {
       if (!key.startsWith('project-folder:')) continue
       try {
-        workspaceScope['project-folder'].cwdOf(this.ctx.db, key.slice('project-folder:'.length), this.userId)
+        scopeDirectory['project-folder'](this.ctx.db, key.slice('project-folder:'.length), this.userId)
       } catch {
         for (const stop of watches.values()) stop()
         this.treeWatches.delete(key)

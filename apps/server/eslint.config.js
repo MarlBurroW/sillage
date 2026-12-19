@@ -31,4 +31,19 @@ export default [
       }],
     },
   },
+  {
+    // Route files are the HTTP edge. Services used to import the card operations, worktree creation
+    // and the project read rule from them, which tied those to HTTP and made import cycles that held
+    // only because the imports were read at call time.
+    files: ['src/**/*.ts'],
+    ignores: ['src/http/**'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          regex: '(^|/)http/routes/',
+          message: 'Nothing outside src/http imports a route file: move what you need into a module of its own (board/, projects/, conversations/…).',
+        }],
+      }],
+    },
+  },
 ]
