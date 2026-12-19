@@ -89,6 +89,7 @@ async function harness(t: TestContext) {
   const task = (cadence: ScheduleCadence, overlapPolicy: ScheduleOverlapPolicy = 'skip', maxDurationMinutes = 30) =>
     createScheduledTask(
       db,
+      new AppEvents(),
       { projectId: 'project', userId: 'owner' },
       { name: 'Veille', agent: 'claude', config: DEFAULT_CLAUDE_CONFIG, prompt: 'Sonde les CLI.', cadence, overlapPolicy, maxDurationMinutes, enabled: true },
     )
@@ -118,6 +119,7 @@ async function harness(t: TestContext) {
   const checkedTask = (checkScript: string, options: { byAgent?: boolean; prompt?: string; timeoutSeconds?: number } = {}) =>
     createScheduledTask(
       db,
+      new AppEvents(),
       { projectId: 'project', userId: 'owner', conversationId: options.byAgent ? 'agent-conversation' : undefined },
       {
         name: 'Veille',
@@ -361,7 +363,7 @@ test('deleting a task archives its threads and hands them back to the ordinary l
   const created = task({ kind: 'interval', minutes: 10 })
   await scheduler.runNow(created.id)
 
-  const running = deleteScheduledTask(db, created.id)
+  const running = deleteScheduledTask(db, new AppEvents(), created.id)
   const [thread] = db.select().from(conversations).all()
   assert.deepEqual(running, [thread!.id])
   assert.equal(thread?.scheduleId, null)
@@ -380,7 +382,7 @@ test('update_schedule moves only the model or effort it is given, and a new CLI 
       ? { ...DEFAULT_CLAUDE_CONFIG, model: 'claude-opus-5-5', effort: 'high' }
       : { ...DEFAULT_CODEX_CONFIG, model: 'gpt-6' }),
   } as unknown as LaunchConfigs
-  const requests = new ScheduleRequests({ db, config }, configs)
+  const requests = new ScheduleRequests({ db, config }, new AppEvents(), configs)
   const requester = { id: 'parent', userId: 'owner', agent: 'claude', worktreeId: null, topicId: null, scheduleId: null, title: 'Session', projectId: 'project' } as const
   const project = db.select().from(projects).where(eq(projects.id, 'project')).get()!
   const stored = () => JSON.parse(db.select().from(scheduledTasks).where(eq(scheduledTasks.id, created.id)).get()!.config)
@@ -813,17 +815,17 @@ test('a check written by an agent does not run before someone approves it', asyn
   await assert.rejects(stat(marker))
 
   // Reject approving text changed since display.
-  assert.throws(() => approveScheduleCheck(db, reload(proposed.id), 'echo autre chose'), /changed/)
-  approveScheduleCheck(db, reload(proposed.id), `touch ${marker}`)
+  assert.throws(() => approveScheduleCheck(db, new AppEvents(), reload(proposed.id), 'echo autre chose'), /changed/)
+  approveScheduleCheck(db, new AppEvents(), reload(proposed.id), `touch ${marker}`)
   await scheduler.runNow(proposed.id)
   await settled(proposed.id)
   await stat(marker)
   assert.equal(sent.length, 1)
 
   // Interface script rewrites approve them; agent rewrites make them proposed again.
-  const edited = updateScheduledTask(db, reload(proposed.id), { checkScript: 'exit 0' }, 'agent-conversation')
+  const edited = updateScheduledTask(db, new AppEvents(), reload(proposed.id), { checkScript: 'exit 0' }, 'agent-conversation')
   assert.equal(edited.checkApprovedAt, null)
-  assert.ok(updateScheduledTask(db, edited, { checkScript: 'exit 10' }).checkApprovedAt)
+  assert.ok(updateScheduledTask(db, new AppEvents(), edited, { checkScript: 'exit 10' }).checkApprovedAt)
 })
 
 test('run now can skip the check, and a restart closes a check left in flight', async (t) => {
@@ -878,6 +880,7 @@ test('a personal task runs as its creator’s personal session, in its own direc
   const { db, config, scheduler, runs, finish, sent, notified, failNextSends } = await harness(t)
   const personal = createScheduledTask(
     db,
+    new AppEvents(),
     { personal: { dataDir: config.paths.data }, userId: 'owner' },
     { name: 'Revue du matin', agent: 'claude', config: DEFAULT_CLAUDE_CONFIG, prompt: 'Résume mes notes.', cadence: { kind: 'interval', minutes: 60 }, overlapPolicy: 'skip', maxDurationMinutes: 30, enabled: true },
   )
@@ -915,6 +918,7 @@ test('a personal task’s check runs in the task’s directory', async (t) => {
   const { db, config, scheduler, settled } = await harness(t)
   const personal = createScheduledTask(
     db,
+    new AppEvents(),
     { personal: { dataDir: config.paths.data }, userId: 'owner' },
     { name: 'Veille perso', agent: 'claude', config: DEFAULT_CLAUDE_CONFIG, prompt: 'x', cadence: { kind: 'interval', minutes: 60 }, overlapPolicy: 'skip', maxDurationMinutes: 30, enabled: true, checkScript: `pwd; echo "[$SILLAGE_PROJECT_ID]"; exit ${CHECK_SKIP_EXIT_CODE}` },
   )
@@ -936,8 +940,8 @@ test('from a personal discussion, the schedule tools act on the account’s pers
     }).run()
   }
   // A project task of the same account: a personal discussion naming no project does not reach it.
-  createScheduledTask(db, { projectId: 'project', userId: 'owner' }, { name: 'Projet', agent: 'claude', config: DEFAULT_CLAUDE_CONFIG, prompt: 'x', cadence: { kind: 'interval', minutes: 60 }, overlapPolicy: 'skip', maxDurationMinutes: 30, enabled: true })
-  const requests = new AgentRequests({ db, config }, { sessions, registry, tasks: scheduler })
+  createScheduledTask(db, new AppEvents(), { projectId: 'project', userId: 'owner' }, { name: 'Projet', agent: 'claude', config: DEFAULT_CLAUDE_CONFIG, prompt: 'x', cadence: { kind: 'interval', minutes: 60 }, overlapPolicy: 'skip', maxDurationMinutes: 30, enabled: true })
+  const requests = new AgentRequests({ db, config }, { events: new AppEvents(), sessions, registry, tasks: scheduler })
 
   const mcp = async (from: string, user: string, tool: string, args: object) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {

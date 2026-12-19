@@ -74,17 +74,17 @@ test('an action registered by an agent waits for review, and listing shows it', 
 
 test('an agent renaming keeps the review, changing the command drops it', async (t) => {
   const { db } = await harness(t)
-  const row = createAction(db, 'project', { label: 'Dev', kind: 'service', command: 'pnpm dev' }, null)
+  const row = createAction(db, new AppEvents(), 'project', { label: 'Dev', kind: 'service', command: 'pnpm dev' }, null)
   assert.ok(row.approvedAt)
 
-  const renamed = updateAction(db, row, { label: 'Serveur de dev' }, 'agent')
+  const renamed = updateAction(db, new AppEvents(), row, { label: 'Serveur de dev' }, 'agent')
   assert.ok(renamed.approvedAt)
-  const changed = updateAction(db, renamed, { command: 'pnpm dev --host' }, 'agent')
+  const changed = updateAction(db, new AppEvents(), renamed, { command: 'pnpm dev --host' }, 'agent')
   assert.equal(changed.approvedAt, null)
   assert.equal(loadAction(db, row.id).approvedAt, null)
 
   // UI edits count as review.
-  assert.ok(updateAction(db, changed, { command: 'pnpm dev' }, null).approvedAt)
+  assert.ok(updateAction(db, new AppEvents(), changed, { command: 'pnpm dev' }, null).approvedAt)
 })
 
 test('register_action refuses a directory outside the project', async (t) => {
@@ -101,7 +101,7 @@ test('a task runs in its own terminal, keeps its exit code, and is not doubled w
   process.env.SHELL = '/bin/sh'
   t.after(() => { process.env.SHELL = previousShell })
 
-  const row = createAction(db, 'project', { label: 'Pwd', kind: 'task', command: 'sleep 0.3; pwd; exit 3', subdir: 'sub' }, null)
+  const row = createAction(db, new AppEvents(), 'project', { label: 'Pwd', kind: 'task', command: 'sleep 0.3; pwd; exit 3', subdir: 'sub' }, null)
   const first = await runner.run(row, dir, null)
   assert.equal(first.alreadyRunning, false)
   assert.equal(first.terminal?.title, 'Pwd')
@@ -130,7 +130,7 @@ test('an agent reads the output of the latest run, waiting for it to finish', as
   process.env.SHELL = '/bin/sh'
   t.after(() => { process.env.SHELL = previousShell })
 
-  const row = createAction(db, 'project', { label: 'Tests', kind: 'task', command: "printf '\\033[31mboom\\033[0m\\n'; sleep 0.5; exit 2" }, null)
+  const row = createAction(db, new AppEvents(), 'project', { label: 'Tests', kind: 'task', command: "printf '\\033[31mboom\\033[0m\\n'; sleep 0.5; exit 2" }, null)
   const never = await mcp('read_action_output', { id: row.id })
   assert.equal(never.isError, undefined, never.content[0]?.text)
   assert.match(never.content[0]!.text, /no run to read/)
@@ -164,8 +164,8 @@ test('the launch context asks agents to propose actions, then lists them', async
   assert.match(context(), /This project has no actions yet/)
   assert.match(context(), /propose it with `register_action` without waiting to be asked/)
 
-  const tests = createAction(db, 'project', { label: 'Tests', kind: 'task', command: 'pnpm test' }, null)
-  const dev = createAction(db, 'project', { label: 'Dev', kind: 'service', command: 'pnpm dev' }, 'agent')
+  const tests = createAction(db, new AppEvents(), 'project', { label: 'Tests', kind: 'task', command: 'pnpm test' }, null)
+  const dev = createAction(db, new AppEvents(), 'project', { label: 'Dev', kind: 'service', command: 'pnpm dev' }, 'agent')
   const listed = context()
   assert.doesNotMatch(listed, /no actions yet/)
   assert.match(listed, new RegExp(`“Tests” \\(task, id ${tests.id}\\)`))
@@ -180,7 +180,7 @@ test('the launch context asks agents to propose actions, then lists them', async
 
 test('an action whose directory is gone says so instead of running elsewhere', async (t) => {
   const { db, dir, runner } = await harness(t)
-  const row = createAction(db, 'project', { label: 'X', kind: 'task', command: 'ls', subdir: 'missing' }, null)
+  const row = createAction(db, new AppEvents(), 'project', { label: 'X', kind: 'task', command: 'ls', subdir: 'missing' }, null)
   await assert.rejects(runner.run(row, dir, null), /does not exist/)
 })
 
@@ -192,8 +192,8 @@ test('a service URL fills in the port it listens on, and an agent changing it as
   assert.equal(actionUrlSchema.safeParse('javascript:alert(1)').success, false)
   assert.equal(actionUrlSchema.safeParse('http://host:{port}').success, true)
 
-  const row = createAction(db, 'project', { label: 'Dev', kind: 'service', command: 'pnpm dev', url: 'http://host:{port}' }, null)
-  assert.equal(updateAction(db, row, { url: 'http://elsewhere:{port}' }, 'agent').approvedAt, null)
+  const row = createAction(db, new AppEvents(), 'project', { label: 'Dev', kind: 'service', command: 'pnpm dev', url: 'http://host:{port}' }, null)
+  assert.equal(updateAction(db, new AppEvents(), row, { url: 'http://elsewhere:{port}' }, 'agent').approvedAt, null)
 })
 
 test('an agent lists the panel terminals and reads one by id or title, without escapes', async (t) => {

@@ -16,23 +16,7 @@ import { AppEvents } from '../src/events/app-events.js'
 import type { EventLog } from '../src/events/event-log.js'
 import { PresencePort } from '../src/notifications/presence.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
-import type { AgentRegistry } from '../src/agents/registry.js'
-import type { AttachmentStore } from '../src/attachments/store.js'
-import type { CloneJobs } from '../src/clone-jobs.js'
-import type { TerminalManager } from '../src/terminals/terminal-manager.js'
-import type { WebhookService } from '../src/webhooks/service.js'
-import { registerClaudeSessionRoutes } from '../src/http/routes/claude-sessions.js'
-import { registerConversationRoutes } from '../src/http/routes/conversations.js'
-import { registerProjectRoutes } from '../src/http/routes/projects.js'
-import { registerScheduleRoutes } from '../src/http/routes/schedules.js'
-import { registerAutomationRoutes } from '../src/http/routes/automations.js'
-import type { AutomationReceiver } from '../src/automations/receiver.js'
-import { registerActionRoutes } from '../src/http/routes/actions.js'
-import type { ActionRunner } from '../src/actions/actions.js'
-import type { TaskScheduler } from '../src/scheduler/task-scheduler.js'
-import { registerV1Routes } from '../src/http/v1/index.js'
-import { LifecycleRegistry } from '../src/lifecycle/registry.js'
-import { CLOSE_HANDSHAKE_MS, LIST_ROUTES, registerWebSocketHub } from '../src/ws/hub.js'
+import { CLOSE_HANDSHAKE_MS, registerWebSocketHub } from '../src/ws/hub.js'
 
 async function database(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-ws-hub-'))
@@ -204,25 +188,4 @@ test('un serveur qui s’arrête n’attend pas le client qui ne répond plus à
   assert.ok(closed, 'la fermeture du serveur attend encore le client muet')
   assert.ok(Date.now() - started >= CLOSE_HANDSHAKE_MS - 50, 'le client a eu le temps de répondre')
   assert.ok(await Promise.race([gone, delay(500, false)]), 'le serveur a lâché la connexion')
-})
-
-test('chaque route de LIST_ROUTES existe', async (t) => {
-  const { ctx } = await database(t)
-  const app = Fastify()
-  // Collaborators are never invoked; only route registration matters.
-  const sessions = stubSessions()
-  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: {} as TerminalManager, events: new AppEvents() })
-  registerConversationRoutes(app, ctx, { log: {} as EventLog, sessions, events: new AppEvents(), registry: {} as AgentRegistry, attachments: {} as AttachmentStore, webhooks: {} as WebhookService })
-  registerClaudeSessionRoutes(app, ctx, { log: {} as EventLog, sessions, events: new AppEvents(), registry: {} as AgentRegistry })
-  registerV1Routes(app, ctx, { log: {} as EventLog, sessions, events: new AppEvents(), registry: {} as AgentRegistry, webhooks: {} as WebhookService }, new LifecycleRegistry(app.log))
-  registerScheduleRoutes(app, ctx, { sessions, registry: {} as AgentRegistry, tasks: {} as TaskScheduler, automations: {} as AutomationReceiver })
-  registerAutomationRoutes(app, ctx, {} as AutomationReceiver)
-  registerActionRoutes(app, ctx, sessions, {} as ActionRunner)
-  await app.ready()
-  t.after(() => app.close())
-
-  for (const key of Object.keys(LIST_ROUTES)) {
-    const [method, url] = key.split(' ') as [string, string]
-    assert.ok(app.hasRoute({ method: method as 'GET', url }), `route absente : ${key}`)
-  }
 })

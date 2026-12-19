@@ -927,7 +927,7 @@ test('scheduled tasks: viewers read a project’s, its creator or owner changes 
   const registry = { adapter: () => ({ resolveDefaults: async (config: unknown) => config }) } as unknown as AgentRegistry
   // Check trials run for real: the scheduler's own wrapper only adds stopping on shutdown.
   const tasks = { testCheck: (script: string, context: CheckContext) => runCheck(script, context) } as unknown as TaskScheduler
-  registerScheduleRoutes(app, ctx, { sessions: {} as SessionManager, registry, tasks, automations: { key: randomBytes(32) } as unknown as AutomationReceiver })
+  registerScheduleRoutes(app, ctx, { events: new AppEvents(), sessions: {} as SessionManager, registry, tasks, automations: { key: randomBytes(32) } as unknown as AutomationReceiver })
   t.after(() => app.close())
   const call = async (user: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => {
     const response = await app.inject({ method, url, headers: { 'x-user': user }, ...(payload ? { payload } : {}) })

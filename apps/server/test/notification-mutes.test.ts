@@ -16,6 +16,7 @@ import { Notifications, type OutgoingNotification } from '../src/notifications/d
 import type { PushService } from '../src/push/push-service.js'
 import { deleteScheduledTask } from '../src/scheduler/tasks.js'
 import { readUserSettings, writeNotificationPrefs, writeToastPrefs } from '../src/settings/user-settings.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 async function harness(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-notification-mutes-'))
@@ -115,6 +116,6 @@ test('mute routes: personal, limited to tasks one can see, gone with the task', 
   assert.deepEqual(await listed('member'), [{ type: 'schedule', id: 'watch' }])
   assert.deepEqual(await listed('owner'), [], 'Not a setting of the task: its owner is not muted')
 
-  deleteScheduledTask(db, 'watch')
+  deleteScheduledTask(db, new AppEvents(), 'watch')
   assert.equal(db.select().from(notificationMutes).all().length, 0)
 })

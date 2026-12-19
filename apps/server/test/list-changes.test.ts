@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,9 +11,11 @@ import multipart from '@fastify/multipart'
 import { eq } from 'drizzle-orm'
 import { conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import { DEFAULT_CONFIGS, type AgentConfig, type AgentModelDto, type ListKind, type ServerMessage } from '@sillage/protocol'
+import type { ActionRunner } from '../src/actions/actions.js'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import { AttachmentStore } from '../src/attachments/store.js'
 import { bearerSecret, createApiToken, resolveApiToken } from '../src/auth/api-tokens.js'
+import { AutomationReceiver } from '../src/automations/receiver.js'
 import type { CloneJobs } from '../src/clone-jobs.js'
 import type { Config } from '../src/config.js'
 import { createPersonalWorkspace } from '../src/conversations/personal-workspaces.js'
@@ -21,11 +23,16 @@ import { AppEvents, type ListsChange } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
 import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
+import { registerActionRoutes } from '../src/http/routes/actions.js'
+import { registerAutomationRoutes } from '../src/http/routes/automations.js'
 import { registerConversationRoutes } from '../src/http/routes/conversations.js'
 import { registerProjectRoutes } from '../src/http/routes/projects.js'
+import { registerScheduleRoutes } from '../src/http/routes/schedules.js'
 import { registerV1Routes } from '../src/http/v1/index.js'
 import { LifecycleRegistry } from '../src/lifecycle/registry.js'
+import type { Notifications } from '../src/notifications/dispatcher.js'
 import { PresencePort } from '../src/notifications/presence.js'
+import { TaskScheduler } from '../src/scheduler/task-scheduler.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { TerminalManager } from '../src/terminals/terminal-manager.js'
@@ -126,6 +133,18 @@ async function harness(t: TestContext) {
   registerConversationRoutes(app, ctx, services)
   const terminals = { aliveCount: () => 0, closeForProject() {} } as unknown as TerminalManager
   registerProjectRoutes(app, ctx, { ...services, terminals, cloneJobs: {} as CloneJobs })
+  const tasks = new TaskScheduler(ctx, sessions, events, registry, log)
+  // Cases drive runs themselves: a wake-up after an accepted call would launch one between cases.
+  tasks.kick = () => {}
+  const automations = new AutomationReceiver(ctx, randomBytes(32), tasks, events, { dispatch: async () => {} } as unknown as Notifications)
+  registerScheduleRoutes(app, ctx, { ...services, tasks, automations })
+  registerAutomationRoutes(app, ctx, automations, events)
+  const actions = {
+    toDto: async (row: { id: string }) => row,
+    toDtos: async (rows: { id: string }[]) => rows,
+    forget: async () => {},
+  } as unknown as ActionRunner
+  registerActionRoutes(app, ctx, sessions, events, actions)
   const lifecycle = new LifecycleRegistry(app.log)
   registerV1Routes(app, ctx, services, lifecycle)
   await registerWebSocketHub(app, ctx, services)
@@ -146,7 +165,7 @@ async function harness(t: TestContext) {
     tabs[account] = received
   }
 
-  const requests = new AgentRequests(ctx, { sessions, registry, events, log, attachments, terminals })
+  const requests = new AgentRequests(ctx, { sessions, registry, events, log, attachments, terminals, tasks, actions })
   /** Calls the real MCP server as `from`, a session of `project`, while the daemon sweeps. */
   const mcp = async (from: string, name: string, args: object, project = 'shared') => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
@@ -307,4 +326,55 @@ test('project changes an agent makes reach other tabs like the interface\'s', as
   await expectChanges(h, 'attach_project_folder', async () => h.mcp(lead, 'attach_project_folder', { path: await mkdtemp(join(h.dir, 'extra-')) }), [
     { reach: 'shared', kinds: ['folders'] },
   ])
+})
+
+test('schedule, automation and action changes announce once, from the interface or an agent', async (t) => {
+  const h = await harness(t)
+  const inject = (method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object, user: Account = 'owner') =>
+    h.app.inject({ method, url, payload, headers: { 'x-user': user } })
+  const SCHEDULES: Expected = { reach: 'shared', kinds: ['schedules'] }
+  const ACTIONS: Expected = { reach: 'shared', kinds: ['actions'] }
+  const id = async (response: Promise<{ statusCode: number; body: string }>, status = 201) => (JSON.parse((await ok(response, status)).body) as { id: string }).id
+  const task = { name: 'Watch', agent: 'claude', config: DEFAULT_CONFIGS.claude, prompt: 'Look around.' }
+
+  let schedule = ''
+  await expectChanges(h, 'create a schedule', async () => {
+    schedule = await id(inject('POST', '/api/projects/shared/schedules', { ...task, cadence: { kind: 'interval', minutes: 60 }, checkScript: 'exit 0' }))
+  }, [SCHEDULES])
+  await expectChanges(h, 'rename it', () => ok(inject('PATCH', `/api/schedules/${schedule}`, { name: 'Watch closely' })), [SCHEDULES])
+  await expectChanges(h, 'an edit refused', () => ok(inject('PATCH', `/api/schedules/${schedule}`, { name: 'Mine' }, 'member'), 403), [])
+  await expectChanges(h, 'approve its check', () => ok(inject('POST', `/api/schedules/${schedule}/check/approve`, { script: 'exit 0' })), [SCHEDULES])
+  // The run's session announces itself, then the task's new last run.
+  await expectChanges(h, 'run it now', () => ok(inject('POST', `/api/schedules/${schedule}/run`, { skipCheck: true }), 201), [SHARED, SCHEDULES])
+  await expectChanges(h, 'delete it', () => ok(inject('DELETE', `/api/schedules/${schedule}`), 204), [
+    { reach: 'shared', kinds: ['schedules', 'conversations'] },
+  ])
+
+  let automation = ''
+  await expectChanges(h, 'create an automation', async () => {
+    automation = await id(inject('POST', '/api/projects/shared/schedules', { ...task, cadence: { kind: 'webhook' } }))
+  }, [SCHEDULES])
+  await expectChanges(h, 'change its settings', () => ok(inject('PATCH', `/api/schedules/${automation}/webhook`, { deliveryHeader: 'x-delivery' })), [SCHEDULES])
+  let url = ''
+  await expectChanges(h, 'rotate its address', async () => {
+    url = (JSON.parse((await ok(inject('POST', `/api/schedules/${automation}/webhook/rotate`))).body) as { webhook: { url: string } }).webhook.url
+  }, [SCHEDULES])
+  // A sender may call often: what it causes shows through the sessions it starts, not a reread.
+  let delivery = ''
+  await expectChanges(h, 'a call from outside', async () => {
+    delivery = (JSON.parse((await ok(h.app.inject({ method: 'POST', url: new URL(url).pathname, payload: {} }), 202)).body) as { delivery: string }).delivery
+  }, [])
+  await expectChanges(h, 'replay it', () => ok(inject('POST', `/api/schedules/${automation}/webhook/replay`, { deliveryId: delivery })), [SCHEDULES])
+
+  let action = ''
+  await expectChanges(h, 'create an action', async () => {
+    action = await id(inject('POST', '/api/projects/shared/actions', { label: 'Tests', kind: 'task', command: 'pnpm test' }, 'member'))
+  }, [ACTIONS])
+  await expectChanges(h, 'edit it', () => ok(inject('PATCH', `/api/actions/${action}`, { label: 'All tests' }, 'member')), [ACTIONS])
+  await expectChanges(h, 'approve it', () => ok(inject('POST', `/api/actions/${action}/approve`)), [ACTIONS])
+  await expectChanges(h, 'delete it', () => ok(inject('DELETE', `/api/actions/${action}`), 204), [ACTIONS])
+
+  const lead = h.conversation('owner', 'shared')
+  await expectChanges(h, 'schedule_task', () => h.mcp(lead, 'schedule_task', { name: 'Nightly', prompt: 'Sweep.', cron: '0 3 * * *' }), [SCHEDULES])
+  await expectChanges(h, 'register_action', () => h.mcp(lead, 'register_action', { label: 'Dev', kind: 'service', command: 'pnpm dev' }), [ACTIONS])
 })

@@ -28,6 +28,8 @@ import {
 } from '@sillage/protocol'
 import { webhookToDto } from '../automations/webhooks.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
+import type { AppEvents } from '../events/app-events.js'
+import { scheduleChange } from './schedule-change.js'
 import { removeMutes, resolveNotifications } from '../notifications/store.js'
 import { createPersonalWorkspace, personalWorkspaceRoot } from '../conversations/personal-workspaces.js'
 import { requireReadableProject } from '../projects/access.js'
@@ -259,8 +261,12 @@ export type TaskOwner =
   | { projectId: string; userId: string; conversationId?: string }
   | { personal: { dataDir: string }; userId: string; conversationId?: string }
 
+/** Every change below is announced here: from the interface and from an agent's tools alike. */
+type ListEvents = Pick<AppEvents, 'listsChanged'>
+
 export function createScheduledTask(
   db: Db,
+  events: ListEvents,
   owner: TaskOwner,
   input: ScheduledTaskInput,
 ): ScheduledTaskRow {
@@ -300,12 +306,14 @@ export function createScheduledTask(
     updatedAt: now,
   }
   db.insert(scheduledTasks).values(row).run()
+  events.listsChanged(scheduleChange(row))
   return row
 }
 
 /** Edits tasks. Null `agentConversationId` means interface edits, where saving counts as review. Agent-modified scripts become proposals again, like project action commands. */
 export function updateScheduledTask(
   db: Db,
+  events: ListEvents,
   current: ScheduledTaskRow,
   patch: Partial<ScheduledTaskInput>,
   agentConversationId: string | null = null,
@@ -341,11 +349,12 @@ export function updateScheduledTask(
     next.checkProposedBy = patch.checkScript && agentConversationId ? agentConversationId : null
   }
   db.update(scheduledTasks).set(next).where(eq(scheduledTasks.id, current.id)).run()
+  events.listsChanged(scheduleChange(next))
   return next
 }
 
 /** Approves exactly the reviewed script. If changed since display, approve nothing: otherwise unseen content would be approved. */
-export function approveScheduleCheck(db: Db, task: ScheduledTaskRow, reviewed: string): ScheduledTaskRow {
+export function approveScheduleCheck(db: Db, events: ListEvents, task: ScheduledTaskRow, reviewed: string): ScheduledTaskRow {
   if (!task.checkScript) throw notFound('schedule_check_missing', 'This task has no check script.')
   if (task.checkScript !== reviewed) {
     throw conflict('schedule_check_changed', 'The check script changed since it was displayed: review it again.')
@@ -355,11 +364,14 @@ export function approveScheduleCheck(db: Db, task: ScheduledTaskRow, reviewed: s
     .set({ checkApprovedAt: next.checkApprovedAt, checkProposedBy: null })
     .where(and(eq(scheduledTasks.id, task.id), eq(scheduledTasks.checkScript, reviewed)))
     .run()
+  events.listsChanged(scheduleChange(task))
   return next
 }
 
 /** Deletes tasks and archives their now-ordinary conversations. Otherwise hourly runs would flood the main list after leaving their scheduled section, defeating `schedule_id`. Returns still-active conversations for callers to stop because nothing will monitor them anymore. */
-export function deleteScheduledTask(db: Db, taskId: string): string[] {
+export function deleteScheduledTask(db: Db, events: ListEvents, taskId: string): string[] {
+  // Read before the row goes: whom to tell depends on whose task it was.
+  const task = db.select({ projectId: scheduledTasks.projectId, userId: scheduledTasks.userId }).from(scheduledTasks).where(eq(scheduledTasks.id, taskId)).get()
   const threads = db
     .select({ id: conversations.id, status: conversations.status, archivedAt: conversations.archivedAt })
     .from(conversations)
@@ -378,6 +390,8 @@ export function deleteScheduledTask(db: Db, taskId: string): string[] {
   // pick this up on their next refresh: deletion has no live channel to them here.
   resolveNotifications(db, { type: 'schedule', id: taskId })
   removeMutes(db, { type: 'schedule', id: taskId })
+  // Its runs leave the task's section for the archive.
+  events.listsChanged(task ? scheduleChange(task, ['schedules', 'conversations']) : { reach: 'shared', kinds: ['schedules', 'conversations'] })
 
   return threads
     .filter((thread) => thread.status === 'running' || thread.status === 'awaiting_input')

@@ -17,6 +17,7 @@ import {
 } from '../actions/actions.js'
 import { ago } from '../agents/overview.js'
 import type { AppContext } from '../context.js'
+import type { AppEvents } from '../events/app-events.js'
 import { resolveConversationCwd } from '../workspace.js'
 import { describeZod, Refusal, type Requester } from './agent-requests-shared.js'
 
@@ -24,6 +25,7 @@ import { describeZod, Refusal, type Requester } from './agent-requests-shared.js
 export class ActionRequests {
   constructor(
     private readonly ctx: AppContext,
+    private readonly events: AppEvents,
     /** Optional in unrelated tests; absent means `run_action` is rejected. */
     private readonly actions?: ActionRunner,
   ) {}
@@ -50,21 +52,21 @@ export class ActionRequests {
       const row = this.projectAction(requester, payload.id)
       const parsed = updateProjectActionBodySchema.safeParse(fields)
       if (!parsed.success) throw new Refusal(describeZod(parsed.error))
-      const next = updateAction(this.ctx.db, row, parsed.data, requester.id || null)
+      const next = updateAction(this.ctx.db, this.events, row, parsed.data, requester.id || null)
       return next.approvedAt
         ? `Action “${next.label}” updated; it remains approved.`
         : `Action “${next.label}” updated. Its command changed: the user must approve it before a one-click launch.`
     }
     const parsed = createProjectActionBodySchema.safeParse(fields)
     if (!parsed.success) throw new Refusal(describeZod(parsed.error))
-    const row = createAction(this.ctx.db, requester.projectId, parsed.data, requester.id || null)
+    const row = createAction(this.ctx.db, this.events, requester.projectId, parsed.data, requester.id || null)
     return `Action “${row.label}” (${row.kind}, id ${row.id}) proposed. It appears in the Actions panel; the user approves it before the first launch.`
   }
 
   async remove(requester: Requester, payload: Record<string, unknown>): Promise<string> {
     const row = this.projectAction(requester, payload.id)
     await this.actions?.forget(row)
-    deleteAction(this.ctx.db, row.id)
+    deleteAction(this.ctx.db, this.events, row.id)
     // Without a runner nothing could have started the service, so there is nothing to claim stopped.
     return `Action “${row.label}” deleted${row.kind === 'service' && this.actions ? ', and its service stopped' : ''}.`
   }

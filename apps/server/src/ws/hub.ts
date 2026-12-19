@@ -12,7 +12,7 @@ import {
 } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER } from './backpressure.js'
-import type { ListsChange, StatusBroadcast } from '../events/app-events.js'
+import type { StatusBroadcast } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import type { Services } from '../composition.js'
 import type { AppContext } from '../context.js'
@@ -21,23 +21,6 @@ import { watchDirectory } from '../tree-watch.js'
 import { scopeDirectory } from '../workspace-scopes.js'
 import { DomainError } from '../errors.js'
 import { resolveInside } from '../workspace.js'
-
-/** Routes whose success changes other tabs' sidebar contents. Sockets previously pushed only statuses, leaving deleted, renamed or archived sessions stale elsewhere until reload; new sessions appeared only because initial statuses exposed unknown IDs. `personal` notifies only the caller's tabs: bookmarks concern nobody else. Exclude read cursors, which advance every two seconds during turns and would trigger constant list reloads. Scheduler and webhook creations bypass routes; their first status reveals them. */
-export const LIST_ROUTES: Record<string, 'shared' | 'personal'> = {
-  'POST /api/projects/:id/schedules': 'shared',
-  'POST /api/schedules': 'personal',
-  'PATCH /api/schedules/:id': 'shared',
-  'DELETE /api/schedules/:id': 'shared',
-  'POST /api/schedules/:id/run': 'shared',
-  'POST /api/schedules/:id/check/approve': 'shared',
-  'POST /api/projects/:id/actions': 'shared',
-  'PATCH /api/actions/:id': 'shared',
-  'POST /api/actions/:id/approve': 'shared',
-  'DELETE /api/actions/:id': 'shared',
-  'PATCH /api/schedules/:id/webhook': 'shared',
-  'POST /api/schedules/:id/webhook/rotate': 'shared',
-  'POST /api/schedules/:id/webhook/replay': 'shared',
-}
 
 function eventMessage(entry: JournalEntry): ServerMessage {
   return { t: 'event', conversationId: entry.conversationId, seq: entry.seq, ts: entry.ts, event: entry.event }
@@ -443,11 +426,6 @@ export async function registerWebSocketHub(
   })
 
   // The hub only presents what the daemon announces: who changed what is the domain's to say.
-  const listsChanged = (change: ListsChange) => {
-    for (const connection of connections) {
-      if (change.reach === 'shared' || connection.belongsTo(change.userId)) connection.notifyListsChanged()
-    }
-  }
   const unsubscribe = [
     events.on('status', (update) => {
       for (const connection of connections) connection.notifyStatus(update)
@@ -455,7 +433,11 @@ export async function registerWebSocketHub(
     events.on('title', ({ conversationId, title }) => {
       for (const connection of connections) connection.notifyTitle(conversationId, title)
     }),
-    events.on('listsChanged', listsChanged),
+    events.on('listsChanged', (change) => {
+      for (const connection of connections) {
+        if (change.reach === 'shared' || connection.belongsTo(change.userId)) connection.notifyListsChanged()
+      }
+    }),
     events.on('workspace', ({ conversationId }) => {
       for (const connection of connections) connection.notifyWorkspaceChanged(conversationId)
     }),
@@ -508,17 +490,6 @@ export async function registerWebSocketHub(
       connection.close()
       connections.delete(connection)
     })
-  })
-
-  // Registered after routes but applied to all: Fastify assembles route hooks
-  // at startup rather than declaration time.
-  app.addHook('onResponse', async (request, reply) => {
-    if (reply.statusCode >= 400) return
-    const reach = LIST_ROUTES[`${request.method} ${request.routeOptions.url}`]
-    if (!reach) return
-    const userId = request.user?.id
-    if (reach === 'shared') listsChanged({ reach })
-    else if (userId !== undefined) listsChanged({ reach, userId })
   })
 
   // Mobile sleep can kill sockets without cleanly closing server connections.

@@ -187,9 +187,9 @@ export class AgentRequests {
     this.configs = new LaunchConfigs(ctx, registry, sessions)
     this.launches = new SessionLaunches(ctx, sessions, events, this.configs, worktreeStatus)
     this.worktreeRequests = new WorktreeRequests(ctx, worktreeStatus, services.worktreeCleanup)
-    this.schedules = new ScheduleRequests(ctx, this.configs, services.encryptionKey, services.tasks)
+    this.schedules = new ScheduleRequests(ctx, events, this.configs, services.encryptionKey, services.tasks)
     this.cards = new CardRequests(ctx, events, services.board)
-    this.actionRequests = new ActionRequests(ctx, services.actions)
+    this.actionRequests = new ActionRequests(ctx, events, services.actions)
     this.terminalRequests = new TerminalRequests(services.terminals)
     this.sessionOps = new SessionOperations(ctx, { sessions, events }, log)
     this.notices = decisions && notifications ? new NoticeRequests(ctx, decisions, notifications) : null

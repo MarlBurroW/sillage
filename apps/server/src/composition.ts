@@ -358,7 +358,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   const orphanOutputs = await attachments.purgeOrphanOutputs()
 
   // Automation webhooks decide whether to run; the scheduler executes.
-  const automations = new AutomationReceiver(ctx, encryptionKey, tasks, notifications, child('automations'))
+  const automations = new AutomationReceiver(ctx, encryptionKey, tasks, events, notifications, child('automations'))
   // Construct before the application exposing its rescheduling route, start with the rest.
   const scheduler = new Scheduler(child('scheduler'))
 

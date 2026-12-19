@@ -15,6 +15,7 @@ import {
 } from '@sillage/protocol'
 import { buildWebhookPrompt } from '../../automations/prompt.js'
 import type { AutomationReceiver } from '../../automations/receiver.js'
+import type { AppEvents } from '../../events/app-events.js'
 import {
   buildEvent,
   decide,
@@ -48,7 +49,7 @@ export const HOOKS_PREFIX = '/api/hooks/'
 const webhookQuerySchema = z.record(z.string(), z.union([z.string(), z.array(z.string())]))
 
 /** Automation webhooks: the public receiving endpoint and interface reads and settings. Same permissions as scheduled tasks: project viewers can read; creators or project owners can configure and see the secret. */
-export function registerAutomationRoutes(app: FastifyInstance, ctx: AppContext, receiver: AutomationReceiver): void {
+export function registerAutomationRoutes(app: FastifyInstance, ctx: AppContext, receiver: AutomationReceiver, events: AppEvents): void {
   // Read on every call: configuration may be missing at registration time.
   const publicUrl = () => publicUrlOf(ctx.db, ctx.config)
 
@@ -110,7 +111,7 @@ export function registerAutomationRoutes(app: FastifyInstance, ctx: AppContext, 
     const { id } = request.params as { id: string }
     loadTask(id, user.id, true)
     const patch = updateWebhookSettingsBodySchema.parse(request.body)
-    return webhookToDto(updateWebhook(ctx.db, loadHook(id), patch), publicUrl())
+    return webhookToDto(updateWebhook(ctx.db, events, loadHook(id), patch), publicUrl())
   })
 
   app.get('/api/schedules/:id/webhook/secret', async (request) => {
@@ -124,7 +125,7 @@ export function registerAutomationRoutes(app: FastifyInstance, ctx: AppContext, 
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     loadTask(id, user.id, true)
-    const hook = rotateWebhook(ctx.db, receiver.key, loadHook(id))
+    const hook = rotateWebhook(ctx.db, events, receiver.key, loadHook(id))
     return { webhook: webhookToDto(hook, publicUrl()), secret: revealSecret(receiver.key, hook) }
   })
 

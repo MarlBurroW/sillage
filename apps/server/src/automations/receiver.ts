@@ -11,10 +11,12 @@ import {
 import { schedulePath, type AutomationEvent, type DeliveryReason, type DeliveryVerdict, type WebhookSettings } from '@sillage/protocol'
 import type { AppContext } from '../context.js'
 import { detach } from '../detach.js'
+import type { AppEvents } from '../events/app-events.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import { subsystemLogger, type Logger } from '../logging/logger.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
 import { launchRefusal } from '../sessions/agent-requests.js'
+import { scheduleChange } from '../scheduler/schedule-change.js'
 import {
   buildEvent,
   decide,
@@ -42,6 +44,7 @@ export class AutomationReceiver {
     /** Encryption key for signature secrets, shared with routes. */
     readonly key: Buffer,
     private readonly tasks: TaskScheduler,
+    private readonly events: Pick<AppEvents, 'listsChanged'>,
     private readonly notifications: Pick<Notifications, 'dispatch'>,
     private readonly logger: Logger = subsystemLogger('automations'),
   ) {}
@@ -70,9 +73,15 @@ export class AutomationReceiver {
     return this.process(task, hook, settings, event, deliveryId)
   }
 
-  /** Replays a journal call as newly received, except for signature and replay checks. */
+  /**
+   * Replays a journal call as newly received, except for signature and replay checks. A person's
+   * replay is announced; calls received from outside are not, or a busy sender would keep every
+   * tab rereading its schedules.
+   */
   async replay(task: ScheduledTaskRow, hook: AutomationWebhookRow, delivery: AutomationDeliveryRow): Promise<ReceiveResult> {
-    return this.process(task, hook, readSettings(hook), eventOf(delivery), null)
+    const result = await this.process(task, hook, readSettings(hook), eventOf(delivery), null)
+    this.events.listsChanged(scheduleChange(task))
+    return result
   }
 
   private async process(

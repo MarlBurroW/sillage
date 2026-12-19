@@ -17,6 +17,7 @@ import {
   updateAction,
   type ActionRunner,
 } from '../../actions/actions.js'
+import type { AppEvents } from '../../events/app-events.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import type { AppContext } from '../context.js'
 import { conflict, notFound } from '../errors.js'
@@ -34,6 +35,7 @@ export function registerActionRoutes(
   app: FastifyInstance,
   ctx: AppContext,
   sessions: SessionManager,
+  events: AppEvents,
   runner: ActionRunner,
 ): void {
   const guardProject = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
@@ -70,7 +72,7 @@ export function registerActionRoutes(
     const { id } = request.params as { id: string }
     guardProject(id, user.id)
     const body = createProjectActionBodySchema.parse(request.body)
-    const row = createAction(ctx.db, id, body, null)
+    const row = createAction(ctx.db, events, id, body, null)
     return reply.status(201).send(await runner.toDto(row))
   })
 
@@ -81,14 +83,14 @@ export function registerActionRoutes(
     const patch = updateProjectActionBodySchema.parse(request.body)
     // Turning a service into a task would leave its unit running without a button.
     if (action.kind === 'service' && patch.kind === 'task') await runner.forget(action)
-    return runner.toDto(updateAction(ctx.db, action, patch, null))
+    return runner.toDto(updateAction(ctx.db, events, action, patch, null))
   })
 
   app.post('/api/actions/:id/approve', async (request): Promise<ProjectActionDto> => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     const { action } = guardAction(id, user.id)
-    return runner.toDto(approveAction(ctx.db, action))
+    return runner.toDto(approveAction(ctx.db, events, action))
   })
 
   app.delete('/api/actions/:id', async (request, reply) => {
@@ -96,7 +98,7 @@ export function registerActionRoutes(
     const { id } = request.params as { id: string }
     const { action } = guardAction(id, user.id)
     await runner.forget(action)
-    deleteAction(ctx.db, id)
+    deleteAction(ctx.db, events, id)
     return reply.status(204).send()
   })
 

@@ -16,6 +16,7 @@ import {
 } from '@sillage/protocol'
 import type { Config } from '../config.js'
 import { conflict, notFound } from '../errors.js'
+import type { AppEvents } from '../events/app-events.js'
 import {
   controlServiceApp,
   scanServiceApps,
@@ -55,8 +56,13 @@ export function loadAction(db: Db, actionId: string): ProjectActionRow {
 }
 
 /** Null `agentConversationId` means interface-created and implicitly reviewed. */
+/** Every change below is announced here: from the interface and from an agent's tools alike. */
+type ListEvents = Pick<AppEvents, 'listsChanged'>
+const ACTIONS = { reach: 'shared', kinds: ['actions'] } as const
+
 export function createAction(
   db: Db,
+  events: ListEvents,
   projectId: string,
   body: CreateProjectActionBody,
   agentConversationId: string | null,
@@ -87,12 +93,14 @@ export function createAction(
     updatedAt: now,
   }
   db.insert(projectActions).values(row).run()
+  events.listsChanged(ACTIONS)
   return row
 }
 
 /** Interface edits count as review. Agent edits reset actions to `proposed` whenever executable content changes: renaming buttons leaves risk unchanged, changing commands does not. */
 export function updateAction(
   db: Db,
+  events: ListEvents,
   row: ProjectActionRow,
   patch: UpdateProjectActionBody,
   agentConversationId: string | null,
@@ -117,20 +125,23 @@ export function updateAction(
     next.approvedAt = next.updatedAt
   }
   db.update(projectActions).set(next).where(eq(projectActions.id, row.id)).run()
+  events.listsChanged(ACTIONS)
   return next
 }
 
-export function approveAction(db: Db, row: ProjectActionRow): ProjectActionRow {
+export function approveAction(db: Db, events: ListEvents, row: ProjectActionRow): ProjectActionRow {
   const next = { ...row, approvedAt: Date.now() }
   db.update(projectActions)
     .set({ approvedAt: next.approvedAt })
     .where(and(eq(projectActions.id, row.id), eq(projectActions.updatedAt, row.updatedAt)))
     .run()
+  events.listsChanged(ACTIONS)
   return next
 }
 
-export function deleteAction(db: Db, actionId: string): void {
+export function deleteAction(db: Db, events: ListEvents, actionId: string): void {
   db.delete(projectActions).where(eq(projectActions.id, actionId)).run()
+  events.listsChanged(ACTIONS)
 }
 
 function toDto(
