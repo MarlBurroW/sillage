@@ -17,9 +17,10 @@ const vite = spawn(process.execPath, [web + 'node_modules/vite/bin/vite.js', '--
 let diagnostics = ''
 for (const stream of [vite.stdout, vite.stderr]) stream.on('data', (chunk) => { diagnostics = (diagnostics + chunk).slice(-6000) })
 
-async function mount(page) {
+/** The conversation's thread, or with `pane` the sub-agent pane's (AgentsPane FollowedThread). */
+async function mount(page, pane = false) {
   await page.goto(origin + '/__scroll_check')
-  await page.evaluate(async () => {
+  await page.evaluate(async (pane) => {
     const refresh = (await import('/@react-refresh')).default
     refresh.injectIntoGlobalHook(window)
     window.$RefreshReg$ = () => {}
@@ -30,6 +31,7 @@ async function mount(page) {
     const { useThreadPositioning } = await import('/src/routes/conversation/use-thread-positioning.ts')
     const React = (await import('/node_modules/.vite/deps/react.js')).default
     const { createRoot } = (await import('/node_modules/.vite/deps/react-dom_client.js')).default
+    window.flushSync = (await import('/node_modules/.vite/deps/react-dom.js')).default.flushSync
     const source = await (await fetch('/src/routes/conversation/use-thread-positioning.ts')).text()
     const { MemoryRouter } = await import(source.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
     const h = React.createElement
@@ -47,7 +49,20 @@ async function mount(page) {
         h('div', { id: 'thread', ref: scroller, onScroll, className: 'fade-bottom relative min-h-0 flex-1 overflow-y-auto overscroll-contain' },
           h('div', null, state.items.map((item) => h('div', { key: item.id, 'data-seq': item.id + 1, style: { height: item.height, borderTop: '1px solid' } }, item.id)))))
     }
-    createRoot(document.getElementById('check')).render(h(MemoryRouter, null, h(Screen)))
+    // The same layout hook behind the pane's own scroller and follow state.
+    const { FollowedThread } = pane ? await import('/src/components/panel/AgentsPane.tsx') : {}
+    function Pane() {
+      const [items, setItems] = React.useState(Array.from({ length: 30 }, (_, i) => ({ id: i, height: 90 })))
+      window.setHeight = (id, change) => setItems((list) => list.map((item) => item.id === id ? { ...item, height: change(item.height) } : item))
+      // The pane's scroller has no id of its own; children commit first, so it is there.
+      React.useLayoutEffect(() => { document.querySelector('#check .overflow-y-auto').id = 'thread' }, [])
+      return h('div', { style: { height: '100dvh', display: 'flex', flexDirection: 'column' } },
+        h(FollowedThread, null, (following) => {
+          window.stuck = following
+          return items.map((item) => h('div', { key: item.id, 'data-seq': item.id + 1, style: { height: item.height, borderTop: '1px solid' } }, item.id))
+        }))
+    }
+    createRoot(document.getElementById('check')).render(h(MemoryRouter, null, h(pane ? Pane : Screen)))
     // Positions the reader actually sees, one per frame.
     window.record = () => {
       const node = document.getElementById('thread')
@@ -58,7 +73,7 @@ async function mount(page) {
     window.stopRecord = () => { const tops = window.tops; window.tops = null; return tops }
     window.stream = (id, step, every) => { window.streaming = setInterval(() => window.setHeight(id, (height) => height + step), every) }
     window.stopStream = () => clearInterval(window.streaming)
-  })
+  }, pane)
   await page.waitForFunction(() => { const n = document.getElementById('thread'); return n && n.scrollHeight - n.clientHeight - n.scrollTop < 2 })
   await delay(100)
 }
@@ -116,12 +131,29 @@ try {
     await page.evaluate(() => window.stopStream())
   }
 
+  // On a busy machine a live update can commit between the reader's first notch and its scroll
+  // event, which then arrives after the thread grew. Same task here, so no frame comes between.
+  // The sub-agent pane follows its thread through the same layout hook, so it had the same race.
+  let away
+  for (const [label, pane] of [['conversation', false], ['sub-agent pane', true]]) {
+    await mount(page, pane)
+    await page.evaluate(() => {
+      window.record()
+      document.getElementById('thread').scrollTop -= 8
+      window.flushSync(() => window.setHeight(29, (height) => height + 14))
+    })
+    await delay(150)
+    const late = await page.evaluate(() => window.stopRecord())
+    away = await distance(page)
+    check(`${label}: a notch reported after a live update is kept`, reversals(late) === 0 && !await stuck(page) && away >= 20, `${reversals(late)} reversals, ${away}px away`)
+  }
+
   // The answer shrinks (a tool group folds) then grows: the browser clamps the position upwards
   // without any gesture, and the thread must keep following.
   await mount(page)
   for (let i = 0; i < 12; i++) { await page.evaluate((i) => window.setHeight(29, () => i % 2 ? 60 : 600), i); await delay(i * 4) }
   await delay(100)
-  let away = await distance(page)
+  away = await distance(page)
   check('shrinking content keeps following', await stuck(page) && away < 2, `${away}px away`)
 
   // Late growth React knows nothing about: highlighted code, an image.

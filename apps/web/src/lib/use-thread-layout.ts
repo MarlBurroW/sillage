@@ -1,4 +1,5 @@
 import { useLayoutEffect, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 
 /** Closer than this, the scroller is at its very end: positions are fractional, heights are not. */
 export const AT_END_PX = 2
@@ -33,6 +34,19 @@ export function followAfterScroll(node: HTMLElement, lastTop: RefObject<number>,
   if (distance < AT_END_PX) return true
   if (move < -1) return false
   return move > 1 && distance < zone ? true : null
+}
+
+/**
+ * Applies what `followAfterScroll` said, `following` being the state as last rendered.
+ *
+ * Leaving the end is rendered within the scroll event itself. `lastTop` already holds the reader's
+ * new position, and whatever still follows until the next render compares with it, sees no
+ * gesture and pulls the reader back down: on a busy machine, the ResizeObserver of a live update
+ * committed between the notch and its scroll event. Only the change is flushed, not every notch.
+ */
+export function applyFollow(follow: boolean | null, following: boolean, setFollowing: (follow: boolean) => void): void {
+  if (follow === false && following) flushSync(() => setFollowing(false))
+  else if (follow !== null) setFollowing(follow)
 }
 
 /**

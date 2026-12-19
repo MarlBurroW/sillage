@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 
 import { useSearchParams } from 'react-router-dom'
 import type { ConversationDto } from '@sillage/protocol'
 import type { ChatStream } from '../../lib/use-chat-stream'
-import { followAfterScroll, movedUpFrom } from '../../lib/use-thread-layout'
+import { applyFollow, followAfterScroll, movedUpFrom } from '../../lib/use-thread-layout'
 import { readThreadScroll, saveThreadScroll } from '../../lib/thread-scroll'
 import { STICKY_THRESHOLD_PX, scrollToBottom, type ThreadPlacement } from './use-thread-placement'
 
@@ -80,8 +80,7 @@ export function useThreadPositioning({
     // before it even appeared.
     if (!node || !placed) return
 
-    const follow = followAfterScroll(node, lastTop, STICKY_THRESHOLD_PX)
-    if (follow !== null) setStuckToBottom(follow)
+    applyFollow(followAfterScroll(node, lastTop, STICKY_THRESHOLD_PX), stuckToBottom, setStuckToBottom)
 
     if (visibilityFrame.current !== null) return
     visibilityFrame.current = requestAnimationFrame(() => {
@@ -89,7 +88,7 @@ export function useThreadPositioning({
       syncVisibleTurns()
       rememberScroll(node)
     })
-  }, [syncVisibleTurns, rememberScroll, placed, scroller, lastTop, setStuckToBottom])
+  }, [syncVisibleTurns, rememberScroll, placed, scroller, lastTop, stuckToBottom, setStuckToBottom])
 
   /**
    * Open at a specific message when arriving from search.
