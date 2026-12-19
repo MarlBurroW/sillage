@@ -23,7 +23,7 @@ import { touchedPaths } from './touched-paths.js'
 import { restoreMedia, type JournalMedia } from './journal-media.js'
 import { messageExcerpt, plainExcerpt } from '../conversations/excerpt.js'
 
-/** Journal (spec invariant I2). Persist all agent output before broadcasting so clients never receive unpersisted events; reconnect replay from cursors prevents network loss. `seq` strictly increases per conversation but may have gaps after delta compaction: always read `seq > cursor`, never assume increments. */
+/** Journal (spec invariant I2). Persist all agent output before broadcasting so clients never receive unpersisted events; reconnect replay from cursors prevents network loss. Stored `seq` runs from 1 without gaps: every write below takes `lastSeq + 1` onward in the transaction that inserts the rows, and nothing deletes a single event. Replay pages may skip numbers (superseded events left out, deltas merged), so readers ask for `seq > cursor` and never assume increments. */
 function isLifecycle(type: string): boolean {
   return (LIFECYCLE_EVENT_TYPES as readonly string[]).includes(type)
 }

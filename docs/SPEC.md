@@ -95,6 +95,16 @@ without gaps). Everything agents produce is appended before broadcasting.
 Client stores latest received `seq`; on reconnect it sends this cursor and
 receives the delta. UI never needs to guess what it missed.
 
+Gaps, stated once: the stored journal has none. `seq` runs from 1, every write
+(append, import batch, fork copy, which renumbers from 1) takes `last_seq + 1`
+onward in the transaction that inserts the rows, so `last_seq` is also the
+number of events, and no code deletes a single event. The only removal is a
+whole journal: the retention deletes an archived one from its start, in
+batches, then the conversation itself. What a client receives may skip
+numbers, though: replay pages leave out superseded events and merge text
+deltas into their first fragment. Readers therefore ask for `seq > cursor`
+and never assume the next event is `cursor + 1`.
+
 Corollary: chat rendering is a pure function of the journal. Replaying from zero
 must produce exactly the current screen. Display data not coming from the
 journal is a bug.

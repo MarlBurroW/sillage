@@ -1569,8 +1569,10 @@ export function lifecycleEvents(column: SQL | AnyColumn) {
 }
 
 /**
- * The journal (invariant I2). `seq` is strictly increasing and gapless per conversation.
- * WITHOUT ROWID because the composite primary key already gives the natural read order.
+ * The journal (invariant I2). `seq` runs from 1 without gaps per conversation, so
+ * `conversations.last_seq` also counts the events; replay pages sent to clients may still skip
+ * numbers (SPEC I2 states both). WITHOUT ROWID because the composite primary key already gives
+ * the natural read order.
  */
 export const events = sqliteTable(
   'events',

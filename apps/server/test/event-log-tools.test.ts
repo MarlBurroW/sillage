@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { and, eq } from 'drizzle-orm'
+import { conversations, events, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import { EventLog } from '../src/events/event-log.js'
 
 test('native tool lookup keeps the latest nonempty raw of each kind within its conversation', () => {
@@ -65,6 +66,41 @@ test('imports reach the conversation\'s own subscribers but never the cross-conv
     assert.deepEqual(tab, [1, 2, 3, 4])
     // Webhooks, worktree status, quotas, the usage-limit resume and mockups react to the present.
     assert.deepEqual(global, [1, 4])
+  } finally {
+    sqlite.close()
+  }
+})
+
+test('stored seq runs from 1 without gaps through appends, imports, failed writes and forks', () => {
+  const { db, sqlite } = openDatabase(':memory:')
+  try {
+    runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+    db.insert(users).values({ id: 'u', username: 'u', displayName: 'u', passwordHash: '', createdAt: 1 }).run()
+    db.insert(projects).values({ id: 'p', name: 'Test', workspacePath: '/tmp', ownerId: 'u', visibility: 'private', createdAt: 1 }).run()
+    for (const id of ['c', 'fork']) db.insert(conversations).values({ id, projectId: 'p', userId: 'u', title: id, agent: 'claude', config: '{}', status: 'idle', createdAt: 1, updatedAt: 1 }).run()
+    const log = new EventLog(db)
+    log.thread.stop()
+    const stored = (id: string) => db.select({ seq: events.seq }).from(events).where(eq(events.conversationId, id)).orderBy(events.seq).all().map((row) => row.seq)
+    const lastSeq = (id: string) => db.select({ lastSeq: conversations.lastSeq }).from(conversations).where(eq(conversations.id, id)).get()!.lastSeq
+    const refuse = () => { throw new Error('refused') }
+
+    log.append('c', { type: 'turn.started' })
+    // A write rolled back takes no number with it.
+    assert.throws(() => log.append('c', { type: 'turn.started' }, undefined, undefined, refuse))
+    assert.throws(() => log.appendBatch('c', [{ ts: 1, event: { type: 'turn.started' } }], undefined, refuse))
+    log.appendBatch('c', [{ ts: 2, event: { type: 'turn.started' } }, { ts: 3, event: { type: 'turn.started' } }])
+    // A checkpoint alone writes no event.
+    log.appendBatch('c', [], undefined, () => {})
+    log.append('c', { type: 'turn.started' })
+    assert.deepEqual(stored('c'), [1, 2, 3, 4])
+    assert.equal(lastSeq('c'), 4)
+
+    // A fork's copy is numbered by position, not copied: even from a source missing its first rows
+    // (the retention deletes a journal from its start), it runs from 1 and its last number counts it.
+    db.delete(events).where(and(eq(events.conversationId, 'c'), eq(events.seq, 1))).run()
+    assert.equal(log.copyThrough('c', 'fork', 3), 2)
+    assert.deepEqual(stored('fork'), [1, 2])
+    assert.equal(lastSeq('fork'), 2)
   } finally {
     sqlite.close()
   }
