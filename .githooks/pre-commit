@@ -1,8 +1,15 @@
 #!/bin/sh
 # Reminds a commit that changes what users see to update the user guide (docs/guide), as SILLAGE.md
-# asks (Commits). Never blocks: a refactor, a test or an invisible fix commits as before.
+# asks (Commits), and warns when the runtime lock drifts. Never blocks: a refactor, a test or an
+# invisible fix commits as before.
 # Versioned in .githooks; `pnpm install` points core.hooksPath at it (scripts/git-hooks.mjs).
 staged=$(git diff --cached --name-only --diff-filter=ACMRD)
+# The shipped runtime tree must follow pnpm-lock.yaml, or CI's preflight fails (four pushes did on
+# 17 Dec): check it, in a few milliseconds, when the commit touches what it derives from.
+if printf '%s\n' "$staged" | grep -qE '^(pnpm-lock\.yaml|apps/server/package\.json|deploy/runtime/npm-shrinkwrap\.json)$' \
+  && ! node scripts/runtime-lock.mjs --check >/dev/null 2>&1; then
+  echo 'Warning: deploy/runtime/npm-shrinkwrap.json no longer matches pnpm-lock.yaml. Run pnpm runtime:lock and stage it.' >&2
+fi
 printf '%s\n' "$staged" | grep -q '^docs/guide/' && exit 0
 visible=$(printf '%s\n' "$staged" \
   | grep -E '^(apps/web/src/|apps/desktop/src/|apps/browser-extension/(src|static)/|apps/server/src/mcp/sillage-mcp\.mjs$)' \

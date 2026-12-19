@@ -438,6 +438,7 @@ the binary and model. Adding `--blocking` also checks blocking questions in Plan
 mode. In Default mode, the CLI may also declare `request_user_input` nonblocking:
 `isBlocking` is authoritative, not the tool's name.
 
-To update the protocol: run `pnpm codex:types`, review changes, complete translations
-flagged by TypeScript, and align the CLI version in `.github/workflows/ci.yml`.
+To update the protocol: run `pnpm codex:types`, review changes, and complete translations
+flagged by TypeScript. CI installs the version of `PREFERRED_CLI_RELEASES`
+(`scripts/cli-release.mjs`) to check the bindings, so there is no other copy to align.
 Codex is not required to build a release from committed bindings.

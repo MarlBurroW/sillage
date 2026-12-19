@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The desktop update check runs on pushes that touch the app, and every night.
+  schedule:
+    - cron: '17 3 * * *'
   # The release runs these checks before publishing anything. `quick` keeps only the main
   # job: the release builds and launches the archives and desktop apps itself.
   workflow_call:
@@ -12,13 +15,24 @@ on:
         type: boolean
         default: false
 
+# A newer push to a pull request makes its running checks pointless. Elsewhere each run keeps its
+# own group: on main a queued run would otherwise be cancelled, and a red commit would go unnamed.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   # Electron binary only launches desktop app from repository.
   ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
 jobs:
-  ci:
+  preflight:
+    # Quick checks the costly jobs wait for: on 17 Dec four pushes failed the runtime lock check
+    # while the macOS and desktop jobs still built archives from the stale shrinkwrap.
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      desktop: ${{ steps.changes.outputs.desktop }}
     steps:
       - uses: actions/checkout@v4
       # pnpm must precede setup-node because store cache key depends on it.
@@ -28,14 +42,49 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Same version as checked bindings; updates are handled explicitly.
-      - run: npm install --global @openai/codex@0.179.0
-      - run: pnpm codex:types:check
-      # Likewise for OpenCode: script starts disposable `opencode serve` to read OpenAPI.
-      - run: npm install --global opencode-ai@1.19.5
-      - run: pnpm opencode:types:check
       # The shipped runtime tree must be the one pnpm-lock.yaml describes.
       - run: pnpm runtime:lock:check
+      # Scripts are plain JavaScript outside every build and lint: they must at least parse.
+      - run: find scripts -name '*.mjs' -print0 | xargs -0 -n1 node --check
+      # Bindings of the very versions Sillage installs (cli-versions.ts), so a bump that forgets
+      # to regenerate them fails here. Each script starts the CLI's own server to read its schema.
+      - name: Codex bindings
+        run: |
+          npm install --global "$(node scripts/cli-release.mjs codex)"
+          pnpm codex:types:check
+      - name: OpenCode bindings
+        run: |
+          # 1.x is still supported; 2.x is what Sillage installs. Both packages claim the
+          # `opencode` command, so 2.x goes to a prefix of its own.
+          npm install --global "$(node scripts/cli-release.mjs opencode --previous)"
+          pnpm opencode:types:check
+          npm install --prefix "$RUNNER_TEMP/opencode2" "$(node scripts/cli-release.mjs opencode)"
+          OPENCODE_BIN="$RUNNER_TEMP/opencode2/node_modules/.bin/opencode" pnpm opencode:types:check
+      # The desktop update check takes over ten minutes on Windows: run it when the app, its
+      # scripts or its workflow change, and on the nightly run. Unknown history counts as changed.
+      - name: Desktop changes
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          changed=true
+          if { [ "$EVENT" = push ] || [ "$EVENT" = pull_request ]; } && git fetch --quiet --depth=1 origin "$BASE"; then
+            git diff --name-only "$BASE" HEAD | grep -qE '^(apps/desktop/|scripts/desktop-|\.github/workflows/desktop\.yml$)' || changed=false
+          fi
+          echo "desktop=$changed" >> "$GITHUB_OUTPUT"
+
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm test:desktop-mac-install
@@ -49,7 +98,9 @@ jobs:
     # archive, then install.sh/launchd agent on Apple Silicon Mac. Archive remains
     # an artifact for real-machine trials with SILLAGE_ARCHIVE.
     if: ${{ !inputs.quick }}
+    needs: preflight
     runs-on: macos-15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -88,10 +139,12 @@ jobs:
     # Linux/Windows desktop app packaged like release and really launched: tag
     # output must not be discovered broken on release day. Windows-specific paths
     # (npm launchers, shells) cannot be tested elsewhere. Packages remain run artifacts.
-    # Updates are checked too; macOS can be checked with a manual Desktop workflow run.
+    # Updates are checked too when the app changes and nightly (see preflight); macOS can be
+    # checked with a manual Desktop workflow run.
     if: ${{ !inputs.quick }}
+    needs: preflight
     uses: ./.github/workflows/desktop.yml
     with:
       version: v0.0.0-ci
       targets: '["linux-x64", "win-x64"]'
-      update-check: true
+      update-check: ${{ needs.preflight.outputs.desktop == 'true' }}
