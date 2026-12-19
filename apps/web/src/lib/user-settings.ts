@@ -170,13 +170,21 @@ export function useUpdateHiddenAgents() {
   })
 }
 
+const ONBOARDING_SAVE = ['onboarding-save'] as const
+
 /**
  * Replace onboarding state atomically and apply immediately: show the next step on click instead of
  * waiting for the persistence round trip.
  */
 export function useUpdateOnboarding() {
   const queryClient = useQueryClient()
+  // Each click sends the whole state, built on the one shown. Saves therefore reach the server in
+  // click order, and a save's answer or failure is not applied over a later click: a CLI picked
+  // right after changing step went back to the default when the step's answer came in.
+  const superseded = () => queryClient.isMutating({ mutationKey: ONBOARDING_SAVE }) > 1
   return useMutation({
+    mutationKey: ONBOARDING_SAVE,
+    scope: { id: ONBOARDING_SAVE[0] },
     mutationFn: (onboarding: OnboardingState) => api.patch<UserSettingsDto>('/api/me/settings', { onboarding }),
     onMutate: async (onboarding) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
@@ -185,9 +193,11 @@ export function useUpdateOnboarding() {
       return { previous }
     },
     onError: (_error, _state, context) => {
-      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
+      if (context?.previous && !superseded()) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
-    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
+    onSuccess: (settings) => {
+      if (!superseded()) queryClient.setQueryData(queryKeys.userSettings.root(), settings)
+    },
   })
 }
 
