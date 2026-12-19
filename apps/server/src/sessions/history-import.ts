@@ -28,8 +28,10 @@ export class HistoryImport {
   /** Dated now, as `append` would have dated it. */
   add(event: SillageEvent, raw: unknown, rawFormat: string | undefined): void {
     // A full batch, or one of another provenance, goes out as the next event arrives rather than
-    // after the last: the batch is never left empty for `flush`, whose commit recounts turns.
-    if (this.batch.length && (this.batch.length >= BATCH_EVENTS || this.bytes >= BATCH_BYTES || rawFormat !== this.format)) this.write(false)
+    // after the last: the batch is never left empty for `flush`, whose commit recounts turns. So
+    // does the batch before a session start: the turn usage of its events, observed once it is
+    // written, reads the model from the row, which the start would already have changed.
+    if (this.batch.length && (this.batch.length >= BATCH_EVENTS || this.bytes >= BATCH_BYTES || rawFormat !== this.format || event.type === 'session.started')) this.write(false)
     this.format = rawFormat
     const item = { ts: Date.now(), event, raw }
     this.batch.push(item)

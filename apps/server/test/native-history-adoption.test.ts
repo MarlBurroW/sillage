@@ -196,3 +196,24 @@ test('an adoption cut short keeps the turn count of what it committed', async (t
   assert.equal(h.row().inputTokens, 85)
   assert.equal(h.row().turnCount, 85, 'the row counts the turns its journal holds')
 })
+
+test('an adopted turn is filed under the model the session had when it ended', async (t) => {
+  const h = await harness(t, 'copilot')
+  h.db.update(conversations).set({ model: 'initial-model' }).where(eq(conversations.id, ID)).run()
+  // A translator announcing the session after a turn: the turn ran on the model known until then.
+  const replayed: SillageEvent[] = [
+    { type: 'turn.started' },
+    said('user', 'u1', 'Earlier question'),
+    ended('completed', 0.25, 50, 12),
+    { type: 'session.started', agent: 'copilot', agentSessionId: 'native', model: 'late-model', cwd: '/w', tools: [] },
+    { type: 'turn.started' },
+    said('user', 'u2', 'Carry on'),
+    ended('completed', 0.1, 5, 1),
+  ]
+  const history = new HistoryImport(h.log, ID, new TurnUsageRecorder(h.db))
+  for (const event of replayed) history.add(event, undefined, 'test')
+  history.finish()
+  const usage = h.db.select({ seq: turnUsage.seq, model: turnUsage.model }).from(turnUsage).where(eq(turnUsage.conversationId, ID)).orderBy(asc(turnUsage.seq)).all()
+  assert.deepEqual(usage, [{ seq: 3, model: 'initial-model' }, { seq: 7, model: 'late-model' }])
+  assert.equal(h.row().model, 'late-model')
+})
