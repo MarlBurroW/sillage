@@ -199,6 +199,68 @@ try {
   assert.ok(await panel.locator('[data-git-commit].opacity-30').count() > 0)
   await panel.getByRole('searchbox').fill('')
   await panel.getByRole('button', { name: 'Fermer les détails' }).click()
+
+  // Branch from a commit (card:337): without a name, Create is only disabled, so Escape, Cancel
+  // and an outside click still leave; each opening starts empty; the request runs once.
+  const branchDialog = page.getByRole('dialog')
+  const branchName = branchDialog.getByRole('textbox', { name: 'Nom de la branche', exact: true })
+  const branchCreate = branchDialog.getByRole('button', { name: 'Créer', exact: true })
+  const openBranchDialog = async () => {
+    await rows.first().hover()
+    await rows.first().getByRole('button', { name: /^Actions pour le commit / }).click()
+    await page.getByRole('menuitem', { name: 'Nouvelle branche depuis ici', exact: true }).click()
+    await branchName.waitFor()
+    assert.equal(await branchName.inputValue(), '', 'Chaque ouverture repart d’un nom vide')
+    assert.equal(await branchCreate.isDisabled(), true, 'Créer reste désactivé sans nom')
+    assert.notEqual(await branchCreate.getAttribute('aria-busy'), 'true', 'Un nom vide n’est pas une opération en cours')
+    assert.equal(await branchDialog.getByRole('button', { name: 'Annuler', exact: true }).isDisabled(), false)
+  }
+  await openBranchDialog()
+  await page.keyboard.press('Escape')
+  await branchDialog.waitFor({ state: 'hidden' })
+  await openBranchDialog()
+  await branchName.fill('ui/abandoned')
+  assert.equal(await branchCreate.isDisabled(), false)
+  await branchName.fill('')
+  assert.equal(await branchCreate.isDisabled(), true)
+  await branchDialog.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await branchDialog.waitFor({ state: 'hidden' })
+  // A name left in the field when leaving must not come back at the next opening.
+  await openBranchDialog()
+  await branchName.fill('ui/abandoned')
+  await page.keyboard.press('Escape')
+  await branchDialog.waitFor({ state: 'hidden' })
+  await openBranchDialog()
+  await page.mouse.click(5, 5)
+  await branchDialog.waitFor({ state: 'hidden' })
+  // Hold the request: a second Enter must not create twice, and the dialog holds while it runs.
+  let branchPosts = 0
+  let releaseBranch
+  const branchHeld = new Promise((resolve) => { releaseBranch = resolve })
+  await page.route('**/git/branches', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    branchPosts++
+    await branchHeld
+    await route.continue()
+  })
+  await openBranchDialog()
+  await branchDialog.getByRole('checkbox').uncheck()
+  await branchName.fill('ui/from-commit')
+  await branchName.press('Enter')
+  await branchDialog.locator('button[aria-busy="true"]').waitFor()
+  await branchName.press('Enter')
+  await page.keyboard.press('Escape')
+  await delay(300)
+  assert.equal(await branchDialog.isVisible(), true, 'La création en cours garde le dialogue')
+  releaseBranch()
+  await branchDialog.waitFor({ state: 'hidden' })
+  await page.unroute('**/git/branches')
+  assert.equal(branchPosts, 1, 'Une seule création pour deux Entrée')
+  assert.match(git('branch', '--list', 'ui/from-commit').toString(), /ui\/from-commit/)
+  assert.equal(git('branch', '--list', 'ui/abandoned').toString().trim(), '')
+  git('branch', '-D', 'ui/from-commit')
+  console.log('OK : nouvelle branche depuis un commit, abandon possible sans nom, une seule création.')
+
   await panel.getByRole('combobox', { name: 'Portée de l’historique' }).selectOption('current')
   await panel.locator('[data-git-rail]').first().waitFor()
   await panel.getByRole('combobox', { name: 'Portée de l’historique' }).selectOption('all')

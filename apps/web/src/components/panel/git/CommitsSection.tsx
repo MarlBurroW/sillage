@@ -523,6 +523,13 @@ function BranchDialog({
   const t = useTranslate()
   const [name, setName] = useState('')
   const [checkout, setCheckout] = useState(true)
+  // The dialog stays mounted between openings: each one starts from an empty name, since the
+  // previous name was either created or abandoned.
+  const [openedFor, setOpenedFor] = useState(commit)
+  if (commit !== openedFor) {
+    setOpenedFor(commit)
+    if (commit) setName('')
+  }
 
   return (
     <ConfirmDialog
@@ -532,7 +539,9 @@ function BranchDialog({
       }}
       title={t('git.commits.branchHere.title', { hash: commit?.shortHash ?? '' })}
       confirmLabel={t('git.branches.create.submit')}
-      busy={busy || name.trim().length === 0}
+      // An empty name only disables Create: busy would also lock Cancel and Escape.
+      busy={busy}
+      confirmDisabled={name.trim().length === 0}
       onConfirm={() => onConfirm(name.trim(), checkout)}
     >
       <p className="truncate font-mono text-xs text-ink-faint">{commit?.subject}</p>
@@ -541,7 +550,7 @@ function BranchDialog({
         value={name}
         onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && name.trim()) {
+          if (event.key === 'Enter' && name.trim() && !busy) {
             event.preventDefault()
             onConfirm(name.trim(), checkout)
           }
