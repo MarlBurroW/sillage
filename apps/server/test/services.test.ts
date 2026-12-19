@@ -341,6 +341,13 @@ test('apps : unité réelle, ports, origine, visibilité et arrêt par l’API',
   assert.equal(app.description, '', 'Aucun argument ne sort par la description de systemd-run')
   assert.ok(app.startedAt && Math.abs(Date.now() - app.startedAt) < 10_000)
   assert.ok((app.memoryBytes ?? 0) > 0)
+  // Project actions tell a restarted service from the old instance by a later start time, so
+  // the same instance must read the same however long each `systemctl` call takes.
+  const startTimes = new Set<number | null>()
+  for (let scan = 0; scan < 5; scan++) {
+    startTimes.add((await scanServiceApps(origins)).find((entry) => entry.unit === tracked)?.startedAt ?? null)
+  }
+  assert.deepEqual([...startTimes], [app.startedAt], 'A running unit keeps its start time from one scan to the next')
 
   const server = Fastify()
   server.addHook('preHandler', async (request) => {

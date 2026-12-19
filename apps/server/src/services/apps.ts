@@ -96,6 +96,22 @@ async function cgroupPorts(controlGroup: string, sockets: Map<string, number>): 
   return [...ports].sort((a, b) => a - b)
 }
 
+let monotonicOrigin: number | null = null
+
+/**
+ * Wall-clock time at which CLOCK_MONOTONIC, the clock of systemd's `…TimestampMonotonic`, was
+ * zero. Read from Node's own monotonic clock in one synchronous step rather than from
+ * `/proc/uptime`, which counts suspended time and only reaches the code after `systemctl` answers.
+ * Kept while it agrees with a fresh reading: a unit's start time must not move between two
+ * listings, since a later one is how a restart is told from the instance it replaced. Only a
+ * wall-clock step (NTP, manual change, resume) gets past the tolerance.
+ */
+function monotonicEpoch(): number {
+  const fresh = Date.now() - Number(process.hrtime.bigint() / 1_000_000n)
+  if (monotonicOrigin === null || Math.abs(fresh - monotonicOrigin) > 1000) monotonicOrigin = fresh
+  return monotonicOrigin
+}
+
 /** Empty without a user systemd manager: having nothing to display is not an error. */
 export async function scanServiceApps(origins: ProcessOrigins): Promise<ServiceApp[]> {
   let names: string[]
@@ -105,12 +121,11 @@ export async function scanServiceApps(origins: ProcessOrigins): Promise<ServiceA
   } catch { return [] }
   if (names.length === 0) return []
 
-  const [{ stdout }, sockets, uptime] = await Promise.all([
+  const [{ stdout }, sockets] = await Promise.all([
     systemctl(['show', ...names, '--property=Id,Description,LoadState,ActiveState,SubState,Result,MainPID,ControlGroup,WorkingDirectory,MemoryCurrent,ActiveEnterTimestampMonotonic,UnitFileState,Transient,InvocationID,Environment,ExecStart']),
     readListeningSockets(),
-    readFile('/proc/uptime', 'utf8'),
   ])
-  const bootTime = Date.now() - Number(uptime.split(' ')[0]) * 1000
+  const epoch = monotonicEpoch()
 
   const apps: ServiceApp[] = []
   for (const unit of parseShow(stdout)) {
@@ -134,7 +149,7 @@ export async function scanServiceApps(origins: ProcessOrigins): Promise<ServiceA
       ports: running ? await cgroupPorts(unit.ControlGroup ?? '', sockets) : [],
       // Leading `!` or `-` are systemd modifiers, not path components.
       cwd: unit.WorkingDirectory?.replace(/^[!-]+/, '') || null,
-      startedAt: running && monotonic ? Math.round(bootTime + monotonic / 1000) : null,
+      startedAt: running && monotonic ? epoch + Math.round(monotonic / 1000) : null,
       memoryBytes: running ? counter(unit.MemoryCurrent) : null,
       controlGroup: running ? unit.ControlGroup ?? '' : '',
       enabled: (unit.UnitFileState ?? '').startsWith('enabled'),
