@@ -302,6 +302,12 @@ test('an 80 MB first import and journal anchor recovery fit in a 64 MiB JS heap'
   const { execFile } = await import('node:child_process')
   const { promisify } = await import('node:util')
   for (const mode of ['import', 'recover']) {
-    await promisify(execFile)(process.execPath, ['--max-old-space-size=64', '--import', import.meta.resolve('tsx'), fileURLToPath(new URL('./fixtures/transcript-memory.mts', import.meta.url)), mode], { timeout: 40_000 })
+    // About 350 MB each: removed here, because the time limit kills the fixture before its own cleanup.
+    const dir = await mkdtemp(join(tmpdir(), 'sillage-transcript-memory-'))
+    try {
+      await promisify(execFile)(process.execPath, ['--max-old-space-size=64', '--import', import.meta.resolve('tsx'), fileURLToPath(new URL('./fixtures/transcript-memory.mts', import.meta.url)), mode, dir], { timeout: 40_000 })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   }
 })
