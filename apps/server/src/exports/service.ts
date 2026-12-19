@@ -21,6 +21,7 @@ import { scanFields, maskFields } from './redaction.js'
 import { exportText } from './labels.js'
 import { renderExport } from './render.js'
 import { PeriodicTask } from '../lifecycle/periodic-task.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 interface Draft {
   id: string; conversationId: string; userId: string; agent: AgentKind
@@ -36,11 +37,17 @@ export class ConversationExports {
   private drafts = new Map<string, Draft>()
   private directory: string
   /** Expired drafts and withdrawn shares, at start (what the previous process left) and every minute; failures wait for the next pass. */
-  private readonly sweeps = new PeriodicTask({ name: 'conversation export cleanup', everyMs: 60_000, first: 'start', run: () => this.sweep().catch(() => {}) })
+  private readonly sweeps: PeriodicTask
   private publishing = new Set<string>()
 
-  constructor(private ctx: AppContext, private log: EventLog, private publicSharing = instanceCapabilities(INSTANCE_PROFILE).publicConversationSharing) {
+  constructor(
+    private ctx: AppContext,
+    private log: EventLog,
+    private publicSharing = instanceCapabilities(INSTANCE_PROFILE).publicConversationSharing,
+    logger: Logger = subsystemLogger('exports'),
+  ) {
     this.directory = join(ctx.config.paths.data, 'conversation-exports')
+    this.sweeps = new PeriodicTask({ name: 'conversation export cleanup', everyMs: 60_000, first: 'start', run: () => this.sweep().catch(() => {}), logger })
   }
 
   start(): void {

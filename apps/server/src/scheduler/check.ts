@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { chmod, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FastifyBaseLogger } from 'fastify'
+import type { Logger } from '../logging/logger.js'
 import {
   CHECK_NOTIFY_EXIT_CODE,
   CHECK_SKIP_EXIT_CODE,
@@ -148,6 +148,9 @@ export class ScriptRuns {
   private readonly aborts = new AbortController()
   private readonly running = new Set<Promise<unknown>>()
 
+  /** The owner's: scripts the stop gave up waiting for are logged there. */
+  constructor(private readonly logger: Logger) {}
+
   /** Whether the owner has stopped: a script still being awaited was ended for it, not by itself. */
   get stopped(): boolean {
     return this.aborts.signal.aborted
@@ -170,11 +173,11 @@ export class ScriptRuns {
    * has closed its output, `STOP_WAIT_MS` at most: a process that left the group keeps the pipes
    * open, and the shutdown does not wait for it. Final.
    */
-  async stop(log: FastifyBaseLogger | null): Promise<void> {
+  async stop(): Promise<void> {
     this.aborts.abort()
     if (this.running.size === 0) return
     if (!await settlesWithin(Promise.allSettled([...this.running]), STOP_WAIT_MS)) {
-      log?.warn({ scripts: this.running.size }, 'check scripts still running at shutdown, not waited for')
+      this.logger.warn({ scripts: this.running.size }, 'check scripts still running at shutdown, not waited for')
     }
   }
 }

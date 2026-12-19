@@ -1,6 +1,7 @@
 import { chmodSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseJsonc } from '../../copilot-accounts/homes.js'
+import { subsystemLogger } from '../../logging/logger.js'
 
 /**
  * Copilot 1.0.126 added a `reasoningSummary` setting (`auto`, `none`, `concise`, `detailed`).
@@ -42,13 +43,13 @@ export function ensureReasoningSummary(home: string): void {
     mode = statSync(path).mode & 0o777
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      console.warn(`sillage: Copilot settings not read, reasoningSummary left unset (${path})`, error)
+      subsystemLogger('copilot').warn({ err: error, path }, 'Copilot settings not read, reasoningSummary left unset')
       return
     }
   }
   const next = text === null ? `{\n  "reasoningSummary": "${DEFAULT_SUMMARY}"\n}\n` : withReasoningSummary(text)
   if (next === null) {
-    if (text !== null && !parseJsonc(text)) console.warn(`sillage: Copilot settings are not valid JSON, reasoningSummary left unset (${path})`)
+    if (text !== null && !parseJsonc(text)) subsystemLogger('copilot').warn({ path }, 'Copilot settings are not valid JSON, reasoningSummary left unset')
     return
   }
   // Atomic, so a Copilot reading the file at the same moment sees the old or the new one.
@@ -58,6 +59,6 @@ export function ensureReasoningSummary(home: string): void {
     chmodSync(temporary, mode)
     renameSync(temporary, path)
   } catch (error) {
-    console.warn(`sillage: Copilot settings not written, reasoningSummary left unset (${path})`, error)
+    subsystemLogger('copilot').warn({ err: error, path }, 'Copilot settings not written, reasoningSummary left unset')
   }
 }

@@ -99,6 +99,7 @@ import { fromCodexMcpStatus, toCodexThreadConfig, type CodexMcpStartup } from '.
 import { describeWindow } from './quota.js'
 import { detach } from '../../detach.js'
 import { sideQuestionPrompt } from '../side-question.js'
+import { subsystemLogger, type Logger } from '../../logging/logger.js'
 
 /**
  * Codex adapter (invariant I3) translates app-server to shared events so frontend need not
@@ -210,6 +211,11 @@ interface CodexSample {
 const SIDE_QUESTION_TIMEOUT_MS = 5 * 60_000
 
 export class CodexRunner implements AgentRunner {
+
+  /** This conversation's CLI diagnostics, under its agent's subsystem. */
+  private get logger(): Logger {
+    return subsystemLogger('codex', { conversationId: this.conversationId })
+  }
   /** Time allowed for an interrupted turn to close before it is closed for the CLI; tests shorten it. */
   static interruptGraceMs = 15_000
   readonly conversationId: string
@@ -598,9 +604,7 @@ export class CodexRunner implements AgentRunner {
     } catch (err) {
       // Without inventory the composer offers nothing but conversation still works:
       // there is no reason to terminate the session.
-      process.stderr.write(
-        `[codex ${this.conversationId}] compétences indisponibles : ${err instanceof Error ? err.message : String(err)}\n`,
-      )
+      this.logger.warn({ err }, 'skills unavailable')
     }
   }
 
@@ -653,9 +657,7 @@ export class CodexRunner implements AgentRunner {
     } catch (err) {
       // Threads remain usable without inventory; only status displays lag,
       // recovering on the next startup announcement.
-      process.stderr.write(
-        `[codex ${this.conversationId}] inventaire MCP indisponible : ${err instanceof Error ? err.message : String(err)}\n`,
-      )
+      this.logger.warn({ err }, 'MCP inventory unavailable')
     }
   }
 
@@ -1443,9 +1445,7 @@ export class CodexRunner implements AgentRunner {
       })
       this.skillRoots = roots
     } catch (err) {
-      process.stderr.write(
-        `[codex ${this.conversationId}] bibliothèque de skills indisponible : ${err instanceof Error ? err.message : String(err)}\n`,
-      )
+      this.logger.warn({ err }, 'skill library unavailable')
     }
   }
 

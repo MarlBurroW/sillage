@@ -1,8 +1,8 @@
 import type { InstanceCapabilities, InstanceInfo, InstanceProfile } from '@sillage/protocol'
+import { operationalEnv } from '../config.js'
 
 /** Instance profile read once from launcher-provided environment. Never request-controlled: it decides passwordless session creation, which clients must not assign themselves. Evaluate at import before `scrubLauncherEnv` removes child-environment variables. */
-export const INSTANCE_PROFILE: InstanceProfile =
-  process.env.SILLAGE_PROFILE === 'desktop' ? 'desktop' : 'server'
+export const INSTANCE_PROFILE: InstanceProfile = operationalEnv().profile
 
 export function instanceCapabilities(profile: InstanceProfile): InstanceCapabilities {
   const desktop = profile === 'desktop'

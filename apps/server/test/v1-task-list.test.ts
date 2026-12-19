@@ -44,10 +44,10 @@ test('the v1 task list follows the project read rule, like the task it links to'
   })
   registerErrorHandler(app)
   const sessions = { statusBus: new EventEmitter() } as unknown as SessionManager
-  const lifecycle = new LifecycleRegistry()
+  const lifecycle = new LifecycleRegistry(app.log)
   registerV1Routes(app, ctx, { log: new EventLog(db), sessions, registry: { all: () => [] } as unknown as AgentRegistry,
     webhooks: { trackMessage() {}, taskStopped() {} } as unknown as WebhookService }, lifecycle)
-  t.after(async () => { await app.close(); await lifecycle.stop(app.log); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
+  t.after(async () => { await app.close(); await lifecycle.stop(); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
   const get = (url: string) => app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${secret}` } })
   // Both scopes: the tasks this token launched, and every task of its account.
   const listed = async () => Promise.all(['token', 'user'].map(async (scope) =>

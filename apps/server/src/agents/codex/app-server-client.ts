@@ -9,6 +9,7 @@ import type {
 } from '@sillage/codex-bindings'
 import { detach } from '../../detach.js'
 import { stopProcess, STOP_GRACE_MS } from '../../platform/process-tree.js'
+import { subsystemLogger } from '../../logging/logger.js'
 
 /**
  * Methods and parameters come from the generated union: nonexistent methods or incorrect parameter
@@ -90,7 +91,7 @@ export class CodexAppServerClient {
     // Codex Linux sandbox complains loudly on hosts lacking user
     // namespaces. This is diagnostic output, not conversation events.
     this.child.stderr.on('data', (chunk: Buffer) => {
-      process.stderr.write(`[codex] ${chunk.toString()}`)
+      subsystemLogger('codex').info({ stderr: chunk.toString().trimEnd() }, 'CLI stderr')
     })
 
     this.reader = createInterface({ input: this.child.stdout })
@@ -129,7 +130,7 @@ export class CodexAppServerClient {
     } catch {
       // CLI startup occasionally writes non-JSON stdout lines. Ignoring them
       // silently could hide actual protocol issues, so report them.
-      process.stderr.write(`[codex] ignored non-JSON line: ${line.slice(0, 200)}\n`)
+      subsystemLogger('codex').warn({ line: line.slice(0, 200) }, 'ignored non-JSON line')
       return
     }
 
@@ -264,7 +265,7 @@ export class CodexAppServerClient {
   /** Ends the process once, whoever asks first. */
   private end(): Promise<void> {
     this.ending ??= stopProcess(this.child, { graceMs: this.options.stopGraceMs ?? STOP_GRACE_MS }).then((gone) => {
-      if (!gone) process.stderr.write(`[codex] app-server (PID ${this.child.pid}) still running after SIGKILL, left behind\n`)
+      if (!gone) subsystemLogger('codex').warn({ pid: this.child.pid }, 'app-server still running after SIGKILL, left behind')
     })
     return this.ending
   }

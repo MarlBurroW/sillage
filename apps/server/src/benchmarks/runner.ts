@@ -2,7 +2,6 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { and, asc, desc, eq, inArray, lte, or } from 'drizzle-orm'
-import type { FastifyBaseLogger } from 'fastify'
 import type { PriceCatalog } from '../pricing/catalog.js'
 import { runCostUsd } from './cost.js'
 import {
@@ -66,6 +65,7 @@ import { listDeliverables } from './deliverables.js'
 import { readRunMetrics, readWaitingMs, RUN_METRICS_VERSION, upgradeSnapshot } from './metrics.js'
 import { detach } from '../detach.js'
 import { PeriodicTask } from '../lifecycle/periodic-task.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 import { conversationWorking, restingRunVerdict } from '../conversations/run-verdict.js'
 
 /**
@@ -284,15 +284,14 @@ function variantToDto(variant: BenchmarkVariant, announced: string | null, effor
 type Outcome = { status: 'succeeded' | 'failed' | 'timed_out'; error: string | null }
 
 export class BenchmarkRunner {
-  private logger: FastifyBaseLogger | null = null
   /** One sweep at a time; a creation or a cancellation during one asks for another right after it. */
-  private readonly loop = new PeriodicTask({ name: 'benchmark runner pass', everyMs: TICK_MS, run: (signal) => this.sweep(Date.now(), signal) })
+  private readonly loop: PeriodicTask
   /** Runs whose CLI is starting: a sweep during those seconds must not launch them twice. */
   private readonly launching = new Set<string>()
   /** Runs whose follow-up is being sent: their rows reopen only once the message is announced. */
   private readonly followingUp = new Set<string>()
   /** Check scripts, which run outside the sweeps and end with the runner. */
-  private readonly scripts = new ScriptRuns()
+  private readonly scripts: ScriptRuns
   /**
    * Short-lived stand-ins for run preview tokens, minted for the owner's live renderings. A link
    * hovered inside a production shows its address in the status bubble, which a recording or a
@@ -309,14 +308,17 @@ export class BenchmarkRunner {
     private readonly attachments: AttachmentStore,
     /** Absent in tests that do not look at costs. */
     private readonly prices: PriceCatalog | null = null,
-  ) {}
+    private readonly logger: Logger = subsystemLogger('benchmarks'),
+  ) {
+    this.loop = new PeriodicTask({ name: 'benchmark runner pass', everyMs: TICK_MS, run: (signal) => this.sweep(Date.now(), signal), logger })
+    this.scripts = new ScriptRuns(logger)
+  }
 
-  start(logger: FastifyBaseLogger): void {
-    this.logger = logger
+  start(): void {
     // A script killed with the previous process never reported: settle those runs again, which
     // reruns the script against the folder the session left.
     this.ctx.db.update(benchmarkRuns).set({ status: 'running' }).where(eq(benchmarkRuns.status, 'checking')).run()
-    this.loop.start(logger)
+    this.loop.start()
   }
 
   /**
@@ -325,7 +327,7 @@ export class BenchmarkRunner {
    * next start settles again.
    */
   async stop(): Promise<void> {
-    await Promise.all([this.loop.stop(), this.scripts.stop(this.logger)])
+    await Promise.all([this.loop.stop(), this.scripts.stop()])
   }
 
   /** Immediate sweep after a creation or cancellation, instead of waiting for the interval. */
@@ -346,7 +348,7 @@ export class BenchmarkRunner {
       if (signal.aborted) return
       await this.launchPending()
     } catch (err) {
-      this.logger?.error({ err }, 'benchmark sweep failed')
+      this.logger.error({ err }, 'benchmark sweep failed')
     }
   }
 
@@ -601,7 +603,7 @@ export class BenchmarkRunner {
     // Runs were opened to be measured, not continued: their threads go with them, as on deletion.
     for (const thread of removedThreads) {
       await deleteConversation(this.ctx.db, this.sessions, this.attachments, thread).catch((err: unknown) => {
-        this.logger?.warn({ err, conversation: thread }, 'removed benchmark variant left its conversation')
+        this.logger.warn({ err, conversation: thread }, 'removed benchmark variant left its conversation')
       })
     }
     this.kick()
@@ -856,7 +858,7 @@ export class BenchmarkRunner {
         .set({ status: 'failed', startedAt, finishedAt: Date.now(), error: `Launch failed: ${message}` })
         .where(and(eq(benchmarkRuns.id, run.id), eq(benchmarkRuns.status, 'pending')))
         .run()
-      this.logger?.warn({ err, run: run.id }, 'benchmark run failed to launch')
+      this.logger.warn({ err, run: run.id }, 'benchmark run failed to launch')
     } finally {
       this.launching.delete(run.id)
       this.touch(benchmark.id, Date.now())
@@ -974,7 +976,7 @@ export class BenchmarkRunner {
         result = { ...script, passed: !script.timedOut && script.exitCode === 0 }
       }
     } catch (err) {
-      this.logger?.warn({ err, run: run.id }, 'benchmark check failed to run')
+      this.logger.warn({ err, run: run.id }, 'benchmark check failed to run')
       result = { passed: false, exitCode: null, timedOut: false, stdout: '', stderr: err instanceof Error ? err.message : String(err), durationMs: 0 }
     } finally {
       await rm(scratch, { recursive: true, force: true })
@@ -1014,7 +1016,7 @@ export class BenchmarkRunner {
         const folder = this.runFolder(run.conversationId)
         if (folder) files = JSON.stringify(await listDeliverables(folder))
       } catch (err) {
-        this.logger?.warn({ err, run: run.id }, 'benchmark results could not be collected')
+        this.logger.warn({ err, run: run.id }, 'benchmark results could not be collected')
       }
     }
     this.ctx.db

@@ -8,6 +8,13 @@ const ANSWER_MS = 30_000
 /** A command the browser did not answer in time; it may still run it. */
 export class CdpTimeout extends Error {}
 
+/** The connection closed before the answer: the browser quit, crashed or was closed. */
+export class CdpClosed extends Error {
+  constructor() {
+    super('DevTools connection closed')
+  }
+}
+
 /**
  * The daemon's own DevTools connection to a browser, separate from the agent's: Chromium accepts
  * several clients, so the live view and takeover never go through Playwright and never disturb it.
@@ -44,7 +51,7 @@ export class CdpConnection extends EventEmitter {
     socket.addEventListener('close', () => {
       for (const waiter of this.pending.values()) {
         clearTimeout(waiter.timer)
-        waiter.reject(new Error('DevTools connection closed'))
+        waiter.reject(new CdpClosed())
       }
       this.pending.clear()
       this.emit('close')
@@ -71,7 +78,7 @@ export class CdpConnection extends EventEmitter {
 
   /** `timeoutMs` 0 waits for as long as the connection lasts: a person's navigation to a slow site. */
   send<T = unknown>(method: string, params: Record<string, unknown> = {}, sessionId?: string | null, timeoutMs = ANSWER_MS): Promise<T> {
-    if (this.socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('DevTools connection closed'))
+    if (this.socket.readyState !== WebSocket.OPEN) return Promise.reject(new CdpClosed())
     const id = this.nextId++
     return new Promise<T>((resolve, reject) => {
       const timer = timeoutMs > 0

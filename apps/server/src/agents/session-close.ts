@@ -1,5 +1,6 @@
 import type { SillageEvent } from '@sillage/protocol'
 import type { RunnerContext } from './types.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 /** A replacement using the same native storage must wait for the CLI to exit. */
 export class RunnerExitTimeout extends Error {}
@@ -12,6 +13,6 @@ export function journalDeath(ctx: Pick<RunnerContext, 'emit'>, error: ErrorEvent
     if (error) ctx.emit(error)
     ctx.emit({ type: 'session.ended', reason: 'interrupted' })
   } catch (err) {
-    console.error('sillage: session end not journaled', err)
+    subsystemLogger('sessions').error({ err }, 'session end not journaled')
   }
 }

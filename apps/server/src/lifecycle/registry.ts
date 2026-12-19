@@ -1,4 +1,4 @@
-import type { FastifyBaseLogger } from 'fastify'
+import type { Logger } from '../logging/logger.js'
 
 /**
  * How long a stop waits for work in progress (a periodic pass, a background batch). A pass may be
@@ -9,16 +9,16 @@ import type { FastifyBaseLogger } from 'fastify'
 export const STOP_WAIT_MS = 2_000
 
 /**
- * A part of the daemon that runs once the logger exists and ends at shutdown: a periodic loop, a
- * service holding processes or connections, the HTTP server itself. Nothing of the kind starts in
- * a constructor any more, so building the services (and every test that builds one) leaves
- * nothing running until `start`.
+ * A part of the daemon that runs once started and ends at shutdown: a periodic loop, a service
+ * holding processes or connections, the HTTP server itself. Nothing of the kind starts in a
+ * constructor any more, so building the services (and every test that builds one) leaves nothing
+ * running until `start`. Each logs through the logger it was built with.
  */
 export interface Lifecycle {
   /** Names the step in the shutdown log and in the steps `stop` reports as failed. */
   readonly name: string
   /** Called once, in registration order. Absent for what only has to be stopped (a pool of CLIs, the database). */
-  start?(log: FastifyBaseLogger): void
+  start?(): void
   stop(): Promise<void> | void
 }
 
@@ -34,6 +34,9 @@ export class LifecycleRegistry {
   /** One slot per `add`, several entries for `together`. */
   private readonly slots: Lifecycle[][] = []
   private readonly names = new Set<string>()
+
+  /** Logs the steps that fail, by name. */
+  constructor(private readonly logger: Logger) {}
 
   add(entry: Lifecycle): this {
     return this.together([entry])
@@ -60,23 +63,23 @@ export class LifecycleRegistry {
   }
 
   /** A start that throws is a boot failure: it propagates, as it did when `main.ts` called each start by hand. */
-  start(log: FastifyBaseLogger): void {
+  start(): void {
     for (const slot of this.slots) {
-      for (const entry of slot) entry.start?.(log)
+      for (const entry of slot) entry.start?.()
     }
   }
 
   /** Stops in reverse registration order. Returns the steps that failed, already logged; `failed` collects across registries. */
-  async stop(log: FastifyBaseLogger, failed: string[] = []): Promise<string[]> {
+  async stop(failed: string[] = []): Promise<string[]> {
     for (const slot of [...this.slots].reverse()) {
-      await Promise.all(slot.map((entry) => stopStep(log, failed, entry.name, () => entry.stop())))
+      await Promise.all(slot.map((entry) => stopStep(this.logger, failed, entry.name, () => entry.stop())))
     }
     return failed
   }
 }
 
 /** One shutdown step: a failure is logged and named in `failed`, never thrown, so the next step still runs. */
-export async function stopStep(log: FastifyBaseLogger, failed: string[], name: string, run: () => unknown): Promise<void> {
+export async function stopStep(log: Logger, failed: string[], name: string, run: () => unknown): Promise<void> {
   try {
     await run()
   } catch (err) {

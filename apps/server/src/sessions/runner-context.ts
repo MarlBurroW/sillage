@@ -50,6 +50,7 @@ import { WELCOME_TOOLS_OFF, welcomeToolDecision } from '../welcome/policy.js'
 import { linkedWorktreePaths } from '../worktrees/linked.js'
 import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import type { SessionAccounts } from './session-accounts.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 /**
  * Ties a runner's context to that runner rather than to its conversation. A stopped runner keeps
@@ -422,7 +423,8 @@ export class RunnerContextFactory {
         const entry = this.log.append(conversationId, event, raw, rawFormat ?? adapter.rawFormat)
         this.usage?.observe(conversationId, entry, raw)
         if (event.type === 'turn.completed' && conversation.projectId === null && !conversation.benchmarkId) {
-          void readPersonalMemory(this.db, personalMemoryDir(this.config.paths.memory, conversation.userId), conversation.userId, conversationId).catch(err => console.warn('Personal memory refresh failed', err))
+          void readPersonalMemory(this.db, personalMemoryDir(this.config.paths.memory, conversation.userId), conversation.userId, conversationId)
+            .catch((err: unknown) => subsystemLogger('memory', { conversationId }).warn({ err }, 'personal memory refresh failed'))
         }
         detach(this.hooks.notify(conversationId, event), 'notification of an absent user')
         // Journals suffice for open conversations folding events; conversation lists and

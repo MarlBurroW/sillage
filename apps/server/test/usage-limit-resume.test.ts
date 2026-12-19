@@ -49,7 +49,7 @@ async function harness(t: TestContext) {
   const dispatched: Array<{ userId: string; notification: OutgoingNotification }> = []
   const notifications = { dispatch: async (userId: string, notification: OutgoingNotification) => { dispatched.push({ userId, notification }) } }
   const service = new UsageLimitResumeService(db, log, sessions, notifications)
-  service.start({ warn: () => undefined } as never)
+  service.start()
   t.after(() => service.stop())
 
   const prefs = (patch: { enabled?: boolean; maxHours?: number; message?: string }) =>

@@ -49,12 +49,16 @@ export async function bootRealApp(t: TestContext, profile: InstanceProfile) {
   const { createServices, startServices, stopServices } = await import('../src/composition.js')
   const { buildApp } = await import('../src/http/app.js')
   const { INSTANCE_PROFILE } = await import('../src/instance/profile.js')
+  const { createRootLogger, installProcessLogger } = await import('../src/logging/logger.js')
   assert.equal(INSTANCE_PROFILE, profile)
 
   const config = loadConfig()
   // No agent CLI is launched: host sign-in checks and sandbox probes stay off.
   for (const agent of Object.values(config.agents)) agent.enabled = false
-  const { services, boot } = await createServices(config)
+  // As `main.ts` builds it, in JSON: the level comes from SILLAGE_LOG_LEVEL above.
+  const logger = createRootLogger({ level: config.env.logLevel, pretty: false })
+  t.after(installProcessLogger(logger))
+  const { services, boot } = await createServices(config, logger)
   const app = await buildApp(services)
   startServices(services, boot, app)
   let stopped = false

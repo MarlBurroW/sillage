@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { PLAYWRIGHT_MCP_PACKAGE, PLAYWRIGHT_MCP_VERSION, type BrowserEngineSource, type BrowserStatusDto } from '@sillage/protocol'
 import { resolveBinary } from '../agents/cli-binary.js'
+import { operationalEnv } from '../config.js'
 import { launchOf } from '../agents/launch.js'
 import { CdpConnection } from './cdp.js'
 import { BrowserLaunchError, startChromium, stopChromium } from './chromium.js'
@@ -245,7 +246,7 @@ export class BrowserInstall {
    * installed or removed meanwhile is picked up without restart.
    */
   private *engines(): Generator<BrowserEngine, undefined> {
-    const configured = process.env.SILLAGE_BROWSER_EXECUTABLE
+    const configured = operationalEnv().browserExecutable
     if (configured && existsSync(configured)) {
       yield { path: configured, source: 'config' }
       return

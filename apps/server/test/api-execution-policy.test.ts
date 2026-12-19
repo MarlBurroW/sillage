@@ -68,12 +68,12 @@ async function harness(t: TestContext, options: { policy?: ApiExecutionPolicy | 
   app.addHook('onRoute', (route) => { if (route.method === 'GET' || route.method === 'POST') routes.push(`${route.method} ${route.url}`) })
   const log = new EventLog(db)
   // The MCP bridge's children end with it, as the daemon stops it once the server has closed.
-  const lifecycle = new LifecycleRegistry()
+  const lifecycle = new LifecycleRegistry(app.log)
   registerV1Routes(app, ctx, { log, sessions, registry, webhooks: { trackMessage() {}, taskStopped() {} } as unknown as WebhookService }, lifecycle)
   registerApiTokenRoutes(app, ctx, registry)
   const requests = new AgentRequests(ctx, { sessions, registry, encryptionKey: Buffer.alloc(32, 1), log })
-  requests.start(app.log)
-  t.after(async () => { requests.stop(); await app.close(); await lifecycle.stop(app.log); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
+  requests.start()
+  t.after(async () => { requests.stop(); await app.close(); await lifecycle.stop(); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
   const headers = { authorization: `Bearer ${secret}` }
   const post = (url: string, payload: object) => app.inject({ method: 'POST', url, headers, payload })
   const initialize = async () => {

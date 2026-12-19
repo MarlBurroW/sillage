@@ -40,9 +40,9 @@ async function harness(t: TestContext, scopes: ApiScope[] = ['mcp'], projectIds:
   registerErrorHandler(app)
   const config = { paths: { database: dbPath, memory: join(dir, 'memory') } } as unknown as Config
   // The daemon stops the bridge, and the server processes of its sessions, once the server has closed.
-  const lifecycle = new LifecycleRegistry()
+  const lifecycle = new LifecycleRegistry(app.log)
   registerMcpRoutes(app, { db, config }, lifecycle)
-  t.after(async () => { await app.close(); await lifecycle.stop(app.log) })
+  t.after(async () => { await app.close(); await lifecycle.stop() })
 
   let counter = 0
   const post = (message: object, session?: string, auth = `Bearer ${secret}`) =>

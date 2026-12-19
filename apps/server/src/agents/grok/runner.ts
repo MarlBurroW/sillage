@@ -49,6 +49,7 @@ import {
 } from './tools.js'
 import { detach } from '../../detach.js'
 import { AgentSignInError } from '../sign-in-error.js'
+import { subsystemLogger, type Logger } from '../../logging/logger.js'
 
 /** Grok's words for a sign-in it cannot use mid-session; an expired one was not reproducible without real credentials. */
 const GROK_AUTH_FAILURE = /authentication required|unauthorized|\b401\b|grok login|sign in again/i
@@ -119,6 +120,11 @@ function permissionFlags(mode: GrokPermissionMode): { yoloMode: boolean; autoMod
 }
 
 export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRunner {
+
+  /** This conversation's CLI diagnostics, under its agent's subsystem. */
+  private get logger(): Logger {
+    return subsystemLogger('grok', { conversationId: this.conversationId })
+  }
   protected readonly label = 'Grok'
   /** Grok announces its commands again at every model step. */
   protected override readonly repeatsCommands = true
@@ -1092,7 +1098,7 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
   async reloadSkillLibrary(): Promise<void> {
     if (!this.client) return
     await this.client.request('_x.ai/plugins/reload', { sessionId: this.sessionId }).catch((err: unknown) => {
-      process.stderr.write(`[grok ${this.conversationId}] relecture des skills impossible : ${err instanceof Error ? err.message : String(err)}\n`)
+      this.logger.warn({ err }, 'skills not reloaded')
     })
   }
 

@@ -1,6 +1,7 @@
 import { query, type Options, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { AsyncQueue } from '../async-queue.js'
 import { sdkExecutable } from '../launch.js'
+import { subsystemLogger } from '../../logging/logger.js'
 
 /**
  * Open Claude session for a control request, then close.
@@ -24,7 +25,7 @@ interface ControlSessionOptions {
    */
   executable: () => Promise<string>
   cwd: string
-  /** Forwarded stderr prefix: `[claude <tag>]`. */
+  /** Names the probe in its forwarded stderr lines (`probe` under the `claude` subsystem). */
   tag: string
   timeoutMs?: number
   /** Probe-specific launch options beyond common base. */
@@ -50,7 +51,7 @@ export async function withControlSession<T>(
         abortController: abort,
         pathToClaudeCodeExecutable: sdkExecutable(await executable()),
         // CLI stderr alone explains probe failure: discarding leaves unexplained 502.
-        stderr: (data) => process.stderr.write(`[claude ${tag}] ${data}`),
+        stderr: (data) => subsystemLogger('claude', { probe: tag }).info({ stderr: data.trimEnd() }, 'CLI stderr'),
       },
     })
 

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, isNotNull, isNull, lte, or } from 'drizzle-orm'
-import type { FastifyBaseLogger } from 'fastify'
 import {
   boardLinks,
   cardIssues,
@@ -29,6 +28,7 @@ import { badRequest, notFound, conflict, Refusal } from '../errors.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { PeriodicTask } from '../lifecycle/periodic-task.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 /** Minute precision suffices for deadlines and delayed deliveries. */
 const TICK_MS = 30_000
@@ -63,18 +63,19 @@ function stamp(ms: number): string {
 
 /** Decisions requested by autonomous sessions. Human-opened sessions ask in conversations with someone reading; scheduled tasks, automations and board maintenance have nobody present. They deposit requests without blocking and finish or continue turns; answers return as messages, surviving restarts unlike native CLI requests that die with processes. */
 export class DecisionService {
-  private logger: FastifyBaseLogger | null = null
-  private readonly loop = new PeriodicTask({ name: 'decision expiry pass', everyMs: TICK_MS, first: 'start', run: (signal) => this.pass(signal) })
+  private readonly loop: PeriodicTask
 
   constructor(
     private readonly ctx: AppContext,
     private readonly sessions: Pick<SessionManager, 'sendMessage'>,
     private readonly notifications: Pick<Notifications, 'dispatch' | 'decisionsChanged' | 'resolve'>,
-  ) {}
+    private readonly logger: Logger = subsystemLogger('decisions'),
+  ) {
+    this.loop = new PeriodicTask({ name: 'decision expiry pass', everyMs: TICK_MS, first: 'start', run: (signal) => this.pass(signal), logger })
+  }
 
-  start(logger: FastifyBaseLogger): void {
-    this.logger = logger
-    this.loop.start(logger)
+  start(): void {
+    this.loop.start()
   }
 
   /** Waits for the pass in progress (bounded, `PeriodicTask`); none starts afterwards. */
@@ -329,7 +330,7 @@ export class DecisionService {
         await this.deliver(row)
       }
     } catch (err) {
-      this.logger?.warn({ err }, 'decision sweep failed')
+      this.logger.warn({ err }, 'decision sweep failed')
     }
   }
 
@@ -354,7 +355,7 @@ export class DecisionService {
         await this.sessions.sendMessage(row.conversationId, randomUUID(), this.message(row))
       } catch (err) {
         // Retry delivery next pass; decisions themselves are already resolved.
-        this.logger?.warn({ err, decision: row.id }, 'decision answer not delivered')
+        this.logger.warn({ err, decision: row.id }, 'decision answer not delivered')
         return
       }
     }
@@ -434,7 +435,7 @@ export class DecisionService {
           projectName: project?.name ?? '',
         },
       })
-      .catch((err: unknown) => this.logger?.warn({ err, decision: row.id }, 'decision notification not sent'))
+      .catch((err: unknown) => this.logger.warn({ err, decision: row.id }, 'decision notification not sent'))
   }
 
   private toDtos(rows: DecisionRow[]): DecisionDto[] {

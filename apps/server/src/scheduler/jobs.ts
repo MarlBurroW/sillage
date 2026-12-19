@@ -35,7 +35,7 @@ export function registerMaintenanceJobs(
     schedule: '30 4 * * *',
     run: async () => {
       const orphans = await deps.attachments.purgeOrphans()
-      if (orphans > 0) deps.log.info({ orphans }, 'pieces jointes orphelines supprimees')
+      if (orphans > 0) deps.log.info({ orphans }, 'orphan attachments removed')
       const outputs = await deps.attachments.purgeOrphanOutputs()
       if (outputs > 0) deps.log.info({ outputs }, 'orphan conversation outputs folders removed')
     },

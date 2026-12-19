@@ -2,6 +2,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { UpdateChannel } from '@sillage/protocol'
+import { operationalEnv } from '../config.js'
 import { INSTANCE_PROFILE } from '../instance/profile.js'
 
 /** Real path of this module: inside `<install>/releases/<version>/` when started through the `current` link. */
@@ -27,10 +28,11 @@ export function detectChannel(modulePath: string = MODULE_PATH): UpdateChannel {
   // Desktop replaces the entire app with its new version; its bundled server
   // bundles never modifies its own files.
   if (INSTANCE_PROFILE === 'desktop') return 'desktop'
-  if (process.env.SILLAGE_UPDATE_CHANNEL === 'docker' || existsSync('/.dockerenv')) {
+  const env = operationalEnv()
+  if (env.updateChannel === 'docker' || existsSync('/.dockerenv')) {
     return 'docker'
   }
-  const dir = process.env.SILLAGE_INSTALL_DIR
+  const dir = env.installDir
   if (dir && runsFromInstall(dir, modulePath)) return 'installer'
   return 'none'
 }
@@ -43,7 +45,7 @@ export function containerSetup(channel: UpdateChannel = detectChannel(), env: No
 
 /** Installer layout root containing releases and the current symlink. */
 export function installDir(): string {
-  const dir = process.env.SILLAGE_INSTALL_DIR
+  const dir = operationalEnv().installDir
   if (!dir) throw new Error('SILLAGE_INSTALL_DIR non défini')
   return dir
 }

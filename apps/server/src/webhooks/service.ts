@@ -1,7 +1,6 @@
 import { conversationPath, turnOutcome } from '@sillage/protocol'
 import { createHmac, randomUUID } from 'node:crypto'
 import { and, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
-import type { FastifyBaseLogger } from 'fastify'
 import {
   apiTaskOptions,
   apiTokens,
@@ -15,6 +14,7 @@ import type { EventLog } from '../events/event-log.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { detach } from '../detach.js'
 import { PeriodicTask } from '../lifecycle/periodic-task.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 /** Task webhook delivery and response-deadline monitoring. Listen to all journal events but retain only API tasks whose token or task declares a URL. Persist deliveries before their first attempt so restarts retry unsent notifications, whose loss callers cannot detect. Always deliver regardless of humans viewing conversations: never inherit push `isWatched` filtering, designed for humans already at their screens rather than machine callers. */
 
@@ -62,7 +62,7 @@ export class WebhookService {
    * One scan at a time. Not cut short at shutdown: what `shutdownFlush` queued is attempted until
    * the stop stops waiting, and stays queued for the next start otherwise.
    */
-  private readonly scans = new PeriodicTask({ name: 'webhook delivery', everyMs: SCAN_INTERVAL_MS, first: 'start', run: () => this.deliverDue() })
+  private readonly scans: PeriodicTask
   /** Armed deadlines by requestId, lost on restart like requests themselves. */
   private readonly deadlines = new Map<string, NodeJS.Timeout>()
   /** Latest API message per conversation for correlating subsequent `task.completed`. In memory: after restart correlation is null, as the payload contract specifies. */
@@ -74,11 +74,14 @@ export class WebhookService {
     private readonly sessions: SessionManager,
     /** Configured `server.publicUrl`; empty leaves payload links relative. */
     private readonly publicUrl: string,
-  ) {}
+    logger: Logger = subsystemLogger('webhooks'),
+  ) {
+    this.scans = new PeriodicTask({ name: 'webhook delivery', everyMs: SCAN_INTERVAL_MS, first: 'start', run: () => this.deliverDue(), logger })
+  }
 
-  start(logger?: FastifyBaseLogger): void {
+  start(): void {
     this.unsubscribe = this.log.subscribeAll((entry) => this.onEvent(entry))
-    this.scans.start(logger)
+    this.scans.start()
   }
 
   /** Waits for the scan in progress (bounded, `PeriodicTask`); none starts afterwards. */

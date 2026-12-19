@@ -24,13 +24,13 @@ export function registerHealthRoutes(app: FastifyInstance, lifecycle: LifecycleR
   // Measured from the start of the services, as soon as anything can stall the loop.
   lifecycle.add({
     name: 'loopDelay',
-    start: (log) => {
+    start: () => {
       histogram.enable()
       timer = setInterval(() => {
         loop = { p99Ms: Math.round(histogram.percentile(99) / 1e6), maxMs: Math.round(histogram.max / 1e6) }
         histogram.reset()
         // After the fact, a stuck session is otherwise unexplained: say when the daemon stopped answering.
-        if (loop.maxMs >= LOOP_STALL_MS) log.warn({ loopMaxMs: loop.maxMs, loopP99Ms: loop.p99Ms }, 'event loop stalled')
+        if (loop.maxMs >= LOOP_STALL_MS) app.log.warn({ loopMaxMs: loop.maxMs, loopP99Ms: loop.p99Ms }, 'event loop stalled')
       }, LOOP_WINDOW_MS)
       timer.unref()
     },

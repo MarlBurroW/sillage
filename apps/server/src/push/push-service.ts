@@ -6,6 +6,7 @@ import { pushSubscriptions, type Db } from '@sillage/db'
 import { randomUUID } from 'node:crypto'
 import type { PushDeliveryDto, PushDeviceDto, PushPayload, PushServiceKind, PushTestDto } from '@sillage/protocol'
 import { detach } from '../detach.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 /** Web Push notifications. The server needs no third-party account: VAPID authenticates directly with browser push services without Google or Apple accounts. Instance-specific key pairs are generated on first startup. Notify only what users cannot see: agents requesting decisions or turns ending while attention is elsewhere. Notifying everything would mean nobody reads anything. */
 
@@ -73,18 +74,8 @@ function loadOrCreateKeys(dataDir: string): VapidKeys {
   return generated
 }
 
-/** Logging interface needed by this service without depending on Fastify. */
-interface Logger {
-  warn: (obj: unknown, message: string) => void
-}
-
 export class PushService {
   readonly publicKey: string
-  /** Fallback logger until the application's logger exists: the application is built after this injected service. Writing stderr is better than swallowing delivery failures. */
-  private log: Logger = {
-    warn: (obj, message) => process.stderr.write(`[push] ${message} ${JSON.stringify(obj)}\n`),
-  }
-
   private readonly keys: VapidKeys
   private readonly tests = new Map<string, PushTestDto & { userId: string }>()
 
@@ -93,13 +84,10 @@ export class PushService {
     dataDir: string,
     /** Configured public instance address, preferred as subject when HTTPS. */
     private readonly publicUrl = '',
+    private readonly log: Logger = subsystemLogger('push'),
   ) {
     this.keys = loadOrCreateKeys(dataDir)
     this.publicKey = this.keys.publicKey
-  }
-
-  setLogger(log: Logger): void {
-    this.log = log
   }
 
   subscribe(

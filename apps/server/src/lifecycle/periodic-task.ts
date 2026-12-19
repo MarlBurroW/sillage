@@ -1,9 +1,8 @@
-import type { FastifyBaseLogger } from 'fastify'
-import { detach } from '../detach.js'
+import type { Logger } from '../logging/logger.js'
 import { settlesWithin, STOP_WAIT_MS, type Lifecycle } from './registry.js'
 
 export interface PeriodicTaskOptions {
-  /** The loop's label: an escaped rejection is logged as `sillage: <name> failed`, as each loop's own `detach` did. */
+  /** The loop's label: an escaped rejection is logged as `<name> failed`, with the name as `task`, as each loop's own `detach` did. */
   name: string
   everyMs: number
   /**
@@ -17,6 +16,8 @@ export interface PeriodicTaskOptions {
    * process left), one period later (`'period'`, the default), or after this many milliseconds.
    */
   first?: 'start' | 'period' | number
+  /** The owning service's: a rejection that escapes a pass, and a pass still running when the stop gives up on it, are logged there. */
+  logger: Logger
   /** Bounds the wait in `stop`; tests shorten it. */
   stopWaitMs?: number
 }
@@ -39,7 +40,6 @@ export class PeriodicTask implements Lifecycle {
   private stopped = false
   private current: Promise<void> | null = null
   private readonly aborts = new AbortController()
-  private log: FastifyBaseLogger | null = null
 
   constructor(private readonly options: PeriodicTaskOptions) {
     this.name = options.name
@@ -50,9 +50,8 @@ export class PeriodicTask implements Lifecycle {
     return this.timer !== null
   }
 
-  start(log?: FastifyBaseLogger): void {
+  start(): void {
     if (this.timer || this.stopped) return
-    this.log = log ?? null
     const { everyMs, first = 'period' } = this.options
     this.timer = setInterval(() => this.fire(), everyMs)
     this.timer.unref()
@@ -99,12 +98,13 @@ export class PeriodicTask implements Lifecycle {
     const running = this.current
     if (!running) return
     if (!await settlesWithin(running, this.options.stopWaitMs ?? STOP_WAIT_MS)) {
-      this.log?.warn({ task: this.name }, 'periodic pass still running at shutdown, not waited for')
+      this.options.logger.warn({ task: this.name }, 'periodic pass still running at shutdown, not waited for')
     }
   }
 
   private fire(): void {
-    detach(this.tick(), this.name)
+    // `detach`'s line, under the owning service's subsystem rather than `daemon`.
+    this.tick().catch((err: unknown) => this.options.logger.error({ err, task: this.name }, `${this.name} failed`))
   }
 
   private async pass(run: PeriodicTaskOptions['run']): Promise<void> {

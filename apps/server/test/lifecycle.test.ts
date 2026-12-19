@@ -46,15 +46,15 @@ test('the registry starts in order, stops in reverse, and entries stopping toget
       calls.push(`stopped ${name}`)
     },
   })
-  const registry = new LifecycleRegistry()
+  const registry = new LifecycleRegistry(log)
     .add(entry('database'))
     .together([entry('sessions', 30), entry('browsers', 10)])
     .add({ name: 'logins', stop: () => { calls.push('stop logins') } })
   assert.deepEqual(registry.order(), [['database'], ['sessions', 'browsers'], ['logins']])
 
-  registry.start(log)
+  registry.start()
   assert.deepEqual(calls.splice(0), ['start database', 'start sessions', 'start browsers'])
-  assert.deepEqual(await registry.stop(log), [])
+  assert.deepEqual(await registry.stop(), [])
   assert.deepEqual(calls, [
     'stop logins',
     // Both begin before either ends, in registration order; the next slot waits for both.
@@ -66,12 +66,12 @@ test('the registry starts in order, stops in reverse, and entries stopping toget
 test('a stop that throws is logged with its step and the rest still stop', async () => {
   const { log, lines } = recorder()
   const stopped: string[] = []
-  const registry = new LifecycleRegistry()
+  const registry = new LifecycleRegistry(log)
     .add({ name: 'database', stop: () => { stopped.push('database') } })
     .add({ name: 'board', stop: () => { throw new Error('board broke') } })
     .add({ name: 'relay', stop: async () => { throw new Error('relay broke') } })
   const failed = ['earlier']
-  assert.deepEqual(await registry.stop(log, failed), ['earlier', 'relay', 'board'])
+  assert.deepEqual(await registry.stop(failed), ['earlier', 'relay', 'board'])
   assert.deepEqual(stopped, ['database'])
   assert.deepEqual(lines.map((line) => [line.level, (line.fields as { step: string }).step, line.message]), [
     ['error', 'relay', 'shutdown step failed'],
@@ -82,7 +82,7 @@ test('a stop that throws is logged with its step and the rest still stop', async
 
 test('a periodic task never overlaps its passes, and kicks during one run once after it', async (t) => {
   const pass = controlledPass()
-  const task = new PeriodicTask({ name: 'test pass', everyMs: 10, run: pass.run })
+  const task = new PeriodicTask({ name: 'test pass', everyMs: 10, run: pass.run, logger: recorder().log })
   t.after(() => task.stop())
   task.start()
   assert.equal(pass.state.started, 0, 'the first pass comes one period after start')
@@ -102,14 +102,15 @@ test('a periodic task never overlaps its passes, and kicks during one run once a
 })
 
 test('a periodic task runs its first pass at start, or after the delay asked', async (t) => {
+  const { log } = recorder()
   let now = 0
-  const atStart = new PeriodicTask({ name: 'at start', everyMs: 1000, first: 'start', run: () => { now++ } })
+  const atStart = new PeriodicTask({ name: 'at start', everyMs: 1000, first: 'start', run: () => { now++ }, logger: log })
   t.after(() => atStart.stop())
   atStart.start()
   assert.equal(now, 1, 'inside start, before it returns')
 
   let later = 0
-  const delayed = new PeriodicTask({ name: 'later', everyMs: 1000, first: 20, run: () => { later++ } })
+  const delayed = new PeriodicTask({ name: 'later', everyMs: 1000, first: 20, run: () => { later++ }, logger: log })
   t.after(() => delayed.stop())
   delayed.start()
   assert.equal(later, 0)
@@ -118,7 +119,7 @@ test('a periodic task runs its first pass at start, or after the delay asked', a
 
 test('stop waits for the pass in progress, aborts its signal, and nothing runs after it', async () => {
   const pass = controlledPass()
-  const task = new PeriodicTask({ name: 'test pass', everyMs: 5, first: 'start', run: pass.run })
+  const task = new PeriodicTask({ name: 'test pass', everyMs: 5, first: 'start', run: pass.run, logger: recorder().log })
   task.start()
   assert.equal(pass.state.started, 1)
   let stopped = false
@@ -140,8 +141,8 @@ test('stop waits for the pass in progress, aborts its signal, and nothing runs a
 
 test('stop gives up on a pass that hangs, after its bound, and says so', async () => {
   const { log, lines } = recorder()
-  const task = new PeriodicTask({ name: 'hanging pass', everyMs: 1000, first: 'start', stopWaitMs: 30, run: () => new Promise(() => {}) })
-  task.start(log)
+  const task = new PeriodicTask({ name: 'hanging pass', everyMs: 1000, first: 'start', stopWaitMs: 30, run: () => new Promise(() => {}), logger: log })
+  task.start()
   const began = Date.now()
   await task.stop()
   assert.ok(Date.now() - began >= 25)
@@ -150,24 +151,26 @@ test('stop gives up on a pass that hangs, after its bound, and says so', async (
   ])
 })
 
-test('a pass that rejects is logged as its loop used to, and the task goes on', async (t) => {
-  const errors: unknown[][] = []
-  t.mock.method(console, 'error', (...args: unknown[]) => { errors.push(args) })
+test('a pass that rejects is logged as its loop used to, through the owner\'s logger, and the task goes on', async () => {
+  const { log, lines } = recorder()
   let passes = 0
-  const task = new PeriodicTask({ name: 'failing pass', everyMs: 10, first: 'start', run: async () => { passes++; throw new Error('boom') } })
+  const task = new PeriodicTask({ name: 'failing pass', everyMs: 10, first: 'start', run: async () => { passes++; throw new Error('boom') }, logger: log })
   task.start()
   await delay(35)
   await task.stop()
   assert.ok(passes >= 2, 'the next period runs again')
-  assert.equal(errors[0]?.[0], 'sillage: failing pass failed')
+  const [first] = lines
+  assert.equal(first?.level, 'error')
+  assert.equal(first?.message, 'failing pass failed')
+  assert.equal((first?.fields as { task: string; err: Error }).task, 'failing pass')
+  assert.match((first?.fields as { err: Error }).err.message, /boom/)
   // A direct tick gives the failure to its caller.
-  await assert.rejects(new PeriodicTask({ name: 'direct', everyMs: 1000, run: async () => { throw new Error('direct') } }).tick(), /direct/)
+  await assert.rejects(new PeriodicTask({ name: 'direct', everyMs: 1000, run: async () => { throw new Error('direct') }, logger: log }).tick(), /direct/)
 })
 
 test('background jobs are aborted at stop and their batch in progress is waited for', async () => {
   const { log } = recorder()
-  const jobs = new BackgroundJobs()
-  jobs.start(log)
+  const jobs = new BackgroundJobs(log)
   const batches: number[] = []
   let finished = false
   jobs.run(async (signal) => {

@@ -1,7 +1,7 @@
 /** Minimal GitHub API for board issue/comment reads and writes. Injectable `fetch` lets tests simulate GitHub. */
 
-/** Replaceable for UI checks using local fake GitHub servers: demonstrations must never reach real GitHub. */
-const API = process.env.SILLAGE_GITHUB_API_URL?.replace(/\/+$/, '') || 'https://api.github.com'
+import { operationalEnv } from '../config.js'
+
 const PER_PAGE = 100
 /** Initial reads stop here for large repositories: boards are not mirrors. */
 const MAX_PAGES = 10
@@ -158,7 +158,8 @@ export class GitHubIssues {
   private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
     let response: Response
     try {
-      response = await this.fetcher(`${API}${path}`, {
+      // `SILLAGE_GITHUB_API_URL` for UI checks using local fake GitHub servers: demonstrations must never reach real GitHub.
+      response = await this.fetcher(`${operationalEnv().githubApiUrl}${path}`, {
         method,
         headers: {
           authorization: `Bearer ${this.token}`,

@@ -5,7 +5,6 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { desc, eq, sql } from 'drizzle-orm'
 import { conversations, projects, users, type Db, type SqliteHandle } from '@sillage/db'
 import { STORAGE_DELETE_DAYS, STORAGE_RETENTION_DAYS, type NotificationSource, type StorageCompactionRequest, type StorageDto, type StoragePlaceDto, type StorageSettings } from '@sillage/protocol'
-import type { FastifyBaseLogger } from 'fastify'
 import type { JournalMediaMaintenance } from '../events/journal-media-maintenance.js'
 import { moveFreeFloor } from '../events/journal-media-maintenance.js'
 import { workingSessions } from '../conversations/working.js'
@@ -13,6 +12,7 @@ import type { Notifications } from '../notifications/dispatcher.js'
 import { diskMargin, mountPoint } from '../resources/readings.js'
 import { restartService } from '../restart.js'
 import { settlesWithin, STOP_WAIT_MS } from '../lifecycle/registry.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 import { cancelCompaction, compactionState, freeBytes, isVolatile, pageStats, pendingCompaction, requestCompaction, sameDisk, vacuumMode } from './compaction.js'
 import { StorageMeasure } from './measure.js'
 import { deleteArchived, estimates, lightenArchived } from './retention.js'
@@ -40,6 +40,8 @@ export interface StorageServiceDeps {
   deleteConversation: (id: string) => Promise<void>
   /** False on Desktop: the app restarts the server, so a conversion waits for the next launch. */
   canRestart: boolean
+  /** The process logger's `storage` child otherwise. */
+  logger?: Logger
 }
 
 export class StorageService {
@@ -52,20 +54,20 @@ export class StorageService {
   private readonly stopping = new AbortController()
   /** What runs in the background, for `stop` to wait for before the database closes. */
   private readonly running = new Set<Promise<unknown>>()
-  private log: FastifyBaseLogger | null = null
+  private readonly log: Logger
 
   constructor(private readonly deps: StorageServiceDeps) {
     this.measure = new StorageMeasure(deps.db, deps.databasePath, deps.mediaDir)
+    this.log = deps.logger ?? subsystemLogger('storage')
   }
 
-  start(log: FastifyBaseLogger): void {
-    this.log = log
+  start(): void {
     // A conversion planned for a calm moment survives restarts: keep watching for one.
     if (pendingCompaction(this.deps.dataDir)?.when === 'idle') this.watchIdle()
     // Journals written before images moved out still carry them: move them in the background.
     this.moveTimer = setTimeout(() => {
       this.moveTimer = null
-      this.moveImages().catch((err: unknown) => log.warn({ err }, 'journal image move failed'))
+      this.moveImages().catch((err: unknown) => this.log.warn({ err }, 'journal image move failed'))
     }, MOVE_AFTER_START_MS)
     this.moveTimer.unref()
   }
@@ -82,7 +84,7 @@ export class StorageService {
     this.stopping.abort()
     if (this.running.size === 0) return
     if (!await settlesWithin(Promise.allSettled([...this.running]), STOP_WAIT_MS)) {
-      this.log?.warn('storage work still running at shutdown, not waited for')
+      this.log.warn('storage work still running at shutdown, not waited for')
     }
   }
 
@@ -194,7 +196,7 @@ export class StorageService {
   moveImages(): Promise<void> {
     if (this.moving) return Promise.resolve()
     if (this.stopping.signal.aborted) return Promise.resolve()
-    const moving = this.track(this.deps.media.moveAll(this.log ?? undefined, this.stopping.signal).then(() => undefined))
+    const moving = this.track(this.deps.media.moveAll(this.stopping.signal).then(() => undefined))
       .finally(() => { this.moving = null })
     this.moving = moving
     return moving
@@ -204,7 +206,7 @@ export class StorageService {
     const { retentionDays } = readStorageSettings(this.deps.db)
     if (retentionDays === null) return { sessions: 0, bytes: 0 }
     const result = await lightenArchived(this.deps.db, retentionDays)
-    this.reclaim().catch((error: unknown) => this.log?.warn({ err: error }, 'storage reclaim failed'))
+    this.reclaim().catch((error: unknown) => this.log.warn({ err: error }, 'storage reclaim failed'))
     return result
   }
 
@@ -217,16 +219,16 @@ export class StorageService {
     if (stopped()) return
     if (settings.retentionDays !== null) {
       const lightened = await lightenArchived(db, settings.retentionDays)
-      if (lightened.sessions) this.log?.info(lightened, 'archived sessions lightened')
+      if (lightened.sessions) this.log.info(lightened, 'archived sessions lightened')
     }
     if (stopped()) return
     if (settings.deleteArchivedDays !== null) {
       const deleted = await deleteArchived(db, settings.deleteArchivedDays, this.deps.deleteConversation)
-      if (deleted.sessions) this.log?.info(deleted, 'archived sessions deleted')
+      if (deleted.sessions) this.log.info(deleted, 'archived sessions deleted')
     }
     if (stopped()) return
     const removed = await media.collect()
-    if (removed) this.log?.info({ removed }, 'unreferenced journal images removed')
+    if (removed) this.log.info({ removed }, 'unreferenced journal images removed')
     if (stopped()) return
     await this.reclaim()
     if (stopped()) return

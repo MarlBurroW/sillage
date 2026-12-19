@@ -1,5 +1,4 @@
 import { and, count, eq, gt, inArray } from 'drizzle-orm'
-import type { FastifyBaseLogger } from 'fastify'
 import {
   automationDeliveries,
   automationWebhooks,
@@ -13,6 +12,7 @@ import type { AutomationEvent, DeliveryReason, DeliveryVerdict, WebhookSettings 
 import type { AppContext } from '../context.js'
 import { detach } from '../detach.js'
 import type { Notifications } from '../notifications/dispatcher.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
 import { launchRefusal } from '../sessions/agent-requests.js'
 import {
@@ -36,7 +36,6 @@ export interface ReceiveResult {
 
 /** Receives webhook calls and decides their outcome in order: signature, replay, pause, conditions and script, launch chain, circuit breaker, available capacity. Launches nothing directly: accepted calls become `queued` and wake the scheduler to run them on its sweep. GitHub abandons calls after ten seconds, while opening CLI sessions takes longer. Safeguards after conditions are outside script control: scripts always returning 'launch' trip the circuit breaker rather than sustain loops. */
 export class AutomationReceiver {
-  private logger: FastifyBaseLogger | null = null
 
   constructor(
     private readonly ctx: AppContext,
@@ -44,11 +43,8 @@ export class AutomationReceiver {
     readonly key: Buffer,
     private readonly tasks: TaskScheduler,
     private readonly notifications: Pick<Notifications, 'dispatch'>,
+    private readonly logger: Logger = subsystemLogger('automations'),
   ) {}
-
-  setLogger(logger: FastifyBaseLogger): void {
-    this.logger = logger
-  }
 
   async receive(
     token: string,
@@ -201,7 +197,7 @@ export class AutomationReceiver {
     const now = Date.now()
     this.ctx.db.update(automationWebhooks).set({ trippedAt: now }).where(eq(automationWebhooks.taskId, hook.taskId)).run()
     this.ctx.db.update(scheduledTasks).set({ enabled: false, updatedAt: now }).where(eq(scheduledTasks.id, task.id)).run()
-    this.logger?.warn({ task: task.id }, 'automation circuit breaker tripped')
+    this.logger.warn({ task: task.id }, 'automation circuit breaker tripped')
     detach(this.notifications.dispatch(task.userId, {
       kind: 'scheduleFailed',
       source: { type: 'schedule', id: task.id },

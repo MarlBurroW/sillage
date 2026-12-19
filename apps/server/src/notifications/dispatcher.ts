@@ -44,6 +44,7 @@ import {
   setMute,
 } from './store.js'
 import { Refusal } from '../errors.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 /** System notifications show at most two buttons where they show any (Chrome's `Notification.maxActions`). */
 const PUSH_ACTIONS = 2
@@ -101,6 +102,7 @@ export class Notifications {
   /** Where notification files go; without it (tests), files are dropped and the text still goes. */
   private readonly attachments?: Pick<AttachmentStore, 'save' | 'removeForNotification'>
   private readonly presence: Presence
+  private readonly logger: Logger
 
   constructor(
     private readonly db: Db,
@@ -109,10 +111,12 @@ export class Notifications {
       attachments?: Pick<AttachmentStore, 'save' | 'removeForNotification'>
       /** Open tabs, which the WebSocket hub fills (`PresencePort`); absent in tests, where nobody is present. */
       presence?: Presence
+      logger?: Logger
     } = {},
   ) {
     this.attachments = options.attachments
     this.presence = options.presence ?? new PresencePort()
+    this.logger = options.logger ?? subsystemLogger('notifications')
   }
 
   decisionsChanged(userId: string): void {
@@ -166,7 +170,7 @@ export class Notifications {
     try {
       for (const userId of resolveNotifications(this.db, source, kind)) this.presence.notificationsChanged?.(userId)
     } catch (err) {
-      process.stderr.write(`[notifications] ${source.type} ${source.id} not resolved: ${err instanceof Error ? err.message : String(err)}\n`)
+      this.logger.warn({ err, source }, 'notifications not resolved')
     }
   }
 
@@ -254,7 +258,7 @@ export class Notifications {
       if (recorded.merged === 'tag') await this.attachments?.removeForNotification(recorded.id)
     } catch (err) {
       // A history that failed to record must not swallow the toast and push themselves.
-      process.stderr.write(`[notifications] not kept for ${userId}: ${err instanceof Error ? err.message : String(err)}\n`)
+      this.logger.warn({ err, userId }, 'notification not kept in the history')
       return null
     }
     const { id, tag } = recorded
@@ -270,7 +274,7 @@ export class Notifications {
         if (kept) saved.push(kept)
       } catch (err) {
         // A full disk loses the file, not the notification.
-        process.stderr.write(`[notifications] file ${file.filename} not kept for ${userId}: ${err instanceof Error ? err.message : String(err)}\n`)
+        this.logger.warn({ err, userId, filename: file.filename }, 'notification file not kept')
       }
     }
     this.presence.notificationsChanged?.(userId)

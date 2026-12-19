@@ -1,18 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { detach, faultHandlers } from '../src/detach.js'
-
-/** Silences the expected error lines and returns what was logged. */
-function captureErrors(t: { after: (fn: () => void) => void }): unknown[][] {
-  const logged: unknown[][] = []
-  const original = console.error
-  console.error = (...args: unknown[]) => { logged.push(args) }
-  t.after(() => { console.error = original })
-  return logged
-}
+import { captureProcessLogs } from './log-support.js'
 
 test('detach logs a rejection instead of leaving it unhandled', async (t) => {
-  const logged = captureErrors(t)
+  const logged = captureProcessLogs(t)
   let unhandled = false
   const onUnhandled = () => { unhandled = true }
   process.on('unhandledRejection', onUnhandled)
@@ -23,11 +15,16 @@ test('detach logs a rejection instead of leaving it unhandled', async (t) => {
 
   assert.equal(unhandled, false)
   assert.equal(logged.length, 1)
-  assert.match(String(logged[0]![0]), /message delivery failed/)
+  const [line] = logged
+  assert.equal(line!.level, 'error')
+  assert.equal(line!.msg, 'message delivery failed')
+  assert.equal(line!.subsystem, 'daemon')
+  assert.equal(line!.task, 'message delivery')
+  assert.match((line!.err as { message: string }).message, /Conversation inconnue : gone/)
 })
 
 test('an unhandled rejection is logged and the process keeps running', (t) => {
-  const logged = captureErrors(t)
+  const logged = captureProcessLogs(t)
   const exits: number[] = []
   const handlers = faultHandlers({ onFatal: async () => {}, exit: (code) => exits.push(code) })
 
@@ -35,11 +32,14 @@ test('an unhandled rejection is logged and the process keeps running', (t) => {
   handlers.onRejection(new Error('again'))
 
   assert.deepEqual(exits, [])
-  assert.equal(logged.length, 2)
+  assert.deepEqual(logged.map((line) => [line.level, line.msg]), [
+    ['error', 'unhandled rejection, daemon kept running'],
+    ['error', 'unhandled rejection, daemon kept running'],
+  ])
 })
 
 test('an uncaught exception shuts down once, then exits with a failure code', async (t) => {
-  captureErrors(t)
+  const logged = captureProcessLogs(t)
   const exits: number[] = []
   let shutdowns = 0
   const handlers = faultHandlers({ onFatal: async () => { shutdowns++ }, exit: (code) => exits.push(code) })
@@ -50,10 +50,11 @@ test('an uncaught exception shuts down once, then exits with a failure code', as
 
   assert.equal(shutdowns, 1)
   assert.deepEqual(exits, [1])
+  assert.deepEqual(logged.map((line) => line.level), ['fatal', 'fatal'], 'the second exception is still logged')
 })
 
 test('a shutdown that throws or hangs still ends the process', async (t) => {
-  captureErrors(t)
+  captureProcessLogs(t)
   const failing: number[] = []
   faultHandlers({ onFatal: async () => { throw new Error('stopAll failed') }, exit: (code) => failing.push(code) })
     .onException(new Error('boom'))

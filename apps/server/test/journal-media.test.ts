@@ -148,7 +148,7 @@ test('a stopping daemon ends the move between two batches, and the next move fin
     if (++rooms === 2) stopping.abort()
     return Infinity
   })
-  const progress = await stopped.moveAll(undefined, stopping.signal)
+  const progress = await stopped.moveAll(stopping.signal)
   assert.deepEqual([progress.conversations, progress.events, progress.paused], [0, 20, false], 'stopped, not short of space')
   assert.equal(rooms, 2, 'no batch after the stop')
   assert.ok(stored('old', 20).payload.includes(MEDIA_MARKER))

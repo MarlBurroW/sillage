@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { appSettings, users, type Db } from '@sillage/db'
 import type { NotificationAction, NotificationSource, UpdateChannel } from '@sillage/protocol'
-import type { FastifyBaseLogger } from 'fastify'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { ReleaseChecker } from './release-checker.js'
 
@@ -26,11 +26,12 @@ export class UpdateNotices {
     private readonly checker: Pick<ReleaseChecker, 'getVersionInfo'>,
     private readonly notifications: Pick<Notifications, 'dispatch' | 'resolve'>,
     private readonly channel: UpdateChannel,
+    private readonly logger: Logger = subsystemLogger('updates'),
   ) {}
 
-  start(logger: FastifyBaseLogger): void {
+  start(): void {
     if (this.timers.length > 0 || (this.channel !== 'installer' && this.channel !== 'docker')) return
-    const tick = () => { this.check().catch((err: unknown) => logger.warn({ err }, 'update notice check failed')) }
+    const tick = () => { this.check().catch((err: unknown) => this.logger.warn({ err }, 'update notice check failed')) }
     this.timers = [setTimeout(tick, FIRST_CHECK_MS), setInterval(tick, CHECK_MS)]
     for (const timer of this.timers) timer.unref()
   }

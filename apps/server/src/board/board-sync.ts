@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, inArray, isNotNull, isNull, lt, max, sql } from 'drizzle-orm'
-import type { FastifyBaseLogger } from 'fastify'
 import {
   attachments,
   boardLinks,
@@ -31,6 +30,7 @@ import {
 } from './github-issues.js'
 import { detach } from '../detach.js'
 import { PeriodicTask } from '../lifecycle/periodic-task.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 /** Send Sillage changes quickly; poll GitHub less often. */
 const TICK_MS = 15_000
@@ -129,8 +129,7 @@ function httpError(err: unknown): DomainError {
 
 /** GitHub-linked board keeps cards synchronized with issues and sends Sillage changes back. No dirty flags: retain the latest remote snapshot, then differing cards indicate local changes. This automatically covers all card routes and `advanceCardOnLaunch`. When both sides changed, send before reading so the latest local action wins. */
 export class BoardSync {
-  private logger: FastifyBaseLogger | null = null
-  private readonly loop = new PeriodicTask({ name: 'board sync pass', everyMs: TICK_MS, first: 'start', run: (signal) => this.pass(signal) })
+  private readonly loop: PeriodicTask
   /** One queue per project prevents reads and publications from racing. */
   private readonly queues = new Map<string, Promise<unknown>>()
   private readonly syncing = new Set<string>()
@@ -144,11 +143,13 @@ export class BoardSync {
     private readonly fetcher: FetchLike = fetch,
     /** Opens comment-response sessions; absent, the option does nothing. */
     private readonly responder?: Responder,
-  ) {}
+    private readonly logger: Logger = subsystemLogger('board'),
+  ) {
+    this.loop = new PeriodicTask({ name: 'board sync pass', everyMs: TICK_MS, first: 'start', run: (signal) => this.pass(signal), logger })
+  }
 
-  start(logger: FastifyBaseLogger): void {
-    this.logger = logger
-    this.loop.start(logger)
+  start(): void {
+    this.loop.start()
   }
 
   /** Waits for the pass in progress (bounded, `PeriodicTask`); none starts afterwards. */
@@ -208,7 +209,7 @@ export class BoardSync {
       }
     } catch (err) {
       // Like its sibling ticks: a busy or failing database is retried at the next tick.
-      this.logger?.error({ err }, 'board sync tick failed')
+      this.logger.error({ err }, 'board sync tick failed')
     }
   }
 
@@ -332,7 +333,7 @@ export class BoardSync {
           .run()
       } catch (err) {
         const code = err instanceof BoardGitHubError ? err.code : 'board_github_unreachable'
-        if (!(err instanceof BoardGitHubError)) this.logger?.warn({ err, projectId }, 'board sync failed')
+        if (!(err instanceof BoardGitHubError)) this.logger.warn({ err, projectId }, 'board sync failed')
         // A refused token or a rate limit fails every request alike: retrying each tick would
         // only extend the limit. Wait as long as GitHub asks, or until the next pull.
         if (err instanceof BoardGitHubError && err.scope === 'link' && (err.retryAfterMs !== null || !err.transient)) {
@@ -625,7 +626,7 @@ export class BoardSync {
       try {
         if ((await this.responder!.respond(event)) === 'limited') notice = 'board_maintenance_rate_limited'
       } catch (err) {
-        this.logger?.warn({ err, issue: event.issue.number }, 'could not start the maintenance session')
+        this.logger.warn({ err, issue: event.issue.number }, 'could not start the maintenance session')
         notice = 'board_maintenance_failed'
       }
     }

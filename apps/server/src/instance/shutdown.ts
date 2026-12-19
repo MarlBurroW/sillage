@@ -1,3 +1,5 @@
+import { subsystemLogger } from '../logging/logger.js'
+
 /**
  * The daemon's one way out. `main.ts` registers its ordered shutdown here, and whatever has to end
  * the process (a signal, a restart with no supervisor to ask, the Desktop launcher closing stdin)
@@ -25,7 +27,7 @@ export function requestShutdown(reason: string, code = 0): Promise<void> {
     return Promise.resolve()
   }
   return handler(reason, code).catch((err: unknown) => {
-    console.error('sillage: shutdown failed', err)
+    subsystemLogger('daemon').error({ err }, 'shutdown failed')
     process.exit(1)
   })
 }

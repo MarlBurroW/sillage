@@ -820,7 +820,7 @@ test('run now can skip the check, and a restart closes a check left in flight', 
   assert.equal(sent.length, 1)
 
   db.update(scheduledRuns).set({ status: 'checking' }).where(eq(scheduledRuns.id, forced.id)).run()
-  scheduler.start({ warn: () => undefined, error: () => undefined, info: () => undefined } as never)
+  scheduler.start()
   scheduler.stop()
   const [closed] = runs()
   assert.equal(closed?.status, 'failed')

@@ -133,10 +133,10 @@ test('unknown and retired config keys are named instead of silently ignored', as
 
 test('health stays ok and reports the event loop and the schema state', async (t) => {
   const app = Fastify()
-  const lifecycle = new LifecycleRegistry()
+  const lifecycle = new LifecycleRegistry(app.log)
   registerHealthRoutes(app, lifecycle)
-  lifecycle.start(app.log)
-  t.after(async () => { await app.close(); await lifecycle.stop(app.log) })
+  lifecycle.start()
+  t.after(async () => { await app.close(); await lifecycle.stop() })
   const body = (await app.inject({ url: '/api/health' })).json()
   assert.equal(body.status, 'ok')
   assert.deepEqual(Object.keys(body.loop).sort(), ['maxMs', 'p99Ms'])

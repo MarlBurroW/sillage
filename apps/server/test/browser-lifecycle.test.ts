@@ -19,6 +19,7 @@ import type { Config } from '../src/config.js'
 import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import type { OutgoingNotification } from '../src/notifications/dispatcher.js'
+import { logCapture } from './log-support.js'
 
 /**
  * What `BrowserManager` makes of its browsers' lives (card #253): one Chromium per directory
@@ -43,20 +44,16 @@ async function harness(t: TestContext) {
   const config = { paths: { data: dir }, server: { host: '127.0.0.1', port: 7400 } } as unknown as Config
   const sent: OutgoingNotification[] = []
   const resolved: string[] = []
+  const { logger, lines } = logCapture()
   const browsers = new BrowserManager(db, config, {
     notifications: {
       dispatch: async (_userId: string, notification: OutgoingNotification) => { sent.push(notification) },
       resolve: (source: { id: string }) => { resolved.push(source.id) },
     },
+    logger: logger.child({ subsystem: 'browser' }),
   })
-  /** Directories where a browser was taken for one an earlier daemon left. */
-  const reclaimed: string[] = []
-  const write = process.stderr.write.bind(process.stderr)
-  t.mock.method(process.stderr, 'write', (text: string) => {
-    const left = /^\[browser\] closed a browser an earlier run had left on (.*)\n$/.exec(text)?.[1]
-    if (left) reclaimed.push(left)
-    return left ? true : write(text)
-  })
+  /** Directories where a browser was taken for one an earlier daemon left, as the manager logged them. */
+  const reclaimed = () => lines.filter((line) => line.msg === 'closed a browser an earlier run had left').map((line) => String(line.dir))
   t.after(async () => {
     await browsers.shutdown()
     assert.deepEqual(await directoriesInUse(dir), [], 'the test left no browser running')
@@ -128,7 +125,7 @@ describe('browsers', { skip: process.platform === 'win32' ? 'the stand-in is a s
     await closed
     assert.deepEqual((await browsers.profileCookies('perso')).map((entry) => entry.name), ['session'])
     assert.ok(existsSync(join(dirOf(own), 'Last Version')), 'the end of the close did not take the new browser\'s directory')
-    assert.deepEqual(reclaimed, [], 'a browser closing is not one left by an earlier run')
+    assert.deepEqual(reclaimed(), [], 'a browser closing is not one left by an earlier run')
 
     // Closed while it starts: it does not stay open behind whoever closed it.
     await browsers.close(own)
@@ -180,7 +177,7 @@ describe('browsers', { skip: process.platform === 'win32' ? 'the stand-in is a s
     // A launch asked meanwhile waits for it.
     await browsers.openFor(perso)
     await recovery
-    assert.deepEqual(reclaimed.sort(), [dirOf(perso), dirOf(own)].sort(), 'each closed once, before anything starts')
+    assert.deepEqual(reclaimed().sort(), [dirOf(perso), dirOf(own)].sort(), 'each closed once, before anything starts')
     assert.ok(left.every((child) => child.exitCode === 0), 'both quit when asked')
     assert.deepEqual(await directoriesInUse(dir), [dirOf(perso)])
     assert.equal(existsSync(dirOf(own)), false, 'a conversation\'s browser is a throwaway one')

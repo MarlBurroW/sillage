@@ -50,6 +50,7 @@ import { Deadline, DELIVERY_DEADLINES, DeliveryTimeout, type DeliveryDeadlines }
 import { LiveConfig } from './live-config.js'
 import { CliGate } from './cli-gate.js'
 import type { PriceCatalog } from '../pricing/catalog.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 export type { ConversationNotifier } from './session-notifications.js'
 
@@ -864,7 +865,7 @@ export class SessionManager {
       // A CLI that is already gone rejects the interrupt (Claude SDK: "Query closed before response
       // received"). Stop is still honoured: drop the runner and close the turn ourselves, since a
       // stopped runner journals no end for its turn (see `terminate`).
-      console.warn(`[sessions] interrupt of ${conversationId} failed, stopping its runner`, err)
+      subsystemLogger('sessions', { conversationId }).warn({ err }, 'interrupt failed, stopping the runner')
       await this.pool.stop(conversationId)
       closeOpenTurn(this.log, conversationId, 'interrupted')
       this.setStatus(conversationId, 'idle')
@@ -1004,7 +1005,7 @@ export class SessionManager {
         const managed = this.runners.get(conversationId)
         if (managed) managed.status = 'interrupted'
       } catch (err) {
-        console.error(`sillage: closing the turn of ${conversationId} failed`, err)
+        subsystemLogger('sessions', { conversationId }).error({ err }, 'closing the turn failed')
       }
     }
     await Promise.allSettled([...this.runners.keys()].map((id) => this.pool.stop(id, { keepQueue: true })))

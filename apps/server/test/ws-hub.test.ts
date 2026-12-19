@@ -217,7 +217,7 @@ test('chaque route de LIST_ROUTES existe', async (t) => {
   registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: {} as TerminalManager })
   registerConversationRoutes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry, attachments: {} as AttachmentStore, webhooks: {} as WebhookService })
   registerClaudeSessionRoutes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry })
-  registerV1Routes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry, webhooks: {} as WebhookService }, new LifecycleRegistry())
+  registerV1Routes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry, webhooks: {} as WebhookService }, new LifecycleRegistry(app.log))
   registerScheduleRoutes(app, ctx, { sessions, registry: {} as AgentRegistry, tasks: {} as TaskScheduler, automations: {} as AutomationReceiver })
   registerAutomationRoutes(app, ctx, {} as AutomationReceiver)
   registerActionRoutes(app, ctx, sessions, {} as ActionRunner)

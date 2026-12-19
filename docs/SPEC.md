@@ -203,6 +203,20 @@ with SIGTERM, then SIGKILL 2 s later, and its close resolves once the process ha
 exited, so a runner's stop returns with its CLI gone (`stopProcess`,
 `apps/server/src/platform/process-tree.ts`).
 
+**Logging.** One pino logger, built in `main.ts` once the configuration is read and
+before any service (`apps/server/src/logging/logger.ts`). Fastify gets it as
+`loggerInstance`; every service gets a child naming its `subsystem` (`http`, `daemon`,
+`board`, `browser`, `push`, `claude`, …), and what runs without a service to hold one
+(`detach`, the fault policy, the CLI runners, journal and checkpoint work) logs through
+the same logger, installed process-wide. Lines are JSON in production (journald, the
+launchd and Desktop log files), pino-pretty lines with the subsystem in front in
+development. The serializers redact on every line, whichever subsystem writes it: a
+request gives its method and URL with sensitive query values masked, never headers; a
+reply gives its status only; bodies logged by the error handler go through
+`redactSensitive` (`apps/server/src/http/redact.ts`). The server keeps no log file of its
+own: the service manager or the Desktop launcher stores what it writes. Command-line
+tools (`apps/server/src/cli/`) and the MCP bridge processes still write plain stderr.
+
 **Turns.** One implementation, `TurnLifecycle`, serves every runner: opening, closing
 with an outcome, and the interrupt watchdog bound to the turn it was armed for.
 Differences between CLIs are declared options, such as prompts that outlive the turn.
@@ -2121,9 +2135,37 @@ Releases are `vX.Y.Z` git tags: CI builds Linux x64/arm64 tarballs, multi-arch D
 image, GitHub release with generated notes. Version fixed at compile time in
 bundles (`SILLAGE_VERSION`), exposed by `/api/health` and `/api/system/version`.
 
-Recognized environment: `SILLAGE_HOST`/`SILLAGE_PORT` (override TOML),
-`SILLAGE_CONFIG`, `SILLAGE_DATA_DIR`, `SILLAGE_WEB_ROOT`, `SILLAGE_MIGRATIONS`,
-`SILLAGE_INSTALL_DIR`, `SILLAGE_UPDATE_CHANNEL`. TOML accepts snake_case/camelCase.
+TOML accepts snake_case/camelCase. The environment overrides it where both exist.
+Every variable the server reads is listed here; `apps/server/src/config.ts` reads them
+all (`loadConfig` for the first group, `readEnv` for the operational settings). An empty
+value counts as unset.
+
+| Variable | Default | Effect | A value that does not validate |
+|---|---|---|---|
+| `SILLAGE_HOST` | `server.host` (`127.0.0.1`) | Bind address; the Docker image sets `0.0.0.0`. | Used as given. |
+| `SILLAGE_PORT` | `server.port` (7317) | HTTP port. | Stops the server (1–65535). |
+| `SILLAGE_PREVIEW_PORT` | `previews.port` (0: the HTTP port plus one) | Preview listener (Server only). | Stops the server (0–65535). |
+| `SILLAGE_CONFIG` | `$XDG_CONFIG_HOME/sillage/config.toml` | TOML file; a missing file is normal. | — |
+| `SILLAGE_DATA_DIR` | `$XDG_DATA_HOME/sillage` | Database, attachments, worktrees, agent homes. | — |
+| `SILLAGE_WEB_ROOT` | `web/dist` beside the server | Built interface served at `/`. | — |
+| `SILLAGE_LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`, in any case. | Stops the server, naming the variable (pino refused it before). |
+| `NODE_ENV` | — | `production` writes JSON lines; anything else, coloured pino-pretty lines (a devDependency). | — |
+| `SILLAGE_PROFILE` | `server` | `desktop`, set by the Desktop launcher: no passwords, one account, no push, no PWA. | Server, with a warning. |
+| `SILLAGE_HANDSHAKE_FD` | — | Descriptor the Desktop launcher reads the port and session from. | Ignored (3 or above), with a warning. |
+| `SILLAGE_HEAP_MB` | — | The memory the unit or image gives `node` (`--max-old-space-size`); Resources compares the two. | Ignored (whole megabytes), with a warning. |
+| `SILLAGE_INSTALL_DIR` | — | Installer layout: built-in updates, when the code runs from it. | A relative path is kept, with a warning. |
+| `SILLAGE_UPDATE_CHANNEL` | — | `docker`, set by the image: updates come from `docker pull`. | Ignored, with a warning. |
+| `SILLAGE_BROWSER_EXECUTABLE` | — | The only Chromium the agents' browsers use, when the file exists. | — |
+| `SILLAGE_GITHUB_API_URL` | `https://api.github.com` | GitHub API the board syncs with (GitHub Enterprise, the UI checks' fake GitHub). Trailing slashes dropped. | Kept, with a warning: falling back to github.com would send another forge's token there. |
+| `SILLAGE_MIGRATIONS` | `packages/db/migrations`, found from the code | Migrations folder. | — |
+
+`SILLAGE_VERSION` is not read at run time: release builds write it into the bundle.
+
+At start the daemon logs one `starting` line (subsystem `daemon`) with the effective
+values: profile, host, ports, the configuration file, data and web directories, then
+every operational setting above. None is a secret; an address with credentials in it
+(`https://user:token@host/…`) has them replaced by `[redacted]`. Each value refused or
+doubted gets a warning line naming the variable right after it.
 
 External exposure through Caddy/tunnel (Tailscale, Cloudflare Tunnel). Sillage
 neither defaults to `0.0.0.0` outside Docker nor handles TLS itself.
@@ -2137,9 +2179,10 @@ sillage/
   apps/
     server/
       src/
-        main.ts          process: configuration, services, HTTP, signals, shutdown
+        main.ts          process: configuration, root logger, services, HTTP, signals, shutdown
         composition.ts   every service built once in dependency order (createServices),
-                         started once the logger exists, stopped in order (stopServices)
+                         started once the app is built, stopped in order (stopServices)
+        logging/         the root logger, its serializers, the process-wide logger
         lifecycle/       start/stop registry, PeriodicTask, background jobs
         http/            Fastify routes; buildApp(services) registers them
         ws/              WebSocket hub, subscriptions, fan-out

@@ -6,9 +6,10 @@ import { authSessions, users, type Db, type UserRow } from '@sillage/db'
 import { hashPassword } from '../auth/passwords.js'
 import { createSession } from '../auth/sessions.js'
 import { armOnboarding } from '../settings/user-settings.js'
+import { operationalEnv } from '../config.js'
 
 /** Desktop launcher descriptor carrying server address and user session. Read at import like the profile, before environment cleanup. */
-const HANDSHAKE_FD = Number(process.env.SILLAGE_HANDSHAKE_FD)
+const HANDSHAKE_FD = operationalEnv().handshakeFd
 
 /** Opens the desktop instance's sole user session. No password because the machine already belongs to the user. Create accounts on first startup with unknowable random passwords, keeping login pages closed. Regenerate sessions each launch and invalidate previous ones so disk cookies stop working after quitting. */
 export async function openDesktopSession(db: Db): Promise<string> {
@@ -52,7 +53,7 @@ async function createLocalUser(db: Db): Promise<UserRow> {
 
 /** Sends listening port, session and whether remote access is on to the launcher as one JSON line, then closes the descriptor. Sessions cross neither network nor logs, and child processes inherit no channel. The launcher keeps the machine awake while remote access is on: a sleeping host answers no phone. */
 export function announceToLauncher(port: number, session: string, remoteAccess: boolean): void {
-  if (!Number.isInteger(HANDSHAKE_FD) || HANDSHAKE_FD < 3) {
+  if (HANDSHAKE_FD === null) {
     throw new Error("Profil desktop sans lanceur : SILLAGE_HANDSHAKE_FD doit désigner le canal hérité de l'application.")
   }
   writeSync(HANDSHAKE_FD, `${JSON.stringify({ port, session, remoteAccess })}\n`)

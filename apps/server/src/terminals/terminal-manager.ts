@@ -11,6 +11,7 @@ import { processOrigins } from '../services/origins.js'
 import { isUnder, samePath } from '../agents/paths.js'
 import { holdPtyUntilDrained } from './pty-drain.js'
 import { DEFAULT_TERMINAL_COLORS, TerminalScreen, normalScreenOf, snapshotText, type TerminalColors } from './screen.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 /** Project-attached terminals. A pty lives in a directory rather than a conversation; conversation indexing hid servers launched from archived sessions. Sessions only supply default directories (worktrees) at opening. Deliberately outside journals: shell output is large, not conversation content, and database persistence would add unused weight. Each live terminal keeps its screen in a server-side emulator (`screen.ts`), from which viewers resume. Processes intentionally do not survive daemon restarts, which would require external hosts such as tmux. Persist metadata and final screens so entries return as interrupted, readable and restartable. */
 
@@ -155,15 +156,18 @@ export class TerminalManager {
   private readonly storeDir: string
   private flushTimer: NodeJS.Timeout | null = null
   private readonly bellListener: ((bell: TerminalBell) => void) | null
+  private readonly logger: Logger
 
   constructor(
     private readonly config: Config,
     options: {
       /** Who hears a bell from a terminal nobody is watching (the notifications); absent in tests. */
       bell?: (bell: TerminalBell) => void
+      logger?: Logger
     } = {},
   ) {
     this.bellListener = options.bell ?? null
+    this.logger = options.logger ?? subsystemLogger('terminals')
     this.storeDir = join(config.paths.data, 'terminals')
     mkdirSync(this.storeDir, { recursive: true })
     // Restored at once, before any route can list them: reading their files starts no shell.
@@ -601,7 +605,7 @@ export class TerminalManager {
     try {
       this.bellListener?.({ projectId: managed.projectId, terminal: toDto(managed), openedBy: managed.openedBy })
     } catch (err) {
-      process.stderr.write(`[terminals] bell listener failed: ${String(err)}\n`)
+      this.logger.warn({ err, terminalId: managed.id }, 'terminal bell listener failed')
     }
   }
 

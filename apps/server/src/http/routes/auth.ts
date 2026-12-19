@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { users, writeTransaction } from '@sillage/db'
 import { loginBodySchema, setupAccountBodySchema, type CurrentUser } from '@sillage/protocol'
 import { hashPassword, verifyPassword } from '../../auth/passwords.js'
-import { INSTANCE_PROFILE } from '../../instance/profile.js'
+import { INSTANCE_PROFILE, instanceCapabilities } from '../../instance/profile.js'
 import { armOnboarding } from '../../settings/user-settings.js'
 import {
   createSession,
@@ -97,7 +97,8 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
 
   /** First account, created during the tour when the database has none. Public until any account exists: absence grants authorization. Count and insert in the same transaction so simultaneous browsers cannot create two first accounts. Open the session immediately so the tour continues without a login screen. */
   app.post('/api/auth/setup', async (request, reply) => {
-    if (INSTANCE_PROFILE === 'desktop') {
+    // The first account is a password account: an instance without them (Desktop) has none to create.
+    if (!instanceCapabilities(INSTANCE_PROFILE).passwordAuth) {
       throw notFound('not_found', 'Not found.')
     }
     const body = setupAccountBodySchema.parse(request.body)

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { ensureReasoningSummary, withReasoningSummary } from '../src/agents/copilot/reasoning-summary.js'
+import { captureProcessLogs } from './log-support.js'
 
 function home(t: TestContext, settings?: string): string {
   const dir = mkdtempSync(join(tmpdir(), 'sillage-reasoning-summary-'))
@@ -33,9 +34,9 @@ test('an explicit choice is never overwritten', (t) => {
 })
 
 test('a file that cannot be read is left untouched', (t) => {
+  captureProcessLogs(t)
   for (const text of ['{ not json', '[1, 2]', '', 'null', '{"model": }']) {
     const dir = home(t, text)
-    t.mock.method(console, 'warn', () => {})
     ensureReasoningSummary(dir)
     assert.equal(read(dir), text, JSON.stringify(text))
   }
@@ -46,7 +47,7 @@ test('a missing file is created, and a missing home is not', (t) => {
   ensureReasoningSummary(dir)
   assert.deepEqual(JSON.parse(read(dir)), { reasoningSummary: 'concise' })
   assert.equal(statSync(join(dir, 'settings.json')).mode & 0o777, 0o600)
-  t.mock.method(console, 'warn', () => {})
+  captureProcessLogs(t)
   const absent = join(dir, 'nowhere')
   ensureReasoningSummary(absent)
   assert.ok(!existsSync(absent))
@@ -72,10 +73,10 @@ test('it is written once: a second call changes nothing', (t) => {
 test('a read-only home is reported, not thrown', (t) => {
   if (process.platform === 'win32' || process.getuid?.() === 0) return t.skip('permissions do not apply')
   const dir = home(t, '{}')
-  const warn = t.mock.method(console, 'warn', () => {})
+  const logged = captureProcessLogs(t)
   chmodSync(dir, 0o500)
   // Restored in the test itself: the cleanup registered by `home` may run before a `t.after` here.
   try { ensureReasoningSummary(dir) } finally { chmodSync(dir, 0o700) }
   assert.equal(read(dir), '{}')
-  assert.equal(warn.mock.callCount(), 1)
+  assert.deepEqual(logged.map((line) => [line.level, line.subsystem, line.msg]), [['warn', 'copilot', 'Copilot settings not written, reasoningSummary left unset']])
 })

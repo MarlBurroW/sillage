@@ -19,6 +19,7 @@ import type { SessionManager } from '../sessions/session-manager.js'
 import { searchSkillsSh } from './skills-sh.js'
 import { comparableUrl, normalizeSourceUrl, type CatalogEntry, type SkillSources } from './sources.js'
 import type { SkillLibrary } from './store.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 /**
  * Agent-proposed library skills, on the model of agent-proposed MCP servers (`agents/mcp-install.ts`).
@@ -364,7 +365,7 @@ async function notify(sessions: SkillInstallAnswerDeps['sessions'], conversation
     await sessions.sendMessage(conversationId, randomUUID(), lines.join('\n'))
   } catch (err) {
     // The library write already succeeded; a message lost to a stopped session is not a failure.
-    process.stderr.write(`[skill-install ${conversationId}] agent not notified: ${err instanceof Error ? err.message : String(err)}\n`)
+    subsystemLogger('skills', { conversationId }).info({ err }, 'agent not told of the skill install answer')
   }
 }
 

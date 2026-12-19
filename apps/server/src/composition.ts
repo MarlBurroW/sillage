@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
+import type { FastifyInstance } from 'fastify'
 import { openDatabase, type Db, type SqliteHandle } from '@sillage/db'
 import { PreviewService } from './previews/service.js'
 import { UserBrowserOffers } from './user-browser/offers.js'
@@ -31,7 +31,7 @@ import { JournalMediaMaintenance } from './events/journal-media-maintenance.js'
 import { runPendingCompaction } from './storage/compaction.js'
 import { StorageService } from './storage/service.js'
 import { deleteConversation } from './conversations/delete.js'
-import { INSTANCE_PROFILE } from './instance/profile.js'
+import { INSTANCE_PROFILE, instanceCapabilities } from './instance/profile.js'
 import { WelcomeConversations } from './welcome/cards.js'
 import { FeatureProposals } from './features/proposals.js'
 import { setupReadiness } from './features/setup.js'
@@ -70,6 +70,7 @@ import { watchMergedCards } from './worktrees/merged-cards.js'
 import { WorktreeStatusService } from './worktrees/status-service.js'
 import { WorktreeRemoteStatus } from './worktrees/remote-status.js'
 import { detach } from './detach.js'
+import type { Logger } from './logging/logger.js'
 import { BackgroundJobs } from './lifecycle/background-jobs.js'
 import { LifecycleRegistry, stopStep, type Lifecycle } from './lifecycle/registry.js'
 import { takeHeapReport, watchHeap } from './instance/heap.js'
@@ -87,6 +88,8 @@ import { createSkillLibrary, type SkillLibraryServices } from './skill-library/c
  */
 export interface Services {
   config: Config
+  /** The root logger `main.ts` made: each service below logs through a child naming its `subsystem`, Fastify through `http`. */
+  logger: Logger
   db: Db
   /** The connection behind `db`, closed last at shutdown; Settings › Storage reads and vacuums through it. */
   sqlite: SqliteHandle
@@ -150,7 +153,7 @@ export interface Services {
   lifecycle: LifecycleRegistry
 }
 
-/** What building the services found, for the log once it exists (it comes with the app). */
+/** What building the services found, logged once they start. */
 export interface BootReport {
   /** Left by the previous process of this database if it ran out of JavaScript memory. */
   heapReport: ReturnType<typeof takeHeapReport>
@@ -164,11 +167,13 @@ export interface BootReport {
 
 /**
  * Builds every service in dependency order, from a configuration to a migrated database and the
- * objects working on it. Everything here runs before the HTTP application exists: what needs a
- * logger starts in `startServices`, once `buildApp` has made one.
+ * objects working on it, each with its own child of `logger`. Nothing starts here: what runs
+ * starts in `startServices`, once the HTTP application is built too.
  */
-export async function createServices(config: Config): Promise<{ services: Services; boot: BootReport }> {
-  for (const dir of [config.paths.attachments, config.paths.worktrees, config.paths.logs]) {
+export async function createServices(config: Config, logger: Logger): Promise<{ services: Services; boot: BootReport }> {
+  const child = (subsystem: string) => logger.child({ subsystem })
+  const bootLog = child('boot')
+  for (const dir of [config.paths.attachments, config.paths.worktrees]) {
     mkdirSync(dir, { recursive: true })
   }
 
@@ -181,13 +186,11 @@ export async function createServices(config: Config): Promise<{ services: Servic
   watchHeap(heapReports)
   // Under the lock, since a running daemon writes there; before creating the new root, or the old
   // folder would never move.
-  migrateLegacyOutputsRoot(config.paths.data, (message, details) =>
-    process.stderr.write(`${JSON.stringify({ level: 40, time: Date.now(), msg: message, ...details })}\n`))
+  migrateLegacyOutputsRoot(config.paths.data, (message, details) => bootLog.warn(details, message))
   mkdirSync(conversationOutputsRoot(config.paths.data), { recursive: true })
   // A conversion to incremental vacuum planned in Settings › Storage copies the database now,
   // while nothing has it open.
-  runPendingCompaction(config.paths.database, config.paths.data, (message, details) =>
-    process.stderr.write(`${JSON.stringify({ level: 30, time: Date.now(), msg: message, ...details })}\n`))
+  runPendingCompaction(config.paths.database, config.paths.data, (message, details) => bootLog.info(details ?? {}, message))
   const { db, sqlite } = openDatabase(config.paths.database)
   runPendingMigrations(db, migrationsFolder())
   backfillCommandPaths(db)
@@ -199,7 +202,7 @@ export async function createServices(config: Config): Promise<{ services: Servic
   // Journal images live as files beside the database, referenced by content hash.
   const journalMediaStore = new JournalMedia(join(config.paths.data, 'journal-media'))
   const log = new EventLog(db, journalMediaStore)
-  const journalMedia = new JournalMediaMaintenance(db, journalMediaStore)
+  const journalMedia = new JournalMediaMaintenance(db, journalMediaStore, undefined, child('journal-media'))
   // Settings › OpenCode providers, read by the OpenCode adapter at every launch and listing. A
   // change restarts what runs without it, through the adapter built just below.
   const opencodeProviders = new OpencodeCustomProviders(db, () => {
@@ -239,12 +242,12 @@ export async function createServices(config: Config): Promise<{ services: Servic
     mockups: mockupsRoot(config.paths.data),
     browserOutput: browserOutputRoot(config.paths.data),
   })
-  const push = new PushService(db, config.paths.data, config.server.publicUrl)
+  const push = new PushService(db, config.paths.data, config.server.publicUrl, child('push'))
   // Toast on visible-app devices; system notifications elsewhere; every one kept in the history.
   // Built before the sessions that route to it: open tabs come later, when the WebSocket hub
   // fills the presence port, and until then nobody counts as present.
   const presence = new PresencePort()
-  const notifications = new Notifications(db, push, { attachments, presence })
+  const notifications = new Notifications(db, push, { attachments, presence, logger: child('notifications') })
   // Agent browsers (tool family `browser`): launched on the agent's first use, closed when idle.
   // The MCP server installs by itself once a project or the instance turns the family on, and
   // running sessions that started without it get it as soon as it is there (card #234).
@@ -252,14 +255,16 @@ export async function createServices(config: Config): Promise<{ services: Servic
   const browsers = new BrowserManager(db, config, {
     familyWanted: () => familyWantedAnywhere(db, config, 'browser'),
     notifications,
+    logger: child('browser'),
   })
   detach(browsers.recover(), 'browser recovery')
   // The user's own browsers (tool family `userBrowser`), driven through the Sillage extension.
   // Linking one lets the conversations waiting on an offer go on: the offers need the sessions,
   // which need this hub, so the call reaches them once both exist (a link needs a listening server).
+  const userBrowserLog = child('user-browser')
   const userBrowsers = createUserBrowserHub(db, config, {
     linked: (userId, label) => {
-      userBrowserOffers.linked(userId, label).catch((err: unknown) => process.stderr.write(`[user-browser] offers not resumed: ${String(err)}\n`))
+      userBrowserOffers.linked(userId, label).catch((err: unknown) => userBrowserLog.warn({ err, userId }, 'browser offers not resumed after a link'))
     },
   })
   // Sign-ins to OAuth MCP servers, encrypted with the secrets key; sessions reach them through its relay.
@@ -271,49 +276,51 @@ export async function createServices(config: Config): Promise<{ services: Servic
   for (const provider of accounts.all()) provider.login?.onHostSignedIn?.(() => sessions.releaseHostRunners(provider.agent))
   browsers.onToolsReady(() => handToolsToWarmSessions(db, config, browsers, sessions))
   // Agents asking the user to sign in to a site, answered from a card in the conversation.
-  const browserSignins = new BrowserSigninRequests(log, sessions, browsers)
-  // Dev-server previews on their own loopback listener (Server only; Desktop opens ports directly).
-  const previews = INSTANCE_PROFILE === 'desktop' ? null : new PreviewService(db, config)
+  const browserSignins = new BrowserSigninRequests(log, sessions, browsers, child('browser'))
+  // Dev-server previews on their own loopback listener, through the preview proxy: Desktop has
+  // none and opens the servers' ports directly.
+  const previews = instanceCapabilities(INSTANCE_PROFILE).previewProxy ? new PreviewService(db, config) : null
   const mockups = new MockupStore(db, config.paths.data)
   log.subscribeAll((entry) => mockups.observe(entry))
   // A terminal's bell while nobody watches it.
-  const terminals = new TerminalManager(config, { bell: notifyTerminalBells(ctx, notifications) })
+  const terminalLog = child('terminals')
+  const terminals = new TerminalManager(config, { bell: notifyTerminalBells(ctx, notifications, terminalLog), logger: terminalLog })
   // Project buttons execute commands in terminals or systemd units.
   const actions = new ActionRunner(db, config, terminals)
   const recovered = sessions.recoverInterrupted()
-  const webhooks = new WebhookService(db, log, sessions, config.server.publicUrl)
-  // Construct before the application whose routes deliver or dismiss held messages,
-  // but start afterward because the logger does not exist earlier.
-  const relay = new SessionRelay(db, sessions, log)
+  const webhooks = new WebhookService(db, log, sessions, config.server.publicUrl, child('webhooks'))
+  // Construct before the application whose routes deliver or dismiss held messages; it starts
+  // with the other producers.
+  const relay = new SessionRelay(db, sessions, log, child('relay'))
   // A session's requests and usage limits settle with its status, whoever answered and wherever.
   sessions.statusBus.on('status', (update: StatusBroadcast) => notifications.conversationStatus(update.conversationId, update.status))
   // Human decisions requested by autonomous sessions without blocking.
   // Project worktree progress invalidated at every turn completion.
-  const worktreeStatus = new WorktreeStatusService(db, log, new WorktreeRemoteStatus(db, gitCredentials, config.paths))
-  const decisions = new DecisionService(ctx, sessions, notifications)
+  const worktreeStatus = new WorktreeStatusService(db, log, new WorktreeRemoteStatus(db, gitCredentials, config.paths), child('worktrees'))
+  const decisions = new DecisionService(ctx, sessions, notifications, child('decisions'))
   // Sessions stopped by a usage limit: one notification, and a resume after the reset when the
   // account allows it.
-  const usageLimits = new UsageLimitResumeService(db, log, sessions, notifications)
+  const usageLimits = new UsageLimitResumeService(db, log, sessions, notifications, child('usage-limits'))
   // Cleaning work closes terminals and archives sessions; detected merges
   // propose cleanup in 'To decide'.
   const worktreeCleanup = new WorktreeCleanup(db, config.paths.data, worktreeStatus, terminals, (id) => sessions.dropCheckpoints(id))
   watchMergedCards(db, worktreeStatus)
   // GitHub issue-linked board reads repositories, publishes local changes,
   // and opens maintenance sessions triggered by issues or comments.
-  const board = new BoardSync(ctx, gitCredentials, fetch, new BoardResponder(ctx, sessions, registry))
+  const board = new BoardSync(ctx, gitCredentials, fetch, new BoardResponder(ctx, sessions, registry), child('board'))
   // Shared by the skills page and agents' skill proposals.
   const skills = createSkillLibrary(ctx, sessions)
   // Agents' offers to set up the user's browser; linking one lets the waiting conversations go on.
-  const userBrowserOffers = new UserBrowserOffers(log, sessions)
+  const userBrowserOffers = new UserBrowserOffers(log, sessions, userBrowserLog)
   const news = new NewsService(db)
   // User- or agent-scheduled tasks executed in fresh sessions.
-  const tasks = new TaskScheduler(ctx, sessions, registry, log, notifications)
+  const tasks = new TaskScheduler(ctx, sessions, registry, log, notifications, child('tasks'))
   // Session launches and cards requested by agents through MCP, built once everything they reach exists.
   const agentRequests = new AgentRequests(ctx, {
     sessions, registry, actions, encryptionKey, board, decisions, log, worktreeStatus, attachments, terminals,
     worktreeCleanup, skills, notifications, userBrowserOffers, browsers, browserSignins, tasks,
     // Agents whose git command failed for want of a token ask for one from a card.
-    gitAccess: new GitAccessRequests(log, sessions, gitCredentials),
+    gitAccess: new GitAccessRequests(log, sessions, gitCredentials, undefined, child('git-access')),
     // Agents offer features the person's profile left out, and turn one on when the person asks;
     // the news then fetches its feeds at once, as from its settings page.
     featureProposals: new FeatureProposals(db, log, INSTANCE_PROFILE, {
@@ -324,9 +331,10 @@ export async function createServices(config: Config): Promise<{ services: Servic
     // The welcome conversation's agent: cards, settings applied in the person's place, highlights.
     welcome: new WelcomeConversations(ctx, log, sessions, registry, INSTANCE_PROFILE),
     appearanceChanged: (userId) => userBrowsers.themeChanged(userId),
+    logger: child('agent-requests'),
   })
   // Model benchmarks: fresh personal sessions measured from their journals.
-  const benchmarkRunner = new BenchmarkRunner(ctx, sessions, registry, log, attachments, prices)
+  const benchmarkRunner = new BenchmarkRunner(ctx, sessions, registry, log, attachments, prices, child('benchmarks'))
 
   // Settings › Storage: measurements, rules on archived sessions, giving space back.
   const storage = new StorageService({
@@ -335,6 +343,7 @@ export async function createServices(config: Config): Promise<{ services: Servic
     // Desktop's server is started by the app, and a scratch server must not restart the
     // production unit: either way a conversion waits for the next launch.
     canRestart: INSTANCE_PROFILE !== 'desktop' && canRestartService(),
+    logger: child('storage'),
   })
 
   // Otherwise uploads never sent would accumulate indefinitely.
@@ -342,18 +351,17 @@ export async function createServices(config: Config): Promise<{ services: Servic
   const orphanOutputs = await attachments.purgeOrphanOutputs()
 
   // Automation webhooks decide whether to run; the scheduler executes.
-  const automations = new AutomationReceiver(ctx, encryptionKey, tasks, notifications)
-  // Construct before the application exposing its rescheduling route,
-  // but start after the logger exists.
-  const scheduler = new Scheduler()
+  const automations = new AutomationReceiver(ctx, encryptionKey, tasks, notifications, child('automations'))
+  // Construct before the application exposing its rescheduling route, start with the rest.
+  const scheduler = new Scheduler(child('scheduler'))
 
   const services: Services = {
-    config, db, sqlite, lock, journalMediaStore, log, journalMedia, opencodeProviders, opencodeModels, registry,
+    config, logger, db, sqlite, lock, journalMediaStore, log, journalMedia, opencodeProviders, opencodeModels, registry,
     secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers,
     userBrowsers, mcpOAuth, sessions, browserSignins, previews, mockups, terminals, actions, webhooks, relay,
     worktreeStatus, decisions, usageLimits, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
     agentRequests, benchmarkRunner, storage, automations, scheduler,
-    background: new BackgroundJobs(), lifecycle: new LifecycleRegistry(),
+    background: new BackgroundJobs(child('background')), lifecycle: new LifecycleRegistry(child('lifecycle')),
   }
   const boot: BootReport = { heapReport, recovered, orphans, orphanOutputs }
   registerDaemonLifecycle(services, boot)
@@ -371,7 +379,7 @@ export async function createServices(config: Config): Promise<{ services: Servic
  */
 function registerDaemonLifecycle(services: Services, boot: BootReport): void {
   const {
-    lifecycle, db, config, attachments, notifications, previews, terminals, sessions, browsers, accounts, webhooks, scheduler,
+    lifecycle, logger, db, config, attachments, notifications, previews, terminals, sessions, browsers, accounts, webhooks, scheduler,
     relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, prices, storage, background,
   } = services
   lifecycle
@@ -394,16 +402,16 @@ function registerDaemonLifecycle(services: Services, boot: BootReport): void {
       {
         name: 'webhooks',
         // Before listen, to miss nothing: every API task killed by restart must notify its caller.
-        start: (log) => { webhooks.start(log); webhooks.sessionEnded(boot.recovered) },
+        start: () => { webhooks.start(); webhooks.sessionEnded(boot.recovered) },
         // Before stopAll expires requests: statuses still identify in-flight work, and persisted
         // deliveries will send at next startup.
         stop: () => { webhooks.shutdownFlush(); return webhooks.stop() },
       },
       {
         name: 'scheduler',
-        start: (log) => {
-          registerMaintenanceJobs(scheduler, { db, attachments, log, config, storage, notifications })
-          scheduler.start(log)
+        start: () => {
+          registerMaintenanceJobs(scheduler, { db, attachments, log: logger.child({ subsystem: 'maintenance' }), config, storage, notifications })
+          scheduler.start()
         },
         stop: () => scheduler.stop(),
       },
@@ -427,28 +435,25 @@ function registerDaemonLifecycle(services: Services, boot: BootReport): void {
     ])
 }
 
-/** A service with its own `start(logger)` and `stop`, under the name its shutdown step logs. */
-function running(name: string, service: { start(log: FastifyBaseLogger): void; stop(): Promise<void> | void }): Lifecycle {
-  return { name, start: (log) => service.start(log), stop: () => service.stop() }
+/** A service with its own `start` and `stop`, under the name its shutdown step logs. */
+function running(name: string, service: { start(): void; stop(): Promise<void> | void }): Lifecycle {
+  return { name, start: () => service.start(), stop: () => service.stop() }
 }
 
 /**
- * Starts what waited for the logger `buildApp` creates: the daemon's services, then the HTTP
- * application's (where its `onReady` hooks ran them). Before `listen`, so nothing a client asks
- * for meets a service that has not started.
+ * Starts the daemon's services, then the HTTP application's (where its `onReady` hooks ran them).
+ * Before `listen`, so nothing a client asks for meets a service that has not started.
  */
 export function startServices(services: Services, boot: BootReport, app: FastifyInstance): void {
-  const { push, automations, lifecycle } = services
-  const logger = app.log
-  push.setLogger(logger)
-  automations.setLogger(logger)
-  if (boot.orphans > 0) logger.info({ orphans: boot.orphans }, 'pieces jointes orphelines supprimees')
-  if (boot.orphanOutputs > 0) logger.info({ outputs: boot.orphanOutputs }, 'orphan conversation outputs folders removed')
+  const { lifecycle } = services
+  const bootLog = services.logger.child({ subsystem: 'boot' })
+  if (boot.orphans > 0) bootLog.info({ orphans: boot.orphans }, 'orphan attachments removed')
+  if (boot.orphanOutputs > 0) bootLog.info({ outputs: boot.orphanOutputs }, 'orphan conversation outputs folders removed')
   if (boot.recovered.length > 0) {
-    logger.info({ recovered: boot.recovered.length }, 'conversations marquees interrompues apres redemarrage')
+    bootLog.info({ recovered: boot.recovered.length }, 'conversations marked interrupted after the restart')
   }
-  lifecycle.start(logger)
-  app.lifecycle.start(logger)
+  lifecycle.start()
+  app.lifecycle.start()
 }
 
 /**
@@ -459,9 +464,9 @@ export function startServices(services: Services, boot: BootReport, app: Fastify
  */
 export async function stopServices(services: Services, app: FastifyInstance): Promise<string[]> {
   const { lifecycle, sqlite, lock } = services
-  const failed = await lifecycle.stop(app.log)
-  await app.lifecycle.stop(app.log, failed)
-  await stopStep(app.log, failed, 'database', () => sqlite.close())
+  const failed = await lifecycle.stop()
+  await app.lifecycle.stop(failed)
+  await stopStep(services.logger.child({ subsystem: 'lifecycle' }), failed, 'database', () => sqlite.close())
   lock.release()
   return failed
 }

@@ -6,6 +6,7 @@ import type { EventLog } from '../events/event-log.js'
 import { conversationMetrics } from '../conversations/metrics.js'
 import type { PriceCatalog } from '../pricing/catalog.js'
 import { usageSummary } from '../pricing/conversation-usage.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 /**
  * Journal and row bookkeeping shared by the session manager and its collaborators: closing what a
@@ -100,7 +101,7 @@ export function closeOpenTurn(log: EventLog, conversationId: string, outcome: Ex
     // Sillage closes it, not the CLI: no native word to keep, the outcome serves as both.
     log.append(conversationId, { type: 'turn.completed', stopReason: outcome, outcome, costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 })
   } catch (err) {
-    console.error(`sillage: closing the open turn of ${conversationId} failed`, err)
+    subsystemLogger('sessions', { conversationId }).error({ err }, 'closing the open turn failed')
   }
 }
 

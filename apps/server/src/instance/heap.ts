@@ -5,6 +5,7 @@ import { getHeapStatistics } from 'node:v8'
 import { eq } from 'drizzle-orm'
 import { users, type Db } from '@sillage/db'
 import type { NotificationSource, ServerHeapDto, UpdateChannel } from '@sillage/protocol'
+import { readEnv } from '../config.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import { readJson, writeJson } from '../storage/settings.js'
 import { containerSetup } from '../update/channel.js'
@@ -16,8 +17,6 @@ import { containerSetup } from '../update/channel.js'
  */
 
 const MB = 1024 ** 2
-/** Set by the service templates and the image, and the one thing to change to raise the limit. */
-const HEAP_VARIABLE = 'SILLAGE_HEAP_MB'
 const REPORT = 'fatal.json'
 const KEY = 'heapExhausted'
 const SOURCE: NotificationSource = { type: 'system', id: 'server-memory' }
@@ -95,8 +94,10 @@ export function heapRaise({ channel, execArgv, env, platform, totalMemory }: Hea
   if (toMb <= limitMb) return null
   const container = containerSetup(channel, env)
   if (container) return { how: container, toMb }
-  // Units written before the variable existed carry the number in their command: only the installer rewrites it.
-  if (channel === 'installer') return { how: platform === 'linux' && env[HEAP_VARIABLE] === String(limitMb) ? 'systemd' : 'installer', toMb }
+  // `SILLAGE_HEAP_MB`, set by the service templates and the image, is the one thing to change to
+  // raise the limit. Units written before the variable existed carry the number in their command:
+  // only the installer rewrites it.
+  if (channel === 'installer') return { how: platform === 'linux' && readEnv(env).env.heapMb === limitMb ? 'systemd' : 'installer', toMb }
   return { how: 'command', toMb }
 }
 

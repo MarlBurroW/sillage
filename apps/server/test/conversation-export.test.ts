@@ -38,10 +38,10 @@ async function fixture(t: TestContext) {
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? ''))).get()
   })
   registerErrorHandler(app)
-  const lifecycle = new LifecycleRegistry()
+  const lifecycle = new LifecycleRegistry(app.log)
   const service = registerExportRoutes(app, ctx, log, lifecycle)
-  lifecycle.start(app.log)
-  t.after(async () => { await app.close(); await lifecycle.stop(app.log); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
+  lifecycle.start()
+  t.after(async () => { await app.close(); await lifecycle.stop(); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
   const add = (event: unknown) => log.append('c', sillageEventSchema.parse(event))
   const message = (id: string, role: 'user' | 'assistant', text: string) => add({ type: 'message.completed', messageId: id, role, blocks: [{ type: 'text', text }], parentToolCallId: null })
   async function wait(id: string, status: ExportDraftDto['status']) {

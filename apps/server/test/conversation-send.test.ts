@@ -90,9 +90,9 @@ async function harness(t: TestContext) {
   registerErrorHandler(app)
   const webhooks = { trackMessage() {}, taskStopped() {} } as unknown as WebhookService
   registerConversationRoutes(app, ctx, { log, sessions, registry, attachments: new AttachmentStore(db, join(dir, 'uploads')), webhooks })
-  const lifecycle = new LifecycleRegistry()
+  const lifecycle = new LifecycleRegistry(app.log)
   registerV1Routes(app, ctx, { log, sessions, registry, webhooks }, lifecycle)
-  t.after(async () => { await app.close(); await lifecycle.stop(app.log) })
+  t.after(async () => { await app.close(); await lifecycle.stop() })
 
   const api = (url: string, payload: object) =>
     app.inject({ method: 'POST', url, headers: { authorization: `Bearer ${secret}` }, payload })

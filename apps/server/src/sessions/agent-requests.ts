@@ -19,7 +19,6 @@ import { searchTree } from '../search/search-files.js'
 import type { AttachmentStore } from '../attachments/store.js'
 import type { TerminalManager } from '../terminals/terminal-manager.js'
 import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm'
-import type { FastifyBaseLogger } from 'fastify'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
 import {
   agentRequests,
@@ -56,6 +55,7 @@ import type { WorktreeCleanup } from '../worktrees/cleanup.js'
 import type { WorktreeStatusService } from '../worktrees/status-service.js'
 import type { SessionManager } from './session-manager.js'
 import { detach } from '../detach.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 import { ActionRequests } from './agent-requests-actions.js'
 import { TerminalRequests } from './agent-requests-terminals.js'
 import { NoticeRequests } from './agent-requests-notices.js'
@@ -128,6 +128,8 @@ export interface AgentRequestServices {
   appearanceChanged?: (userId: string) => void
   /** Fires scheduled runs; absent means `run_schedule` is rejected. */
   tasks?: Pick<TaskScheduler, 'runNow'>
+  /** Where failed sweeps and requests are logged; the process logger's `agent-requests` child otherwise. */
+  logger?: Logger
 }
 
 export class AgentRequests {
@@ -147,7 +149,7 @@ export class AgentRequests {
   private readonly appearanceChanged: ((userId: string) => void) | null
   private readonly notifications: Notifications | null
   private readonly inFlight = new Set<string>()
-  private logger: FastifyBaseLogger | null = null
+  private readonly logger: Logger
   private readonly configs: LaunchConfigs
   private readonly launches: SessionLaunches
   private readonly worktreeRequests: WorktreeRequests
@@ -174,6 +176,7 @@ export class AgentRequests {
     this.welcome = services.welcome ?? null
     this.appearanceChanged = services.appearanceChanged ?? null
     this.notifications = notifications ?? null
+    this.logger = services.logger ?? subsystemLogger('agent-requests')
     this.configs = new LaunchConfigs(ctx, registry, sessions)
     this.launches = new SessionLaunches(ctx, sessions, this.configs, worktreeStatus)
     this.worktreeRequests = new WorktreeRequests(ctx, worktreeStatus, services.worktreeCleanup)
@@ -185,8 +188,7 @@ export class AgentRequests {
     this.notices = decisions && notifications ? new NoticeRequests(ctx, decisions, notifications) : null
   }
 
-  start(logger: FastifyBaseLogger): void {
-    this.logger = logger
+  start(): void {
     this.closeInterrupted()
     this.timer = setInterval(() => detach(this.sweep(), 'agent request pass'), POLL_MS)
     this.timer.unref()
@@ -210,7 +212,7 @@ export class AgentRequests {
     try {
       await this.sweepOnce()
     } catch (err) {
-      this.logger?.error({ err }, 'agent request sweep failed')
+      this.logger.error({ err }, 'agent request sweep failed')
     }
   }
 
@@ -265,7 +267,7 @@ export class AgentRequests {
       })
       .where(and(isNull(agentRequests.settledAt), isNotNull(agentRequests.claimedAt)))
       .run().changes
-    if (closed > 0) this.logger?.warn({ closed }, 'agent requests interrupted by the previous shutdown')
+    if (closed > 0) this.logger.warn({ closed }, 'agent requests interrupted by the previous shutdown')
   }
 
   private async handle(request: AgentRequestRow): Promise<void> {
@@ -532,7 +534,7 @@ export class AgentRequests {
       // A refusal, or a service's own error (a card not found, a worktree that exists): an answer
       // the agent can act on. Anything else is a fault worth a log line.
       if (!(err instanceof DomainError)) {
-        this.logger?.warn({ err, request: request.id, kind: request.kind }, 'agent request failed')
+        this.logger.warn({ err, request: request.id, kind: request.kind }, 'agent request failed')
       }
       this.settle(request.id, describeError(err), true)
     }

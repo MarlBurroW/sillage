@@ -17,6 +17,7 @@ import { EventLog } from '../src/events/event-log.js'
 import type { DeliveryDeadlines } from '../src/sessions/deadline.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import { foldJournal, runs } from './property-support.js'
+import { captureProcessLogs } from './log-support.js'
 import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.js'
 
 /**
@@ -218,9 +219,8 @@ function harness(t: TestContext) {
   config.paths = { ...config.paths, data: root, agents: join(root, 'agents'), memory: join(root, 'memory') }
   // The manager warns about the failures the fake CLI is asked to produce: hundreds of expected
   // lines. An error is another matter: detached work that threw, which no sequence should cause.
-  const complaints: string[] = []
-  t.mock.method(console, 'error', (...args: unknown[]) => { complaints.push(args.map(String).join(' ')) })
-  t.mock.method(console, 'warn', () => {})
+  const logged = captureProcessLogs(t, 'warn')
+  const complaints = () => logged.filter((line) => line.level === 'error' || line.level === 'fatal').map((line) => `${line.msg}${line.err ? `: ${(line.err as { message?: string }).message}` : ''}`)
   t.after(() => {
     sqlite.close()
     rmSync(root, { recursive: true, force: true })
@@ -233,7 +233,7 @@ function harness(t: TestContext) {
   async function drive(commands: Command[], inspect?: (rest: Rest) => void): Promise<void> {
     const id = `s${conversationCount += 1}`
     db.insert(conversations).values({ id, userId: 'user', projectId: 'project', title: id, status: 'idle', agent: 'codex', config: JSON.stringify(defaultConfigFor('codex')), createdAt: 1, updatedAt: 1 }).run()
-    complaints.length = 0
+    logged.length = 0
     const trace: string[] = []
     const problems: string[] = []
     const ledger = new Map<string, Message>()
@@ -591,7 +591,7 @@ function harness(t: TestContext) {
 
     const check = (when: string): void => {
       if (problems.length) fail(`${when}: ${problems.join('; ')}`)
-      if (complaints.length) fail(`${when}: the daemon reported an error of its own: ${complaints.join(' | ')}`)
+      if (complaints().length) fail(`${when}: the daemon reported an error of its own: ${complaints().join(' | ')}`)
       const stored = rows()
       const thread = foldJournal(daemon.log, id)
       const { status } = db.select({ status: conversations.status }).from(conversations).where(eq(conversations.id, id)).get()!

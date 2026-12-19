@@ -182,7 +182,7 @@ test('a request a previous daemon claimed is closed as interrupted, never run ag
     payload: JSON.stringify({ title: 'Picked up after the restart' }), createdAt: Date.now(),
   }).run()
 
-  requests.start({ warn() {}, error() {} } as never)
+  requests.start()
   t.after(() => requests.stop())
   const cut = db.select().from(agentRequests).where(eq(agentRequests.id, 'cut')).get()!
   assert.ok(cut.settledAt)

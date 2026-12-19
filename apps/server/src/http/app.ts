@@ -19,13 +19,12 @@ import type { Services } from '../composition.js'
 import { LifecycleRegistry } from '../lifecycle/registry.js'
 import type { AppContext } from './context.js'
 import { DomainError, errorBody, registerErrorHandler, unauthorized, forbidden, conflict } from './errors.js'
-import { serializeRequest } from './redact.js'
 import { registerIdentityHook } from './identity.js'
 import { registerLocalOriginGuard } from './local-origin.js'
 import { registerServerOriginGuard } from './server-origin.js'
 import { registerSecurityHeaders } from './security-headers.js'
 import { publicUrlOf } from '../settings/app-settings.js'
-import { INSTANCE_PROFILE } from '../instance/profile.js'
+import { INSTANCE_PROFILE, instanceCapabilities } from '../instance/profile.js'
 import { RemoteAccessService } from '../remote-access/service.js'
 import { SystemTailscaleCli } from '../remote-access/tailscale.js'
 import { registerRemoteAccessRoutes } from './routes/remote-access.js'
@@ -141,25 +140,20 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
     turnUsage, browsers, previews, storage, mcpOAuth: oauth, userBrowsers, userBrowserOffers,
   } = services
   const ctx: AppContext = { db: services.db, config: services.config }
+  const child = (subsystem: string) => services.logger.child({ subsystem })
   const app = Fastify({
-    logger: {
-      level: process.env.SILLAGE_LOG_LEVEL ?? 'info',
-      // Fastify keeps its own `res` and `err` serializers alongside this one.
-      serializers: { req: serializeRequest },
-      transport:
-        process.env.NODE_ENV === 'production'
-          ? undefined
-          : { target: 'pino-pretty', options: { translateTime: 'HH:MM:ss', ignore: 'pid,hostname' } },
-    },
+    // The daemon's root logger (`main.ts`), its level, format and redaction with it: requests and
+    // routes log under `http`, beside every other part of the daemon.
+    loggerInstance: child('http'),
     bodyLimit: 2 * 1024 * 1024,
     trustProxy: true,
   })
 
-  const lifecycle = new LifecycleRegistry()
+  const lifecycle = new LifecycleRegistry(child('lifecycle'))
   app.decorate('lifecycle', lifecycle)
   registerErrorHandler(app)
   // Only Desktop has a launcher-owned port to forward through Tailscale Serve.
-  const remoteAccess = INSTANCE_PROFILE === 'desktop' ? new RemoteAccessService(ctx.db, new SystemTailscaleCli(), app.log) : null
+  const remoteAccess = instanceCapabilities(INSTANCE_PROFILE).remoteAccess ? new RemoteAccessService(ctx.db, new SystemTailscaleCli(), child('remote-access')) : null
   app.decorate('remoteAccess', remoteAccess)
   if (remoteAccess) registerLocalOriginGuard(app, remoteAccess)
 
@@ -275,13 +269,13 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   const repoCatalog = new GitHubRepoCatalog()
   registerGitCredentialRoutes(app, gitCredentials, repoCatalog)
   // Stateless beside the agent-side instance in createServices: the open request lives in the journal.
-  registerGitAccessRoutes(app, ctx, { log, requests: new GitAccessRequests(log, sessions, gitCredentials), credentials: gitCredentials, catalog: repoCatalog })
+  registerGitAccessRoutes(app, ctx, { log, requests: new GitAccessRequests(log, sessions, gitCredentials, undefined, child('git-access')), credentials: gitCredentials, catalog: repoCatalog })
   // Stateless too: a welcome conversation's open cards live in its journal.
   registerWelcomeRoutes(app, ctx, new WelcomeConversations(ctx, log, sessions, registry, INSTANCE_PROFILE))
   // So do agents' offers to turn a feature on.
   registerFeatureProposalRoutes(app, ctx, new FeatureProposals(ctx.db, log, INSTANCE_PROFILE, { settingsChanged: (userId) => notifications.settingsChanged(userId) }))
-  const claudeHostStatus = new ClaudeHostStatus(ctx.db, () => registry.adapter('claude').cli.executable(), notifications, undefined, ctx.config.agents.claude.enabled)
-  lifecycle.add({ name: 'claudeHostStatus', start: (logger) => claudeHostStatus.start(logger), stop: () => claudeHostStatus.stop() })
+  const claudeHostStatus = new ClaudeHostStatus(ctx.db, () => registry.adapter('claude').cli.executable(), notifications, undefined, ctx.config.agents.claude.enabled, child('claude-host'))
+  lifecycle.add({ name: 'claudeHostStatus', start: () => claudeHostStatus.start(), stop: () => claudeHostStatus.stop() })
   // A renewed host sign-in must show at once, not after the five-minute cache.
   const claude = accounts.kits.claude
   claude.login.onHostSignedIn(async () => { await claudeHostStatus.read(true) })
@@ -330,8 +324,8 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   // One release check shared by About and the update notice: GitHub allows 60 unauthenticated requests an hour.
   const releases = new ReleaseChecker()
   registerSystemRoutes(app, ctx, releases)
-  const updateNotices = new UpdateNotices(ctx.db, releases, notifications, detectChannel())
-  lifecycle.add({ name: 'updateNotices', start: (logger) => updateNotices.start(logger), stop: () => updateNotices.stop() })
+  const updateNotices = new UpdateNotices(ctx.db, releases, notifications, detectChannel(), child('updates'))
+  lifecycle.add({ name: 'updateNotices', start: () => updateNotices.start(), stop: () => updateNotices.stop() })
   if (remoteAccess) registerRemoteAccessRoutes(app, remoteAccess)
   // Agents' background shells stop through their CLI, which then does not wake the agent.
   const stopCliTask = (conversationId: string, taskId: string) => sessions.stopBackgroundTask(conversationId, taskId)

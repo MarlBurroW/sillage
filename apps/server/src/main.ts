@@ -3,10 +3,11 @@ import { projects } from '@sillage/db'
 import { removeMaterializedSystemSkills } from './agents/antigravity/system-skills.js'
 import { createServices, startServices, stopServices } from './composition.js'
 import { detach, installFaultPolicy } from './detach.js'
-import { loadConfig } from './config.js'
+import { effectiveSettings, loadConfig } from './config.js'
 import { backfillProgressUpdates } from './events/progress-update-backfill.js'
 import { backfillExcerpts } from './conversations/excerpt.js'
 import { buildApp } from './http/app.js'
+import { createRootLogger, installProcessLogger } from './logging/logger.js'
 import { announceToLauncher, openDesktopSession, scrubLauncherEnv } from './instance/desktop.js'
 import { INSTANCE_PROFILE } from './instance/profile.js'
 import { onShutdownRequest, requestShutdown } from './instance/shutdown.js'
@@ -25,43 +26,54 @@ async function main(): Promise<void> {
   installFaultPolicy({ onFatal: () => stopForFault?.() ?? Promise.resolve() })
 
   const config = loadConfig()
+  // An unknown log level stopped the server when Fastify built its logger: it still does, before
+  // anything is built, and says which variable.
+  const fatal = config.envIssues.find((issue) => issue.fatal)
+  if (fatal) throw new Error(`${fatal.variable}=${fatal.value}: ${fatal.problem}`)
+  // Before anything else, so every part of the daemon, `detach` included, logs through it.
+  const logger = createRootLogger({ level: config.env.logLevel, pretty: !config.env.production })
+  installProcessLogger(logger)
+  const log = logger.child({ subsystem: 'daemon' })
+  log.info(effectiveSettings(config), 'starting')
+  for (const { variable, value, problem } of config.envIssues) log.warn({ variable, value }, problem)
+  // After `loadConfig` read them into `config.env`, and the profile read at import.
   if (INSTANCE_PROFILE === 'desktop') scrubLauncherEnv()
   // Lock, migrations and every service, in dependency order (composition.ts).
-  const { services, boot } = await createServices(config)
+  const { services, boot } = await createServices(config, logger)
   const { db, previews, notifications, turnUsage, background } = services
   const app = await buildApp(services)
-  // What waited for the logger, the daemon's then the HTTP application's (composition.ts),
-  // before listening so no request meets a stopped service.
+  // The daemon's services then the HTTP application's (composition.ts), before listening so no
+  // request meets a stopped service.
   startServices(services, boot, app)
 
   // Before card #127, catalog probes opened their sessions in the home folder, where Antigravity
   // left its system skills. Before listening: no Antigravity session can be running there yet.
-  try { removeMaterializedSystemSkills(homedir()) } catch (err) { app.log.warn({ err }, 'Antigravity system skills cleanup failed') }
+  try { removeMaterializedSystemSkills(homedir()) } catch (err) { log.warn({ err }, 'Antigravity system skills cleanup failed') }
   await app.listen({ host: config.server.host, port: config.server.port })
   // A busy preview port must not keep Sillage down: previews answer nothing, and the log says why.
   if (previews) {
     await previews.listen().then(
-      () => app.log.info({ port: previews.listenerPort }, 'preview listener ready'),
-      (err: unknown) => app.log.warn({ err, port: previews.listenerPort }, 'preview listener unavailable'),
+      () => log.info({ port: previews.listenerPort }, 'preview listener ready'),
+      (err: unknown) => log.warn({ err, port: previews.listenerPort }, 'preview listener unavailable'),
     )
   }
-  if (boot.heapReport) app.log.warn(boot.heapReport, 'the previous server process ran out of JavaScript memory')
-  void new ServerHeap(db, detectChannel()).started(boot.heapReport, notifications).catch((err: unknown) => app.log.warn({ err }, 'server memory notice failed'))
+  if (boot.heapReport) log.warn(boot.heapReport, 'the previous server process ran out of JavaScript memory')
+  void new ServerHeap(db, detectChannel()).started(boot.heapReport, notifications).catch((err: unknown) => log.warn({ err }, 'server memory notice failed'))
   // After listening: reading years of journals must not delay the first page. Like the backfill
   // below, it stops between two conversations at shutdown and resumes at the next start.
-  background.run((signal) => turnUsage.importHistory(signal).catch((err: unknown) => app.log.warn({ err }, 'Turn usage history import failed')))
+  background.run((signal) => turnUsage.importHistory(signal).catch((err: unknown) => log.warn({ err }, 'Turn usage history import failed')))
   // Once, for conversations journaled before rows kept an excerpt: one grouped read of the message index.
   try {
     const excerpts = backfillExcerpts(db)
-    if (excerpts) app.log.info({ excerpts }, 'Session excerpts backfilled')
+    if (excerpts) log.info({ excerpts }, 'Session excerpts backfilled')
   } catch (err) {
-    app.log.warn({ err }, 'Session excerpt backfill failed')
+    log.warn({ err }, 'Session excerpt backfill failed')
   }
 
   // Same reason: in the background, one conversation at a time.
   background.run((signal) => backfillProgressUpdates(db, signal)
-    .then((messages) => { if (messages) app.log.info({ messages }, 'Claude progress updates moved out of reasoning') })
-    .catch((err: unknown) => app.log.warn({ err }, 'Claude progress update backfill failed')))
+    .then((messages) => { if (messages) log.info({ messages }, 'Claude progress updates moved out of reasoning') })
+    .catch((err: unknown) => log.warn({ err }, 'Claude progress update backfill failed')))
 
   // Desktop waits for this announcement before opening windows: servers already
   // respond and user sessions are ready for cookies.
@@ -83,12 +95,12 @@ async function main(): Promise<void> {
     const workspaces = db.select({ path: projects.workspacePath }).from(projects).all().map((row) => row.path)
     upgradeCredentialHelpers(workspaces, config.paths)
       .then((upgraded) => {
-        if (upgraded.length > 0) app.log.info({ repos: upgraded }, 'git helper of cloned repositories updated')
+        if (upgraded.length > 0) log.info({ repos: upgraded }, 'git helper of cloned repositories updated')
       })
-      .catch((err: unknown) => app.log.warn({ err }, 'could not update the git helper of repositories'))
+      .catch((err: unknown) => log.warn({ err }, 'could not update the git helper of repositories'))
   } catch (err) {
     // Incomplete installations without `.mjs` still serve without helpers.
-    app.log.warn({ err }, 'git helper launcher not installed')
+    log.warn({ err }, 'git helper launcher not installed')
   }
 
   // Shutdown requests may overlap (signals followed by desktop closing stdin):
@@ -97,11 +109,12 @@ async function main(): Promise<void> {
   const shutdown = async (signal: string, code = 0) => {
     if (stopping) return
     stopping = true
-    app.log.info({ signal }, 'shutting down')
+    log.info({ signal }, 'shutting down')
     // A step that hangs (a client socket that never closes, a CLI that ignores its signal) must
     // not keep the process alive until systemd kills it: the Desktop launcher gives it 15 s.
+    // pino writes what it holds as the process exits.
     setTimeout(() => {
-      console.error('sillage: shutdown did not finish in time, exiting')
+      log.error('shutdown did not finish in time, exiting')
       process.exit(code || 1)
     }, SHUTDOWN_DEADLINE_MS).unref()
     // Producers of work, then runners and browsers, then HTTP and what only it used, the database
@@ -123,6 +136,8 @@ async function main(): Promise<void> {
   }
 }
 
+// Plain stderr: a boot failure (an invalid configuration, the instance lock held) may come before
+// the logger exists, and the exit right after must not depend on it.
 main().catch((err: unknown) => {
   console.error(err instanceof Error ? err.message : err)
   process.exit(1)

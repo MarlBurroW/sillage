@@ -6,6 +6,7 @@ import type { Event } from '@sillage/opencode-bindings'
 import { assertSupportedOpencode, type OpencodeGeneration } from './version-guard.js'
 import { detach } from '../../detach.js'
 import { stopProcess, STOP_GRACE_MS } from '../../platform/process-tree.js'
+import { subsystemLogger } from '../../logging/logger.js'
 
 /**
  * opencode serve and HTTP client.
@@ -123,7 +124,8 @@ export class OpencodeServer<E = Event> {
     }
 
     // After announcement output serves diagnostics only.
-    const relay = (chunk: Buffer) => process.stderr.write(`[opencode] ${chunk.toString()}`)
+    const logger = subsystemLogger('opencode')
+    const relay = (chunk: Buffer) => logger.info({ output: chunk.toString().trimEnd() }, 'CLI output')
     child.stdout.on('data', relay)
     child.stderr.on('data', relay)
 
@@ -252,7 +254,7 @@ export class OpencodeServer<E = Event> {
         try {
           event = JSON.parse(data) as E
         } catch {
-          process.stderr.write(`[opencode] ignored unreadable SSE frame: ${data.slice(0, 200)}\n`)
+          subsystemLogger('opencode').warn({ frame: data.slice(0, 200) }, 'ignored unreadable SSE frame')
           continue
         }
         onFrame()
@@ -327,7 +329,7 @@ export class OpencodeServer<E = Event> {
 /** `stopProcess`, saying when even SIGKILL did not end the server: a process left behind. */
 async function endProcess(child: ChildProcessWithoutNullStreams, graceMs = STOP_GRACE_MS): Promise<void> {
   if (!await stopProcess(child, { graceMs })) {
-    process.stderr.write(`[opencode] serve (PID ${child.pid}) still running after SIGKILL, left behind\n`)
+    subsystemLogger('opencode').warn({ pid: child.pid }, 'serve still running after SIGKILL, left behind')
   }
 }
 
