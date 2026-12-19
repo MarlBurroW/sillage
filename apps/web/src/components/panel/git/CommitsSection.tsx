@@ -17,6 +17,7 @@ import type { CommitDto, GitActionDto, GitRepoStatusDto, GitResetMode } from '@s
 import { copyText } from '../../../lib/clipboard'
 import { COMMIT_PAGE, useCommitDiff, useCommits } from '../../../lib/commits'
 import { formatDateTime, relativeDate } from '../../../lib/dates'
+import { useNow } from '../../../lib/now'
 import { parseUnifiedDiff } from '../../../lib/diff'
 import { useGitAction } from '../../../lib/git'
 import { useTranslate } from '../../../lib/i18n'
@@ -32,6 +33,8 @@ import { graphColor, layoutGitGraph, type GraphRow } from '../../../lib/git-grap
  */
 export function CommitsSection({ repo }: { repo: GitRepoStatusDto }) {
   const t = useTranslate()
+  // Dates read as ages, which move with time even when the panel around stays still.
+  const now = useNow()
   const { scope, notify } = useGitPane()
   const [all, setAll] = useState(true)
   const [search, setSearch] = useState('')
@@ -126,6 +129,7 @@ export function CommitsSection({ repo }: { repo: GitRepoStatusDto }) {
                 commit={commit}
                 row={graph.rows[index]!}
                 graphWidth={graph.width}
+                now={now}
                 selected={selected === commit.hash}
                 muted={!matches(commit)}
                 onSelect={() => setSelected((value) => (value === commit.hash ? null : commit.hash))}
@@ -275,6 +279,7 @@ function Commit({
   commit,
   row,
   graphWidth,
+  now,
   selected,
   muted,
   onSelect,
@@ -288,6 +293,7 @@ function Commit({
   commit: CommitDto
   row: GraphRow
   graphWidth: number
+  now: number
   selected: boolean
   muted: boolean
   onSelect: () => void
@@ -353,7 +359,7 @@ function Commit({
           ))}
           <span className="git-commit-hash shrink-0 font-mono">{commit.shortHash}</span>
           <span className="git-commit-author truncate">{commit.author}</span>
-          <span className="ml-auto hidden shrink-0 @min-[30rem]:inline">{relativeDate(commit.ts)}</span>
+          <span className="ml-auto hidden shrink-0 @min-[30rem]:inline">{relativeDate(commit.ts, now)}</span>
         </span>
       </button>
       <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/commit:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 pointer-coarse:opacity-100">

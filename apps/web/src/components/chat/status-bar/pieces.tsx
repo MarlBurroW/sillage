@@ -40,6 +40,11 @@ export interface PieceContext {
   compact: boolean
   t: (key: MessageKey, params?: MessageParams) => string
   locale: Locale
+  /**
+   * The time resets and ages are read against: the line's own clock, since the views around it
+   * stay still while a reply streams.
+   */
+  now: number
 }
 
 export type Tone = 'accent' | 'caution' | 'critical'
@@ -107,9 +112,9 @@ function TurnClock({ startedAt }: { startedAt: number }) {
 
 const plural = (count: number, one: MessageKey, many: MessageKey, t: PieceContext['t']) => t(count === 1 ? one : many, { count })
 
-function quotaPiece(window: UsageWindow & { utilization: number }, item: StatusItem, { compact, t }: PieceContext): StatusPiece {
+function quotaPiece(window: UsageWindow & { utilization: number }, item: StatusItem, { compact, t, now }: PieceContext): StatusPiece {
   const label = shortWindowLabel(window)
-  const reset = untilReset(window.resetsAt)
+  const reset = untilReset(window.resetsAt, now)
   const percent = Math.round(window.utilization * 100)
   return {
     id: `quota:${window.id}`,

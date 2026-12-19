@@ -23,6 +23,7 @@ import {
   useRunAction,
 } from '../../lib/actions'
 import { useTranslate } from '../../lib/i18n'
+import { useNow } from '../../lib/now'
 import { showTerminal } from '../../lib/panel'
 import { Badge, Banner, Button, Card, ConfirmDialog, IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
 import { ActionDialog } from './ActionDialog'
@@ -53,6 +54,8 @@ export function ActionList({
   handlers: ActionHandlers
 }) {
   const run = useRunAction()
+  // Last-run ages move with time even when no action changes, and the panel around stays still.
+  const now = useNow()
 
   const primary = (action: ProjectActionDto) => {
     const view = actionView(action)
@@ -76,6 +79,7 @@ export function ActionList({
             action={action}
             busy={run.isPending && run.variables?.action.id === action.id}
             compact={compact}
+            now={now}
             onPrimary={() => primary(action)}
             onRun={(op) => run.mutate({ action, op, conversationId })}
             onEdit={() => handlers.onEdit(action)}
@@ -182,6 +186,7 @@ function ActionRow({
   action,
   busy,
   compact,
+  now,
   onPrimary,
   onRun,
   onEdit,
@@ -190,6 +195,7 @@ function ActionRow({
   action: ProjectActionDto
   busy: boolean
   compact: boolean
+  now: number
   onPrimary: () => void
   onRun: (op: RunOp) => void
   onEdit: () => void
@@ -235,7 +241,7 @@ function ActionRow({
                 <ExternalLink size={12} className="shrink-0" />
               </a>
             ) : null}
-            <p className="text-xs text-ink-faint">{describeActionState(action, t)}</p>
+            <p className="text-xs text-ink-faint">{describeActionState(action, t, now)}</p>
           </div>
 
           <div className="flex shrink-0 items-center gap-1">

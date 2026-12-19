@@ -6,6 +6,7 @@ import { IconButton, Popover, cx } from '../../ui'
 import { useLocale, useTranslate } from '../../../lib/i18n'
 import type { StatusData } from '../../../lib/status-data'
 import type { StatusItem } from '../../../lib/status-bar'
+import { useNow } from '../../../lib/now'
 import { useMediaQuery } from '../../../lib/viewport'
 import { statusPieces, type StatusPiece, type StatusPlace } from './pieces'
 
@@ -44,7 +45,9 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
   const t = useTranslate()
   const locale = useLocale()
   const compact = useMediaQuery('(max-width: 639px)')
-  const pieces = items.flatMap((item) => statusPieces(item, data, { compact, t, locale }))
+  // Resets move with time even when no figure does, as on the wall's band.
+  const now = useNow(60_000)
+  const pieces = items.flatMap((item) => statusPieces(item, data, { compact, t, locale, now }))
   return (
     // `pt-1` and `min-h-7`: the box of the shortcuts trigger beside it (`mt-1 min-h-7`), so both
     // centre on the same line.

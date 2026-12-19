@@ -2,6 +2,7 @@ import { Archive, ArchiveRestore, Ellipsis, Loader, Trash2, Undo2 } from 'lucide
 import { useState } from 'react'
 import type { GitActionDto, GitRepoStatusDto, GitStashDto } from '@sillage/protocol'
 import { relativeDate } from '../../../lib/dates'
+import { useNow } from '../../../lib/now'
 import { useGitAction, useGitStashes } from '../../../lib/git'
 import { useTranslate } from '../../../lib/i18n'
 import { Banner, Button, ConfirmDialog, IconButton, Menu, MenuItem, MenuSeparator } from '../../ui'
@@ -14,6 +15,8 @@ import { Section, useSectionOpen } from './Section'
  */
 export function StashesSection({ repo }: { repo: GitRepoStatusDto }) {
   const t = useTranslate()
+  // Dates read as ages, which move with time even when the panel around stays still.
+  const now = useNow()
   const { scope, notify } = useGitPane()
   const [open, toggle] = useSectionOpen('stashes', false)
   const [creating, setCreating] = useState(false)
@@ -91,7 +94,7 @@ export function StashesSection({ repo }: { repo: GitRepoStatusDto }) {
                   {t('git.stash.on', { branch: stash.branch })}
                 </span>
               ) : null}
-              <span className="shrink-0 text-[0.625rem] text-ink-faint">{relativeDate(stash.ts)}</span>
+              <span className="shrink-0 text-[0.625rem] text-ink-faint">{relativeDate(stash.ts, now)}</span>
             </div>
             <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/stash:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 pointer-coarse:opacity-100">
               <IconButton

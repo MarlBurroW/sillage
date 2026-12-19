@@ -195,7 +195,7 @@ export function actionView(action: ProjectActionDto): ActionView {
 }
 
 /** Action status sentence beneath its label. */
-export function describeActionState(action: ProjectActionDto, t: (key: MessageKey, params?: MessageParams) => string): string {
+export function describeActionState(action: ProjectActionDto, t: (key: MessageKey, params?: MessageParams) => string, now = Date.now()): string {
   const { service, lastRun } = action
   const view = actionView(action)
   // Badges already convey review, running, and failure: the sentence supplies origin, listening
@@ -217,7 +217,7 @@ export function describeActionState(action: ProjectActionDto, t: (key: MessageKe
     return t('actions.state.runningPorts', { ports: lastRun.ports.map((port) => `:${port}`).join(' ') })
   }
   if (lastRun.alive) return t('actions.state.taskRunning')
-  const when = relativeDate(lastRun.startedAt)
+  const when = relativeDate(lastRun.startedAt, now)
   if (lastRun.exitCode === null) return t('actions.state.taskInterrupted', { when })
   return lastRun.exitCode === 0
     ? t('actions.state.taskOk', { when })
