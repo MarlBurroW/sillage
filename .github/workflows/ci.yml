@@ -92,6 +92,8 @@ jobs:
       # The user guide's committed pages, Markdown and index match their sources (docs/guide).
       - run: node scripts/site-guide.mjs --check
       - run: pnpm build
+      # Warns, naming the heaviest sources, before the web outgrows the precache limit.
+      - run: node scripts/bundle-budget.mjs
 
   macos:
     # End-to-end macOS installation, impossible to try from Linux: release-style

@@ -4,7 +4,7 @@ import type { ToolItem } from '../../lib/chat-fold'
 import { useTranslate } from '../../lib/i18n'
 import { useSchedules } from '../../lib/schedules'
 import { scheduledTaskIdOf } from '../../lib/sillage-tools'
-import { CheckApprovalDialog } from '../schedule/CheckSection'
+import { CheckApprovalDialog } from '../schedule/CheckReview'
 import { outputText } from '../tools/payload'
 import { Button } from '../ui'
 
