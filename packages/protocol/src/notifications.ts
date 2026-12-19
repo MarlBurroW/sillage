@@ -140,6 +140,11 @@ export type InAppNotification =
       taskName: string
       /** What the run history records, in English as stored. */
       error: string | null
+      /**
+       * Set when the automation's circuit breaker paused it rather than a run failing: the launches
+       * per hour it went over. The interface words it; `error` is then null.
+       */
+      pausedAfter?: number
     }
 
 /**

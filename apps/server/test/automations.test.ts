@@ -12,6 +12,7 @@ import {
   automationDeliveries,
   automationWebhooks,
   conversations,
+  notificationRecords,
   openDatabase,
   projects,
   runMigrations,
@@ -38,6 +39,7 @@ import { runAutomationScript } from '../src/automations/script.js'
 import { createWebhook, revealSecret, verifyCaller } from '../src/automations/webhooks.js'
 import type { Config } from '../src/config.js'
 import { EventLog } from '../src/events/event-log.js'
+import { Notifications } from '../src/notifications/dispatcher.js'
 import type { PushService } from '../src/push/push-service.js'
 import { TaskScheduler } from '../src/scheduler/task-scheduler.js'
 import { createScheduledTask } from '../src/scheduler/tasks.js'
@@ -151,9 +153,10 @@ async function harness(t: TestContext) {
   const config = { paths: { worktrees: join(dir, 'worktrees') }, server: { publicUrl: 'https://sillage.example' } } as unknown as Config
   const scheduler = new TaskScheduler({ db, config }, sessions, registry, new EventLog(db))
   const pushes: string[] = []
-  const push = { notify: async (_user: string, payload: { title: string }) => { pushes.push(payload.title) } } as unknown as PushService
+  const push = { notify: async (_user: string, payload: { title: string }) => { pushes.push(payload.title); return [] } } as unknown as PushService
+  const notifications = new Notifications(db, push)
   const key = randomBytes(32)
-  const receiver = new AutomationReceiver({ db, config }, key, scheduler, push)
+  const receiver = new AutomationReceiver({ db, config }, key, scheduler, notifications)
   // Tests drive sweeps themselves: asynchronous wakeups would race with
   // `tick()` calls and make verdicts nondeterministic.
   scheduler.kick = () => {}
@@ -247,8 +250,10 @@ test('queued calls on the same subject coalesce, and skip mode refuses while bus
   assert.equal((await call(skipping.hook.token, { n: 2 })).body.verdict, 'busy')
 })
 
+// card:319: the breaker pushed hard-coded French past the notification center, with no history,
+// no toast and no switch to silence it.
 test('the circuit breaker pauses an automation that fires too often, and tells its owner', async (t) => {
-  const { db, automation, call, pushes } = await harness(t)
+  const { db, automation, call } = await harness(t)
   const { task, hook } = automation({ maxRunsPerHour: 2 })
   await call(hook.token, { n: 1 })
   await call(hook.token, { n: 2 })
@@ -256,7 +261,11 @@ test('the circuit breaker pauses an automation that fires too often, and tells i
   assert.equal(third.body.verdict, 'circuit_open')
   assert.equal(db.select().from(scheduledTasks).where(eq(scheduledTasks.id, task.id)).get()!.enabled, false)
   assert.ok(db.select().from(automationWebhooks).where(eq(automationWebhooks.taskId, task.id)).get()!.trippedAt)
-  assert.equal(pushes.length, 1)
+  // Dispatch is detached: give it the turn it needs to write the history row.
+  for (let i = 0; i < 20 && !db.select().from(notificationRecords).all().length; i++) await new Promise((resolve) => setImmediate(resolve))
+  const kept = db.select().from(notificationRecords).all()
+  assert.deepEqual(kept.map((row) => [row.userId, row.kind, row.sourceType, row.sourceId, row.projectId]), [['owner', 'scheduleFailed', 'schedule', task.id, 'project']])
+  assert.deepEqual(JSON.parse(kept[0]!.data!), { kind: 'scheduleFailed', taskId: task.id, projectId: 'project', taskName: 'Issues', error: null, pausedAfter: 2 })
   assert.equal((await call(hook.token, { n: 4 })).body.verdict, 'disabled')
 })
 

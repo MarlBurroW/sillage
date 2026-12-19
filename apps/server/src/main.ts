@@ -260,7 +260,7 @@ async function main(): Promise<void> {
   const orphanOutputs = await attachments.purgeOrphanOutputs()
 
   // Automation webhooks decide whether to run; the scheduler executes.
-  const automations = new AutomationReceiver({ db, config }, encryptionKey, tasks, push)
+  const automations = new AutomationReceiver({ db, config }, encryptionKey, tasks, notifications)
   // Construct before the application exposing its rescheduling route,
   // but start after the logger exists.
   const scheduler = new Scheduler()
