@@ -65,7 +65,7 @@ Sillage compare le contenu de chaque worktree à la branche par défaut du proje
 
 ## Nettoyer ce qui est livré
 
-Seul le propriétaire du projet nettoie les worktrees.
+Seul le propriétaire du projet nettoie les worktrees, ici ou par un agent dans l’une de ses conversations : l’agent d’une conversation d’un membre est refusé, comme le membre.
 
 ### Un arbre
 

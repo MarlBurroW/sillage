@@ -890,7 +890,7 @@ const TOOLS = [
   {
     name: 'create_worktree',
     description:
-      "Create a Git worktree through Sillage and attach your session to it. The user sees its branch and state in the sidebar and can clean it up after merging from Worktrees; once merged, remove_worktree lets you clean it up yourself. Use this to work separately from the main tree; do not run `git worktree add` or `git worktree remove` yourself, as Sillage would not track the tree or your work in it. Your working directory does not change: use the absolute paths returned. Call list_worktrees first to reuse an existing tree. To delegate work to a new session in a separate tree, prefer start_session with `worktree`.",
+      "Create a Git worktree through Sillage and attach your session to it. The user sees its branch and state in the sidebar and can clean it up after merging from Worktrees; once merged, remove_worktree lets you clean it up yourself in a session of the project owner. Use this to work separately from the main tree; do not run `git worktree add` or `git worktree remove` yourself, as Sillage would not track the tree or your work in it. Your working directory does not change: use the absolute paths returned. Call list_worktrees first to reuse an existing tree. To delegate work to a new session in a separate tree, prefer start_session with `worktree`.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -916,7 +916,7 @@ const TOOLS = [
   {
     name: 'remove_worktree',
     description:
-      "Remove a project worktree through Sillage once its work is merged: the tree, its Sillage entry, services running in it and the sessions that lived there are cleaned up together. Do not run `git worktree remove` or delete the directory yourself: Sillage would keep showing the tree as missing. Without `force`, only trees whose commits and files are already in the default branch (merged, or missing) are removed; uncommitted, unmerged or leftover work is refused and described. Sessions still working in the tree block the removal; finished sessions whose working directory was the tree are archived unless `archive_sessions` is false. Your own working tree cannot be removed. Call list_worktrees first.",
+      "Remove a project worktree through Sillage once its work is merged: the tree, its Sillage entry, services running in it and the sessions that lived there are cleaned up together. Do not run `git worktree remove` or delete the directory yourself: Sillage would keep showing the tree as missing. Without `force`, only trees whose commits and files are already in the default branch (merged, or missing) are removed; uncommitted, unmerged or leftover work is refused and described. Sessions still working in the tree block the removal; finished sessions whose working directory was the tree are archived unless `archive_sessions` is false. Your own working tree cannot be removed, and only sessions of the project owner may remove trees, as in Worktrees. Call list_worktrees first.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -4072,6 +4072,10 @@ async function callTool(name, args) {
     }
     if (name === 'remove_worktree' && !(typeof args?.worktree === 'string' && args.worktree.trim())) {
       return { ...text('The `worktree` parameter is required: a name from list_worktrees, or the tree path.'), isError: true }
+    }
+    // Same text as REMOVE_WORKTREE_OWNER_ONLY in sessions/agent-requests-worktrees.ts, whose check is the one that counts.
+    if (name === 'remove_worktree' && !actingAccountOwnsProject()) {
+      return { ...text('Refused: removing a worktree belongs to the project owner, as in Worktrees. Ask the owner to clean it up there.'), isError: true }
     }
     if (name === 'create_automation' && !(typeof args?.name === 'string' && args.name.trim())) {
       return { ...text('The `name` parameter is required.'), isError: true }

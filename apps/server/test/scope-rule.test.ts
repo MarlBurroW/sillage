@@ -49,6 +49,9 @@ import { BrowserManager } from '../src/browser/manager.js'
 import { registerBrowserRoutes } from '../src/browser/routes.js'
 import { writeSearchEngine } from '../src/settings/user-settings.js'
 import { BrowserProfileRefusal, browserProfilesNote, listBrowserProfiles, useBrowserProfile } from '../src/browser/profile-agents.js'
+import { registerWorktreeRoutes } from '../src/http/routes/worktrees.js'
+import { WorktreeCleanup } from '../src/worktrees/cleanup.js'
+import { WorktreeStatusService } from '../src/worktrees/status-service.js'
 
 /**
  * The scope rule (`src/http/scope-access.ts`): what is global belongs to administrators, what is
@@ -98,6 +101,9 @@ async function harness(t: TestContext) {
   registerMemoryRoutes(app, ctx)
   registerFileRoutes(app, ctx)
   registerProjectRoutes(app, ctx, {} as AttachmentStore, {} as CloneJobs, { aliveCount: () => 0 } as unknown as TerminalManager)
+  // The workspace is no repository: what is checked is who may clean a tree, not the cleaning.
+  const worktreeStatus = new WorktreeStatusService(db, log)
+  registerWorktreeRoutes(app, ctx, worktreeStatus, new WorktreeCleanup(db, dir, worktreeStatus, { underCwd: () => [], close: () => undefined } as unknown as TerminalManager, async () => {}))
   registerSecretRoutes(app, ctx, secrets)
   // The host sign-in never starts a CLI here: what is checked is who may renew it.
   const hostLogin = { startHost: async () => ({ loginId: 'l', kind: 'host', state: 'waiting_code', authUrl: null, errorCode: null, error: null, account: null }) }
@@ -462,6 +468,40 @@ test('agent tools answer like the interface for the account their session runs f
   assert.equal(image.isError, true)
   assert.match(out(image), /belongs to its owner/)
   assert.equal(tool('c-owner', 'set_project_image', { path: logo }).isError, undefined)
+})
+
+test('cleaning a worktree and keeping its files belong to the project owner, through the interface and the agent tools', async (t) => {
+  const { db, call, tool } = await harness(t)
+  const path = '/nowhere'
+  const query = `?path=${encodeURIComponent(path)}`
+  const options = { deleteBranch: false, archiveSessions: false, stopServices: false }
+  const doors = [
+    ['GET', `/api/projects/shared/worktrees/cleanup${query}`, undefined, 'worktree_delete_forbidden'],
+    ['POST', '/api/projects/shared/worktrees/cleanup', { path, ...options }, 'worktree_delete_forbidden'],
+    ['POST', '/api/projects/shared/worktrees/cleanup/bulk', { paths: [path], ...options }, 'worktree_delete_forbidden'],
+    ['POST', '/api/projects/shared/worktrees/keep', { path, fingerprint: 'seen' }, 'worktree_keep_forbidden'],
+    ['DELETE', `/api/projects/shared/worktrees/keep${query}`, undefined, 'worktree_keep_forbidden'],
+  ] as const
+  for (const user of ['admin', 'member']) {
+    for (const [method, url, body, code] of doors) assert.equal((await call(user, method, url, body)).code, code, `${user} ${method} ${url}`)
+  }
+  // A project the account cannot see stays missing rather than forbidden.
+  assert.equal((await call('member', 'GET', `/api/projects/private/worktrees/cleanup${query}`)).code, 'project_not_found')
+  // The owner passes the gate: there is simply no such tree.
+  assert.equal((await call('owner', 'GET', `/api/projects/shared/worktrees/cleanup${query}`)).code, 'worktree_not_found')
+  assert.equal((await call('owner', 'DELETE', `/api/projects/shared/worktrees/keep${query}`)).status, 204)
+
+  // The agent tool answers the same for the account its session runs for, administrator included;
+  // the owner's session reaches the daemon, whose own check worktree-mcp.test.ts covers.
+  db.insert(conversations).values({
+    id: 'c-admin', projectId: 'shared', userId: 'admin', agent: 'claude', title: 'admin', status: 'idle',
+    config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), createdAt: 1, updatedAt: 1,
+  } as typeof conversations.$inferInsert).run()
+  for (const session of ['c-admin', 'c-member']) {
+    const refused = tool(session, 'remove_worktree', { worktree: 'feat/x', force: true })
+    assert.equal(refused.isError, true, session)
+    assert.match(refused.content[0]!.text, /belongs to the project owner/)
+  }
 })
 
 test('acting on other projects is project configuration, and reaches only what the session account sees', async (t) => {

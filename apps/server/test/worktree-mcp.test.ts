@@ -6,12 +6,13 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
-import { conversationPaths, conversations, openDatabase, projects, runMigrations, users, worktrees } from '@sillage/db'
+import { agentRequests, conversationPaths, conversations, openDatabase, projects, runMigrations, users, worktrees } from '@sillage/db'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import type { Config } from '../src/config.js'
 import { EventLog } from '../src/events/event-log.js'
 import { projectOverview } from '../src/agents/overview.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
+import { REMOVE_WORKTREE_OWNER_ONLY } from '../src/sessions/agent-requests-worktrees.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { TerminalManager } from '../src/terminals/terminal-manager.js'
 import { WorktreeCleanup } from '../src/worktrees/cleanup.js'
@@ -60,9 +61,9 @@ function harness(t: TestContext) {
     undefined, undefined, undefined, undefined, undefined, status, undefined, undefined, cleanup,
   )
 
-  const rpc = async (message: object) => {
+  const rpc = async (message: object, conversation = 'agent') => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
-      env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: 'project', SILLAGE_MCP_CONVERSATION: 'agent' },
+      env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: 'project', SILLAGE_MCP_CONVERSATION: conversation },
     })
     let stdout = ''
     child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString() })
@@ -75,10 +76,10 @@ function harness(t: TestContext) {
     child.kill()
     return JSON.parse(stdout).result
   }
-  const call = async (name: string, args: object) =>
-    (await rpc({ method: 'tools/call', params: { name, arguments: args } })) as { content: { text: string }[]; isError?: boolean }
+  const call = async (name: string, args: object, conversation?: string) =>
+    (await rpc({ method: 'tools/call', params: { name, arguments: args } }, conversation)) as { content: { text: string }[]; isError?: boolean }
 
-  return { db, repo, config, rpc, call, dropped }
+  return { db, repo, config, rpc, call, dropped, requests }
 }
 
 test('les trois outils sont proposés aux sessions', async (t) => {
@@ -216,6 +217,56 @@ test('remove_worktree : fusionné sans force, tout le reste avec force, jamais s
   assert.ok(existsSync(join(config.paths.worktrees, 'project', 'feat__home')))
 })
 
+test('remove_worktree belongs to the project owner: a member or an administrator who owns nothing is refused at both doors', async (t) => {
+  const { db, config, call, requests } = harness(t)
+  db.update(projects).set({ visibility: 'shared' }).where(eq(projects.id, 'project')).run()
+  db.insert(users).values([
+    { id: 'member', username: 'member', displayName: 'member', passwordHash: '', createdAt: 1 },
+    { id: 'admin', username: 'admin', displayName: 'admin', passwordHash: '', isAdmin: true, createdAt: 1 },
+  ]).run()
+  db.insert(conversations).values(['member', 'admin'].map((userId) => ({
+    id: `${userId}-agent`, projectId: 'project', userId, title: userId, agent: 'claude' as const, config: '{}', status: 'running' as const, createdAt: 1, updatedAt: Date.now(),
+  }))).run()
+
+  // The owner's tree, with uncommitted work and an idle owner session that lived there.
+  assert.equal((await call('create_worktree', { branch: 'feat/owned' })).isError, undefined)
+  const tree = join(config.paths.worktrees, 'project', 'feat__owned')
+  writeFileSync(join(tree, 'draft.ts'), 'owner work\n')
+  const treeId = db.select().from(worktrees).where(eq(worktrees.name, 'feat/owned')).get()!.id
+  db.insert(conversations).values({ id: 'lived', projectId: 'project', userId: 'owner', title: 'Lived', agent: 'claude', config: '{}', status: 'idle', worktreeId: treeId, createdAt: 1, updatedAt: 1 }).run()
+  const untouched = () => {
+    assert.ok(existsSync(join(tree, 'draft.ts')), 'the owner’s work is still there')
+    assert.equal(db.select().from(worktrees).where(eq(worktrees.id, treeId)).get()?.removedAt, null)
+    assert.equal(db.select().from(conversations).where(eq(conversations.id, 'lived')).get()?.archivedAt, null)
+  }
+
+  // Through the MCP tool, as an agent calls it.
+  for (const session of ['member-agent', 'admin-agent']) {
+    const refused = await call('remove_worktree', { worktree: 'feat/owned', force: true }, session)
+    assert.equal(refused.isError, true, session)
+    // The MCP gate answers with the daemon's own words (sillage-mcp.mjs holds a copy).
+    assert.equal(refused.content[0]!.text, REMOVE_WORKTREE_OWNER_ONLY)
+    untouched()
+  }
+
+  // Straight to the daemon, past the MCP gate: its own check is the one that counts.
+  for (const session of ['member-agent', 'admin-agent']) {
+    const id = `direct-${session}`
+    db.insert(agentRequests).values({ id, projectId: 'project', conversationId: session, kind: 'remove_worktree', payload: JSON.stringify({ worktree: 'feat/owned', force: true }), createdAt: Date.now() }).run()
+    await requests.sweep()
+    const settled = db.select().from(agentRequests).where(eq(agentRequests.id, id)).get()!
+    assert.ok(settled.settledAt, session)
+    assert.equal(settled.isError, true, session)
+    assert.equal(settled.result, REMOVE_WORKTREE_OWNER_ONLY)
+    untouched()
+  }
+
+  // The owner's session still removes it.
+  const removed = await call('remove_worktree', { worktree: 'feat/owned', force: true })
+  assert.equal(removed.isError, undefined, removed.content[0]?.text)
+  assert.ok(!existsSync(tree))
+})
+
 test('le prompt dynamique cite les trois outils quand d’autres sessions travaillent dans le projet', async (t) => {
   const { db } = harness(t)
   db.insert(conversations).values({
@@ -223,5 +274,5 @@ test('le prompt dynamique cite les trois outils quand d’autres sessions travai
     createdAt: 1, updatedAt: Date.now(),
   }).run()
   const overview = projectOverview(db, { projectId: 'project', conversationId: 'agent', sillageMcp: true }) ?? ''
-  assert.match(overview, /`list_worktrees`, `create_worktree` and `remove_worktree` to work separately from others and clean up after a merge instead of using `git worktree add` or `remove`/)
+  assert.match(overview, /`list_worktrees`, `create_worktree` and `remove_worktree` to work separately from others and, from a project owner's session, clean up after a merge instead of using `git worktree add` or `remove`/)
 })

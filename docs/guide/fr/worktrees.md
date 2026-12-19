@@ -1,5 +1,5 @@
 ---
-source: e702b2209de5
+source: 985ff9168540
 title: Travailler en parallèle avec les worktrees
 nav: Worktrees
 summary: Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.
@@ -68,7 +68,7 @@ Sillage compare le contenu de chaque worktree à la branche par défaut du proje
 
 ## Nettoyer ce qui est livré
 
-Seul le propriétaire du projet nettoie les worktrees.
+Seul le propriétaire du projet nettoie les worktrees, ici ou par un agent dans l’une de ses conversations : l’agent d’une conversation d’un membre est refusé, comme le membre.
 
 ### Un arbre
 

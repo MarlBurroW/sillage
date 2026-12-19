@@ -126,7 +126,8 @@ The periodic cleanup removes expired, revoked and orphaned files.
   rather than uncommitted, with the files named; keep them and the tree counts as
   merged until they change. Agents create, list and remove worktrees through
   `create_worktree`, `list_worktrees` and `remove_worktree`, so the interface sees
-  them; removal refuses unmerged work unless forced, and never the agent's own tree.
+  them; removal refuses unmerged work unless forced, never the agent's own tree, and
+  only a session of the project owner may remove a tree, as in Worktrees.
   A Sillage tree removed with plain `git worktree remove` is forgotten silently once
   git and the disk agree it is gone; *missing* is kept for folders that vanished
   while git still lists them.

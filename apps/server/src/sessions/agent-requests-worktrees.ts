@@ -17,6 +17,9 @@ export function assertWorktreeName(name: string): void {
   }
 }
 
+/** Refusal for a session of anyone but the project owner; sillage-mcp.mjs answers with the same text before asking the daemon. */
+export const REMOVE_WORKTREE_OWNER_ONLY = 'Refused: removing a worktree belongs to the project owner, as in Worktrees. Ask the owner to clean it up there.'
+
 /** Agent-facing worktree state with its implications. */
 const WORKTREE_STATE_WORDS = {
   missing: 'missing (directory gone)',
@@ -151,6 +154,9 @@ export class WorktreeRequests {
   /** Removes trees as the Worktrees cleanup does, so the database entry, services and sessions follow and the sidebar never shows a tree git has forgotten. Without `force`, only trees whose work is in the base go: an unattended session must not lose uncommitted or unmerged work by default. Only sessions that lived in the tree are archived, never those that merely wrote there, the requester included: their cwd is elsewhere and they carry on. */
   async remove(requester: Requester, project: ProjectRow, payload: Record<string, unknown>): Promise<string> {
     if (!this.worktreeStatus || !this.worktreeCleanup) throw new Refusal('Worktree cleanup is unavailable here.')
+    // Cleaning belongs to the project owner, as in Worktrees (routes/worktrees.ts): a member's
+    // session would otherwise remove the owner's work and archive the owner's sessions.
+    if (project.ownerId !== requester.userId) throw new Refusal(REMOVE_WORKTREE_OWNER_ONLY)
     const target = typeof payload.worktree === 'string' ? payload.worktree.trim() : ''
     if (!target) throw new Refusal('The `worktree` parameter is required: a name from list_worktrees, or the tree path.')
     const force = payload.force === true

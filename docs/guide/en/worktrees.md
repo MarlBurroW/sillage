@@ -67,7 +67,7 @@ Other facts to know:
 
 ## Clean up what is delivered
 
-Only the project's owner cleans up worktrees.
+Only the project's owner cleans up worktrees, here or through an agent in one of their conversations: an agent in a member's conversation is refused, like the member.
 
 ### One tree
 
