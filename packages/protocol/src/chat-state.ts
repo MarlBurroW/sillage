@@ -99,6 +99,8 @@ export interface PermissionItem {
   /** Wording supplied by the CLI, which knows why it is asking. Null if none is provided. */
   title: string | null
   description: string | null
+  /** Why the CLI asks despite the session's mode, when it says. */
+  reason: string | null
 }
 
 /** An agent question, pending or already resolved. */
@@ -1212,6 +1214,7 @@ export function applyEvent(
         status: 'pending',
         title: event.title ?? null,
         description: event.description ?? null,
+        reason: event.reason ?? null,
       })
       break
     }

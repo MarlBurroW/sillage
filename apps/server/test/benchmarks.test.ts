@@ -16,9 +16,17 @@ import { fileURLToPath } from 'node:url'
 import { existsSync, readFileSync } from 'node:fs'
 import { benchmarkRuns, benchmarks as benchmarkTable, conversations, events, openDatabase, personalWorkspaces, runMigrations, users } from '@sillage/db'
 import { BenchmarkRunner, benchmarkInputDir } from '../src/benchmarks/runner.js'
+import { LeftoverServers, serverTasks } from '../src/benchmarks/leftover-servers.js'
+import type { ServiceProcess } from '../src/services/processes.js'
 import { eq } from 'drizzle-orm'
 import type { AppContext } from '../src/http/context.js'
 import { goneWithin, killAfter, writtenPids } from './process-support.js'
+import { AGENT_CAPABILITIES, agentKindSchema, defaultConfigFor } from '@sillage/protocol'
+import { AgentRegistry, type AgentAdapter } from '../src/agents/registry.js'
+import type { RunnerContext } from '../src/agents/types.js'
+import { loadConfig } from '../src/config.js'
+import { BENCHMARK_RUN_NOTE } from '../src/benchmarks/run-note.js'
+import { fakeRunner, makeSessionManager } from './session-support.js'
 
 /** Journal entries at the given millisecond offsets, in order. */
 function journal(steps: [number, SillageEvent][]): JournalEntry[] {
@@ -155,6 +163,8 @@ test('benchmark preview route: sandboxed, token-scoped, confined to the run fold
 
   const script = await app.inject({ url: `${BENCHMARK_PREVIEW_PREFIX}good-token/assets/app.js` })
   assert.match(script.headers['content-type'] as string, /^text\/javascript/)
+  // The sandboxed page's origin is opaque: its module scripts are cross-origin requests (card:344).
+  assert.equal(script.headers['access-control-allow-origin'], '*')
 
   const slice = await app.inject({ url: `${BENCHMARK_PREVIEW_PREFIX}good-token/assets/clip.mp4`, headers: { range: 'bytes=0-9' } })
   assert.equal(slice.statusCode, 206)
@@ -761,4 +771,147 @@ test('benchmark follow-up: the run reopens in its session, measures add up, each
   assert.deepEqual([one.statusCode, two.statusCode].sort(), [200, 409])
   assert.equal(sent.filter(([, text]) => text === 'Now the colors.').length, 1)
   assert.deepEqual(JSON.parse(row().followUps!).map((entry: { text: string }) => entry.text), ['The button does nothing: fix it.', 'Now the colors.'])
+})
+
+/** A run whose turn is over while background work remains, as a finished Claude run that left its server. */
+function finishedRunWithBackground(t: { after: (fn: () => void) => void }, tasks: { id: string; kind: string }[], maxDurationMinutes = 10) {
+  const dir = mkdtempSync(join(tmpdir(), 'sillage-bench-leftover-'))
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  t.after(() => { sqlite.close(); rmSync(dir, { recursive: true, force: true }) })
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', createdAt: 1 }).run()
+  const start = 1_000_000
+  db.insert(benchmarkTable).values({ id: 'bench', userId: 'owner', name: 'test', prompt: 'test',
+    variants: JSON.stringify([{ id: 'v', label: 'Fable', config: { agent: 'claude', model: 'fable', effort: 'xhigh', permissionMode: 'bypassPermissions' } }]),
+    maxDurationMinutes, createdAt: 1, updatedAt: 1 }).run()
+  db.insert(conversations).values({ id: 'c', userId: 'owner', title: 'run', agent: 'claude', status: 'idle', backgroundCount: tasks.length, config: '{}', createdAt: 1, updatedAt: 1 }).run()
+  db.insert(benchmarkRuns).values({ id: 'run', benchmarkId: 'bench', variantId: 'v', conversationId: 'c', repetition: 1, status: 'running', startedAt: start }).run()
+  let seq = 0
+  const write = (event: SillageEvent) => {
+    db.insert(events).values({ conversationId: 'c', seq: ++seq, ts: start + seq, type: event.type, payload: JSON.stringify(event) }).run()
+    db.update(conversations).set({ lastSeq: seq }).where(eq(conversations.id, 'c')).run()
+  }
+  write({ type: 'message.started', messageId: 'u1', role: 'user' })
+  write({ type: 'turn.started' })
+  write({ type: 'background.updated', tasks: tasks.map((task) => ({ ...task, description: task.id })) })
+  write(completed(10, 2))
+  const row = () => db.select().from(benchmarkRuns).where(eq(benchmarkRuns.id, 'run')).get()!
+  // What the CLI journals once it has stopped the task.
+  const stopped = () => {
+    write({ type: 'background.updated', tasks: [] })
+    db.update(conversations).set({ backgroundCount: 0 }).where(eq(conversations.id, 'c')).run()
+  }
+  return { db, dir, start, row, stopped, log: new EventLog(db), ctx: { db, config: { paths: { data: dir } } } as unknown as AppContext }
+}
+
+/** A scanned process tree of the run's CLI: a shell its Claude knows as `taskId`. */
+function shell(taskId: string, ports: number[], cpuSeconds: number, conversationId = 'c'): ServiceProcess {
+  return { cliTaskId: taskId, ports, cpuSeconds, origin: { conversationId } } as unknown as ServiceProcess
+}
+
+test('benchmark leftover servers: an idle server a finished run left is stopped through its CLI, then the run settles', async (t) => {
+  const run = finishedRunWithBackground(t, [{ id: 'srv', kind: 'local_bash' }])
+  const asked: string[] = []
+  const leftovers = new LeftoverServers(async () => [shell('srv', [8794], 3)], async (conversationId, taskId) => {
+    asked.push(`${conversationId}/${taskId}`)
+    run.stopped()
+    return true
+  })
+  const runner = new BenchmarkRunner(run.ctx, { terminate: async () => undefined } as never, {} as never, run.log, {} as never, null, undefined, leftovers)
+
+  // Watched first, while the agent may still use it; never left running for nobody.
+  await runner.tick(run.start + 60_000)
+  await runner.tick(run.start + 100_000)
+  assert.deepEqual(asked, [])
+  assert.equal(run.row().status, 'running')
+  await runner.tick(run.start + 121_000)
+  assert.deepEqual(asked, ['c/srv'])
+  await runner.tick(run.start + 126_000)
+  assert.equal(run.row().status, 'succeeded')
+  assert.equal(run.row().error, null)
+})
+
+test('benchmark leftover servers: work that is not an idle server keeps the run open', async () => {
+  const tasks = [{ id: 'srv', kind: 'local_bash', description: '' }]
+  // A shell without a port, another conversation's server, a task the scan cannot match (a sub-agent).
+  assert.equal(serverTasks('c', tasks, [shell('srv', [], 1)]), null)
+  assert.equal(serverTasks('c', tasks, [shell('srv', [8794], 1, 'other')]), null)
+  assert.equal(serverTasks('c', [...tasks, { id: 'agent', kind: 'local_agent', description: '' }], [shell('srv', [8794], 1)]), null)
+  assert.deepEqual(serverTasks('c', tasks, [shell('srv', [8794], 1)]), new Map([['srv', 1]]))
+
+  // A server under load (a test suite driving it) is still working: watched again, not stopped.
+  let cpu = 0
+  const stops: string[] = []
+  const leftovers = new LeftoverServers(async () => [shell('srv', [8794], cpu)], async (_conversation, task) => { stops.push(task); return true }, 60_000)
+  assert.equal(await leftovers.sweep('c', tasks, 0), false)
+  cpu = 30
+  assert.equal(await leftovers.sweep('c', tasks, 61_000), false)
+  assert.deepEqual(stops, [])
+  // Quiet since: stopped once the grace period has passed again.
+  cpu = 30.5
+  assert.equal(await leftovers.sweep('c', tasks, 100_000), false)
+  assert.equal(await leftovers.sweep('c', tasks, 122_000), true)
+  assert.deepEqual(stops, ['srv'])
+})
+
+test('benchmark timeout: a run whose turn finished keeps its verdict when only background work is left', async (t) => {
+  const run = finishedRunWithBackground(t, [{ id: 'build', kind: 'local_bash' }])
+  const terminated: string[] = []
+  // A build without a port: never stopped as a leftover server, ended by the limit instead.
+  const leftovers = new LeftoverServers(async () => [shell('build', [], 0)], async () => { throw new Error('not a server') })
+  const runner = new BenchmarkRunner(run.ctx, { terminate: async (id: string) => { terminated.push(id) } } as never, {} as never, run.log, {} as never, null, undefined, leftovers)
+  await runner.tick(run.start + 9 * 60_000)
+  assert.equal(run.row().status, 'running')
+  await runner.tick(run.start + 11 * 60_000)
+  assert.equal(run.row().status, 'succeeded')
+  assert.equal(run.row().error, null)
+  assert.deepEqual(terminated, ['c'])
+})
+
+test('benchmark runs deliver into their own folder: no separate outputs folder, and the agent is told so', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sillage-bench-context-'))
+  const dbPath = join(dir, 'test.sqlite')
+  const { db, sqlite } = openDatabase(dbPath)
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', createdAt: 1 }).run()
+  db.insert(benchmarkTable).values({ id: 'bench', userId: 'owner', name: 'test', prompt: 'test', variants: '[]', maxDurationMinutes: 10, createdAt: 1, updatedAt: 1 }).run()
+  const config = loadConfig()
+  config.paths = { ...config.paths, data: dir, database: dbPath, agents: join(dir, 'agents'), memory: join(dir, 'memory'), skillLibrary: join(dir, 'skills') }
+  config.skills.library = false
+  const contexts: RunnerContext[] = []
+  const registry = new AgentRegistry(agentKindSchema.options.map((kind) => ({
+    kind, label: kind, binary: 'sillage-test-no-cli', rawFormat: 'test',
+    cli: { managedDir: config.paths.agents, assertEnabled() {}, describe: async () => ({ version: null }) },
+    capabilities: () => AGENT_CAPABILITIES[kind],
+    createRunner(context: RunnerContext) {
+      contexts.push(context)
+      return fakeRunner(context, { async send() { context.setStatus('running') } })
+    },
+  } as unknown as AgentAdapter)))
+  const sessions = makeSessionManager({ db, log: new EventLog(db), config, registry })
+  t.after(async () => { await sessions.stopAll(); sqlite.close(); rmSync(dir, { recursive: true, force: true }) })
+  for (const [id, benchmarkId] of [['run', 'bench'], ['discussion', null]] as const) {
+    const folder = join(dir, 'discussions', 'owner', id)
+    mkdirSync(folder, { recursive: true })
+    db.insert(personalWorkspaces).values({ id, userId: 'owner', name: id, path: folder, createdAt: 1 }).run()
+    db.insert(conversations).values({ id, userId: 'owner', projectId: null, workspaceId: id, benchmarkId, agent: 'claude',
+      config: JSON.stringify(defaultConfigFor('claude')), title: id, status: 'idle', createdAt: 1, updatedAt: 1 }).run()
+  }
+
+  await sessions.sendMessage('run', 'first', 'Build a robot')
+  const run = contexts.at(-1)!
+  assert.equal(run.cwd, join(dir, 'discussions', 'owner', 'run'))
+  assert.equal(run.outputsDir, undefined)
+  // Scripts written for the variable still land in what the benchmark collects.
+  assert.equal(run.processEnv?.SILLAGE_OUTPUT_DIR, run.cwd)
+  assert.equal(run.processEnv?.SILLAGE_MEDIA_DIR, run.cwd)
+  assert.equal(existsSync(join(dir, 'conversation-outputs', 'run')), false)
+  assert.ok(run.projectOverview(run.config)!.includes(BENCHMARK_RUN_NOTE))
+
+  // An ordinary discussion keeps its outputs folder, and no benchmark note.
+  await sessions.sendMessage('discussion', 'first', 'Hello')
+  const discussion = contexts.at(-1)!
+  assert.equal(discussion.outputsDir, join(dir, 'conversation-outputs', 'discussion'))
+  assert.equal(discussion.processEnv?.SILLAGE_OUTPUT_DIR, discussion.outputsDir)
+  assert.ok(!(discussion.projectOverview(discussion.config) ?? '').includes(BENCHMARK_RUN_NOTE))
 })

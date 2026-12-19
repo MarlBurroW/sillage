@@ -140,6 +140,25 @@ for (const scenario of [
   })
 }
 
+test('a permission the session mode did not lift carries the CLI\'s reason, without terminal colours', async (t) => {
+  const f = await setup(t)
+  // A bypass session still asks for Claude's dangerous rm (2.1.341): without its reason the card
+  // looked like a bug (card:344).
+  await f.runner.send(JSON.stringify({ suggestions: [], decisionReason: '\u001b[33mrm target starts with $D\u001b[39m: if it were empty this would remove /robot ' }), [], [], [])
+  const request = await waitFor(async () => f.events.find((event) => event.type === 'permission.requested'))
+  assert.equal(request.type === 'permission.requested' && request.reason, 'rm target starts with $D: if it were empty this would remove /robot')
+  sillageEventSchema.parse(request)
+  f.runner.resolvePermission(request.type === 'permission.requested' ? request.requestId : '', { decision: 'denied', scope: 'once', decidedBy: 'user' })
+})
+
+test('a permission without a reason carries none', async (t) => {
+  const f = await setup(t)
+  await f.runner.send(JSON.stringify({ suggestions: [] }), [], [], [])
+  const request = await waitFor(async () => f.events.find((event) => event.type === 'permission.requested'))
+  assert.equal(request.type === 'permission.requested' && 'reason' in request, false)
+  f.runner.resolvePermission(request.type === 'permission.requested' ? request.requestId : '', { decision: 'denied', scope: 'once', decidedBy: 'user' })
+})
+
 test('idle compaction keeps its native trigger without opening a turn', async (t) => {
   const f = await setup(t, [], null, [
     { type: 'system', subtype: 'status', status: 'compacting', uuid: 'status', session_id: 'session' },

@@ -3933,9 +3933,9 @@ level, and measures each one the same way: time, tokens, cost, tool calls, and a
 a check script if you provide one. It answers "which model does this job best, how fast, at what
 cost" with your own task rather than a public leaderboard.
 
-Each run opens a fresh session in its own empty folder with the prompt alone: no personal memory,
-no instructions, no Sillage tools, so no variant learns from another. Costs multiply: variants
-times runs per variant.
+Each run opens a fresh session in its own empty folder with the prompt and a short note saying
+that this folder is what gets collected: no personal memory, no instructions, no Sillage tools, so
+no variant learns from another. Costs multiply: variants times runs per variant.
 
 ### Launch a benchmark
 
@@ -3962,7 +3962,12 @@ times runs per variant.
 > Runs are unattended. A permission mode that asks blocks the run until you answer in its
 > conversation, and Activity shows it meanwhile. The clock stops during that wait: it shows in its
 > own column (**Human wait**) and counts neither in the duration nor towards the
-> maximum duration.
+> maximum duration. Some safety checks ask a person even in a mode that never asks, such as Claude
+> before a removal it finds risky: the request's info icon gives the CLI's reason.
+>
+> A run ends when its agent is done. A server it left running in the background keeps it open: on
+> Linux, Sillage stops a Claude run's idle servers after a minute. Otherwise the run ends at the
+> maximum duration, and keeps the result of its finished turn.
 
 **Stop** stops a benchmark that is running. **Delete the benchmark** removes it with
 its runs, conversations and measurements; the runs' folders stay in the discussion folders.

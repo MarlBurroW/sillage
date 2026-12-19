@@ -57,7 +57,9 @@ const skill = '---\nname: pdf\ndescription: Read, fill and merge PDF files.\n---
 const CARDS = [
   // A request whose CLI cannot keep an approval for the session (Claude on a file edit) offers none.
   { key: 'permission', exit: 'Refuser', answers: ['Autoriser', 'Refuser'],
-    request: { type: 'permission.requested', toolName: 'Bash', input: { command: 'pnpm build && rsync -a dist/ deploy@nimbus.example:/srv/app' }, suggestions: [{ id: 'allow-once', label: 'Allow once', scope: 'once', behavior: 'allow' }, { id: 'deny', label: 'Deny', scope: 'once', behavior: 'deny' }], title: null, description: 'Construire puis publier le site', displayName: null },
+    request: { type: 'permission.requested', toolName: 'Bash', input: { command: 'pnpm build && rsync -a dist/ deploy@nimbus.example:/srv/app' }, suggestions: [{ id: 'allow-once', label: 'Allow once', scope: 'once', behavior: 'allow' }, { id: 'deny', label: 'Deny', scope: 'once', behavior: 'deny' }], title: null, description: 'Construire puis publier le site', displayName: null,
+      // Why the CLI asks despite the session's mode (card:344): behind the info icon, never in the card.
+      reason: 'Command writes outside the working directory: a person must approve it' },
     answer: { type: 'permission.resolved', decision: 'allowed', scope: 'once', decidedBy: null },
     refusal: { type: 'permission.resolved', decision: 'denied', scope: 'once', decidedBy: null } },
   { key: 'question', exit: 'Ne pas répondre',
@@ -271,6 +273,23 @@ try {
     }
   }
   console.log('frame, edges, answers and badges: the same on every card')
+
+  // The CLI's reason for asking stays one hover or one tap away while the request is open.
+  for (const [view, options] of Object.entries(VIEWS)) {
+    const { context, page, show } = await open(options)
+    const card = await show(find('permission'))
+    const info = card.getByRole('button', { name: 'À propos de cette demande' })
+    if (view === 'phone') await info.tap()
+    else await info.hover()
+    await page.getByText(CARDS[0].request.reason).waitFor()
+    assert.equal(await card.getByText(CARDS[0].request.reason).count(), 0, `${view}: reason inside the card`)
+    const box = await card.boundingBox()
+    await page.screenshot({ path: join(shots, `permission-reason-${view}.png`), clip: { x: 0, y: Math.max(0, box.y - 90), width: options.viewport.width, height: box.height + 250 } })
+    const answered = await show(find('permission', 'answer'))
+    assert.equal(await answered.getByRole('button', { name: 'À propos de cette demande' }).count(), 0, `${view}: no reason once answered`)
+    await context.close()
+  }
+  console.log('the CLI\'s reason for a permission: behind the info icon, while it is open')
 
   // High contrast keeps its promise: no gradient, no shadow, no motion.
   {

@@ -482,6 +482,11 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
     title: z.string().nullable().optional(),
     description: z.string().nullable().optional(),
     displayName: z.string().nullable().optional(),
+    /**
+     * Why the CLI asks at all, in its own words: a safety check that the session's permission mode
+     * does not lift (Claude's dangerous `rm`) reads as a mystery in bypass mode without it.
+     */
+    reason: z.string().nullable().optional(),
   }),
   z.object({
     type: z.literal('permission.resolved'),

@@ -13,9 +13,10 @@ ou un échec par un script de vérification si tu en fournis un. Il répond à �
 mieux ce travail, à quelle vitesse, pour quel coût » avec ta propre tâche plutôt qu’avec un
 classement public.
 
-Chaque exécution ouvre une session neuve dans son propre dossier vide avec le seul prompt : pas de
-mémoire personnelle, pas de consignes, pas d’outils Sillage, donc aucune variante n’apprend d’une
-autre. Les coûts se multiplient : variantes fois exécutions par variante.
+Chaque exécution ouvre une session neuve dans son propre dossier vide avec le prompt et une courte
+note qui dit que ce dossier est ce qui sera recueilli : pas de mémoire personnelle, pas de consignes,
+pas d’outils Sillage, donc aucune variante n’apprend d’une autre. Les coûts se multiplient :
+variantes fois exécutions par variante.
 
 ## Lancer un benchmark
 
@@ -45,6 +46,14 @@ autre. Les coûts se multiplient : variantes fois exécutions par variante.
 > jusqu’à ce que tu répondes dans sa conversation, et l’Activité l’affiche en attendant. Le
 > chronomètre s’arrête pendant cette attente : elle a sa propre colonne
 > (**Attente humaine**) et ne compte ni dans la durée ni dans la durée maximale.
+> Certaines vérifications de sécurité demandent une personne même dans un mode qui ne demande jamais,
+> comme Claude avant une suppression qu’il juge risquée : l’icône d’information de la demande donne
+> la raison du CLI.
+>
+> Une exécution se termine quand son agent a fini. Un serveur qu’il a laissé tourner en arrière-plan
+> la garde ouverte : sous Linux, Sillage arrête après une minute les serveurs inactifs d’une
+> exécution Claude. Sinon l’exécution s’arrête à la durée maximale, et garde le résultat de son tour
+> terminé.
 
 **Arrêter** arrête un benchmark en cours. **Supprimer le benchmark** le supprime avec ses
 exécutions, ses conversations et ses mesures ; les dossiers des exécutions restent dans les dossiers

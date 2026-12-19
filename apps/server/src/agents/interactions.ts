@@ -30,6 +30,8 @@ export interface PermissionDetails {
   title?: string | null
   description?: string | null
   displayName?: string | null
+  /** Why the CLI asks, when it says (`PermissionItem.reason`). */
+  reason?: string | null
 }
 
 /** MCP elicitation information shown to users. */
@@ -88,6 +90,7 @@ export class PendingInteractions {
       title: details.title ?? null,
       description: details.description ?? null,
       displayName: details.displayName ?? null,
+      ...(details.reason ? { reason: details.reason } : {}),
       suggestions,
     })
     return requestId

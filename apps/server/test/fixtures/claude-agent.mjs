@@ -86,6 +86,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       subtype: 'can_use_tool', tool_name: 'Bash', tool_use_id: scenario.toolUseId ?? 'tool', input: { command: 'mkdir example' },
       permission_suggestions: scenario.suggestions,
       suppress_always_allow_rule: scenario.suppressAlwaysAllowRule,
+      decision_reason: scenario.decisionReason,
       title: 'Create example directory',
     } })
     if (scenario.exit !== undefined && scenario.then) exit(scenario.exit)

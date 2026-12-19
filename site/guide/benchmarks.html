@@ -88,9 +88,9 @@
 level, and measures each one the same way: time, tokens, cost, tool calls, and a pass or fail from
 a check script if you provide one. It answers &quot;which model does this job best, how fast, at what
 cost&quot; with your own task rather than a public leaderboard.</p>
-<p>Each run opens a fresh session in its own empty folder with the prompt alone: no personal memory,
-no instructions, no Sillage tools, so no variant learns from another. Costs multiply: variants
-times runs per variant.</p>
+<p>Each run opens a fresh session in its own empty folder with the prompt and a short note saying
+that this folder is what gets collected: no personal memory, no instructions, no Sillage tools, so
+no variant learns from another. Costs multiply: variants times runs per variant.</p>
 <h2 id="launch-a-benchmark" data-alternate="lancer-un-benchmark">Launch a benchmark<a class="anchor" href="#launch-a-benchmark" aria-label="Link to this section">#</a></h2>
 <ol>
 <li>Choose <span class="ui-path"><span class="ui">Benchmarks</span></span> in the rail (in its <span class="ui-path"><span class="ui">More</span></span> menu unless you keep it in
@@ -116,7 +116,11 @@ by <code>SILLAGE_RESPONSE_FILE</code>.</li>
 <p>Runs are unattended. A permission mode that asks blocks the run until you answer in its
 conversation, and Activity shows it meanwhile. The clock stops during that wait: it shows in its
 own column (<span class="ui-path"><span class="ui">Human wait</span></span>) and counts neither in the duration nor towards the
-maximum duration.</p>
+maximum duration. Some safety checks ask a person even in a mode that never asks, such as Claude
+before a removal it finds risky: the request's info icon gives the CLI's reason.</p>
+<p>A run ends when its agent is done. A server it left running in the background keeps it open: on
+Linux, Sillage stops a Claude run's idle servers after a minute. Otherwise the run ends at the
+maximum duration, and keeps the result of its finished turn.</p>
 </aside>
 <p><span class="ui-path"><span class="ui">Stop</span></span> stops a benchmark that is running. <span class="ui-path"><span class="ui">Delete the benchmark</span></span> removes it with
 its runs, conversations and measurements; the runs' folders stay in the discussion folders.

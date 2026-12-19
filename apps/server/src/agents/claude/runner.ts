@@ -68,6 +68,7 @@ import { ConfigDamageWatch } from './config-damage.js'
 import { detach } from '../../detach.js'
 import { claudeCredentialOfEnv } from './credential.js'
 import { subsystemLogger, type Logger } from '../../logging/logger.js'
+import { screenText } from '../../terminals/screen-text.js'
 
 /**
  * Plan-approval continuations. IDs are Claude permission modes proposed/revalidated by this
@@ -511,6 +512,8 @@ export class ClaudeRunner implements AgentRunner {
           title: options.title ?? null,
           description: options.description ?? null,
           displayName: options.displayName ?? null,
+          // Its own escalation text, which the SDK says may carry terminal colours.
+          reason: options.decisionReason ? screenText(options.decisionReason).trim() || null : null,
           suggestions,
         },
         (decision) => {

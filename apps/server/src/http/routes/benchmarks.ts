@@ -236,6 +236,10 @@ async function sendSandboxed(request: FastifyRequest, reply: FastifyReply, root:
   reply
     .header('content-type', previewType(real))
     .header('content-security-policy', PREVIEW_POLICY)
+    // The sandbox gives the page an opaque origin, so its module scripts, fonts and own fetches are
+    // cross-origin requests from `null`: without this, a page split into `main.js` and friends
+    // stayed blank (card:344). The file is already public behind its token, and no cookie is read.
+    .header('access-control-allow-origin', '*')
     .header('x-content-type-options', 'nosniff')
     .header('referrer-policy', 'no-referrer')
     .header('cache-control', 'no-store')

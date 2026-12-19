@@ -36,6 +36,7 @@ import {
   validComparisonDraft,
   variantDisplayLabel,
   type AgentConfig,
+  type BackgroundTask,
   type BenchmarkCheckResult,
   type BenchmarkComparison,
   type BenchmarkDeliverable,
@@ -67,6 +68,8 @@ import { detach } from '../detach.js'
 import { PeriodicTask } from '../lifecycle/periodic-task.js'
 import { subsystemLogger, type Logger } from '../logging/logger.js'
 import { conversationWorking, restingRunVerdict } from '../conversations/run-verdict.js'
+import { serviceView } from '../services/visible.js'
+import { LeftoverServers } from './leftover-servers.js'
 
 /**
  * Executes benchmarks: opens one fresh personal session per run, waits for it to settle, runs the
@@ -137,6 +140,12 @@ function runStarted(run: Pick<BenchmarkRunRow, 'conversationId' | 'status'>): bo
 /** Starting files live beside the database, never in a run folder an agent may rewrite. */
 export function benchmarkInputDir(dataDir: string, benchmarkId: string): string {
   return join(dataDir, 'benchmarks', benchmarkId, 'inputs')
+}
+
+/** Background work the conversation's CLI last listed. */
+function latestBackground(log: EventLog, conversationId: string): BackgroundTask[] {
+  const event = log.latest(conversationId, ['background.updated'], 1)[0]?.event
+  return event?.type === 'background.updated' ? event.tasks : []
 }
 
 function readFollowUps(raw: string | null): BenchmarkFollowUp[] {
@@ -292,6 +301,8 @@ export class BenchmarkRunner {
   private readonly followingUp = new Set<string>()
   /** Check scripts, which run outside the sweeps and end with the runner. */
   private readonly scripts: ScriptRuns
+  /** Servers finished runs left behind, stopped so the runs can settle. */
+  private readonly leftovers: LeftoverServers
   /**
    * Short-lived stand-ins for run preview tokens, minted for the owner's live renderings. A link
    * hovered inside a production shows its address in the status bubble, which a recording or a
@@ -309,9 +320,15 @@ export class BenchmarkRunner {
     /** Absent in tests that do not look at costs. */
     private readonly prices: PriceCatalog | null = null,
     private readonly logger: Logger = subsystemLogger('benchmarks'),
+    /** Tests give their own; the default reads the host's processes, which only Linux exposes. */
+    leftovers: LeftoverServers | null = null,
   ) {
     this.loop = new PeriodicTask({ name: 'benchmark runner pass', everyMs: TICK_MS, run: (signal) => this.sweep(Date.now(), signal), logger })
     this.scripts = new ScriptRuns(logger)
+    this.leftovers = leftovers ?? new LeftoverServers(
+      async () => (process.platform === 'linux' ? serviceView(ctx).scan() : []),
+      (conversationId, taskId) => sessions.stopBackgroundTask(conversationId, taskId),
+    )
   }
 
   start(): void {
@@ -914,6 +931,14 @@ export class BenchmarkRunner {
 
       let outcome: Outcome
       if (verdict.status === 'pending') {
+        // The agent has answered and only background work it left holds the run open.
+        const turnOver = thread.background > 0 && thread.loops === 0 && thread.status !== 'running' && thread.status !== 'awaiting_input'
+        if (turnOver) {
+          // Stopped servers leave the list through the CLI; a later sweep then settles the run.
+          await this.leftovers.sweep(run.conversationId, latestBackground(this.log, run.conversationId), now).catch((err: unknown) => {
+            this.logger.warn({ err, run: run.id }, 'benchmark leftover servers could not be checked')
+          })
+        }
         const limit = benchmark.maxDurationMinutes * 60_000
         // Each attempt has the whole duration: a follow-up sent days later starts its own.
         const attemptStart = readFollowUps(run.followUps).at(-1)?.sentAt ?? run.startedAt ?? now
@@ -921,13 +946,21 @@ export class BenchmarkRunner {
         // The limit bounds the agent's work, not the user's absence: time a request spent waiting
         // for an answer is given back, so a run that asked at night still finishes once answered.
         if (elapsed < limit || elapsed - readWaitingMs(this.log, run.conversationId, now, attemptStart) < limit) continue
-        const reason = `Maximum duration reached (${benchmark.maxDurationMinutes} min): the run was interrupted.`
-        this.log.append(run.conversationId, { type: 'error', code: 'benchmark_timeout', message: reason, recoverable: true })
+        // A finished turn keeps its own verdict: what the limit ends is work the agent left
+        // behind, not the answer it gave.
+        const rested = turnOver ? restingRunVerdict(this.log, run.conversationId, thread.status) : null
         await this.sessions.terminate(run.conversationId)
-        outcome = { status: 'timed_out', error: reason }
+        if (rested && rested.status !== 'pending') {
+          outcome = rested.status === 'failed' ? { status: 'failed', error: rested.error } : { status: 'succeeded', error: null }
+        } else {
+          const reason = `Maximum duration reached (${benchmark.maxDurationMinutes} min): the run was interrupted.`
+          this.log.append(run.conversationId, { type: 'error', code: 'benchmark_timeout', message: reason, recoverable: true })
+          outcome = { status: 'timed_out', error: reason }
+        }
       } else {
         outcome = verdict.status === 'failed' ? { status: 'failed', error: verdict.error } : { status: 'succeeded', error: null }
       }
+      this.leftovers.forget(run.conversationId)
 
       if (benchmark.checkScript) {
         // Do not await: a script may take minutes and other runs must keep settling meanwhile.

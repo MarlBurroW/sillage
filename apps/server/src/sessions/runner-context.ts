@@ -45,6 +45,7 @@ import { resolveConversationCwd } from '../workspace.js'
 import { INSTANCE_PROFILE, instanceCapabilities } from '../instance/profile.js'
 import { proposableFeaturesNote } from '../features/proposals.js'
 import { welcomePlan } from '../welcome/plan.js'
+import { BENCHMARK_RUN_NOTE } from '../benchmarks/run-note.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import { WELCOME_TOOLS_OFF, welcomeToolDecision } from '../welcome/policy.js'
 import { linkedWorktreePaths } from '../worktrees/linked.js'
@@ -136,8 +137,10 @@ export class RunnerContextFactory {
     const adapter = this.registry.adapter(conversation.agent)
     const config = parseAgentConfig(conversation.config)
     const cwd = resolveConversationCwd(this.db, conversation)
-    // At every launch, before the CLI starts: each one is let into it from the outset.
-    const outputsDir = ensureConversationOutputsDir(conversationOutputsRoot(this.config.paths.data), conversationId)
+    // At every launch, before the CLI starts: each one is let into it from the outset. A benchmark
+    // run has none of its own: its folder is all the benchmark collects, and agents that found a
+    // separate outputs folder delivered there, out of the comparison (card:344).
+    const outputsDir = conversation.benchmarkId ? null : ensureConversationOutputsDir(conversationOutputsRoot(this.config.paths.data), conversationId)
     // One context per launch: the moving overview goes with its first message only.
     let liveSent = false
     // Spoken messages since this CLI started: the first gets the full voice guidance.
@@ -242,7 +245,7 @@ export class RunnerContextFactory {
       // interface-installed CLIs.
       binary: resolveBinary(adapter.binary, adapter.cli.managedDir) ?? adapter.binary,
       attachmentsRoot: this.config.paths.attachments,
-      outputsDir,
+      outputsDir: outputsDir ?? undefined,
       accountSignedOut: async () => {
         if (config.agent !== 'antigravity') return
         if (config.account) await this.hooks.stopAntigravityAccount(config.account, conversationId)
@@ -252,8 +255,10 @@ export class RunnerContextFactory {
       },
       processEnv: {
         ...processOrigins(this.config.paths.data).environment(conversation.projectId, conversationId, conversation.projectId === null ? conversation.userId : undefined),
-        [OUTPUTS_DIR_ENV]: outputsDir,
-        [LEGACY_OUTPUTS_DIR_ENV]: outputsDir,
+        // A benchmark run's variable names its own folder: scripts and guides that write there
+        // deliver into the comparison.
+        [OUTPUTS_DIR_ENV]: outputsDir ?? cwd,
+        [LEGACY_OUTPUTS_DIR_ENV]: outputsDir ?? cwd,
         ...sessionGitEnv({ paths: this.config.paths, ownerId: conversation.userId, agent: conversation.agent, credentials: this.gitCredentials }),
         // Tells Claude Code a local host scheduled it rather than a person opening it
         // (probed 2.1.291). Other CLIs ignore this.
@@ -372,9 +377,9 @@ export class RunnerContextFactory {
           .from(conversationHandoffs)
           .where(eq(conversationHandoffs.conversationId, conversationId))
           .get()
-        // A benchmark run gets the prompt and nothing else: platform descriptions and memory
-        // would add context one variant might use and another ignore.
-        if (conversation.benchmarkId) return handoff?.text ?? null
+        // A benchmark run gets the prompt and how the harness collects its result, nothing else:
+        // platform descriptions and memory would add context one variant might use and another ignore.
+        if (conversation.benchmarkId) return [handoff?.text ?? null, BENCHMARK_RUN_NOTE].filter((part) => part !== null).join('\n\n')
         const parts = [
           handoff?.text ?? null,
           conversation.welcome ? welcomePlan({ profile: INSTANCE_PROFILE, isAdmin: this.db.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, conversation.userId)).get()?.isAdmin ?? false }) : null,
@@ -385,7 +390,7 @@ export class RunnerContextFactory {
             mode: instructions()?.mode ?? 'repo',
             sillageMcp,
             instructionsTools: families?.instructions !== false,
-            outputsDir,
+            outputsDir: outputsDir ?? undefined,
           }),
           // Claude loads its memory index itself; Codex and opencode have only
           // the information supplied explicitly. Nothing in native mode.

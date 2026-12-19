@@ -35,6 +35,9 @@ export function PermissionPrompt({
       // CLI titles explain action and reason; fallback reconstructs a phrase from the tool name alone.
       title={permission.title ?? t(pending ? 'permission.title.pending' : 'permission.title.past', { tool: permission.toolName })}
       detail={permission.description}
+      // Why it asks despite the session's mode, in the CLI's words: a safety check that bypass mode
+      // does not lift otherwise looks like a bug.
+      info={permission.reason}
       pending={pending}
       canAnswer={canDecide}
       outcome={permission.status === 'pending' ? null : { label: STATUS_LABEL[permission.status], positive: permission.status === 'allowed' }}
