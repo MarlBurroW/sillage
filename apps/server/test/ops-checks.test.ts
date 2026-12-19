@@ -7,7 +7,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { sql } from 'drizzle-orm'
 import Fastify from 'fastify'
-import { SchemaNewerError, checkMigrations, openDatabase, runMigrations } from '@sillage/db'
+import { SchemaNewerError, checkMigrations, openDatabase, runMigrations, withoutForeignKeys, writeTransaction } from '@sillage/db'
 import { loadConfig } from '../src/config.js'
 import { registerHealthRoutes } from '../src/http/routes/health.js'
 import { LifecycleRegistry } from '../src/lifecycle/registry.js'
@@ -109,6 +109,18 @@ test('a shipped migration that predates the last applied one is reported', async
   const warnings = captureWarnings(t)
   assert.equal(checkMigrations(db, migrations).skipped, 1)
   assert.match(warnings.join('\n'), /will not run/)
+})
+
+test('foreign keys are switched off only outside a transaction, and always back on after', (t) => {
+  const { db, sqlite } = openDatabase(':memory:')
+  t.after(() => sqlite.close())
+  const checked = () => db.all<{ foreign_keys: number }>(sql`PRAGMA foreign_keys`)[0]?.foreign_keys
+  // Inside one, SQLite would ignore the switch and run the body checked after all.
+  assert.throws(() => writeTransaction(db, () => withoutForeignKeys(db, () => 1)), /inside a transaction/)
+  assert.equal(withoutForeignKeys(db, checked), 0)
+  assert.equal(checked(), 1)
+  assert.throws(() => withoutForeignKeys(db, () => { throw new Error('body failed') }), /body failed/)
+  assert.equal(checked(), 1)
 })
 
 test('unknown and retired config keys are named instead of silently ignored', async (t) => {
