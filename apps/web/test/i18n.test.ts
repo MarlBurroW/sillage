@@ -82,7 +82,9 @@ const GUIDE = 'docs/guide'
  * computed segment, `**` for one or more, `{a,b}` for alternatives. `file` builds them and must
  * still contain `source`: an entry whose builder is gone fails rather than keep dead keys alive.
  * With `values`, each computed part must also be a string or number literal under `values.in`,
- * read through `values.as` when the builder transforms it. Families whose part takes any value
+ * read through `values.as` when the builder transforms it. When a file declares the enum (often in
+ * the protocol), point `values.in` at it: a bare `*` also covers every key that merely shares the
+ * prefix, which then stays alive after its last reader goes. Families whose part takes any value
  * (an enum the server or a CLI defines) go without, so a dead member of such a family hides from
  * this check: keep the patterns narrow.
  */
@@ -102,7 +104,7 @@ const camelCase = (code: string) => code.replace(/_([a-z])/g, (_, letter: string
 
 const FAMILIES: readonly Family[] = [
   // Error codes the server sends, translated by `translateError`.
-  { keys: 'error.*', file: `${WEB}lib/i18n/index.ts`, source: 'const key = `error.${code}`', reason: 'translateError reads the code of a server error or notice', values: { in: [SERVER, 'packages/protocol/src', WEB] } },
+  { keys: 'error.*', file: `${WEB}lib/i18n/index.ts`, source: 'const key = `error.${code}`', reason: 'translateError reads the code of a server error or notice', values: { in: [SERVER, 'packages/protocol/src'] } },
   { keys: 'error.*_{account_label_taken,account_not_found,login_failed}', file: `${SERVER}http/routes/home-accounts.ts`, source: '`${agent}_account_label_taken`', reason: 'account routes prefix their codes with the CLI', values: { in: [`${SERVER}agents/account-kits.ts`] } },
   { keys: 'error.*_host_auth_failed', file: 'packages/protocol/src/host-logins.ts', source: 'return `${agent}_host_auth_failed`', reason: 'a turn refused for the host sign-in names its CLI', values: { in: ['packages/protocol/src/host-logins.ts'] } },
   { keys: 'error.*', file: `${SERVER}agents/codex/errors.ts`, source: 'name.replace(/[A-Z]/g', reason: 'Codex error names become snake_case codes', values: { in: ['packages/codex-bindings/src/v2/CodexErrorInfo.ts'], as: camelCase } },
@@ -117,12 +119,13 @@ const FAMILIES: readonly Family[] = [
   { keys: 'agentTools.browser.engine.*', file: `${WEB}components/agent-tools/AgentTools.tsx`, source: '`agentTools.browser.engine.${engine.source}`', reason: 'where the browser engine comes from' },
   { keys: 'agentTools.family.*.description', file: `${WEB}components/agent-tools/AgentTools.tsx`, source: '`agentTools.family.${family}.description`', reason: 'one line per tool family' },
   { keys: 'agentTools.group.*', file: `${WEB}components/agent-tools/AgentTools.tsx`, source: '`agentTools.group.${group}`', reason: 'tool group headings' },
-  { keys: 'claudeAccounts.host.*', file: `${WEB}routes/ClaudeAccountsSettingsPage.tsx`, source: '`claudeAccounts.host.${state}`', reason: 'host sign-in state and expiry' },
+  { keys: 'claudeAccounts.host.*', file: `${WEB}routes/ClaudeAccountsSettingsPage.tsx`, source: '`claudeAccounts.host.${state}`', reason: 'host sign-in state and expiry', values: { in: ['packages/protocol/src/claude-accounts.ts'] } },
   { keys: 'claudeAccounts.loginError.*', file: `${WEB}components/ClaudeGuidedLogin.tsx`, source: '`claudeAccounts.loginError.${status.errorCode}`', reason: 'the sign-in failure code the server reports' },
   { keys: 'export.bench.blocked.*', file: `${SERVER}benchmarks/share-page.ts`, source: '`export.bench.blocked.${item.reason}`', reason: 'why a production cannot be shared' },
   { keys: 'export.bench.status.*', file: `${SERVER}benchmarks/share-page.ts`, source: '`export.bench.status.${run.status', reason: 'how a run ended' },
   { keys: 'export.field.*', file: `${WEB}components/chat/export/PrivacyReview.tsx`, source: "'export.field.' + field.kind", reason: 'the field a privacy finding sits in' },
-  { keys: 'export.page.*', file: `${SERVER}exports/render.ts`, source: "'export.page.' + toolCategory(entry.tool.name)", reason: 'tool category on the shared page', values: { in: [`${SERVER}exports/source.ts`] } },
+  // toolCategory's return type; its file also holds field kinds that would match a `*`.
+  { keys: 'export.page.{read,change,run,other}', file: `${SERVER}exports/render.ts`, source: "'export.page.' + toolCategory(entry.tool.name)", reason: 'tool category on the shared page' },
   { keys: 'export.page.mask.*', file: `${WEB}components/chat/export/PrivacyReview.tsx`, source: "'export.page.mask.' + finding.kind", reason: 'what a mask hides' },
   { keys: 'export.tools.*Hint', file: `${WEB}components/chat/export/ContentSelection.tsx`, source: "'export.tools.' + value.mode + 'Hint'", reason: 'hint of the chosen tool detail mode' },
   { keys: 'features.*.hint', file: `${WEB}routes/FeaturesSettingsPage.tsx`, source: '`features.${id}.hint`', reason: 'one hint per feature' },
@@ -136,33 +139,34 @@ const FAMILIES: readonly Family[] = [
   { keys: 'onboarding.work.permission.*.hint', file: `${WEB}components/welcome/WelcomeCard.tsx`, source: '`onboarding.work.permission.${option.value}.hint`', reason: 'permission mode hints' },
   { keys: 'opencodeProviders.method.*.hint', file: `${WEB}components/opencode/ConnectProviderDialog.tsx`, source: '`opencodeProviders.method.${method.type}.hint`', reason: 'sign-in method hints' },
   { keys: 'plan.progress.*', file: `${WEB}components/chat/PlanProgress.tsx`, source: '`plan.progress.${step.status}`', reason: 'plan step status' },
-  { keys: 'previewSettings.check.*', file: `${WEB}routes/PreviewSettingsPage.tsx`, source: '`previewSettings.check.${check.data.status}`', reason: 'preview domain check result' },
-  { keys: 'previewSettings.check.*.fix', file: `${WEB}routes/PreviewSettingsPage.tsx`, source: '`previewSettings.check.${check.data.status}.fix`', reason: 'how to fix a failed check' },
+  { keys: 'previewSettings.check.*', file: `${WEB}routes/PreviewSettingsPage.tsx`, source: '`previewSettings.check.${check.data.status}`', reason: 'preview domain check result', values: { in: ['packages/protocol/src/previews.ts'] } },
+  { keys: 'previewSettings.check.*.fix', file: `${WEB}routes/PreviewSettingsPage.tsx`, source: '`previewSettings.check.${check.data.status}.fix`', reason: 'how to fix a failed check', values: { in: ['packages/protocol/src/previews.ts'] } },
   { keys: 'previewShare.hours.*', file: `${WEB}components/preview/PreviewShareDialog.tsx`, source: '`previewShare.hours.${value}`', reason: 'PREVIEW_SHARE_HOURS durations' },
   { keys: 'push.test.outcome.*', file: `${WEB}components/PushControls.tsx`, source: '`push.test.outcome.${delivery.outcome}`', reason: 'test notification outcome' },
   { keys: 'radio.rail.*', file: `${WEB}components/nav/NavRail.tsx`, source: '`radio.rail.${radio}`', reason: 'radio state on the rail' },
   { keys: 'resources.heap.how.*', file: `${WEB}components/resources/ResourcesPanel.tsx`, source: '`resources.heap.how.${raise.how}`', reason: 'how this install raises the heap' },
   { keys: 'sessionRows.pr.*', file: `${WEB}components/nav/SessionRowLines.tsx`, source: '`sessionRows.pr.${pull.state}`', reason: 'pull request state' },
   { keys: 'shell.preview.git.*', file: `${WEB}components/SessionPreview.tsx`, source: '`shell.preview.git.${git}`', reason: 'worktree git state in the preview' },
-  { keys: 'skills.compat.*', file: `${WEB}routes/SkillEditorPage.tsx`, source: '`skills.compat.${note.code}`', reason: 'compatibility notes from the server' },
-  { keys: 'skills.problem.*', file: `${WEB}components/skills/SkillList.tsx`, source: '`skills.problem.${skill.problem}`', reason: 'skill problem codes' },
+  { keys: 'skills.compat.*', file: `${WEB}routes/SkillEditorPage.tsx`, source: '`skills.compat.${note.code}`', reason: 'compatibility notes from the server', values: { in: ['packages/protocol/src/skill-library.ts'] } },
+  { keys: 'skills.problem.*', file: `${WEB}components/skills/SkillList.tsx`, source: '`skills.problem.${skill.problem}`', reason: 'problems of a library skill' },
+  { keys: 'skills.problem.*', file: `${WEB}components/skills/LocalSkillsDialog.tsx`, source: '`skills.problem.${skill.problem}`', reason: 'problems of a skill found on disk, skill_name_invalid among them' },
   { keys: 'skills.problem.*.detail', file: `${WEB}routes/SkillEditorPage.tsx`, source: '`skills.problem.${skill.problem}.detail`', reason: 'skill problem details' },
   { keys: 'statusBar.item.*.description', file: `${WEB}components/chat/status-bar/StatusBarSettings.tsx`, source: '`statusBar.item.${item.key}.description`', reason: 'one line per status bar item' },
   { keys: 'terminal.shortcuts.*', file: `${WEB}components/panel/TerminalView.tsx`, source: '`terminal.shortcuts.${item}`', reason: 'terminal shortcut list' },
   { keys: 'toolcall.workflow.ended.*', file: `${WEB}components/chat/WorkflowStrip.tsx`, source: '`toolcall.workflow.ended.${task.outcome', reason: 'how a workflow ended' },
   { keys: 'usage.resets.outcome.*', file: `${WEB}components/chat/UsagePanel.tsx`, source: '`usage.resets.outcome.${outcome.outcome}`', reason: 'usage reset outcome' },
-  { keys: 'userBrowser.install.*', file: `${WEB}components/user-browser/InstallBrowserDialog.tsx`, source: '`userBrowser.install.${about}`', reason: 'install option titles' },
-  { keys: 'userBrowser.install.*Text', file: `${WEB}components/user-browser/InstallBrowserDialog.tsx`, source: '`userBrowser.install.${about}Text`', reason: 'install option texts' },
-  { keys: 'userBrowser.rename.*', file: `${WEB}components/user-browser/RenameBrowserDialog.tsx`, source: '`userBrowser.rename.${failure}`', reason: 'rename failures' },
-  { keys: 'voice.connect.*', file: `${WEB}routes/VoiceSettingsPage.tsx`, source: '`voice.connect.${missing}`', reason: 'connect the missing voice job' },
+  { keys: 'userBrowser.install.*', file: `${WEB}components/user-browser/InstallBrowserDialog.tsx`, source: '`userBrowser.install.${about}`', reason: 'install option titles', values: { in: [`${WEB}components/user-browser/InstallBrowserDialog.tsx`] } },
+  { keys: 'userBrowser.install.*Text', file: `${WEB}components/user-browser/InstallBrowserDialog.tsx`, source: '`userBrowser.install.${about}Text`', reason: 'install option texts', values: { in: [`${WEB}components/user-browser/InstallBrowserDialog.tsx`] } },
+  { keys: 'userBrowser.rename.*', file: `${WEB}components/user-browser/RenameBrowserDialog.tsx`, source: '`userBrowser.rename.${failure}`', reason: 'rename failures', values: { in: [`${WEB}lib/user-browser.ts`] } },
+  { keys: 'voice.connect.*', file: `${WEB}routes/VoiceSettingsPage.tsx`, source: '`voice.connect.${missing}`', reason: 'connect the missing voice job', values: { in: ['packages/protocol/src/voice.ts'] } },
   { keys: 'voice.connect.hint.*', file: `${WEB}components/voice/ConnectDialog.tsx`, source: '`voice.connect.hint.${role}`', reason: 'connect hint per role' },
   { keys: 'voice.connect.provider.*', file: `${WEB}components/voice/ConnectDialog.tsx`, source: '`voice.connect.provider.${role}`', reason: 'provider label per role' },
   { keys: 'voice.job.*.for', file: `${WEB}components/voice/VoiceControls.tsx`, source: '`voice.job.${job}.for`', reason: 'what each voice job serves' },
   { keys: 'voice.job.*.hint', file: `${WEB}components/voice/VoiceControls.tsx`, source: '`voice.job.${job}.hint`', reason: 'voice job hints' },
   { keys: 'voice.missing.*.hint', file: `${WEB}routes/VoiceSettingsPage.tsx`, source: '`voice.missing.${missing}.hint`', reason: 'missing voice job hints' },
   { keys: 'voice.option.pause.*', file: `${WEB}components/voice/VoiceControls.tsx`, source: '`voice.option.pause.${value}`', reason: 'VOICE_PAUSES options' },
-  { keys: 'voice.picker.*', file: `${WEB}components/voice/VoiceControls.tsx`, source: '`voice.picker.${voice.gender}`', reason: 'voice gender' },
-  { keys: 'voice.provider.*', file: `${WEB}components/voice/ConnectDialog.tsx`, source: '`voice.provider.${id}`', reason: 'voice provider names' },
+  { keys: 'voice.picker.*', file: `${WEB}components/voice/VoiceControls.tsx`, source: '`voice.picker.${voice.gender}`', reason: 'voice gender', values: { in: ['packages/protocol/src/voice.ts'] } },
+  { keys: 'voice.provider.*', file: `${WEB}components/voice/ConnectDialog.tsx`, source: '`voice.provider.${id}`', reason: 'voice provider names', values: { in: ['packages/protocol/src/voice.ts'] } },
   { keys: 'voice.provider.custom.*', file: `${WEB}components/voice/VoiceControls.tsx`, source: '`voice.provider.custom.${job}`', reason: 'custom server hint per job' },
   { keys: 'voice.state.*', file: `${WEB}components/voice/VoiceMode.tsx`, source: '`voice.state.${stage}`', reason: 'voice mode stage' },
   { keys: 'voice.tuning.*.hint', file: `${WEB}components/voice/VoiceControls.tsx`, source: '`voice.tuning.${name}.hint`', reason: 'voice tuning hints' },
@@ -171,11 +175,12 @@ const FAMILIES: readonly Family[] = [
   { keys: 'welcome.profile.*.hint', file: `${WEB}components/welcome/WelcomeCard.tsx`, source: '`welcome.profile.${profile}.hint`', reason: 'welcome profile hints' },
   { keys: 'welcome.profile.*.message', file: `${WEB}components/welcome/WelcomeCard.tsx`, source: '`welcome.profile.${profile}.message`', reason: 'the reply a profile sends' },
   { keys: 'worktrees.bulk.reason.*', file: `${WEB}components/WorktreeBulkCleanupDialog.tsx`, source: '`worktrees.bulk.reason.${item.reason}`', reason: 'why a bulk cleanup skipped a worktree' },
-  { keys: 'worktrees.conversation.*', file: `${WEB}components/chat/ConversationWorktreeBar.tsx`, source: '`worktrees.conversation.${shown}`', reason: 'worktree state in the conversation bar' },
+  { keys: 'worktrees.conversation.{merged,unpushed}', file: `${WEB}components/chat/ConversationWorktreeBar.tsx`, source: '`worktrees.conversation.${shown}`', reason: 'the two states the conversation bar words with their base branch' },
   { keys: 'worktrees.file.*', file: `${WEB}components/SessionPreview.tsx`, source: '`worktrees.file.${file.kind}`', reason: 'kind of a leftover file' },
   { keys: 'worktrees.link.*', file: `${WEB}components/WorktreeBoard.tsx`, source: '`worktrees.link.${entry.link}`', reason: 'how a session relates to a worktree' },
   { keys: 'worktrees.pr.checks.*', file: `${WEB}components/WorktreePullRequest.tsx`, source: '`worktrees.pr.checks.${pull.checks}`', reason: 'pull request checks state' },
-  { keys: 'worktrees.state.*', file: `${WEB}components/WorktreeTag.tsx`, source: '`worktrees.state.${shown}`', reason: 'worktree display state' },
+  // The session preview's state, unlike the tag's, can be `unknown`.
+  { keys: 'worktrees.state.*', file: `${WEB}components/SessionPreview.tsx`, source: '`worktrees.state.${git}`', reason: 'worktree display state' },
   // Builds that read the catalogs outside the web.
   { keys: 'prototype.typing.**', file: 'docs/prototypes/typing-indicators/build.mjs', source: "key.startsWith('prototype.typing.')", reason: 'the typing-indicator mockup bundles its own texts' },
 ]
