@@ -15,6 +15,7 @@ import {
   type McpServer,
   type McpServerStatus,
   type SlashCommandDto,
+  type TurnOutcome,
 } from '@sillage/protocol'
 import { autoReviewNoticeId } from '@sillage/protocol/chat-state'
 import type { CollaborationMode, RequestId } from '@sillage/codex-bindings'
@@ -78,6 +79,7 @@ import type {
   TurnStartedNotification,
   TurnStartParams,
   TurnStartResponse,
+  TurnStatus,
   UserInput,
 } from '@sillage/codex-bindings/v2'
 import type {
@@ -1132,7 +1134,7 @@ export class CodexRunner implements AgentRunner {
    * The one way a turn ends, whether Codex reports it or the interrupt fallback gives up on it:
    * replies cut mid-stream are kept as messages, usage is counted, `turn.completed` is journaled.
    */
-  private endTurn(stopReason: string, raw: unknown): void {
+  private endTurn(status: TurnStatus, raw: unknown): void {
     if (this.turnId) this.completedTurns.add(this.turnId)
     if (this.completedTurns.size > 64) this.completedTurns.delete(this.completedTurns.values().next().value!)
     this.turnId = null
@@ -1140,8 +1142,10 @@ export class CodexRunner implements AgentRunner {
     // Interrupted replies without steering close before the turn's completion event,
     // preserving their position within the same logged turn.
     this.closeCutAnswers(raw)
+    // A completion still `inProgress` would be an anomaly: like any end short of finishing, a failure.
+    const outcome: TurnOutcome = status === 'completed' ? 'completed' : status === 'interrupted' ? 'interrupted' : 'failed'
     // App-server reports no cost, unbilled on subscriptions anyway: inventing one is worse than omission.
-    this.ctx.emit({ type: 'turn.completed', stopReason, costUsd: 0, ...this.turnUsage.finish() }, raw)
+    this.ctx.emit({ type: 'turn.completed', stopReason: status, outcome, costUsd: 0, ...this.turnUsage.finish() }, raw)
     this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'idle')
   }
 

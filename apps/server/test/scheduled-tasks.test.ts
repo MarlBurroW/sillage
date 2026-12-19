@@ -145,7 +145,7 @@ async function harness(t: TestContext) {
   const reload = (id: string) => db.select().from(scheduledTasks).where(eq(scheduledTasks.id, id)).get()!
 
   return {
-    db, dir, dbPath, sessions, registry, config, scheduler, task, checkedTask, settled, finish, runs, reload, sent, terminated, notified, resolved,
+    db, dir, dbPath, log, sessions, registry, config, scheduler, task, checkedTask, settled, finish, runs, reload, sent, terminated, notified, resolved,
     failNextSends: () => { failSend = true },
     restoreSends: () => { failSend = false },
   }
@@ -213,6 +213,37 @@ test('a due task opens a tagged session, then settles with the last reply as sum
   await scheduler.tick(due + 2 * MINUTE)
   assert.equal(runs()[0]?.status, 'succeeded')
   assert.equal(runs()[0]?.summary, 'Aucune nouvelle version.')
+})
+
+test('a run whose turn failed settles as failed, with the turn’s own error', async (t) => {
+  const { db, log, scheduler, task, runs } = await harness(t)
+  const ended = (conversationId: string, stopReason: string, outcome?: 'failed' | 'interrupted') => {
+    log.append(conversationId, {
+      type: 'turn.completed', stopReason, ...(outcome ? { outcome } : {}),
+      costUsd: 0, inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0,
+    })
+    db.update(conversations).set({ status: 'idle' }).where(eq(conversations.id, conversationId)).run()
+  }
+
+  // A CLI error explains before the turn closes: the closing event is the last word, not the error.
+  const failing = task({ kind: 'interval', minutes: 10 })
+  await scheduler.tick(failing.nextRunAt!)
+  const first = runs()[0]!.conversationId!
+  log.append(first, { type: 'error', code: 'cli_error', message: 'API Error: 529 overloaded', recoverable: true })
+  ended(first, 'success', 'failed')
+  await scheduler.tick(failing.nextRunAt! + MINUTE)
+  assert.equal(runs()[0]?.status, 'failed')
+  assert.equal(runs()[0]?.error, 'API Error: 529 overloaded')
+
+  // A journal from before `outcome`: the stop reason alone says the turn failed (Claude's cap).
+  const capped = task({ kind: 'interval', minutes: 10 })
+  await scheduler.tick(capped.nextRunAt!)
+  const second = runs().find((run) => run.taskId === capped.id)!.conversationId!
+  ended(second, 'error_max_turns')
+  await scheduler.tick(capped.nextRunAt! + MINUTE)
+  const cappedRun = runs().find((run) => run.taskId === capped.id)!
+  assert.equal(cappedRun.status, 'failed')
+  assert.match(cappedRun.error ?? '', /error_max_turns/)
 })
 
 test('a thread that has not started its turn yet is not mistaken for a finished one', async (t) => {

@@ -171,7 +171,7 @@ test('closeOpenTurn closes a turn the thread recognized by its output alone', ()
     assert.equal(foldJournal(shared.log, id).turnRunning, true)
     closeOpenTurn(shared.log, id, 'interrupted')
     assert.equal(foldJournal(shared.log, id).turnRunning, false)
-    assert.deepEqual(shared.log.read(id, 0, 100).at(-1)?.event, { ...completion, stopReason: 'interrupted' })
+    assert.deepEqual(shared.log.read(id, 0, 100).at(-1)?.event, { ...completion, stopReason: 'interrupted', outcome: 'interrupted' })
   }
 
   // A sub-agent outliving its turn proves nothing: no completion is written for it.

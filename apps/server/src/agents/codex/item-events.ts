@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs'
 import { extname, isAbsolute, resolve } from 'node:path'
-import { codexWebSearchInput, toolPresentation, type ToolPresentation, VIEWABLE_IMAGE_TYPES, type SillageEvent } from '@sillage/protocol'
+import { codexWebSearchInput, toolPresentation, type CanonicalToolName, type ToolPresentation, VIEWABLE_IMAGE_TYPES, type SillageEvent } from '@sillage/protocol'
 import type { ThreadItem } from '@sillage/codex-bindings/v2'
 import { toWorkspacePath } from '../paths.js'
 
@@ -11,20 +11,25 @@ function futureItem(item: never): ThreadItem {
   return item
 }
 
+/**
+ * Codex items carry no tool name: the adapter names each kind, checked against the protocol's
+ * list. MCP and dynamic calls keep their own names, collaboration and unknown items a native
+ * namespace.
+ */
 function tool(item: ThreadItem): { name: string; input: unknown; presentation?: ToolPresentation } | null {
   switch (item.type) {
-    case 'commandExecution': return { name: 'Bash', input: { command: item.command, cwd: item.cwd, ...(item.commandActions?.length ? { commandActions: item.commandActions } : {}) } }
-    case 'fileChange': return { name: 'Edit', input: { changes: item.changes } }
+    case 'commandExecution': return { name: 'Bash' satisfies CanonicalToolName, input: { command: item.command, cwd: item.cwd, ...(item.commandActions?.length ? { commandActions: item.commandActions } : {}) } }
+    case 'fileChange': return { name: 'Edit' satisfies CanonicalToolName, input: { changes: item.changes } }
     case 'mcpToolCall': return { name: `${item.server}/${item.tool}`, input: item.arguments, presentation: { label: toolPresentation(item.appContext?.actionName, [item.tool]).title, origin: 'mcp' } }
     case 'dynamicToolCall': return { name: [item.namespace, item.tool].filter(Boolean).join('/'), input: item.arguments, presentation: { origin: 'native' } }
     case 'collabAgentToolCall': return { name: `Collaboration/${item.tool}`, input: { prompt: item.prompt, agents: item.receiverThreadIds, model: item.model, reasoningEffort: item.reasoningEffort } }
     case 'webSearch': return {
-      name: item.action?.type === 'openPage' ? 'WebFetch' : 'WebSearch',
+      name: (item.action?.type === 'openPage' ? 'WebFetch' : 'WebSearch') satisfies CanonicalToolName,
       input: codexWebSearchInput(item.query, item.action),
     }
-    case 'imageView': return { name: 'ViewImage', input: { path: item.path } }
-    case 'imageGeneration': return { name: 'ImageGeneration', input: { prompt: item.revisedPrompt } }
-    case 'sleep': return { name: 'Sleep', input: { durationMs: item.durationMs } }
+    case 'imageView': return { name: 'ViewImage' satisfies CanonicalToolName, input: { path: item.path } }
+    case 'imageGeneration': return { name: 'ImageGeneration' satisfies CanonicalToolName, input: { prompt: item.revisedPrompt } }
+    case 'sleep': return { name: 'Sleep' satisfies CanonicalToolName, input: { durationMs: item.durationMs } }
     case 'functionCallOutput': return { name: [item.namespace, item.name].filter(Boolean).join('/'), input: {} }
     case 'userMessage':
     case 'hookPrompt':

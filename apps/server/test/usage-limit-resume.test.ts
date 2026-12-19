@@ -7,7 +7,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import { conversations, openDatabase, projects, runMigrations, scheduledTasks, usageLimitResumes, users, userSettings } from '@sillage/db'
-import { DEFAULT_USAGE_LIMIT_RESUME_MESSAGE, type SillageEvent } from '@sillage/protocol'
+import { DEFAULT_USAGE_LIMIT_RESUME_MESSAGE, type SillageEvent, type TurnOutcome } from '@sillage/protocol'
 import { EventLog } from '../src/events/event-log.js'
 import type { OutgoingNotification } from '../src/notifications/dispatcher.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -59,7 +59,8 @@ async function harness(t: TestContext) {
     type: 'usage.updated', costUsd: 0, inputTokens: 0, outputTokens: 0,
     rateLimit: { type: 'five_hour', status, utilization: 1, resetsAt },
   })
-  const completed = (stopReason: string): SillageEvent => ({ type: 'turn.completed', stopReason, costUsd: 0, inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 })
+  const completed = (stopReason: string, outcome?: TurnOutcome): SillageEvent =>
+    ({ type: 'turn.completed', stopReason, ...(outcome ? { outcome } : {}), costUsd: 0, inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 })
   const failedTurn = (id: string, resetsAt: number | null) => {
     log.append(id, { type: 'turn.started' })
     log.append(id, usage(resetsAt))
@@ -192,4 +193,66 @@ test('usage limit: writing, interrupting or archiving cancels a pending resume; 
   assert.ok(rows(HUMAN).at(-1)!.supersededAt)
   failedTurn(HUMAN, soon)
   assert.equal(rows(HUMAN).at(-1)!.status, 'scheduled')
+})
+
+test('usage limit: a turn that ends normally after a rejection is no stop, in any CLI\'s words', async (t) => {
+  const { log, dispatched, prefs, usage, completed, rows, notices } = await harness(t)
+  const soon = Date.now() + 60_000
+  prefs({ enabled: true })
+
+  // Codex: a `rejected` snapshot mid-turn, and the turn goes on to `completed` (an account with
+  // credits). Its word is not Claude's `success`: it used to be taken for a limit stop.
+  log.append(HUMAN, { type: 'turn.started' })
+  log.append(HUMAN, usage(soon))
+  log.append(HUMAN, completed('completed', 'completed'))
+  // The same from a journal written before the outcome existed.
+  log.append(HUMAN, { type: 'turn.started' })
+  log.append(HUMAN, usage(soon))
+  log.append(HUMAN, completed('completed'))
+  // An ACP CLI's normal end.
+  log.append(HUMAN, { type: 'turn.started' })
+  log.append(HUMAN, usage(soon))
+  log.append(HUMAN, completed('end_turn'))
+  assert.equal(rows(HUMAN).length, 0)
+  assert.equal(notices(HUMAN).length, 0)
+  assert.equal(dispatched.length, 0)
+
+  // Codex failing on the limit is still one, with or without an error event.
+  log.append(HUMAN, { type: 'turn.started' })
+  log.append(HUMAN, usage(soon))
+  log.append(HUMAN, completed('failed', 'failed'))
+  assert.equal(rows(HUMAN).at(-1)!.status, 'scheduled')
+  assert.equal(dispatched.length, 1)
+
+  // A Claude success the runner read as a failure (`is_error`, quota spent) counts too.
+  log.append(TASK, { type: 'turn.started' })
+  log.append(TASK, usage(soon))
+  log.append(TASK, completed('success', 'failed'))
+  assert.equal(rows(TASK).at(-1)!.reason, 'schedule')
+})
+
+test('usage limit: a Stop after a rejection is no stop of the limit, but an error on top still is', async (t) => {
+  const { log, dispatched, prefs, usage, completed, rows, notices } = await harness(t)
+  const soon = Date.now() + 60_000
+  prefs({ enabled: true })
+
+  // An account on credits gets a `rejected` snapshot on every turn and keeps working; the user
+  // presses Stop. Codex closes it `interrupted`, Claude through its abort, an ACP CLI `cancelled`,
+  // Sillage itself when no CLI answers: none may announce the limit nor resume against the Stop.
+  for (const end of [completed('interrupted', 'interrupted'), completed('interrupted'), completed('cancelled')]) {
+    log.append(HUMAN, { type: 'turn.started' })
+    log.append(HUMAN, usage(soon))
+    log.append(HUMAN, end)
+  }
+  assert.equal(rows(HUMAN).length, 0)
+  assert.equal(notices(HUMAN).length, 0)
+  assert.equal(dispatched.length, 0)
+
+  // The limit refused a request, then the user stopped the turn: the error says it was the limit.
+  log.append(HUMAN, { type: 'turn.started' })
+  log.append(HUMAN, usage(soon))
+  log.append(HUMAN, { type: 'error', code: 'usage_limit', message: 'Usage limit reached', recoverable: true })
+  log.append(HUMAN, completed('cancelled', 'interrupted'))
+  assert.equal(rows(HUMAN).at(-1)!.status, 'scheduled')
+  assert.equal(dispatched.length, 1)
 })

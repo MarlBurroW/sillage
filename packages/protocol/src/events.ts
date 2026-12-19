@@ -5,6 +5,7 @@ import { elicitationContentSchema, elicitationFieldSchema } from './elicitation.
 import { mcpServerStatusSchema } from './mcp.js'
 import { slashCommandSchema } from './commands.js'
 import { agentSkillSchema } from './skills.js'
+import { turnOutcomeSchema } from './turn-outcome.js'
 import { toolPresentationSchema } from './tools.js'
 
 /**
@@ -306,7 +307,13 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('turn.started') }),
   z.object({
     type: z.literal('turn.completed'),
+    /** The CLI's own word for the end, in its own vocabulary: read `turnOutcome`, not this. */
     stopReason: z.string(),
+    /**
+     * The end of the turn whatever the CLI (see `turn-outcome.ts`; no usage-limit value). Absent
+     * from journals written before it: `turnOutcome` falls back on `stopReason` for those.
+     */
+    outcome: turnOutcomeSchema.optional(),
     costUsd: z.number(),
     inputTokens: z.number(),
     outputTokens: z.number(),
@@ -391,8 +398,24 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
   }),
 
   // Tools
+  /**
+   * A tool call begins. `name` is canonical (`CANONICAL_TOOLS`), an MCP call, or one of the other
+   * names that list documents (the CLI's own for a tool without an equivalent, the advisor, Codex's
+   * namespaces); `input` holds the model's arguments, in Claude-style fields for a canonical name.
+   *
+   * How the call reads to a person travels in `presentation`, the contract for it:
+   * `presentation.title` is the harness's human title for this call (OpenCode 1.x's state title,
+   * Grok's ACP title), never a tool argument.
+   */
   z.object({
     type: z.literal('tool.started'),
+    /**
+     * A human title in the channel the ACP adapters adopted first (Antigravity, then Copilot),
+     * which still write it instead of `presentation.title`. Unlike that field it may repeat an
+     * argument (Copilot's shell `description`, Antigravity's `toolAction`), so moving these titles
+     * over is more than a rename. Kept so their journals stay readable: readers take it ahead of
+     * `presentation.title`. New adapters write `presentation`.
+     */
     title: z.string().nullable().optional(),
     toolCallId: z.string(),
     name: z.string(),
@@ -406,6 +429,12 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
     toolCallId: z.string(),
     chunk: z.string(),
   }),
+  /**
+   * Later arguments for a running call, as the CLI completes them. `name` may refine the call's
+   * name (a Codex search that opened a page becomes `WebFetch`); `presentation`, when present,
+   * replaces the call's presentation whole; `title`, the legacy channel of `tool.started`, keeps
+   * the previous one when absent and clears it when null.
+   */
   z.object({
     type: z.literal('tool.input_updated'),
     title: z.string().nullable().optional(),

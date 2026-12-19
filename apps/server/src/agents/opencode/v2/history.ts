@@ -1,5 +1,5 @@
 import type { MessageInfo } from '@sillage/opencode-bindings/v2'
-import type { SillageEvent } from '@sillage/protocol'
+import type { SillageEvent, TurnOutcome } from '@sillage/protocol'
 import { opencodeErrorCode } from '../errors.js'
 import { contentText, describeTool, fileEdits, QUESTION_TOOL, type CompletedCall } from './tools.js'
 
@@ -58,11 +58,12 @@ export function historyEvents(sessionId: string, messages: MessageInfo[], cwd: s
     open = true
     out.push({ event: { type: 'turn.started' } })
   }
-  const end = (stopReason: string) => {
+  // OpenCode's idle outcome (`succeeded`, `interrupted`, `failed`) read the way live turns are.
+  const end = (outcome: TurnOutcome) => {
     if (!open) return
     open = false
     out.push({
-      event: { type: 'turn.completed', stopReason, costUsd: usage.cost, inputTokens: usage.input, outputTokens: usage.output, cacheReadTokens: usage.cacheRead, cacheCreationTokens: usage.cacheWrite },
+      event: { type: 'turn.completed', stopReason: outcome, outcome, costUsd: usage.cost, inputTokens: usage.input, outputTokens: usage.output, cacheReadTokens: usage.cacheRead, cacheCreationTokens: usage.cacheWrite },
       // Forks cut after the turn's last assistant message, like live turns.
       raw: { sessionID: sessionId, messageID: lastAssistant },
     })

@@ -1,5 +1,5 @@
 import type { ToolPart } from '@sillage/opencode-bindings'
-import type { EditDiffDto, SillageEvent } from '@sillage/protocol'
+import type { CanonicalToolName, EditDiffDto, SillageEvent } from '@sillage/protocol'
 import { additionDiff } from '../../diff-lines.js'
 import { toWorkspacePath } from '../paths.js'
 
@@ -28,7 +28,8 @@ export function rename(input: Fields, names: Record<string, string>): Fields {
 
 const FILE_KEYS = { filePath: 'file_path', oldString: 'old_string', newString: 'new_string', replaceAll: 'replace_all' }
 
-const BUILTIN: Record<string, { name: string; input: (input: Fields) => Fields }> = {
+/** OpenCode 1.x tools with a canonical equivalent; exported for the test that checks every journaled name. */
+export const BUILTIN: Record<string, { name: CanonicalToolName; input: (input: Fields) => Fields }> = {
   bash: { name: 'Bash', input: (input) => rename(input, { workdir: 'cwd' }) },
   read: { name: 'Read', input: (input) => rename(input, FILE_KEYS) },
   edit: { name: 'Edit', input: (input) => rename(input, FILE_KEYS) },

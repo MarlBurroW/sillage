@@ -600,6 +600,35 @@ test('benchmark timeout: time spent waiting for an answer does not count against
   assert.deepEqual(terminated, ['c'])
 })
 
+test('benchmark verdict: a run whose turn failed is failed, not succeeded', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sillage-bench-verdict-'))
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  t.after(() => { sqlite.close(); rmSync(dir, { recursive: true, force: true }) })
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', createdAt: 1 }).run()
+  const start = 1_000_000
+  db.insert(benchmarkTable).values({ id: 'bench', userId: 'owner', name: 'test', prompt: 'test',
+    variants: JSON.stringify([{ id: 'v', label: 'Codex', config: { agent: 'codex', model: 'gpt-5', effort: 'medium', permissionMode: 'bypassPermissions' } }]),
+    maxDurationMinutes: 10, createdAt: 1, updatedAt: 1 }).run()
+  db.insert(conversations).values({ id: 'c', userId: 'owner', title: 'run', agent: 'codex', status: 'idle', config: '{}', createdAt: 1, updatedAt: 1 }).run()
+  db.insert(benchmarkRuns).values({ id: 'run', benchmarkId: 'bench', variantId: 'v', conversationId: 'c', repetition: 1, status: 'running', startedAt: start }).run()
+  let seq = 0
+  const write = (event: SillageEvent) => {
+    db.insert(events).values({ conversationId: 'c', seq: ++seq, ts: start + seq, type: event.type, payload: JSON.stringify(event) }).run()
+    db.update(conversations).set({ lastSeq: seq }).where(eq(conversations.id, 'c')).run()
+  }
+  write({ type: 'message.started', messageId: 'u1', role: 'user' })
+  write({ type: 'turn.started' })
+  write({ type: 'error', code: 'turn_failed', message: 'stream disconnected before completion', recoverable: false })
+  write({ ...completed(10, 2), stopReason: 'failed', outcome: 'failed' })
+
+  const runner = new BenchmarkRunner({ db, config: { paths: { data: dir } } } as unknown as AppContext, {} as never, {} as never, new EventLog(db), {} as never)
+  await runner.tick(start + 60_000)
+  const row = db.select().from(benchmarkRuns).where(eq(benchmarkRuns.id, 'run')).get()!
+  assert.equal(row.status, 'failed')
+  assert.equal(row.error, 'stream disconnected before completion')
+})
+
 test('benchmark follow-up: the run reopens in its session, measures add up, each attempt gets the whole duration', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'sillage-bench-follow-up-'))
   const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))

@@ -88,6 +88,17 @@ test('selection counts include off-page entries, range limits, hidden tools and 
   assert.equal(denied.statusCode, 404)
 })
 
+test('a tool titled through its presentation keeps that title in the review list and its search', async t => {
+  const f = await fixture(t)
+  f.message('m', 'user', 'Ship it')
+  // Grok and OpenCode write their human title in `presentation.title`, not in the legacy `title`.
+  f.add({ type: 'tool.started', toolCallId: 'tool', name: 'Bash', input: { command: 'npm run release' }, presentation: { title: 'Run the release script' }, parentToolCallId: null })
+  const draft = await f.ready()
+  const found = f.service.items(draft.id, 'owner', 0, 'release script')
+  assert.equal(found.total, 1)
+  assert.match(found.items[0]!.text, /^Run the release script · /)
+})
+
 test('local scanning covers credentials, all personal identifiers, suppression comments and manual overlap', async () => {
   const key = 'ghp_' + 'A'.repeat(36)
   const fields: ExportField[] = [

@@ -165,7 +165,7 @@ test('sub-agent tokens are recorded apart, under their own model, even after the
     done('stray-turn', 'stray'),
   ])
   const turn = f.events.find((event) => event.type === 'turn.completed')
-  assert.deepEqual(turn && { ...turn, stopReason: undefined }, { type: 'turn.completed', stopReason: undefined, costUsd: 0, inputTokens: 200, outputTokens: 50, cacheReadTokens: 800, cacheCreationTokens: 0 })
+  assert.deepEqual(turn && { ...turn, stopReason: undefined }, { type: 'turn.completed', stopReason: undefined, outcome: 'completed', costUsd: 0, inputTokens: 200, outputTokens: 50, cacheReadTokens: 800, cacheCreationTokens: 0 })
   assert.deepEqual(f.events.filter((event) => event.type === 'usage.consumed'), [
     { type: 'usage.consumed', costUsd: 0, model: 'gpt-6-luna', inputTokens: 400, outputTokens: 60, cacheReadTokens: 1100, cacheCreationTokens: 0 },
     { type: 'usage.consumed', costUsd: 0, model: null, inputTokens: 200, outputTokens: 10, cacheReadTokens: 0, cacheCreationTokens: 0 },

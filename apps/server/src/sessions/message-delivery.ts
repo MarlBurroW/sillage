@@ -184,7 +184,7 @@ export class MessageDelivery {
     if (delivery.cancel) return true
     delivery.cancel = kind
     this.queue.finish(conversationId, delivery.queueId, 'cancelled')
-    this.log.append(conversationId, { type: 'turn.completed', stopReason: 'interrupted', costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 })
+    this.log.append(conversationId, { type: 'turn.completed', stopReason: 'interrupted', outcome: 'interrupted', costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 })
     return true
   }
 

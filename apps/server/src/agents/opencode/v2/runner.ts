@@ -9,6 +9,7 @@ import {
   type McpServer,
   type McpServerStatus,
   type OpencodeConfig,
+  type TurnOutcome,
 } from '@sillage/protocol'
 import type {
   Event,
@@ -650,8 +651,12 @@ export class Opencode2Runner implements AgentRunner {
 
   private endTurn(): void {
     const usage = this.usage
+    // OpenCode names no stop reason: the runner reads the end from the abort or the error it saw,
+    // and journals that reading as both words.
+    const outcome: TurnOutcome = this.turnAborted ? 'interrupted' : this.turnFailed ? 'failed' : 'completed'
     const closed = this.turn.end({
-      stopReason: this.turnAborted ? 'interrupted' : this.turnFailed ? 'failed' : 'completed',
+      stopReason: outcome,
+      outcome,
       usage: {
         costUsd: usage.cost,
         inputTokens: usage.input,

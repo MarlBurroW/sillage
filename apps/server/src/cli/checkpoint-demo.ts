@@ -77,6 +77,7 @@ async function main(): Promise<void> {
   log.append(conversation.id, {
     type: 'turn.completed',
     stopReason: 'end_turn',
+    outcome: 'completed',
     costUsd: 0.01,
     inputTokens: 10,
     outputTokens: 60,

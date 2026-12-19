@@ -11,6 +11,7 @@ import {
   USAGE_LIMIT_STOP_NOTICE,
   type ContentBlock,
   type JournalEntry,
+  turnOutcome,
   type UsageLimitResumeReason,
   type UsageLimitStopDetails,
 } from '@sillage/protocol'
@@ -40,9 +41,10 @@ interface TurnWatch {
  * Resumes sessions that a subscription usage limit stopped mid-turn.
  *
  * Runners already translate the CLI's limit events into `usage.updated` with a `rejected` status
- * and a reset time, then end the turn on an error. This service reads those journal entries,
- * recognizes the combination, tells the user once, and when the account allows it schedules a
- * resume message for after the reset. Rows persist so a resume survives a daemon restart.
+ * and a reset time, then end the turn on an error or with a `failed` outcome. This service reads
+ * those journal entries, recognizes the combination, tells the user once, and when the account
+ * allows it schedules a resume message for after the reset. Rows persist so a resume survives a
+ * daemon restart.
  *
  * Only a turn the limit stopped qualifies: a `rejected` status alone is not enough, since an
  * overage-enabled account keeps working after one. Scheduled runs are notified only, because the
@@ -103,7 +105,11 @@ export class UsageLimitResumeService {
           const watch = this.watches.get(conversationId)
           this.watches.delete(conversationId)
           if (!watch?.rejected) return
-          if (!watch.errored && event.stopReason === 'success') return
+          // A turn that finished without an error survived the rejection (credits, overage),
+          // whichever CLI ran it: Codex calls that end `completed`, Claude `success`. One someone
+          // stopped without an error was still running, so the limit did not stop it either: a Stop
+          // on an account working on credits must not schedule a resume, as interrupting cancels one.
+          if (!watch.errored && turnOutcome(event) !== 'failed') return
           this.stopped(conversationId, watch.rejectedResetsAt, entry.ts)
           return
         }

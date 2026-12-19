@@ -179,13 +179,19 @@ or lies without it.
 The aim: every tool row reads as an action a human would describe, with its real arguments
 one click away. Reference: `docs/tool-presentation.md`.
 
-**Canonical names** (`CANONICAL_TOOLS` in `packages/protocol/src/tools.ts`): `Bash`, `Read`,
-`Write`, `Edit`, `NotebookEdit`, `Glob`, `Grep`, `WebSearch`, `WebFetch`, `TodoWrite`,
-`Task`/`Agent`, `ExitPlanMode`. The web registry adds `ViewImage` and `ApplyPatch`
-(`components/tools/views.tsx`).
+**Canonical names** (`CANONICAL_TOOLS` in `packages/protocol/src/tools.ts`, the normative list:
+read its comments for which native tool each name stands for): `Bash`, `Read`, `Write`, `Edit`,
+`ApplyPatch`, `NotebookEdit`, `LS`, `Glob`, `Grep`, `ViewImage`, `ImageGeneration`, `WebSearch`,
+`WebFetch`, `TodoWrite`, the `Task*` list tools, `Task`/`Agent`, `Workflow`, `ExitPlanMode`,
+`Skill`, `ToolSearch`, the MCP resource reads, `Sleep` and the rest of that list. The web keys
+its views and icons on them (`components/tools/views.tsx`, `ToolCall.tsx`).
 
 - Map each native tool to one of them **with Claude-style input keys**: `file_path`,
   `old_string`/`new_string`, `command`, `pattern`, `path`, `description`.
+- Type the mapping table's values as `CanonicalToolName` (a `Record<string, CanonicalToolName>`,
+  or `satisfies CanonicalToolName` on a literal in a switch): a typo or an invented name then
+  fails typecheck. A tool with no equivalent keeps its native name; a new shared name goes into
+  `CANONICAL_TOOLS` first, with the view it needs.
 - Long bodies are trimmed in history (`events/event-bodies.ts`) down to whitelisted keys.
   Non-canonical keys therefore lose their summary after a reload.
 - Mapping tables to copy:

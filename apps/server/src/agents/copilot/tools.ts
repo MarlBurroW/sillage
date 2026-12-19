@@ -1,3 +1,4 @@
+import type { CanonicalToolName } from '@sillage/protocol'
 import { contentText, fields } from '../acp/content.js'
 
 /**
@@ -57,11 +58,12 @@ export function describeCopilotTool(update: Fields, native: NativeToolRequest | 
   if (native?.mcpServer && native.mcpTool) return { name: `${native.mcpServer}/${native.mcpTool}`, input, title: null }
 
   const name = native?.name ?? inferName(update, input)
+  // Translated names are checked against the protocol's list; `sql` and the fallback keep Copilot's own.
   switch (name) {
     case 'bash': {
       const description = text(input.description)
       return {
-        name: 'Bash',
+        name: 'Bash' satisfies CanonicalToolName,
         // The description is the human label; the title merely repeats the command.
         input: { command: input.command ?? title ?? '', ...(description ? { description } : {}), ...(input.mode === 'async' ? { run_in_background: true } : {}) },
         title: description,
@@ -72,7 +74,7 @@ export function describeCopilotTool(update: Fields, native: NativeToolRequest | 
       const range = Array.isArray(input.view_range) ? input.view_range.map(Number) : []
       const [start, end] = range
       return {
-        name: 'Read',
+        name: 'Read' satisfies CanonicalToolName,
         input: {
           ...(path ? { file_path: path } : {}),
           ...(Number.isFinite(start) ? { offset: start } : {}),
@@ -84,12 +86,12 @@ export function describeCopilotTool(update: Fields, native: NativeToolRequest | 
     }
     case 'create': {
       const path = text(input.path) ?? text(input.fileName) ?? firstPath(update)
-      return { name: 'Write', input: { ...(path ? { file_path: path } : {}), ...(typeof input.file_text === 'string' ? { content: input.file_text } : {}) }, title: null }
+      return { name: 'Write' satisfies CanonicalToolName, input: { ...(path ? { file_path: path } : {}), ...(typeof input.file_text === 'string' ? { content: input.file_text } : {}) }, title: null }
     }
     case 'edit': {
       const path = text(input.path) ?? text(input.fileName) ?? firstPath(update)
       return {
-        name: 'Edit',
+        name: 'Edit' satisfies CanonicalToolName,
         input: {
           ...(path ? { file_path: path } : {}),
           ...(typeof input.old_str === 'string' ? { old_string: input.old_str } : {}),
@@ -103,23 +105,23 @@ export function describeCopilotTool(update: Fields, native: NativeToolRequest | 
       const header = PATCH_FILE.exec(patch)
       const path = text(input.fileName) ?? header?.[2]?.trim() ?? firstPath(update)
       const created = header?.[1] === 'Add' || title === 'Create file' || /^--- a?\/dev\/null$/m.test(patch)
-      return { name: created ? 'Write' : 'Edit', input: { ...(path ? { file_path: path } : {}), ...(patch ? { patch } : {}) }, title: null }
+      return { name: (created ? 'Write' : 'Edit') satisfies CanonicalToolName, input: { ...(path ? { file_path: path } : {}), ...(patch ? { patch } : {}) }, title: null }
     }
     case 'grep': {
       const { paths, ...rest } = input
       const path = text(paths) ?? text(input.path) ?? firstPath(update)
-      return { name: 'Grep', input: { ...rest, ...(path ? { path } : {}) }, title: null }
+      return { name: 'Grep' satisfies CanonicalToolName, input: { ...rest, ...(path ? { path } : {}) }, title: null }
     }
     case 'glob': {
       const path = text(input.paths) ?? text(input.path) ?? firstPath(update)
-      return { name: 'Glob', input: { pattern: input.pattern ?? '', ...(path ? { path } : {}) }, title: null }
+      return { name: 'Glob' satisfies CanonicalToolName, input: { pattern: input.pattern ?? '', ...(path ? { path } : {}) }, title: null }
     }
     case 'web_fetch':
-      return { name: 'WebFetch', input: { url: input.url ?? '' }, title: null }
+      return { name: 'WebFetch' satisfies CanonicalToolName, input: { url: input.url ?? '' }, title: null }
     case 'task': {
       const description = text(input.description)
       return {
-        name: 'Agent',
+        name: 'Agent' satisfies CanonicalToolName,
         input: {
           ...(description ? { description } : {}),
           prompt: input.prompt ?? '',
@@ -132,7 +134,7 @@ export function describeCopilotTool(update: Fields, native: NativeToolRequest | 
       }
     }
     case 'skill':
-      return { name: 'Skill', input, title: null }
+      return { name: 'Skill' satisfies CanonicalToolName, input, title: null }
     case 'sql':
       // Copilot keeps its to-do list in a session database: the description says what a query is for.
       return { name: 'sql', input, title: text(input.description) }

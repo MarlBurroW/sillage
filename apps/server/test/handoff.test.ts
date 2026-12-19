@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
-import type { JournalEntry, SillageEvent } from '@sillage/protocol'
+import type { JournalEntry, SillageEvent, TurnOutcome } from '@sillage/protocol'
 import { EventLog } from '../src/events/event-log.js'
 import {
   buildHandoff,
@@ -30,8 +30,8 @@ const bash = (toolCallId: string, command: string, parent: string | null = null)
   ({ type: 'tool.started', toolCallId, name: 'Bash', input: { command }, parentToolCallId: parent })
 const done = (toolCallId: string, output: unknown, isError = false): SillageEvent =>
   ({ type: 'tool.completed', toolCallId, output, isError, durationMs: 5 })
-const turnEnd = (stopReason: string): SillageEvent => ({
-  type: 'turn.completed', stopReason, costUsd: 0, inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0,
+const turnEnd = (stopReason: string, outcome?: TurnOutcome): SillageEvent => ({
+  type: 'turn.completed', stopReason, ...(outcome ? { outcome } : {}), costUsd: 0, inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0,
 })
 
 function journal(events: SillageEvent[]): JournalEntry[] {
@@ -177,6 +177,29 @@ test('rendu : tout tient, aucune référence ; un tour interrompu est dit', () =
   assert.match(result.text, /### Tool Bash\nInput: \{"command":"sleep"\}\nOutput: none; the turn was interrupted beforehand\./)
   assert.match(result.text, /\[Turn interrupted by the user/)
   assert.equal(result.omitted, 0)
+})
+
+test('render: a failed or stopped turn is said in any CLI\'s words', () => {
+  const items = collectHandoffItems(journal([
+    user('u1', 'Fix the cache'),
+    // Claude's word for a failed turn, which the hand-off used to miss.
+    turnEnd('error_during_execution'),
+    user('u2', 'Again'),
+    // An ACP CLI's Stop.
+    turnEnd('cancelled'),
+    user('u3', 'Once more'),
+    // Quota spent: the runner read Claude's `is_error` success as a failure.
+    turnEnd('success', 'failed'),
+    user('u4', 'Last try'),
+    turnEnd('end_turn'),
+  ]))
+  assert.deepEqual(
+    items.filter((item) => item.kind === 'interrupted'),
+    [{ kind: 'interrupted', seq: 2, outcome: 'failed' }, { kind: 'interrupted', seq: 4, outcome: 'interrupted' }, { kind: 'interrupted', seq: 6, outcome: 'failed' }],
+  )
+  const result = buildHandoff(items, SOURCE, 'codex', DEFAULT_HANDOFF_TOKENS)
+  assert.match(result.text, /## User \(message 1\)\nFix the cache\n\n\[Turn ended in error: the work above is partial\.\]/)
+  assert.match(result.text, /## User \(message 3\)\nAgain\n\n\[Turn interrupted by the user/)
 })
 
 test('rendu : un fil vide ou un budget qui ne tient pas même la référence échouent proprement', () => {

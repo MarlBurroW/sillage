@@ -186,7 +186,7 @@ The coverage doc gives every line one status, and silence is not a status:
 - Native or portable fork, with the native ids `forkCut` needs kept in `raw`.
 - Handoff in both directions:
   - **CLI → Sillage**: a journal the handoff can read (main-thread text, subagents behind
-    `parentToolCallId`, real tool arguments at `tool.started`, normalized `stopReason`);
+    `parentToolCallId`, real tool arguments at `tool.started`, `turn.completed.outcome`);
   - **Sillage → CLI**: `projectOverview()` delivered on every start through the
     instruction channel.
 
