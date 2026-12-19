@@ -53,3 +53,13 @@ export async function pinRailEntries(request, keys, { base = '', headers } = {})
   const response = await request.patch(`${base}/api/me/settings`, { headers, data: { railEntries: pinned.map((key) => ({ key, on: true })) } })
   if (!response.ok()) throw new Error(`Pinning ${keys.join(', ')} failed: ${response.status()} ${await response.text()}`)
 }
+
+/**
+ * Keeps only these conversation buttons in view, in this order, for the signed-in account: for a
+ * check about how a pinned button looks (a label, a state) rather than about where it stands. The
+ * others go to « More », so the given ones fit even on a phone. Reload for an open page to follow.
+ */
+export async function pinConversationTools(request, keys, { base = '', headers } = {}) {
+  const response = await request.patch(`${base}/api/me/settings`, { headers, data: { conversationToolbar: keys.map((key) => ({ key, on: true })) } })
+  if (!response.ok()) throw new Error(`Pinning ${keys.join(', ')} failed: ${response.status()} ${await response.text()}`)
+}

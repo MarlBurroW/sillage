@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { pinConversationTools } from './checks/toolbar.mjs'
 
 // Where instructions live: toolbar icon and label, layer cards in the dialog and the project page, mode change.
 // Personal instructions: their card in the dialog, in the settings and in a personal discussion.
@@ -92,6 +93,10 @@ try {
     landing ??= conversationUrl
     const projectId = new URL(conversationUrl).pathname.split('/')[2]
     const before = await (await context.request.get(`${base}/api/projects/${projectId}/instructions`)).json()
+    // The place is named by the pinned button; in « More » it is a plain row. Pinned alone, it fits
+    // the phone's header too.
+    await pinConversationTools(context.request, ['instructions'], { base })
+    await page.reload()
 
     // The toolbar names the place before any click, and no longer mentions a SILLAGE.md file.
     const button = page.getByRole('button', { name: /^Consignes · / })
