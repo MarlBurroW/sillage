@@ -404,7 +404,7 @@ for (const resumeSessionId of [null, 'existing-thread']) {
     const runner = new CodexRunner(state.ctx)
     transport.onClose(() => runner.stop())
     await assert.rejects(runner.start(), {
-      statusCode: 400, code: 'codex_mcp_config_invalid', params: { server: 'sillage' },
+      status: 400, code: 'codex_mcp_config_invalid', params: { server: 'sillage' },
     })
     assert.equal(state.events.some(event => event.type === 'session.started'), false)
   })

@@ -4,7 +4,7 @@ import { attachments, messageDeliveries, writeTransaction, type Db, type Tx } fr
 import type { SillageEvent } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import type { OutgoingAttachment } from '../agents/types.js'
-import { badRequest, conflict } from '../http/errors.js'
+import { badRequest, conflict } from '../errors.js'
 
 interface Payload {
   text: string

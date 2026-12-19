@@ -18,6 +18,7 @@ import type { AppContext } from '../context.js'
 import { assertExecutionAllowed } from '../v1/execution-policy.js'
 import { badRequest, conflict, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
+import { canReadProject } from '../../projects/access.js'
 
 /**
  * API token administration, reserved for session cookies.
@@ -41,7 +42,7 @@ export function registerApiTokenRoutes(
       .all()
 
     const visible = new Set(
-      rows.filter((row) => row.ownerId === userId || row.visibility === 'shared').map((row) => row.id),
+      rows.filter((row) => canReadProject(row, userId)).map((row) => row.id),
     )
     const missing = projectIds.find((id) => !visible.has(id))
     if (missing) throw notFound('project_not_found', 'Project {id} not found.', { id: missing })

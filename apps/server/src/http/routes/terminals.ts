@@ -5,9 +5,9 @@ import { openTerminalBodySchema, renameTerminalBodySchema, reorderTerminalsBodyS
 import type { SessionManager } from '../../sessions/session-manager.js'
 import { TerminalError, type TerminalManager } from '../../terminals/terminal-manager.js'
 import type { AppContext } from '../context.js'
-import { HttpError } from '../errors.js'
+import { DomainError, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
-import { visibleProject } from './projects.js'
+import { requireReadableProject } from '../../projects/access.js'
 
 /** Terminal lifecycle; output uses a dedicated socket. Project-scoped rather than conversation-scoped: a pty is a process in a directory, and conversations merely supply the default directory when opening one. One list per project ensures archived conversations hide nothing. Any project viewer may open terminals, like the rest of the panel. This deliberate, documented choice allows arbitrary commands as the daemon's Unix user across the whole machine, beyond the workspace. */
 export function registerTerminalRoutes(
@@ -16,11 +16,7 @@ export function registerTerminalRoutes(
   sessions: SessionManager,
   terminals: TerminalManager,
 ): void {
-  const guard = (projectId: string, userId: string) => {
-    const project = visibleProject(ctx, projectId, userId)
-    if (!project) throw new HttpError(404, 'project_not_found', 'Project not found.')
-    return project
-  }
+  const guard = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
 
   const liveWorktree = (projectId: string, path: string) =>
     ctx.db
@@ -35,7 +31,7 @@ export function registerTerminalRoutes(
       return action()
     } catch (err) {
       if (err instanceof TerminalError) {
-        throw new HttpError(err.code === 'terminal_not_found' ? 404 : 409, err.code, err.message)
+        throw new DomainError(err.code, err.message, { status: err.code === 'terminal_not_found' ? 404 : 409 })
       }
       throw err
     }
@@ -64,14 +60,14 @@ export function registerTerminalRoutes(
         .where(eq(conversations.id, body.conversationId))
         .get()
       if (!row || row.projectId !== id) {
-        throw new HttpError(404, 'conversation_not_found', 'Conversation not found.')
+        throw notFound('conversation_not_found', 'Conversation not found.')
       }
       cwd = sessions.workingDirectory(body.conversationId)
     } else if (body.cwd && body.cwd !== project.workspacePath) {
       // Restarting interrupted shells requires the requested directory to still exist
       // inside the project; unrestricted paths would open shells anywhere on its behalf.
       if (!liveWorktree(id, body.cwd)) {
-        throw new HttpError(404, 'terminal_cwd_gone', 'This directory is no longer part of the project.')
+        throw notFound('terminal_cwd_gone', 'This directory is no longer part of the project.')
       }
       cwd = body.cwd
     }
@@ -87,17 +83,17 @@ export function registerTerminalRoutes(
     const project = guard(id, user.id)
 
     const terminal = terminals.find(id, terminalId)
-    if (!terminal) throw new HttpError(404, 'terminal_not_found', 'Terminal not found.')
+    if (!terminal) throw notFound('terminal_not_found', 'Terminal not found.')
     // Same rule as opening in a directory: the workspace, or a worktree still in the project.
     // Action terminals (which may sit in a subdirectory) are refused by the manager instead.
     if (!terminal.actionId && terminal.cwd !== project.workspacePath && !liveWorktree(id, terminal.cwd)) {
-      throw new HttpError(404, 'terminal_cwd_gone', 'This directory is no longer part of the project.')
+      throw notFound('terminal_cwd_gone', 'This directory is no longer part of the project.')
     }
     try {
       return await terminals.relaunch(id, terminalId)
     } catch (err) {
       if (err instanceof TerminalError) {
-        throw new HttpError(err.code === 'terminal_not_found' ? 404 : 409, err.code, err.message)
+        throw new DomainError(err.code, err.message, { status: err.code === 'terminal_not_found' ? 404 : 409 })
       }
       throw err
     }

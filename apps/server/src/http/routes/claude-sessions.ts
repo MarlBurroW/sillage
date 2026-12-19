@@ -3,7 +3,7 @@ import { eq, isNotNull, min } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { getSessionInfo, listSessions } from '@anthropic-ai/claude-agent-sdk'
-import { conversations, projects, type ConversationRow } from '@sillage/db'
+import { conversations, type ConversationRow } from '@sillage/db'
 import {
   readProjectDefaults,
   type ClaudeSessionsDto,
@@ -20,6 +20,7 @@ import { resolveConversationCwd } from '../../workspace.js'
 import { samePath } from '../../agents/paths.js'
 import { badRequest, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
+import { requireReadableProject } from '../../projects/access.js'
 import type { AppContext } from '../context.js'
 import { conversationToDto } from './conversations.js'
 
@@ -46,14 +47,7 @@ export function registerClaudeSessionRoutes(
   registry: AgentRegistry,
 ): void {
   const syncing = new Map<string, Promise<ClaudeSyncDto>>()
-  const loadProject = (projectId: string, userId: string) => {
-    const project = ctx.db.select().from(projects).where(eq(projects.id, projectId)).get()
-    if (!project) throw notFound('project_not_found', 'Project not found.')
-    if (project.ownerId !== userId && project.visibility !== 'shared') {
-      throw notFound('project_not_found', 'Project not found.')
-    }
-    return project
-  }
+  const loadProject = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
 
   /** Session IDs already attached to conversations across all projects. */
   const linkedSessionIds = () =>

@@ -3,18 +3,19 @@ import { stat } from 'node:fs/promises'
 import { and, asc, eq, isNotNull, isNull, min } from 'drizzle-orm'
 import { conversationHandoffs, conversationProjectMoves, conversations, events, projects, writeTransaction, type Db } from '@sillage/db'
 import type { EventLog } from '../events/event-log.js'
-import { badRequest, forbidden, notFound } from '../http/errors.js'
+import { badRequest, forbidden, notFound } from '../errors.js'
 import { projectWorkspace, resolveConversationCwd } from '../workspace.js'
 import { readableConversation } from './access.js'
 import { linkedWorktreePaths } from '../worktrees/linked.js'
+import { readableProjectsFilter } from '../projects/access.js'
 import { buildHandoff, MAX_HANDOFF_TOKENS, readHandoffItems, renderHandoffHeader } from './handoff.js'
 
 export function transferTarget(db: Db, conversationId: string, userId: string, target: string) {
   const source = readableConversation(db, conversationId, userId)
   if (source.userId !== userId) throw forbidden('conversation_write_forbidden', 'Only the conversation owner can move it.')
   if (!source.projectId || source.scheduleId || source.benchmarkId) throw badRequest('project_move_unavailable', 'Only ordinary project sessions can be moved.')
-  const visible = db.select().from(projects).all().filter(project =>
-    project.archivedAt === null && (project.ownerId === userId || project.visibility === 'shared'))
+  // Archived projects are left out, as in the move dialog's list.
+  const visible = db.select().from(projects).where(readableProjectsFilter(userId, { includeArchived: false })).all()
   const byId = visible.find(project => project.id === target)
   const matches = byId ? [byId] : visible.filter(project => project.name.toLowerCase() === target.toLowerCase())
   if (matches.length !== 1) throw notFound('project_not_found', 'Choose an accessible project by its exact name or ID.')

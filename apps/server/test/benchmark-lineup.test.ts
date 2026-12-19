@@ -31,7 +31,7 @@ function setup(t: TestContext, options: { prices?: boolean; disabled?: string[] 
   const terminated: string[] = []
   const sessions = {
     assertCliEnabled: (agent: string) => {
-      if (options.disabled?.includes(agent)) throw Object.assign(new Error(`${agent} is disabled`), { statusCode: 503, code: 'cli_disabled' })
+      if (options.disabled?.includes(agent)) throw Object.assign(new Error(`${agent} is disabled`), { status: 503, code: 'cli_disabled' })
     },
     terminate: async (id: string) => { terminated.push(id) },
     dropCheckpoints: async () => undefined,

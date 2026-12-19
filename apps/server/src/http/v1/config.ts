@@ -1,6 +1,8 @@
 import type { ApiTokenRow, ProjectRow } from '@sillage/db'
 import {
   EFFORT_FIELD,
+  effortOf,
+  hasBudgetCap,
   mergeAgentConfig,
   parseAgentConfig,
   readProjectDefaults,
@@ -72,7 +74,7 @@ export async function resolveTaskConfig(
       })
     }
     override[effortField] = effort
-  } else if (requestedModel && model?.defaultEffort && !model.efforts.some((entry) => entry.value === (modelConfig as unknown as Record<string, unknown>)[effortField])) {
+  } else if (requestedModel && model?.defaultEffort && !model.efforts.some((entry) => entry.value === effortOf(modelConfig))) {
     override[effortField] = model.defaultEffort
   }
   let merged: AgentConfig
@@ -87,7 +89,7 @@ export async function resolveTaskConfig(
   }
   let resolved = await registry.adapter(agent).resolveDefaults(merged)
   const cap = policy?.agents.find((rule) => rule.agent === agent)?.maxBudgetUsd
-  if (resolved.agent === 'claude' && cap != null && body.config?.maxBudgetUsd === undefined) {
+  if (hasBudgetCap(resolved) && cap != null && body.config?.maxBudgetUsd === undefined) {
     resolved = { ...resolved, maxBudgetUsd: Math.min(resolved.maxBudgetUsd ?? cap, cap) }
   }
   assertTokenExecution(token, resolved)

@@ -1,0 +1,246 @@
+{
+  "about": "Literal agent-name comparisons outside apps/server/src/agents/, checked by agent-name-comparisons.test.ts (card 330). Each entry names the comparison as written, with whitespace collapsed, how many times the file holds it, and why a name is the right tool there. A reason that says 'Candidate' marks a difference that could become a capability or a descriptor when a second CLI needs it. Prefer that over adding an entry.",
+  "files": {
+    "apps/server/src/benchmarks/metrics.ts": [
+      {
+        "comparison": "agent === 'claude'",
+        "count": 2,
+        "reason": "Claude's turn usage comes from its native result (claudeResult): its costs are cumulative and its per-model usage includes the auxiliary models, which the normalized turn.completed does not carry. Candidate: a runner that stamps per-model usage on turn.completed would make this a capability."
+      }
+    ],
+    "apps/server/src/cli/demo-seed.ts": [
+      {
+        "comparison": "input.agent === 'claude'",
+        "reason": "Demo data for screenshots, shaped after real Claude Code sessions: only those announce their tool list."
+      },
+      {
+        "comparison": "agent === 'claude'",
+        "reason": "Demo data for screenshots: Claude Code also spends on its small model (titles, summaries), so its demo usage carries a second row."
+      }
+    ],
+    "apps/server/src/cli/mcp-probe.ts": [
+      {
+        "comparison": "config.agent === 'claude'",
+        "reason": "Manual probe that drives the Claude and Codex runners directly, the two whose MCP resume behaviour it checks."
+      }
+    ],
+    "apps/server/src/consumption/turn-usage.ts": [
+      {
+        "comparison": "agent === 'claude'",
+        "reason": "Claude's per-model usage is read from its native result (claudeTurnUsage); the other CLIs report one row on turn.completed. Same candidate as benchmarks/metrics.ts."
+      },
+      {
+        "comparison": "agent !== 'claude'",
+        "reason": "Claude's announced cost is cumulative, so its turn.completed total cannot be taken as the turn's reported cost; its native result gives it instead."
+      }
+    ],
+    "apps/server/src/conversations/fork.ts": [
+      {
+        "comparison": "source.agent === 'antigravity'",
+        "reason": "A member branching another user's Antigravity conversation starts from their own Antigravity defaults: the source configuration names the owner's Google account. Other CLIs keep the source configuration. Candidate for an account-source rule if another CLI needs the same."
+      }
+    ],
+    "apps/server/src/git-credential/session-env.ts": [
+      {
+        "comparison": "agent !== 'copilot'",
+        "reason": "Copilot takes GH_TOKEN as its own sign-in, which would decide which plan pays (copilot/launch.ts): the account's GitHub token must not reach it."
+      }
+    ],
+    "apps/server/src/http/app.ts": [
+      {
+        "comparison": "kind === 'opencode'",
+        "reason": "Before a managed update, OpenCode's providers page server must let go of the binary. That server exists only on OpencodeAdapter."
+      }
+    ],
+    "apps/server/src/http/routes/claude-sessions.ts": [
+      {
+        "comparison": "conversation.agent !== 'claude'",
+        "reason": "The /claude-sync route reads Claude Code transcripts. The resyncSessions capability decides whether the web offers it; this refuses any other conversation."
+      }
+    ],
+    "apps/server/src/http/routes/conversations.ts": [
+      {
+        "comparison": "conversation.agent !== 'claude'",
+        "reason": "Workflow sub-agent threads are read from Claude Code's transcript files; no other CLI writes them."
+      }
+    ],
+    "apps/server/src/scheduler/tasks.ts": [
+      {
+        "comparison": "thread.agent !== 'claude'",
+        "reason": "Only Claude's model aliases (haiku, fable, default) move between CLI releases, so only its runs report what an alias resolved to (see resolvedModelOf)."
+      }
+    ],
+    "apps/server/src/sessions/runner-context.ts": [
+      {
+        "comparison": "agent !== 'claude'",
+        "reason": "Project memory appendix: Claude Code loads the memory index itself, every other CLI receives it in the context. Candidate for a descriptor next to the memory store."
+      },
+      {
+        "comparison": "agent !== 'antigravity'",
+        "reason": "Project memory appendix: Antigravity's file viewer cannot open the memory directory, so its appendix points to read_memory or a shell instead (nativeFileAccess)."
+      },
+      {
+        "comparison": "config.agent !== 'antigravity'",
+        "reason": "accountSignedOut hook: only Antigravity's runner reports a Google account that signed out, and the hook logs that account's home out."
+      },
+      {
+        "comparison": "conversation.agent === 'claude'",
+        "count": 2,
+        "reason": "Environment only Claude Code reads: CLAUDE_CODE_HOST_SCHEDULED_RUN for scheduled runs, and the unattended retry variables."
+      },
+      {
+        "comparison": "current.agent !== 'claude'",
+        "reason": "After a resume, Claude Code reports the session's own shell edits as files changed on disk; the note telling it so is for Claude only."
+      },
+      {
+        "comparison": "conversation.agent !== 'claude'",
+        "reason": "Personal memory appendix: Claude Code loads the index itself, so the others get it inlined. Same candidate as the project appendix."
+      },
+      {
+        "comparison": "conversation.agent !== 'antigravity'",
+        "reason": "Personal memory appendix: Antigravity's file viewer cannot open the memory directory (nativeFileAccess)."
+      }
+    ],
+    "apps/server/src/sessions/session-accounts.ts": [
+      {
+        "comparison": "config.agent === 'claude'",
+        "reason": "Narrows to Claude's configuration for the account label of claudeAccountNote, the note telling Claude Code which subscription a session runs on."
+      }
+    ],
+    "apps/server/src/sessions/session-manager.ts": [
+      {
+        "comparison": "config.agent !== 'antigravity'",
+        "reason": "stopAntigravityAccount: stops the warm Antigravity sessions of a Google account that signed out. Narrows to read their account."
+      }
+    ],
+    "apps/server/src/welcome/policy.ts": [
+      {
+        "comparison": "asking.agent === 'codex'",
+        "reason": "Narrows to Codex's configuration to put the welcome conversation in its read-only sandbox, a field only Codex has."
+      }
+    ],
+    "apps/web/src/components/ApiTokenPermissionsEditor.tsx": [
+      {
+        "comparison": "config.agent !== 'claude'",
+        "reason": "Claude's effort is an enum without a CLI default, so its token restriction cannot offer 'model default'. Candidate for a descriptor next to EFFORT_FIELD."
+      }
+    ],
+    "apps/web/src/components/HostCliLogin.tsx": [
+      {
+        "comparison": "agent === 'codex'",
+        "reason": "Codex-specific caveat: it refuses device codes until the ChatGPT account allows them."
+      }
+    ],
+    "apps/web/src/components/benchmark/VariantRow.tsx": [
+      {
+        "comparison": "config.agent === 'claude'",
+        "count": 2,
+        "reason": "Narrows to Claude's configuration to read fastMode and ultracode, fields only it has."
+      }
+    ],
+    "apps/web/src/components/chat/ChatThread.tsx": [
+      {
+        "comparison": "agent === 'claude'",
+        "reason": "Claude renews its host sign-in through its own dialog (HostSignInFix); the others through the device-code flow of HOST_LOGIN_AGENTS (HostLoginFix). The comparison narrows hostAuthFailureAgent's result to those."
+      }
+    ],
+    "apps/web/src/components/chat/cli-settings/claude.tsx": [
+      {
+        "comparison": "config.agent !== 'claude'",
+        "reason": "Claude's own settings row: appliedPermissionLabel narrows both configurations to Claude. Claude Code cannot change its permission mode live, so the signals row reports a pending one for Claude only."
+      },
+      {
+        "comparison": "applied?.agent !== 'claude'",
+        "reason": "Same narrowing as above, for the applied configuration."
+      }
+    ],
+    "apps/web/src/lib/account-name.ts": [
+      {
+        "comparison": "agent === 'claude'",
+        "reason": "Only Claude's host login reports its email (useClaudeHostLogin); the other CLIs keep the generic 'CLI sign-in' name."
+      }
+    ],
+    "apps/web/src/lib/agents.ts": [
+      {
+        "comparison": "agent === 'opencode'",
+        "count": 2,
+        "reason": "Only OpenCode delegates when a message @-mentions one of its sub-agents (@explore). Candidate for a capability once a second CLI does."
+      }
+    ],
+    "apps/web/src/lib/benchmark-lineup.ts": [
+      {
+        "comparison": "EFFORT_RESOLVED_AT_LAUNCH.has(config.agent)",
+        "reason": "Mirrors the resolveDefaults of the Codex and Grok adapters, which fill an empty effort before the benchmark is written. Candidate for a capability served with /api/agents."
+      },
+      {
+        "comparison": "config.agent !== 'claude'",
+        "reason": "withCatalogModel: Claude's effort is an enum (a level it does not know keeps the current one), and fast mode and Ultracode exist only there."
+      }
+    ],
+    "apps/web/src/routes/ApiTokensSettingsPage.tsx": [
+      {
+        "comparison": "agent === 'antigravity'",
+        "count": 3,
+        "reason": "The token form chooses Antigravity's Google account, whose sign-in decides the model list, and keeps that configuration. Part of the form's hand-written permission controls below."
+      },
+      {
+        "comparison": "config.agent === 'claude'",
+        "reason": "The token form writes the permission mode it offers for Claude. Candidate, with the entries below: a per-CLI permission table that the form and the composer share."
+      },
+      {
+        "comparison": "config.agent === 'grok'",
+        "reason": "The token form writes the permission mode it offers for Grok."
+      },
+      {
+        "comparison": "agent === 'claude'",
+        "reason": "The token form's permission select for Claude."
+      },
+      {
+        "comparison": "next.agent === 'antigravity'",
+        "reason": "Narrows AccountChoice's result to Antigravity's configuration."
+      },
+      {
+        "comparison": "agent === 'grok'",
+        "reason": "The token form's permission select for Grok."
+      }
+    ],
+    "apps/web/src/routes/DraftConversationPage.tsx": [
+      {
+        "comparison": "effective.agent === 'antigravity'",
+        "reason": "Drafts list Antigravity's slash commands in the chosen account's home. The Grok and Copilot adapters accept a home too, but their drafts keep listing the CLI sign-in's commands, as before. Candidate for an ACCOUNT_SOURCES flag."
+      }
+    ],
+    "apps/web/src/routes/conversation/use-thread-model.ts": [
+      {
+        "comparison": "conversation?.agent === 'claude'",
+        "reason": "Reads Claude's account list (useClaudeAccounts) so that an API-key account, billed per use, shows an amount instead of the CLI sign-in's plan. Candidate: the account summaries of useAgentAccounts, whose kind is apiKey for Codex, Grok and Antigravity API keys too; switching would change what those sessions show."
+      }
+    ],
+    "packages/protocol/src/permission-choice.ts": [
+      {
+        "comparison": "switch (config.agent) case 'claude'",
+        "reason": "withPermissionChoice is an exhaustive switch: its return type makes typecheck ask for a new CLI's case."
+      },
+      {
+        "comparison": "switch (config.agent) case 'codex'",
+        "reason": "Exhaustive switch, see the 'claude' case."
+      },
+      {
+        "comparison": "switch (config.agent) case 'opencode'",
+        "reason": "Exhaustive switch, see the 'claude' case."
+      },
+      {
+        "comparison": "switch (config.agent) case 'antigravity'",
+        "reason": "Exhaustive switch, see the 'claude' case."
+      },
+      {
+        "comparison": "switch (config.agent) case 'grok'",
+        "reason": "Exhaustive switch, see the 'claude' case."
+      },
+      {
+        "comparison": "switch (config.agent) case 'copilot'",
+        "reason": "Exhaustive switch, see the 'claude' case."
+      }
+    ]
+  }
+}

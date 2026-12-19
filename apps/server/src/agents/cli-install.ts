@@ -6,7 +6,7 @@ import {
   type AgentKind,
   type CliInstallStateDto,
 } from '@sillage/protocol'
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 import { resolveBinary } from './cli-binary.js'
 import { launchOf } from './launch.js'
 import { detach } from '../detach.js'
@@ -98,7 +98,7 @@ export class CliInstaller {
         } catch (err) {
           this.states.set(kind, { status: 'failed', version: state.version,
             error: (err instanceof Error ? err.message : String(err)).slice(0, MAX_ERROR_CHARS),
-            ...(err instanceof HttpError ? { code: err.code, params: err.params } : {}),
+            ...(err instanceof DomainError ? { code: err.code, params: err.params } : {}),
           })
         } finally {
           release?.()

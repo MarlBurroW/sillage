@@ -20,10 +20,10 @@ import { rowToMcpServer } from '../../agents/mcp-registry.js'
 import { MCP_OAUTH_CALLBACK_PATH, oauthSettings, type McpOAuthService } from '../../mcp-oauth/service.js'
 import { publicUrlOf } from '../../settings/app-settings.js'
 import type { AppContext } from '../context.js'
-import { badRequest, HttpError, notFound } from '../errors.js'
+import { badRequest, DomainError, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { assertScopeWriter } from '../scope-access.js'
-import { visibilityFilter, visibleProject } from './projects.js'
+import { findReadableProject, readableProjectsFilter } from '../../projects/access.js'
 
 /**
  * MCP server registry: global entries plus entries scoped to one project.
@@ -50,7 +50,7 @@ export function registerMcpRoutes(
       .select({ server: mcpServers })
       .from(mcpServers)
       .leftJoin(projects, eq(projects.id, mcpServers.projectId))
-      .where(or(isNull(mcpServers.projectId), visibilityFilter(userId)))
+      .where(or(isNull(mcpServers.projectId), readableProjectsFilter(userId, { includeArchived: true })))
       .orderBy(mcpServers.name)
       .all()
       .map((row) => rowToMcpServer(row.server))
@@ -59,7 +59,7 @@ export function registerMcpRoutes(
   const requireServer = (params: unknown, user: UserRow): McpServerRow => {
     const { id } = params as { id: string }
     const row = ctx.db.select().from(mcpServers).where(eq(mcpServers.id, id)).get()
-    if (!row || (row.projectId !== null && !visibleProject(ctx, row.projectId, user.id))) {
+    if (!row || (row.projectId !== null && !findReadableProject(ctx.db, row.projectId, user.id, { archived: 'include' }))) {
       throw notFound('mcp_server_not_found', 'Unknown MCP server.')
     }
     return row
@@ -86,8 +86,9 @@ export function registerMcpRoutes(
       return { authorizationUrl: await oauth.start(server, user.id, `${base}${MCP_OAUTH_CALLBACK_PATH}`) }
     } catch (err) {
       request.log.warn({ err, server: server.name }, 'MCP OAuth start failed')
-      throw new HttpError(502, 'mcp_oauth_start_failed', 'Could not start the sign-in: {message}', {
-        message: err instanceof Error ? err.message : String(err),
+      throw new DomainError('mcp_oauth_start_failed', 'Could not start the sign-in: {message}', {
+        status: 502,
+        params: { message: err instanceof Error ? err.message : String(err) },
       })
     }
   })

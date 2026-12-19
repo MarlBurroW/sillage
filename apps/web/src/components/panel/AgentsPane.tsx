@@ -1,10 +1,11 @@
 import { applyFollow, followAfterScroll, useThreadLayout } from '../../lib/use-thread-layout'
 import { PanelEmptyState } from './PanelEmptyState'
 import { TooltipButton } from '../ui/Tooltip'
-import { AGENT_CAPABILITIES, type AgentKind } from '@sillage/protocol'
+import type { AgentKind } from '@sillage/protocol'
 import { ArrowLeft, Bot, ChevronRight, Radio, Square, SquareTerminal, Target, Waves } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from 'react'
 import { formatBytes } from '../../lib/attachments'
+import { useAgentCapabilities } from '../../lib/agents'
 import { parseAnsi } from '../../lib/ansi'
 import { AnsiText } from '../AnsiText'
 import {
@@ -51,6 +52,7 @@ export function AgentsPane({
   selectedId: string | null
 }) {
   const t = useTranslate()
+  const capabilities = useAgentCapabilities(agent)
   const selection = selectedId === null ? null : parseAgentsSelection(selectedId)
   const selected = selection?.kind === 'subagent' ? agents.find((agent) => agent.id === selection.id) ?? null : null
 
@@ -73,7 +75,7 @@ export function AgentsPane({
 
   if (selected) {
     return (
-      <SubAgentThread conversationId={conversationId} agent={selected} canStop={AGENT_CAPABILITIES[agent].stopBackgroundTask} onBack={clearSubAgent} />
+      <SubAgentThread conversationId={conversationId} agent={selected} canStop={capabilities.stopBackgroundTask} onBack={clearSubAgent} />
     )
   }
 
@@ -141,13 +143,14 @@ function AgentsList({
   background: BackgroundWork[]
 }) {
   const t = useTranslate()
+  const capabilities = useAgentCapabilities(agent)
   const tree = useMemo(() => buildAgentTree(agents, background), [agents, background])
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const { stopping, stop } = useStopBackgroundTask(conversationId)
   const rows: BackgroundRowContext = {
     conversationId,
-    canStop: AGENT_CAPABILITIES[agent].stopBackgroundTask,
-    canRead: AGENT_CAPABILITIES[agent].readBackgroundOutput,
+    canStop: capabilities.stopBackgroundTask,
+    canRead: capabilities.readBackgroundOutput,
     open,
     stopping,
     stop: (taskId) => void stop(taskId),

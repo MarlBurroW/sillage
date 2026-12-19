@@ -1,12 +1,13 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { conversations, projects } from '@sillage/db'
 import type { ServiceAppAction, ServiceAppDto, ServiceDto } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
-import { HttpError } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { notFound, conflict } from '../errors.js'
 import { controlServiceApp, scanServiceApps, serviceAppRunning, type ServiceApp } from './apps.js'
 import { processOrigins, type ProcessOrigins } from './origins.js'
 import { readProcessHost } from './ownership.js'
 import { anyProcessAlive, scanServiceProcesses, stopServiceProcess, terminateMembers, type ServiceProcess } from './processes.js'
+import { canReadProject } from '../projects/access.js'
 
 /** Stops a background task through the conversation's CLI; false when no live CLI knows it. */
 export type CliTaskStopper = (conversationId: string, taskId: string) => Promise<boolean>
@@ -81,7 +82,7 @@ export function serviceView(ctx: Pick<AppContext, 'db' | 'config'>): ServiceView
       const personal = origin?.conversationId && allConversations.get(origin.conversationId)
       if (personal && personal.projectId === null) return personal.userId === userId ? { project: null, conversation: personal } : null
       const project = allProjects.find((candidate) => candidate.id === origin?.projectId)
-      if (project ? project.ownerId !== userId && project.visibility !== 'shared' : !isAdmin) return null
+      if (project ? !canReadProject(project, userId) : !isAdmin) return null
       const conversation = origin?.conversationId && allConversations.get(origin.conversationId)
       const linked = conversation && conversation.projectId === project?.id ? conversation : null
       return { project: project ?? null, conversation: linked || null }
@@ -152,8 +153,8 @@ export function serviceView(ctx: Pick<AppContext, 'db' | 'config'>): ServiceView
     stopProcess: async (id, userId, isAdmin, { stopTask, waitMs = 0 } = {}) => {
       const processes = await scan(true)
       const service = visible(processes, userId, isAdmin).find((entry) => entry.id === id)
-      if (!service) throw new HttpError(404, 'service_gone', 'This service is no longer available.')
-      if (!service.canStop) throw new HttpError(409, 'service_untracked', 'The origin of this service is unknown.')
+      if (!service) throw notFound('service_gone', 'This service is no longer available.')
+      if (!service.canStop) throw conflict('service_untracked', 'The origin of this service is unknown.')
       const entry = processes.find((candidate) => candidate.id === id)!
       // A Claude background shell stops through its CLI, which reports it as stopped. Killed from
       // outside, the CLI sees a failure and wakes the agent, which then investigates and offers to
@@ -161,7 +162,7 @@ export function serviceView(ctx: Pick<AppContext, 'db' | 'config'>): ServiceView
       const viaCli = !!(stopTask && entry.cliTaskId && entry.origin?.conversationId &&
         await stopTask(entry.origin.conversationId, entry.cliTaskId))
       if (!viaCli && !stopServiceProcess(entry, origins, await readProcessHost())) {
-        throw new HttpError(409, 'service_changed', 'The service has changed or could not be stopped. Refresh the list.')
+        throw conflict('service_changed', 'The service has changed or could not be stopped. Refresh the list.')
       }
       // The CLI ends the whole tree within milliseconds; whatever escaped it still gets a signal.
       if (viaCli && !await settled(() => anyProcessAlive(entry.members), CLI_STOP_GRACE_MS)) terminateMembers(entry.members)
@@ -170,13 +171,13 @@ export function serviceView(ctx: Pick<AppContext, 'db' | 'config'>): ServiceView
     },
     controlApp: async (id, action, userId, isAdmin, { waitMs = 0 } = {}) => {
       const app = visibleApps(await scanServiceApps(origins), userId, isAdmin).find((entry) => entry.id === id)
-      if (!app) throw new HttpError(404, 'service_gone', 'This app is no longer available. Refresh the list.')
+      if (!app) throw notFound('service_gone', 'This app is no longer available. Refresh the list.')
       const allowed = action === 'stop' ? app.canStop : action === 'restart' ? app.canRestart : app.canReset
-      if (!allowed) throw new HttpError(409, 'service_app_refused', 'This action is not available for this app.')
+      if (!allowed) throw conflict('service_app_refused', 'This action is not available for this app.')
       try {
         await controlServiceApp(app.unit, action)
       } catch (err) {
-        throw new HttpError(409, 'service_app_failed', `systemd refused: ${err instanceof Error ? err.message : String(err)}`)
+        throw conflict('service_app_failed', `systemd refused: ${err instanceof Error ? err.message : String(err)}`)
       }
       return action === 'stop' ? settled(() => serviceAppRunning(app.unit), waitMs) : true
     },

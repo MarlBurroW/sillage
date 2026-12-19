@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { agentConfigSchema, type AgentConfig } from './agent-config.js'
+import { permissionPosture, type AgentConfigOf } from './config-descriptors.js'
 import { conversationStatusSchema } from './api.js'
 import { elicitationActionSchema, elicitationContentSchema } from './elicitation.js'
 import { agentKindSchema, type AgentKind, type SillageEvent } from './events.js'
@@ -261,21 +262,6 @@ export interface WebhookPayload {
 }
 
 /**
- * Effort field name in each CLI's configuration.
- *
- * Exhaustive table instead of branching: adding a CLI fails compilation here, preferable to
- * publishing an API that silently omits a setting.
- */
-export const EFFORT_FIELD: Record<AgentKind, string> = {
-  claude: 'effort',
-  codex: 'reasoningEffort',
-  opencode: 'variant',
-  grok: 'reasoningEffort',
-  antigravity: 'reasoningEffort',
-  copilot: 'reasoningEffort',
-}
-
-/**
  * Fields a request may change, per CLI.
  *
  * Allowlist, not denylist, so omissions fail safely: new `AgentConfig` fields are rejected
@@ -300,25 +286,28 @@ export const OVERRIDABLE_CONFIG_FIELDS: Record<AgentKind, readonly string[]> = {
 }
 
 /**
- * A configuration without CLI safeguards: everything executes without asking. Requires
+ * Overridable fields a caller may only lower, per CLI: caps that bound what a session spends. A
+ * cap the token or project set cannot be erased or raised by a request, only tightened; without
+ * one, the request may set any.
+ */
+export const LOWER_ONLY_CONFIG_FIELDS: { [K in AgentKind]: readonly (keyof AgentConfigOf<K> & string)[] } = {
+  claude: ['maxBudgetUsd', 'maxTurns'],
+  codex: [],
+  opencode: [],
+  grok: [],
+  antigravity: [],
+  copilot: [],
+}
+
+/**
+ * A configuration without CLI safeguards: what it runs without asking a person is unconfined,
+ * because nothing asks or because the sandbox is lifted (`PERMISSION_POSTURE`). Requires
  * `tasks:autonomous` regardless of source: token settings, project baseline or override. Check
  * the resolved configuration so no indirect path bypasses enforcement.
  */
 export function isPermissiveConfig(config: AgentConfig): boolean {
-  if (config.agent === 'claude') return config.permissionMode === 'bypassPermissions'
-  // The sentinel counts as permissive: without a Sillage rule, opencode allows actions
-  // unless overridden by machine settings that cannot be known here.
-  if (config.agent === 'opencode') {
-    return config.permissions.edit !== 'ask' && config.permissions.edit !== 'deny' &&
-      config.permissions.bash !== 'ask' && config.permissions.bash !== 'deny'
-  }
-  // `auto` lets a classifier decide without asking, equivalent for unattended callers:
-  // only `default` and `plan` retain human involvement.
-  if (config.agent === 'antigravity') return config.permissionMode === 'yolo'
-  // Autopilot turns `allow_all` on by itself; `auto` is a model judge, not a person.
-  if (config.agent === 'copilot') return config.allowAll !== 'off' || config.mode === 'autopilot'
-  if (config.agent === 'grok') return config.permissionMode === 'bypassPermissions' || config.permissionMode === 'auto'
-  return config.askForApproval === 'never' || config.sandbox === 'danger-full-access'
+  const posture = permissionPosture(config)
+  return posture === 'autonomous' || posture === 'unsandboxed'
 }
 
 export type CreateTaskBody = z.infer<typeof createTaskBodySchema>
@@ -340,13 +329,12 @@ export function mergeAgentConfig(
   const rejected = Object.keys(override).filter((field) => !allowed.includes(field))
   if (rejected.length > 0) return { config: base, rejected }
 
-  if (base.agent === 'claude') {
-    // A caller may lower a configured cap, never erase it or raise it.
-    for (const field of ['maxBudgetUsd', 'maxTurns'] as const) {
-      if (base[field] !== null && field in override &&
-        (typeof override[field] !== 'number' || (override[field] as number) > base[field])) {
-        return { config: base, rejected: [field] }
-      }
+  // A caller may lower a configured cap, never erase it or raise it.
+  for (const field of LOWER_ONLY_CONFIG_FIELDS[base.agent]) {
+    const cap = (base as Record<string, unknown>)[field]
+    if (typeof cap === 'number' && field in override &&
+      (typeof override[field] !== 'number' || (override[field] as number) > cap)) {
+      return { config: base, rejected: [field] }
     }
   }
 

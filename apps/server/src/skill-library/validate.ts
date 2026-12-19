@@ -1,5 +1,5 @@
 import { SKILL_MAIN_FILE, skillFilePathSchema } from '@sillage/protocol'
-import { badRequest } from '../http/errors.js'
+import { badRequest } from '../errors.js'
 
 /** File path inside a skill directory, checked before all disk access. Prevents escape: request or archive `..` entries could write anywhere as the server user. Protocol schemas reject absolute paths and empty, `.` or `..` segments. Reserve `SKILL.md` by default because its frontmatter name must match the directory and is edited through skill fields. Import and adoption explicitly opt into writing it. */
 export function assertSkillFilePath(path: string, options: { allowMain?: boolean } = {}): string {

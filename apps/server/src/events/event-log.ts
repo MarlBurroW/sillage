@@ -20,7 +20,7 @@ import { bodyPayload, bodyWeight, prepareBodyPayload } from './event-bodies.js'
 import { replayPayload, replayWeight } from './tool-output.js'
 import { touchedPaths } from './touched-paths.js'
 import { restoreMedia, type JournalMedia } from './journal-media.js'
-import { messageExcerpt } from '../conversations/excerpt.js'
+import { messageExcerpt, plainExcerpt } from '../conversations/excerpt.js'
 
 /** Journal (spec invariant I2). Persist all agent output before broadcasting so clients never receive unpersisted events; reconnect replay from cursors prevents network loss. `seq` strictly increases per conversation but may have gaps after delta compaction: always read `seq > cursor`, never assume increments. */
 function isLifecycle(type: string): boolean {
@@ -90,6 +90,29 @@ function excerptOf(event: SillageEvent): { lastExcerpt?: string; lastExcerptRole
   if (event.type !== 'message.completed') return {}
   const excerpt = messageExcerpt(event)
   return excerpt === null ? {} : { lastExcerpt: excerpt, lastExcerptRole: event.role }
+}
+
+/**
+ * The excerpt of a copied journal: its latest main-thread message with words in it, as `append`
+ * would have left it. Reads the copy's last messages through the journal's own index rather than
+ * the search table, whose conversation column is not indexed, and only their text blocks, joined
+ * as `messageExcerpt` joins them.
+ */
+function copiedExcerpt(run: Pick<Tx, 'all'>, conversationId: string): { lastExcerpt: string | null; lastExcerptRole: 'user' | 'assistant' | null } {
+  const latest = run.all<{ text: string | null; role: string | null }>(sql`
+    SELECT group_concat(block.value ->> '$.text', char(10)) AS text, message.payload ->> '$.role' AS role
+    FROM (SELECT seq, payload FROM ${events}
+          WHERE conversation_id = ${conversationId} AND type = 'message.completed'
+          ORDER BY seq DESC LIMIT 20) AS message,
+         json_each(message.payload ->> '$.blocks') AS block
+    WHERE block.value ->> '$.type' = 'text' AND coalesce(message.payload ->> '$.parentToolCallId', '') = ''
+    GROUP BY message.seq
+    ORDER BY message.seq DESC`)
+  for (const row of latest) {
+    const excerpt = plainExcerpt(row.text ?? '')
+    if (excerpt !== null && (row.role === 'user' || row.role === 'assistant')) return { lastExcerpt: excerpt, lastExcerptRole: row.role }
+  }
+  return { lastExcerpt: null, lastExcerptRole: null }
 }
 
 /** Disk entry weight in bytes rather than characters: accents and emoji weigh more than `String.length` suggests. */
@@ -626,14 +649,24 @@ export class EventLog {
       const moved = run.select({ moved: conversations.journalMediaMoved }).from(conversations)
         .where(eq(conversations.id, fromConversationId)).get()?.moved ?? true
 
-      run.update(conversations)
-        .set({ lastSeq: count, journalBytes: copied?.bytes ?? 0, turnCount: TURN_COUNT, journalMediaMoved: moved })
-        .where(eq(conversations.id, toConversationId))
-        .run()
-
       // Copying bypasses `append`: without this line, forks would remain
       // unfindable in search despite retaining complete thread contents.
       indexConversation(run, toConversationId)
+
+      // The columns `append` keeps up to date come from the copied prefix, not the source row the
+      // fork was spread from: the source's latest notable seq, past the cut, would keep the fork
+      // unread until its own journal grew that long, and its excerpt would quote a message the
+      // fork does not hold.
+      const notable = run.get<{ seq: number | null }>(sql`SELECT max(seq) AS seq FROM ${events}
+        WHERE conversation_id = ${toConversationId} AND ${inArray(events.type, [...NOTABLE])}`)
+
+      run.update(conversations)
+        .set({
+          lastSeq: count, journalBytes: copied?.bytes ?? 0, turnCount: TURN_COUNT, journalMediaMoved: moved,
+          lastNotableSeq: notable?.seq ?? 0, ...copiedExcerpt(run, toConversationId),
+        })
+        .where(eq(conversations.id, toConversationId))
+        .run()
       return count
     }
     return tx ? copy(tx) : writeTransaction(this.db, copy)

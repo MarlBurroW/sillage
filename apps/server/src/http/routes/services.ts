@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { scanServiceApps } from '../../services/apps.js'
 import { serviceView, type CliTaskStopper } from '../../services/visible.js'
 import type { AppContext } from '../context.js'
-import { HttpError } from '../errors.js'
+import { notFound, conflict } from '../errors.js'
 import { requireUser } from '../require-user.js'
 
 /** `stopTask` lets commands that are an agent's background tasks stop through their CLI. */
@@ -24,7 +24,7 @@ export function registerServiceRoutes(app: FastifyInstance, ctx: AppContext, sto
   app.post('/api/services/:id/stop', async (request, reply) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    if (process.platform !== 'linux') throw new HttpError(409, 'services_unsupported', 'Service discovery requires Linux.')
+    if (process.platform !== 'linux') throw conflict('services_unsupported', 'Service discovery requires Linux.')
     await stopProcess(id, user.id, user.isAdmin, { stopTask })
     return reply.status(202).send({ stopping: true })
   })
@@ -32,8 +32,8 @@ export function registerServiceRoutes(app: FastifyInstance, ctx: AppContext, sto
   app.post('/api/services/apps/:id/:action', async (request, reply) => {
     const user = requireUser(request)
     const { id, action } = request.params as { id: string; action: string }
-    if (!['stop', 'restart', 'reset'].includes(action)) throw new HttpError(404, 'not_found', 'Unknown action.')
-    if (process.platform !== 'linux') throw new HttpError(409, 'services_unsupported', 'Service discovery requires Linux.')
+    if (!['stop', 'restart', 'reset'].includes(action)) throw notFound('not_found', 'Unknown action.')
+    if (process.platform !== 'linux') throw conflict('services_unsupported', 'Service discovery requires Linux.')
     await controlApp(id, action as ServiceAppAction, user.id, user.isAdmin)
     return reply.status(202).send({ accepted: true })
   })

@@ -13,7 +13,7 @@ import {
   type BenchmarkDto,
   type BenchmarkRunDto,
 } from '@sillage/protocol'
-import { unavailableReason, useAgentAvailability } from '../../lib/agents'
+import { availabilityOf, unavailableReason, useAgentAvailability } from '../../lib/agents'
 import { ApiRequestError } from '../../lib/api'
 import { comparisonsFromBenchmark, newRowKey, presetBody, type LineupRow, type MeasuredRows } from '../../lib/benchmark-lineup'
 import { BENCHMARKS_KEY, useBenchmarkPresets, useUpdateBenchmarkLineup } from '../../lib/benchmarks'
@@ -144,7 +144,7 @@ export default function LineupDialog({ benchmark, intent, onClose }: {
     // Numbered as the list shows them, struck rows included.
     for (const [index, row] of rows.entries()) {
       if (row.variantId || removed.has(row.key)) continue
-      const reason = unavailableReason(availability?.agents.find((entry) => entry.agent === row.agent))
+      const reason = unavailableReason(availabilityOf(availability?.agents, row.agent))
       if (reason) return t('benchmark.form.blocked.cli', { n: index + 1, reason })
     }
     return null

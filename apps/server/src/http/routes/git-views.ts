@@ -8,6 +8,7 @@ import {
 import { readCommitDiff, readCommits } from '../../git.js'
 import type { AppContext } from '../context.js'
 import { badRequest } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { workspaceScopes } from './workspace-scopes.js'
 
@@ -19,7 +20,7 @@ export function registerGitViewRoutes(app: FastifyInstance, ctx: AppContext): vo
     app.get(`${base}/commits`, async (request): Promise<CommitListDto> => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { limit, skip, all } = commitListQuerySchema.parse(request.query)
+      const { limit, skip, all } = parseQuery(commitListQuerySchema, request)
 
       try {
         const result = await readCommits(cwdOf(ctx.db, id, user.id), limit, skip, all)

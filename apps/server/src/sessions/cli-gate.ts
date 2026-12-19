@@ -1,6 +1,6 @@
 import type { AgentKind } from '@sillage/protocol'
 import type { AgentRegistry } from '../agents/registry.js'
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 
 /** Keeps CLI updates and session work on the same CLI apart: an update starts only when nothing uses the CLI, and nothing new uses it while it installs. */
 export class CliGate {
@@ -18,8 +18,7 @@ export class CliGate {
   use(kind: AgentKind): () => void {
     this.assertEnabled(kind)
     if (this.updatingClis.has(kind)) {
-      throw new HttpError(503, 'cli_updating', '{label} is being updated. Try again when installation finishes.',
-        { label: this.registry.adapter(kind).label })
+      throw new DomainError('cli_updating', '{label} is being updated. Try again when installation finishes.', { status: 503, params: { label: this.registry.adapter(kind).label } })
     }
     this.cliOperations.set(kind, (this.cliOperations.get(kind) ?? 0) + 1)
     return () => {

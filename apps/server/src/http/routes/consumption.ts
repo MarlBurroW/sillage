@@ -7,6 +7,7 @@ import { readableConversation } from '../../conversations/access.js'
 import type { PriceCatalog } from '../../pricing/catalog.js'
 import type { AppContext } from '../context.js'
 import { badRequest } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireAdmin, requireUser } from '../require-user.js'
 
 const rangeSchema = z.object({
@@ -20,7 +21,7 @@ export function registerConsumptionRoutes(app: FastifyInstance, ctx: AppContext,
   // machine consume", and its figures name projects without opening them.
   app.get('/api/consumption', async (request) => {
     requireUser(request)
-    const query = rangeSchema.parse(request.query)
+    const query = parseQuery(rangeSchema, request)
     try { new Intl.DateTimeFormat('en-CA', { timeZone: query.tz }) } catch { throw badRequest('time_zone', 'Unknown time zone.') }
     return consumptionReport(ctx.db, prices, { from: query.from ?? null, to: query.to ?? Date.now(), timeZone: query.tz }, usage.historyReady())
   })

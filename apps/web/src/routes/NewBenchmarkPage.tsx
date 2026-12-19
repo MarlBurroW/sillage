@@ -28,7 +28,7 @@ import { RunSettingsFields, parseRunSettings, runSettingsDraft, type RunSettings
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { AGENT_LABELS } from '../components/AgentIcon'
 import { Banner, Button, Field, IconButton, InfoHint, cx } from '../components/ui'
-import { unavailableReason, useAgentAvailability } from '../lib/agents'
+import { availabilityOf, unavailableReason, useAgentAvailability } from '../lib/agents'
 import { discardAttachment, formatBytes, uploadAttachment } from '../lib/attachments'
 import {
   comparisonDrafts,
@@ -233,7 +233,7 @@ export function NewBenchmarkPage() {
   const timeout = Number(form.checkTimeout)
   const timeoutValid = !form.checkScript.trim() || (Number.isInteger(timeout) && timeout >= MIN_CHECK_TIMEOUT_SECONDS && timeout <= MAX_CHECK_TIMEOUT_SECONDS)
   const sessions = form.rows.length * (run?.repetitions ?? 0)
-  const entry = (agent: AgentKind) => availability?.agents.find((item) => item.agent === agent)
+  const entry = (agent: AgentKind) => availabilityOf(availability?.agents, agent)
 
   // The first thing still missing, in reading order: the bar names it instead of a mute button.
   const blocking = (() => {

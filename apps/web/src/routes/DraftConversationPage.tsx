@@ -5,7 +5,6 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  AGENT_CAPABILITIES,
   agentKindSchema,
   cardBranchName,
   type AgentConfig,
@@ -29,8 +28,10 @@ import { startingConfig } from '../lib/card-launch'
 import { offerAgentDefault } from '../lib/agent-defaults'
 import { useMcpServers } from '../lib/mcp'
 import {
+  availabilityOf,
   hiddenAgent,
   useAgentAvailability,
+  useAgentCapabilities,
   useAgentInstall,
   useHiddenAgents,
   useMentionableAgents,
@@ -155,7 +156,7 @@ export function DraftConversationPage() {
   // switching under someone who just selected a CLI would be worse
   // than letting them see it is missing.
   const installed = (kind: AgentKind) =>
-    availability?.agents.find((a) => a.agent === kind)?.installed !== false
+    availabilityOf(availability?.agents, kind)?.installed !== false
   const fallback = availability?.agents.find((a) => a.installed)?.agent
   const agent =
     chosenAgent ?? (requested.success || installed(suggested) ? suggested : (fallback ?? suggested))
@@ -171,7 +172,8 @@ export function DraftConversationPage() {
     return result
   }, [conversations, projectId])
 
-  const selectedAvailability = availability?.agents.find((a) => a.agent === agent)
+  const selectedAvailability = availabilityOf(availability?.agents, agent)
+  const capabilities = useAgentCapabilities(agent)
   const blocked = unavailableReason(selectedAvailability)
   // Model and usage probes launch the CLI server-side: wait until it is known to be installed,
   // otherwise a disabled or missing CLI only answers with refusals shown under its banner.
@@ -244,7 +246,7 @@ export function DraftConversationPage() {
   // A worktree hides the list: these sessions live in the project root.
   const { data: cliSessions, error: cliSessionsError } = useCliSessions(
     projectId,
-    AGENT_CAPABILITIES[agent].cliSessions && !effectiveWorktreeId && Boolean(project && userSettings) && availability !== undefined && blocked === null && !simple,
+    capabilities.cliSessions && !effectiveWorktreeId && Boolean(project && userSettings) && availability !== undefined && blocked === null && !simple,
     agent,
     configAccount(effective),
   )
@@ -262,7 +264,7 @@ export function DraftConversationPage() {
     projectId,
     agent,
     effectiveWorktreeId,
-    AGENT_CAPABILITIES[agent].draftCommands &&
+    capabilities.draftCommands &&
       availability !== undefined &&
       blocked === null &&
       !cardPending,
@@ -411,7 +413,7 @@ export function DraftConversationPage() {
             <legend className="mb-1.5 text-xs font-medium text-ink-soft">{t('draft.cli.legend')}</legend>
             <AgentTiles
               name="draft-agent"
-              agents={AGENTS.filter((option) => !hiddenRows.some((entry) => entry.agent === option))}
+              agents={AGENTS.filter((option) => !availabilityOf(hiddenRows, option))}
               value={agent}
               onChange={setChosenAgent}
               availability={availability?.agents}
@@ -535,14 +537,14 @@ export function DraftConversationPage() {
            * Report a failed list load: otherwise the error looks indistinguishable from “no
            * sessions”.
            */}
-          {AGENT_CAPABILITIES[agent].cliSessions && !effectiveWorktreeId && cliSessionsError && !simple ? (
+          {capabilities.cliSessions && !effectiveWorktreeId && cliSessionsError && !simple ? (
             <Banner>
               {cliSessionsError instanceof Error
                 ? cliSessionsError.message
                 : t('draft.cliSessions.error')}
             </Banner>
           ) : null}
-          {AGENT_CAPABILITIES[agent].cliSessions && cliSessionList.length > 0 && !simple ? (
+          {capabilities.cliSessions && cliSessionList.length > 0 && !simple ? (
             <details className="rounded-lg border border-line px-3 pb-2">
               <summary className="cursor-pointer py-3 text-xs font-medium text-ink-soft">
                 {t('draft.cliSessions.title', { label: AGENT_LABELS[agent] })}

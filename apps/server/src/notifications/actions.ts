@@ -3,9 +3,9 @@ import { conversations } from '@sillage/db'
 import type { NotificationAction, NotificationActionResult, NotificationDto } from '@sillage/protocol'
 import { loadAction, type ActionRunner } from '../actions/actions.js'
 import type { DecisionService } from '../decisions/service.js'
-import type { AppContext } from '../http/context.js'
-import { HttpError, badRequest, conflict, notFound } from '../http/errors.js'
-import { visibleProject } from '../http/routes/projects.js'
+import type { AppContext } from '../context.js'
+import { DomainError, badRequest, conflict, notFound } from '../errors.js'
+import { requireReadableProject } from '../projects/access.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
 import { writableTask } from '../scheduler/tasks.js'
 import { resolveConversationCwd } from '../workspace.js'
@@ -48,7 +48,7 @@ export class NotificationActions {
         return 'done'
       } catch (err) {
         // Answered on another device, withdrawn by the agent or past its deadline.
-        if (err instanceof HttpError && err.code === 'decision_closed') return 'already'
+        if (err instanceof DomainError && err.code === 'decision_closed') return 'already'
         throw err
       }
     }
@@ -63,8 +63,7 @@ export class NotificationActions {
     if (operation.type === 'action.run') {
       // The Actions menu's rule: a project the clicker sees, an action someone approved.
       const row = loadAction(this.ctx.db, operation.actionId)
-      const project = visibleProject(this.ctx, row.projectId, userId)
-      if (!project) throw notFound('project_not_found', 'Project not found.')
+      const project = requireReadableProject(this.ctx.db, row.projectId, userId, { archived: 'include' })
       if (!row.approvedAt) throw conflict('action_not_approved', 'Review this action before running it.')
       if (!this.actions) throw badRequest('notification_action_invalid', 'Actions are unavailable on this server.')
       // In the tree of the session that offered it, as a click in that conversation would.

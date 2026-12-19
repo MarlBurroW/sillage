@@ -21,10 +21,10 @@ import {
 } from '@sillage/protocol'
 import type { AgentRegistry } from '../agents/registry.js'
 import { createConversation } from '../conversations/create.js'
-import type { AppContext } from '../http/context.js'
-import { createWorktree } from '../http/routes/worktrees.js'
+import type { AppContext } from '../context.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { readUserSettings } from '../settings/user-settings.js'
+import { createWorktree } from '../worktrees/create.js'
 import type { GitHubComment } from './github-issues.js'
 
 const HOUR_MS = 3_600_000

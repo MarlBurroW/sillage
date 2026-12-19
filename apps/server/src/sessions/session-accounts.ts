@@ -2,7 +2,7 @@ import type { ConversationRow } from '@sillage/db'
 import { configAccount, type AgentConfig, type AgentKind } from '@sillage/protocol'
 import type { AccountProviders } from '../agents/accounts.js'
 import type { EventLog } from '../events/event-log.js'
-import { notFound } from '../http/errors.js'
+import { notFound } from '../errors.js'
 
 /** Which account a session runs on: the environment its CLI starts with and the home each CLI keeps per account. */
 export class SessionAccounts {

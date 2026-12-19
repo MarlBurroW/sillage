@@ -10,7 +10,7 @@ import {
   type ScheduledTaskRow,
 } from '@sillage/db'
 import type { AutomationEvent, DeliveryReason, DeliveryVerdict, WebhookSettings } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { detach } from '../detach.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
@@ -53,7 +53,7 @@ export class AutomationReceiver {
   async receive(
     token: string,
     rawHeaders: Record<string, string | string[] | undefined>,
-    query: Record<string, string>,
+    query: AutomationEvent['query'],
     raw: Buffer,
   ): Promise<ReceiveResult> {
     const hook = this.ctx.db.select().from(automationWebhooks).where(eq(automationWebhooks.token, token)).get()

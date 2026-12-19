@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { and, eq } from 'drizzle-orm'
 import { personalWorkspaces, type Db } from '@sillage/db'
-import { notFound } from '../http/errors.js'
+import { notFound } from '../errors.js'
 
 /** Separate rows keep files discoverable even after the last conversation using them is deleted. */
 export function createPersonalWorkspace(db: Db, root: string, userId: string, name: string) {

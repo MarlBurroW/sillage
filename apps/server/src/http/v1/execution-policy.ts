@@ -1,5 +1,5 @@
 import type { ApiTokenRow } from '@sillage/db'
-import { EFFORT_FIELD, isPermissiveConfig, type AgentConfig, type AgentKind, type AgentModelDto, type ApiExecutionPolicy } from '@sillage/protocol'
+import { effortOf, hasBudgetCap, isPermissiveConfig, type AgentConfig, type AgentKind, type AgentModelDto, type ApiExecutionPolicy } from '@sillage/protocol'
 import { readExecutionPolicy } from '../../auth/api-tokens.js'
 import { forbidden } from '../errors.js'
 
@@ -19,13 +19,13 @@ export function assertExecutionAllowed(policy: ApiExecutionPolicy | null, config
       model: config.model || '(CLI default)', allowed: rule.models.join(', '),
     })
   }
-  const effort = (config as unknown as Record<string, unknown>)[EFFORT_FIELD[config.agent]]
-  if (rule.efforts && !rule.efforts.includes(String(effort))) {
+  const effort = effortOf(config)
+  if (rule.efforts && !rule.efforts.includes(effort)) {
     throw forbidden('token_effort_denied', 'Effort {effort} is not allowed by this token. Allowed: {allowed}.', {
-      effort: String(effort || '(CLI default)'), allowed: rule.efforts.join(', '),
+      effort: effort || '(CLI default)', allowed: rule.efforts.join(', '),
     })
   }
-  if (checkBudget && config.agent === 'claude' && rule.maxBudgetUsd !== null &&
+  if (checkBudget && hasBudgetCap(config) && rule.maxBudgetUsd !== null &&
     (config.maxBudgetUsd === null || config.maxBudgetUsd > rule.maxBudgetUsd)) {
     throw forbidden('token_budget_denied', 'This token allows a budget of at most {budget} USD per session.', { budget: rule.maxBudgetUsd })
   }

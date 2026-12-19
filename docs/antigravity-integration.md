@@ -13,7 +13,7 @@ feature exists: Google's unimplemented fork endpoint does exactly that.
 | Area | Implementation | Limits / verification |
 | --- | --- | --- |
 | Installation | Official archives pinned by SHA-256, streamed download/extraction, progress, version/availability checks; Linux/macOS/Windows x64/arm64 mappings | Real Linux archive installed and initialized; macOS/Windows execution remains untested |
-| Identity/settings | Fifth CLI throughout protocol, defaults, presets, onboarding, visibility, sidebar icon, schedules, automations, MCP tools and task API | Existing authorization applies; only native `yolo` qualifies for autonomous Antigravity work |
+| Identity/settings | Fifth CLI throughout protocol, defaults, presets, onboarding, visibility, sidebar icon, schedules, automations, MCP tools and task API | Existing authorization applies; only native `yolo` qualifies for autonomous Antigravity work, and an agent launching a session in `default` is told it will ask before writing or executing (`PERMISSION_POSTURE`) |
 | Conversation | New session, text/thinking streaming, interruption, reconnect, resume, title updates, context usage and native errors | No live steering RPC; use the message queue |
 | Native history | Discover sessions in the selected project/account and import user/assistant/tool history without inference | Sparse native metadata; no external-history resynchronization after import |
 | Tools | Human action metadata, native arguments, normalized file/shell/search/MCP categories, incremental output, images, file changes and diffs | Raw events retained; resource descriptions are not action titles; edit excerpts remain marked partial |

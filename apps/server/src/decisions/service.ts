@@ -24,8 +24,8 @@ import {
   type DecisionDto,
   type DecisionSourceKind,
 } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
-import { HttpError } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { badRequest, notFound, conflict, Refusal } from '../errors.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { detach } from '../detach.js'
@@ -35,7 +35,7 @@ const TICK_MS = 30_000
 const HOUR_MS = 3_600_000
 
 /** Agent-facing rejections returned verbatim. */
-export class DecisionRefusal extends Error {}
+export class DecisionRefusal extends Refusal {}
 
 /** Autonomous session source: what launched it and what it permits. */
 export interface DecisionSource {
@@ -243,7 +243,7 @@ export class DecisionService {
   get(userId: string, id: string, sources: readonly DecisionSourceKind[] = decisionSourceKindSchema.options): DecisionDto {
     const row = this.ctx.db.select().from(decisions).where(eq(decisions.id, id)).get()
     if (!row || row.userId !== userId || !sources.includes(row.sourceKind)) {
-      throw new HttpError(404, 'decision_not_found', 'Decision not found.')
+      throw notFound('decision_not_found', 'Decision not found.')
     }
     return this.toDtos([row])[0]!
   }
@@ -258,11 +258,11 @@ export class DecisionService {
 
   async answer(userId: string, id: string, body: { option: string | null; text: string }): Promise<DecisionDto> {
     const row = this.ctx.db.select().from(decisions).where(eq(decisions.id, id)).get()
-    if (!row || row.userId !== userId) throw new HttpError(404, 'decision_not_found', 'Decision not found.')
+    if (!row || row.userId !== userId) throw notFound('decision_not_found', 'Decision not found.')
     if (row.sourceKind === 'worktree' && row.status === 'pending') this.retireWorktreeProposal(row)
-    if (row.status !== 'pending' || row.sourceKind === 'worktree') throw new HttpError(409, 'decision_closed', 'This decision is no longer pending.')
+    if (row.status !== 'pending' || row.sourceKind === 'worktree') throw conflict('decision_closed', 'This decision is no longer pending.')
     if (body.option !== null && !parseOptions(row.options).includes(body.option)) {
-      throw new HttpError(400, 'decision_unknown_option', 'This option was not offered.')
+      throw badRequest('decision_unknown_option', 'This option was not offered.')
     }
     const closed = this.close(row, {
       status: 'answered',

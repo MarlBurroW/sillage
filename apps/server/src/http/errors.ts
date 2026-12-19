@@ -1,75 +1,40 @@
 import type { FastifyError, FastifyInstance } from 'fastify'
 import { ZodError } from 'zod'
+import { DomainError, type ErrorParams } from '../errors.js'
 import { redactIssues, redactSensitive } from './redact.js'
 
+// Routes still import these from here; services import `../errors.js` directly.
+export { badRequest, conflict, DomainError, forbidden, notFound, unauthorized, type ErrorParams } from '../errors.js'
+
 /**
- * Client-facing error shaped as `{ code, params?, message }`.
- *
- * The interface translates `code`; the English `message` is a readable fallback
- * for logs and external API callers. The server never needs the user's language,
- * including over WebSocket, which carries no language preference.
- *
- * `params` supplies interpolated values. Without it, client translations could
- * not name files or agents and would have to fall back to vague wording.
+ * The body of every refusal. A route that sends one itself rather than throwing (the MCP relay,
+ * which logs its upstream failures in its own words) builds it here too.
  */
-export class HttpError extends Error {
-  constructor(
-    readonly statusCode: number,
-    readonly code: string,
-    message: string,
-    readonly params?: Record<string, string | number>,
-  ) {
-    super(message)
-    this.name = 'HttpError'
-  }
+export function errorBody(code: string, message: string, params?: ErrorParams) {
+  return { error: { code, message, ...(params ? { params } : {}) } }
 }
-
-type Params = Record<string, string | number>
-
-export const badRequest = (code: string, message: string, params?: Params) =>
-  new HttpError(400, code, message, params)
-export const unauthorized = () => new HttpError(401, 'unauthorized', 'Authentication required.')
-
-/**
- * `code` is mandatory for these two errors for a reason.
- *
- * They previously shared one code across 12 and 11 distinct situations, from
- * owner-only project deletion to missing worktrees. Code-based translation
- * would flatten them into a generic sentence less informative than the hardcoded
- * French being replaced.
- */
-export const forbidden = (code: string, message: string, params?: Params) =>
-  new HttpError(403, code, message, params)
-export const notFound = (code: string, message: string, params?: Params) =>
-  new HttpError(404, code, message, params)
-export const conflict = (code: string, message: string, params?: Params) =>
-  new HttpError(409, code, message, params)
 
 /**
  * All errors use { error: { code, message } } so the UI needs only one display path.
  */
 export function registerErrorHandler(app: FastifyInstance): void {
-  app.setErrorHandler((err: FastifyError, request, reply) => {
-    if (err instanceof HttpError) {
+  app.setErrorHandler((err: Error, request, reply) => {
+    if (err instanceof DomainError) {
+      // Without a status, the thrower refused something the caller can correct.
+      const status = err.status ?? 400
       // A 5xx describes a failure rather than a client mistake: without this line,
       // failed agent probes left no server trace. The message contains the CLI's
       // explanation (missing binary, unauthenticated, too slow); 502 alone says nothing.
       // Keep 4xx responses silent: they are expected and frequent.
-      if (err.statusCode >= 500) {
+      if (status >= 500) {
         request.log.error({ err, code: err.code, params: err.params }, err.message)
       }
-      return reply.status(err.statusCode).send({
-        error: {
-          code: err.code,
-          message: err.message,
-          ...(err.params ? { params: err.params } : {}),
-        },
-      })
+      return reply.status(status).send(errorBody(err.code, err.message, err.params))
     }
 
     if (err instanceof ZodError) {
       const detail = err.issues
-        .map((i) => `${i.path.join('.') || 'corps'}: ${i.message}`)
+        .map((i) => `${i.path.join('.') || 'body'}: ${i.message}`)
         .join(', ')
 
       // The client response identifies the offending field, never the received value.
@@ -78,25 +43,21 @@ export function registerErrorHandler(app: FastifyInstance): void {
       // secret values are masked by field name, whatever the route (see redact.ts).
       request.log.warn(
         { issues: redactIssues(err.issues), body: redactSensitive(request.body), query: redactSensitive(request.query) },
-        'requête rejetée par la validation',
+        'request rejected by validation',
       )
 
       // Also pass `detail` as a parameter: the `validation_failed` translation
       // interpolates it; otherwise users see 'Invalid request: {detail}'.
-      return reply
-        .status(400)
-        .send({ error: { code: 'validation_failed', message: detail, params: { detail } } })
+      return reply.status(400).send(errorBody('validation_failed', detail, { detail }))
     }
 
-    if (err.statusCode && err.statusCode < 500) {
-      return reply
-        .status(err.statusCode)
-        .send({ error: { code: err.code ?? 'bad_request', message: err.message } })
+    // Fastify's own errors (unsupported media type, body too large…) carry their status.
+    const { statusCode, code } = err as FastifyError
+    if (statusCode && statusCode < 500) {
+      return reply.status(statusCode).send(errorBody(code ?? 'bad_request', err.message))
     }
 
     request.log.error({ err }, 'unhandled error')
-    return reply
-      .status(500)
-      .send({ error: { code: 'internal_error', message: 'Erreur interne du serveur.' } })
+    return reply.status(500).send(errorBody('internal_error', 'Internal server error.'))
   })
 }

@@ -205,7 +205,7 @@ test('Disabled CLIs are refused before anything is journaled or spawned', async 
   const sessions = makeSessionManager({ db, log, config, adapters: [adapter] })
   t.after(async () => { await sessions.stopAll(); sqlite.close(); await rm(root, { recursive: true, force: true }) })
 
-  await assert.rejects(sessions.sendMessage('conversation', 'first', 'hello'), { statusCode: 503, code: 'cli_disabled' })
+  await assert.rejects(sessions.sendMessage('conversation', 'first', 'hello'), { status: 503, code: 'cli_disabled' })
   await assert.rejects(createConversation(db, sessions, {
     projectId: null, workspaceId: workspace.id, userId: 'user', agent: 'claude', config: defaultConfigFor('claude'),
     worktreeId: null, cardId: null, origin: null,

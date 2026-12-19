@@ -3,16 +3,19 @@ import { afterEach, test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query'
-import type { AgentKind, AntigravityAccount, ClaudeAccount, CodexAccount, CopilotAccount, GrokAccount } from '@sillage/protocol'
+import { DEFAULT_CONFIGS, effortOf, withEffort, type AgentKind, type AntigravityAccount, type ClaudeAccount, type CodexAccount, type CopilotAccount, type GrokAccount } from '@sillage/protocol'
 import {
   ACCOUNT_SOURCES,
   accountListQuery,
   agentAccountsKey,
   isExtraAccountAgent,
+  isHomeAccountAgent,
   summarize,
   useAgentAccounts,
   useStartAccountLogin,
   useStopAccountLogin,
+  withAccount,
+  type AccountConfig,
   type ExtraAccountAgent,
   type HomeAccountAgent,
   type StartLoginBody,
@@ -69,6 +72,18 @@ test('only the CLIs with additional accounts have a source, whatever a newer ser
   assert.equal(isExtraAccountAgent('opencode'), false)
   assert.equal(isExtraAccountAgent(null), false)
   assert.equal(isExtraAccountAgent('toString' as AgentKind), false)
+})
+
+test('every CLI but Claude creates an account first and signs it in within its home', () => {
+  const homes = (Object.keys(ACCOUNT_SOURCES) as ExtraAccountAgent[]).filter(isHomeAccountAgent)
+  // The screens used to test `agent === 'claude'`: the flag says the same, and its type follows HomeAccountAgent.
+  assert.deepEqual(homes, ['codex', 'grok', 'copilot', 'antigravity'])
+  assert.equal(isHomeAccountAgent('claude'), false)
+})
+
+test("only Copilot's quota waits for a first turn, so only its draft card says so", () => {
+  // AccountChoice used to test `usage.agent === 'copilot'` for this note.
+  assert.deepEqual(Object.entries(ACCOUNT_SOURCES).filter(([, source]) => source.quotaFromTurns).map(([agent]) => agent), ['copilot'])
 })
 
 test("Claude's own screens read the same cache entry as the shared hook", () => {
@@ -167,4 +182,18 @@ test('signing out rereads the sign-in, the list and usage', async () => {
   assert.deepEqual(requests, [{ method: 'DELETE', url: '/api/grok-accounts/g1/login', body: undefined }])
   assert.deepEqual(invalidated, [['agent-login', 'grok', 'g1'], ['agent-accounts', 'grok'], ['usage']])
   client.clear()
+})
+
+test('an account change clears model and effort only where the model list follows the account', () => {
+  for (const agent of Object.keys(ACCOUNT_SOURCES) as ExtraAccountAgent[]) {
+    const config = { ...withEffort(DEFAULT_CONFIGS[agent], 'high'), model: 'chosen', account: 'old' } as AccountConfig
+    const next = withAccount(config, 'new')
+    assert.equal(next.account, 'new')
+    const cleared = ACCOUNT_SOURCES[agent].modelsFollowSignIn
+    assert.equal(next.model, cleared ? '' : 'chosen', agent)
+    assert.equal(effortOf(next), cleared ? '' : 'high', agent)
+    assert.equal(withAccount(config, null).account, null)
+  }
+  // Antigravity alone today: its catalog is the signed-in plan's (the screens used to test its name).
+  assert.deepEqual(Object.entries(ACCOUNT_SOURCES).filter(([, source]) => source.modelsFollowSignIn).map(([agent]) => agent), ['antigravity'])
 })

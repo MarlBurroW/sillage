@@ -2,12 +2,15 @@ import { Readable } from 'node:stream'
 import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 import { eq } from 'drizzle-orm'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { z } from 'zod'
 import { conversations, mcpServers } from '@sillage/db'
 import { applySecrets, type McpServer } from '@sillage/protocol'
 import { rowToMcpServer } from '../agents/mcp-registry.js'
 import type { Config } from '../config.js'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
+import { errorBody } from '../http/errors.js'
 import { loopbackAuthority } from '../http/loopback.js'
+import { lenientQueryText, parseQuery } from '../http/query.js'
 import type { SecretStore } from '../secrets/store.js'
 import { MCP_OAUTH_CALLBACK_PATH, McpOAuthError, oauthSettings, type McpOAuthService } from './service.js'
 
@@ -38,6 +41,19 @@ export function relayedServer(config: Config, oauth: McpOAuthService, server: Mc
     },
   }
 }
+
+/**
+ * The provider's redirect, never refused: the browser that lands here gets a page saying what went
+ * wrong, not a JSON body. A repeated `state` or `code` reads as absent, which ends the sign-in; a
+ * repeated `error` still cancels it, its values shown together.
+ */
+const providerText = z.union([z.string(), z.array(z.string()).transform((values) => values.join(', '))]).optional().catch(undefined)
+const callbackQuerySchema = z.object({
+  state: lenientQueryText,
+  code: lenientQueryText,
+  error: providerText,
+  error_description: providerText,
+})
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
@@ -79,7 +95,7 @@ export async function registerMcpOAuthRoutes(
    * provider may hand the browser back to the system browser, which has no Sillage session.
    */
   app.get(MCP_OAUTH_CALLBACK_PATH, async (request, reply) => {
-    const query = request.query as { state?: string; code?: string; error?: string; error_description?: string }
+    const query = parseQuery(callbackQuerySchema, request)
     const pending = query.state ? oauth.pendingFor(query.state) : null
     const server = pending ? serverById(pending.serverId) : null
     if (!pending || !server || !query.state) return callbackPage(reply, request, false, 'MCP', 'This sign-in is no longer pending. Start it again from Sillage.')
@@ -99,6 +115,8 @@ export async function registerMcpOAuthRoutes(
   })
 
   // Raw bodies and no compression: the relay forwards bytes and must stream SSE responses as they come.
+  // Its own refusals use the standard error body. Their reader is the CLI's MCP client, which
+  // goes by the status and shows the body as text, so each message is complete without params.
   await app.register(async (scope) => {
     scope.removeAllContentTypeParsers()
     scope.addContentTypeParser('*', { parseAs: 'buffer', bodyLimit: MAX_BODY_BYTES }, (_request, body, done) => done(null, body))
@@ -111,21 +129,24 @@ export async function registerMcpOAuthRoutes(
         const { conversationId, serverId } = request.params as { conversationId: string; serverId: string }
         const given = /^Bearer\s+(.+)$/i.exec(request.headers.authorization ?? '')?.[1] ?? ''
         if (!oauth.verifyProxyToken(conversationId, serverId, given)) {
-          return reply.status(401).send({ error: 'invalid_relay_token' })
+          return reply.status(401).send(errorBody('invalid_relay_token', 'Invalid relay token.'))
         }
         const conversation = ctx.db.select({ userId: conversations.userId, projectId: conversations.projectId }).from(conversations).where(eq(conversations.id, conversationId)).get()
         const server = serverById(serverId)
         // The same scope check as resolution: a stale token must not reach another project's server.
         if (!conversation || !server || !server.enabled || (server.projectId !== null && server.projectId !== conversation.projectId)
           || server.transport.type !== 'http' || !oauthSettings(server)) {
-          return reply.status(404).send({ error: 'mcp_server_not_found' })
+          return reply.status(404).send(errorBody('mcp_server_not_found', 'Unknown MCP server.'))
         }
         const transport = server.transport
 
         const headers: Record<string, string> = {}
         for (const [key, value] of Object.entries(transport.headers)) {
           const applied = applySecrets(value, (name) => secrets.resolve(name))
-          if (applied.missing.length > 0) return reply.status(502).send({ error: 'missing_secret', missing: applied.missing })
+          if (applied.missing.length > 0) {
+            const missing = applied.missing.join(', ')
+            return reply.status(502).send(errorBody('missing_secret', `Missing secrets for ${server.name}: ${missing}.`, { missing }))
+          }
           headers[key] = applied.text
         }
         for (const name of FORWARDED_REQUEST_HEADERS) {
@@ -149,7 +170,7 @@ export async function registerMcpOAuthRoutes(
         try {
           // Inside the try: a refresh against an unreachable authorization server fails like the call.
           let token = await oauth.accessToken(server, conversation.userId)
-          if (!token) return reply.status(401).send({ error: 'mcp_oauth_sign_in_required', message: `Sign in to ${server.name} from Sillage's MCP servers.` })
+          if (!token) return reply.status(401).send(errorBody('mcp_oauth_sign_in_required', `Sign in to ${server.name} from Sillage's MCP servers.`))
           upstream = await send(token)
           if (upstream.status === 401) {
             // Revoked or expired early: one refresh, then the answer stands.
@@ -163,7 +184,7 @@ export async function registerMcpOAuthRoutes(
         } catch (err) {
           if (controller.signal.aborted) return reply
           request.log.warn({ err, server: server.name }, 'MCP relay request failed')
-          return reply.status(502).send({ error: 'mcp_upstream_unreachable', message: err instanceof Error ? err.message : String(err) })
+          return reply.status(502).send(errorBody('mcp_upstream_unreachable', err instanceof Error ? err.message : String(err)))
         }
 
         reply.status(upstream.status)

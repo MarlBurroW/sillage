@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
+  AGENT_CAPABILITIES,
   PREFERRED_CLI_RELEASES,
   compareCliVersions,
   type CliInstallStateDto,
   isCompatibleCliVersion,
   type AgentAvailabilityDto,
+  type AgentCapabilities,
   type AgentAvailabilityListDto,
   type AgentEffortDto,
   type AgentInfoDto,
@@ -29,7 +31,7 @@ async function readAvailability(client: QueryClient, force = false, signal?: Abo
   const previous = client.getQueryData<AgentAvailabilityListDto>(AVAILABILITY_KEY)
   const next = await api.get<AgentAvailabilityListDto>(`/api/agents${force ? '?refresh=1' : ''}`, signal)
   for (const entry of next.agents) {
-    const before = previous?.agents.find((item) => item.agent === entry.agent)
+    const before = availabilityOf(previous?.agents, entry.agent)
     if (before && (before.version !== entry.version || before.path !== entry.path ||
       (entry.install.status === 'idle' && (before.install.status === 'running' || before.install.status === 'queued')))) {
       // Invalidate every account, including inactive queries kept for other conversations.
@@ -58,7 +60,19 @@ export function useAgentAvailability(enabled = true) {
  */
 export function useAgentInstalled(agent: AgentKind, enabled = true): boolean {
   const { data } = useAgentAvailability(enabled)
-  return data?.agents.find((entry) => entry.agent === agent)?.installed === true
+  return availabilityOf(data?.agents, agent)?.installed === true
+}
+
+/**
+ * The entry of `agent` in an availability list (`/api/agents`, or a list filtered from it), or
+ * undefined: the list is still loading, or the server does not list that CLI. Generic over the
+ * entry so a list carrying only part of it (`capabilitiesOf`) reads the same way.
+ */
+export function availabilityOf<T extends { agent: AgentKind }>(
+  list: readonly T[] | undefined,
+  agent: AgentKind | null | undefined,
+): T | undefined {
+  return agent ? list?.find((entry) => entry.agent === agent) : undefined
 }
 
 export function useRefreshAgentAvailability() {
@@ -67,6 +81,51 @@ export function useRefreshAgentAvailability() {
     mutationFn: () => readAvailability(client, true),
     onSuccess: (data) => client.setQueryData(AVAILABILITY_KEY, data),
   })
+}
+
+/** For a CLI this build does not know, which a newer server may list: nothing beyond the shared contract. */
+const NO_CAPABILITIES: AgentCapabilities = {
+  steer: false,
+  compact: false,
+  resyncSessions: false,
+  planReview: false,
+  cliSessions: false,
+  stopBackgroundTask: false,
+  readBackgroundOutput: false,
+  draftCommands: false,
+  nativeFork: false,
+  sideQuestion: false,
+  skillsAsCommands: false,
+  accounts: false,
+  budgetCap: false,
+  mcpReconnect: false,
+}
+
+/**
+ * Capabilities of `agent` in a `/api/agents` list: what the server serves, field by field over the
+ * protocol's static row. A server older than the field, or one that has not answered yet, leaves
+ * the static row; a field added since takes the row's value.
+ */
+export function capabilitiesOf(
+  agents: readonly { agent: AgentKind; capabilities?: Partial<AgentCapabilities> }[] | undefined,
+  agent: AgentKind | null | undefined,
+): AgentCapabilities {
+  if (!agent) return NO_CAPABILITIES
+  // `Record` lookups are typed as always present; a kind from a newer server is not.
+  const known = AGENT_CAPABILITIES[agent] as AgentCapabilities | undefined
+  const served = availabilityOf(agents, agent)?.capabilities
+  return served ? { ...(known ?? NO_CAPABILITIES), ...served } : (known ?? NO_CAPABILITIES)
+}
+
+/**
+ * What a CLI can do on this server, for a screen deciding what to offer: the installed release
+ * decides (OpenCode 1.x answers no side question, Copilot steers from 1.0.125), which only the
+ * server knows. Each screen keeps its own presentation. `null` (a conversation still loading)
+ * offers nothing.
+ */
+export function useAgentCapabilities(agent: AgentKind | null | undefined): AgentCapabilities {
+  const { data } = useAgentAvailability()
+  return useMemo(() => capabilitiesOf(data?.agents, agent), [data, agent])
 }
 
 /** Only older releases need updates. Newer or unknown versions are never labelled out of date. */

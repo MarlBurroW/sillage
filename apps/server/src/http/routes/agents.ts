@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
-import { agentKindSchema, compareCliVersions, parseAgentConfig, PREFERRED_CLI_RELEASES, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
+import { agentKindSchema, compareCliVersions, parseAgentConfig, PREFERRED_CLI_RELEASES, type AgentAvailabilityDto, type AgentAvailabilityListDto, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
 import type { CliDescription } from '../../agents/cli-binary.js'
 import type { CliInstaller } from '../../agents/cli-install.js'
 import type { AgentAdapter, AgentRegistry } from '../../agents/registry.js'
@@ -12,8 +12,14 @@ import type { AccountProviders } from '../../agents/accounts.js'
 import { assertWorkingDirectory, projectCwd } from '../../workspace.js'
 import { bringForwardUsageLimitResumes } from '../../usage-limits/resume-service.js'
 import type { AppContext } from '../context.js'
-import { HttpError } from '../errors.js'
+import { DomainError, notFound, conflict } from '../errors.js'
+import { parseQuery, queryFlag } from '../query.js'
 import { requireAdmin, requireUser } from '../require-user.js'
+
+/** `?refresh=1` bypasses the cache and probes the CLI again. */
+const refreshQuerySchema = z.object({ refresh: queryFlag })
+/** `?account=` reads an additional account instead of the CLI's own login. */
+const accountQuerySchema = refreshQuerySchema.extend({ account: z.string().optional() })
 
 const commandsQuerySchema = z.object({
   agent: agentKindSchema,
@@ -28,10 +34,10 @@ function cliUnavailable(
   code: string,
   message: string,
   err: unknown,
-): HttpError {
-  return new HttpError(502, code, message, {
-    label: adapter.label,
-    error: err instanceof Error ? err.message : String(err),
+): DomainError {
+  return new DomainError(code, message, {
+    status: 502,
+    params: { label: adapter.label, error: err instanceof Error ? err.message : String(err) },
   })
 }
 
@@ -52,7 +58,7 @@ export function registerAgentRoutes(
     accounts.get(agent).credential(userId, accountId)
   const resolveAdapter = (agent: string): AgentAdapter => {
     const adapter = registry.find(agent)
-    if (!adapter) throw new HttpError(404, 'unknown_agent', 'Unknown CLI: {agent}.', { agent })
+    if (!adapter) throw notFound('unknown_agent', 'Unknown CLI: {agent}.', { agent })
     return adapter
   }
   const descriptions = new Map<string, CliDescription>()
@@ -69,19 +75,24 @@ export function registerAgentRoutes(
   /** CLI presence and versions across agents. Sillage no longer bundles binaries: system-installed CLIs require the screen to explain which is missing and why rather than offer agents the server cannot launch. `?refresh=1` forces a probe after an external installation. */
   app.get('/api/agents', async (request) => {
     requireUser(request)
-    const force = (request.query as { refresh?: string }).refresh === '1'
+    const force = parseQuery(refreshQuerySchema, request).refresh
 
     // Run concurrently: missing CLIs require PATH resolution, installed CLIs require
     // process launches, and serializing them would delay
     // the screen unnecessarily.
     const agents = await Promise.all(
-      registry.all().map(async (adapter) => ({
-        ...(await describe(adapter, force)),
-        preferredVersion: PREFERRED_CLI_RELEASES[adapter.kind].version,
-        install: installer.state(adapter.kind),
-      })),
+      registry.all().map(async (adapter): Promise<AgentAvailabilityDto> => {
+        const description = await describe(adapter, force)
+        return {
+          ...description,
+          preferredVersion: PREFERRED_CLI_RELEASES[adapter.kind].version,
+          install: installer.state(adapter.kind),
+          // From the same version the screen shows, so what it offers matches the release it names.
+          capabilities: adapter.capabilities(description.version),
+        }
+      }),
     )
-    return { agents }
+    return { agents } satisfies AgentAvailabilityListDto
   })
 
   /** Installs the recommended CLI version in Sillage's managed prefix. Returns before completion: packages weigh hundreds of megabytes, and waiting inside the request would depend on proxy patience. Progress is available through `GET /api/agents`. */
@@ -89,16 +100,15 @@ export function registerAgentRoutes(
     requireAdmin(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
     if (!adapter.cli.installable) {
-      throw new HttpError(409, 'cli_install_unmanaged', 'This CLI is disabled or uses a custom executable. Update it outside Sillage.')
+      throw conflict('cli_install_unmanaged', 'This CLI is disabled or uses a custom executable. Update it outside Sillage.')
     }
     const installed = await describe(adapter)
     if (installed.version && (compareCliVersions(installed.version, PREFERRED_CLI_RELEASES[adapter.kind].version) ?? 0) > 0) {
-      throw new HttpError(409, 'cli_newer_version', 'A newer version is already installed. Sillage will not downgrade it.')
+      throw conflict('cli_newer_version', 'A newer version is already installed. Sillage will not downgrade it.')
     }
 
     if (!installer.start(adapter.kind)) {
-      throw new HttpError(
-        409,
+      throw conflict(
         'install_in_progress',
         'An installation of {label} is already in progress.',
         { label: adapter.label },
@@ -111,7 +121,7 @@ export function registerAgentRoutes(
     requireAdmin(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
     if (!installer.cancel(adapter.kind)) {
-      throw new HttpError(409, 'cli_install_not_queued', 'Only a waiting installation can be cancelled.')
+      throw conflict('cli_install_not_queued', 'Only a waiting installation can be cancelled.')
     }
     return reply.status(204).send()
   })
@@ -120,8 +130,7 @@ export function registerAgentRoutes(
   app.get('/api/agents/:agent/usage', async (request) => {
     const user = requireUser(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
-    const { refresh, account } = request.query as { refresh?: string; account?: string }
-    const force = refresh === '1'
+    const { refresh: force, account } = parseQuery(accountQuerySchema, request)
 
     try {
       if (!account) {
@@ -131,13 +140,13 @@ export function registerAgentRoutes(
       }
       const credential = accountCredential(adapter.kind, user.id, account)
       if (credential === null || !adapter.usageForAccount) {
-        throw new HttpError(404, 'agent_account_not_found', 'Unknown account for this CLI.')
+        throw notFound('agent_account_not_found', 'Unknown account for this CLI.')
       }
       const usage = await adapter.usageForAccount(account, credential, force)
       quotas?.recordRead(adapter.kind, account, usage)
       return usage
     } catch (err) {
-      if (err instanceof HttpError) throw err
+      if (err instanceof DomainError) throw err
       quotas?.recordFailure(adapter.kind, account ?? null)
       throw cliUnavailable(
         adapter,
@@ -158,13 +167,13 @@ export function registerAgentRoutes(
     const user = requireUser(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
     const { account } = z.object({ account: z.string().min(1).nullable().default(null) }).parse(request.body ?? {})
-    if (!adapter.consumeUsageReset) throw new HttpError(404, 'usage_reset_unsupported', 'This CLI offers no quota reset.')
+    if (!adapter.consumeUsageReset) throw notFound('usage_reset_unsupported', 'This CLI offers no quota reset.')
     let credential: string | null = null
     if (account === null) {
       requireAdmin(request)
     } else {
       credential = accountCredential(adapter.kind, user.id, account)
-      if (credential === null) throw new HttpError(404, 'agent_account_not_found', 'Unknown account for this CLI.')
+      if (credential === null) throw notFound('agent_account_not_found', 'Unknown account for this CLI.')
     }
     let outcome
     try {
@@ -180,13 +189,13 @@ export function registerAgentRoutes(
   app.get('/api/agents/:agent/models', async (request) => {
     const user = requireUser(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
-    const { account, refresh } = request.query as { account?: string; refresh?: string }
+    const { account, refresh } = parseQuery(accountQuerySchema, request)
     const credential = account ? accountCredential(adapter.kind, user.id, account) : undefined
-    if (account && credential == null) throw new HttpError(404, 'agent_account_not_found', 'Unknown account for this CLI.')
+    if (account && credential == null) throw notFound('agent_account_not_found', 'Unknown account for this CLI.')
 
     let listing: AgentModelsDto
     try {
-      listing = await adapter.models(credential ?? undefined, refresh === '1')
+      listing = await adapter.models(credential ?? undefined, refresh)
     } catch (err) {
       throw cliUnavailable(
         adapter,
@@ -214,14 +223,14 @@ export function registerAgentRoutes(
   app.get('/api/projects/:id/commands', async (request): Promise<ProjectCommandsDto> => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const { agent, worktreeId, refresh, account } = commandsQuerySchema.parse(request.query)
+    const { agent, worktreeId, refresh, account } = parseQuery(commandsQuerySchema, request)
     const cwd = projectCwd(ctx.db, id, user.id, worktreeId)
     // Before the CLI, whose spawn failure would blame its own binary.
     assertWorkingDirectory(cwd)
     const adapter = resolveAdapter(agent)
 
     const credential = account ? accountCredential(agent, user.id, account) : undefined
-    if (account && credential == null) throw new HttpError(404, 'agent_account_not_found', 'Unknown account for this CLI.')
+    if (account && credential == null) throw notFound('agent_account_not_found', 'Unknown account for this CLI.')
     try {
       return await adapter.commands(cwd, refresh === '1', credential ?? undefined)
     } catch (err) {

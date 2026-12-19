@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { and, eq, inArray, isNull, or } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { cards, conversations, projects } from '@sillage/db'
 import {
   paletteFilesQuerySchema,
@@ -10,7 +10,9 @@ import { searchProjectFiles, type FileSearchTarget } from '../../search/search-f
 import type { SkillLibrary } from '../../skill-library/store.js'
 import { conversationWorkspace } from '../../workspace.js'
 import type { AppContext } from '../context.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
+import { readableProjectsFilter } from '../../projects/access.js'
 
 /** Search palette data not already available in interface lists. Only visible, unarchived projects: the palette sees the same projects as navigation and message search. */
 export function registerPaletteRoutes(app: FastifyInstance, ctx: AppContext, library: SkillLibrary): void {
@@ -18,7 +20,7 @@ export function registerPaletteRoutes(app: FastifyInstance, ctx: AppContext, lib
     ctx.db
       .select({ id: projects.id, name: projects.name, workspacePath: projects.workspacePath })
       .from(projects)
-      .where(and(or(eq(projects.ownerId, userId), eq(projects.visibility, 'shared')), isNull(projects.archivedAt)))
+      .where(readableProjectsFilter(userId, { includeArchived: false }))
       .all()
 
   app.get('/api/palette/catalog', async (request): Promise<PaletteCatalogDto> => {
@@ -42,7 +44,7 @@ export function registerPaletteRoutes(app: FastifyInstance, ctx: AppContext, lib
 
   app.get('/api/palette/files', async (request): Promise<PaletteFilesDto> => {
     const user = requireUser(request)
-    const { q, conversationId, projectId } = paletteFilesQuerySchema.parse(request.query)
+    const { q, conversationId, projectId } = parseQuery(paletteFilesQuerySchema, request)
 
     const targets: FileSearchTarget[] = visibleProjects(user.id).map((project) => ({
       projectId: project.id,

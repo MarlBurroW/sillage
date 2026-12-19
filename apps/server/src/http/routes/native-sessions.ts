@@ -8,10 +8,11 @@ import { createConversation } from '../../conversations/create.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import { readUserSettings } from '../../settings/user-settings.js'
 import { badRequest, notFound } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 import type { AppContext } from '../context.js'
 import { conversationToDto } from './conversations.js'
-import { visibleProject } from './projects.js'
+import { requireReadableProject } from '../../projects/access.js'
 
 const accountQuery = z.object({ account: z.string().uuid().optional() })
 
@@ -33,11 +34,7 @@ export function registerNativeSessionImportRoutes(app: FastifyInstance, ctx: App
 
 function registerImportRoutes(app: FastifyInstance, ctx: AppContext, sessions: SessionManager, agent: AgentKind, source: NativeSessionSource): void {
   const importing = new Set<string>()
-  const projectFor = (id: string, userId: string): ProjectRow => {
-    const row = visibleProject(ctx, id, userId)
-    if (!row) throw notFound('project_not_found', 'Project not found.')
-    return row
-  }
+  const projectFor = (id: string, userId: string): ProjectRow => requireReadableProject(ctx.db, id, userId, { archived: 'include' })
   // Sessions already behind a conversation, Sillage's own included.
   const linked = () => new Set(ctx.db.select({ id: conversations.agentSessionId }).from(conversations).where(eq(conversations.agent, agent)).all().map((row) => row.id))
   /**
@@ -47,7 +44,7 @@ function registerImportRoutes(app: FastifyInstance, ctx: AppContext, sessions: S
    */
   const accountOf = (request: FastifyRequest, userId: string): { account?: string | null; home?: string } => {
     if (!source.perAccount) return {}
-    const account = accountQuery.parse(request.query).account ?? null
+    const account = parseQuery(accountQuery, request).account ?? null
     return { account, home: sessions.accountHome(agent, userId, account) }
   }
   /** Project presets first, then the person's, as for a conversation started in the interface. */

@@ -4,14 +4,17 @@ import {
   agentConfigSchema,
   agentKindSchema,
   defaultConfigFor,
+  effortOf,
+  permissionPosture,
   readProjectDefaults,
+  withEffort,
   type AgentConfig,
   type AgentKind,
   type AgentModelDto,
 } from '@sillage/protocol'
 import type { AgentRegistry } from '../agents/registry.js'
 import { readExecutionPolicy } from '../auth/api-tokens.js'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { resolveTaskConfig } from '../http/v1/config.js'
 import { allowedModels, assertAgentAllowed } from '../http/v1/execution-policy.js'
 import { readUserSettings } from '../settings/user-settings.js'
@@ -191,21 +194,6 @@ export function matchEffort(efforts: string[], wanted: string): string | null {
   return null
 }
 
-function withEffort(config: AgentConfig, effort: string): AgentConfig {
-  // Schemas reject unsupported Claude levels later; the cast merely passes
-  // the string through to validation.
-  if (config.agent === 'claude') return { ...config, effort: effort as typeof config.effort }
-  if (config.agent === 'codex' || config.agent === 'grok' || config.agent === 'antigravity' || config.agent === 'copilot') return { ...config, reasoningEffort: effort }
-  return { ...config, variant: effort }
-}
-
-/** Effort named according to each CLI, including opencode variants. */
-function effortOf(config: AgentConfig): string {
-  if (config.agent === 'claude') return config.effort
-  if (config.agent === 'opencode') return config.variant
-  return config.reasoningEffort
-}
-
 export function describeModel(config: AgentConfig): string {
   return config.model || 'CLI default'
 }
@@ -214,21 +202,23 @@ export function describeEffort(config: AgentConfig): string {
   return effortOf(config) || 'CLI default'
 }
 
+/** What each CLI asks a person about, in the words a launching agent reads. */
+const ASKS_BEFORE: Record<AgentKind, string> = {
+  claude: 'Permissions are manual, following project defaults: it will pause to ask the user before acting.',
+  codex: 'It will ask for user approval outside its sandbox, following project defaults.',
+  opencode: 'It will ask for user permission before writing or executing, following project defaults.',
+  grok: 'It will ask for user permission before writing or executing, following project defaults.',
+  antigravity: 'It will ask for user permission before writing or executing, following project defaults.',
+  copilot: 'It will ask for user permission before using tools, paths or URLs, following project defaults.',
+}
+
+/**
+ * Warns the launching agent that the session will stop and wait for the user (`asks` or
+ * `unsandboxed` in `PERMISSION_POSTURE`), so it does not take the silence for progress. Without
+ * its sandbox a session still stops for what its policy guards. A session that runs on its own,
+ * or only partly asks, gets no sentence: a partial promise would mislead more than none.
+ */
 export function describePermissions(config: AgentConfig): string | null {
-  if (config.agent === 'claude' && config.permissionMode === 'manual') {
-    return 'Permissions are manual, following project defaults: it will pause to ask the user before acting.'
-  }
-  if (config.agent === 'codex' && config.askForApproval !== 'never' && config.askForApproval !== '') {
-    return 'It will ask for user approval outside its sandbox, following project defaults.'
-  }
-  if (config.agent === 'opencode' && (config.permissions.edit === 'ask' || config.permissions.bash === 'ask')) {
-    return 'It will ask for user permission before writing or executing, following project defaults.'
-  }
-  if (config.agent === 'grok' && (config.permissionMode === 'default' || config.permissionMode === 'plan')) {
-    return 'It will ask for user permission before writing or executing, following project defaults.'
-  }
-  if (config.agent === 'copilot' && config.allowAll === 'off' && config.mode !== 'autopilot') {
-    return 'It will ask for user permission before using tools, paths or URLs, following project defaults.'
-  }
-  return null
+  const posture = permissionPosture(config)
+  return posture === 'asks' || posture === 'unsandboxed' ? ASKS_BEFORE[config.agent] : null
 }

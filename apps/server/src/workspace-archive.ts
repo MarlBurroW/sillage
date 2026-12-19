@@ -4,7 +4,7 @@ import { lstat, open, readdir } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import { PassThrough, type Readable } from 'node:stream'
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate'
-import { HttpError } from './http/errors.js'
+import { DomainError } from './errors.js'
 import { refuseGitInternals, resolveRealInside } from './workspace.js'
 
 /** Explorer selection as `.zip`: one directory or multiple entries. Browsers download one file per gesture; several consecutive downloads trigger confusing permission requests. Combining selections into archives matches other web explorers. */
@@ -60,11 +60,10 @@ export async function collectArchive(root: string, requested: string[]): Promise
   let bytes = 0
 
   const tooLarge = (): never => {
-    throw new HttpError(
-      413,
+    throw new DomainError(
       'archive_too_large',
       'Too much to download at once (maximum {maxFiles} files, {maxGb} GB).',
-      { maxFiles: MAX_ARCHIVE_FILES, maxGb: MAX_ARCHIVE_BYTES / 1024 / 1024 / 1024 },
+      { status: 413, params: { maxFiles: MAX_ARCHIVE_FILES, maxGb: MAX_ARCHIVE_BYTES / 1024 / 1024 / 1024 } },
     )
   }
 

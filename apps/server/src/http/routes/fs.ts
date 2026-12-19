@@ -11,6 +11,7 @@ import { canonicalExplorerFolder, isDeniedFolder, looksLikeProject } from '../..
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import { assertOutsideFilesAllowed } from '../../outside-files.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 
 /** Large directories must not produce multi-megabyte responses or block the event loop with stat() calls. */
@@ -66,7 +67,7 @@ export function registerFsRoutes(app: FastifyInstance, ctx: AppContext): void {
 
   app.get('/api/fs/browse', async (request): Promise<FsListingDto> => {
     requireUser(request)
-    const query = browseQuerySchema.parse(request.query)
+    const query = parseQuery(browseQuerySchema, request)
 
     // resolve() normalizes '..' so returned values are canonical,
     // preventing paths such as /home/x/../../etc from appearing misleadingly different.

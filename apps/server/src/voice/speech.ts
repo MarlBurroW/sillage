@@ -1,5 +1,5 @@
 import { VOICE_PROVIDERS, type SpokenLanguage, type VoiceDto } from '@sillage/protocol'
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 import { limitReached, parseJson, providerError, requestJson, requestProvider, type VoiceClient } from './client.js'
 import { edgeAudio, edgeVoices } from './edge.js'
 import { geminiRequest, googleLocale } from './google.js'
@@ -287,7 +287,7 @@ async function requestVoices(client: VoiceClient): Promise<CatalogVoice[]> {
       // Not part of OpenAI's format, but the self-hosted servers speaking it serve this list.
       const payload = await requestJson(client, `${client.baseUrl}/audio/voices`, { timeoutMs: 10_000 }).catch((err: unknown) => {
         // A refused key must be reported as such, not as a server without voices.
-        if (err instanceof HttpError && err.code === 'stt_key_rejected') throw err
+        if (err instanceof DomainError && err.code === 'stt_key_rejected') throw err
         return null
       }) as { voices?: unknown } | null
       const voices = Array.isArray(payload?.voices) ? payload.voices as unknown[] : []

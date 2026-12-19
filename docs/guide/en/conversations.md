@@ -37,7 +37,7 @@ Starting from a board card suggests the card's worktree, or a branch named after
 
 ### Resume a session started in a terminal
 
-For Claude Code, OpenCode, Antigravity and Copilot, a draft in the project folder lists the CLI's own earlier sessions under "Or resume a … session". Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.
+For Claude Code, OpenCode (2.x), Antigravity and Copilot, a draft in the project folder lists the CLI's own earlier sessions under "Or resume a … session". Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.
 
 ## Send, queue and steer
 
@@ -62,7 +62,7 @@ To ask « where are you at? » or « why this choice? » without interrupting th
 
 - The question uses the session's model and quota, with the whole context as input. Codex and OpenCode count its tokens in the conversation's consumption; Claude Code counts them with the next turn; Grok Build does not report them.
 - A session whose CLI is stopped is resumed to answer. One that has never run a turn has nothing to answer from yet.
-- Claude Code, Codex, OpenCode (2.x) and Grok Build answer side questions. Google Antigravity and GitHub Copilot CLI offer no way to do it outside the thread, so the button is not shown for them.
+- Claude Code, Codex, OpenCode (2.x) and Grok Build answer side questions. OpenCode 1.x, Google Antigravity and GitHub Copilot CLI offer no way to do it outside the thread, so the button is not shown for them.
 - Only the conversation's owner can ask: the question spends their quota.
 
 ## Answer the agent

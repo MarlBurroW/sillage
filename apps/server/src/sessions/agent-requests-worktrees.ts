@@ -1,10 +1,10 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { conversationPaths, conversations, worktrees, type ProjectRow } from '@sillage/db'
 import { worktreeDisplayState } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
-import { createWorktree } from '../http/routes/worktrees.js'
+import type { AppContext } from '../context.js'
 import { defaultBase } from '../worktrees/assess.js'
 import type { WorktreeCleanup } from '../worktrees/cleanup.js'
+import { createWorktree } from '../worktrees/create.js'
 import type { WorktreeStatusService } from '../worktrees/status-service.js'
 import { Refusal, type Requester } from './agent-requests-shared.js'
 

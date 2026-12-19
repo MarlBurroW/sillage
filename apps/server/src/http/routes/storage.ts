@@ -1,7 +1,7 @@
 import { storageCompactionRequestSchema, storageSettingsSchema, type StorageDto } from '@sillage/protocol'
 import type { FastifyInstance } from 'fastify'
 import type { StorageService } from '../../storage/service.js'
-import { HttpError } from '../errors.js'
+import { badRequest } from '../errors.js'
 import { requireAdmin } from '../require-user.js'
 
 /** Settings › Storage. The database is the whole instance's: administrators only (scope rule). */
@@ -41,7 +41,7 @@ export function registerStorageRoutes(app: FastifyInstance, storage: StorageServ
     try {
       storage.scheduleCompaction(body)
     } catch (error) {
-      throw new HttpError(400, 'storage_place_invalid', error instanceof Error ? error.message : String(error))
+      throw badRequest('storage_place_invalid', error instanceof Error ? error.message : String(error))
     }
     return reply.status(202).send({ accepted: true })
   })

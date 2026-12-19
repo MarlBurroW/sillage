@@ -1,6 +1,6 @@
 import type { Db } from '@sillage/db'
 import { OPENCODE_RUNTIME_KINDS, type OpencodeCustomKind, type OpencodeCustomProviderDto } from '@sillage/protocol'
-import { HttpError } from '../../http/errors.js'
+import { DomainError } from '../../errors.js'
 import { readOpencodeCustomProviders, writeOpencodeCustomProviders } from '../../settings/app-settings.js'
 
 /**
@@ -98,7 +98,7 @@ const names = (values: unknown[]) => [...new Set(values.filter((value): value is
 
 async function readJson<T>(url: string, headers: Record<string, string>): Promise<T> {
   const unreachable = (reason: string) =>
-    new HttpError(502, 'opencode_endpoint_unreachable', 'Could not read the models of {url}: {reason}.', { url, reason })
+    new DomainError('opencode_endpoint_unreachable', 'Could not read the models of {url}: {reason}.', { status: 502, params: { url, reason } })
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) }).catch((err: unknown) => {
     throw unreachable(err instanceof Error ? (err.cause instanceof Error ? err.cause.message : err.message) : String(err))
   })

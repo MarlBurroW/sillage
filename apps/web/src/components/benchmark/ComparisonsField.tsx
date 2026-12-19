@@ -1,8 +1,8 @@
 import { Plus, Swords, X } from 'lucide-react'
 import { useState } from 'react'
-import { MAX_BENCHMARK_COMPARISONS, MAX_BENCHMARK_COMPARISON_TITLE_CHARS, MAX_BENCHMARK_COMPARISON_VARIANTS } from '@sillage/protocol'
+import { MAX_BENCHMARK_COMPARISONS, MAX_BENCHMARK_COMPARISON_TITLE_CHARS, MAX_BENCHMARK_COMPARISON_VARIANTS, type AgentKind } from '@sillage/protocol'
 import { rowTitle, rowsEffortsDiffer, useLineupFacts, type LineupComparison, type LineupRow } from '../../lib/benchmark-lineup'
-import { useAgentAvailability } from '../../lib/agents'
+import { availabilityOf, useAgentAvailability } from '../../lib/agents'
 import { useTranslate } from '../../lib/i18n'
 import { AgentIcon } from '../AgentIcon'
 import { Button, ConfirmDialog, Field, IconButton, cx } from '../ui'
@@ -19,7 +19,7 @@ export function ComparisonsField({ rows, comparisons, onChange }: {
 }) {
   const t = useTranslate()
   const { data: availability } = useAgentAvailability()
-  const installed = (agent: string) => availability?.agents.some((entry) => entry.agent === agent && entry.installed) === true
+  const installed = (agent: AgentKind) => availabilityOf(availability?.agents, agent)?.installed === true
   const facts = useLineupFacts(rows, installed)
   const effortsDiffer = rowsEffortsDiffer(rows, facts)
   const titleOf = (key: string) => {

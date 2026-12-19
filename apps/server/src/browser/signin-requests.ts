@@ -3,6 +3,7 @@ import { addressWithScheme, type SillageEvent } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import type { BrowserManager } from './manager.js'
+import { Refusal } from '../errors.js'
 
 type Requested = Extract<SillageEvent, { type: 'browser.signin_requested' }>
 
@@ -10,7 +11,7 @@ type Requested = Extract<SillageEvent, { type: 'browser.signin_requested' }>
 const MAX_REASON_CHARS = 300
 
 /** Agent-facing refusals returned verbatim. */
-export class BrowserSigninRefusal extends Error {}
+export class BrowserSigninRefusal extends Refusal {}
 
 /** The open sign-in request of a conversation, if any. */
 export function pendingSignin(log: EventLog, conversationId: string): Requested | null {

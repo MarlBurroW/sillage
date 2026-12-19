@@ -25,7 +25,7 @@ import { registerTerminalHub } from '../ws/terminal-hub.js'
 import { registerWebSocketHub } from '../ws/hub.js'
 import { BENCHMARK_PREVIEW_PREFIX, MAX_ATTACHMENT_BYTES } from '@sillage/protocol'
 import type { AppContext } from './context.js'
-import { HttpError, registerErrorHandler, unauthorized } from './errors.js'
+import { DomainError, errorBody, registerErrorHandler, unauthorized, forbidden, conflict } from './errors.js'
 import { serializeRequest } from './redact.js'
 import { registerIdentityHook } from './identity.js'
 import { registerLocalOriginGuard } from './local-origin.js'
@@ -260,14 +260,13 @@ export async function buildApp(
 
     if (path.startsWith(API_V1_PREFIX)) {
       if (!request.apiToken) {
-        throw new HttpError(401, 'api_token_required', 'This API requires a bearer token.')
+        throw new DomainError('api_token_required', 'This API requires a bearer token.', { status: 401 })
       }
       return
     }
 
     if (request.apiToken) {
-      throw new HttpError(
-        403,
+      throw forbidden(
         'token_outside_api',
         'A bearer token only grants access to /api/v1.',
       )
@@ -295,7 +294,7 @@ export async function buildApp(
         // A queued update may wait for hours; a manual upgrade meanwhile must not be undone.
         const installed = await registry.adapter(kind).cli.describe(true)
         if (installed.version && (compareCliVersions(installed.version, PREFERRED_CLI_RELEASES[kind].version) ?? 0) > 0) {
-          throw new HttpError(409, 'cli_newer_version', 'A newer version is already installed. Sillage will not downgrade it.')
+          throw conflict('cli_newer_version', 'A newer version is already installed. Sillage will not downgrade it.')
         }
         return release
       } catch (err) {
@@ -309,8 +308,7 @@ export async function buildApp(
       adapter.invalidateCatalogs?.()
       const installed = await adapter.cli.describe(true)
       if (!installed.managed || installed.version !== PREFERRED_CLI_RELEASES[kind].version) {
-        throw new HttpError(502, 'cli_install_verification', 'Could not verify {label} {version} after installation (found: {found}).',
-          { label: adapter.label, version: PREFERRED_CLI_RELEASES[kind].version, found: installed.version ?? '?' })
+        throw new DomainError('cli_install_verification', 'Could not verify {label} {version} after installation (found: {found}).', { status: 502, params: { label: adapter.label, version: PREFERRED_CLI_RELEASES[kind].version, found: installed.version ?? '?' } })
       }
     },
   })
@@ -474,7 +472,7 @@ export async function registerWebClient(app: FastifyInstance, ctx: Pick<AppConte
     const looksLikeAsset = /\.[a-z0-9]+$/i.test(path)
 
     if (path.startsWith('/api/') || path.startsWith('/s/') || looksLikeAsset || !hasBuild) {
-      return reply.status(404).send({ error: { code: 'not_found', message: 'Route inconnue.' } })
+      return reply.status(404).send(errorBody('not_found', 'Unknown route.'))
     }
     // SPA fallback: react-router handles client-side routes.
     return reply.sendFile('index.html')

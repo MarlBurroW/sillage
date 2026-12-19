@@ -1,7 +1,8 @@
 import { and, desc, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { publicUrlOf } from '../../settings/app-settings.js'
-import { automationDeliveries, projects, scheduledTasks, type ScheduledTaskRow } from '@sillage/db'
+import { automationDeliveries, scheduledTasks, type ScheduledTaskRow } from '@sillage/db'
 import {
   replayWebhookBodySchema,
   summarizeEvent,
@@ -33,23 +34,25 @@ import { launchRefusal } from '../../sessions/agent-requests.js'
 import type { AppContext } from '../context.js'
 import { forbidden, notFound } from '../errors.js'
 import { createHmac } from 'node:crypto'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
+import { requireReadableProject } from '../../projects/access.js'
 
 /** Public address prefix, exempt from session authentication. */
 export const HOOKS_PREFIX = '/api/hooks/'
+
+/**
+ * A call's query string as the sender wrote it, for its rules and prompt. Never refused: it is
+ * every key Fastify parsed, a string each, or the list of values of a repeated key.
+ */
+const webhookQuerySchema = z.record(z.string(), z.union([z.string(), z.array(z.string())]))
 
 /** Automation webhooks: the public receiving endpoint and interface reads and settings. Same permissions as scheduled tasks: project viewers can read; creators or project owners can configure and see the secret. */
 export function registerAutomationRoutes(app: FastifyInstance, ctx: AppContext, receiver: AutomationReceiver): void {
   // Read on every call: configuration may be missing at registration time.
   const publicUrl = () => publicUrlOf(ctx.db, ctx.config)
 
-  const loadProject = (projectId: string, userId: string) => {
-    const project = ctx.db.select().from(projects).where(eq(projects.id, projectId)).get()
-    if (!project || (project.ownerId !== userId && project.visibility !== 'shared')) {
-      throw notFound('project_not_found', 'Project not found.')
-    }
-    return project
-  }
+  const loadProject = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
 
   const loadTask = (taskId: string, userId: string, write: boolean): ScheduledTaskRow => {
     const task = ctx.db.select().from(scheduledTasks).where(eq(scheduledTasks.id, taskId)).get()
@@ -84,7 +87,7 @@ export function registerAutomationRoutes(app: FastifyInstance, ctx: AppContext, 
     scope.post(`${HOOKS_PREFIX}:token`, async (request, reply) => {
       const { token } = request.params as { token: string }
       const raw = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0)
-      const result = await receiver.receive(token, request.headers, request.query as Record<string, string>, raw)
+      const result = await receiver.receive(token, request.headers, parseQuery(webhookQuerySchema, request), raw)
       return reply.status(result.status).send(result.body)
     })
   })

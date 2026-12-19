@@ -16,7 +16,8 @@ import { AttachmentStore } from '../src/attachments/store.js'
 import { EventLog } from '../src/events/event-log.js'
 import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
-import { canReadConversation, registerConversationRoutes } from '../src/http/routes/conversations.js'
+import { canReadConversation } from '../src/conversations/access.js'
+import { registerConversationRoutes } from '../src/http/routes/conversations.js'
 import { registerDiscussionRoutes } from '../src/http/routes/discussions.js'
 import { registerInstructionRoutes } from '../src/http/routes/instructions.js'
 import { registerTreeRoutes } from '../src/http/routes/tree.js'
@@ -95,7 +96,7 @@ test('personal discussions isolate lists, transcripts, search, folders and memor
   const own = await create(), other = await create('other')
   assert.equal(own.projectId, null)
   assert.notEqual(conversationWorkspace(ctx.db, own.id, 'owner'), conversationWorkspace(ctx.db, other.id, 'other'))
-  assert.equal(canReadConversation(ctx, own.id, 'other'), false)
+  assert.equal(canReadConversation(ctx.db, own.id, 'other'), false)
   for (const id of [own.id, other.id]) log.append(id, { type: 'message.completed', messageId: id, role: 'user', parentToolCallId: null, blocks: [{ type: 'text', text: 'private astronomy notes' }] })
   assert.deepEqual(searchMessages(ctx.db, 'owner', 'astronomy', 10).map(row => row.conversationId), [own.id])
   const listed = (await app.inject('/api/conversations')).json<ConversationDto[]>()
@@ -205,8 +206,8 @@ test('project continuation copies only reviewed context and selected files, with
   const brief = db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, destination.id)).get()!.text
   assert.match(brief, /Approved brief/)
   assert.doesNotMatch(brief, /Private thoughts/)
-  assert.equal(canReadConversation(ctx, destination.id, 'other'), true)
-  assert.equal(canReadConversation(ctx, source.id, 'other'), false)
+  assert.equal(canReadConversation(ctx.db, destination.id, 'other'), true)
+  assert.equal(canReadConversation(ctx.db, source.id, 'other'), false)
   assert.equal((await app.inject({ url: `/api/conversations/${destination.id}/handoff`, headers: { 'x-user': 'other' } })).json().text, brief)
 })
 

@@ -1,12 +1,12 @@
 import type { ApiTokenRow, ConversationRow, Db } from '@sillage/db'
-import type { ZodError } from 'zod'
-import { HttpError } from '../http/errors.js'
+import { ZodError } from 'zod'
+import { DomainError, Refusal } from '../errors.js'
 import { resolveAgentTopic, topicRefs } from '../topics/topics.js'
 
 /** Shared by every agent request handler: the refusal the caller reads verbatim, the requester shape and error wording. */
 
-/** A request refused for a reason the agent can correct; settled as an error without being logged as a failure. */
-export class Refusal extends Error {}
+// Each service's refusal (`DecisionRefusal`, `TagRefusal`…) extends it, so the handlers need no translation.
+export { Refusal }
 
 /** Requester is a session or an account without sessions. Global MCP local clients (`docs/mcp.md`) supply `user_id` instead of conversations, with empty `id`, no worktree/task ancestry and no session-specific launch chains, provenance notes or decisions. Use `Pick` rather than whole rows so types expose only fields actually read. */
 export type Requester = Pick<ConversationRow, 'id' | 'userId' | 'agent' | 'worktreeId' | 'topicId' | 'scheduleId' | 'title'> & { projectId: string; personal?: boolean; apiToken?: ApiTokenRow; fromProject?: string }
@@ -43,11 +43,18 @@ export function topicParam(
   return { id, name: id ? topicRefs(db, [id]).get(id)?.name ?? null : null, created }
 }
 
-/** Interpolates HTTP error `{param}` placeholders because shared route errors are API-oriented but models read them verbatim. */
+/**
+ * What the agent reads when its request fails. A service error's `{param}` placeholders are filled
+ * from its params: they are worded for the interface, which interpolates them, but a model reads
+ * the message as is. A refusal has no params and is returned word for word, braces included. A
+ * payload that failed a schema is described field by field rather than as the issues' raw JSON.
+ */
 export function describeError(err: unknown): string {
-  if (err instanceof HttpError) {
-    return err.message.replace(/\{(\w+)\}/g, (_, key: string) => String(err.params?.[key] ?? key))
+  if (err instanceof DomainError && err.params) {
+    const params = err.params
+    return err.message.replace(/\{(\w+)\}/g, (_, key: string) => String(params[key] ?? key))
   }
+  if (err instanceof ZodError) return describeZod(err)
   return err instanceof Error ? err.message : String(err)
 }
 

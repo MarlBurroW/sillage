@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { ZodError } from 'zod'
+import { z, ZodError } from 'zod'
 import {
   OPENCODE_RUNTIME_KINDS,
   beginOpencodeAttemptBodySchema,
@@ -19,8 +19,12 @@ import {
 } from '@sillage/protocol'
 import { probeEndpoint, type OpencodeCustomProviders } from '../../agents/opencode/custom-providers.js'
 import { OpencodeProvidersUnsupported, type OpencodeProviders } from '../../agents/opencode/providers.js'
-import { HttpError } from '../errors.js'
+import { DomainError, badRequest, notFound, conflict } from '../errors.js'
+import { parseQuery, queryFlag } from '../query.js'
 import { requireAdmin } from '../require-user.js'
+
+/** `?refresh=1` asks OpenCode for its catalogs again. */
+const refreshQuerySchema = z.object({ refresh: queryFlag })
 
 type Providers = Pick<OpencodeProviders,
   'list' | 'connect' | 'begin' | 'status' | 'complete' | 'cancel' | 'disconnect' | 'disconnectAll' | 'activate' | 'rename'>
@@ -39,11 +43,11 @@ interface OfferedModels {
 export function registerOpencodeProviderRoutes(app: FastifyInstance, providers: Providers, custom: CustomProviders, offered: OfferedModels): void {
   const failed = (err: unknown) => {
     // A body that does not validate is the caller's mistake, not OpenCode's.
-    if (err instanceof HttpError || err instanceof ZodError) return err
+    if (err instanceof DomainError || err instanceof ZodError) return err
     if (err instanceof OpencodeProvidersUnsupported) {
-      return new HttpError(409, 'opencode_providers_v1', 'Connecting providers from Sillage needs OpenCode 2: update it in Settings › CLI versions, or run `opencode auth login`.')
+      return conflict('opencode_providers_v1', 'Connecting providers from Sillage needs OpenCode 2: update it in Settings › CLI versions, or run `opencode auth login`.')
     }
-    return new HttpError(502, 'opencode_providers_failed', 'OpenCode could not do it: {error}.', { error: err instanceof Error ? err.message : String(err) })
+    return new DomainError('opencode_providers_failed', 'OpenCode could not do it: {error}.', { status: 502, params: { error: err instanceof Error ? err.message : String(err) } })
   }
   /** Runs one administrator action on OpenCode, in the route's own error vocabulary. */
   const run = async <T>(request: Parameters<typeof requireAdmin>[0], action: () => Promise<T>): Promise<T> => {
@@ -103,12 +107,12 @@ export function registerOpencodeProviderRoutes(app: FastifyInstance, providers: 
   app.put('/api/opencode/custom-providers/:id', async (request, reply) => {
     await run(request, async () => {
       const { provider, key } = saveOpencodeCustomProviderBodySchema.parse(request.body)
-      if (provider.id !== idOf(request)) throw new HttpError(400, 'invalid_request', 'The provider ID does not match the address.')
+      if (provider.id !== idOf(request)) throw badRequest('invalid_request', 'The provider ID does not match the address.')
       // A new ID that OpenCode's catalog already uses would be merged into that provider instead
       // of declaring one. A runtime's ID is OpenCode's on purpose: only its address moves.
       if (!custom.has(provider.id) && !OPENCODE_RUNTIME_KINDS.includes(provider.kind)
         && (await providers.list()).some((entry) => entry.id === provider.id)) {
-        throw new HttpError(409, 'opencode_provider_id_taken', 'OpenCode already has a provider named “{id}”: choose another identifier.', { id: provider.id })
+        throw conflict('opencode_provider_id_taken', 'OpenCode already has a provider named “{id}”: choose another identifier.', { id: provider.id })
       }
       custom.save(provider)
       if (key) await providers.connect(provider.id, { method: 'key', key })
@@ -119,7 +123,7 @@ export function registerOpencodeProviderRoutes(app: FastifyInstance, providers: 
   app.delete('/api/opencode/custom-providers/:id', async (request, reply) => {
     await run(request, async () => {
       const id = idOf(request)
-      if (!custom.has(id)) throw new HttpError(404, 'not_found', 'This provider is not declared in Sillage.')
+      if (!custom.has(id)) throw notFound('not_found', 'This provider is not declared in Sillage.')
       // Its accounts first, while OpenCode still knows the provider. An OpenCode that cannot
       // answer must not keep the entry in place: the declaration is Sillage's to drop.
       await providers.disconnectAll(id).catch(() => undefined)
@@ -132,14 +136,14 @@ export function registerOpencodeProviderRoutes(app: FastifyInstance, providers: 
 
   /** Reading may start an OpenCode server, like the model picker's catalog it shares. */
   app.get('/api/opencode/provider-models', (request): Promise<OpencodeProviderModelsListDto> =>
-    run(request, async () => ({ providers: await offered.list((request.query as { refresh?: string }).refresh === '1') })))
+    run(request, async () => ({ providers: await offered.list(parseQuery(refreshQuerySchema, request).refresh) })))
 
   app.put('/api/opencode/provider-models/:id', async (request, reply) => {
     await run(request, async () => {
       const id = idOf(request)
       const { shown } = setOpencodeShownModelsBodySchema.parse(request.body)
       if (shown?.some((value) => !value.startsWith(`${id}/`))) {
-        throw new HttpError(400, 'invalid_request', 'Every model must belong to the provider “{id}”.', { id })
+        throw badRequest('invalid_request', 'Every model must belong to the provider “{id}”.', { id })
       }
       offered.set(id, shown)
     })

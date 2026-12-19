@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { SillageEvent } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import type { SessionManager } from '../sessions/session-manager.js'
+import { Refusal } from '../errors.js'
 
 type OfferedEvent = Extract<SillageEvent, { type: 'user_browser.offered' }>
 
@@ -9,7 +10,7 @@ type OfferedEvent = Extract<SillageEvent, { type: 'user_browser.offered' }>
 const MAX_PURPOSE_CHARS = 300
 
 /** Agent-facing refusals returned verbatim. */
-export class UserBrowserOfferRefusal extends Error {}
+export class UserBrowserOfferRefusal extends Refusal {}
 
 /** The open offer of a conversation, if any. */
 export function pendingOffer(log: EventLog, conversationId: string): OfferedEvent | null {

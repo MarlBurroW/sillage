@@ -7,8 +7,12 @@ import type { AppContext } from '../context.js'
 import type { EventLog } from '../../events/event-log.js'
 import { ConversationExports } from '../../exports/service.js'
 import { EXPORT_CSP, EXPORT_SANDBOX, renderUnavailable } from '../../exports/render.js'
+import { parseQuery, queryFlag } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { attachmentHeader } from '../attachment-header.js'
+
+/** The rendering a page shows, and `?download=1` to save it as a file instead. */
+const artifactQuerySchema = z.object({ revision: z.coerce.number().int().positive(), download: queryFlag })
 
 function headers(reply: FastifyReply): FastifyReply {
   return reply.header('cache-control', 'private, no-store').header('referrer-policy', 'no-referrer')
@@ -20,7 +24,6 @@ export function registerExportRoutes(app: FastifyInstance, ctx: AppContext, log:
   const exports = new ConversationExports(ctx, log)
   app.addHook('onClose', () => exports.stop())
   const idOf = (params: unknown) => z.object({ id: z.string().min(1).max(200) }).parse(params).id
-  const revision = (query: unknown) => z.object({ revision: z.coerce.number().int().positive() }).parse(query).revision
 
   app.post('/api/conversations/:id/exports', (request, reply) => {
     const user = requireUser(request)
@@ -36,7 +39,7 @@ export function registerExportRoutes(app: FastifyInstance, ctx: AppContext, log:
     return exports.get(idOf(request.params), requireUser(request).id, true)
   })
   app.get('/api/exports/:id/items', (request, reply) => {
-    const { offset, query } = z.object({ offset: z.coerce.number().int().nonnegative().default(0), query: z.string().max(500).default('') }).parse(request.query)
+    const { offset, query } = parseQuery(z.object({ offset: z.coerce.number().int().nonnegative().default(0), query: z.string().max(500).default('') }), request)
     reply.header('cache-control', 'no-store')
     return exports.items(idOf(request.params), requireUser(request).id, offset, query)
   })
@@ -55,9 +58,12 @@ export function registerExportRoutes(app: FastifyInstance, ctx: AppContext, log:
   app.post('/api/exports/:id/render', (request, reply) =>
     reply.code(202).send(exports.render(idOf(request.params), requireUser(request).id, exportRenderSchema.parse(request.body))))
   app.get('/api/exports/:id/html', (request, reply) => {
-    const artifact = exports.artifact(idOf(request.params), requireUser(request).id, revision(request.query))
+    const id = idOf(request.params)
+    const user = requireUser(request)
+    const { revision, download } = parseQuery(artifactQuerySchema, request)
+    const artifact = exports.artifact(id, user.id, revision)
     headers(reply).type('text/html; charset=utf-8')
-    if ((request.query as { download?: string }).download === '1') {
+    if (download) {
       reply.header('content-disposition', attachmentHeader(artifact.title.replace(/[/\\]/g, '-') + '.html'))
     }
     return reply.send(createReadStream(artifact.file))

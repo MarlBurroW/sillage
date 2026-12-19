@@ -8,8 +8,9 @@ import { pipeline } from 'node:stream/promises'
 import { eq } from 'drizzle-orm'
 import { projects, worktrees, type ConversationRow, type Db } from '@sillage/db'
 import { MAX_UPLOAD_BYTES, type TreeEntryDto } from '@sillage/protocol'
-import { HttpError, notFound } from './http/errors.js'
+import { DomainError, notFound, badRequest, conflict } from './errors.js'
 import { isUnder, samePath } from './agents/paths.js'
+import { requireReadableProject } from './projects/access.js'
 
 /**
  * Conversation working directory and boundaries for paths inside it.
@@ -38,11 +39,7 @@ export function conversationWorkspace(db: Db, conversationId: string, userId: st
  * `conversationWorkspace` for the project panel, where no conversation exists.
  */
 export function projectWorkspace(db: Db, projectId: string, userId: string): string {
-  const row = db.select().from(projects).where(eq(projects.id, projectId)).get()
-  if (!row || (row.ownerId !== userId && row.visibility !== 'shared')) {
-    throw notFound('project_not_found', 'Project not found.')
-  }
-  return row.workspacePath
+  return requireReadableProject(db, projectId, userId, { archived: 'include' }).workspacePath
 }
 
 /**
@@ -60,7 +57,7 @@ export function assertWorkingDirectory(dir: string): void {
     // Missing or unreadable: both leave the CLI without a working directory.
   }
   if (!exists) {
-    throw new HttpError(409, 'working_directory_missing', `The working directory ${dir} no longer exists. Restore it, or move the project or worktree to its new location.`, { path: dir })
+    throw conflict('working_directory_missing', `The working directory ${dir} no longer exists. Restore it, or move the project or worktree to its new location.`, { path: dir })
   }
 }
 
@@ -126,8 +123,8 @@ function escapes(root: string, absolute: string): boolean {
 }
 
 /** Names the requested path, never a symlink target: the refusal must not reveal where a link leads. */
-function outsideWorkspace(relativePath: string): HttpError {
-  return new HttpError(400, 'path_outside_workspace', 'Path {path} is outside the working directory.', {
+function outsideWorkspace(relativePath: string): DomainError {
+  return badRequest('path_outside_workspace', 'Path {path} is outside the working directory.', {
     path: relativePath,
   })
 }
@@ -150,7 +147,7 @@ export function resolveMention(
  */
 export function refuseGitInternals(relativePath: string): void {
   if (relativePath.split('/').includes('.git')) {
-    throw new HttpError(400, 'git_internals', 'The .git folder cannot be manipulated here.')
+    throw badRequest('git_internals', 'The .git folder cannot be manipulated here.')
   }
 }
 
@@ -173,7 +170,7 @@ export async function createEntry(
 
   const absolute = await resolveEntryInside(root, relativePath)
   if (await exists(absolute)) {
-    throw new HttpError(409, 'entry_exists', '{name} already exists.', { name })
+    throw conflict('entry_exists', '{name} already exists.', { name })
   }
 
   try {
@@ -182,7 +179,7 @@ export async function createEntry(
     // the check above informs the caller; this one enforces the rule.
     else await writeFile(absolute, '', { flag: 'wx' })
   } catch (err) {
-    throw new HttpError(400, 'create_failed', 'Could not create {name}: {reason}.', {
+    throw badRequest('create_failed', 'Could not create {name}: {reason}.', {
       name,
       reason: err instanceof Error ? err.message : String(err),
     })
@@ -218,8 +215,9 @@ export async function writeUpload(
   // value and scale, and sharing one message would say
   // 'maximum 10240 MB' where gigabytes are expected.
   const tooLarge = (): never => {
-    throw new HttpError(413, 'upload_too_large', 'File is too large (maximum {maxGb} GB).', {
-      maxGb: Math.round(MAX_UPLOAD_BYTES / 1024 / 1024 / 1024),
+    throw new DomainError('upload_too_large', 'File is too large (maximum {maxGb} GB).', {
+      status: 413,
+      params: { maxGb: Math.round(MAX_UPLOAD_BYTES / 1024 / 1024 / 1024) },
     })
   }
 
@@ -233,7 +231,7 @@ export async function writeUpload(
       tooLarge()
     }
   } catch (err) {
-    if (err instanceof HttpError) throw err
+    if (err instanceof DomainError) throw err
 
     // A partial file is worse than no file: the tree would show an apparently
     // normal entry truncated halfway through. Unless opening failed, in which
@@ -242,10 +240,10 @@ export async function writeUpload(
     if (!existed) await unlink(absolute).catch(() => {})
 
     if (existed) {
-      throw new HttpError(409, 'entry_exists', '{name} already exists.', { name: relativePath })
+      throw conflict('entry_exists', '{name} already exists.', { name: relativePath })
     }
     if (onTooLarge()) tooLarge()
-    throw new HttpError(400, 'upload_failed', 'Could not write {path}: {reason}.', {
+    throw badRequest('upload_failed', 'Could not write {path}: {reason}.', {
       path: relativePath,
       reason: err instanceof Error ? err.message : String(err),
     })
@@ -269,17 +267,17 @@ export async function moveEntry(root: string, from: string, to: string): Promise
   // it on some systems and accepts it on others, so enforce the rule here.
   // A case-only rename on macOS or Windows is the same entry, not a move into itself.
   if (!samePath(source, destination) && isUnder(source, destination)) {
-    throw new HttpError(400, 'move_into_self', 'A folder cannot be moved into itself.')
+    throw badRequest('move_into_self', 'A folder cannot be moved into itself.')
   }
   if (await exists(destination)) {
-    throw new HttpError(409, 'entry_exists', '{name} already exists.', { name: to })
+    throw conflict('entry_exists', '{name} already exists.', { name: to })
   }
 
   try {
     await mkdir(dirname(destination), { recursive: true })
     await rename(source, destination)
   } catch (err) {
-    throw new HttpError(400, 'move_failed', 'Could not move {from} to {to}: {reason}.', {
+    throw badRequest('move_failed', 'Could not move {from} to {to}: {reason}.', {
       from,
       to,
       reason: err instanceof Error ? err.message : String(err),
@@ -369,13 +367,13 @@ export async function copyEntry(root: string, from: string, toParent: string): P
   const source = await resolveRealInside(root, from)
   // The copy lands wherever the parent really is.
   const parent = await resolveRealInside(root, toParent).catch((err: unknown) => {
-    if (err instanceof HttpError && err.code === 'entry_not_found') {
+    if (err instanceof DomainError && err.code === 'entry_not_found') {
       throw notFound('directory_not_found', 'Directory {path} does not exist.', { path: toParent })
     }
     throw err
   })
   if (isUnder(source, parent)) {
-    throw new HttpError(400, 'copy_into_self', 'A folder cannot be copied into itself.')
+    throw badRequest('copy_into_self', 'A folder cannot be copied into itself.')
   }
   if (!(await stat(parent).catch(() => null))?.isDirectory()) {
     throw notFound('directory_not_found', 'Directory {path} does not exist.', { path: toParent })
@@ -404,7 +402,7 @@ export async function copyEntry(root: string, from: string, toParent: string): P
       if ((err as NodeJS.ErrnoException).code !== 'ERR_FS_CP_EEXIST') {
         await rm(destination, { recursive: true, force: true }).catch(() => {})
       }
-      throw new HttpError(400, 'copy_failed', 'Could not copy {from}: {reason}.', {
+      throw badRequest('copy_failed', 'Could not copy {from}: {reason}.', {
         from,
         reason: err instanceof Error ? err.message : String(err),
       })
@@ -413,7 +411,7 @@ export async function copyEntry(root: string, from: string, toParent: string): P
     return toParent ? `${toParent}/${candidate}` : candidate
   }
 
-  throw new HttpError(409, 'entry_exists', '{name} already exists.', { name })
+  throw conflict('entry_exists', '{name} already exists.', { name })
 }
 
 /** Deletes an entry, including a directory and its contents. */
@@ -422,14 +420,14 @@ export async function deleteEntry(root: string, relativePath: string): Promise<v
 
   const absolute = await resolveEntryInside(root, relativePath)
   if (absolute === resolve(root)) {
-    throw new HttpError(400, 'delete_root', 'The working directory cannot be deleted.')
+    throw badRequest('delete_root', 'The working directory cannot be deleted.')
   }
   if (!(await exists(absolute))) throw notFound('entry_not_found', 'Entry not found.')
 
   try {
     await rm(absolute, { recursive: true, force: true })
   } catch (err) {
-    throw new HttpError(400, 'delete_failed', 'Could not delete {path}: {reason}.', {
+    throw badRequest('delete_failed', 'Could not delete {path}: {reason}.', {
       path: relativePath,
       reason: err instanceof Error ? err.message : String(err),
     })
@@ -456,7 +454,7 @@ export async function listDirectory(
   try {
     entries = await readdir(absolute, { withFileTypes: true })
   } catch (err) {
-    throw new HttpError(404, 'directory_unreadable', 'Directory {path} is unreadable: {reason}.', {
+    throw notFound('directory_unreadable', 'Directory {path} is unreadable: {reason}.', {
       path: relativePath,
       reason: err instanceof Error ? err.message : String(err),
     })

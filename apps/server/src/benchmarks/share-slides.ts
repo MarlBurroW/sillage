@@ -4,13 +4,13 @@ import {
   compareVariants,
   deliverableKind,
   distanceFromBest,
+  effortOf,
   eligibleRuns,
   median,
   niceCeiling,
   rankValues,
   runTotalTokens,
   variantAgent,
-  variantEffort,
   variantMeasure,
   type AgentKind,
   type BenchmarkComparison,
@@ -157,7 +157,7 @@ export function renderBenchmarkSlides(page: SharePage): string {
       const runs = page.runs.filter((item) => item.run.variantId === variant.id)
       const agent = variantAgent(variant)
       return {
-        id: variant.id, index, letter: letterOf(index), variant, agent, cli: agents[agent], effort: variantEffort(variant.config),
+        id: variant.id, index, letter: letterOf(index), variant, agent, cli: agents[agent], effort: effortOf(variant.config) || null,
         runs, shown: representative(runs), revealAt: 0,
       }
     })

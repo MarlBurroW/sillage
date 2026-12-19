@@ -1,6 +1,6 @@
 import MarkdownIt from 'markdown-it'
 import { EXPORT_MAX_BYTES, type AgentKind } from '@sillage/protocol'
-import { badRequest } from '../http/errors.js'
+import { badRequest } from '../errors.js'
 import { exportText } from './labels.js'
 import { toolCategory, type ExportDocument } from './source.js'
 

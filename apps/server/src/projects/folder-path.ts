@@ -2,7 +2,7 @@ import { constants, existsSync, realpathSync } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { samePath } from '../agents/paths.js'
-import { badRequest, forbidden, notFound } from '../http/errors.js'
+import { badRequest, forbidden, notFound } from '../errors.js'
 
 const DENIED_PREFIXES = ['/proc', '/sys', '/dev', '/run']
 

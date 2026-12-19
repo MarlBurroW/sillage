@@ -3,7 +3,7 @@ import type { Db } from '@sillage/db'
 import { resolveRealInside } from './workspace.js'
 import { readableConversation } from './conversations/access.js'
 import { linkedWorktreePaths } from './worktrees/linked.js'
-import { notFound } from './http/errors.js'
+import { notFound } from './errors.js'
 import { previousProjectRoots } from './conversations/project-transfer.js'
 import { conversationOutputsFile, isConversationOutputsPath } from './conversations/outputs.js'
 

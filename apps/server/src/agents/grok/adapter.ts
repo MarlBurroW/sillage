@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {
   AGENT_CAPABILITIES,
+  type AgentCapabilities,
   CLI_DEFAULT,
   type AgentConfig,
   type AgentModelsDto,
@@ -47,7 +48,8 @@ export class GrokAdapter implements AgentAdapter {
   readonly kind = 'grok' as const
   readonly label = 'Grok Build'
   readonly binary: string
-  readonly capabilities = AGENT_CAPABILITIES.grok
+  /** The same row for every release: no difference between versions is known for these behaviours. */
+  capabilities(): AgentCapabilities { return AGENT_CAPABILITIES.grok }
   /** ACP v1 with Grok Build `_x.ai/…` extensions, probed on 1.0.62. Event `raw` is incoming `session/update`, or `session/prompt` responses for turn completion. */
   readonly rawFormat = 'grok-acp@v1'
   readonly cli: CliBinary

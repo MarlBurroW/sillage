@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { forkSession } from '@anthropic-ai/claude-agent-sdk'
 import {
   AGENT_CAPABILITIES,
+  type AgentCapabilities,
   CLI_DEFAULT,
   type AgentConfig,
   type AgentModelDto,
@@ -42,7 +43,8 @@ export class ClaudeAdapter implements AgentAdapter {
   readonly kind = 'claude' as const
   readonly label = 'Claude Code'
   readonly binary: string
-  readonly capabilities = AGENT_CAPABILITIES.claude
+  /** The same row for every release: no difference between versions is known for these behaviours. */
+  capabilities(): AgentCapabilities { return AGENT_CAPABILITIES.claude }
   readonly rawFormat = 'claude-agent-sdk@0.3'
 
   /** One catalog and quota probe per daemon: both launch CLIs, so avoid repeating per request. Separate caches because models change only between CLI versions while usage changes continuously. */

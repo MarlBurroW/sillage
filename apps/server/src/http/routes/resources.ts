@@ -9,7 +9,7 @@ import { visibleConsumers } from '../../resources/visible.js'
 import { detectChannel } from '../../update/channel.js'
 import { serviceView } from '../../services/visible.js'
 import type { AppContext } from '../context.js'
-import { HttpError } from '../errors.js'
+import { conflict } from '../errors.js'
 import { requireAdmin, requireUser } from '../require-user.js'
 
 export function registerResourceRoutes(app: FastifyInstance, ctx: AppContext): void {
@@ -53,7 +53,7 @@ export function registerResourceRoutes(app: FastifyInstance, ctx: AppContext): v
   // Folder sizes reveal every project of the machine: administrators only.
   const diskAccess = (request: Parameters<typeof requireUser>[0]) => {
     requireAdmin(request)
-    if (process.platform !== 'linux') throw new HttpError(409, 'disk_usage_unsupported', 'Measuring folders requires Linux.')
+    if (process.platform !== 'linux') throw conflict('disk_usage_unsupported', 'Measuring folders requires Linux.')
   }
 
   app.get('/api/resources/disk', async (request): Promise<DiskUsageDto> => {

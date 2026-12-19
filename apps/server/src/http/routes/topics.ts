@@ -1,12 +1,11 @@
 import type { EventEmitter } from 'node:events'
-import { eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
-import { projects } from '@sillage/db'
 import { createTopicBodySchema, reorderTopicsBodySchema, setConversationTopicBodySchema, updateTopicBodySchema } from '@sillage/protocol'
 import { readableConversation } from '../../conversations/access.js'
 import type { AppContext } from '../context.js'
 import { notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
+import { requireReadableProject } from '../../projects/access.js'
 import { createTopic, deleteTopic, listTopics, loadTopic, reorderTopics, setConversationTopic, updateTopic } from '../../topics/topics.js'
 
 /**
@@ -20,10 +19,7 @@ import { createTopic, deleteTopic, listTopics, loadTopic, reorderTopics, setConv
 export function registerTopicRoutes(app: FastifyInstance, ctx: AppContext, statusBus?: Pick<EventEmitter, 'emit'>): void {
   const changed = () => statusBus?.emit('lists')
   const loadProject = (projectId: string, userId: string): void => {
-    const project = ctx.db.select({ ownerId: projects.ownerId, visibility: projects.visibility }).from(projects).where(eq(projects.id, projectId)).get()
-    if (!project || (project.ownerId !== userId && project.visibility !== 'shared')) {
-      throw notFound('project_not_found', 'Project not found.')
-    }
+    requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
   }
 
   app.get('/api/projects/:id/topics', async (request) => {

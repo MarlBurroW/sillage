@@ -16,8 +16,8 @@ import { NOTIFICATIONS_PATH, nextScheduleRun, parseAgentConfig, type ScheduleRun
 import type { AgentRegistry } from '../agents/registry.js'
 import { createConversation } from '../conversations/create.js'
 import type { EventLog } from '../events/event-log.js'
-import type { AppContext } from '../http/context.js'
-import { HttpError, conflict } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { conflict, notFound } from '../errors.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { buildWebhookPrompt } from '../automations/prompt.js'
 import { eventOf, setDeliveryOutcome } from '../automations/webhooks.js'
@@ -115,7 +115,7 @@ export class TaskScheduler {
   /** 'Run now' leaves the next scheduled run unchanged: a trial rather than a cadence change. Checks also run unless explicitly skipped, enabling full task testing including scripts. */
   async runNow(taskId: string, options: { skipCheck?: boolean } = {}): Promise<ScheduledRunRow> {
     const task = this.ctx.db.select().from(scheduledTasks).where(eq(scheduledTasks.id, taskId)).get()
-    if (!task) throw new HttpError(404, 'schedule_not_found', 'Scheduled task not found.')
+    if (!task) throw notFound('schedule_not_found', 'Scheduled task not found.')
     if (readCadence(task.cadence).kind === 'webhook') {
       throw conflict('automation_needs_delivery', 'A webhook automation runs from a received call: replay one from its log.')
     }

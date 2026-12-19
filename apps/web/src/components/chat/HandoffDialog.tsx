@@ -6,13 +6,13 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   agentKindSchema,
-  defaultConfigFor,
   type AgentConfig,
   type AgentKind,
   type ConversationDto,
 } from '@sillage/protocol'
 import { AGENT_LABELS, AGENT_META, AgentIcon } from '../AgentIcon'
-import { catalogModel, unavailableReason, useAgentAvailability, useAgentModels } from '../../lib/agents'
+import { availabilityOf, catalogModel, unavailableReason, useAgentAvailability, useAgentModels } from '../../lib/agents'
+import { startingConfig } from '../../lib/card-launch'
 import { handoffConversation } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
 import { useProjects } from '../../lib/projects'
@@ -55,15 +55,12 @@ export function HandoffDialog({
   // Initially select the first other installed CLI rather than requiring extra clicks from a disabled option.
   const agent =
     chosen ??
-    others.find((candidate) => unavailableReason(availability?.agents.find((a) => a.agent === candidate)) === null) ??
+    others.find((candidate) => unavailableReason(availabilityOf(availability?.agents, candidate)) === null) ??
     others[0]!
 
   const { data: catalog, isPending: modelsPending } = useAgentModels(agent, open)
   const project = projects?.find((entry) => entry.id === source.projectId)
-  const defaults = useMemo(
-    () => project?.defaultConfig[agent] ?? userSettings?.agentDefaults[agent] ?? defaultConfigFor(agent),
-    [project, userSettings, agent],
-  )
+  const defaults = useMemo(() => startingConfig(project, userSettings, agent), [project, userSettings, agent])
   // Like drafts, discard configuration when switching CLIs.
   const [config, setConfig] = useState<AgentConfig | null>(null)
   const effective = config?.agent === agent ? config : defaults
@@ -73,7 +70,7 @@ export function HandoffDialog({
   const [error, setError] = useState<string | null>(null)
 
   const agentOptions = others.map((candidate) => {
-    const entry = availability?.agents.find((a) => a.agent === candidate)
+    const entry = availabilityOf(availability?.agents, candidate)
     return {
       value: candidate,
       label: AGENT_LABELS[candidate],
@@ -81,7 +78,7 @@ export function HandoffDialog({
       icon: <AgentIcon agent={candidate} size={15} />,
     }
   })
-  const selectedAvailability = availability?.agents.find((a) => a.agent === agent)
+  const selectedAvailability = availabilityOf(availability?.agents, agent)
   const blocked = unavailableReason(selectedAvailability)
   // `blocked` stays null while availability loads: usage probes wait until the CLI is known to be
   // installed, or a disabled one answers with refusals.

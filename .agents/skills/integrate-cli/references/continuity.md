@@ -110,13 +110,15 @@ correctly after a restart. Inject on creation only, never on resume, and keep th
   - Claude: the `uuid` of the top-level `message.completed`;
   - Codex: `turn.id` on `turn.completed`;
   - Grok: counts `turn.completed`, so an extra `turn.completed` shifts the cut.
-- **Portable fork**, for a CLI without a native fork. The adapter throws `ForkError`, and
-  the route builds a handoff from the source into **the same CLI**, up to the selected turn
-  (`readHandoffItems(log, id, throughSeq)`). It journals the `portable_fork` notice.
+- **Portable fork**, for a CLI without a native fork. The route builds a handoff from the
+  source into **the same CLI**, up to the selected turn (`readHandoffItems(log, id,
+  throughSeq)`), and journals the `portable_fork` notice.
   - Reasoning, attachments and native state are not copied.
-  - The condition is hardcoded today (`source.agent === 'antigravity'` in
-    `http/routes/conversations.ts`). Add your kind there, or better, replace the condition
-    with a capability.
+  - The route takes it when the installed release has no `nativeFork` capability
+    (`installedCapabilities` in `http/routes/conversations.ts`), or when the session moved
+    between projects (`project_move_fork`). A CLI without a native fork needs nothing more
+    than `nativeFork: false`. A `ForkError` from a native fork fails the request
+    (`fork_failed`).
   - Don't trust a fork RPC that answers `{}`: Antigravity's is a stub.
 - **Chains.** A branch of a continuation inherits its block.
   - `InheritedHandoff` gets at most half the budget, so repeated forks and transfers don't

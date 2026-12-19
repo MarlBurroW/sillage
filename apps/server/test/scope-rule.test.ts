@@ -8,7 +8,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { browserProfiles, conversationBrowserProfiles, conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users } from '@sillage/db'
+import { browserProfiles, conversationBrowserProfiles, conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users, type ApiTokenRow } from '@sillage/db'
 import { DEFAULT_CLAUDE_CONFIG, type McpServer, type McpServerListDto } from '@sillage/protocol'
 import { proposeMcpInstall } from '../src/agents/mcp-install.js'
 import { proposeSkillInstall } from '../src/skill-library/agent-install.js'
@@ -17,6 +17,7 @@ import { SkillLibrary } from '../src/skill-library/store.js'
 import { registerSkillInstallRoutes } from '../src/http/routes/skill-installs.js'
 import { liveSessionContext } from '../src/agents/overview.js'
 import { transferTarget } from '../src/conversations/project-transfer.js'
+import { readableProjectsFilter } from '../src/projects/access.js'
 import type { Config } from '../src/config.js'
 import { EventLog } from '../src/events/event-log.js'
 import type { AppContext } from '../src/http/context.js'
@@ -27,6 +28,12 @@ import { registerMcpRoutes } from '../src/http/routes/mcp.js'
 import { registerMemoryRoutes } from '../src/http/routes/memory.js'
 import { registerFileRoutes } from '../src/http/routes/files.js'
 import { registerProjectRoutes } from '../src/http/routes/projects.js'
+import { registerCardRoutes } from '../src/http/routes/cards.js'
+import { registerWorktreeRoutes } from '../src/http/routes/worktrees.js'
+import { registerTerminalRoutes } from '../src/http/routes/terminals.js'
+import { loadProjectForToken } from '../src/http/v1/access.js'
+import type { WorktreeStatusService } from '../src/worktrees/status-service.js'
+import type { WorktreeCleanup } from '../src/worktrees/cleanup.js'
 import type { AttachmentStore } from '../src/attachments/store.js'
 import type { CloneJobs } from '../src/clone-jobs.js'
 import type { TerminalManager } from '../src/terminals/terminal-manager.js'
@@ -526,6 +533,72 @@ test('acting on other projects is project configuration, and reaches only what t
   const member = tool('c-member', 'list_sessions', { project: 'private' })
   assert.equal(member.isError, true)
   assert.match(member.content[0]!.text, /No project “private” accessible/)
+})
+
+test('reading projects: agent tools see what the interface shows the session account, and lose it with the interface', async (t) => {
+  const { db, dir, call, tool } = await harness(t)
+  db.insert(projects).values({ id: 'archived', name: 'archived', workspacePath: dir, ownerId: 'owner', visibility: 'shared', archivedAt: 1, createdAt: 1 }).run()
+  db.insert(projects).values({ id: 'member-own', name: 'member-own', workspacePath: dir, ownerId: 'member', visibility: 'private', createdAt: 1 }).run()
+  db.insert(conversations).values({
+    id: 'c-admin', projectId: 'shared', userId: 'admin', agent: 'claude', title: 'admin', status: 'idle',
+    config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), createdAt: 1, updatedAt: 1,
+  } as typeof conversations.$inferInsert).run()
+
+  // `sillage-mcp.mjs` keeps its own SQL copy of the read rule (`visibleProjects`). Its project list
+  // must match the server's rule and the navigation list: owned or shared, archived left out, and
+  // nothing more for an administrator.
+  const expected = { admin: ['shared'], owner: ['private', 'shared'], member: ['member-own', 'shared'] }
+  for (const [user, ids] of Object.entries(expected)) {
+    const listed = [...tool(`c-${user}`, 'list_projects').content[0]!.text.matchAll(/\(id ([^)]+)\)/g)].map((match) => match[1]).sort()
+    const navigation = ((await call(user, 'GET', '/api/projects')).body as { id: string }[]).map((project) => project.id).sort()
+    const rule = db.select({ id: projects.id }).from(projects).where(readableProjectsFilter(user, { includeArchived: false })).all().map((row) => row.id).sort()
+    assert.deepEqual(listed, ids, user)
+    assert.deepEqual(navigation, ids, user)
+    assert.deepEqual(rule, ids, user)
+  }
+
+  // A session already running in a project loses it when the owner stops sharing it, on both sides.
+  for (const user of ['owner', 'member']) {
+    assert.equal((await call(user, 'GET', '/api/projects/shared/folders')).status, 200, user)
+    assert.equal(tool(`c-${user}`, 'list_project_folders').isError, undefined, user)
+  }
+  db.update(projects).set({ visibility: 'private' }).where(eq(projects.id, 'shared')).run()
+  assert.equal((await call('member', 'GET', '/api/projects/shared/folders')).code, 'project_not_found')
+  const refused = tool('c-member', 'list_project_folders')
+  assert.equal(refused.isError, true)
+  assert.match(refused.content[0]!.text, /unavailable to this session/)
+  assert.equal((await call('owner', 'GET', '/api/projects/shared/folders')).status, 200)
+  assert.equal(tool('c-owner', 'list_project_folders').isError, undefined)
+})
+
+test('reading a project through the interface: every loader follows the read rule, archived projects included; the v1 API leaves them out', async (t) => {
+  const { app, db, dir, call } = await harness(t)
+  db.insert(projects).values({ id: 'archived', name: 'archived', workspacePath: dir, ownerId: 'owner', visibility: 'shared', archivedAt: 1, createdAt: 1 }).run()
+  db.insert(projects).values({ id: 'archived-private', name: 'archived-private', workspacePath: dir, ownerId: 'owner', visibility: 'private', archivedAt: 1, createdAt: 1 }).run()
+  // Each route file wrote its project loader out by hand before `projects/access.ts`; one archived
+  // policy slipping on one of them would go unseen. No stub below is reached for a project without
+  // cards, trees or terminals.
+  const ctx = { db, config: {} as Config }
+  registerCardRoutes(app, ctx, {} as AttachmentStore)
+  registerWorktreeRoutes(app, ctx, {} as WorktreeStatusService, {} as WorktreeCleanup)
+  registerTerminalRoutes(app, ctx, {} as SessionManager, { list: () => [] } as unknown as TerminalManager)
+
+  const reads = ['cards', 'card-tags', 'topics', 'worktrees', 'terminals', 'instructions', 'memory', 'folders']
+  const token = { projectIds: '[]' } as ApiTokenRow
+  for (const user of ['admin', 'owner', 'member']) {
+    for (const project of ['shared', 'private', 'archived', 'archived-private']) {
+      // Owned, or shared; an administrator who owns nothing reads only what is shared.
+      const readable = user === 'owner' || !project.endsWith('private')
+      for (const route of reads) {
+        const { status, code } = await call(user, 'GET', `/api/projects/${project}/${route}`)
+        assert.deepEqual([status, code], readable ? [200, null] : [404, 'project_not_found'], `${user}, ${route} of ${project}`)
+      }
+      // An API token borrows the account's reach, without the archived projects its discovery hides.
+      const reach = () => loadProjectForToken(ctx, token, user, project).id
+      if (readable && !project.startsWith('archived')) assert.equal(reach(), project, `${user}, v1 on ${project}`)
+      else assert.throws(reach, { status: 404, code: 'project_not_found' }, `${user}, v1 on ${project}`)
+    }
+  }
 })
 
 test('only project owners manage attached folders, and every viewer may edit their files', async t => {

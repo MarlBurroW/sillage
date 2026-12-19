@@ -211,7 +211,7 @@ test('a global installation is selected in the requesting conversation and decli
   const install = { decision: 'installed' as const, name: 'slack', transport: slack.transport, scope: 'project' as const }
   await assert.rejects(
     answerMcpInstall({ db, log, secrets, sessions }, row, slack, { ...install, secrets: { SLACK: 'overwrite' } }, OWNER),
-    { code: 'mcp_install_secret_exists', statusCode: 403 },
+    { code: 'mcp_install_secret_exists', status: 403 },
   )
   assert.equal(secrets.resolve('SLACK'), 'stored-by-admin')
   assert.equal(db.select().from(mcpServers).all().length, 1)

@@ -2,6 +2,7 @@ import { PanelEmptyState } from './PanelEmptyState'
 import { CircleAlert, CircleCheck, KeyRound, Loader, Plug, PlugZap, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { AgentKind, McpServerState, McpServerStatus } from '@sillage/protocol'
+import { useAgentCapabilities } from '../../lib/agents'
 import { reconnectMcpServer, useConversation } from '../../lib/conversations'
 import { serversForProject, useMcpOAuth, useMcpServers, usesOAuth } from '../../lib/mcp'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
@@ -41,9 +42,6 @@ const STATE_TONES: Record<McpServerState, string> = {
   disabled: 'text-ink-faint',
 }
 
-/** CLIs whose runner can retry one server mid-session; the others need a restart, so no button. */
-const RECONNECTABLE: ReadonlySet<AgentKind> = new Set<AgentKind>(['claude', 'opencode'])
-
 export function McpPane({
   servers,
   conversationId,
@@ -57,7 +55,9 @@ export function McpPane({
   // Per-server attempt state; the outcome itself arrives through `mcp.updated`, which rewrites the
   // row, so only the pending attempt and a rejected request need local memory.
   const [attempts, setAttempts] = useState<Record<string, 'pending' | string>>({})
-  const canReconnect = conversationId !== undefined && agent !== undefined && RECONNECTABLE.has(agent)
+  // Only a runner that can retry one server mid-session gets a button; the others need a restart.
+  const reconnectable = useAgentCapabilities(agent).mcpReconnect
+  const canReconnect = conversationId !== undefined && reconnectable
   const oauth = useMcpOAuth()
   const { data: conversation } = useConversation(conversationId)
   const registry = serversForProject(useMcpServers().data?.servers ?? [], conversation?.projectId ?? null)

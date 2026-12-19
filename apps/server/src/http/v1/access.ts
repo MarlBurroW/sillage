@@ -1,7 +1,8 @@
 import { and, eq } from 'drizzle-orm'
 import type { FastifyRequest } from 'fastify'
-import { conversations, projects, worktrees, type ApiTokenRow, type ProjectRow } from '@sillage/db'
+import { conversations, worktrees, type ApiTokenRow, type ProjectRow } from '@sillage/db'
 import { publicUrlOf } from '../../settings/app-settings.js'
+import { requireReadableProject } from '../../projects/access.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound } from '../errors.js'
 
@@ -18,15 +19,9 @@ export function loadProjectForToken(
   userId: string,
   projectId: string,
 ): ProjectRow {
-  const project = ctx.db.select().from(projects).where(eq(projects.id, projectId)).get()
-  if (!project) throw notFound('project_not_found', 'Project not found.')
-  // Includes archived projects: discovery excludes them, and launching a task in
+  // Archived projects answer as missing: discovery excludes them, and launching a task in
   // an undiscoverable project would be an inconsistency rather than flexibility.
-  if (project.archivedAt !== null) throw notFound('project_not_found', 'Project not found.')
-  if (project.ownerId !== userId && project.visibility !== 'shared') {
-    throw notFound('project_not_found', 'Project not found.')
-  }
-
+  const project = requireReadableProject(ctx.db, projectId, userId, { archived: 'exclude' })
   if (!allowsProject(token, projectId)) {
     throw notFound('project_not_found', 'Project not found.')
   }

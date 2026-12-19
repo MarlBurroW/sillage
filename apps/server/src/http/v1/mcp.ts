@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { ApiTokenRow, UserRow } from '@sillage/db'
 import { resolveEntry } from '../../agents/mcp-builtin.js'
 import type { AppContext } from '../context.js'
-import { HttpError, badRequest, notFound, unauthorized, forbidden } from '../errors.js'
+import { DomainError, badRequest, notFound, unauthorized, forbidden } from '../errors.js'
 import { apiTokenToDto } from '../../auth/api-tokens.js'
 import { TOOL_OPERATIONS, callOperation, operationTools } from './tool-operations.js'
 import { allowedProjectIds } from './access.js'
@@ -285,7 +285,7 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext): McpBri
       try {
         response = { jsonrpc: '2.0', id: body.id, result: await callTool(request, session, params.name, (params.arguments ?? {}) as Record<string, unknown>) }
       } catch (error) {
-        if (!(error instanceof HttpError)) throw error
+        if (!(error instanceof DomainError)) throw error
         response = { jsonrpc: '2.0', id: body.id, result: { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: { code: error.code, message: error.message, params: error.params } }) }] } }
       }
     } else {
@@ -306,7 +306,7 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext): McpBri
   // The transport supports a downstream GET stream; this server pushes nothing.
   app.get('/api/v1/mcp', async (request: FastifyRequest) => {
     requireToken(request)
-    throw new HttpError(405, 'mcp_no_stream', 'This server does not open server-to-client streams.')
+    throw new DomainError('mcp_no_stream', 'This server does not open server-to-client streams.', { status: 405 })
   })
 
   return bridge

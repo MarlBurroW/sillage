@@ -3,7 +3,7 @@ import type { AgentAvailabilityDto, AgentKind } from '@sillage/protocol'
 import { AGENT_META, AgentIcon } from './AgentIcon'
 import { cx } from './ui'
 import { Tooltip } from './ui/Tooltip'
-import { unavailableReason, versionMismatch } from '../lib/agents'
+import { availabilityOf, unavailableReason, versionMismatch } from '../lib/agents'
 import { relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
 
@@ -36,7 +36,7 @@ export function AgentTiles({
   lastUsed: Partial<Record<AgentKind, number>>
 }) {
   const t = useTranslate()
-  const entryOf = (agent: AgentKind) => availability?.find((entry) => entry.agent === agent)
+  const entryOf = (agent: AgentKind) => availabilityOf(availability, agent)
   const selected = entryOf(value)
   const selectedLast = lastUsed[value]
 

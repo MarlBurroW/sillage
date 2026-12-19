@@ -13,11 +13,11 @@ import type { EventLog } from '../events/event-log.js'
 import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER } from './backpressure.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { SessionManager, StatusBroadcast } from '../sessions/session-manager.js'
-import type { AppContext } from '../http/context.js'
-import { canReadConversation, readConversationState } from '../http/routes/conversations.js'
+import type { AppContext } from '../context.js'
+import { canReadConversation, readConversationState } from '../conversations/access.js'
 import { watchDirectory } from '../tree-watch.js'
-import { workspaceScope } from '../http/routes/workspace-scopes.js'
-import { HttpError } from '../http/errors.js'
+import { scopeDirectory } from '../workspace-scopes.js'
+import { DomainError } from '../errors.js'
 import { resolveInside } from '../workspace.js'
 
 /** Routes whose success changes other tabs' sidebar contents. Sockets previously pushed only statuses, leaving deleted, renamed or archived sessions stale elsewhere until reload; new sessions appeared only because initial statuses exposed unknown IDs. `personal` notifies only the caller's tabs: bookmarks concern nobody else. Exclude read cursors, which advance every two seconds during turns and would trigger constant list reloads. Scheduler and webhook creations bypass routes; their first status reveals them. */
@@ -152,7 +152,7 @@ class Connection {
 
   /** `bodies` false sends events as stored, images and tool bodies inline. Current clients always subscribe with `bodies: 1`; the full form stays for a PWA cached before that opt-in, which still connects without it. */
   subscribe(conversationId: string, afterSeq: number, bodies = false): void {
-    if (!canReadConversation(this.ctx, conversationId, this.userId)) {
+    if (!canReadConversation(this.ctx.db, conversationId, this.userId)) {
       this.send({ t: 'error', code: 'conversation_not_found', message: 'Conversation not found.' })
       return
     }
@@ -192,7 +192,7 @@ class Connection {
   }
 
   sendStatus(conversationId: string): void {
-    const state = readConversationState(this.ctx, conversationId, this.sessions.prices)
+    const state = readConversationState(this.ctx.db, conversationId, this.sessions.prices)
     if (!state) return
     this.send({
       t: 'status',
@@ -210,7 +210,7 @@ class Connection {
   /** Status of every live session this account can read when sockets open. Clients clear statuses on reconnect because pre-disconnect pushes no longer hold, falling back to REST lists. Those lists know nothing about in-process background work or loops; without snapshots, their badges disappear until another status change. Cold conversations have nothing beyond list information. */
   sendLiveStatuses(): void {
     for (const conversationId of this.sessions.warmConversationIds()) {
-      if (canReadConversation(this.ctx, conversationId, this.userId)) this.sendStatus(conversationId)
+      if (canReadConversation(this.ctx.db, conversationId, this.userId)) this.sendStatus(conversationId)
     }
   }
 
@@ -249,12 +249,12 @@ class Connection {
     let cwd: string | null = null
     if (paths.length > 0) {
       try {
-        cwd = workspaceScope[scope].cwdOf(this.ctx.db, id, this.userId)
+        cwd = scopeDirectory[scope](this.ctx.db, id, this.userId)
       } catch (err) {
         this.send({
           t: 'error',
-          code: err instanceof HttpError ? err.code : 'workspace_not_found',
-          message: err instanceof HttpError ? err.message : 'Directory not found.',
+          code: err instanceof DomainError ? err.code : 'workspace_not_found',
+          message: err instanceof DomainError ? err.message : 'Directory not found.',
         })
       }
     }
@@ -295,7 +295,7 @@ class Connection {
   notifyStatus(update: StatusBroadcast): void {
     if (
       !this.subscriptions.has(update.conversationId) &&
-      !canReadConversation(this.ctx, update.conversationId, this.userId)
+      !canReadConversation(this.ctx.db, update.conversationId, this.userId)
     ) {
       return
     }
@@ -309,18 +309,18 @@ class Connection {
     }
     // Other tabs have only sidebar rows retaining the provisional
     // title: they must reread the list.
-    if (canReadConversation(this.ctx, conversationId, this.userId)) this.notifyListsChanged()
+    if (canReadConversation(this.ctx.db, conversationId, this.userId)) this.notifyListsChanged()
   }
 
   notifyListsChanged(): void {
     for (const id of this.subscriptions.keys()) {
-      if (!canReadConversation(this.ctx, id, this.userId)) this.unsubscribe(id)
+      if (!canReadConversation(this.ctx.db, id, this.userId)) this.unsubscribe(id)
     }
     // Detaching a folder or making its project private also revokes active directory watches.
     for (const [key, watches] of this.treeWatches) {
       if (!key.startsWith('project-folder:')) continue
       try {
-        workspaceScope['project-folder'].cwdOf(this.ctx.db, key.slice('project-folder:'.length), this.userId)
+        scopeDirectory['project-folder'](this.ctx.db, key.slice('project-folder:'.length), this.userId)
       } catch {
         for (const stop of watches.values()) stop()
         this.treeWatches.delete(key)
@@ -335,7 +335,7 @@ class Connection {
     const paths = [...(current?.keys() ?? [])]
     for (const stop of current?.values() ?? []) stop()
     this.treeWatches.delete(key)
-    if (!canReadConversation(this.ctx, conversationId, this.userId)) return
+    if (!canReadConversation(this.ctx.db, conversationId, this.userId)) return
     this.watchTree('conversation', conversationId, paths)
     for (const path of new Set(['', ...paths])) this.send({ t: 'tree-changed', scope: 'conversation', id: conversationId, path })
   }

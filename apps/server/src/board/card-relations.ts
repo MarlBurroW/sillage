@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, eq, inArray, or } from 'drizzle-orm'
 import { cardRelations, cards, writeTransaction, type Db } from '@sillage/db'
 import { CARD_RELATION_INVERSE, type CardRelationDto, type CardRelationKind, type StoredCardRelationKind } from '@sillage/protocol'
-import { badRequest, conflict, notFound } from '../http/errors.js'
+import { badRequest, conflict, notFound } from '../errors.js'
 
 function projectCard(db: Db, projectId: string, number: number) {
   const card = db.select().from(cards).where(and(eq(cards.projectId, projectId), eq(cards.number, number))).get()

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useAgentAccounts, useCreateAgentAccount, type AccountSummary, type ExtraAccountAgent, type HomeAccount, type HomeAccountAgent } from './agent-accounts'
+import { isHomeAccountAgent, useAgentAccounts, useCreateAgentAccount, type AccountSummary, type ExtraAccountAgent, type HomeAccount, type HomeAccountAgent } from './agent-accounts'
 import { useUpdateAgentDefault, useUserSettings } from './user-settings'
 
 /**
@@ -55,7 +55,8 @@ export function useExtraAccounts(
   }, [options.adoptAsDefault, defaults, firstAdded, updateDefault])
 
   const [openedId, setOpenedId] = useState<string | null>(null)
-  const home: HomeAccountAgent | null = agent === 'claude' ? null : agent
+  // Claude's accounts come from its own form, so there is no home to create and sign in here.
+  const home: HomeAccountAgent | null = isHomeAccountAgent(agent) ? agent : null
   const opened = home ? (raw?.find((account): account is HomeAccount => account.id === openedId && 'status' in account) ?? null) : null
 
   const begin = () => {

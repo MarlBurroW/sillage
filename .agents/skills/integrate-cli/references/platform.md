@@ -198,7 +198,9 @@ kind out of `ExtraAccountAgent`.
 - **Health.** Emit `mcp.updated`. Without a native health stream, report `configured` and
   switch to `connected` after the first successful call (Antigravity).
 - **Reconnect.** Implement `reconnectMcpServer(name)` if the CLI has a per-server reconnect,
-  otherwise return `false`.
+  otherwise return `false`. Set `mcpReconnect` in the capabilities row to match: the MCP panel
+  offers its button from the flag, and `agent-capabilities.test.ts` checks that a CLI without
+  it has a runner that refuses.
 - **Live changes.** `reloadMcpServer` relies on `applyConfig` returning `false` when the
   server set changed. Codex used to return `true` and silently kept the old tools
   (`93c6f270e`).
@@ -258,8 +260,8 @@ kind out of `ExtraAccountAgent`.
   (`/clear`, `/model`…). Add the CLI's own: an account switch, an in-TUI settings screen.
 - **Don't invent.** Never add commands the CLI doesn't publish, such as `/compact` or
   `/help`.
-- Arguments are passed through. Skills listed as commands need `combinedCommands` and
-  `listsSkillsAsCommands` (touchpoints).
+- Arguments are passed through. A CLI that lists its skills among its commands sets
+  `skillsAsCommands` in its capabilities row.
 - Web: `lib/commands.ts`, whose query key includes the account.
 
 ## Attachments and mentions

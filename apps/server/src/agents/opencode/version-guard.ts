@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { launchOf } from '../launch.js'
 import { statSync } from 'node:fs'
 import { promisify } from 'node:util'
-import { HttpError } from '../../http/errors.js'
+import { DomainError } from '../../errors.js'
 
 const run = promisify(execFile)
 
@@ -21,18 +21,17 @@ export type OpencodeGeneration = 1 | 2
 const VERSION_TIMEOUT_MS = 5_000
 
 /**
- * opencode too new for adapter. HttpError propagates unchanged to message sending; UI translates
+ * opencode too new for adapter. DomainError propagates unchanged to message sending; UI translates
  * code.
  */
-export class OpencodeUnsupportedVersionError extends HttpError {
+export class OpencodeUnsupportedVersionError extends DomainError {
   constructor(readonly version: string) {
     // Version written literally, not {version}: logs/forks/probes use message unchanged without
     // interpolation.
     super(
-      409,
       'opencode_unsupported_version',
       `OpenCode ${version} is not supported: Sillage speaks the OpenCode 1.x and 2.x server APIs. Install OpenCode 2.x or 1.x.`,
-      { version },
+      { status: 409, params: { version } },
     )
     this.name = 'OpencodeUnsupportedVersionError'
   }
@@ -75,13 +74,17 @@ export function opencodeVersion(binary: string): Promise<string | null> {
 }
 
 /**
- * API generation of a binary. Unreadable versions count as 1.x, the API spoken before 2.x existed:
+ * API generation of a version. Unreadable versions count as 1.x, the API spoken before 2.x existed:
  * a malformed --version says nothing about the server, and guessing 2 would break working 1.x
  * installs.
  */
-export async function opencodeGeneration(binary: string): Promise<OpencodeGeneration> {
-  const version = await opencodeVersion(binary)
+export function generationOf(version: string | null): OpencodeGeneration {
   return version && Number(version.split('.')[0]) >= 2 ? 2 : 1
+}
+
+/** API generation of a binary, which runners and probes speak; see `generationOf`. */
+export async function opencodeGeneration(binary: string): Promise<OpencodeGeneration> {
+  return generationOf(await opencodeVersion(binary))
 }
 
 /**

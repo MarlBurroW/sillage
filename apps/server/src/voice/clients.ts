@@ -1,6 +1,6 @@
 import { resolveCleanup, resolveVoiceJob, type VoiceJob, type VoiceTarget } from '@sillage/protocol'
 import type { Db } from '@sillage/db'
-import { badRequest } from '../http/errors.js'
+import { badRequest } from '../errors.js'
 import type { SecretStore } from '../secrets/store.js'
 import { readVoiceSettings } from '../settings/app-settings.js'
 import type { VoiceClient } from './client.js'

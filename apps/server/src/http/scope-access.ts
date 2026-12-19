@@ -1,7 +1,7 @@
 import type { ProjectRow, UserRow } from '@sillage/db'
 import type { AppContext } from './context.js'
-import { forbidden, notFound } from './errors.js'
-import { visibleProject } from './routes/projects.js'
+import { forbidden } from './errors.js'
+import { requireReadableProject } from '../projects/access.js'
 
 /**
  * Who may change the configuration sessions inherit: instructions, memory, skills, MCP servers.
@@ -33,8 +33,7 @@ export function assertScopeWriter(ctx: AppContext, user: UserRow, projectId: str
     if (!user.isAdmin) throw forbidden('admin_only', 'Administrators only.')
     return null
   }
-  const project = visibleProject(ctx, projectId, user.id)
-  if (!project) throw notFound('project_not_found', 'Project not found.')
+  const project = requireReadableProject(ctx.db, projectId, user.id, { archived: 'include' })
   if (project.ownerId !== user.id) {
     throw forbidden('project_edit_forbidden', 'Only the owner can modify this project.')
   }

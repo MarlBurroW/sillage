@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { previewLabels, type ConversationRow, type UserRow } from '@sillage/db'
 import { describePreviewBodySchema } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { previewTargets } from '../previews/targets.js'
 import { Refusal } from './agent-requests-shared.js'
 

@@ -50,6 +50,7 @@ import { matchAgents, matchCommands, matchSkills, type PickerEntry } from '../..
 import { cx } from '../ui'
 import { useConnect, useTalk } from '../voice/use-talk'
 import { useFeatures } from '../../lib/features'
+import { useAgentCapabilities } from '../../lib/agents'
 import { AttachmentTray } from './AttachmentTray'
 import { DictationStrip } from './DictationStrip'
 import { useAgentSettings } from './agent-settings'
@@ -627,8 +628,8 @@ export function Composer({
     ]),
     [text, mentioned, invoked, commands, agents, entities, dictatedStart, dictatedEnd],
   )
-  // These CLIs publish their skills among their slash commands: one prefix reaches both.
-  const combinedCommands = config.agent === 'claude' || config.agent === 'grok' || config.agent === 'copilot'
+  // A CLI publishing its skills among its slash commands: one prefix reaches both.
+  const combinedCommands = useAgentCapabilities(config.agent).skillsAsCommands
   const offered = useMemo(
     () => (onCommand ? commands : commands.filter((c) => !NATIVE_SLASH_COMMANDS.has(c.name))),
     [commands, onCommand],

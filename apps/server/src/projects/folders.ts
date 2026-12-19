@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, asc, eq } from 'drizzle-orm'
 import { projectFolders, writeTransaction, type Db, type UserRow } from '@sillage/db'
 import type { ProjectFolderDto } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { assertScopeWriter } from '../http/scope-access.js'
 import { assertAdditionalFolder, canonicalExplorerFolder, canonicalMainFolder } from './folder-path.js'
 

@@ -1,7 +1,7 @@
 import type { PreviewTargetDto, StoppedPreviewDto } from '@sillage/protocol'
 import { previewLabels } from '@sillage/db'
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { serviceView } from '../services/visible.js'
 
 /** `stopId` of a target, naming which Services list holds its owner. */

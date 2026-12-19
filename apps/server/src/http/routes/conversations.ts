@@ -2,14 +2,14 @@ import { continueInProject } from '../../conversations/continue-in-project.js'
 import { deliverMessage } from '../../conversations/send.js'
 import { join } from 'node:path'
 import { readableConversation, readableConversationFilter } from '../../conversations/access.js'
-import { createHash, randomUUID } from 'node:crypto'
-import { and, asc, desc, eq, isNotNull, isNull, min, sql } from 'drizzle-orm'
+import { createHash } from 'node:crypto'
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import {
   cards,
   conversationFavorites,
   conversationHandoffs,
-  conversationProjectMoves,
   conversationReads,
   conversations,
   projects,
@@ -30,7 +30,6 @@ import {
   planDecisionBodySchema,
   questionAnswerBodySchema,
   parseAgentConfig,
-  AGENT_CAPABILITIES,
   reorderConversationsBodySchema,
   resumeQueuedBodySchema,
   sendMessageBodySchema,
@@ -40,20 +39,18 @@ import {
   updateConversationBodySchema,
   type CardLinkDto,
   type ConversationDto,
-  type ConversationMetrics,
-  type ConversationStatus,
   type EditDiffDto,
   type HandoffDto,
   type JournalPageDto,
   type ToolOutputDto,
 } from '@sillage/protocol'
-import { ForkError, type AgentRegistry } from '../../agents/registry.js'
+import type { AgentRegistry } from '../../agents/registry.js'
 import { hasMessageReceipt } from '../../sessions/message-queue.js'
 import type { OutgoingAttachment } from '../../agents/types.js'
 import { isInlineImage, type AttachmentStore } from '../../attachments/store.js'
 import { createConversation } from '../../conversations/create.js'
 import { deleteConversation } from '../../conversations/delete.js'
-import { readUserSettings } from '../../settings/user-settings.js'
+import { forkConversation } from '../../conversations/fork.js'
 import {
   buildHandoff,
   clampHandoffTokens,
@@ -61,12 +58,11 @@ import {
   readHandoffItems,
 } from '../../conversations/handoff.js'
 import { conversationMetrics, type UsageSummary } from '../../conversations/metrics.js'
-import { statusSnapshot } from '../../sessions/session-journal.js'
 import type { PriceCatalog } from '../../pricing/catalog.js'
 import { conversationsUsage } from '../../pricing/conversation-usage.js'
 import type { WebhookService } from '../../webhooks/service.js'
 import { assertWorktreeBelongs } from '../v1/access.js'
-import { advanceCardOnLaunch, assertCardInProject, readCardLink } from './cards.js'
+import { advanceCardOnLaunch, assertCardInProject, readCardLink } from '../../board/cards.js'
 import { coalesceDeltas } from '../../events/coalesce.js'
 import { readWorkflowAgentThread } from '../../agents/claude/workflow-threads.js'
 import { resolveConversationCwd } from '../../workspace.js'
@@ -74,12 +70,24 @@ import type { EventLog } from '../../events/event-log.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
+import { lenientQueryText, parseQuery, queryFlag } from '../query.js'
 import { requireUser } from '../require-user.js'
+import { requireReadableProject } from '../../projects/access.js'
 import { detach } from '../../detach.js'
 
 /** Replay page limits (`EventLog.readForReplay`). Every page costs a round trip and clients load sequentially; 500-event pages required 147 requests for the largest conversation. Byte limits bound database payloads and daemon memory; row limits bound the preceding listing. Keep the cap at 16 MB: the largest conversations replay below 96 MB in a constrained heap, whereas old 500-event pages exceeded 128 MB. Larger pages save a few round trips at the expense of memory also needed by active sessions. */
 const PAGE_ROWS = 5000
 const PAGE_BYTES = 16_000_000
+
+const archivedQuerySchema = z.object({ archived: queryFlag })
+/** Checked by the route: a cursor that is not a whole number answers `invalid_thread_cursor`. */
+const threadQuerySchema = z.object({ before: z.string().optional(), after: z.string().optional() })
+/** An unreadable `after` replays from the start, as it always has. */
+const eventsQuerySchema = z.object({ after: z.coerce.number().finite().catch(0), bodies: queryFlag })
+/** `block` is checked with the rest of the body reference. */
+const eventBodyQuerySchema = z.object({ block: z.string().optional() })
+/** Unusable values fall back to the default page size and to a full read. */
+const workflowThreadQuerySchema = z.object({ limit: lenientQueryText, version: lenientQueryText })
 
 /** A draft's first send has no server-side conversation ID yet. Scope its UUID to this account and original location. */
 function draftConversationId(userId: string, projectId: string | null, clientMessageId: string): string {
@@ -278,13 +286,9 @@ export function registerConversationRoutes(
   app.get('/api/projects/:id/conversations', async (request) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const includeArchived = (request.query as { archived?: string }).archived === '1'
+    const includeArchived = parseQuery(archivedQuerySchema, request).archived
 
-    const project = ctx.db.select().from(projects).where(eq(projects.id, id)).get()
-    if (!project) throw notFound('project_not_found', 'Project not found.')
-    if (project.ownerId !== user.id && project.visibility !== 'shared') {
-      throw notFound('project_not_found', 'Project not found.')
-    }
+    requireReadableProject(ctx.db, id, user.id, { archived: 'include' })
 
     const rows = ctx.db
       .select({
@@ -337,8 +341,7 @@ export function registerConversationRoutes(
       throw badRequest('config_agent_mismatch', 'The configuration does not match the selected CLI.')
     }
     if (id) {
-      const project = ctx.db.select().from(projects).where(eq(projects.id, id)).get()
-      if (!project || (project.ownerId !== user.id && project.visibility !== 'shared')) throw notFound('project_not_found', 'Project not found.')
+      requireReadableProject(ctx.db, id, user.id, { archived: 'include' })
     } else if (body.worktreeId || body.cardId) {
       throw badRequest('personal_project_target', 'Personal discussions cannot use a project worktree or card.')
     }
@@ -413,10 +416,7 @@ export function registerConversationRoutes(
     const { id } = request.params as { id: string }
     const body = reorderConversationsBodySchema.parse(request.body)
 
-    if (id) {
-      const project = ctx.db.select().from(projects).where(eq(projects.id, id)).get()
-      if (!project || (project.ownerId !== user.id && project.visibility !== 'shared')) throw notFound('project_not_found', 'Project not found.')
-    }
+    if (id) requireReadableProject(ctx.db, id, user.id, { archived: 'include' })
 
     const known = new Set(
       ctx.db
@@ -449,7 +449,6 @@ export function registerConversationRoutes(
     return { ok: true }
   })
 
-  /** Forks a conversation at a point in its history. Source read access suffices: forking shared conversations is a read, and forks belong to their creator. Order matters: fork the native session first, the only step susceptible to external failures, so failure leaves nothing in the database. */
   app.post('/api/conversations/:id/project', async (request, reply) => {
     const user = requireUser(request)
     const source = await loadWritable((request.params as { id: string }).id, user.id)
@@ -457,104 +456,18 @@ export function registerConversationRoutes(
     return reply.status(201).send(conversationToDto(result.conversation, user.id, 0, null, false))
   })
 
+  /** Source read access suffices: see `forkConversation`. */
   app.post('/api/conversations/:id/fork', async (request, reply) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     const body = forkConversationBodySchema.parse(request.body)
     const source = await loadReadable(id, user.id)
-
-    if (body.throughSeq > source.lastSeq) {
-      throw badRequest('fork_point_unknown', 'This cut point is beyond the end of the thread.')
-    }
-
-    let portable: ReturnType<typeof buildHandoff> | null = null
-    let agentSessionId: string | null
-    const handoff = ctx.db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, id)).get()
-    const moves = ctx.db.select().from(conversationProjectMoves).where(and(eq(conversationProjectMoves.conversationId, id), isNotNull(conversationProjectMoves.throughSeq))).all()
-    try {
-      // A moved session has several native histories. Its normalized journal alone covers every cut point.
-      portable = !AGENT_CAPABILITIES[source.agent].nativeFork || moves.length > 0
-        ? buildHandoff(readHandoffItems(log, id, body.throughSeq), { id, title: source.title, agent: source.agent }, source.agent, clampHandoffTokens(undefined), handoff?.fromConversationId === id ? undefined : handoff)
-        : null
-      agentSessionId = portable ? null : await sessions.forkSession(id, body.throughSeq)
-    } catch (err) {
-      if (err instanceof ForkError) throw badRequest('fork_failed', err.message)
-      if (err instanceof HandoffError) throw badRequest(err.code, err.message)
-      throw err
-    }
-
-    const [lowest] = ctx.db
-      .select({ min: min(conversations.position) })
-      .from(conversations)
-      .where(source.projectId ? eq(conversations.projectId, source.projectId) : and(isNull(conversations.projectId), eq(conversations.userId, user.id)))
-      .all()
-
-    const now = Date.now()
-    const row: ConversationRow = {
-      ...source,
-      id: randomUUID(),
-      userId: user.id,
-      ...(source.agent === 'antigravity' && source.userId !== user.id ? { config: JSON.stringify(readUserSettings(ctx.db, user.id).agentDefaults.antigravity) } : {}),
-      title: body.title ?? `${source.title} (branche)`,
-      titleSetByUser: body.title !== undefined,
-      titleSetByAgent: false,
-      agentSessionId,
-      forkedFromId: source.id,
-      // People open forks through the interface: inheriting source origin markers
-      // would incorrectly attribute them to an unrelated token.
-      createdByTokenId: null,
-      originLabel: null,
-      scheduleId: null,
-      benchmarkId: null,
-      welcome: false,
-      status: 'idle',
-      // The journal is copied immediately afterward and sets the real counter.
-      lastSeq: 0,
-      pinned: false,
-      position: (lowest?.min ?? 0) - 1,
-      archivedAt: null,
-      createdAt: now,
-      updatedAt: now,
-    }
-    // One transaction: a fork row without its journal shows an empty thread while the agent
-    // remembers the whole history (invariant I2), and nothing would ever fill it in.
-    const copied = writeTransaction(ctx.db, (tx) => {
-      tx.insert(conversations).values(row).run()
-
-      for (const move of moves) tx.insert(conversationProjectMoves).values({
-        ...move, id: randomUUID(), conversationId: row.id, throughSeq: Math.min(move.throughSeq!, body.throughSeq),
-      }).run()
-
-      const count = log.copyThrough(id, row.id, body.throughSeq, tx)
-
-      // Forks of continuations remain continuations: context arrives through the system
-      // prompt on every start and would be lost without a dedicated row.
-      if (portable) {
-        tx.insert(conversationHandoffs).values({ conversationId: row.id, fromConversationId: id, throughSeq: body.throughSeq, budgetTokens: portable.budgetTokens, text: portable.text, createdAt: now }).run()
-      } else if (handoff) {
-        tx.insert(conversationHandoffs).values({ ...handoff, conversationId: row.id }).run()
-      }
-      return count
-    })
-    // Copied turn markers must reference the same snapshots.
-    await sessions.inheritCheckpoints(id, row.id)
-    // After the commit: `append` opens its own transaction and broadcasts once it commits.
-    if (portable) {
-      log.append(row.id, { type: 'agent.notice', code: moves.length ? 'project_move_fork' : 'portable_fork', level: 'info', message: 'This fork receives the retained conversation as portable context.', details: { throughSeq: body.throughSeq, budgetTokens: portable.budgetTokens } })
-    }
+    const row = await forkConversation(ctx.db, log, sessions, source, user.id, body)
 
     // Forks inherit card attachment: they explore the same work differently.
     return reply
       .status(201)
-      .send(
-        conversationToDto(
-          { ...row, lastSeq: copied + (portable ? 1 : 0) },
-          user.id,
-          0,
-          readCardLink(ctx, row.cardId),
-          false,
-        ),
-      )
+      .send(conversationToDto(row, user.id, 0, readCardLink(ctx, row.cardId), false))
   })
 
   /** Continues a conversation in another CLI. Read permission matches forks: continuing shared conversations is a read, and the new conversation belongs to its creator. Nothing is sent to the CLI here: save the selection with the conversation; the first new request starts a session with this context in its system prompt. */
@@ -721,7 +634,7 @@ export function registerConversationRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     await loadReadable(id, user.id)
-    const query = request.query as { before?: string; after?: string }
+    const query = parseQuery(threadQuerySchema, request)
     const before = query.before === undefined ? undefined : Number(query.before)
     const after = query.after === undefined ? undefined : Number(query.after)
     if ([before, after].some((value) => value !== undefined && (!Number.isSafeInteger(value) || value < 0))) {
@@ -734,11 +647,9 @@ export function registerConversationRoutes(
   app.get('/api/conversations/:id/events', async (request): Promise<JournalPageDto> => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const asked = Number((request.query as { after?: string }).after ?? 0)
-    const after = Number.isFinite(asked) ? asked : 0
+    const { after, bodies } = parseQuery(eventsQuerySchema, request)
     const conversation = await loadReadable(id, user.id)
 
-    const bodies = (request.query as { bodies?: string }).bodies === '1'
     const page = log.readForReplay(id, after, { rows: PAGE_ROWS, bytes: PAGE_BYTES, bodies })
     return {
       entries: coalesceDeltas(page.entries).map((entry) => ({
@@ -757,7 +668,7 @@ export function registerConversationRoutes(
     const user = requireUser(request)
     const { id, seq, field } = request.params as { id: string; seq: string; field: string }
     await loadReadable(id, user.id)
-    const block = (request.query as { block?: string }).block
+    const { block } = parseQuery(eventBodyQuerySchema, request)
     const ref = eventBodyRefSchema.parse({ seq: Number(seq), field, ...(block === undefined ? {} : { block: Number(block) }) })
     const found = log.eventBody(id, ref.seq, ref.field, ref.block)
     if (!found) throw notFound('event_body_not_found', 'Content not found in this conversation.')
@@ -794,7 +705,7 @@ export function registerConversationRoutes(
   app.get('/api/conversations/:id/edits/:toolCallId', async (request): Promise<EditDiffDto> => {
     const user = requireUser(request)
     const { id, toolCallId } = request.params as { id: string; toolCallId: string }
-    const { path } = editDiffQuerySchema.parse(request.query)
+    const { path } = parseQuery(editDiffQuerySchema, request)
 
     const conversation = await loadReadable(id, user.id)
     return registry.adapter(conversation.agent).describeEdit({
@@ -995,7 +906,7 @@ export function registerConversationRoutes(
   app.get('/api/conversations/:id/workflow-agents/:agentId/thread', async (request) => {
     const user = requireUser(request)
     const { id, agentId } = request.params as { id: string; agentId: string }
-    const { limit, version } = request.query as { limit?: string; version?: string }
+    const { limit, version } = parseQuery(workflowThreadQuerySchema, request)
     const conversation = await loadReadable(id, user.id)
     if (conversation.agent !== 'claude' || !conversation.agentSessionId) return { unchanged: false, items: null, earlier: 0, version: 0 }
     const count = Math.min(Math.max(Number(limit) || 300, 1), 5000)
@@ -1129,39 +1040,4 @@ export function registerConversationRoutes(
     }
     return { ok: true }
   })
-}
-
-/**
- * Current status and progress for the WebSocket subscription snapshot: the same row-backed part as
- * status pushes, so a snapshot never takes back what a push gave (the cost, with `prices`).
- */
-export function readConversationState(
-  ctx: AppContext,
-  conversationId: string,
-  prices: PriceCatalog | null = null,
-): { status: ConversationStatus; lastNotableSeq: number; metrics: ConversationMetrics } | null {
-  const row = ctx.db
-    .select({ status: conversations.status })
-    .from(conversations)
-    .where(eq(conversations.id, conversationId))
-    .get()
-
-  if (!row) return null
-  return { status: row.status, ...statusSnapshot(ctx.db, conversationId, prices) }
-}
-
-/** Conversations visible to a user for WebSocket subscriptions. */
-export function canReadConversation(ctx: AppContext, conversationId: string, userId: string): boolean {
-  const row = ctx.db
-    .select({ ownerId: projects.ownerId, visibility: projects.visibility })
-    .from(conversations)
-    .leftJoin(projects, eq(projects.id, conversations.projectId))
-    .where(
-      and(
-        eq(conversations.id, conversationId),
-        readableConversationFilter(userId),
-      ),
-    )
-    .get()
-  return row !== undefined
 }

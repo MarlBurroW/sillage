@@ -13,7 +13,7 @@ import {
   SESSION_TTL_MS,
 } from '../../auth/sessions.js'
 import type { AppContext } from '../context.js'
-import { HttpError } from '../errors.js'
+import { DomainError, notFound, conflict } from '../errors.js'
 import { requireUser } from '../require-user.js'
 
 const LOGIN_WINDOW_MS = 60_000
@@ -35,11 +35,10 @@ class LoginThrottle {
     entry.count += 1
     if (entry.count > LOGIN_MAX_ATTEMPTS) {
       const retryIn = Math.ceil((entry.resetAt - now) / 1000)
-      throw new HttpError(
-        429,
+      throw new DomainError(
         'too_many_attempts',
         'Too many attempts. Try again in {seconds} seconds.',
-        { seconds: retryIn },
+        { status: 429, params: { seconds: retryIn } },
       )
     }
   }
@@ -78,7 +77,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
     )[0]
 
     // Use identical messages in both cases to avoid revealing whether accounts exist.
-    const invalid = new HttpError(401, 'invalid_credentials', 'Incorrect username or password.')
+    const invalid = new DomainError('invalid_credentials', 'Incorrect username or password.', { status: 401 })
     if (!row) throw invalid
     if (!(await verifyPassword(row.passwordHash, body.password))) throw invalid
 
@@ -99,7 +98,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
   /** First account, created during the tour when the database has none. Public until any account exists: absence grants authorization. Count and insert in the same transaction so simultaneous browsers cannot create two first accounts. Open the session immediately so the tour continues without a login screen. */
   app.post('/api/auth/setup', async (request, reply) => {
     if (INSTANCE_PROFILE === 'desktop') {
-      throw new HttpError(404, 'not_found', 'Not found.')
+      throw notFound('not_found', 'Not found.')
     }
     const body = setupAccountBodySchema.parse(request.body)
     const passwordHash = await hashPassword(body.password)
@@ -107,7 +106,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
     const row = writeTransaction(ctx.db, (tx) => {
       const [tally] = tx.select({ total: count() }).from(users).all()
       if ((tally?.total ?? 0) > 0) {
-        throw new HttpError(409, 'setup_done', 'This instance already has an account.')
+        throw conflict('setup_done', 'This instance already has an account.')
       }
       const created = {
         id: randomUUID(),

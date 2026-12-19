@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { conversations, mcpServers, type ConversationRow, type Db } from '@sillage/db'
 import { parseAgentConfig, type ConversationStatus } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
-import { HttpError } from '../http/errors.js'
+import { DomainError, conflict } from '../errors.js'
 import type { RunnerPool } from './runner-pool.js'
 
 /** What live reconfiguration needs from the session manager. */
@@ -67,14 +67,14 @@ export class LiveConfig {
   async reconnectMcpServer(conversationId: string, name: string): Promise<boolean> {
     const managed = this.pool.runners.get(conversationId)
     if (!managed) {
-      throw new HttpError(409, 'conversation_cold', 'The session is not running: its next message reconnects every server.')
+      throw conflict('conversation_cold', 'The session is not running: its next message reconnects every server.')
     }
     try {
       return await managed.runner.reconnectMcpServer(name)
     } catch (err) {
-      if (err instanceof HttpError) throw err
+      if (err instanceof DomainError) throw err
       // The CLI's own words (ECONNREFUSED, 401…) tell the user what to fix; a generic 500 would hide them.
-      throw new HttpError(502, 'mcp_reconnect_failed', err instanceof Error ? err.message : String(err))
+      throw new DomainError('mcp_reconnect_failed', err instanceof Error ? err.message : String(err), { status: 502 })
     }
   }
 

@@ -1849,7 +1849,7 @@ function selectProject(name, args) {
   return null
 }
 
-/** Global projects visible in the account's interface (owned and shared), further restricted by optional allowlists. Combine both filters like API tokens: borrowing identities never expands them. */
+/** Global projects visible in the account's interface (owned and shared, archived ones left out), further restricted by optional allowlists. Combine both filters like API tokens: borrowing identities never expands them. A copy of the read rule in `apps/server/src/projects/access.ts`: `scope-rule.test.ts` checks that both list the same projects. */
 function visibleProjects() {
   const accountId = USER?.id ?? db.prepare('SELECT user_id AS id FROM conversations WHERE id = ?').get(CURRENT_CONVERSATION)?.id
   if (!accountId) return []

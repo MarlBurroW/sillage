@@ -4,8 +4,12 @@ import { useState, type ReactNode } from 'react'
 import {
   DEFAULT_CONFIGS,
   DEFAULT_ANTIGRAVITY_CONFIG,
-  EFFORT_FIELD,
+  DEFAULT_CLAUDE_CONFIG,
+  DEFAULT_GROK_CONFIG,
   apiScopeSchema,
+  isPermissiveConfig,
+  withEffort,
+  type AgentConfig,
   type ApiExecutionPolicy,
   type CreatedApiTokenDto,
   type AgentKind,
@@ -424,14 +428,21 @@ function CreateTokenDialog({
   const toggle = <T,>(list: T[], value: T): T[] =>
     list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value]
 
+  /**
+   * Allowing everything requires the dedicated scope: selecting it by hand would be easy to forget,
+   * and the server would reject the whole form. The rule is the server's own (`isPermissiveConfig`).
+   */
+  const grantAutonomyIfNeeded = (next: AgentConfig) => {
+    if (isPermissiveConfig(next) && !scopes.includes('tasks:autonomous')) setScopes([...scopes, 'tasks:autonomous'])
+  }
+
   const submit = () => {
     // Send a complete configuration built from CLI defaults: the form exposes only
     // what a caller might change; everything else retains its known value.
-    // The effort field uses the CLI's native name, `effort` or `reasoningEffort`.
-    const config: Record<string, unknown> = { ...(agent === 'antigravity' ? google : DEFAULT_CONFIGS[agent]), model }
-    if (effort) config[EFFORT_FIELD[agent]] = effort
-    if (agent === 'claude') config.permissionMode = permissionMode
-    if (agent === 'grok') config.permissionMode = grokPermissionMode
+    let config: AgentConfig = { ...(agent === 'antigravity' ? google : DEFAULT_CONFIGS[agent]), model }
+    if (effort) config = withEffort(config, effort)
+    if (config.agent === 'claude') config = { ...config, permissionMode }
+    if (config.agent === 'grok') config = { ...config, permissionMode: grokPermissionMode }
 
     const days = LIFETIMES[lifetime]
     createToken.mutate(
@@ -576,11 +587,7 @@ function CreateTokenDialog({
                   value={permissionMode}
                   onChange={(mode) => {
                     setPermissionMode(mode)
-                    // Allowing everything requires the dedicated scope: selecting it manually would
-                    // be easy to forget, causing the server to reject the entire form.
-                    if (mode === 'bypassPermissions' && !scopes.includes('tasks:autonomous')) {
-                      setScopes([...scopes, 'tasks:autonomous'])
-                    }
+                    grantAutonomyIfNeeded({ ...DEFAULT_CLAUDE_CONFIG, permissionMode: mode })
                   }}
                   className="sm:max-w-xs"
                   options={API_PERMISSION_MODES.map((mode) => ({
@@ -596,8 +603,9 @@ function CreateTokenDialog({
                   label={t('apiTokens.permission.label')}
                   value={google.permissionMode}
                   onChange={(mode) => {
-                    setGoogle({ ...google, permissionMode: mode })
-                    if (mode === 'yolo' && !scopes.includes('tasks:autonomous')) setScopes([...scopes, 'tasks:autonomous'])
+                    const next = { ...google, permissionMode: mode }
+                    setGoogle(next)
+                    grantAutonomyIfNeeded(next)
                   }}
                   options={[
                     { value: 'default', label: t('composer.permission.manual'), hint: t('composer.permission.manual.hint') },
@@ -612,11 +620,8 @@ function CreateTokenDialog({
                   value={grokPermissionMode}
                   onChange={(mode) => {
                     setGrokPermissionMode(mode)
-                    // `auto` and `bypassPermissions` retain no human in the loop:
-                    // the server therefore requires the autonomous-task scope.
-                    if (mode !== 'default' && !scopes.includes('tasks:autonomous')) {
-                      setScopes([...scopes, 'tasks:autonomous'])
-                    }
+                    // `auto` and `bypassPermissions` retain no human in the loop.
+                    grantAutonomyIfNeeded({ ...DEFAULT_GROK_CONFIG, permissionMode: mode })
                   }}
                   className="sm:max-w-xs"
                   options={GROK_API_PERMISSION_MODES.map((mode) => ({

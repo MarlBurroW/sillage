@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { eq } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
 import {
@@ -13,9 +14,12 @@ import { GITHUB_HOST, GitHubError, type GitHubRepoCatalog } from '../../git-cred
 import type { GitCredentialStore } from '../../git-credentials/store.js'
 import type { EventLog } from '../../events/event-log.js'
 import type { AppContext } from '../context.js'
-import { HttpError, badRequest, forbidden, notFound } from '../errors.js'
+import { DomainError, badRequest, forbidden, notFound } from '../errors.js'
+import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
-import { canReadConversation } from './conversations.js'
+import { canReadConversation } from '../../conversations/access.js'
+
+const reposQuerySchema = z.object({ q: z.string().optional() })
 
 /**
  * Current user's git forge access.
@@ -75,7 +79,7 @@ export function registerGitCredentialRoutes(
   app.get('/api/git-credentials/:host/repos', async (request): Promise<GitRepoListDto> => {
     const user = requireUser(request)
     const { host } = request.params as { host: string }
-    const { q } = request.query as { q?: string }
+    const { q } = parseQuery(reposQuerySchema, request)
 
     if (gitHostSchema.parse(host) !== GITHUB_HOST) {
       throw badRequest(
@@ -96,7 +100,7 @@ export function registerGitCredentialRoutes(
       // A rejected token or exhausted quota is not a Sillage failure: distinct codes
       // let the interface explain what needs correcting.
       if (err instanceof GitHubError) {
-        throw new HttpError(502, err.code, err.message, err.params)
+        throw new DomainError(err.code, err.message, { status: 502, params: err.params })
       }
       throw err
     }
@@ -116,7 +120,7 @@ export function registerGitAccessRoutes(
   app.post<{ Params: { id: string; requestId: string } }>('/api/conversations/:id/git-access/:requestId', async (request, reply) => {
     const user = requireUser(request)
     const body = resolveGitAccessBodySchema.parse(request.body)
-    if (!canReadConversation(ctx, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
+    if (!canReadConversation(ctx.db, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
     const conversation = ctx.db.select({ userId: conversations.userId, agent: conversations.agent }).from(conversations).where(eq(conversations.id, request.params.id)).get()
     if (!conversation || conversation.userId !== user.id) throw forbidden('conversation_write_forbidden', 'Only the conversation owner can write to it.')
     const pending = pendingGitAccess(log, request.params.id)

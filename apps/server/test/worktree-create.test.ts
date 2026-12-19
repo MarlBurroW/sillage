@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm'
 import { conversations, openDatabase, projects, runMigrations, users, worktrees } from '@sillage/db'
 import type { Config } from '../src/config.js'
 import { EventLog } from '../src/events/event-log.js'
-import { createWorktree } from '../src/http/routes/worktrees.js'
+import { createWorktree } from '../src/worktrees/create.js'
 import { WorktreeStatusService } from '../src/worktrees/status-service.js'
 
 /** Creating a worktree: the database claims the name before git builds the tree, and a removed name can be used again. */

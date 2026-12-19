@@ -7,10 +7,10 @@ import {
   benchmarkMetricValue,
   benchmarkSeriesRoot,
   benchmarkShareOptionsSchema,
+  effortOf,
   eligibleRuns,
   median,
   variantAgent,
-  variantEffort,
   type BenchmarkDto,
   type BenchmarkMetricKey,
   type BenchmarkPresetBody,
@@ -470,7 +470,7 @@ export function benchmarkCsv(benchmark: BenchmarkDto): { filename: string; conte
     const m = run.metrics
     return [
       benchmark.name, variant?.label, variant ? variantAgent(variant) : '', variant?.config.model,
-      variant ? variantEffort(variant.config) : '', m?.model, run.cliVersion, run.repetition, run.status,
+      variant ? effortOf(variant.config) : '', m?.model, run.cliVersion, run.repetition, run.status,
       run.check ? run.check.passed : null, run.check?.exitCode, m?.durationMs, m?.elapsedMs, m?.waitingMs, m?.firstTextMs, m?.inputTokens,
       m?.outputTokens, m?.cacheReadTokens, m?.cacheCreationTokens, m?.costUsd, m?.toolCalls, m?.toolErrors,
       m?.toolDurationMs, m?.assistantMessages, m?.outputChars, m?.contextTokens, run.rating, run.ratingNote, run.error,

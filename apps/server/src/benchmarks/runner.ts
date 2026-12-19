@@ -27,6 +27,7 @@ import {
   benchmarkInputsSchema,
   benchmarkSeriesRoot,
   benchmarkVariantsSchema,
+  effortOf,
   isCustomVariantLabel,
   lineupEffortsDiffer,
   nextVariantIndex,
@@ -35,7 +36,6 @@ import {
   defaultVariantLabel,
   validComparisonDraft,
   variantDisplayLabel,
-  variantEffort,
   type AgentConfig,
   type BenchmarkCheckResult,
   type BenchmarkComparison,
@@ -58,8 +58,8 @@ import { createConversation } from '../conversations/create.js'
 import { deleteConversation } from '../conversations/delete.js'
 import { createPersonalWorkspace } from '../conversations/personal-workspaces.js'
 import { EventLog } from '../events/event-log.js'
-import type { AppContext } from '../http/context.js'
-import { HttpError, badRequest, notFound } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { badRequest, notFound, conflict } from '../errors.js'
 import { runScript } from '../scheduler/check.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { listDeliverables } from './deliverables.js'
@@ -490,7 +490,7 @@ export class BenchmarkRunner {
       // A run being launched is still pending in the database while its session starts.
       const started = startedRepetitions(runs.map((run) => (this.launching.has(run.id) ? { ...run, status: 'running' as const } : run)))
       if (settings.repetitions < started) {
-        throw new HttpError(409, 'benchmark_repetitions_started', 'Runs per variant cannot go below {started}: those runs have already started.', { started })
+        throw conflict('benchmark_repetitions_started', 'Runs per variant cannot go below {started}: those runs have already started.', { started })
       }
       const dropped = runs.filter((run) => run.repetition > settings.repetitions).map((run) => run.id)
       if (dropped.length > 0) tx.delete(benchmarkRuns).where(inArray(benchmarkRuns.id, dropped)).run()
@@ -537,13 +537,13 @@ export class BenchmarkRunner {
       const byId = new Map(stored.map((variant) => [variant.id, variant]))
       // Omission means removal: a client that never saw a variant added meanwhile would delete it.
       if (body.base && (body.base.length !== stored.length || stored.some((variant) => !body.base!.includes(variant.id)))) {
-        throw new HttpError(409, 'benchmark_lineup_changed', 'The lineup changed in the meantime: reload the benchmark and try again.')
+        throw conflict('benchmark_lineup_changed', 'The lineup changed in the meantime: reload the benchmark and try again.')
       }
       const kept = new Set<string>()
       for (const entry of body.variants) {
         if ('config' in entry) continue
         // An id this benchmark does not have comes from a tab that missed another change.
-        if (!byId.has(entry.id)) throw new HttpError(409, 'benchmark_lineup_changed', 'The lineup changed in the meantime: reload the benchmark and try again.')
+        if (!byId.has(entry.id)) throw conflict('benchmark_lineup_changed', 'The lineup changed in the meantime: reload the benchmark and try again.')
         if (kept.has(entry.id)) throw badRequest('benchmark_lineup_duplicate', 'A variant appears twice in the lineup.')
         kept.add(entry.id)
       }
@@ -557,10 +557,10 @@ export class BenchmarkRunner {
         const own = runs.filter((run) => run.variantId === variant.id)
         // A run whose CLI is starting is still pending in the database.
         if (own.some((run) => run.status === 'running' || run.status === 'checking' || this.launching.has(run.id))) {
-          throw new HttpError(409, 'benchmark_variant_running', '“{label}” is running: cancel the benchmark or wait for its runs before removing it.', { label: variant.label })
+          throw conflict('benchmark_variant_running', '“{label}” is running: cancel the benchmark or wait for its runs before removing it.', { label: variant.label })
         }
         if (!body.confirmRemoval && own.some(runStarted)) {
-          throw new HttpError(409, 'benchmark_variant_removal_unconfirmed', 'Removing “{label}” deletes its runs, their measurements and conversations.', { label: variant.label })
+          throw conflict('benchmark_variant_removal_unconfirmed', 'Removing “{label}” deletes its runs, their measurements and conversations.', { label: variant.label })
         }
       }
 
@@ -624,7 +624,7 @@ export class BenchmarkRunner {
           throw badRequest('benchmark_comparison_repeated', 'A comparison names the same variant twice.')
         }
         if (comparison.variantIds.some((id) => !ids.has(id))) {
-          throw new HttpError(409, 'benchmark_comparison_unknown', 'A comparison names a variant this benchmark no longer has: reload it and try again.')
+          throw conflict('benchmark_comparison_unknown', 'A comparison names a variant this benchmark no longer has: reload it and try again.')
         }
       }
       tx.update(benchmarks).set({ comparisons: comparisons.length > 0 ? JSON.stringify(comparisons) : null, updatedAt: Date.now() })
@@ -655,7 +655,7 @@ export class BenchmarkRunner {
     // A second request (another tab, a double click) would pass the same checks before the first
     // reopened the rows, send the message twice and keep only one of the two in the list.
     if (ids.some((id) => this.followingUp.has(id))) {
-      throw new HttpError(409, 'benchmark_run_unsettled', 'Only a finished run can be followed up: wait for it to finish.')
+      throw conflict('benchmark_run_unsettled', 'Only a finished run can be followed up: wait for it to finish.')
     }
     const runs = this.ctx.db.select().from(benchmarkRuns)
       .where(and(eq(benchmarkRuns.benchmarkId, benchmarkId), inArray(benchmarkRuns.id, ids))).all()
@@ -666,9 +666,9 @@ export class BenchmarkRunner {
       const thread = run.conversationId
         ? this.ctx.db.select({ id: conversations.id }).from(conversations).where(eq(conversations.id, run.conversationId)).get()
         : undefined
-      if (!thread) throw new HttpError(409, 'benchmark_run_thread_missing', 'This run no longer has its conversation: it cannot be continued.')
+      if (!thread) throw conflict('benchmark_run_thread_missing', 'This run no longer has its conversation: it cannot be continued.')
       if (!BENCHMARK_FOLLOW_UP_STATUSES.includes(run.status)) {
-        throw new HttpError(409, 'benchmark_run_unsettled', 'Only a finished run can be followed up: wait for it to finish.')
+        throw conflict('benchmark_run_unsettled', 'Only a finished run can be followed up: wait for it to finish.')
       }
     }
     const variants = readVariants(this.ctx.db.select({ variants: benchmarks.variants }).from(benchmarks).where(eq(benchmarks.id, benchmarkId)).get()!.variants)
@@ -964,7 +964,7 @@ export class BenchmarkRunner {
             SILLAGE_VARIANT: variant?.label ?? '',
             SILLAGE_AGENT: variant?.config.agent ?? '',
             SILLAGE_MODEL: variant?.config.model ?? '',
-            SILLAGE_EFFORT: (variant && variantEffort(variant.config)) ?? '',
+            SILLAGE_EFFORT: variant ? effortOf(variant.config) : '',
             SILLAGE_REPETITION: String(run.repetition),
           },
         })

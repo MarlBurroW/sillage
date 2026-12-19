@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises'
 import { eq, isNull } from 'drizzle-orm'
 import { conversationProjectMoves, type Db } from '@sillage/db'
 import type { EventLog } from '../events/event-log.js'
-import { HttpError } from '../http/errors.js'
+import { conflict } from '../errors.js'
 import { commitProjectMove, pendingProjectMove, prepareProjectMove, requestProjectMove } from '../conversations/project-transfer.js'
 
 /** What a move needs from the session manager, which owns runners and queues. */
@@ -41,7 +41,7 @@ export class ProjectMoves {
     const result = await requestProjectMove(this.db, conversationId, userId, target)
     await this.apply(conversationId)
     const stored = this.db.select().from(conversationProjectMoves).where(eq(conversationProjectMoves.id, result.move.id)).get()
-    if (stored?.error) throw new HttpError(409, 'project_move_failed', stored.error)
+    if (stored?.error) throw conflict('project_move_failed', stored.error)
     if (stored?.completedAt === null) this.log.append(conversationId, {
       type: 'agent.notice', id: result.move.id, code: 'project_move_pending', level: 'info',
       message: `Move to ${result.project.name} scheduled after the turn and background work finish.`,

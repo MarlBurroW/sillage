@@ -1,14 +1,14 @@
 import type { FastifyInstance } from 'fastify'
 import type { WebSocket as ServerSocket } from 'ws'
 import { browserClientMessageSchema, installBrowserBodySchema, keepBrowserSigninsBodySchema, resolveBrowserSigninBodySchema, setConversationBrowserProfileBodySchema, type BrowserAgentAccessDto, type BrowserSigninsDto, type KeepBrowserSigninsDto, type BrowserListDto, type BrowserServerMessage, type BrowserStatusDto, type ConversationBrowserProfilesDto } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
-import { HttpError, forbidden, notFound } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { forbidden, notFound, conflict } from '../errors.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { browserToolsAvailability } from './agent-access.js'
 import { toCookieParam } from './cookie-files.js'
 import { cookiesForDomain, signedInHosts } from './sites.js'
 import { requireAdmin, requireUser } from '../http/require-user.js'
-import { canReadConversation } from '../http/routes/conversations.js'
+import { canReadConversation } from '../conversations/access.js'
 import { BROWSER_CDP_PREFIX, type BrowserManager } from './manager.js'
 import { profilesForSession, setSessionProfile } from './profile-agents.js'
 import { browserProfileAccess, registerBrowserProfileRoutes } from './profile-routes.js'
@@ -35,7 +35,7 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
   app.get('/api/browsers', async (request): Promise<BrowserListDto> => {
     const user = requireUser(request)
     const visible = (await browsers.list()).filter((browser) => {
-      if (browser.conversationId) return canReadConversation(ctx, browser.conversationId, user.id)
+      if (browser.conversationId) return canReadConversation(ctx.db, browser.conversationId, user.id)
       const row = browser.profile ? ctx.db.select().from(browserProfiles).where(eq(browserProfiles.id, browser.profile.id)).get() : undefined
       return row !== undefined && browserProfileAccess(ctx, user, row).use
     })
@@ -44,7 +44,7 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
 
   app.delete<{ Params: { id: string } }>('/api/conversations/:id/browser', async (request, reply) => {
     const user = requireUser(request)
-    if (!canReadConversation(ctx, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
+    if (!canReadConversation(ctx.db, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
     // A profile's browser is shared: closing it from one session only ends that session's browsing.
     if (browsers.agentOwner(request.params.id).kind === 'profile') browsers.resetConversation(request.params.id)
     else await browsers.closeByPerson({ kind: 'conversation', conversationId: request.params.id })
@@ -64,7 +64,7 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
    * #234). Asking starts the MCP server's installation when only it is missing.
    */
   const agentAccess = (conversationId: string, user: UserRow): BrowserAgentAccessDto => {
-    if (!canReadConversation(ctx, conversationId, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
+    if (!canReadConversation(ctx.db, conversationId, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
     const conversation = ctx.db.select({ userId: conversations.userId, projectId: conversations.projectId, config: conversations.config }).from(conversations).where(eq(conversations.id, conversationId)).get()
     if (!conversation) throw notFound('conversation_not_found', 'Conversation not found.')
     const availability = browserToolsAvailability(ctx.db, ctx.config, browsers, conversation)
@@ -104,7 +104,7 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
   app.post<{ Params: { id: string; requestId: string } }>('/api/conversations/:id/browser/signin/:requestId', async (request, reply) => {
     const user = requireUser(request)
     const body = resolveBrowserSigninBodySchema.parse(request.body)
-    if (!canReadConversation(ctx, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
+    if (!canReadConversation(ctx.db, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
     const conversation = ctx.db.select({ userId: conversations.userId }).from(conversations).where(eq(conversations.id, request.params.id)).get()
     if (conversation?.userId !== user.id) throw forbidden('conversation_write_forbidden', 'Only the conversation owner can write to it.')
     if (!(await browsers.signins?.resolve(request.params.id, request.params.requestId, body.outcome))) throw notFound('browser_signin_not_found', 'This request is no longer open.')
@@ -129,7 +129,7 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
   }
 
   const panelProfiles = (conversationId: string, user: UserRow) => {
-    if (!canReadConversation(ctx, conversationId, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
+    if (!canReadConversation(ctx.db, conversationId, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
     const conversation = ctx.db.select({ userId: conversations.userId, projectId: conversations.projectId }).from(conversations).where(eq(conversations.id, conversationId)).get()
     if (!conversation) throw notFound('conversation_not_found', 'Conversation not found.')
     return profilesForSession(ctx.db, { userId: conversation.userId, projectId: conversation.projectId })
@@ -152,7 +152,7 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
    */
   app.get<{ Params: { id: string } }>('/api/conversations/:id/browser/signins', async (request): Promise<BrowserSigninsDto> => {
     const user = requireUser(request)
-    if (!canReadConversation(ctx, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
+    if (!canReadConversation(ctx.db, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
     if (browsers.agentOwner(request.params.id).kind === 'profile') return { sites: [] }
     const cookies = await browsers.conversationCookies(request.params.id).catch(() => null)
     return { sites: cookies ? signedInHosts(cookies) : [] }
@@ -168,9 +168,9 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     const body = keepBrowserSigninsBodySchema.parse(request.body)
     const conversationId = request.params.id
     if (!panelProfiles(conversationId, user).some((row) => row.id === body.profileId)) throw notFound('browser_profile_not_found', 'Browser profile not found.')
-    if (browsers.agentOwner(conversationId).kind === 'profile') throw new HttpError(409, 'browser_in_profile', 'This conversation already browses in a profile.')
+    if (browsers.agentOwner(conversationId).kind === 'profile') throw conflict('browser_in_profile', 'This conversation already browses in a profile.')
     const cookies = await browsers.conversationCookies(conversationId).catch(() => null)
-    if (!cookies) throw new HttpError(409, 'browser_closed', 'This browser is not open.')
+    if (!cookies) throw conflict('browser_closed', 'This browser is not open.')
     const chosen = cookies.filter((cookie) => body.domains.some((domain) => cookiesForDomain(domain, [cookie]).length > 0))
     const params = chosen.map((cookie) => toCookieParam(cookie)).filter((param) => param !== null)
     const url = browsers.watchedUrl(conversationId)
@@ -205,7 +205,7 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
    */
   app.get<{ Params: { id: string } }>('/api/conversations/:id/browser/live', { websocket: true }, (socket: ServerSocket, request) => {
     const user = request.user
-    if (!user || !canReadConversation(ctx, request.params.id, user.id)) {
+    if (!user || !canReadConversation(ctx.db, request.params.id, user.id)) {
       socket.close(4404, 'not_found')
       return
     }

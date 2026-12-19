@@ -1,5 +1,5 @@
 import { rm } from 'node:fs/promises'
-import { and, asc, desc, eq, isNotNull, or } from 'drizzle-orm'
+import { and, asc, desc, eq, isNotNull } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { publicUrlOf } from '../../settings/app-settings.js'
 import { automationWebhooks, projects, scheduledRuns, scheduledTasks, type ScheduledTaskRow } from '@sillage/db'
@@ -23,12 +23,12 @@ import {
   createScheduledTask,
   deleteScheduledTask,
   readCadence,
-  readableProject,
   runToDto,
   tasksToDto,
   updateScheduledTask,
   writableTask,
 } from '../../scheduler/tasks.js'
+import { readableProjectsFilter, requireReadableProject } from '../../projects/access.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound } from '../errors.js'
@@ -45,8 +45,7 @@ export function registerScheduleRoutes(
 ): void {
   // Read on every call: configuration may be missing at registration time.
   const publicUrl = () => publicUrlOf(ctx.db, ctx.config)
-  // Shared with notification buttons, which run a task through the same rule.
-  const loadProject = (projectId: string, userId: string) => readableProject(ctx.db, projectId, userId)
+  const loadProject = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
   const loadWritable = (taskId: string, userId: string): ScheduledTaskRow => writableTask(ctx.db, taskId, userId)
 
   const one = (row: ScheduledTaskRow): ScheduledTaskDto => tasksToDto(ctx.db, [row], publicUrl())[0]!
@@ -58,7 +57,7 @@ export function registerScheduleRoutes(
       .select({ task: scheduledTasks })
       .from(scheduledTasks)
       .innerJoin(projects, eq(projects.id, scheduledTasks.projectId))
-      .where(or(eq(projects.ownerId, user.id), eq(projects.visibility, 'shared')))
+      .where(readableProjectsFilter(user.id, { includeArchived: true }))
       .orderBy(asc(scheduledTasks.createdAt))
       .all()
     return tasksToDto(

@@ -2,9 +2,9 @@ import { eq } from 'drizzle-orm'
 import { notificationRecords, projects, users, type ConversationRow } from '@sillage/db'
 import { NOTIFICATION_MAX_BODY_CHARS, NOTIFICATION_MAX_MARKDOWN_CHARS, NOTIFICATION_MAX_TITLE_CHARS, NOTIFICATIONS_PATH } from '@sillage/protocol'
 import type { DecisionService } from '../decisions/service.js'
-import type { AppContext } from '../http/context.js'
-import { NotificationContentError, type Notifications } from '../notifications/dispatcher.js'
-import { NoticeContentError, noticeLinks, noticeRunButtons, noticeText, readNoticeFiles } from '../notifications/notice-content.js'
+import type { AppContext } from '../context.js'
+import type { Notifications } from '../notifications/dispatcher.js'
+import { noticeLinks, noticeRunButtons, noticeText, readNoticeFiles } from '../notifications/notice-content.js'
 import { resolveConversationCwd } from '../workspace.js'
 import { Refusal } from './agent-requests-shared.js'
 
@@ -22,15 +22,6 @@ export class NoticeRequests {
   ) {}
 
   async notify(requester: ConversationRow, payload: Record<string, unknown>): Promise<string> {
-    try {
-      return await this.send(requester, payload)
-    } catch (err) {
-      if (err instanceof NoticeContentError || err instanceof NotificationContentError) throw new Refusal(err.message)
-      throw err
-    }
-  }
-
-  private async send(requester: ConversationRow, payload: Record<string, unknown>): Promise<string> {
     const source = this.decisions.sourceOf(requester)
     if (!source || !requester.projectId) {
       throw new Refusal('This tool is only for autonomous sessions (scheduled tasks, automations, board maintenance). A person is reading this thread: say it in your reply.')

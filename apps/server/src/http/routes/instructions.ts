@@ -21,17 +21,14 @@ import {
   writePersonalInstructions,
 } from '../../instructions/store.js'
 import type { AppContext } from '../context.js'
-import { notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { assertScopeWriter, canWriteScope } from '../scope-access.js'
-import { visibleProject } from './projects.js'
+import { requireReadableProject } from '../../projects/access.js'
 
 /** SILLAGE.md edited through the interface. Permissions follow the scope rule (`scope-access.ts`): everyone reads global instructions, only administrators write them because they enter every session; project members read project instructions and owners edit them; each account reads and writes its own personal section, and nobody else's. Writes affect subsequently started sessions. Claude records its system prompt at the first exchange and reuses it when resuming; open sessions retain their version until their next compaction. */
 export function registerInstructionRoutes(app: FastifyInstance, ctx: AppContext): void {
   const requireProject = (projectId: string, user: UserRow): ProjectRow => {
-    const project = visibleProject(ctx, projectId, user.id)
-    if (!project) throw notFound('project_not_found', 'Project not found.')
-    return project
+    return requireReadableProject(ctx.db, projectId, user.id, { archived: 'include' })
   }
 
   const globalDto = (user: UserRow): InstructionsDto => {

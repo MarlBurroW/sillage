@@ -87,7 +87,7 @@ test('a refused request logs the route and failing field, never the secret value
   }
 
   // Still useful: route, field names and reasons, harmless values.
-  const rejected = written.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>).filter((entry) => entry.msg === 'requête rejetée par la validation')
+  const rejected = written.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>).filter((entry) => entry.msg === 'request rejected by validation')
   assert.equal(rejected.length, 5)
   const first = rejected[0] as { reqId: string; issues: { path: string[] }[]; body: Record<string, unknown> }
   assert.deepEqual(first.issues.map((issue) => issue.path.join('.')), ['password'])

@@ -21,7 +21,7 @@ import type { SessionManager } from '../../sessions/session-manager.js'
 import type { AppContext } from '../context.js'
 import { conflict, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
-import { visibilityFilter, visibleProject } from './projects.js'
+import { readableProjectsFilter, requireReadableProject } from '../../projects/access.js'
 
 /**
  * Project actions.
@@ -36,11 +36,7 @@ export function registerActionRoutes(
   sessions: SessionManager,
   runner: ActionRunner,
 ): void {
-  const guardProject = (projectId: string, userId: string) => {
-    const project = visibleProject(ctx, projectId, userId)
-    if (!project) throw notFound('project_not_found', 'Project not found.')
-    return project
-  }
+  const guardProject = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
 
   const guardAction = (actionId: string, userId: string) => {
     const action = loadAction(ctx.db, actionId)
@@ -65,7 +61,7 @@ export function registerActionRoutes(
   /** All visible actions: the palette offers them across projects. */
   app.get('/api/actions', async (request): Promise<ProjectActionDto[]> => {
     const user = requireUser(request)
-    const visible = ctx.db.select({ id: projects.id }).from(projects).where(visibilityFilter(user.id)).all()
+    const visible = ctx.db.select({ id: projects.id }).from(projects).where(readableProjectsFilter(user.id, { includeArchived: true })).all()
     return runner.toDtos(listActionRows(ctx.db, visible.map((project) => project.id)))
   })
 

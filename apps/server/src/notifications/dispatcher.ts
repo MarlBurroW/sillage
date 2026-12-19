@@ -43,6 +43,7 @@ import {
   resolveNotifications,
   setMute,
 } from './store.js'
+import { Refusal } from '../errors.js'
 
 /** System notifications show at most two buttons where they show any (Chrome's `Notification.maxActions`). */
 const PUSH_ACTIONS = 2
@@ -54,7 +55,7 @@ export interface NotificationFile {
 }
 
 /** Rich content over the limits: the producer hears why and nothing is sent. */
-export class NotificationContentError extends Error {}
+export class NotificationContentError extends Refusal {}
 
 /** Checks rich content against the limits before anything is kept or sent. */
 export function checkNotificationContent(content: { markdown?: string; attachments?: NotificationFile[] }): void {

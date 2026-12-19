@@ -13,15 +13,16 @@ import {
 import type { AgentRegistry } from '../agents/registry.js'
 import { createConversation } from '../conversations/create.js'
 import type { EventLog } from '../events/event-log.js'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { readUserSettings, writeOnboarding } from '../settings/user-settings.js'
 import { welcomeConfig } from './policy.js'
+import { Refusal } from '../errors.js'
 
 type Requested = Extract<SillageEvent, { type: 'welcome.card_requested' }>
 
 /** Agent-facing refusals returned verbatim. */
-export class WelcomeRefusal extends Error {}
+export class WelcomeRefusal extends Refusal {}
 
 /** What the agent is told each card does, after showing it. */
 const CARD_PURPOSE: Record<WelcomeCard, string> = {

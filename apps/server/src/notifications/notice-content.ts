@@ -10,7 +10,7 @@ import {
   NOTIFICATION_MAX_RUN_BUTTONS,
   type NotificationAction,
 } from '@sillage/protocol'
-import { HttpError } from '../http/errors.js'
+import { DomainError, Refusal } from '../errors.js'
 import { refuseGitInternals, resolveRealInside } from '../workspace.js'
 import type { NotificationFile } from './dispatcher.js'
 
@@ -19,7 +19,7 @@ import type { NotificationFile } from './dispatcher.js'
  * task's check script (its notify exit). Each message says what to change, since its reader (the
  * agent, or the run history) can fix the call.
  */
-export class NoticeContentError extends Error {}
+export class NoticeContentError extends Refusal {}
 
 export function noticeText(value: unknown, name: string, max: number): string {
   const text = typeof value === 'string' ? value.trim() : ''
@@ -92,7 +92,7 @@ async function insideRoot(path: string, root: string, scratchAllowed: boolean): 
     return await resolveRealInside(root, path)
   } catch (err) {
     const hint = scratchAllowed ? 'Give a path relative to the working directory, or one inside SILLAGE_STATE_DIR.' : 'Give a path relative to your working directory, copying the file into it first if needed.'
-    if (err instanceof HttpError) throw new NoticeContentError(`${path}: ${err.message} ${hint}`)
+    if (err instanceof DomainError) throw new NoticeContentError(`${path}: ${err.message} ${hint}`)
     throw err
   }
 }

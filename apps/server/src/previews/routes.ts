@@ -2,12 +2,12 @@ import type { FastifyInstance } from 'fastify'
 import { PREVIEW_HOST_PREFIX, createPreviewShareBodySchema, openPreviewBodySchema, stopPreviewBodySchema, type PreviewCheckDto, type PreviewListDto, type PreviewOpenDto, type PreviewShareDto, type PreviewShareListDto, type PreviewStopDto, type StoppedPreviewListDto } from '@sillage/protocol'
 import { previewLabels, previewShares } from '@sillage/db'
 import { and, desc, eq } from 'drizzle-orm'
-import type { AppContext } from '../http/context.js'
-import { HttpError } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { notFound, conflict } from '../errors.js'
 import { requireAdmin, requireUser } from '../http/require-user.js'
 import { INSTANCE_PROFILE } from '../instance/profile.js'
 import { parseStopId, previewTargets, recordSeen, seenPreviews } from './targets.js'
-import { canReadConversation } from '../http/routes/conversations.js'
+import { canReadConversation } from '../conversations/access.js'
 import { serviceView, type CliTaskStopper } from '../services/visible.js'
 import { HEALTH_PATH, type PreviewService, type PreviewShareRow } from './service.js'
 import { frameOpener } from './frame-policy.js'
@@ -40,14 +40,14 @@ export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, pre
   /** The conversation's servers that ran, for the thread's "stopped" lines. */
   app.get<{ Params: { conversationId: string } }>('/api/previews/conversations/:conversationId', async (request): Promise<StoppedPreviewListDto> => {
     const user = requireUser(request)
-    if (!canReadConversation(ctx, request.params.conversationId, user.id)) throw new HttpError(404, 'conversation_not_found', 'Conversation not found.')
+    if (!canReadConversation(ctx.db, request.params.conversationId, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
     return { previews: seenPreviews(ctx, request.params.conversationId) }
   })
 
   /** Dismisses a stopped server's line; it comes back, title kept, if the server listens again. */
   app.delete<{ Params: { conversationId: string; port: string } }>('/api/previews/conversations/:conversationId/:port', async (request, reply) => {
     const user = requireUser(request)
-    if (!canReadConversation(ctx, request.params.conversationId, user.id)) throw new HttpError(404, 'conversation_not_found', 'Conversation not found.')
+    if (!canReadConversation(ctx.db, request.params.conversationId, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
     ctx.db.update(previewLabels).set({ seenAt: null })
       .where(and(eq(previewLabels.conversationId, request.params.conversationId), eq(previewLabels.port, Number(request.params.port)))).run()
     return reply.status(204).send()
@@ -63,7 +63,7 @@ export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, pre
     const { port, stopId } = stopPreviewBodySchema.parse(request.body)
     const target = (await targets(user.id, user.isAdmin, true)).find((entry) => entry.port === port)
     const owner = target?.stopId === stopId ? parseStopId(stopId) : null
-    if (!target || !owner) throw new HttpError(404, 'preview_target_gone', 'This server is no longer running.')
+    if (!target || !owner) throw notFound('preview_target_gone', 'This server is no longer running.')
     const view = serviceView(ctx)
     const stopped = owner.kind === 'app'
       ? await view.controlApp(owner.id, 'stop', user.id, user.isAdmin, { waitMs: STOP_WAIT_MS })
@@ -84,11 +84,11 @@ export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, pre
       const address = `http://127.0.0.1:${port}/`
       return { url: path ? `${address}${path.slice(1)}` : address, address }
     }
-    if (!previews?.domain()) throw new HttpError(409, 'previews_unconfigured', 'An administrator must set a preview domain first.')
+    if (!previews?.domain()) throw conflict('previews_unconfigured', 'An administrator must set a preview domain first.')
     // Only ports this account sees in Services: never Sillage itself, another account's private
     // project, or whatever else listens on the machine.
     if (!(await targets(user.id, user.isAdmin)).some((target) => target.port === port)) {
-      throw new HttpError(404, 'preview_target_unknown', 'Nothing of yours listens on this port.')
+      throw notFound('preview_target_unknown', 'Nothing of yours listens on this port.')
     }
     // The page asking frames the preview next: the origin guard already checked it is Sillage's.
     return previews.open(user.id, port, request.protocol === 'https', path, frameOpener(request.headers.origin))
@@ -113,10 +113,10 @@ export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, pre
   app.post('/api/previews/shares', async (request, reply): Promise<PreviewShareDto> => {
     const user = requireUser(request)
     const { port, hours } = createPreviewShareBodySchema.parse(request.body)
-    if (!previews) throw new HttpError(409, 'preview_shares_unavailable', 'Public demo links need Sillage Server.')
-    if (!previews.domain()) throw new HttpError(409, 'previews_unconfigured', 'An administrator must set a preview domain first.')
+    if (!previews) throw conflict('preview_shares_unavailable', 'Public demo links need Sillage Server.')
+    if (!previews.domain()) throw conflict('previews_unconfigured', 'An administrator must set a preview domain first.')
     const target = (await targets(user.id, user.isAdmin)).find((entry) => entry.port === port)
-    if (!target) throw new HttpError(404, 'preview_target_unknown', 'Nothing of yours listens on this port.')
+    if (!target) throw notFound('preview_target_unknown', 'Nothing of yours listens on this port.')
     const row = previews.createShare({ userId: user.id, projectId: target.projectId, port, label: target.title ?? target.label, hours })
     reply.status(201)
     return shareDto(row, request.protocol === 'https')
@@ -125,7 +125,7 @@ export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, pre
   app.delete<{ Params: { id: string } }>('/api/previews/shares/:id', async (request, reply) => {
     const user = requireUser(request)
     const row = ctx.db.select().from(previewShares).where(eq(previewShares.id, request.params.id)).get()
-    if (!row || row.userId !== user.id || !previews) throw new HttpError(404, 'preview_share_not_found', 'Demo link not found.')
+    if (!row || row.userId !== user.id || !previews) throw notFound('preview_share_not_found', 'Demo link not found.')
     previews.revokeShare(row.id)
     return reply.status(204).send()
   })
