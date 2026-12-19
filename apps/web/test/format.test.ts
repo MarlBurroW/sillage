@@ -49,6 +49,12 @@ test('durations name minutes and write seconds the language’s way', () => {
   assert.deepEqual(values.map((value) => formatDuration(value, 'fr')), ['0 ms', '999 ms', '1 s', '1,5 s', '59,9 s', '1 min 00 s', '2 min 00 s', '16 min 40 s'])
 })
 
+test('a duration that rounds to a whole second reads in seconds', () => {
+  // Medians of two runs end in .5: neither unit shows a value that is already the next one.
+  assert.deepEqual([999.4, 999.5, 59_949.5].map((value) => formatDuration(value, 'en')), ['999 ms', '1 s', '59.9 s'])
+  assert.equal(formatDuration(999.5, 'fr'), '1 s')
+})
+
 test('the turn clock reads like a clock, without decimals that flicker each second', () => {
   assert.equal(formatClock(0), '0:00')
   assert.equal(formatClock(134_900), '2:14')

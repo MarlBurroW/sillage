@@ -81,7 +81,8 @@ export function formatBytes(bytes: number, lang: string = locale()): string {
  * mental conversion.
  */
 export function formatDuration(ms: number, lang: string = locale()): string {
-  if (ms < 1000) return `${Math.round(ms)} ms`
+  // A benchmark median of 999.5 ms would round to “1000 ms”: that is already a second.
+  if (Math.round(ms) < 1000) return `${Math.round(ms)} ms`
   // 59.96 s rounds to “60 s”: that is already a minute.
   if (ms < 59_950) return `${numbers(lang, { maximumFractionDigits: 1 }).format(ms / 1000)} s`
   // Round before splitting, or 119.6 s would read “1 min 60 s”.
