@@ -3,7 +3,7 @@
 Sillage starts one `grok agent --no-leader stdio` per conversation and speaks **ACP**
 (Agent Client Protocol): JSON-RPC over stdio, one line per message, like the Zed
 editor. Grok Build adds `_x.ai/…` extensions to standard ACP in both directions.
-Sillage installs **Grok Build 1.0.112**. Everything below was probed on 1.0.62, checked
+Sillage installs **Grok Build 1.0.116**. Everything below was probed on 1.0.62, checked
 again on 1.0.94 (same ACP methods, variants and errors; `image: true` is the only
 difference in `initialize`), on 1.0.97 (identical to 1.0.94: `initialize`, `session/new`,
 background sub-agent and shell, wake-ups, `_x.ai/session/usage`, unknown model error;
@@ -19,7 +19,12 @@ adds a `gork` alias next to `grok` and in `~/.grok/bin`, which Sillage never run
 1.0.112 (identical to 1.0.106 without a model turn: same probe, `grok agent` and `grok --help`
 options, launcher, SQLite schemas, and every `GROK_*` variable and `_x.ai/*` method Sillage
 uses; the new `--allow`/`--deny` reach `grok agent stdio` and a Linux sandbox profile that
-fails to apply now stops Grok, neither of which Sillage sets), and read
+fails to apply now stops Grok, neither of which Sillage sets), on 1.0.116 (identical to
+1.0.112 without a model turn: same probe, `grok agent` options, and every `GROK_*` variable
+and `_x.ai/*` method Sillage uses; a new `archived_sessions` table belongs to the terminal
+dashboard's own database, which ACP does not open; the launcher's `postinstall.js` leaves
+`~/.grok/bin` alone when a unified Grok is installed there, in which case the npm launcher
+runs that build rather than the targeted one), and read
 in its public source (`xai-org/grok-build`, Apache-2.0,
 whose public repository contained 1.0.45 at integration time).
 

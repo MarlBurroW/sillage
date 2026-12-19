@@ -7,7 +7,7 @@ with an SSE stream. It speaks both OpenCode majors, which ship different servers
 |---|---|---|
 | Distribution | npm `opencode-ai` | npm `@opencode/cli` |
 | API | `/session/...`, stream `GET /event` | `/api/...`, stream `GET /api/event` |
-| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.6.3**) |
+| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.6.4**) |
 | Runner | `agents/opencode/runner.ts` | `agents/opencode/v2/runner.ts` |
 | Journal `rawFormat` | `opencode-server@v1` | `opencode-server@v2` |
 
@@ -20,7 +20,7 @@ session without restarting Sillage. Majors above 2 are rejected with
 Catalog, command and fork probes follow the same detection.
 
 Sillage installs and recommends OpenCode 2 (`PREFERRED_CLI_RELEASES`:
-`@opencode/cli` 2.6.3). 1.x stays supported (`alsoSupported`: no version
+`@opencode/cli` 2.6.4). 1.x stays supported (`alsoSupported`: no version
 warning), and Settings › CLI versions offers the update, with a note on the
 history migration below. Both packages claim the `opencode` command, so npm
 refuses to install one over the other (EEXIST): the installer first removes the
@@ -303,6 +303,18 @@ panel (2.x has no todo tool), and calls made inside Code Mode's `execute`, shown
 one call.
 
 ## Verification
+
+On December 19, 2026, OpenCode **2.6.4** (Linux x64, data directories isolated)
+passed `opencode:types:check`: no new event, only two experimental additions
+(`images` on transcription requests, `quiet` on job cancellation, which Sillage leaves
+off so the agent hears that the user stopped its job). A `provider.quota` from Claude
+Code's subscription now carries the refused window as JSON in `response.body`
+(`{status, rateLimitType, resetsAt}`): the runner names that window (`five_hour`,
+`seven_day`…) instead of a generic `quota`, and takes its exact reset time. The server
+answers catalog reads with a weak `ETag` and gzips `/api/event` only when the client
+asks for it (Sillage does not). A real turn on the free `opencode/big-pickle` (shell,
+edit with a permission) emitted no event the runner does not know, and a wrong Basic
+username still gets 401.
 
 On December 18, 2026, OpenCode **2.6.3** (Linux x64, data directories isolated)
 passed `opencode:types:check`. Its only new events are `session.asset.*` (an index of a

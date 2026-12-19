@@ -23,10 +23,12 @@ const COMMANDS_WAIT_MS = 3_000
 /**
  * Commands that would move the session somewhere Sillage does not track: another working
  * directory, extra directories outside the conversation's settings, or another native session
- * (`/session delete` replaces the current one). `/allow-all`, `/permissions`, `/autopilot` and
+ * (`/session delete` replaces the current one). `/remove-dir` (1.0.129) only revokes folders
+ * that `/add-dir --save` kept for the repository, which Sillage never offers; the folders a
+ * conversation needs come from its settings. `/allow-all`, `/permissions`, `/autopilot` and
  * `/plan` stay: Copilot announces what they change, and the conversation's settings follow.
  */
-const UNTRACKED_COMMANDS = new Set(['cwd', 'add-dir', 'session'])
+const UNTRACKED_COMMANDS = new Set(['cwd', 'add-dir', 'remove-dir', 'session'])
 
 export function copilotCommands(listed: unknown): SlashCommandDto[] {
   return toSlashCommands(listed).filter((command) => !UNTRACKED_COMMANDS.has(command.name))

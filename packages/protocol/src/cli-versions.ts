@@ -33,14 +33,14 @@ export interface PreferredCliRelease {
 }
 
 export const PREFERRED_CLI_RELEASES: Record<AgentKind, PreferredCliRelease> = {
-  claude: { package: '@anthropic-ai/claude-code', version: '2.1.352' },
+  claude: { package: '@anthropic-ai/claude-code', version: '2.1.353' },
   codex: { package: '@openai/codex', version: '0.179.0' },
   // OpenCode 2 moved to another package. Its first start migrates the machine's 1.x session
   // database in place (sessions keep their IDs, 1.x still reads it), see docs/OPENCODE.md.
-  opencode: { package: '@opencode/cli', version: '2.6.3', alsoSupported: ['1.19.5'], replaces: ['opencode-ai'] },
+  opencode: { package: '@opencode/cli', version: '2.6.4', alsoSupported: ['1.19.5'], replaces: ['opencode-ai'] },
   antigravity: { package: 'antigravity-acp', version: '1.5.2' },
-  grok: { package: '@xai-official/grok', version: '1.0.112' },
-  copilot: { package: '@github/copilot', version: '1.0.128' },
+  grok: { package: '@xai-official/grok', version: '1.0.116' },
+  copilot: { package: '@github/copilot', version: '1.0.129' },
 }
 
 interface Parsed {
