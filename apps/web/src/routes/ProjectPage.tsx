@@ -202,7 +202,7 @@ function ProjectWorkspace({ project, hasConversations }: { project: ProjectDto; 
             {key === 'skills' ? <ProjectSkills projectId={project.id} isOwner={project.isOwner} /> : null}
             {key === 'mcp' ? <ProjectMcpServers projectId={project.id} isOwner={project.isOwner} /> : null}
             {key === 'browsers' ? <ProjectBrowserProfiles projectId={project.id} isOwner={project.isOwner} /> : null}
-            {key === 'worktrees' ? <WorktreeBoard projectId={project.id} isRepository={project.git !== null} showEmpty /> : null}
+            {key === 'worktrees' ? <WorktreeBoard projectId={project.id} isRepository={project.git !== null} canClean={project.isOwner} showEmpty /> : null}
           </div>
         </section>
       ) : null)}

@@ -27,9 +27,11 @@ const GRID = 'grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-3 s
  * trees that can be cleaned. A row keeps to what tells trees apart (state icon, branch, latest
  * session, divergence, age); everything else (state name, full counts, PR, folder, every session)
  * sits behind the branch name, as a tooltip or a tapped panel. Cleaning is a labelled action only
- * where it loses nothing, an icon elsewhere, behind the detailed confirmation either way.
+ * where it loses nothing, an icon elsewhere, behind the detailed confirmation either way. Cleaning
+ * and keeping files belong to the project owner (the server refuses members), so a member reads
+ * the table without them.
  */
-export function WorktreeBoard({ projectId, isRepository, showEmpty = false }: { projectId: string; isRepository: boolean; showEmpty?: boolean }) {
+export function WorktreeBoard({ projectId, isRepository, canClean, showEmpty = false }: { projectId: string; isRepository: boolean; canClean: boolean; showEmpty?: boolean }) {
   const t = useTranslate()
   const { data } = useWorktreeStatuses(isRepository ? projectId : undefined)
   const { data: conversations } = useConversations(isRepository ? projectId : undefined)
@@ -69,7 +71,7 @@ export function WorktreeBoard({ projectId, isRepository, showEmpty = false }: { 
         </InfoHint>
         <span className="flex-1" />
         {/* Two or more: a single tree keeps its own detailed confirmation. */}
-        {tab === 'done' && cleanable > 1 ? (
+        {canClean && tab === 'done' && cleanable > 1 ? (
           <Button
             variant="ghost"
             size="sm"
@@ -103,7 +105,7 @@ export function WorktreeBoard({ projectId, isRepository, showEmpty = false }: { 
           </div>
           <ul className="divide-y divide-line">
             {shown.map((tree) => (
-              <WorktreeRow key={tree.path} projectId={projectId} tree={tree} base={base} byId={byId} />
+              <WorktreeRow key={tree.path} projectId={projectId} tree={tree} base={base} byId={byId} canClean={canClean} />
             ))}
           </ul>
         </div>
@@ -114,7 +116,7 @@ export function WorktreeBoard({ projectId, isRepository, showEmpty = false }: { 
 
 type Linked = WorktreeStatusDto['conversations'][number] & { conversation: ConversationDto }
 
-function WorktreeRow({ projectId, tree, base, byId }: { projectId: string; tree: WorktreeStatusDto; base: string | null; byId: Map<string, ConversationDto> }) {
+function WorktreeRow({ projectId, tree, base, byId, canClean }: { projectId: string; tree: WorktreeStatusDto; base: string | null; byId: Map<string, ConversationDto>; canClean: boolean }) {
   const t = useTranslate()
   const linked: Linked[] = tree.conversations
     .map((entry) => ({ ...entry, conversation: byId.get(entry.id) }))
@@ -150,7 +152,7 @@ function WorktreeRow({ projectId, tree, base, byId }: { projectId: string; tree:
       <span className="text-xs text-ink-soft max-sm:hidden"><Divergence tree={tree} base={base} empty /></span>
       <span className="text-xs text-ink-faint max-sm:hidden"><Age tree={tree} /></span>
       <span className="max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1">
-        <RowActions projectId={projectId} tree={tree} base={base} />
+        {canClean ? <RowActions projectId={projectId} tree={tree} base={base} /> : null}
       </span>
     </li>
   )

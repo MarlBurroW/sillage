@@ -167,10 +167,10 @@ try {
     assert.match(await link.locator('..').innerText(), /Fusionnée.*Contrôles réussis/)
   }
 
-  const session = async (viewport, mobile) => {
+  const session = async (viewport, mobile, username = 'alex', password = 'sillage-demo') => {
     const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, locale: 'fr-FR', serviceWorkers: 'block' })
     await context.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
-    const login = await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
+    const login = await context.request.post(`${base}/api/auth/login`, { data: { username, password } })
     assert.ok(login.ok())
     const projects = await (await context.request.get(`${base}/api/projects`)).json()
     const project = projects.find((entry) => entry.name === 'Nimbus')
@@ -362,6 +362,26 @@ try {
   assert.match(await viewCounts(chantiers), /2 en cours · 2 terminés$/)
   console.log('OK : nettoyage en un geste.')
 
+  // A member reads the table without the owner's tools: the server refuses them cleaning and
+  // keeping files, and a dialog it would refuse must not open at all.
+  const ownerTools = /^(Nettoyer|Ne plus garder|Revoir les fichiers|Tout nettoyer)/
+  assert.ok((await desktop.context.request.post(`${base}/api/users`, { data: { username: 'sam', displayName: 'Sam', password: 'sillage-member', isAdmin: false } })).ok())
+  assert.ok((await desktop.context.request.patch(`${base}/api/projects/${project.id}`, { data: { visibility: 'shared' } })).ok())
+  const member = await session({ width: 1440, height: 900 }, false, 'sam', 'sillage-member')
+  assert.ok((await member.context.request.patch(`${base}/api/me/settings`, { data: { onboarding: { pending: false }, whatsNew: { lastSeenVersion: null, showAfterUpdate: false } } })).ok())
+  await member.page.goto(`${base}/p/${project.id}#worktrees`)
+  const memberBoard = member.page.locator('#worktrees').locator('..')
+  for (const tab of ['En cours', 'Terminés']) {
+    await showTab(memberBoard, tab)
+    await memberBoard.locator('[data-worktree-row]').first().waitFor()
+    // The owner has some on both tabs (checked above), so their absence here is the filter's.
+    assert.equal(await memberBoard.getByRole('button', { name: ownerTools }).count(), 0, `${tab} : aucun outil de nettoyage pour un membre`)
+  }
+  await member.page.screenshot({ path: join(shots, 'board-member.png') })
+  assert.deepEqual(member.errors, [])
+  await member.context.close()
+  console.log('OK : un membre lit les worktrees sans les outils du propriétaire.')
+
   // Kept files can be handed back: the tree is listed again with its files to sort.
   const bannerBoardRow = board.locator('[data-worktree-row="feat/banner"]')
   await bannerBoardRow.getByRole('button', { name: 'Ne plus garder', exact: true }).click()
@@ -384,6 +404,30 @@ try {
   await dirtyDialog.waitFor({ state: 'hidden' })
   assert.deepEqual(errors, [])
   console.log('OK : confirmation sur un arbre non commité.')
+
+  // A preview that fails (refused, server down) leaves every way out working; only the
+  // confirmation waits for a plan. A 500 without a body stands for a proxy or a lost server.
+  const cleanupPreview = (url) => url.pathname.endsWith('/worktrees/cleanup')
+  for (const [status, leave] of [[403, 'Annuler'], [500, 'Échap'], [500, 'clic extérieur']]) {
+    const body = status === 403 ? JSON.stringify({ error: { code: 'worktree_delete_forbidden', message: 'Only the project owner can clean a worktree.' } }) : ''
+    const preview = (route) => route.request().method() === 'GET' ? route.fulfill({ status, contentType: 'application/json', body }) : route.continue()
+    await page.route(cleanupPreview, preview)
+    await offlineRow.getByRole('button', { name: 'Nettoyer feat/offline-cache', exact: true }).click()
+    const failed = page.getByRole('dialog', { name: 'Nettoyer feat/offline-cache' })
+    await failed.getByText(/^Le nettoyage a échoué : /).waitFor()
+    const confirm = failed.getByRole('button', { name: 'Nettoyer', exact: true })
+    assert.ok(await confirm.isDisabled(), `${status} : Nettoyer reste désactivé`)
+    assert.notEqual(await confirm.getAttribute('aria-busy'), 'true', `${status} : rien n'est en cours`)
+    if (status === 403) await page.screenshot({ path: join(shots, 'cleanup-preview-failed.png') })
+    if (leave === 'Annuler') await failed.getByRole('button', { name: 'Annuler', exact: true }).click()
+    else if (leave === 'Échap') await page.keyboard.press('Escape')
+    else await page.mouse.click(8, 8)
+    await failed.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => assert.fail(`${status} : ${leave} ferme le dialogue`))
+    await page.unroute(cleanupPreview, preview)
+  }
+  assert.ok(existsSync(desktop.status.worktrees.find((tree) => tree.name === 'feat/offline-cache').path), 'Rien n’a été nettoyé')
+  assert.deepEqual(errors, [])
+  console.log('OK : un aperçu en échec laisse sortir du dialogue.')
 
   // Bulk cleanup: two merged trees from the shell join the missing one. Fresh trees would not
   // count: they stay in progress, a session being about to work there. The status cache keeps

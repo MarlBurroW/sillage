@@ -55,7 +55,10 @@ export function WorktreeCleanupDialog({
       title={t('worktrees.clean.title', { name: tree.name })}
       confirmLabel={t('worktrees.clean.confirm')}
       tone={destructive ? 'critical' : 'accent'}
-      busy={!plan || clean.isPending || updateCard.isPending}
+      // Busy only while something is being done: a preview that is loading or failed must leave
+      // Cancel and Escape working, and only the confirmation waits for a plan.
+      busy={clean.isPending || updateCard.isPending}
+      confirmDisabled={!plan}
       onConfirm={() => {
         if (!plan) return
         setError(null)
