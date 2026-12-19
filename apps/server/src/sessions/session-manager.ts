@@ -513,14 +513,20 @@ export class SessionManager {
     }
   }
 
-  /** Imports through the same event translator as live sessions, preserving tool metadata. */
+  /**
+   * Imports through the same event translator as live sessions, preserving tool metadata. The
+   * history is journaled as an import, not as live work (`HistoryImport`): an old turn end
+   * notifies nobody, and an old usage limit schedules no resume. A failed import leaves what the
+   * runner still held unwritten; the caller removes the conversation anyway.
+   */
   async importNativeHistory(conversation: ConversationRow): Promise<void> {
     const release = this.useCli(conversation.agent)
     try {
-      const context = this.contexts.build(conversation)
+      const { context, history } = this.contexts.buildImport(conversation)
       const runner = this.registry.adapter(conversation.agent).createRunner(context)
       if (!runner.importHistory) throw new Error('This CLI does not support history import.')
       try { await runner.importHistory() } finally { await runner.stop() }
+      history.finish()
     } finally {
       release()
     }

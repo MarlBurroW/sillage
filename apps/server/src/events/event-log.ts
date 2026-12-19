@@ -223,7 +223,7 @@ export class EventLog {
   }
 
   /**
-   * Appends translated CLI transcript events (imports/resynchronization) with original dates in one transaction. Hundreds of individual transactions would multiply fsyncs and partial failure would silently truncate history. Broadcast per event like `append` so subscribed tabs see resynchronization live.
+   * Appends translated CLI transcript events (imports/resynchronization) with original dates in one transaction. Hundreds of individual transactions would multiply fsyncs and partial failure would silently truncate history. Broadcast per event like `append` so subscribed tabs see resynchronization live. Also the way in for the history of an adopted native session (`sessions/history-import.ts`), for the reasons below.
    *
    * Never on the cross-conversation channel (`subscribeAll`), and with no "historical" flag for
    * its listeners to check instead: an imported turn happened elsewhere, earlier, and every one of
@@ -932,7 +932,7 @@ export class EventLog {
     return () => this.bus.off(conversationId, listener)
   }
 
-  /** Live events of all conversations, for cross-cutting consumers such as webhooks. Imports (`appendBatch`) never come through here: see there why. */
+  /** Live events of all conversations, for cross-cutting consumers such as webhooks. Imports (`appendBatch`: Claude transcripts, adopted native sessions) never come through here: see there why. */
   subscribeAll(listener: (entry: JournalEntry) => void): () => void {
     this.bus.on(ALL_EVENTS, listener)
     return () => this.bus.off(ALL_EVENTS, listener)
