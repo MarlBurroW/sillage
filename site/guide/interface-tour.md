@@ -31,11 +31,12 @@ By default, **More** holds these entries:
 | Entry | What it opens |
 | --- | --- |
 | **Benchmarks** | Model comparisons: [benchmarks](benchmarks.md). |
+| **Automations** | Every project's automations in one list: [scheduled-tasks](scheduled-tasks.md#find-an-automation). A dot shows a run in progress, or a check script awaiting your approval. |
 | **Radio** | A switch for the radio player, not a space. |
 | **Monitoring** | One full-width page with a tab each for **Consumption**, **Resources** and **Services**: [consumption](consumption.md) and [services-and-resources](services-and-resources.md). |
 | **Appearance** | A panel with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). Chosen from **More**, it opens beside the menu. |
 
-These four and **Discussions** can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, **Discussions** and **Benchmarks** sit under **Notifications**; **Radio**, **Monitoring** and **Appearance** sit above **More**.
+These five and **Discussions** can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, **Discussions**, **Benchmarks** and **Automations** sit under **Notifications**; **Radio**, **Monitoring** and **Appearance** sit above **More**.
 
 On a wide screen, pressing the space you are already in folds its column; press again to show it. The shortcut is <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on a Mac). The column can be dragged wider or narrower.
 
@@ -47,6 +48,7 @@ The column lists what the selected space holds. **Monitoring** and **Settings** 
 - ****Notifications****: the messages, with buttons to mark all read, delete read ones and open the notification settings.
 - ****Discussions****: personal conversations, plus **Personal memory** and **Discussion folders**.
 - ****Benchmarks****: your model comparisons ([benchmarks](benchmarks.md)).
+- ****Automations****: the automations of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
 - **A project**: its name and folder at the top, a menu of project actions, then the **views bar**, then the sessions.
 
 ### A project's views bar

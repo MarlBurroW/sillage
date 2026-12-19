@@ -64,7 +64,8 @@ import { useCopy } from '../lib/clipboard'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
-import { useSchedules, useUpdateSchedule } from '../lib/schedules'
+import { useAutomationPaths, useSchedules, useUpdateSchedule } from '../lib/schedules'
+import { ScheduleTaskPage } from './SchedulePage'
 import { useUserSettings } from '../lib/user-settings'
 import { NotificationMuteToggle } from '../components/notifications/NotificationMuteToggle'
 
@@ -132,29 +133,36 @@ function sampleCall(id: string): BenchCall {
  * verify on the other without launching anything. The verdict comes from the server, which
  * evaluates the next real call identically.
  */
+/**
+ * An automation's own page, inside its project or in the Automations space: a webhook's
+ * configuration, or a scheduled task with its history. Notifications and the palette lead here.
+ */
 export function AutomationPage() {
-  const { projectId, taskId } = useParams()
+  const { taskId } = useParams()
   const t = useTranslate()
+  const paths = useAutomationPaths()
   const { data: schedules, isPending } = useSchedules()
   const task = schedules?.find((entry) => entry.id === taskId)
 
   if (isPending) return <p className="p-6 text-sm text-ink-faint">{t('schedule.loading')}</p>
-  if (!task?.webhook) {
+  if (!task) {
     return (
       <div className="p-6">
         <EmptyState
           icon={<Webhook size={22} />}
           title={t('automation.notFound')}
-          action={<Link className="text-sm text-accent hover:underline" to={`/p/${projectId}/schedules`}>{t('automation.back')}</Link>}
+          action={<Link className="text-sm text-accent hover:underline" to={paths.list}>{t('automation.back')}</Link>}
         />
       </div>
     )
   }
+  if (!task.webhook) return <ScheduleTaskPage key={task.id} task={task} />
   return <AutomationEditor key={task.id} task={task} webhook={task.webhook} />
 }
 
 function AutomationEditor({ task, webhook }: { task: ScheduledTaskDto; webhook: WebhookAutomationDto }) {
   const t = useTranslate()
+  const paths = useAutomationPaths()
   const [params, setParams] = useSearchParams()
   const view = VIEWS.find((value) => value === params.get('view')) ?? 'configuration'
   const section = CONFIG_SECTIONS.find((value) => value === params.get('section')) ?? 'connection'
@@ -332,7 +340,7 @@ function AutomationEditor({ task, webhook }: { task: ScheduledTaskDto; webhook: 
     <div className="flex h-full min-h-0 flex-col">
       <header className={'flex shrink-0 items-center gap-2 border-b border-line px-3 py-3 sm:gap-3 md:px-6'}>
         <MobileNavigationButton />
-        <Link to={`/p/${task.projectId}/schedules`} className="grid size-9 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-surface-high hover:text-ink" aria-label={t('automation.back')} title={t('automation.back')}>
+        <Link to={paths.list} className="grid size-9 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-surface-high hover:text-ink" aria-label={t('automation.back')} title={t('automation.back')}>
           <ArrowLeft size={17} />
         </Link>
         <Webhook size={19} className="hidden shrink-0 text-ink-faint sm:block" />

@@ -231,7 +231,8 @@ function scheduleItems(t: Translate, schedules: readonly ScheduledTaskDto[], nam
         projectField(project),
         kindField(t('search.kind.schedule')),
       ],
-      target: { type: 'navigate', to: `/p/${task.projectId}/schedules` },
+      // The task itself, in its project: its page carries the controls and the runs.
+      target: { type: 'navigate', to: `/p/${task.projectId}/schedules/${task.id}` },
       boost: task.enabled ? 0 : -1,
     }]
   })
@@ -372,6 +373,7 @@ function generalItems(sources: PaletteSources): PaletteItem[] {
     ...(sources.features('services') ? [command('services', t('services.title'), <Server size={ICON} />, { type: 'navigate', to: '/services' })] : []),
     ...(sources.features('resources') ? [command('resources', t('resources.title'), <Gauge size={ICON} />, { type: 'navigate', to: '/resources' })] : []),
     ...(sources.features('consumption') ? [command('consumption', t('consumption.title'), <ChartColumn size={ICON} />, { type: 'navigate', to: '/consumption' })] : []),
+    ...(sources.features('schedules') ? [command('automations', t('schedule.all'), <CalendarClock size={ICON} />, { type: 'navigate', to: '/automations' })] : []),
     command('wall', t('wall.title'), <LayoutGrid size={ICON} />, { type: 'navigate', to: '/wall' }),
     command('notifications', t('notifications.page.title'), <Bell size={ICON} />, { type: 'navigate', to: '/notifications' }),
     command('decisions', t('decision.sidebar.history'), <CircleHelp size={ICON} />, { type: 'navigate', to: '/decisions' }),

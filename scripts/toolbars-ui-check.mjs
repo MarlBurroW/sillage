@@ -135,7 +135,7 @@ try {
   assert.equal(await rail.locator('[data-nav-space="supervision"]').count(), 0)
   assert.equal(await rail.locator('[data-quick-appearance]').count(), 0)
   await openMenu(railMore)
-  assert.deepEqual(await entries(), ['benchmarks', 'radio', 'supervision', 'appearance'])
+  assert.deepEqual(await entries(), ['benchmarks', 'automations', 'radio', 'supervision', 'appearance'])
   await page.screenshot({ path: join(shots, 'rail-more.png') })
   await menu.getByRole('menuitem', { name: t('supervision.title') }).click()
   await page.waitForURL('**/consumption')

@@ -32,11 +32,12 @@ By default, {{ui:toolbar.more}} holds these entries:
 | Entry | What it opens |
 | --- | --- |
 | {{ui:benchmark.title}} | Model comparisons: [benchmarks](benchmarks.md). |
+| {{ui:schedule.title}} | Every project's automations in one list: [scheduled-tasks](scheduled-tasks.md#find-an-automation). A dot shows a run in progress, or a check script awaiting your approval. |
 | {{ui:radio.title}} | A switch for the radio player, not a space. |
 | {{ui:supervision.title}} | One full-width page with a tab each for {{ui:consumption.title}}, {{ui:resources.title}} and {{ui:services.title}}: [consumption](consumption.md) and [services-and-resources](services-and-resources.md). |
 | {{ui:settings.appearance.title}} | A panel with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). Chosen from {{ui:toolbar.more}}, it opens beside the menu. |
 
-These four and {{ui:discussions.title}} can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, {{ui:discussions.title}} and {{ui:benchmark.title}} sit under {{ui:notifications.page.title}}; {{ui:radio.title}}, {{ui:supervision.title}} and {{ui:settings.appearance.title}} sit above {{ui:toolbar.more}}.
+These five and {{ui:discussions.title}} can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, {{ui:discussions.title}}, {{ui:benchmark.title}} and {{ui:schedule.title}} sit under {{ui:notifications.page.title}}; {{ui:radio.title}}, {{ui:supervision.title}} and {{ui:settings.appearance.title}} sit above {{ui:toolbar.more}}.
 
 On a wide screen, pressing the space you are already in folds its column; press again to show it. The shortcut is <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on a Mac). The column can be dragged wider or narrower.
 
@@ -48,6 +49,7 @@ The column lists what the selected space holds. {{ui:supervision.title}} and {{u
 - **{{ui:notifications.page.title}}**: the messages, with buttons to mark all read, delete read ones and open the notification settings.
 - **{{ui:discussions.title}}**: personal conversations, plus {{ui:discussions.memory}} and {{ui:discussions.files}}.
 - **{{ui:benchmark.title}}**: your model comparisons ([benchmarks](benchmarks.md)).
+- **{{ui:schedule.title}}**: the automations of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
 - **A project**: its name and folder at the top, a menu of project actions, then the **views bar**, then the sessions.
 
 ### A project's views bar

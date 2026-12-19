@@ -6,6 +6,7 @@ import { useTabTitle } from '../../lib/tab-title'
 import { useFollowedActivity, type ActivityCounts } from '../../lib/activity'
 import { useCliUpdateNotice } from '../../lib/agents'
 import { benchmarkState, useBenchmarks, useWaitingRuns } from '../../lib/benchmarks'
+import { automationCounts, useSchedules } from '../../lib/schedules'
 import { useAllConversations, useToggleFavorite } from '../../lib/conversations'
 import { useRefreshLists, useStatusFeed } from '../../lib/conversation-status'
 import { useTranslate } from '../../lib/i18n'
@@ -26,6 +27,7 @@ import { PullToRefresh } from '../PullToRefresh'
 import { Banner, Button, IconButton, cx } from '../ui'
 import { ActivityColumn } from './ActivityColumn'
 import { AddToRailPopover } from './AddToRailPopover'
+import { AutomationsColumn } from './AutomationsColumn'
 import { BenchmarksColumn } from './BenchmarksColumn'
 import { NavChromeContext } from './chrome'
 import { DiscussionsColumn } from './DiscussionsColumn'
@@ -103,6 +105,8 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
   const runningBenchmarks = benchmarks?.filter((benchmark) => benchmarkState(benchmark) === 'running') ?? []
   // A run that asked something stalls its measurement: it waits on the user like any session.
   const waitingRuns = useWaitingRuns(benchmarks)
+  // Its own entry only: runs are not followed sessions, so Activity's total leaves them out.
+  const { data: schedules } = useSchedules()
   const total: ActivityCounts = { awaiting: activity.awaiting.length + pending.length + waitingRuns.length, running: activity.running.length + runningBenchmarks.length, unread: activity.unread.length }
   const openId = openProjectThread ?? openDiscussion
   useTabTitle({ awaiting: total.awaiting, title: conversations?.find((entry) => entry.id === openId)?.title ?? null, openId })
@@ -176,6 +180,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
           total={total}
           notifications={messages.length}
           benchmarks={{ awaiting: waitingRuns.length, running: runningBenchmarks.length, unread: 0 }}
+          automations={automationCounts(schedules)}
           personal={activity.personal}
           rail={rail}
           countsOf={countsOf}
@@ -210,6 +215,8 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
               <DiscussionsColumn conversations={conversations ?? []} toggleFavorite={toggleFavorite} />
             ) : listed === 'benchmarks' ? (
               <BenchmarksColumn />
+            ) : listed === 'automations' ? (
+              <AutomationsColumn />
             ) : project ? (
               // Keyed: the filter and open archives belong to one project.
               <ProjectColumn key={project.id} project={project} rail={rail} toggleFavorite={toggleFavorite} />

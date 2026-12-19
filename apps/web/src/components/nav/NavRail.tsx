@@ -3,7 +3,7 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { NOTIFICATION_INBOX_SIZE, type ProjectDto } from '@sillage/protocol'
-import { Activity, Bell, FlaskConical, Gauge, LogOut, MessageSquare, Minus, MoreHorizontal, Palette, Plus, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react'
+import { Activity, Bell, CalendarClock, FlaskConical, Gauge, LogOut, MessageSquare, Minus, MoreHorizontal, Palette, Plus, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useState, type ComponentPropsWithRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import { activityTone, type ActivityCounts } from '../../lib/activity'
 import { useTranslate } from '../../lib/i18n'
@@ -33,7 +33,7 @@ const FADE = 22
  * The rail: every entry does the same thing, it selects a space. Icons carry a name and their
  * state in a tooltip, and in their accessible name for keyboard and screen-reader users.
  */
-export function NavRail({ space, total, notifications, benchmarks, personal, rail, countsOf, hidden, updateNotice, username, onSpace, onProjectSettings, onReorder, onSearch, onLogout, addProject }: {
+export function NavRail({ space, total, notifications, benchmarks, automations, personal, rail, countsOf, hidden, updateNotice, username, onSpace, onProjectSettings, onReorder, onSearch, onLogout, addProject }: {
   space: NavSpace | null
   /** Across every project and discussion; decisions count as awaiting. */
   total: ActivityCounts
@@ -41,6 +41,8 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
   notifications: number
   /** Runs waiting for the user, and benchmarks still running. */
   benchmarks: ActivityCounts
+  /** Automation runs in progress, and checks awaiting approval. */
+  automations: ActivityCounts
   /** Discussions held outside any project. */
   personal: ActivityCounts
   /** Projects shown as marks, and what adds or removes one. */
@@ -133,6 +135,24 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
       ),
     })
   }
+  if (features('schedules')) {
+    const tone = activityTone(automations)
+    movable.set('automations', {
+      entry: {
+        key: 'automations', label: t('schedule.title'), icon: <CalendarClock size={16} />, run: () => onSpace('automations'),
+        pressed: space === 'automations', indicator: dot(tone),
+        indicatorLabel: tone ? `${t('schedule.title')} · ${countsLabel(automations, t)}` : undefined,
+      },
+      tone,
+      current: space === 'automations',
+      pinned: (
+        <RailEntry data-rail-entry="automations" label={t('schedule.title')} detail={countsLabel(automations, t) || t('schedule.rail.hint')} current={space === 'automations'} onClick={() => onSpace('automations')} data-nav-space="automations">
+          <CalendarClock size={18} />
+          {tone ? <span className={cx('nav-rail-dot', `nav-tone-${tone}`)} /> : null}
+        </RailEntry>
+      ),
+    })
+  }
   if (features('radio')) {
     // A switch rather than a space: the radio follows every page, so the entry opens no column.
     const tone = radio === 'playing' ? 'running' : radio === 'blocked' ? 'awaiting' : null
@@ -185,6 +205,7 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
   const railNames: Record<RailEntryKey, string> = {
     discussions: t('discussions.title'),
     benchmarks: t('benchmark.title'),
+    automations: t('schedule.title'),
     radio: t('radio.title'),
     supervision: t('supervision.title'),
     appearance: t('settings.appearance.title'),
@@ -192,6 +213,7 @@ export function NavRail({ space, total, notifications, benchmarks, personal, rai
   const railIcons: Record<RailEntryKey, ReactNode> = {
     discussions: <MessageSquare size={18} />,
     benchmarks: <FlaskConical size={18} />,
+    automations: <CalendarClock size={18} />,
     radio: <Radio size={18} />,
     supervision: <Gauge size={18} />,
     appearance: <Palette size={18} />,

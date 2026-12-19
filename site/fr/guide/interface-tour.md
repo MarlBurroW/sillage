@@ -31,11 +31,12 @@ Par défaut, **Plus** contient ces entrées :
 | Entrée | Ce qu’elle ouvre |
 | --- | --- |
 | **Benchmarks** | Les comparaisons de modèles : [benchmarks](benchmarks.md). |
+| **Automatisations** | Les automatisations de tous les projets dans une seule liste : [scheduled-tasks](scheduled-tasks.md#trouver-une-automatisation). Une pastille signale une exécution en cours, ou un script de vérification qui attend ton approbation. |
 | **Radio** | Un interrupteur pour le lecteur radio, pas un espace. |
 | **Supervision** | Une seule page en pleine largeur, avec un onglet pour **Consommation**, un pour **Ressources** et un pour **Services** : [consumption](consumption.md) et [services-and-resources](services-and-resources.md). |
 | **Apparence** | Un panneau avec les principaux réglages d’apparence, pas un espace : [appearance-and-preferences](appearance-and-preferences.md#depuis-le-rail). Choisi dans **Plus**, il s’ouvre à côté du menu. |
 
-Ces quatre entrées et **Discussions** peuvent rester visibles ou être rangées ([plus bas](#choisir-ce-qui-reste-visible)). Gardées visibles, **Discussions** et **Benchmarks** se placent sous **Notifications** ; **Radio**, **Supervision** et **Apparence** au-dessus de **Plus**.
+Ces cinq entrées et **Discussions** peuvent rester visibles ou être rangées ([plus bas](#choisir-ce-qui-reste-visible)). Gardées visibles, **Discussions**, **Benchmarks** et **Automatisations** se placent sous **Notifications** ; **Radio**, **Supervision** et **Apparence** au-dessus de **Plus**.
 
 Sur un écran large, appuyer sur l’espace où tu es déjà replie sa colonne ; appuie encore pour la rouvrir. Le raccourci est <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> sur Mac). On peut aussi élargir ou rétrécir la colonne en la faisant glisser.
 
@@ -47,6 +48,7 @@ La colonne liste ce que contient l’espace choisi. **Supervision** et **Paramè
 - ****Notifications**** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
 - ****Discussions**** : les conversations personnelles, plus **Mémoire personnelle** et **Dossiers des discussions**.
 - ****Benchmarks**** : tes comparaisons de modèles ([benchmarks](benchmarks.md)).
+- ****Automatisations**** : les automatisations de tous les projets, sous leur projet ([scheduled-tasks](scheduled-tasks.md#trouver-une-automatisation)).
 - **Un projet** : son nom et son dossier en haut, un menu d’actions du projet, puis la **barre des vues**, puis les sessions.
 
 ### La barre des vues d’un projet

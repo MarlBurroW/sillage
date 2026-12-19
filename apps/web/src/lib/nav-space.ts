@@ -10,6 +10,7 @@ export type NavSpace =
   | 'notifications'
   | 'discussions'
   | 'benchmarks'
+  | 'automations'
   | 'services'
   | 'resources'
   | 'consumption'
@@ -21,7 +22,7 @@ export type NavSpace =
  * carry their own navigation and a session list beside them would name another space.
  */
 export function hasColumn(space: NavSpace): boolean {
-  return space === 'activity' || space === 'notifications' || space === 'discussions' || space === 'benchmarks' || space.startsWith('project:')
+  return space === 'activity' || space === 'notifications' || space === 'discussions' || space === 'benchmarks' || space === 'automations' || space.startsWith('project:')
 }
 
 export function projectOfSpace(space: NavSpace): string | null {
@@ -33,7 +34,7 @@ export function routeSpace(pathname: string): NavSpace | null {
   const project = /^\/p\/([\w-]+)/.exec(pathname)?.[1]
   if (project) return `project:${project}`
   const head = pathname.split('/')[1]
-  if (head === 'notifications' || head === 'discussions' || head === 'benchmarks' || head === 'services' || head === 'resources' || head === 'consumption') return head
+  if (head === 'notifications' || head === 'discussions' || head === 'benchmarks' || head === 'automations' || head === 'services' || head === 'resources' || head === 'consumption') return head
   // The skill editor is opened from the settings library and returns to it.
   if (head === 'settings' || head === 'skills') return 'settings'
   // Activity's own pages: the wall its list fills, and the decisions it asked.

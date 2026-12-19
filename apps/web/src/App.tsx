@@ -193,6 +193,8 @@ export function App() {
           <Route path="/benchmarks" element={<Suspense fallback={null}><BenchmarksPage /></Suspense>} />
           <Route path="/benchmarks/new" element={<Suspense fallback={null}><NewBenchmarkPage /></Suspense>} />
           <Route path="/benchmarks/:id" element={<Suspense fallback={null}><BenchmarkPage /></Suspense>} />
+          <Route path="/automations" element={<Suspense fallback={null}><SchedulePage /></Suspense>} />
+          <Route path="/automations/:taskId" element={<Suspense fallback={null}><AutomationPage /></Suspense>} />
           <Route path="/projects/new" element={<NewProjectPage />} />
           <Route path="/services" element={<Suspense fallback={null}><ServicesPage /></Suspense>} />
           <Route path="/browser-profiles/:profileId" element={<Suspense fallback={null}><BrowserProfilePage /></Suspense>} />

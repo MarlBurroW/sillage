@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useParams } from 'react-router-dom'
 import type {
   AgentConfig,
   AutomationTemplateId,
@@ -10,7 +11,9 @@ import type {
   ScheduleCheckResultDto,
   ScheduledRunDto,
   ScheduledTaskDto,
+  ProjectDto,
 } from '@sillage/protocol'
+import type { ActivityCounts } from './activity'
 import { api } from './api'
 import { formatDayTime } from './dates'
 import { locale, translate, type MessageKey } from './i18n'
@@ -116,6 +119,16 @@ export function useApproveScheduleCheck() {
  */
 export type ScheduleState = 'running' | 'approval' | 'paused' | 'failed' | 'done' | 'waiting'
 
+/** Tone of each state, the same on a task's card and on its row in the Automations column. */
+export const SCHEDULE_STATE_TONES: Record<ScheduleState, 'neutral' | 'accent' | 'caution' | 'critical' | 'positive'> = {
+  running: 'accent',
+  approval: 'caution',
+  paused: 'neutral',
+  failed: 'critical',
+  done: 'neutral',
+  waiting: 'positive',
+}
+
 export const SCHEDULE_STATE_LABELS: Record<ScheduleState, MessageKey> = {
   running: 'schedule.state.running',
   approval: 'schedule.state.approval',
@@ -134,6 +147,44 @@ export function scheduleState(task: ScheduledTaskDto): ScheduleState {
   if (!task.enabled) return task.cadence.kind === 'once' && task.lastRunAt ? 'done' : 'paused'
   if (last?.status === 'failed' || last?.status === 'timed_out') return 'failed'
   return 'waiting'
+}
+
+/**
+ * What the Automations rail entry signals: runs in progress, and checks awaiting approval, the one
+ * thing a task needs from the user before it runs again. Failures reach Notifications instead.
+ */
+export function automationCounts(tasks: readonly ScheduledTaskDto[] | undefined): ActivityCounts {
+  const states = (tasks ?? []).map(scheduleState)
+  return {
+    awaiting: states.filter((state) => state === 'approval').length,
+    running: states.filter((state) => state === 'running').length,
+    unread: 0,
+  }
+}
+
+/**
+ * Tasks under their project, in the order of the project list (the rail's). A task whose project
+ * the list does not hold is left out, as the palette does: there would be nowhere to open it.
+ */
+export function tasksByProject(
+  tasks: readonly ScheduledTaskDto[],
+  projects: readonly ProjectDto[],
+): { project: ProjectDto; tasks: ScheduledTaskDto[] }[] {
+  return projects.flatMap((project) => {
+    const own = tasks.filter((task) => task.projectId === project.id)
+    return own.length ? [{ project, tasks: own }] : []
+  })
+}
+
+/**
+ * Where the automation pages of the open space live. Inside a project they stay under it, beside
+ * its column; from the Automations space they stay there, so choosing a task in that column keeps
+ * the column. The project's address also serves links from elsewhere (notifications, palette).
+ */
+export function useAutomationPaths(): { list: string; task: (id: string) => string } {
+  const { projectId } = useParams()
+  const list = projectId ? `/p/${projectId}/schedules` : '/automations'
+  return { list, task: (id) => `${list}/${id}` }
 }
 
 function formatMinutes(minutes: number): string {

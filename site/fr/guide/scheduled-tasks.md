@@ -3,6 +3,7 @@
 > Démarre un agent à intervalle régulier, dans des plages horaires à des heures variables, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.
 
 - Où : **Vues du projet › Automatisations** (adresse dans Sillage `/p/:project/schedules`)
+- Où : **Le rail : tes espaces › Plus › Automatisations** (adresse dans Sillage `/automations`)
 - Qui : Toute personne qui travaille dans le projet (propriétaire ou membre) crée des tâches. Une tâche est modifiée, lancée, mise en pause ou supprimée par son créateur ou par le propriétaire du projet ; les autres membres la voient, avec son historique. Les agents peuvent créer eux-mêmes des tâches quand la famille d’outils des planifications est active.
 - Éditions : Desktop et Server
 
@@ -17,16 +18,28 @@ l’app ou mettre l’ordinateur en veille supprime les exécutions.
 
 ![La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique](https://usesillage.dev/screenshots/schedule-light.webp)
 
-## Trouver les automatisations d’un projet
+## Trouver une automatisation
 
 Ouvre le projet et choisis **Automatisations** dans sa barre de vues. La page liste
 les tâches du projet, avec le moment de chaque exécution, la prochaine et la dernière, et leurs
 limites. Les sessions ouvertes par les exécutions restent hors de la liste des sessions du
 projet : elles sont regroupées sous leur tâche, dans son historique.
 
+Pour voir d’un coup les automatisations de tous les projets, ouvre **Automatisations** dans le
+rail : l’entrée attend dans **Plus** jusqu’à ce que tu l’épingles
+([interface-tour](interface-tour.md#choisir-ce-qui-reste-visible)), et **Toutes les automatisations**, sur la
+page d’un projet, y mène aussi. Sa colonne liste les tâches sous leur projet, avec une pastille
+pour leur état et le moment de leur prochaine exécution ; la page à côté montre leurs cartes,
+groupées de la même façon. Le nom d’un projet, dans la colonne ou sur la page, ne montre que ses
+tâches, et le filtre **Tous les projets** ramène les autres.
+
+Chaque tâche a sa propre page, avec son historique ouvert : choisis-la dans la colonne, ou cherche
+son nom dans la palette de commandes. Les notifications d’une tâche y mènent aussi.
+
 ## Créer une tâche
 
-1. Dans **Automatisations**, clique sur **Nouvelle automatisation**.
+1. Dans **Automatisations**, clique sur **Nouvelle automatisation**. Depuis la page des
+   automatisations de tous les projets, ou le `+` de sa colonne, choisis d’abord son projet.
 2. Sous **Démarre**, choisis **À heure fixe**. L’autre
    choix, un webhook, est traité dans [webhooks et issues](webhooks-and-issues.md).
 3. Dans la section **Demande**, donne-lui un **Nom** et

@@ -53,7 +53,8 @@ img.nav-project-mark { background: none; }
 .nav-column-sections > section:first-child > .sidebar-sessions-heading { border-top: 0; }
 .nav-count { margin-left: 8px; color: var(--sg-ink-faint); font-size: 10px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .nav-count-caution { color: var(--sg-caution); font-weight: 600; }
-.nav-benchmark { gap: 8px; padding-right: 9px; font-size: 12px; }
+/* Doubled class: .sidebar-session comes later in this file and would take the gap back. */
+.sidebar-session.nav-benchmark, .sidebar-session.nav-automation { gap: 8px; padding-right: 9px; font-size: 12px; }
 .sidebar-project-links { padding: 0 4px 9px; flex-shrink: 0; }
 .sidebar-project-link { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 7px; border-left: 2px solid transparent; border-radius: 0 5px 5px 0; color: var(--sg-ink-soft); font-size: 12px; }
 .sidebar-project-link > svg { flex-shrink: 0; color: var(--sg-ink-faint); }

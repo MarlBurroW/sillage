@@ -3,6 +3,7 @@
 > Start an agent on an interval, in time windows at varying times, on a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.
 
 - Where: **Project views › Automations** (address in Sillage `/p/:project/schedules`)
+- Where: **The rail: your spaces › More › Automations** (address in Sillage `/automations`)
 - Who: Anyone working in the project (owner or member) creates tasks. A task is edited, run, paused or deleted by its creator or the project's owner; other members see it and its run history. Agents can create tasks themselves when the schedules tool family is on.
 - Editions: Desktop and Server
 
@@ -16,16 +17,27 @@ putting the computer to sleep means no runs.
 
 ![The automations view of a project, with a weekly task and its run history](https://usesillage.dev/screenshots/schedule-light.webp)
 
-## Find the automations of a project
+## Find an automation
 
 Open the project and choose **Automations** in its views bar. The page lists the
 project's tasks, with when each runs, its next and last run, and its limits. The sessions that
 runs open stay out of the project's session list: they are grouped under their task, in its run
 history.
 
+To see every project's automations at once, open **Automations** in the rail: it waits in
+**More** until you pin it ([interface-tour](interface-tour.md#choose-what-stays-in-view)),
+and **All automations** on a project's page leads there too. Its column lists the tasks under
+their project, with a dot for their state and when they run next; the page beside it shows their
+cards grouped the same way. A project's name, in the column or on the page, shows only that
+project's tasks, and the **All projects** filter brings the others back.
+
+Each task has its own page, with its run history open: choose it in the column, or search for its
+name in the command palette. Notifications about a task lead there as well.
+
 ## Create a task
 
-1. In **Automations**, click **New automation**.
+1. In **Automations**, click **New automation**. From the page of every
+   project's automations, or the `+` of its column, first choose the project it goes in.
 2. Under **Starts**, choose **On a schedule**. The other
    choice, a webhook, is covered in [webhooks and issues](webhooks-and-issues.md).
 3. In the **Request** section, give it a **Name** and a

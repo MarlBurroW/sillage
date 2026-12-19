@@ -34,7 +34,7 @@ export async function hasToolbarAction(page, name, { within = page } = {}) {
 }
 
 /**
- * A rail entry the account may keep in view or in « More » (discussions, benchmarks, radio,
+ * A rail entry the account may keep in view or in « More » (discussions, benchmarks, automations, radio,
  * supervision, appearance): matches the entry or the « More » holding it, so `waitFor()` says the
  * rail offers it and `waitFor({ state: 'detached' })` that it does not.
  */

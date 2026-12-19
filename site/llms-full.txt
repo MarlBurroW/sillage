@@ -126,11 +126,12 @@ By default, **More** holds these entries:
 | Entry | What it opens |
 | --- | --- |
 | **Benchmarks** | Model comparisons: [benchmarks](benchmarks.md). |
+| **Automations** | Every project's automations in one list: [scheduled-tasks](scheduled-tasks.md#find-an-automation). A dot shows a run in progress, or a check script awaiting your approval. |
 | **Radio** | A switch for the radio player, not a space. |
 | **Monitoring** | One full-width page with a tab each for **Consumption**, **Resources** and **Services**: [consumption](consumption.md) and [services-and-resources](services-and-resources.md). |
 | **Appearance** | A panel with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). Chosen from **More**, it opens beside the menu. |
 
-These four and **Discussions** can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, **Discussions** and **Benchmarks** sit under **Notifications**; **Radio**, **Monitoring** and **Appearance** sit above **More**.
+These five and **Discussions** can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, **Discussions**, **Benchmarks** and **Automations** sit under **Notifications**; **Radio**, **Monitoring** and **Appearance** sit above **More**.
 
 On a wide screen, pressing the space you are already in folds its column; press again to show it. The shortcut is <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on a Mac). The column can be dragged wider or narrower.
 
@@ -142,6 +143,7 @@ The column lists what the selected space holds. **Monitoring** and **Settings** 
 - ****Notifications****: the messages, with buttons to mark all read, delete read ones and open the notification settings.
 - ****Discussions****: personal conversations, plus **Personal memory** and **Discussion folders**.
 - ****Benchmarks****: your model comparisons ([benchmarks](benchmarks.md)).
+- ****Automations****: the automations of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
 - **A project**: its name and folder at the top, a menu of project actions, then the **views bar**, then the sessions.
 
 #### A project's views bar
@@ -3146,6 +3148,7 @@ Only the conversation's owner can link a browser from that card.
 > Start an agent on an interval, in time windows at varying times, on a cron pattern or a date, let a check script decide whether it is worth waking it, and follow each run.
 
 - Where: **Project views › Automations** (address in Sillage `/p/:project/schedules`)
+- Where: **The rail: your spaces › More › Automations** (address in Sillage `/automations`)
 - Who: Anyone working in the project (owner or member) creates tasks. A task is edited, run, paused or deleted by its creator or the project's owner; other members see it and its run history. Agents can create tasks themselves when the schedules tool family is on.
 - Editions: Desktop and Server
 
@@ -3159,16 +3162,27 @@ putting the computer to sleep means no runs.
 
 ![The automations view of a project, with a weekly task and its run history](https://usesillage.dev/screenshots/schedule-light.webp)
 
-### Find the automations of a project
+### Find an automation
 
 Open the project and choose **Automations** in its views bar. The page lists the
 project's tasks, with when each runs, its next and last run, and its limits. The sessions that
 runs open stay out of the project's session list: they are grouped under their task, in its run
 history.
 
+To see every project's automations at once, open **Automations** in the rail: it waits in
+**More** until you pin it ([interface-tour](interface-tour.md#choose-what-stays-in-view)),
+and **All automations** on a project's page leads there too. Its column lists the tasks under
+their project, with a dot for their state and when they run next; the page beside it shows their
+cards grouped the same way. A project's name, in the column or on the page, shows only that
+project's tasks, and the **All projects** filter brings the others back.
+
+Each task has its own page, with its run history open: choose it in the column, or search for its
+name in the command palette. Notifications about a task lead there as well.
+
 ### Create a task
 
-1. In **Automations**, click **New automation**.
+1. In **Automations**, click **New automation**. From the page of every
+   project's automations, or the `+` of its column, first choose the project it goes in.
 2. Under **Starts**, choose **On a schedule**. The other
    choice, a webhook, is covered in [webhooks and issues](webhooks-and-issues.md).
 3. In the **Request** section, give it a **Name** and a

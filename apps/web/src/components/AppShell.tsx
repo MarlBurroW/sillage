@@ -80,7 +80,10 @@ export function AppShell() {
   const decisionsRoute = useMatch('/decisions')
   const schedulesRoute = useMatch('/p/:projectId/schedules')
   const automationRoute = useMatch('/p/:projectId/schedules/:taskId')
-  const contextualHeader = Boolean(conversationRoute || discussionRoute || boardRoute || servicesRoute || resourcesRoute || consumptionRoute || wallRoute || notificationsRoute || decisionsRoute || schedulesRoute || automationRoute)
+  // The same pages in the Automations space, which carry the same header.
+  const allSchedulesRoute = useMatch('/automations')
+  const spaceAutomationRoute = useMatch('/automations/:taskId')
+  const contextualHeader = Boolean(conversationRoute || discussionRoute || boardRoute || servicesRoute || resourcesRoute || consumptionRoute || wallRoute || notificationsRoute || decisionsRoute || schedulesRoute || automationRoute || allSchedulesRoute || spaceAutomationRoute)
   const navInactive = concentration || (!wide && !navOpen)
   // Drafts match these too: the panel opens beside a new conversation as well. So does a session in
   // the foreground of the wall.

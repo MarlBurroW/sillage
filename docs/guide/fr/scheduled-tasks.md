@@ -1,11 +1,11 @@
 ---
-source: 993ec3102886
+source: 544aca003ca5
 title: Lancer des tâches d’agent à heure fixe
 nav: Tâches planifiées
 summary: Démarre un agent à intervalle régulier, dans des plages horaires à des heures variables, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.
 who: Toute personne qui travaille dans le projet (propriétaire ou membre) crée des tâches. Une tâche est modifiée, lancée, mise en pause ou supprimée par son créateur ou par le propriétaire du projet ; les autres membres la voient, avec son historique. Les agents peuvent créer eux-mêmes des tâches quand la famille d’outils des planifications est active.
 editions: [desktop, server]
-where: ["{{ui:shell.project.views > schedule.sidebar.heading}} | /p/:project/schedules"]
+where: ["{{ui:shell.project.views > schedule.sidebar.heading}} | /p/:project/schedules", "{{ui:tour.step.rail.title > toolbar.more > schedule.title}} | /automations"]
 keywords: [programmer une tâche, chaque matin, automatiser, planifier une tâche, cron, récurrent, intervalle, plage horaire, au hasard, n’importe quand, fois par jour, variation, sans surveillance, veille, routine, minuteur, une fois, script de vérification, économie de jetons]
 features: [schedules, check-scripts]
 related: [webhooks-and-issues, agent-tools, activity-and-notifications, usage-limits, projects]
@@ -22,16 +22,28 @@ l’app ou mettre l’ordinateur en veille supprime les exécutions.
 
 ![La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique](screenshot:schedule)
 
-## Trouver les automatisations d’un projet
+## Trouver une automatisation
 
 Ouvre le projet et choisis {{ui:schedule.sidebar.heading}} dans sa barre de vues. La page liste
 les tâches du projet, avec le moment de chaque exécution, la prochaine et la dernière, et leurs
 limites. Les sessions ouvertes par les exécutions restent hors de la liste des sessions du
 projet : elles sont regroupées sous leur tâche, dans son historique.
 
+Pour voir d’un coup les automatisations de tous les projets, ouvre {{ui:schedule.title}} dans le
+rail : l’entrée attend dans {{ui:toolbar.more}} jusqu’à ce que tu l’épingles
+([interface-tour](interface-tour.md#choisir-ce-qui-reste-visible)), et {{ui:schedule.all}}, sur la
+page d’un projet, y mène aussi. Sa colonne liste les tâches sous leur projet, avec une pastille
+pour leur état et le moment de leur prochaine exécution ; la page à côté montre leurs cartes,
+groupées de la même façon. Le nom d’un projet, dans la colonne ou sur la page, ne montre que ses
+tâches, et le filtre {{ui:schedule.filter.all}} ramène les autres.
+
+Chaque tâche a sa propre page, avec son historique ouvert : choisis-la dans la colonne, ou cherche
+son nom dans la palette de commandes. Les notifications d’une tâche y mènent aussi.
+
 ## Créer une tâche
 
-1. Dans {{ui:schedule.sidebar.heading}}, clique sur {{ui:schedule.new}}.
+1. Dans {{ui:schedule.sidebar.heading}}, clique sur {{ui:schedule.new}}. Depuis la page des
+   automatisations de tous les projets, ou le `+` de sa colonne, choisis d’abord son projet.
 2. Sous {{ui:automation.form.trigger}}, choisis {{ui:automation.form.trigger.schedule}}. L’autre
    choix, un webhook, est traité dans [webhooks et issues](webhooks-and-issues.md).
 3. Dans la section {{ui:schedule.form.section.request}}, donne-lui un {{ui:schedule.form.name}} et

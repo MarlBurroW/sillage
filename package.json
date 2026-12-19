@@ -102,6 +102,7 @@
     "test:decisions-ui": "node scripts/decisions-ui-check.mjs",
     "test:notifications-ui": "node scripts/notifications-ui-check.mjs",
     "test:schedule-check-ui": "node scripts/schedule-check-ui-check.mjs",
+    "test:automations-overview-ui": "node scripts/automations-overview-ui-check.mjs",
     "test:schedule-ui": "node scripts/schedule-ui-check.mjs",
     "test:schedule-windows-ui": "node scripts/schedule-windows-ui-check.mjs",
     "test:images-ui": "node scripts/image-viewer-ui-check.mjs",
