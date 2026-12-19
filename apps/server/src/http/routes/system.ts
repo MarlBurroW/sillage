@@ -9,7 +9,7 @@ import type { AppContext } from '../context.js'
 import { UpdateError, UpdateExecutor } from '../../update/executor.js'
 import { ContributorsChecker } from '../../update/contributors.js'
 import { ReleaseChecker } from '../../update/release-checker.js'
-import { HttpError } from '../errors.js'
+import { conflict } from '../errors.js'
 import { requireAdmin, requireUser } from '../require-user.js'
 
 /** Installed version, update availability and update controls. Any signed-in user can check; only administrators can force a refresh or start an update. */
@@ -59,12 +59,12 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext, chec
     // the latest known release, never an arbitrary version.
     const info = await checker.getVersionInfo()
     if (!info.updateAvailable || !info.latest) {
-      throw new HttpError(409, 'no_update', 'No update is available.')
+      throw conflict('no_update', 'No update is available.')
     }
     try {
       executor.start(info.latest)
     } catch (err) {
-      if (err instanceof UpdateError) throw new HttpError(409, err.code, err.message)
+      if (err instanceof UpdateError) throw conflict(err.code, err.message)
       throw err
     }
     return reply.status(202).send(executor.getStatus())

@@ -1,11 +1,8 @@
-import type { ApiTokenRow, Db, UserRow } from '@sillage/db'
-import type { Config } from '../config.js'
+import type { ApiTokenRow, UserRow } from '@sillage/db'
 import type { RemoteAccessService } from '../remote-access/service.js'
 
-export interface AppContext {
-  db: Db
-  config: Config
-}
+// Routes still import it from here; services import `../context.js` directly.
+export type { AppContext } from '../context.js'
 
 declare module 'fastify' {
   interface FastifyInstance {

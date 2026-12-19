@@ -5,7 +5,7 @@ import { feedUrl, FeedError } from '../../news/fetch.js'
 import { NewsService } from '../../news/service.js'
 import { readUserSettings, writeNewsPreferences } from '../../settings/user-settings.js'
 import type { AppContext } from '../context.js'
-import { badRequest, HttpError } from '../errors.js'
+import { badRequest, DomainError } from '../errors.js'
 import { requireUser } from '../require-user.js'
 
 /**
@@ -37,7 +37,7 @@ export function registerNewsRoutes(app: FastifyInstance, ctx: AppContext, news =
     for (const [id, attempt] of attempts) if (attempt.until <= now) attempts.delete(id)
     const attempt = attempts.get(user.id) ?? { count: 0, until: now + 60000 }
     attempts.set(user.id, attempt)
-    if (++attempt.count > 10) throw new HttpError(429, 'news_busy', 'Too many feed checks. Try again shortly.')
+    if (++attempt.count > 10) throw new DomainError('news_busy', 'Too many feed checks. Try again shortly.', { status: 429 })
     try { return await news.preview(url) }
     catch (err) { throw badRequest(err instanceof FeedError ? err.code : 'news_fetch', 'The feed could not be read.') }
   })

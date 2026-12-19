@@ -11,7 +11,7 @@ import { sideQuestionPrompt } from '../src/agents/side-question.js'
 import { loadConfig } from '../src/config.js'
 import { createPersonalWorkspace } from '../src/conversations/personal-workspaces.js'
 import { EventLog } from '../src/events/event-log.js'
-import { HttpError } from '../src/http/errors.js'
+import { DomainError } from '../src/http/errors.js'
 import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.js'
 
 /** Side questions (card 240): answered by the session's CLI, with nothing written to its journal. */
@@ -48,7 +48,7 @@ async function harness(
   return { sessions, log, starts, asked }
 }
 
-const rejectsWith = (code: string) => (err: unknown) => err instanceof HttpError && err.code === code
+const rejectsWith = (code: string) => (err: unknown) => err instanceof DomainError && err.code === code
 
 test('a cold session is resumed to answer, and its journal stays untouched', async (t) => {
   const h = await harness(t)

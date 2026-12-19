@@ -11,8 +11,8 @@ import {
 } from '@sillage/protocol'
 import { eq } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
-import type { AppContext } from '../http/context.js'
-import { HttpError, notFound } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { notFound, conflict } from '../errors.js'
 import { requireUser } from '../http/require-user.js'
 import { CLOSE, type UserBrowserHub } from './hub.js'
 import type { UserBrowserOffers } from './offers.js'
@@ -77,7 +77,7 @@ export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: App
     const { label } = userBrowserRenameSchema.parse(request.body)
     const outcome = hub.rename(user.id, request.params.id, label)
     if (outcome === 'not_found') throw notFound('device_not_found', 'Browser not found.')
-    if (outcome === 'taken') throw new HttpError(409, 'device_name_taken', 'Another of your browsers already has this name.')
+    if (outcome === 'taken') throw conflict('device_name_taken', 'Another of your browsers already has this name.')
     return reply.status(204).send()
   })
 

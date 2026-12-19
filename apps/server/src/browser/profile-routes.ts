@@ -20,9 +20,9 @@ import {
   type BrowserSiteCookieDto,
   type BrowserSuggestionListDto,
 } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { readUserSettings } from '../settings/user-settings.js'
-import { forbidden, HttpError, notFound } from '../http/errors.js'
+import { forbidden, DomainError, notFound, badRequest, conflict } from '../errors.js'
 import { requireUser } from '../http/require-user.js'
 import { findReadableProject, requireReadableProject } from '../projects/access.js'
 import { assertScopeWriter } from '../http/scope-access.js'
@@ -85,7 +85,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
     const conditions = [scope, eq(browserProfiles.name, name), ...(exceptId ? [ne(browserProfiles.id, exceptId)] : [])]
     return ctx.db.select({ id: browserProfiles.id }).from(browserProfiles).where(and(...conditions)).get() !== undefined
   }
-  const taken = () => new HttpError(409, 'browser_profile_name_taken', 'Another profile already has this name.')
+  const taken = () => conflict('browser_profile_name_taken', 'Another profile already has this name.')
 
   /** The caller's personal profiles, or with `projectId` that project's. */
   app.get<{ Querystring: { projectId?: string } }>('/api/browser-profiles', async (request): Promise<BrowserProfileListDto> => {
@@ -156,7 +156,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
     return row
   }
   const refused = (err: unknown): never => {
-    if (err instanceof BrowserSiteRefusal) throw new HttpError(err.code === 'taken' ? 409 : 400, `browser_site_${err.code}`, err.message)
+    if (err instanceof BrowserSiteRefusal) throw new DomainError(`browser_site_${err.code}`, err.message, { status: err.code === 'taken' ? 409 : 400 })
     throw err
   }
 
@@ -207,7 +207,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
         await browsers.sites.signOut(row)
       } catch (err) {
         if (err instanceof BrowserLaunchError) throw err
-        throw new HttpError(502, 'browser_sign_out_failed', err instanceof Error ? err.message : String(err))
+        throw new DomainError('browser_sign_out_failed', err instanceof Error ? err.message : String(err), { status: 502 })
       }
     } else {
       browsers.sites.remove(row)
@@ -295,7 +295,7 @@ export function registerBrowserProfileRoutes(app: FastifyInstance, ctx: AppConte
   app.get<{ Querystring: { host?: string } }>('/api/browser-favicons', async (request, reply) => {
     requireUser(request)
     const host = String(request.query.host ?? '').toLowerCase()
-    if (!validFaviconHost(host)) throw new HttpError(400, 'browser_favicon_host', 'Not a host.')
+    if (!validFaviconHost(host)) throw badRequest('browser_favicon_host', 'Not a host.')
     const icon = await browsers.favicons.get(host)
     if (!icon) throw notFound('browser_favicon_missing', 'No icon.')
     return reply

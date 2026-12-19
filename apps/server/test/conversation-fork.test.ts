@@ -114,12 +114,12 @@ test('a cut past the end or a refusal by the CLI leaves nothing behind', async (
 
   await assert.rejects(
     forkConversation(h.db, h.log, h.sessions, h.row('source'), 'owner', { throughSeq: h.row('source').lastSeq + 1 }),
-    { statusCode: 400, code: 'fork_point_unknown' },
+    { status: 400, code: 'fork_point_unknown' },
   )
   h.failNextFork()
   await assert.rejects(
     forkConversation(h.db, h.log, h.sessions, h.row('source'), 'owner', { throughSeq: h.row('source').lastSeq }),
-    { statusCode: 400, code: 'fork_failed', message: 'The CLI refused the cut.' },
+    { status: 400, code: 'fork_failed', message: 'The CLI refused the cut.' },
   )
   assert.equal(h.db.select().from(conversations).all().length, before)
 })

@@ -12,7 +12,7 @@ import {
   type SourceSkillPreviewDto,
   type UpdateSkillSourceBody,
 } from '@sillage/protocol'
-import { badRequest, conflict, notFound } from '../http/errors.js'
+import { badRequest, conflict, notFound } from '../errors.js'
 import { runGit, type GitMode, type GitRunResult } from '../platform/git-runner.js'
 import { compatNotes } from './compat.js'
 import { parseSkillMarkdown } from './frontmatter.js'

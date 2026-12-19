@@ -1,6 +1,6 @@
 import type { ApiTokenRow, ConversationRow, Db } from '@sillage/db'
 import type { ZodError } from 'zod'
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 import { resolveAgentTopic, topicRefs } from '../topics/topics.js'
 
 /** Shared by every agent request handler: the refusal the caller reads verbatim, the requester shape and error wording. */
@@ -45,7 +45,7 @@ export function topicParam(
 
 /** Interpolates HTTP error `{param}` placeholders because shared route errors are API-oriented but models read them verbatim. */
 export function describeError(err: unknown): string {
-  if (err instanceof HttpError) {
+  if (err instanceof DomainError) {
     return err.message.replace(/\{(\w+)\}/g, (_, key: string) => String(err.params?.[key] ?? key))
   }
   return err instanceof Error ? err.message : String(err)

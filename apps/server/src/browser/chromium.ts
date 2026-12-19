@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import type { BrowserLaunchCode, BrowserSandboxSetup } from '@sillage/protocol'
 import { resolveBinary } from '../agents/cli-binary.js'
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 import { containerSetup } from '../update/channel.js'
 import { CdpConnection } from './cdp.js'
 
@@ -34,13 +34,13 @@ const OUTPUT_KEPT = 16_000
 
 /**
  * A launch refused or failed, with a code the interface words in its own language; the English
- * message reaches agents, through Playwright's error. An HTTP error, for the requests that need a
- * browser to answer with it.
+ * message reaches agents, through Playwright's error. A 502, for the requests that need a browser
+ * to answer with it.
  */
-export class BrowserLaunchError extends HttpError {
+export class BrowserLaunchError extends DomainError {
   /** `allowWith`: what allows the sandbox on this server, for the settings to show. */
   constructor(override readonly code: BrowserLaunchCode, message: string, readonly allowWith: BrowserSandboxSetup | null = null) {
-    super(502, code, message)
+    super(code, message, { status: 502 })
   }
 }
 

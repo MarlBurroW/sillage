@@ -11,7 +11,7 @@ import {
 } from '@sillage/protocol'
 import type { AgentRegistry } from '../agents/registry.js'
 import { readExecutionPolicy } from '../auth/api-tokens.js'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { resolveTaskConfig } from '../http/v1/config.js'
 import { allowedModels, assertAgentAllowed } from '../http/v1/execution-policy.js'
 import { readUserSettings } from '../settings/user-settings.js'

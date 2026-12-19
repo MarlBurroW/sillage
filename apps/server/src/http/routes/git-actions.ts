@@ -50,7 +50,7 @@ import {
   unstage,
 } from '../../git-workflow.js'
 import type { AppContext } from '../context.js'
-import { HttpError, badRequest, conflict } from '../errors.js'
+import { DomainError, badRequest, conflict } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { workspaceScopes } from './workspace-scopes.js'
 import type { WorktreeStatusService } from '../../worktrees/status-service.js'
@@ -216,7 +216,7 @@ async function guard<T>(task: () => Promise<T>): Promise<T> {
   try {
     return await task()
   } catch (err) {
-    if (err instanceof HttpError) throw err
+    if (err instanceof DomainError) throw err
     // Bodies are validated inside the action here: validation failures must remain
     // `validation_failed` rather than become git failures.
     if (err instanceof ZodError) throw err

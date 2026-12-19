@@ -10,7 +10,7 @@ import {
   type CardTagCatalogDto,
   type CardTagRefDto,
 } from '@sillage/protocol'
-import { badRequest, conflict, notFound } from '../http/errors.js'
+import { badRequest, conflict, notFound } from '../errors.js'
 
 /**
  * Board tags: a per-project catalog shared by the interface and agents.

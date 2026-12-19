@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { isHostLoginAgent, type HostLoginAgent, type HostLoginDto } from '@sillage/protocol'
 import type { HostLogins } from '../../host-logins.js'
-import { forbidden, HttpError, notFound } from '../errors.js'
+import { forbidden, DomainError, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { canWriteScope } from '../scope-access.js'
 
@@ -35,8 +35,9 @@ export function registerHostLoginRoutes(app: FastifyInstance, logins: HostLogins
       return started
     } catch (err) {
       // The CLI's own words: it knows why it could not start.
-      throw new HttpError(502, 'host_login_failed', 'The CLI could not start its sign-in: {error}', {
-        error: err instanceof Error ? err.message : String(err),
+      throw new DomainError('host_login_failed', 'The CLI could not start its sign-in: {error}', {
+        status: 502,
+        params: { error: err instanceof Error ? err.message : String(err) },
       })
     }
   })

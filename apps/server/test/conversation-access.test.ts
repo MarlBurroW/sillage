@@ -46,7 +46,7 @@ test('the yes-or-no read check and the loading read check agree on every case', 
       const allowed = readers.includes(user)
       assert.equal(canReadConversation(db, id, user), allowed, `${user} on ${id}`)
       if (allowed) assert.equal(readableConversation(db, id, user).id, id)
-      else assert.throws(() => readableConversation(db, id, user), { statusCode: 404, code: 'conversation_not_found' }, `${user} on ${id}`)
+      else assert.throws(() => readableConversation(db, id, user), { status: 404, code: 'conversation_not_found' }, `${user} on ${id}`)
     }
   }
 })

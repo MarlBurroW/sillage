@@ -1,5 +1,5 @@
 import type { VoiceProviderId } from '@sillage/protocol'
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 
 /**
  * A voice provider ready to call. No SDK: each one is a handful of requests, and `custom` servers
@@ -41,9 +41,12 @@ export async function requestProvider(
     body: json ? JSON.stringify(body) : body as FormData | Blob | undefined,
     signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
   }).catch((err: unknown) => {
-    throw new HttpError(502, 'stt_provider_unreachable', 'Could not reach {baseUrl}: {reason}.', {
-      baseUrl: client.baseUrl,
-      reason: err instanceof Error ? (err.cause instanceof Error ? err.cause.message : err.message) : String(err),
+    throw new DomainError('stt_provider_unreachable', 'Could not reach {baseUrl}: {reason}.', {
+      status: 502,
+      params: {
+        baseUrl: client.baseUrl,
+        reason: err instanceof Error ? (err.cause instanceof Error ? err.cause.message : err.message) : String(err),
+      },
     })
   })
 
@@ -73,18 +76,18 @@ export function parseJson(text: string): unknown {
 }
 
 /** Its own code: a mistyped key is the usual failure, and the raw provider body says it badly. */
-export function keyRejected(): HttpError {
-  return new HttpError(502, 'stt_key_rejected', 'The provider refused this API key.')
+export function keyRejected(): DomainError {
+  return new DomainError('stt_key_rejected', 'The provider refused this API key.', { status: 502 })
 }
 
 /** The key is good: what it may ask for is used up, for a minute or a day. The provider's words say which, and what to do. */
-export function limitReached(detail: string): HttpError {
-  return new HttpError(502, 'stt_limit_reached', "The provider's limit is reached: {detail}", { detail })
+export function limitReached(detail: string): DomainError {
+  return new DomainError('stt_limit_reached', "The provider's limit is reached: {detail}", { status: 502, params: { detail } })
 }
 
 /** Always include `detail` because translated error codes interpolate it. */
-export function providerError(detail: string): HttpError {
-  return new HttpError(502, 'stt_provider_error', 'The provider refused the request: {detail}', { detail })
+export function providerError(detail: string): DomainError {
+  return new DomainError('stt_provider_error', 'The provider refused the request: {detail}', { status: 502, params: { detail } })
 }
 
 /** The sentence a provider's error body holds, whichever envelope it uses; else the body as it is. */

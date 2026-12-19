@@ -32,8 +32,8 @@ import {
   type WebhookVerification,
 } from '@sillage/protocol'
 import { createWebhook, readSettings, revealSecret, webhookUrl } from '../automations/webhooks.js'
-import type { AppContext } from '../http/context.js'
-import { HttpError } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { DomainError } from '../errors.js'
 import { assertTokenExecution } from '../http/v1/execution-policy.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
 import { createScheduledTask, readCadence, updateScheduledTask, type ScheduledTaskInput } from '../scheduler/tasks.js'
@@ -341,7 +341,7 @@ export class ScheduleRequests {
     try {
       run = await this.scheduler.runNow(task.id, { skipCheck })
     } catch (err) {
-      if (err instanceof HttpError && err.code === 'schedule_already_running') {
+      if (err instanceof DomainError && err.code === 'schedule_already_running') {
         throw new Refusal(`A run of “${task.name}” is still in progress: wait for it to finish, then try again.`)
       }
       throw err

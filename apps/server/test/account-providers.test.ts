@@ -11,7 +11,7 @@ import { agentKindSchema, defaultConfigFor, type AgentConfig, type AgentKind, ty
 import { createAccountKits } from '../src/agents/account-kits.js'
 import { AccountProviders, type AccountProvider } from '../src/agents/accounts.js'
 import type { EventLog } from '../src/events/event-log.js'
-import { HttpError } from '../src/http/errors.js'
+import { DomainError } from '../src/http/errors.js'
 import { HostLogins } from '../src/host-logins.js'
 import { SessionAccounts } from '../src/sessions/session-accounts.js'
 
@@ -107,7 +107,7 @@ test('every agent type has an account provider, and a missing account resolves t
       assert.deepEqual(notices, [])
     } else if (missing[agent].refused) {
       assert.throws(() => accounts.accountEnv(conversation, config), (err: unknown) =>
-        err instanceof HttpError && err.statusCode === 404 && err.code === missing[agent].code)
+        err instanceof DomainError && err.status === 404 && err.code === missing[agent].code)
       assert.deepEqual(notices, [])
     } else {
       const env = accounts.accountEnv(conversation, config)
@@ -194,7 +194,7 @@ test('each CLI starts an extra account with the variables it always had', async 
   for (const agent of ['claude', 'codex', 'grok', 'copilot', 'antigravity'] as const) {
     const account = { claude: signedIn.claudeOauth, codex: signedIn.codex, grok: signedIn.grok, copilot: signedIn.copilot, antigravity: signedIn.antigravity }[agent]
     assert.throws(() => accounts.catalogCredential('other', configOn(agent, account.id)), (err: unknown) =>
-      err instanceof HttpError && err.statusCode === 404 && err.code === 'agent_account_not_found', agent)
+      err instanceof DomainError && err.status === 404 && err.code === 'agent_account_not_found', agent)
   }
 })
 
@@ -213,7 +213,7 @@ test('quota lists, homes and host sign-ins come from the providers', async (t) =
   assert.equal(accounts.home('antigravity', 'owner', null), undefined)
   assert.equal(accounts.home('antigravity', 'owner', signedIn.antigravity.id), kits.antigravity.homes.path(signedIn.antigravity.id))
   assert.throws(() => accounts.home('antigravity', 'other', signedIn.antigravity.id), (err: unknown) =>
-    err instanceof HttpError && err.statusCode === 404 && err.code === 'agent_account_not_found')
+    err instanceof DomainError && err.status === 404 && err.code === 'agent_account_not_found')
   assert.throws(() => accounts.home('claude', 'owner', signedIn.claudeOauth.id), /keeps no home per account/)
 
   // A native `/logout` inside a conversation puts the row back to pending.

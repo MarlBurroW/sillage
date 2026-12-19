@@ -4,7 +4,7 @@ import { agentRequests, worktrees, type AgentRequestRow, type ProjectRow } from 
 import { formatSessionMessage, type DeliveryReason } from '@sillage/protocol'
 import { advanceCardOnLaunch } from '../board/cards.js'
 import { createConversation } from '../conversations/create.js'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { createWorktree } from '../worktrees/create.js'
 import type { WorktreeStatusService } from '../worktrees/status-service.js'
 import { findCard } from './agent-requests-cards.js'

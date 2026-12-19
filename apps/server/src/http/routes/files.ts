@@ -33,7 +33,7 @@ import { workspaceImagePath } from '../../workspace-images.js'
 import { attachmentHeader } from '../attachment-header.js'
 import { parseRange } from '../range.js'
 import type { AppContext } from '../context.js'
-import { HttpError, notFound } from '../errors.js'
+import { DomainError, notFound, badRequest, forbidden, conflict } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { fileWorkspaceScopes } from './workspace-scopes.js'
 
@@ -114,7 +114,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       try {
         return await inside(workspaceOf(id, userId))
       } catch (err) {
-        if (!isAbsolute(path) || !(err instanceof HttpError) || err.code !== 'path_outside_workspace') throw err
+        if (!isAbsolute(path) || !(err instanceof DomainError) || err.code !== 'path_outside_workspace') throw err
       }
       for (const folder of projectFoldersOf(id, userId)) {
         const found = await inside(folder).catch(() => null)
@@ -135,22 +135,18 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       const absolute = await locate(id, user.id, path, 'read')
 
       const info = await stat(absolute).catch(() => null)
-      if (!info?.isFile()) throw new HttpError(404, 'not_a_file', 'This path is not a file.')
+      if (!info?.isFile()) throw notFound('not_a_file', 'This path is not a file.')
       if (info.size > MAX_EDITABLE_BYTES) {
-        throw new HttpError(
-          413,
+        throw new DomainError(
           'too_large',
           'File is {sizeKb} KB, above the {maxKb} KB limit, and will not be opened.',
-          {
-            sizeKb: Math.round(info.size / 1024),
-            maxKb: Math.round(MAX_EDITABLE_BYTES / 1024),
-          },
+          { status: 413, params: { sizeKb: Math.round(info.size / 1024), maxKb: Math.round(MAX_EDITABLE_BYTES / 1024) } },
         )
       }
 
       const buffer = await readFile(absolute)
       if (buffer.subarray(0, SNIFF_BYTES).includes(0)) {
-        throw new HttpError(415, 'binary', 'Binary file, not editable as text.')
+        throw new DomainError('binary', 'Binary file, not editable as text.', { status: 415 })
       }
 
       return {
@@ -173,7 +169,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       const { path } = filePathQuerySchema.parse(request.query)
 
       const absolute = await locate(id, user.id, path, 'read').catch((err: unknown) => {
-        if (err instanceof HttpError && err.statusCode === 404) return null
+        if (err instanceof DomainError && err.status === 404) return null
         throw err
       })
       const info = absolute ? await stat(absolute).catch(() => null) : null
@@ -208,7 +204,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
     const nativeDocument = async (id: string, userId: string, path: string): Promise<string> => {
       const absolute = await realpath(await locate(id, userId, path, 'read')).catch(() => null)
       if (!absolute || !(await stat(absolute).catch(() => null))?.isFile()) throw notFound('file_not_found', 'File not found.')
-      if (!isNativeOpenPath(absolute)) throw new HttpError(415, 'not_native_openable', 'This file type does not open in a desktop application.')
+      if (!isNativeOpenPath(absolute)) throw new DomainError('not_native_openable', 'This file type does not open in a desktop application.', { status: 415 })
       return absolute
     }
 
@@ -230,19 +226,19 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       const user = requireUser(request)
       const { id } = request.params as { id: string }
       const { path, app: application, reveal } = nativeOpenBodySchema.parse(request.body)
-      if (!isNativeOpenPath(path)) throw new HttpError(415, 'not_native_openable', 'This file type does not open in a desktop application.')
+      if (!isNativeOpenPath(path)) throw new DomainError('not_native_openable', 'This file type does not open in a desktop application.', { status: 415 })
       if (!isLocalRequest(request.raw.socket.remoteAddress, request.headers)) {
-        throw new HttpError(403, 'not_local', 'Desktop applications only open from a browser on the machine running Sillage.')
+        throw forbidden('not_local', 'Desktop applications only open from a browser on the machine running Sillage.')
       }
       const absolute = await nativeDocument(id, user.id, path)
       // Only an application the system itself offers for this file: `open -a` would launch any program.
       if (application && !(await listApps(absolute)).some((candidate) => candidate.path === application)) {
-        throw new HttpError(400, 'unknown_app', 'This application cannot open this file.')
+        throw badRequest('unknown_app', 'This application cannot open this file.')
       }
       const command = openCommand(absolute, { app: application, reveal })
-      if (!command || !canOpenNative()) throw new HttpError(501, 'unsupported_platform', 'This system cannot do that.')
+      if (!command || !canOpenNative()) throw new DomainError('unsupported_platform', 'This system cannot do that.', { status: 501 })
       await launch(command).catch(() => {
-        throw new HttpError(500, 'native_open_failed', 'The file could not be opened.')
+        throw new DomainError('native_open_failed', 'The file could not be opened.', { status: 500 })
       })
       return reply.code(204).send()
     })
@@ -256,7 +252,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       const extension = extensionOf(path)
       const imageType = VIEWABLE_IMAGE_TYPES[extension]
       const type = viewableType(extension)
-      if (!type) throw new HttpError(415, 'not_viewable', 'This file type cannot be displayed.')
+      if (!type) throw new DomainError('not_viewable', 'This file type cannot be displayed.', { status: 415 })
 
       const absolute = imageType
         ? await readImage(id, user.id, path)
@@ -305,7 +301,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       const user = requireUser(request)
       const { id } = request.params as { id: string }
       const { path, message, scheme } = mockupQuerySchema.parse(request.query)
-      if (!isMockupPath(path)) throw new HttpError(415, 'not_viewable', 'This file type cannot be displayed.')
+      if (!isMockupPath(path)) throw new DomainError('not_viewable', 'This file type cannot be displayed.', { status: 415 })
 
       const absolute = resolve(workspaceOf(id, user.id), path)
       const source = outputsConversation(conversationOutputsRoot(ctx.config.paths.data), absolute)
@@ -362,7 +358,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
 
       const info = await stat(absolute).catch(() => null)
       if (info && !info.isFile()) {
-        throw new HttpError(400, 'not_a_file', 'This path is not a file.')
+        throw badRequest('not_a_file', 'This path is not a file.')
       }
 
       // Agents write the same files while users edit them. Without this comparison,
@@ -372,8 +368,7 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       if (body.fingerprint !== null) {
         const current = info ? fingerprint(info.size, info.mtimeMs, absolute) : null
         if (current !== body.fingerprint) {
-          throw new HttpError(
-            409,
+          throw conflict(
             'stale_write',
             'The file changed on disk since it was opened.',
           )

@@ -10,7 +10,7 @@ import {
   NOTIFICATION_MAX_RUN_BUTTONS,
   type NotificationAction,
 } from '@sillage/protocol'
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 import { refuseGitInternals, resolveRealInside } from '../workspace.js'
 import type { NotificationFile } from './dispatcher.js'
 
@@ -92,7 +92,7 @@ async function insideRoot(path: string, root: string, scratchAllowed: boolean): 
     return await resolveRealInside(root, path)
   } catch (err) {
     const hint = scratchAllowed ? 'Give a path relative to the working directory, or one inside SILLAGE_STATE_DIR.' : 'Give a path relative to your working directory, copying the file into it first if needed.'
-    if (err instanceof HttpError) throw new NoticeContentError(`${path}: ${err.message} ${hint}`)
+    if (err instanceof DomainError) throw new NoticeContentError(`${path}: ${err.message} ${hint}`)
     throw err
   }
 }

@@ -8,7 +8,7 @@ import type { Config } from '../config.js'
 import type { EventLog } from '../events/event-log.js'
 import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import { detach } from '../detach.js'
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 import { readAppSettings } from '../settings/app-settings.js'
 import { canonicalMainFolder } from '../projects/folder-path.js'
 import { resolveConversationCwd } from '../workspace.js'
@@ -88,11 +88,10 @@ export class RunnerPool {
 
       const oldest = idle[0]
       if (!oldest) {
-        throw new HttpError(
-          503,
+        throw new DomainError(
           'session_limit_reached',
           'All {limit} concurrent sessions are busy. Wait for a conversation to finish.',
-          { limit },
+          { status: 503, params: { limit } },
         )
       }
 

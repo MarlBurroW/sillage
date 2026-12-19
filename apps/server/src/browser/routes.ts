@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import type { WebSocket as ServerSocket } from 'ws'
 import { browserClientMessageSchema, installBrowserBodySchema, keepBrowserSigninsBodySchema, resolveBrowserSigninBodySchema, setConversationBrowserProfileBodySchema, type BrowserAgentAccessDto, type BrowserSigninsDto, type KeepBrowserSigninsDto, type BrowserListDto, type BrowserServerMessage, type BrowserStatusDto, type ConversationBrowserProfilesDto } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
-import { HttpError, forbidden, notFound } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { forbidden, notFound, conflict } from '../errors.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { browserToolsAvailability } from './agent-access.js'
 import { toCookieParam } from './cookie-files.js'
@@ -168,9 +168,9 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     const body = keepBrowserSigninsBodySchema.parse(request.body)
     const conversationId = request.params.id
     if (!panelProfiles(conversationId, user).some((row) => row.id === body.profileId)) throw notFound('browser_profile_not_found', 'Browser profile not found.')
-    if (browsers.agentOwner(conversationId).kind === 'profile') throw new HttpError(409, 'browser_in_profile', 'This conversation already browses in a profile.')
+    if (browsers.agentOwner(conversationId).kind === 'profile') throw conflict('browser_in_profile', 'This conversation already browses in a profile.')
     const cookies = await browsers.conversationCookies(conversationId).catch(() => null)
-    if (!cookies) throw new HttpError(409, 'browser_closed', 'This browser is not open.')
+    if (!cookies) throw conflict('browser_closed', 'This browser is not open.')
     const chosen = cookies.filter((cookie) => body.domains.some((domain) => cookiesForDomain(domain, [cookie]).length > 0))
     const params = chosen.map((cookie) => toCookieParam(cookie)).filter((param) => param !== null)
     const url = browsers.watchedUrl(conversationId)

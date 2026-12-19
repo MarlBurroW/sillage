@@ -3,8 +3,8 @@ import { conversations } from '@sillage/db'
 import type { NotificationAction, NotificationActionResult, NotificationDto } from '@sillage/protocol'
 import { loadAction, type ActionRunner } from '../actions/actions.js'
 import type { DecisionService } from '../decisions/service.js'
-import type { AppContext } from '../http/context.js'
-import { HttpError, badRequest, conflict, notFound } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { DomainError, badRequest, conflict, notFound } from '../errors.js'
 import { requireReadableProject } from '../projects/access.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
 import { writableTask } from '../scheduler/tasks.js'
@@ -48,7 +48,7 @@ export class NotificationActions {
         return 'done'
       } catch (err) {
         // Answered on another device, withdrawn by the agent or past its deadline.
-        if (err instanceof HttpError && err.code === 'decision_closed') return 'already'
+        if (err instanceof DomainError && err.code === 'decision_closed') return 'already'
         throw err
       }
     }

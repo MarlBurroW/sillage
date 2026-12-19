@@ -24,7 +24,7 @@ import {
   type ScheduledTaskDto,
 } from '@sillage/protocol'
 import { webhookToDto } from '../automations/webhooks.js'
-import { badRequest, conflict, forbidden, notFound } from '../http/errors.js'
+import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import { removeMutes, resolveNotifications } from '../notifications/store.js'
 import { requireReadableProject } from '../projects/access.js'
 

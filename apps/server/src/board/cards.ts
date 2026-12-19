@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { and, asc, eq, inArray, max } from 'drizzle-orm'
 import { cardIssues, cardNotes, cardRefs, cards, conversations, users, writeTransaction, type CardRow, type Db } from '@sillage/db'
 import { parseCardReferences, parseIssueReferences, type CardColumn, type CardLinkDto, type CardNoteDto } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
-import { notFound } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { notFound } from '../errors.js'
 import { assertTopicInProject } from '../topics/topics.js'
 
 /**

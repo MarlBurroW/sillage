@@ -6,7 +6,7 @@ import type { OpencodeCustomProviderDto } from '@sillage/protocol'
 import { probeEndpoint, toProviderConfig } from '../src/agents/opencode/custom-providers.js'
 import { OpencodeCatalog } from '../src/agents/opencode/model-catalog.js'
 import { OpencodeProviders, OpencodeProvidersUnsupported } from '../src/agents/opencode/providers.js'
-import { HttpError } from '../src/http/errors.js'
+import { DomainError } from '../src/http/errors.js'
 import { OpencodeRunnerSwitch } from '../src/agents/opencode/runner-switch.js'
 import { context, fixture } from './opencode-support.js'
 import { fixture2, runner2Fixture } from './opencode2-support.js'
@@ -221,7 +221,7 @@ test('adresse personnalisée : les modèles se lisent avant d’enregistrer, ave
   ])
 
   const refused = (promise: Promise<unknown>, reason: RegExp) => assert.rejects(promise, (err: unknown) =>
-    err instanceof HttpError && err.code === 'opencode_endpoint_unreachable' && reason.test(String(err.params?.reason)))
+    err instanceof DomainError && err.code === 'opencode_endpoint_unreachable' && reason.test(String(err.params?.reason)))
   await refused(probeEndpoint('openai', `${base}/denied`), /HTTP 401/)
   await refused(probeEndpoint('openai', `${base}/broken`), /not JSON/)
   await refused(probeEndpoint('openai', 'http://127.0.0.1:9/v1'), /./)

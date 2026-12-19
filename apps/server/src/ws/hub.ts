@@ -13,11 +13,11 @@ import type { EventLog } from '../events/event-log.js'
 import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER } from './backpressure.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { SessionManager, StatusBroadcast } from '../sessions/session-manager.js'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { canReadConversation, readConversationState } from '../conversations/access.js'
 import { watchDirectory } from '../tree-watch.js'
 import { workspaceScope } from '../http/routes/workspace-scopes.js'
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 import { resolveInside } from '../workspace.js'
 
 /** Routes whose success changes other tabs' sidebar contents. Sockets previously pushed only statuses, leaving deleted, renamed or archived sessions stale elsewhere until reload; new sessions appeared only because initial statuses exposed unknown IDs. `personal` notifies only the caller's tabs: bookmarks concern nobody else. Exclude read cursors, which advance every two seconds during turns and would trigger constant list reloads. Scheduler and webhook creations bypass routes; their first status reveals them. */
@@ -253,8 +253,8 @@ class Connection {
       } catch (err) {
         this.send({
           t: 'error',
-          code: err instanceof HttpError ? err.code : 'workspace_not_found',
-          message: err instanceof HttpError ? err.message : 'Directory not found.',
+          code: err instanceof DomainError ? err.code : 'workspace_not_found',
+          message: err instanceof DomainError ? err.message : 'Directory not found.',
         })
       }
     }

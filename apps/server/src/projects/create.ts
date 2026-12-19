@@ -6,9 +6,9 @@ import { projectFolders, projects, writeTransaction } from '@sillage/db'
 import { createProjectBodySchema, type InstructionsMode, type MemoryMode } from '@sillage/protocol'
 import { readUserSettings } from '../settings/user-settings.js'
 import { repoInstructionFiles } from '../instructions/store.js'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { assertUsableWorkspace, resolveProjectFolderPaths } from './folder-path.js'
-import { badRequest, conflict } from '../http/errors.js'
+import { badRequest, conflict } from '../errors.js'
 
 /** Clone destination directory. Counterpart to `assertUsableWorkspace`: ordinary projects require existing directories, while clones need free destinations. Existing empty directories are allowed because users may have run `mkdir` beforehand. */
 export async function assertFreeDestination(parentDir: string, directory: string, { createParent = false } = {}): Promise<string> {

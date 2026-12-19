@@ -15,8 +15,8 @@ import {
 } from '@sillage/db'
 import { CARD_TITLE_MAX, findSessionMarkers, sessionMarker, type AgentKind, type CardColumn } from '@sillage/protocol'
 import type { GitCredentialStore } from '../git-credentials/store.js'
-import type { AppContext } from '../http/context.js'
-import { HttpError } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { DomainError, notFound, conflict } from '../errors.js'
 import { createCard, syncCardReferences } from './cards.js'
 import { columnMatches, columnStateChanged, desiredState, impliedColumn, type RemoteState } from './columns.js'
 import type { MaintenanceEvent, Responder } from './responder.js'
@@ -117,13 +117,13 @@ export function hasLocalWork(db: AppContext['db'], cardId: string): boolean {
 }
 
 /** GitHub error exposed to routes as a translatable code. */
-function httpError(err: unknown): HttpError {
-  if (err instanceof HttpError) return err
+function httpError(err: unknown): DomainError {
+  if (err instanceof DomainError) return err
   if (err instanceof BoardGitHubError) {
     const status = err.code === 'board_github_no_credential' ? 409 : err.transient ? 503 : 502
-    return new HttpError(status, err.code, err.message)
+    return new DomainError(err.code, err.message, { status })
   }
-  return new HttpError(502, 'board_github_unreachable', err instanceof Error ? err.message : String(err))
+  return new DomainError('board_github_unreachable', err instanceof Error ? err.message : String(err), { status: 502 })
 }
 
 /** GitHub-linked board keeps cards synchronized with issues and sends Sillage changes back. No dirty flags: retain the latest remote snapshot, then differing cards indicate local changes. This automatically covers all card routes and `advanceCardOnLaunch`. When both sides changed, send before reading so the latest local action wins. */
@@ -255,12 +255,12 @@ export class BoardSync {
   /** Publishes local cards as issues or reconnects detached cards to their issues, letting GitHub control title, description and column again. */
   async publishCard(cardId: string): Promise<void> {
     const card = this.ctx.db.select().from(cards).where(eq(cards.id, cardId)).get()
-    if (!card) throw new HttpError(404, 'card_not_found', 'Card not found.')
+    if (!card) throw notFound('card_not_found', 'Card not found.')
     await this.serialized(card.projectId, async () => {
       const link = this.requireLink(card.projectId)
       const client = this.linkClient(link)
       const existing = this.issueOf(cardId)
-      if (existing && !existing.detached) throw new HttpError(409, 'card_already_published', 'This card is already an issue.')
+      if (existing && !existing.detached) throw conflict('card_already_published', 'This card is already an issue.')
       try {
         if (existing) {
           const issue = await client.getIssue(existing.number)
@@ -283,7 +283,7 @@ export class BoardSync {
   /** Makes cards local again; issues stay open on GitHub without tracking here. */
   detachCard(cardId: string): void {
     const issue = this.issueOf(cardId)
-    if (!issue || issue.detached) throw new HttpError(409, 'card_not_published', 'This card is not linked to an issue.')
+    if (!issue || issue.detached) throw conflict('card_not_published', 'This card is not linked to an issue.')
     this.ctx.db.update(cardIssues).set({ detached: true }).where(eq(cardIssues.cardId, cardId)).run()
     // Once local again, its `#n` references no longer identify cards: only `card:n` does.
     const card = this.ctx.db.select().from(cards).where(eq(cards.id, cardId)).get()
@@ -765,7 +765,7 @@ export class BoardSync {
 
   private requireLink(projectId: string): BoardLinkRow {
     const link = this.link(projectId)
-    if (!link) throw new HttpError(409, 'board_not_linked', 'This board is not linked to GitHub.')
+    if (!link) throw conflict('board_not_linked', 'This board is not linked to GitHub.')
     return link
   }
 

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { BENCHMARK_PREVIEW_PREFIX } from '@sillage/protocol'
-import { HttpError } from './errors.js'
+import { forbidden } from './errors.js'
 import { isExtensionHandshake } from './extension-origin.js'
 
 /** Who may reach a desktop instance from the tailnet; null while remote access is off. */
@@ -44,7 +44,7 @@ export function registerLocalOriginGuard(app: FastifyInstance, remote: RemoteAcc
       // opaque origin `null`. Those reads stay confined to the run's files by its token.
       const preview = origin === 'null' && request.method === 'GET' && request.url.startsWith(BENCHMARK_PREVIEW_PREFIX)
       if (origin !== undefined && origin !== `http://${host}` && !preview && !isExtensionHandshake(request)) {
-        throw new HttpError(403, 'forbidden_origin', 'This instance only answers the Sillage window.')
+        throw forbidden('forbidden_origin', 'This instance only answers the Sillage window.')
       }
       return
     }
@@ -53,15 +53,15 @@ export function registerLocalOriginGuard(app: FastifyInstance, remote: RemoteAcc
     if (allowed && host.replace(/:\d+$/, '') === allowed.hostname) {
       const login = request.headers[TAILNET_LOGIN_HEADER]
       if (login !== allowed.login) {
-        throw new HttpError(403, 'forbidden_identity', 'This instance only answers its owner on the tailnet.')
+        throw forbidden('forbidden_identity', 'This instance only answers its owner on the tailnet.')
       }
       if (origin !== undefined && origin !== `https://${host}` && !isExtensionHandshake(request)) {
-        throw new HttpError(403, 'forbidden_origin', 'This instance only answers the Sillage window.')
+        throw forbidden('forbidden_origin', 'This instance only answers the Sillage window.')
       }
       request.tailnetLogin = login
       return
     }
 
-    throw new HttpError(403, 'forbidden_host', 'This instance only answers on its local address.')
+    throw forbidden('forbidden_host', 'This instance only answers on its local address.')
   })
 }

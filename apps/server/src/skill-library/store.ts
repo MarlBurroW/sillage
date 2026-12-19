@@ -28,7 +28,7 @@ import {
   type PaletteSkillDto,
   type UpdateLibrarySkillBody,
 } from '@sillage/protocol'
-import { badRequest, conflict, notFound } from '../http/errors.js'
+import { badRequest, conflict, notFound } from '../errors.js'
 import { writeSkillArchive } from './archive.js'
 import { compatNotes } from './compat.js'
 import {

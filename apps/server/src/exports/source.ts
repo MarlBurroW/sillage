@@ -4,7 +4,7 @@ import { EXPORT_MAX_BYTES, type ExportField, type ExportItemDto, type ExportOpti
 import { applyEvent, emptyChatState, type ChatItem } from '@sillage/protocol/chat-state'
 import type { EventLog } from '../events/event-log.js'
 import { coalesceDeltas } from '../events/coalesce.js'
-import { badRequest } from '../http/errors.js'
+import { badRequest } from '../errors.js'
 import { replaceMockups } from '../mockups/markdown.js'
 import { exportText } from './labels.js'
 

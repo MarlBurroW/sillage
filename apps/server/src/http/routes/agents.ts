@@ -12,7 +12,7 @@ import type { AccountProviders } from '../../agents/accounts.js'
 import { assertWorkingDirectory, projectCwd } from '../../workspace.js'
 import { bringForwardUsageLimitResumes } from '../../usage-limits/resume-service.js'
 import type { AppContext } from '../context.js'
-import { HttpError } from '../errors.js'
+import { DomainError, notFound, conflict } from '../errors.js'
 import { requireAdmin, requireUser } from '../require-user.js'
 
 const commandsQuerySchema = z.object({
@@ -28,10 +28,10 @@ function cliUnavailable(
   code: string,
   message: string,
   err: unknown,
-): HttpError {
-  return new HttpError(502, code, message, {
-    label: adapter.label,
-    error: err instanceof Error ? err.message : String(err),
+): DomainError {
+  return new DomainError(code, message, {
+    status: 502,
+    params: { label: adapter.label, error: err instanceof Error ? err.message : String(err) },
   })
 }
 
@@ -52,7 +52,7 @@ export function registerAgentRoutes(
     accounts.get(agent).credential(userId, accountId)
   const resolveAdapter = (agent: string): AgentAdapter => {
     const adapter = registry.find(agent)
-    if (!adapter) throw new HttpError(404, 'unknown_agent', 'Unknown CLI: {agent}.', { agent })
+    if (!adapter) throw notFound('unknown_agent', 'Unknown CLI: {agent}.', { agent })
     return adapter
   }
   const descriptions = new Map<string, CliDescription>()
@@ -89,16 +89,15 @@ export function registerAgentRoutes(
     requireAdmin(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
     if (!adapter.cli.installable) {
-      throw new HttpError(409, 'cli_install_unmanaged', 'This CLI is disabled or uses a custom executable. Update it outside Sillage.')
+      throw conflict('cli_install_unmanaged', 'This CLI is disabled or uses a custom executable. Update it outside Sillage.')
     }
     const installed = await describe(adapter)
     if (installed.version && (compareCliVersions(installed.version, PREFERRED_CLI_RELEASES[adapter.kind].version) ?? 0) > 0) {
-      throw new HttpError(409, 'cli_newer_version', 'A newer version is already installed. Sillage will not downgrade it.')
+      throw conflict('cli_newer_version', 'A newer version is already installed. Sillage will not downgrade it.')
     }
 
     if (!installer.start(adapter.kind)) {
-      throw new HttpError(
-        409,
+      throw conflict(
         'install_in_progress',
         'An installation of {label} is already in progress.',
         { label: adapter.label },
@@ -111,7 +110,7 @@ export function registerAgentRoutes(
     requireAdmin(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
     if (!installer.cancel(adapter.kind)) {
-      throw new HttpError(409, 'cli_install_not_queued', 'Only a waiting installation can be cancelled.')
+      throw conflict('cli_install_not_queued', 'Only a waiting installation can be cancelled.')
     }
     return reply.status(204).send()
   })
@@ -131,13 +130,13 @@ export function registerAgentRoutes(
       }
       const credential = accountCredential(adapter.kind, user.id, account)
       if (credential === null || !adapter.usageForAccount) {
-        throw new HttpError(404, 'agent_account_not_found', 'Unknown account for this CLI.')
+        throw notFound('agent_account_not_found', 'Unknown account for this CLI.')
       }
       const usage = await adapter.usageForAccount(account, credential, force)
       quotas?.recordRead(adapter.kind, account, usage)
       return usage
     } catch (err) {
-      if (err instanceof HttpError) throw err
+      if (err instanceof DomainError) throw err
       quotas?.recordFailure(adapter.kind, account ?? null)
       throw cliUnavailable(
         adapter,
@@ -158,13 +157,13 @@ export function registerAgentRoutes(
     const user = requireUser(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
     const { account } = z.object({ account: z.string().min(1).nullable().default(null) }).parse(request.body ?? {})
-    if (!adapter.consumeUsageReset) throw new HttpError(404, 'usage_reset_unsupported', 'This CLI offers no quota reset.')
+    if (!adapter.consumeUsageReset) throw notFound('usage_reset_unsupported', 'This CLI offers no quota reset.')
     let credential: string | null = null
     if (account === null) {
       requireAdmin(request)
     } else {
       credential = accountCredential(adapter.kind, user.id, account)
-      if (credential === null) throw new HttpError(404, 'agent_account_not_found', 'Unknown account for this CLI.')
+      if (credential === null) throw notFound('agent_account_not_found', 'Unknown account for this CLI.')
     }
     let outcome
     try {
@@ -182,7 +181,7 @@ export function registerAgentRoutes(
     const adapter = resolveAdapter(paramsAgent(request.params))
     const { account, refresh } = request.query as { account?: string; refresh?: string }
     const credential = account ? accountCredential(adapter.kind, user.id, account) : undefined
-    if (account && credential == null) throw new HttpError(404, 'agent_account_not_found', 'Unknown account for this CLI.')
+    if (account && credential == null) throw notFound('agent_account_not_found', 'Unknown account for this CLI.')
 
     let listing: AgentModelsDto
     try {
@@ -221,7 +220,7 @@ export function registerAgentRoutes(
     const adapter = resolveAdapter(agent)
 
     const credential = account ? accountCredential(agent, user.id, account) : undefined
-    if (account && credential == null) throw new HttpError(404, 'agent_account_not_found', 'Unknown account for this CLI.')
+    if (account && credential == null) throw notFound('agent_account_not_found', 'Unknown account for this CLI.')
     try {
       return await adapter.commands(cwd, refresh === '1', credential ?? undefined)
     } catch (err) {

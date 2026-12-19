@@ -4,7 +4,7 @@ import nodePath from 'node:path'
 import { promisify } from 'node:util'
 import { PREFERRED_CLI_RELEASES, type AgentAvailabilityDto, type AgentKind } from '@sillage/protocol'
 import { CachedProbe } from './cached-probe.js'
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 import { launchOf } from './launch.js'
 
 const run = promisify(execFile)
@@ -194,7 +194,7 @@ export class CliBinary {
   /** Throws a 503 `cli_disabled` for configuration-disabled CLIs. Sessions check before journaling anything; `executable` checks for every other launch. */
   assertEnabled(): void {
     if (!this.enabled) {
-      throw new HttpError(503, 'cli_disabled', '{label} is disabled in this server\'s configuration.', { label: this.label })
+      throw new DomainError('cli_disabled', '{label} is disabled in this server\'s configuration.', { status: 503, params: { label: this.label } })
     }
   }
 

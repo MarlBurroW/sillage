@@ -9,7 +9,7 @@ import { AUTO_REVIEW_ALLOWED_NOTICE, AUTO_REVIEW_DENIED_NOTICE, defaultConfigFor
 import { loadConfig } from '../src/config.js'
 import { createPersonalWorkspace } from '../src/conversations/personal-workspaces.js'
 import { EventLog } from '../src/events/event-log.js'
-import { HttpError } from '../src/http/errors.js'
+import { DomainError } from '../src/http/errors.js'
 import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.js'
 
 /** Allowing an action Codex's automatic review denied (card 273): once, on the thread it came from, then a retry. */
@@ -44,7 +44,7 @@ async function harness(t: TestContext, { agentSessionId = 'thread-1', allows = t
   return { sessions, log, allowed, sent, details, settled }
 }
 
-const rejectsWith = (code: string) => (err: unknown) => err instanceof HttpError && err.code === code
+const rejectsWith = (code: string) => (err: unknown) => err instanceof DomainError && err.code === code
 
 test('allowing a denial resumes the session, hands the notice to the CLI once, and asks the agent to retry', async (t) => {
   const h = await harness(t)

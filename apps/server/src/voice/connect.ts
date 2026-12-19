@@ -1,5 +1,5 @@
 import { offersVoiceJob, recommendedModel, VOICE_JOBS, VOICE_PROVIDERS, type VoiceJob, type VoiceProviderId } from '@sillage/protocol'
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 import { complete, transcribe } from '../stt/provider.js'
 import { keyRejected, type VoiceClient } from './client.js'
 import { defaultVoice, speak } from './speech.js'
@@ -25,7 +25,7 @@ export async function tryProvider(provider: VoiceProviderId, baseUrl: string, ap
 
 /** A limit reached today is no refusal: the key may do it, and will again. */
 function refused(tried: PromiseSettledResult<void>): boolean {
-  return tried.status === 'rejected' && !(tried.reason instanceof HttpError && tried.reason.code === 'stt_limit_reached')
+  return tried.status === 'rejected' && !(tried.reason instanceof DomainError && tried.reason.code === 'stt_limit_reached')
 }
 
 /** Anything else cannot travel in a header, and fetch would report an unreachable provider. */

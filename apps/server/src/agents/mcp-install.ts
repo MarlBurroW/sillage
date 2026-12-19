@@ -15,7 +15,7 @@ import {
   type SillageEvent,
 } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
-import { badRequest, conflict, forbidden } from '../http/errors.js'
+import { badRequest, conflict, forbidden } from '../errors.js'
 import type { SecretStore } from '../secrets/store.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { rowToMcpServer } from './mcp-registry.js'

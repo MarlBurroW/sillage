@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { projects } from '@sillage/db'
 import { terminalPath } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { findReadableProject } from '../projects/access.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { TerminalBell } from './terminal-manager.js'

@@ -1,64 +1,27 @@
 import type { FastifyError, FastifyInstance } from 'fastify'
 import { ZodError } from 'zod'
+import { DomainError } from '../errors.js'
 import { redactIssues, redactSensitive } from './redact.js'
 
-/**
- * Client-facing error shaped as `{ code, params?, message }`.
- *
- * The interface translates `code`; the English `message` is a readable fallback
- * for logs and external API callers. The server never needs the user's language,
- * including over WebSocket, which carries no language preference.
- *
- * `params` supplies interpolated values. Without it, client translations could
- * not name files or agents and would have to fall back to vague wording.
- */
-export class HttpError extends Error {
-  constructor(
-    readonly statusCode: number,
-    readonly code: string,
-    message: string,
-    readonly params?: Record<string, string | number>,
-  ) {
-    super(message)
-    this.name = 'HttpError'
-  }
-}
-
-type Params = Record<string, string | number>
-
-export const badRequest = (code: string, message: string, params?: Params) =>
-  new HttpError(400, code, message, params)
-export const unauthorized = () => new HttpError(401, 'unauthorized', 'Authentication required.')
-
-/**
- * `code` is mandatory for these two errors for a reason.
- *
- * They previously shared one code across 12 and 11 distinct situations, from
- * owner-only project deletion to missing worktrees. Code-based translation
- * would flatten them into a generic sentence less informative than the hardcoded
- * French being replaced.
- */
-export const forbidden = (code: string, message: string, params?: Params) =>
-  new HttpError(403, code, message, params)
-export const notFound = (code: string, message: string, params?: Params) =>
-  new HttpError(404, code, message, params)
-export const conflict = (code: string, message: string, params?: Params) =>
-  new HttpError(409, code, message, params)
+// Routes still import these from here; services import `../errors.js` directly.
+export { badRequest, conflict, DomainError, forbidden, notFound, unauthorized, type ErrorParams } from '../errors.js'
 
 /**
  * All errors use { error: { code, message } } so the UI needs only one display path.
  */
 export function registerErrorHandler(app: FastifyInstance): void {
-  app.setErrorHandler((err: FastifyError, request, reply) => {
-    if (err instanceof HttpError) {
+  app.setErrorHandler((err: Error, request, reply) => {
+    if (err instanceof DomainError) {
+      // Without a status, the thrower refused something the caller can correct.
+      const status = err.status ?? 400
       // A 5xx describes a failure rather than a client mistake: without this line,
       // failed agent probes left no server trace. The message contains the CLI's
       // explanation (missing binary, unauthenticated, too slow); 502 alone says nothing.
       // Keep 4xx responses silent: they are expected and frequent.
-      if (err.statusCode >= 500) {
+      if (status >= 500) {
         request.log.error({ err, code: err.code, params: err.params }, err.message)
       }
-      return reply.status(err.statusCode).send({
+      return reply.status(status).send({
         error: {
           code: err.code,
           message: err.message,
@@ -88,10 +51,12 @@ export function registerErrorHandler(app: FastifyInstance): void {
         .send({ error: { code: 'validation_failed', message: detail, params: { detail } } })
     }
 
-    if (err.statusCode && err.statusCode < 500) {
+    // Fastify's own errors (unsupported media type, body too large…) carry their status.
+    const { statusCode, code } = err as FastifyError
+    if (statusCode && statusCode < 500) {
       return reply
-        .status(err.statusCode)
-        .send({ error: { code: err.code ?? 'bad_request', message: err.message } })
+        .status(statusCode)
+        .send({ error: { code: code ?? 'bad_request', message: err.message } })
     }
 
     request.log.error({ err }, 'unhandled error')

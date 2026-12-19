@@ -1,6 +1,6 @@
 import type { AgentKind, QuotaReadCost } from '@sillage/protocol'
 import type { HostLoginProvider } from '../host-logins.js'
-import { notFound } from '../http/errors.js'
+import { notFound } from '../errors.js'
 
 /**
  * Extra accounts, one provider per agent type. Sessions, catalogs, quotas, usage reads, host

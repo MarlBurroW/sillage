@@ -14,7 +14,7 @@ import { CheckpointError, readCheckpointFile, readCheckpointFileDiff } from '../
 import type { SessionManager } from '../../sessions/session-manager.js'
 import { conversationWorkspace } from '../../workspace.js'
 import type { AppContext } from '../context.js'
-import { HttpError, badRequest, notFound } from '../errors.js'
+import { badRequest, notFound, forbidden } from '../errors.js'
 import { requireUser } from '../require-user.js'
 
 /**
@@ -35,7 +35,7 @@ export function registerCheckpointRoutes(app: FastifyInstance, ctx: AppContext, 
   const translate = (err: unknown): never => {
     if (err instanceof CheckpointError) {
       if (err.code === 'checkpoint_missing' || err.code === 'checkpoint_file_missing') throw notFound(err.code, err.detail)
-      throw new HttpError(400, err.code, err.detail)
+      throw badRequest(err.code, err.detail)
     }
     throw err
   }
@@ -80,7 +80,7 @@ export function registerCheckpointRoutes(app: FastifyInstance, ctx: AppContext, 
       .where(eq(conversations.id, id))
       .get()
     if (!conversation || conversation.userId !== user.id) {
-      throw new HttpError(403, 'conversation_write_forbidden', 'Only the conversation owner can restore its workspace.')
+      throw forbidden('conversation_write_forbidden', 'Only the conversation owner can restore its workspace.')
     }
 
     const body = checkpointRestoreBodySchema.parse(request.body ?? {})

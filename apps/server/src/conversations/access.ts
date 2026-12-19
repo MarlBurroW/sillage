@@ -1,7 +1,7 @@
 import { and, eq, isNull, or } from 'drizzle-orm'
 import { conversations, projects, type Db } from '@sillage/db'
 import type { ConversationMetrics, ConversationStatus } from '@sillage/protocol'
-import { notFound } from '../http/errors.js'
+import { notFound } from '../errors.js'
 import { readableProjectsFilter } from '../projects/access.js'
 import type { PriceCatalog } from '../pricing/catalog.js'
 import { statusSnapshot } from '../sessions/session-journal.js'

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import type { WebSocket } from 'ws'
 import { listenClientMessageSchema, spokenLanguageSchema, type ListenServerMessage } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { findReadableProject } from '../projects/access.js'
 import type { SecretStore } from '../secrets/store.js'
 import { projectLexicon, voiceChat } from '../stt/lexicon.js'

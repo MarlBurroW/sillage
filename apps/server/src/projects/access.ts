@@ -1,6 +1,6 @@
 import { and, eq, isNull, or } from 'drizzle-orm'
 import { projects, type Db, type ProjectRow } from '@sillage/db'
-import { conflict, notFound } from '../http/errors.js'
+import { conflict, notFound } from '../errors.js'
 
 /**
  * Who may read a project, and so work in it: its owner, and every account once the owner shares

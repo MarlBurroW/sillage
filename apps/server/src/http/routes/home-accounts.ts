@@ -31,7 +31,7 @@ import type { CopilotLoginService } from '../../copilot-accounts/login.js'
 import type { CopilotAccountStore } from '../../copilot-accounts/store.js'
 import type { GrokLoginService } from '../../grok-accounts/login.js'
 import type { GrokAccountStore } from '../../grok-accounts/store.js'
-import { HttpError, notFound } from '../errors.js'
+import { DomainError, notFound, conflict } from '../errors.js'
 import { requireUser } from '../require-user.js'
 
 /**
@@ -77,7 +77,7 @@ export interface HomeAccountRoutes<Account extends { status: 'pending' | 'ready'
   /** Starts a sign-in. Device codes answer with the URL and code, progress read through `GET …/login`; an API key is done when this returns. */
   start(id: string, body: Start): Promise<Status>
   /** Routes only this CLI has. */
-  extra?(app: FastifyInstance, helpers: { owned(userId: string, id: string): Account; refused(err: unknown): HttpError }): void
+  extra?(app: FastifyInstance, helpers: { owned(userId: string, id: string): Account; refused(err: unknown): DomainError }): void
 }
 
 export function registerHomeAccountRoutes<Account extends { status: 'pending' | 'ready' }, Status extends { state: string }, Start>(
@@ -87,7 +87,7 @@ export function registerHomeAccountRoutes<Account extends { status: 'pending' | 
   const { agent, accounts, login } = routes
   const base = `/api/${agent}-accounts`
   const taken = () =>
-    new HttpError(409, `${agent}_account_label_taken`, 'Another account already has this name.')
+    conflict(`${agent}_account_label_taken`, 'Another account already has this name.')
   const owned = (userId: string, id: string): Account => {
     const account = accounts.find(userId, id)
     if (!account) throw notFound(`${agent}_account_not_found`, routes.unknownAccount)
@@ -95,8 +95,9 @@ export function registerHomeAccountRoutes<Account extends { status: 'pending' | 
   }
   /** Preserve the CLI's rejection verbatim: it knows the reason. */
   const refused = (err: unknown) =>
-    new HttpError(502, `${agent}_login_failed`, `${routes.cliName} could not sign in: {error}.`, {
-      error: err instanceof Error ? err.message : String(err),
+    new DomainError(`${agent}_login_failed`, `${routes.cliName} could not sign in: {error}.`, {
+      status: 502,
+      params: { error: err instanceof Error ? err.message : String(err) },
     })
 
   app.get(base, async (request): Promise<{ accounts: Account[] }> => {
@@ -139,7 +140,7 @@ export function registerHomeAccountRoutes<Account extends { status: 'pending' | 
     try {
       return await routes.start(id, body)
     } catch (err) {
-      if (err instanceof HttpError) throw err
+      if (err instanceof DomainError) throw err
       throw refused(err)
     }
   })

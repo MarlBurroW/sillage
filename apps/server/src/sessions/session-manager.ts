@@ -39,7 +39,7 @@ import type {
 import type { Config } from '../config.js'
 import type { EventLog } from '../events/event-log.js'
 import { resolveConversationCwd, resolveMention } from '../workspace.js'
-import { badRequest, conflict, HttpError, notFound } from '../http/errors.js'
+import { badRequest, conflict, DomainError, notFound } from '../errors.js'
 import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import { notifyIfAway, type ConversationNotifier } from './session-notifications.js'
 import { closeInterruptedTurn, closeOpenTurn, expireOpenPrompts, recoverInterrupted, statusSnapshot } from './session-journal.js'
@@ -313,8 +313,7 @@ export class SessionManager {
     const release = this.useCli(conversation.agent)
     try {
       if (!conversation.agentSessionId) {
-        throw new HttpError(
-          400,
+        throw badRequest(
           'no_agent_session',
           'This conversation never started a session: there is nothing to fork.',
         )
@@ -595,7 +594,7 @@ export class SessionManager {
       // CLI may still be running, which Stop can end. The message waits for the user's decision.
       // A 4xx, final: clients retry a 5xx, and the retry would find the receipt and say accepted.
       if (err instanceof DeliveryTimeout) {
-        throw new HttpError(409, 'steer_timeout', `${err.message} It waits in the queue, to send again or remove.`, { seconds: err.seconds })
+        throw conflict('steer_timeout', `${err.message} It waits in the queue, to send again or remove.`, { seconds: err.seconds })
       }
       throw err
     } finally {
@@ -674,10 +673,9 @@ export class SessionManager {
     key: string,
     options: { undo?: boolean } = {},
   ): Promise<RestoreResult> {
-    if (checkpointBeforeProjectMove(this.db, conversationId, key)) throw new HttpError(409, 'checkpoint_previous_project', 'This checkpoint belongs to the previous project and cannot be restored here.')
+    if (checkpointBeforeProjectMove(this.db, conversationId, key)) throw conflict('checkpoint_previous_project', 'This checkpoint belongs to the previous project and cannot be restored here.')
     if (this.isBusy(conversationId)) {
-      throw new HttpError(
-        409,
+      throw conflict(
         'conversation_busy',
         'A turn is in progress: wait for it to finish before restoring the workspace.',
       )
@@ -692,11 +690,11 @@ export class SessionManager {
       if (!activeTurn && !this.hasDetachedWork(id) && this.runners.get(id)?.closing === undefined) continue
       const folders = this.turnFolders(this.loadConversation(id))
       if (folders.some(other => isUnder(target, other) || isUnder(other, target))) {
-        throw new HttpError(409, 'checkpoint_workspace_busy', 'This workspace overlaps active session work.')
+        throw conflict('checkpoint_workspace_busy', 'This workspace overlaps active session work.')
       }
     }
     if (this.overlappingRestores(target).length > 0) {
-      throw new HttpError(409, 'checkpoint_restore_in_progress', 'A checkpoint is being restored in this workspace.')
+      throw conflict('checkpoint_restore_in_progress', 'A checkpoint is being restored in this workspace.')
     }
 
     // Admission and reservation are synchronous. New deliveries see the reservation before any
@@ -739,8 +737,7 @@ export class SessionManager {
   /** Compacts conversation context. Restart cold runners because compaction requires loaded sessions and the next message would resume them anyway. */
   async compact(conversationId: string): Promise<boolean> {
     if (this.isBusy(conversationId) || this.compacting.has(conversationId)) {
-      throw new HttpError(
-        409,
+      throw conflict(
         'conversation_busy',
         'A turn is in progress: wait for it to finish before compacting.',
       )
@@ -772,7 +769,7 @@ export class SessionManager {
     this.assertOpen()
     const conversation = this.loadConversation(conversationId)
     if (!AGENT_CAPABILITIES[conversation.agent].sideQuestion) {
-      throw new HttpError(400, 'side_question_unsupported', 'This CLI cannot answer a side question without adding it to the conversation.')
+      throw badRequest('side_question_unsupported', 'This CLI cannot answer a side question without adding it to the conversation.')
     }
     if (!conversation.agentSessionId) throw noSideContext()
     const release = this.useCli(conversation.agent)
@@ -1041,7 +1038,7 @@ export class SessionManager {
   }
 
   private assertOpen(): void {
-    if (this.closing) throw new HttpError(503, 'server_stopping', 'Sillage is stopping: send again once it is back.')
+    if (this.closing) throw new DomainError('server_stopping', 'Sillage is stopping: send again once it is back.', { status: 503 })
   }
 
   activeCount(): number {
@@ -1056,6 +1053,6 @@ export class SessionManager {
 const ALLOWED_ACTION_MESSAGE = 'I allowed the action the automatic review denied. Go ahead with it.'
 
 /** No native session yet (no turn ever ran), or a CLI version without the call (OpenCode 1.x). */
-function noSideContext(): HttpError {
-  return new HttpError(409, 'side_question_unavailable', 'This session cannot answer a side question yet: it has no conversation with its CLI, or this CLI version does not offer it.')
+function noSideContext(): DomainError {
+  return conflict('side_question_unavailable', 'This session cannot answer a side question yet: it has no conversation with its CLI, or this CLI version does not offer it.')
 }

@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { conversationPaths, conversations, worktrees, type ProjectRow } from '@sillage/db'
 import { worktreeDisplayState } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { defaultBase } from '../worktrees/assess.js'
 import type { WorktreeCleanup } from '../worktrees/cleanup.js'
 import { createWorktree } from '../worktrees/create.js'

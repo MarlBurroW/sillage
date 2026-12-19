@@ -1,6 +1,6 @@
 import { unzipSync, zipSync, type Zippable } from 'fflate'
 import { SKILL_MAIN_FILE } from '@sillage/protocol'
-import { badRequest } from '../http/errors.js'
+import { badRequest } from '../errors.js'
 import { assertSkillFilePath } from './validate.js'
 
 /** Skill archives: directory `.zip` files or `.skill` files from anthropics/skills' `package_skill.py`, which are renamed ZIPs. Browser directory uploads also arrive here, zipped client-side: one import path means one place to validate incoming content. */

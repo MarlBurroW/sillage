@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { and, eq, isNull } from 'drizzle-orm'
 import { worktrees, type ProjectRow, type WorktreeRow } from '@sillage/db'
 import { GitError, addWorktree, readGitStatus } from '../git.js'
-import type { AppContext } from '../http/context.js'
-import { badRequest, conflict } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { badRequest, conflict } from '../errors.js'
 
 /** Creates a project worktree on a new or existing branch. Shared by the route, the GitHub responder and agent-launched sessions (`start_session`, `create_worktree`) so directory selection, branch reuse and database records follow the same rules. */
 export async function createWorktree(

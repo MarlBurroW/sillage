@@ -10,7 +10,7 @@ import {
   type ScheduledTaskRow,
 } from '@sillage/db'
 import type { AutomationEvent, DeliveryReason, DeliveryVerdict, WebhookSettings } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { detach } from '../detach.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'

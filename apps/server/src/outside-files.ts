@@ -1,7 +1,7 @@
 import { lstat, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import type { Db } from '@sillage/db'
-import { forbidden, HttpError, notFound } from './http/errors.js'
+import { forbidden, DomainError, notFound } from './errors.js'
 import { isDeniedFolder } from './projects/folder-path.js'
 import { outsideFilesAllowed } from './settings/app-settings.js'
 
@@ -12,7 +12,7 @@ import { outsideFilesAllowed } from './settings/app-settings.js'
  * whether Sillage's own screens reach them. Refusals name the setting, so that the user (and the
  * agent told about it in its prompt) knows where to change it.
  */
-export function outsideFilesDisabled(): HttpError {
+export function outsideFilesDisabled(): DomainError {
   return forbidden('outside_files_disabled', 'Files outside projects are turned off. An admin can turn them on in Settings › Files.')
 }
 

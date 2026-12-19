@@ -10,7 +10,7 @@ import Fastify from 'fastify'
 import { openDatabase, runMigrations } from '@sillage/db'
 import type { Config } from '../src/config.js'
 import { registerWebClient } from '../src/http/app.js'
-import { HttpError, registerErrorHandler } from '../src/http/errors.js'
+import { registerErrorHandler, forbidden } from '../src/http/errors.js'
 import { DEFAULT_FRAME_POLICY, registerSecurityHeaders } from '../src/http/security-headers.js'
 import { PreviewService } from '../src/previews/service.js'
 
@@ -37,7 +37,7 @@ test('security headers: the app, its assets, the API and its errors refuse forei
   registerErrorHandler(app)
   registerSecurityHeaders(app)
   app.get('/api/health', async () => ({ ok: true }))
-  app.get('/api/broken', async () => { throw new HttpError(403, 'forbidden', 'No.') })
+  app.get('/api/broken', async () => { throw forbidden('forbidden', 'No.') })
   // A route that already decides who frames it, like exports and benchmark shares.
   app.get('/api/own-policy', async (_request, reply) => reply
     .header('content-security-policy', "default-src 'none'; sandbox").header('referrer-policy', 'no-referrer').send('x'))

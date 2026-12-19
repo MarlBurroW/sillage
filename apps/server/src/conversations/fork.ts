@@ -11,7 +11,7 @@ import {
 import { AGENT_CAPABILITIES } from '@sillage/protocol'
 import { ForkError } from '../agents/registry.js'
 import type { EventLog } from '../events/event-log.js'
-import { badRequest } from '../http/errors.js'
+import { badRequest } from '../errors.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import { buildHandoff, clampHandoffTokens, HandoffError, readHandoffItems } from './handoff.js'

@@ -20,7 +20,7 @@ import { rowToMcpServer } from '../../agents/mcp-registry.js'
 import { MCP_OAUTH_CALLBACK_PATH, oauthSettings, type McpOAuthService } from '../../mcp-oauth/service.js'
 import { publicUrlOf } from '../../settings/app-settings.js'
 import type { AppContext } from '../context.js'
-import { badRequest, HttpError, notFound } from '../errors.js'
+import { badRequest, DomainError, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { assertScopeWriter } from '../scope-access.js'
 import { findReadableProject, readableProjectsFilter } from '../../projects/access.js'
@@ -86,8 +86,9 @@ export function registerMcpRoutes(
       return { authorizationUrl: await oauth.start(server, user.id, `${base}${MCP_OAUTH_CALLBACK_PATH}`) }
     } catch (err) {
       request.log.warn({ err, server: server.name }, 'MCP OAuth start failed')
-      throw new HttpError(502, 'mcp_oauth_start_failed', 'Could not start the sign-in: {message}', {
-        message: err instanceof Error ? err.message : String(err),
+      throw new DomainError('mcp_oauth_start_failed', 'Could not start the sign-in: {message}', {
+        status: 502,
+        params: { message: err instanceof Error ? err.message : String(err) },
       })
     }
   })

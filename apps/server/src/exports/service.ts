@@ -8,8 +8,8 @@ import {
   type ExportDraftDto, type ExportFinding, type ExportItemsDto, type ExportOptions, type ExportSelectionOptions,
   type ExportRenderRequest, type ConversationShareDto, type AgentKind,
 } from '@sillage/protocol'
-import type { AppContext } from '../http/context.js'
-import { HttpError, badRequest, forbidden, notFound } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { DomainError, badRequest, forbidden, notFound } from '../errors.js'
 import { readableConversation } from '../conversations/access.js'
 import type { EventLog } from '../events/event-log.js'
 import { publicShareRoot } from './public-root.js'
@@ -103,7 +103,7 @@ export class ConversationExports {
     void work(controller.signal).catch(error => {
       if (controller.signal.aborted) return
       draft.status = 'failed'
-      draft.error = error instanceof HttpError && error.code.startsWith('export_') ? error.code : 'export_failed'
+      draft.error = error instanceof DomainError && error.code.startsWith('export_') ? error.code : 'export_failed'
     })
   }
 

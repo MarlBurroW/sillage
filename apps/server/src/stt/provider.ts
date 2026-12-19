@@ -1,4 +1,4 @@
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 import { providerError, requestJson, type VoiceClient } from '../voice/client.js'
 import { askGemini, googleLocale } from '../voice/google.js'
 
@@ -29,7 +29,7 @@ export async function transcribe(client: VoiceClient, audio: AudioPayload, hints
     // Some providers reject a hint: retry once without them rather
     // than break dictation over optional refinements.
     const hinted = hints.prompt || hints.terms?.length || hints.language
-    if (hinted && err instanceof HttpError && err.code === 'stt_provider_error') {
+    if (hinted && err instanceof DomainError && err.code === 'stt_provider_error') {
       return requestTranscription(client, audio, {})
     }
     throw err
@@ -106,7 +106,7 @@ export async function complete(client: VoiceClient, system: string, user: string
     return await requestCompletion(client, system, user, 0.2)
   } catch (err) {
     // Reasoning models may refuse any temperature but their own.
-    if (err instanceof HttpError && err.code === 'stt_provider_error') {
+    if (err instanceof DomainError && err.code === 'stt_provider_error') {
       return requestCompletion(client, system, user)
     }
     throw err

@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads'
 import type { ExportField, ExportFinding, ExportRenderRequest, RedactionKind } from '@sillage/protocol'
-import { badRequest } from '../http/errors.js'
+import { badRequest } from '../errors.js'
 import { detach } from '../detach.js'
 
 /** Rules run outside the HTTP event loop; cancellation also stops pathological input. */

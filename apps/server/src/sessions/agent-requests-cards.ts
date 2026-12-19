@@ -6,7 +6,7 @@ import { linkCards, unlinkCards } from '../board/card-relations.js'
 import { resolveAgentTags, setCardTags, TagRefusal, type TagAuthor } from '../board/card-tags.js'
 import type { BoardSync } from '../board/board-sync.js'
 import { createCard, updateCard } from '../board/cards.js'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { Refusal, topicParam, type Requester } from './agent-requests-shared.js'
 import type { SessionManager } from './session-manager.js'
 

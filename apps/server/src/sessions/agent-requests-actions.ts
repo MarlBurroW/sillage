@@ -16,7 +16,7 @@ import {
   type ActionRunner,
 } from '../actions/actions.js'
 import { ago } from '../agents/overview.js'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { resolveConversationCwd } from '../workspace.js'
 import { describeZod, Refusal, type Requester } from './agent-requests-shared.js'
 

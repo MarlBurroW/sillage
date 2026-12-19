@@ -22,7 +22,7 @@ import {
   type BenchmarkPresetDto,
   type BenchmarkPresetVariantDto,
 } from '@sillage/protocol'
-import { conflict, notFound } from '../http/errors.js'
+import { conflict, notFound } from '../errors.js'
 import type { PriceCatalog } from '../pricing/catalog.js'
 
 /**

@@ -25,7 +25,7 @@ test('garde-fou : un opencode 3 est refusé avant le lancement, avec un code tra
   await assert.rejects(runner.start(), (err: unknown) => {
     assert.ok(err instanceof OpencodeUnsupportedVersionError)
     assert.equal(err.code, 'opencode_unsupported_version')
-    assert.equal(err.statusCode, 409)
+    assert.equal(err.status, 409)
     assert.deepEqual(err.params, { version: '3.0.0' })
     assert.match(err.message, /OpenCode 3\.0\.0 is not supported/)
     return true

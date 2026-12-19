@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify'
 import type { Db } from '@sillage/db'
 import { REMOTE_ACCESS_HTTPS_PORT, type RemoteAccessState } from '@sillage/protocol'
-import { HttpError } from '../http/errors.js'
+import { conflict } from '../errors.js'
 import type { RemoteAccessGate } from '../http/local-origin.js'
 import { readRemoteAccess, writeRemoteAccess, type RemoteAccessSettings } from '../settings/app-settings.js'
 import type { TailscaleCli } from './tailscale.js'
@@ -82,13 +82,13 @@ export class RemoteAccessService implements RemoteAccessGate {
   async enable(): Promise<RemoteAccessState> {
     const tailscale = await this.cli.status()
     if (tailscale.state !== 'running') {
-      throw new HttpError(409, 'tailscale_not_running', 'Tailscale is not connected on this machine.')
+      throw conflict('tailscale_not_running', 'Tailscale is not connected on this machine.')
     }
     if (!tailscale.login) {
-      throw new HttpError(409, 'tailscale_tagged_node', 'This machine is a tagged Tailscale node: no account can be recognised.')
+      throw conflict('tailscale_tagged_node', 'This machine is a tagged Tailscale node: no account can be recognised.')
     }
     if (!tailscale.https) {
-      throw new HttpError(409, 'tailscale_https_disabled', 'HTTPS certificates are disabled on this tailnet.')
+      throw conflict('tailscale_https_disabled', 'HTTPS certificates are disabled on this tailnet.')
     }
     this.save({ enabled: true, hostname: tailscale.hostname, login: tailscale.login })
     try {

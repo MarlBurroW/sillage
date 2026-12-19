@@ -44,9 +44,9 @@ import type { ActionRunner } from '../actions/actions.js'
 import type { AgentRegistry } from '../agents/registry.js'
 import type { EventLog } from '../events/event-log.js'
 import { adoptSessionTitle } from '../conversations/title.js'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { allowedProjectIds } from '../http/v1/access.js'
-import { HttpError } from '../http/errors.js'
+import { DomainError } from '../errors.js'
 import type { BoardSync } from '../board/board-sync.js'
 import { DecisionRefusal, type DecisionService } from '../decisions/service.js'
 import type { Notifications } from '../notifications/dispatcher.js'
@@ -554,7 +554,7 @@ export class AgentRequests {
         throw new Refusal(`Sillage does not handle “${String(unhandled)}” requests. It may need updating.`)
       }
     } catch (err) {
-      if (!(err instanceof Refusal) && !(err instanceof HttpError)) {
+      if (!(err instanceof Refusal) && !(err instanceof DomainError)) {
         this.logger?.warn({ err, request: request.id, kind: request.kind }, 'agent request failed')
       }
       this.settle(request.id, describeError(err), true)

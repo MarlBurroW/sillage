@@ -13,7 +13,7 @@ import { GITHUB_HOST, GitHubError, type GitHubRepoCatalog } from '../../git-cred
 import type { GitCredentialStore } from '../../git-credentials/store.js'
 import type { EventLog } from '../../events/event-log.js'
 import type { AppContext } from '../context.js'
-import { HttpError, badRequest, forbidden, notFound } from '../errors.js'
+import { DomainError, badRequest, forbidden, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { canReadConversation } from '../../conversations/access.js'
 
@@ -96,7 +96,7 @@ export function registerGitCredentialRoutes(
       // A rejected token or exhausted quota is not a Sillage failure: distinct codes
       // let the interface explain what needs correcting.
       if (err instanceof GitHubError) {
-        throw new HttpError(502, err.code, err.message, err.params)
+        throw new DomainError(err.code, err.message, { status: 502, params: err.params })
       }
       throw err
     }

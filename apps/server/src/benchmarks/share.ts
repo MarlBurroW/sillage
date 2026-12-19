@@ -19,8 +19,8 @@ import {
   type BenchmarkShareStateDto,
 } from '@sillage/protocol'
 import { publicShareRoot } from '../exports/public-root.js'
-import type { AppContext } from '../http/context.js'
-import { HttpError, badRequest, notFound } from '../http/errors.js'
+import type { AppContext } from '../context.js'
+import { DomainError, badRequest, notFound, conflict } from '../errors.js'
 import { INSTANCE_PROFILE, instanceCapabilities } from '../instance/profile.js'
 import type { ArchiveItem } from '../workspace-archive.js'
 import { LIVE_LIMITS, SNAPSHOT_LIMITS, assessRunFolder, type RunAssessment, type RunFile, type WalkLimits } from './exportability.js'
@@ -171,8 +171,9 @@ export class BenchmarkShares {
       const dir = `runs/${++folder}`
       bytes += verdict.bytes
       if (bytes > MAX_BENCHMARK_SHARE_BYTES) {
-        throw new HttpError(413, 'benchmark_share_too_large', 'The productions are too large to share together (maximum {maxMb} MB).', {
-          maxMb: MAX_BENCHMARK_SHARE_BYTES / 1024 / 1024,
+        throw new DomainError('benchmark_share_too_large', 'The productions are too large to share together (maximum {maxMb} MB).', {
+          status: 413,
+          params: { maxMb: MAX_BENCHMARK_SHARE_BYTES / 1024 / 1024 },
         })
       }
       for (const file of verdict.files) copies.push({ source: join(root, file.path), target: `${dir}/${file.path}` })
@@ -253,10 +254,10 @@ export class BenchmarkShares {
       .get()
     if (!row) throw notFound('not_found', 'Not found.')
     if (row.revokedAt !== null || (row.expiresAt !== null && row.expiresAt <= Date.now())) {
-      throw new HttpError(409, 'benchmark_share_inactive', 'This link was revoked or has expired: publish a new one.')
+      throw conflict('benchmark_share_inactive', 'This link was revoked or has expired: publish a new one.')
     }
     if (row.options === null) {
-      throw new HttpError(409, 'benchmark_share_not_refreshable', 'This link was published before links kept their options: publish a new one.')
+      throw conflict('benchmark_share_not_refreshable', 'This link was published before links kept their options: publish a new one.')
     }
     const options = benchmarkShareOptionsSchema.parse(JSON.parse(row.options))
     const composition = await this.compose(this.benchmark(benchmarkId, userId), options, { kind: 'snapshot', seed: shareId })
@@ -272,7 +273,7 @@ export class BenchmarkShares {
       const current = this.ctx.db.select({ revokedAt: benchmarkShares.revokedAt, expiresAt: benchmarkShares.expiresAt })
         .from(benchmarkShares).where(eq(benchmarkShares.id, shareId)).get()
       if (!current || current.revokedAt !== null || (current.expiresAt !== null && current.expiresAt <= Date.now())) {
-        throw new HttpError(409, 'benchmark_share_inactive', 'This link was revoked or has expired: publish a new one.')
+        throw conflict('benchmark_share_inactive', 'This link was revoked or has expired: publish a new one.')
       }
       const existed = (await stat(target).catch(() => null)) !== null
       if (existed) await rename(target, join(this.directory, trash))
@@ -287,7 +288,7 @@ export class BenchmarkShares {
       const after = this.ctx.db.select({ revokedAt: benchmarkShares.revokedAt }).from(benchmarkShares).where(eq(benchmarkShares.id, shareId)).get()
       if (!after || after.revokedAt !== null) {
         await rm(target, { recursive: true, force: true })
-        throw new HttpError(409, 'benchmark_share_inactive', 'This link was revoked or has expired: publish a new one.')
+        throw conflict('benchmark_share_inactive', 'This link was revoked or has expired: publish a new one.')
       }
       const refreshedAt = composition.page.sharedAt
       this.ctx.db.update(benchmarkShares).set({ refreshedAt }).where(eq(benchmarkShares.id, shareId)).run()

@@ -11,7 +11,7 @@ import {
 import type { ClaudeLoginService } from '../../claude-accounts/login.js'
 import type { ClaudeAccountStore } from '../../claude-accounts/store.js'
 import type { ClaudeHostStatus } from '../../claude-accounts/host-status.js'
-import { forbidden, HttpError, notFound } from '../errors.js'
+import { forbidden, notFound, conflict } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { canWriteScope } from '../scope-access.js'
 
@@ -32,7 +32,7 @@ export function registerClaudeAccountRoutes(
   hostStatus?: Pick<ClaudeHostStatus, 'read' | 'check'>,
 ): void {
   const taken = () =>
-    new HttpError(409, 'claude_account_label_taken', 'Another account already has this name.')
+    conflict('claude_account_label_taken', 'Another account already has this name.')
   const unknownLogin = () => notFound('claude_login_not_found', 'Unknown sign-in.')
 
   app.get('/api/claude-accounts/host-login', async (request) => {

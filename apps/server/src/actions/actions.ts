@@ -15,7 +15,7 @@ import {
   type UpdateProjectActionBody,
 } from '@sillage/protocol'
 import type { Config } from '../config.js'
-import { HttpError, conflict, notFound } from '../http/errors.js'
+import { conflict, notFound } from '../errors.js'
 import {
   controlServiceApp,
   scanServiceApps,
@@ -262,7 +262,7 @@ export class ActionRunner {
     const cwd = row.subdir ? join(base, row.subdir) : base
     const isDir = await stat(cwd).then((s) => s.isDirectory(), () => false)
     if (!isDir) {
-      throw new HttpError(409, 'action_cwd_missing', 'The directory {path} does not exist.', { path: cwd })
+      throw conflict('action_cwd_missing', 'The directory {path} does not exist.', { path: cwd })
     }
     return cwd
   }

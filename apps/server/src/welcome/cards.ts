@@ -13,7 +13,7 @@ import {
 import type { AgentRegistry } from '../agents/registry.js'
 import { createConversation } from '../conversations/create.js'
 import type { EventLog } from '../events/event-log.js'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { readUserSettings, writeOnboarding } from '../settings/user-settings.js'
 import { welcomeConfig } from './policy.js'

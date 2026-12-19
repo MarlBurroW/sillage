@@ -5,7 +5,7 @@ import {
   type TerminalServerMessage,
 } from '@sillage/protocol'
 import { TerminalError, type TerminalManager, type TerminalSubscriber } from '../terminals/terminal-manager.js'
-import type { AppContext } from '../http/context.js'
+import type { AppContext } from '../context.js'
 import { findReadableProject } from '../projects/access.js'
 import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER } from './backpressure.js'
 

@@ -58,14 +58,14 @@ test('every shape of the project read rule answers alike, and each archived poli
       // Unreadable is missing, whatever the policy: a private project's existence stays hidden.
       if (!readable) {
         for (const policy of ['include', 'exclude', 'refuse'] as const) {
-          assert.throws(() => requireReadableProject(db, id, user, { archived: policy }), { statusCode: 404, code: 'project_not_found' }, `${label}, ${policy}`)
+          assert.throws(() => requireReadableProject(db, id, user, { archived: policy }), { status: 404, code: 'project_not_found' }, `${label}, ${policy}`)
         }
         continue
       }
       assert.equal(requireReadableProject(db, id, user, { archived: 'include' }).id, id, label)
       if (archived) {
-        assert.throws(() => requireReadableProject(db, id, user, { archived: 'exclude' }), { statusCode: 404, code: 'project_not_found' }, label)
-        assert.throws(() => requireReadableProject(db, id, user, { archived: 'refuse' }), { statusCode: 409, code: 'project_archived', params: { name: id } }, label)
+        assert.throws(() => requireReadableProject(db, id, user, { archived: 'exclude' }), { status: 404, code: 'project_not_found' }, label)
+        assert.throws(() => requireReadableProject(db, id, user, { archived: 'refuse' }), { status: 409, code: 'project_archived', params: { name: id } }, label)
       } else {
         assert.equal(requireReadableProject(db, id, user, { archived: 'exclude' }).id, id, label)
         assert.equal(requireReadableProject(db, id, user, { archived: 'refuse' }).id, id, label)

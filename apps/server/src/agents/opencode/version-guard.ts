@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { launchOf } from '../launch.js'
 import { statSync } from 'node:fs'
 import { promisify } from 'node:util'
-import { HttpError } from '../../http/errors.js'
+import { DomainError } from '../../errors.js'
 
 const run = promisify(execFile)
 
@@ -21,18 +21,17 @@ export type OpencodeGeneration = 1 | 2
 const VERSION_TIMEOUT_MS = 5_000
 
 /**
- * opencode too new for adapter. HttpError propagates unchanged to message sending; UI translates
+ * opencode too new for adapter. DomainError propagates unchanged to message sending; UI translates
  * code.
  */
-export class OpencodeUnsupportedVersionError extends HttpError {
+export class OpencodeUnsupportedVersionError extends DomainError {
   constructor(readonly version: string) {
     // Version written literally, not {version}: logs/forks/probes use message unchanged without
     // interpolation.
     super(
-      409,
       'opencode_unsupported_version',
       `OpenCode ${version} is not supported: Sillage speaks the OpenCode 1.x and 2.x server APIs. Install OpenCode 2.x or 1.x.`,
-      { version },
+      { status: 409, params: { version } },
     )
     this.name = 'OpencodeUnsupportedVersionError'
   }

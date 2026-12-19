@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, asc, eq, inArray, min } from 'drizzle-orm'
 import { cards, conversations, topics, writeTransaction, type Db, type TopicRow, type Tx } from '@sillage/db'
 import { NO_TOPIC, TOPIC_COLORS, TOPIC_NAME_MAX, normalizeTopicName, topicKey, type TopicDto, type TopicRefDto } from '@sillage/protocol'
-import { badRequest, conflict, notFound } from '../http/errors.js'
+import { badRequest, conflict, notFound } from '../errors.js'
 
 /**
  * Topics: a project's named groups of sessions and cards.

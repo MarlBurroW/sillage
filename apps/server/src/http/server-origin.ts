@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import { HttpError } from './errors.js'
+import { forbidden } from './errors.js'
 import { isExtensionHandshake } from './extension-origin.js'
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
@@ -39,14 +39,14 @@ export function registerServerOriginGuard(app: FastifyInstance, publicUrl: () =>
     if (configured) {
       try { publicOrigin = new URL(configured) } catch { /* Invalid configuration fails closed. */ }
       if (!publicOrigin || !['http:', 'https:'].includes(publicOrigin.protocol)) {
-        throw new HttpError(403, 'forbidden_host', 'The configured public URL is invalid.')
+        throw forbidden('forbidden_host', 'The configured public URL is invalid.')
       }
     }
 
     const local = listenerHost(request)
     const target = hostUrl(request.headers.host, !local && publicOrigin ? publicOrigin.protocol.slice(0, -1) : request.protocol)
     if (!target || (publicOrigin && target.host !== publicOrigin.host && !local)) {
-      throw new HttpError(403, 'forbidden_host', 'This instance only answers on its configured address.')
+      throw forbidden('forbidden_host', 'This instance only answers on its configured address.')
     }
 
     const upgrade = request.headers.upgrade?.toLowerCase() === 'websocket'
@@ -63,6 +63,6 @@ export function registerServerOriginGuard(app: FastifyInstance, publicUrl: () =>
       return
     }
 
-    throw new HttpError(403, 'forbidden_origin', 'This request must come from the Sillage instance.')
+    throw forbidden('forbidden_origin', 'This request must come from the Sillage instance.')
   })
 }
