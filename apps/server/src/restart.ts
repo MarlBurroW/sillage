@@ -1,4 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
+import { detach } from './detach.js'
+import { requestShutdown } from './instance/shutdown.js'
 
 const UNIT = 'sillage.service'
 
@@ -18,11 +20,11 @@ export function readUnitMainPid(): number | null {
 }
 
 export type RestartMode =
-  /** launchd: `KeepAlive` relaunches on any exit, so a graceful self-SIGTERM is enough. */
+  /** launchd: `KeepAlive` relaunches on any exit, so stopping in order is enough. */
   | 'signal'
   /** This process is the unit's main process: restart the unit through the activated `current` link. */
   | 'systemd'
-  /** No systemd answer: exit with failure and let the supervisor (`Restart=`, Docker policy) relaunch. */
+  /** No systemd answer: stop in order, exit with failure and let the supervisor (`Restart=`, Docker policy, Kubernetes) relaunch. */
   | 'exit'
   /** Another process owns the unit: a scratch server started from an agent shell, a dev checkout. Restarting by unit name would restart production. */
   | 'refuse'
@@ -43,28 +45,32 @@ export function canRestartService(): boolean {
   return restartMode() !== 'refuse'
 }
 
-/** `systemctl --user restart` kills this process mid-call, so detach children to survive. The unit is restarted only when this process is its main PID: agent shells inherit the daemon's environment, and any server they start must never restart production. */
-export function restartService(log: (message: string) => void = console.warn): boolean {
-  const mode = restartMode()
+/**
+ * `systemctl --user restart` kills this process mid-call, so detach children to survive. The unit is
+ * restarted only when this process is its main PID: agent shells inherit the daemon's environment,
+ * and any server they start must never restart production. Without systemd (Docker, Helm, launchd,
+ * bare hosts) the daemon goes through its ordered shutdown with code 1 rather than `process.exit`,
+ * which under tini killed every CLI before it wrote its history.
+ */
+export function restartService(log: (message: string) => void = console.warn, mode: RestartMode = restartMode()): boolean {
   if (mode === 'refuse') {
     log(`sillage: restart skipped, this process (pid ${process.pid}) is not the main process of ${UNIT}`)
     return false
   }
   setTimeout(() => {
-    if (mode === 'signal') {
-      process.kill(process.pid, 'SIGTERM')
+    if (mode === 'signal' || mode === 'exit') {
+      detach(requestShutdown('restart', 1), 'restart')
       return
     }
-    if (mode === 'exit') process.exit(1)
     try {
       const child = spawn('systemctl', ['--user', 'restart', UNIT], {
         detached: true,
         stdio: 'ignore',
       })
-      child.on('error', () => process.exit(1))
+      child.on('error', () => detach(requestShutdown('restart', 1), 'restart'))
       child.unref()
     } catch {
-      process.exit(1)
+      detach(requestShutdown('restart', 1), 'restart')
     }
   }, 500)
   return true

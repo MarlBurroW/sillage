@@ -37,6 +37,7 @@ import { setupReadiness } from './features/setup.js'
 import { NewsService } from './news/service.js'
 import { canRestartService } from './restart.js'
 import { acquireInstanceLock } from './instance/lock.js'
+import { onShutdownRequest, requestShutdown } from './instance/shutdown.js'
 import { CURRENT_VERSION } from './update/version.js'
 import { migrationsFolder, runPendingMigrations } from './migrations.js'
 import { PushService } from './push/push-service.js'
@@ -421,11 +422,17 @@ async function main(): Promise<void> {
     // Every producer of new work stops before the runners do, or it could start a CLI after the
     // snapshot `stopAll` takes. `stopAll` itself refuses any new runner from then on.
     for (const [name, service] of [['scheduler', scheduler], ['relay', relay], ['agentRequests', agentRequests], ['tasks', tasks],
-      ['board', board], ['decisions', decisions], ['benchmarks', benchmarkRunner], ['usageLimits', usageLimits]] as const) {
+      ['board', board], ['decisions', decisions], ['benchmarks', benchmarkRunner], ['usageLimits', usageLimits],
+      // Storage's calm-moment watcher would take the sessions stopping below for idleness and restart.
+      ['storage', storage], ['prices', prices]] as const) {
       await step(name, () => service.stop())
     }
-    await step('antigravityLogin', () => antigravityLogin.closeAll())
-    await step('copilotLogin', () => copilotLogin.closeAll())
+    // Ended through a signal or a restart, a sign-in still waiting (`grok login --device-auth`
+    // ignores stdin) would outlive the daemon on Desktop or launchd, its half-made account home left.
+    for (const [name, login] of [['claudeLogin', claudeLogin], ['codexLogin', codexLogin], ['grokLogin', grokLogin],
+      ['antigravityLogin', antigravityLogin], ['copilotLogin', copilotLogin]] as const) {
+      await step(name, () => login.closeAll())
+    }
     // Together: sessions slow to stop must not leave browsers to the deadline, their profiles unsaved.
     await Promise.all([step('sessions', () => sessions.stopAll()), step('browsers', () => browsers.shutdown())])
     await step('terminals', () => terminals.shutdown())
@@ -436,13 +443,8 @@ async function main(): Promise<void> {
     process.exit(code)
   }
   stopForFault = () => shutdown('uncaughtException', 1)
-  // A failed step used to end the process through the unhandled rejection; now that rejections
-  // are only logged, exit explicitly or the daemon would linger half stopped.
-  const requestShutdown = (signal: string) =>
-    shutdown(signal).catch((err: unknown) => {
-      console.error('sillage: shutdown failed', err)
-      process.exit(1)
-    })
+  // Signals, the launcher and restarts without systemd all come through here (instance/shutdown.ts).
+  onShutdownRequest(shutdown)
   process.on('SIGINT', () => detach(requestShutdown('SIGINT'), 'shutdown'))
   process.on('SIGTERM', () => detach(requestShutdown('SIGTERM'), 'shutdown'))
   // Desktop requests shutdown by closing stdin: Windows has no appropriate signal,

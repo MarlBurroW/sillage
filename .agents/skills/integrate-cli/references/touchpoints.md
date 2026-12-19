@@ -86,8 +86,8 @@ Server:
   - It is plain JS outside the module graph, so neither typecheck nor lint checks it.
   - The constants it duplicates from `packages/protocol` must stay in agreement, as its
     comments say.
-- `http/app.ts`, `main.ts`: register the account routes, wire them in, and add them to
-  `closeAll`.
+- `http/app.ts`, `main.ts`: register the account routes, wire them in, and close the login
+  service in the shutdown (`daemon-shutdown.test.ts` fails until its `closeAll` is there).
 - `http/v1/config.ts`, `discovery.ts`, `tasks.ts`, `execution-policy.ts`,
   `routes/api-tokens.ts`: mostly generic through `EFFORT_FIELD`, but read them. Budget
   handling is Claude only.
