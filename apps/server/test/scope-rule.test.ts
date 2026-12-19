@@ -8,7 +8,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { browserProfiles, conversationBrowserProfiles, conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users } from '@sillage/db'
+import { browserProfiles, conversationBrowserProfiles, conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users, type ApiTokenRow } from '@sillage/db'
 import { DEFAULT_CLAUDE_CONFIG, type McpServer, type McpServerListDto } from '@sillage/protocol'
 import { proposeMcpInstall } from '../src/agents/mcp-install.js'
 import { proposeSkillInstall } from '../src/skill-library/agent-install.js'
@@ -28,6 +28,12 @@ import { registerMcpRoutes } from '../src/http/routes/mcp.js'
 import { registerMemoryRoutes } from '../src/http/routes/memory.js'
 import { registerFileRoutes } from '../src/http/routes/files.js'
 import { registerProjectRoutes } from '../src/http/routes/projects.js'
+import { registerCardRoutes } from '../src/http/routes/cards.js'
+import { registerWorktreeRoutes } from '../src/http/routes/worktrees.js'
+import { registerTerminalRoutes } from '../src/http/routes/terminals.js'
+import { loadProjectForToken } from '../src/http/v1/access.js'
+import type { WorktreeStatusService } from '../src/worktrees/status-service.js'
+import type { WorktreeCleanup } from '../src/worktrees/cleanup.js'
 import type { AttachmentStore } from '../src/attachments/store.js'
 import type { CloneJobs } from '../src/clone-jobs.js'
 import type { TerminalManager } from '../src/terminals/terminal-manager.js'
@@ -523,6 +529,36 @@ test('reading projects: agent tools see what the interface shows the session acc
   assert.match(refused.content[0]!.text, /unavailable to this session/)
   assert.equal((await call('owner', 'GET', '/api/projects/shared/folders')).status, 200)
   assert.equal(tool('c-owner', 'list_project_folders').isError, undefined)
+})
+
+test('reading a project through the interface: every loader follows the read rule, archived projects included; the v1 API leaves them out', async (t) => {
+  const { app, db, dir, call } = await harness(t)
+  db.insert(projects).values({ id: 'archived', name: 'archived', workspacePath: dir, ownerId: 'owner', visibility: 'shared', archivedAt: 1, createdAt: 1 }).run()
+  db.insert(projects).values({ id: 'archived-private', name: 'archived-private', workspacePath: dir, ownerId: 'owner', visibility: 'private', archivedAt: 1, createdAt: 1 }).run()
+  // Each route file wrote its project loader out by hand before `projects/access.ts`; one archived
+  // policy slipping on one of them would go unseen. No stub below is reached for a project without
+  // cards, trees or terminals.
+  const ctx = { db, config: {} as Config }
+  registerCardRoutes(app, ctx, {} as AttachmentStore)
+  registerWorktreeRoutes(app, ctx, {} as WorktreeStatusService, {} as WorktreeCleanup)
+  registerTerminalRoutes(app, ctx, {} as SessionManager, { list: () => [] } as unknown as TerminalManager)
+
+  const reads = ['cards', 'card-tags', 'topics', 'worktrees', 'terminals', 'instructions', 'memory', 'folders']
+  const token = { projectIds: '[]' } as ApiTokenRow
+  for (const user of ['admin', 'owner', 'member']) {
+    for (const project of ['shared', 'private', 'archived', 'archived-private']) {
+      // Owned, or shared; an administrator who owns nothing reads only what is shared.
+      const readable = user === 'owner' || !project.endsWith('private')
+      for (const route of reads) {
+        const { status, code } = await call(user, 'GET', `/api/projects/${project}/${route}`)
+        assert.deepEqual([status, code], readable ? [200, null] : [404, 'project_not_found'], `${user}, ${route} of ${project}`)
+      }
+      // An API token borrows the account's reach, without the archived projects its discovery hides.
+      const reach = () => loadProjectForToken(ctx, token, user, project).id
+      if (readable && !project.startsWith('archived')) assert.equal(reach(), project, `${user}, v1 on ${project}`)
+      else assert.throws(reach, { status: 404, code: 'project_not_found' }, `${user}, v1 on ${project}`)
+    }
+  }
 })
 
 test('only project owners manage attached folders, and every viewer may edit their files', async t => {

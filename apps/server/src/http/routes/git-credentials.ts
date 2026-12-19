@@ -17,9 +17,9 @@ import type { AppContext } from '../context.js'
 import { DomainError, badRequest, forbidden, notFound } from '../errors.js'
 import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
+import { canReadConversation } from '../../conversations/access.js'
 
 const reposQuerySchema = z.object({ q: z.string().optional() })
-import { canReadConversation } from '../../conversations/access.js'
 
 /**
  * Current user's git forge access.
