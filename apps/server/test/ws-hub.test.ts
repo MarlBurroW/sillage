@@ -100,6 +100,13 @@ test('a shared list change reaches every tab, a personal one its account’s onl
   events.listsChanged({ reach: 'personal', userId: 'owner', kinds: ['conversations'] })
   await settle()
   assert.deepEqual([listsChanged(owner), listsChanged(other)], [2, 1])
+
+  // What changed travels with the signal; a change that names nothing sends no kinds at all.
+  events.listsChanged({ reach: 'shared' })
+  await settle()
+  const kinds = (messages: ServerMessage[]) => messages.flatMap((m) => m.t === 'lists-changed' ? [m] : []).map((m) => m.kinds)
+  assert.deepEqual(kinds(owner), [['projects'], ['conversations'], undefined])
+  assert.ok(!('kinds' in other.at(-1)!), 'the message servers sent before kinds')
 })
 
 test('un titre proposé fait relire la liste à qui peut lire le fil', async (t) => {
@@ -112,6 +119,7 @@ test('un titre proposé fait relire la liste à qui peut lire le fil', async (t)
 
   assert.equal(listsChanged(owner), 1)
   assert.equal(listsChanged(other), 0)
+  assert.deepEqual(owner.find((m) => m.t === 'lists-changed'), { t: 'lists-changed', kinds: ['conversations'] })
 })
 
 test('un socket qui arrive reçoit le statut des sessions vivantes qu’il peut lire', async (t) => {

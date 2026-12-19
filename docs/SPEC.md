@@ -860,8 +860,21 @@ Server to client:
                 type: string, payload: unknown }
 { t: 'status',  conversationId: string, status: ConversationStatus }
 { t: 'catchup', conversationId: string, fromSeq: number, toSeq: number }
+{ t: 'lists-changed', kinds?: ListKind[] }
 { t: 'pong' }
 ```
+
+**List changes.** The domain function that writes a change announces it once on the
+daemon's event bus (`apps/server/src/events/app-events.ts`), whichever door called it:
+the interface, the v1 API, an agent's tool. The hub sends `lists-changed` to every
+tab for a shared change, and only to the account's tabs for a personal one (its
+discussions, bookmarks, project pins). The client rereads after a 150 ms burst.
+`kinds` names what changed (protocol `LIST_KINDS`: `conversations`, `projects`,
+`folders`, `cards`, `topics`, `schedules`, `actions`) and the client rereads only the
+views showing it (`apps/web/src/lib/list-kinds.ts`); without `kinds`, or with a kind
+it does not know, it rereads every list. Old clients ignore the field and old
+servers never send it. Timed runs and calls received by webhooks send nothing:
+their sessions announce themselves.
 
 **Reconnection sequence.** Client keeps latest `seq` per conversation in memory
 (and IndexedDB), then sends `subscribe` with that cursor on reconnect. Beyond

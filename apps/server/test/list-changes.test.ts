@@ -201,8 +201,9 @@ async function expectChanges(h: Harness, name: string, run: () => Promise<unknow
   await run()
   await settle()
   assert.deepEqual(h.changes, expected, `${name}: announced changes`)
-  const reached = Object.fromEntries(ACCOUNTS.map((account) => [account, h.tabs[account].filter((m) => m.t === 'lists-changed').length]))
-  const wanted = Object.fromEntries(ACCOUNTS.map((account) => [account, expected.filter((change) => change.reach === 'shared' || change.userId === account).length]))
+  // Each tab receives one signal per change it may read, naming what changed so it rereads only that.
+  const reached = Object.fromEntries(ACCOUNTS.map((account) => [account, h.tabs[account].flatMap((m) => m.t === 'lists-changed' ? [m.kinds] : [])]))
+  const wanted = Object.fromEntries(ACCOUNTS.map((account) => [account, expected.flatMap((change) => change.reach === 'shared' || change.userId === account ? [change.kinds] : [])]))
   assert.deepEqual(reached, wanted, `${name}: tabs reached`)
 }
 

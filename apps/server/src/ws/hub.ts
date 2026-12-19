@@ -7,6 +7,7 @@ import {
   HEARTBEAT_INTERVAL_MS,
   clientMessageSchema,
   type JournalEntry,
+  type ListKind,
   type ServerMessage,
   type TreeScope,
 } from '@sillage/protocol'
@@ -275,10 +276,11 @@ class Connection {
     }
     // Other tabs have only sidebar rows retaining the provisional
     // title: they must reread the list.
-    if (canReadConversation(this.ctx.db, conversationId, this.userId)) this.notifyListsChanged()
+    if (canReadConversation(this.ctx.db, conversationId, this.userId)) this.notifyListsChanged(['conversations'])
   }
 
-  notifyListsChanged(): void {
+  /** `kinds` absent: everything may have changed. */
+  notifyListsChanged(kinds?: readonly ListKind[]): void {
     for (const id of this.subscriptions.keys()) {
       if (!canReadConversation(this.ctx.db, id, this.userId)) this.unsubscribe(id)
     }
@@ -292,7 +294,7 @@ class Connection {
         this.treeWatches.delete(key)
       }
     }
-    this.send({ t: 'lists-changed' })
+    this.send(kinds ? { t: 'lists-changed', kinds: [...kinds] } : { t: 'lists-changed' })
   }
 
   notifyWorkspaceChanged(conversationId: string): void {
@@ -435,7 +437,7 @@ export async function registerWebSocketHub(
     }),
     events.on('listsChanged', (change) => {
       for (const connection of connections) {
-        if (change.reach === 'shared' || connection.belongsTo(change.userId)) connection.notifyListsChanged()
+        if (change.reach === 'shared' || connection.belongsTo(change.userId)) connection.notifyListsChanged(change.kinds)
       }
     }),
     events.on('workspace', ({ conversationId }) => {
