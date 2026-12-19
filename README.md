@@ -334,11 +334,12 @@ packages/protocol           Schemas and types shared by the server and its clien
 packages/db                 Database schema and migrations
 packages/codex-bindings     Codex app-server types, generated (pnpm codex:types)
 packages/opencode-bindings  OpenCode server types, generated from its OpenAPI (pnpm opencode:types)
-deploy/                     Docker, Helm and service templates
+deploy/                     Docker, Helm and service templates, and the runtime lock
 docs/                       Technical references, and the user guide's sources (docs/guide)
 scripts/                    UI checks, type generators, build and site tooling
 site/                       Public website and screenshots
 .agents/skills/             Skills for agents working on Sillage (integrate-cli)
+.github/                    CI, desktop, release and website workflows
 .githooks/                  commit-msg and pre-commit hooks, enabled by pnpm install
 ```
 

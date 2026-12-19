@@ -1,12 +1,11 @@
 # Sillage architecture
 
-The map to read before the code. It names files and symbols to search for, and says why things are
-shaped the way they are. Features are in [features.md](features.md). Each CLI's protocol has its own
-document: [CODEX.md](CODEX.md), [OPENCODE.md](OPENCODE.md), [GROK.md](GROK.md), [COPILOT.md](COPILOT.md),
-[antigravity-integration.md](antigravity-integration.md), and [SPEC.md §6](SPEC.md#6-claude-code-adapter)
-for Claude Code. [SPEC.md](SPEC.md) keeps the locked decisions; `.agents/skills/integrate-cli`
-guides adding a CLI. Paths are relative to `apps/server/src/` unless they start with `apps/`,
-`packages/` or `scripts/`. When this file and the code disagree, fix this file.
+The map to read before the code: what to search for, and why things are shaped as they are. Features
+are in [features.md](features.md), each CLI's protocol in its own document (Claude Code's in
+[SPEC.md §6](SPEC.md#6-claude-code-adapter)), locked decisions in [SPEC.md](SPEC.md);
+`.agents/skills/integrate-cli` guides adding a CLI. Paths are under `apps/server/src/` unless they
+start with `apps/`, `packages/`, `scripts/` or `.github/`. If this file and the code disagree, fix
+this file.
 
 ## 1. Processes
 
@@ -28,46 +27,39 @@ guides adding a CLI. Paths are relative to `apps/server/src/` unless they start 
 **The daemon** is one Node process. Each CLI runs as its child, not behind a Node worker, which
 would cost 40 MB more (SPEC §3). Fastify serves the REST routes (`http/routes/`), the
 token-authenticated task API (`http/v1/`, [api.md](api.md)), the built web app and WebSockets.
-`/api/ws` (`ws/hub.ts`) is one socket per tab, multiplexed across conversations: journal events
-from a cursor, statuses, titles, list changes. Each open terminal has its own socket
-(`ws/terminal-hub.ts`), so build output never delays conversation events. Others carry browser
-screencasts, the CDP relay, the extension's link and voice listening. A lagging socket stops
-receiving what its reader can fetch again (`ws/backpressure.ts`) rather than grow the heap.
+`/api/ws` (`ws/hub.ts`) is one socket per tab, multiplexed across conversations: journal events from
+a cursor, statuses, titles, list changes. Each open terminal has its own socket
+(`ws/terminal-hub.ts`), so build output never delays conversation events; screencasts, the CDP
+relay, the extension and voice have theirs. A lagging socket stops receiving what its reader can
+fetch again (`ws/backpressure.ts`) rather than grow the heap.
 
 **CLI processes.** Each live session has one CLI child process, started by its runner, within the
-concurrent session limit (`sessions/runner-pool.ts`). Catalog, command and usage probes start
-short-lived ones. A CLI server closes with SIGTERM, then SIGKILL, and a stop returns once it has
-exited (`platform/process-tree.ts`). A dropped WebSocket never touches them (SPEC I1). Around them:
+concurrent session limit (`sessions/runner-pool.ts`); catalog, command and usage probes start
+short-lived ones. Codex's app-server and `opencode serve` stop with SIGTERM, then SIGKILL 2 s later,
+and the stop returns once they have exited (`platform/process-tree.ts`). An ACP CLI first gets the
+end of its stdin, so it can commit its native history (`agents/acp/client.ts`). A dropped WebSocket
+never touches them (SPEC I1). Around them:
 
-- **MCP servers.** The daemon declares them in each session's configuration; the CLI launches them
-  over stdio with the daemon's own Node (`process.execPath`: a systemd PATH is minimal).
-  `mcp/sillage-mcp.mjs` gives agents the project's history, board, memory and sessions. It is
-  plain `.mjs` outside the module graph: CLIs run the file directly, and an accidental import
-  would bundle half the daemon into it. It reads the database itself and writes a few rows of its
-  own (session messages, card notes, instructions). What needs the daemon's services (starting a
-  session, card edits that share the interface's validation) becomes a row in `agent_requests`,
-  which the daemon sweeps every 500 ms (`sessions/agent-requests.ts`) while the MCP process polls
-  the row for its result. `apps/server/test/mcp-parity.test.ts` holds its copies of protocol
-  constants and its SQL to the protocol and the schema. `mcp/user-browser-mcp.mjs` calls the
-  daemon over HTTP with the conversation's token, and the daemon reaches the user's tab through
-  the extension. `@playwright/mcp`, installed under `browser/mcp` in the data directory, drives
-  the agent's browser through a CDP WebSocket on the daemon (`BrowserManager.mcpServerFor`).
-- **Browsers.** `browser/manager.ts` launches Chromium: one per conversation for agents, so a
-  session never sees another's cookies, deleted with its profile when idle; one per browser
-  profile, whose directory persists so its sign-ins last. `apps/browser-extension` runs in the
-  user's own Chrome instead and links to the daemon over a WebSocket.
-- **Terminals.** `terminals/terminal-manager.ts` runs node-pty shells attached to project folders,
-  out of the journal: their output is large and not conversation content. A headless xterm keeps
-  each screen, so a lagging viewer redraws from a snapshot.
-- **Previews.** On Server, `previews/service.ts` listens on a second loopback port (the main port
-  plus one by default) for `pv-<id>.<domain>` hosts behind a reverse proxy, so a previewed app
-  never shares Sillage's origin or cookies. Desktop has no proxy: it opens dev servers' ports.
-- **Desktop launcher.** `apps/desktop` (Electron) starts the release server with its bundled Node
-  and the `desktop` profile (`instance/profile.ts`). The server announces its port and session on
-  descriptor 3, out of the network and the logs. Closing its stdin stops it, on Windows too.
-- **Others.** Git runs `git-credential/sillage-git-credential.mjs`, which reads tokens from the
-  database. Export scans and storage measurements use worker threads. Check scripts run in their own
-  process group (and systemd scope), so only their owner's stop ends them, not the daemon's.
+| Process | Started by, reached through | Why |
+|---|---|---|
+| `mcp/sillage-mcp.mjs`: the project's history, board, memory, sessions | The CLI, over stdio with the daemon's own Node (`process.execPath`: a systemd PATH is minimal), like the other built-in ones; it reads SQLite itself | Plain `.mjs` the CLI runs directly: an import would bundle half the daemon into it |
+| `mcp/user-browser-mcp.mjs` | The CLI; it calls the daemon over HTTP with the conversation's token, and the daemon reaches the user's tab through the extension (`apps/browser-extension`) | The user's own Chrome, with its sign-ins |
+| `@playwright/mcp` (`browser/mcp` in the data directory) | The CLI; it drives the agent's browser through a CDP WebSocket on the daemon (`BrowserManager.mcpServerFor`) | |
+| MCP servers signed in with OAuth | Handed to the CLI as an HTTP address on the daemon (`mcp-oauth/`), which relays each request with the current token | No CLI can finish a sign-in whose callback lands on a remote host, so the daemon is the OAuth client; tokens never reach a CLI |
+| `sillage-mcp.mjs` behind `/api/v1/mcp` (`http/v1/mcp.ts`) | The daemon: one global-mode process per MCP session, as the API token's owner and within its projects, four per token at most, closed after 30 idle minutes | MCP clients off the machine |
+| Chromium (`browser/manager.ts`) | The daemon: one per agent conversation, its profile deleted when idle; one per browser profile, kept | A session never sees another's cookies; a profile's sign-ins last |
+| Shells (`terminals/terminal-manager.ts`) | The daemon, through node-pty, in project folders | Out of the journal: large output, not conversation content. A headless xterm keeps each screen for lagging viewers |
+| Preview listener (`previews/service.ts`, Server only) | The daemon, on the main port plus one by default, for `pv-<id>.<domain>` hosts behind a reverse proxy | A previewed app never shares Sillage's origin or cookies. Desktop opens dev servers' ports instead |
+| The server under Desktop | `apps/desktop`, with its bundled Node and the `desktop` profile (`instance/profile.ts`) | Port and session come on descriptor 3, out of the network and the logs |
+| `git-credential/sillage-git-credential.mjs` | git | Reads tokens from the database |
+| Check scripts (`scheduler/check.ts`) | The daemon, in a process group of their own and, under a user systemd, a scope of their own | A timeout ends what they spawned; a runaway script's memory cannot freeze the daemon. Nothing ends them with the daemon, so their owner's stop does |
+
+Export scans and storage measurements use worker threads. `sillage-mcp.mjs` writes a few rows itself
+(session messages and watches, card notes and moves, instructions), which announce nothing: an open
+board shows a moved card when it next reloads. What needs the daemon's services (starting a session,
+creating or updating a card) becomes an `agent_requests` row, swept every 500 ms
+(`sessions/agent-requests.ts`) while the MCP process polls it. `apps/server/test/mcp-parity.test.ts`
+holds its copied constants and SQL to the protocol and the schema.
 
 ### Transport families
 
@@ -77,14 +69,14 @@ Every CLI is reached through one of four families. Copy the closest integration 
 |---|---|---|---|---|
 | Claude Code | vendor SDK | `query()` of `@anthropic-ai/claude-agent-sdk`, which runs the `claude` binary and speaks its control protocol over stdio | `agents/claude/` | the SDK's |
 | Codex | JSON-RPC app server | `codex app-server`, newline-delimited JSON-RPC on stdio, one per conversation | `agents/codex/` | `packages/codex-bindings` |
-| OpenCode | HTTP and SSE | `opencode serve` on a free loopback port with Basic auth, events over SSE; 1.x and 2.x have separate runners, chosen by the installed version (`opencode/runner-switch.ts`) | `agents/opencode/` | `packages/opencode-bindings` |
+| OpenCode | HTTP and SSE | `opencode serve` on a free loopback port with Basic auth, events over SSE; 1.x and 2.x have separate runners, chosen by the installed version (`agents/opencode/runner-switch.ts`) | `agents/opencode/` | `packages/opencode-bindings` |
 | Grok Build | ACP | `grok agent stdio`, plus `_x.ai/…` extensions | `agents/grok/` | ACP SDK types |
 | GitHub Copilot CLI | ACP | `copilot --acp` | `agents/copilot/` | ACP SDK types |
 | Google Antigravity | ACP | Google's ACP server (`agy_acp_server`), installed from Google's archives pinned by SHA-256 | `agents/antigravity/` | ACP SDK types |
 
-The ACP runners share `acp/client.ts`, a hand-written stdio transport (the SDK's own connection
-validates messages and would reject vendor extensions), and `AcpSessionRunner`
-(`acp/session-runner.ts`), because copies of the first ACP runner had drifted apart.
+The ACP runners share `agents/acp/client.ts`, a hand-written stdio transport (the SDK's own
+connection validates messages and would reject vendor extensions), and `AcpSessionRunner`
+(`agents/acp/session-runner.ts`), because copies of the first ACP runner had drifted apart.
 
 ## 2. Packages
 
@@ -99,77 +91,87 @@ validates messages and would reject vendor extensions), and `AcpSessionRunner`
 | `apps/desktop` | `protocol` | Electron launcher |
 | `apps/browser-extension` | nothing | Chrome extension (Manifest V3) |
 
-Imports only point up this table; only tests cross it, when some server tests import web modules
-or the extension's protocol. The web app reaches the server over HTTP and WebSockets: what both
-sides need goes into `protocol`, which therefore uses no Node API. Desktop runs the server as a
-child process instead of importing it, so the app runs the same release as Server. Nobody edits the
-generated bindings: CI regenerates them from the releases Sillage targets and fails when they
+Imports only point up this table. Outside tests, which import some web, desktop and extension
+modules, the one exception is `exports/labels.ts`: it imports the export catalogs from
+`apps/web/src/lib/i18n/`, so exports and the interface share their labels. The web app reaches the
+server over HTTP and WebSockets: what both sides need goes into `protocol`, which therefore uses no
+Node API. Desktop runs the server as a child process instead of importing it, so the app runs the
+same release as Server. Nobody edits the generated bindings: CI regenerates them from the releases
+Sillage targets (OpenCode's 1.x set from the 1.x release it still supports) and fails when they
 differ, so a CLI bump that forgets them cannot pass.
 
-`apps/server/eslint.config.js` enforces three rules in the server. Nothing outside `src/http`
-imports a route file. A promise nobody awaits goes through `detach(promise, label)`: an unhandled
-rejection would stop the process that hosts every session. Stored configurations are read with
-`parseAgentConfig`, whose defaults cover rows older than a setting. The `.mjs` files under `src/`
-(MCP servers, the git helper, workers) stay outside the TypeScript graph; the build copies them.
+`apps/server/eslint.config.js` enforces three rules in the server. Nothing outside `http/` imports a
+route file. A promise nobody awaits goes through `detach(promise, label)` or ends in its own
+`.catch`, and a bare `void promise` fails: an unhandled rejection would stop the process that hosts
+every session. Stored configurations are read with `parseAgentConfig`, whose defaults cover rows
+older than a setting. The server's `.mjs` files (MCP servers, the git helper, workers) stay outside
+the TypeScript graph; the build copies them.
 
 ## 3. Composition root and lifecycle
 
 `main.ts` reads the configuration, makes the root logger, then calls `createServices`
-(`composition.ts`), `buildApp(services)` (`http/app.ts`) and `startServices`, and only then
-listens. Shutdown runs `stopServices` under a 12 s deadline, below the Desktop launcher's 15 s
-grace and systemd's stop timeout.
+(`composition.ts`), `buildApp(services)` (`http/app.ts`) and `startServices`, and only then listens.
+Shutdown runs `stopServices` under a 12 s deadline, below the Desktop launcher's 15 s grace and
+systemd's.
 
 `createServices` builds every service once, in dependency order, into a typed `Services` object.
-Routes and services take what they use by name (`Pick<Services, …>`), so two objects of the same
-shape cannot trade places unnoticed. Building starts nothing, so a test can build the services and
-leave no loop running. The instance lock (`instance/lock.ts`) comes before anything touches the
-database, since migrations, purges and restart recovery rewrite what a running daemon owns.
+`buildApp` takes it whole; the WebSocket hub and several route registrations take their fields by
+name (`Pick<Services, …>`), so two same-shaped arguments cannot trade places unnoticed. Services
+still get positional constructor arguments. Building starts no loop or timer, so a test can build
+the services and leave nothing running. It does run one-off boot work (migrations, purges, restart
+recovery, `browsers.recover()` for what a previous run left), after the instance lock
+(`instance/lock.ts`), since that work rewrites what a running daemon owns.
 
 What runs once started is a `Lifecycle` entry in a `LifecycleRegistry` (`lifecycle/registry.ts`).
 Entries start in registration order and stop in reverse, each stop in its own step, so one that
-throws no longer skips the rest; `together` groups entries that stop at the same time. The daemon
-registers previews, terminals, sessions with browsers, account sign-ins, then every producer of
-work (webhooks, scheduler, relay, agent requests, tasks, benchmarks, board, decisions, usage-limit
-resumes, prices, storage, background jobs, fork copies). Producers stop first, so none can start a
-CLI after the sessions have listed the CLIs to stop. The HTTP application has its own registry
-(`app.lifecycle`) for what only HTTP uses, with the server last: it starts after the daemon's
-entries and stops after them, server first. Then the database closes and the lock is released. A
-pass in progress is waited for 2 s at most (`STOP_WAIT_MS`). SPEC §3 has the details.
+throws no longer skips the rest; `together` groups entries that stop at once. The daemon registers
+previews, terminals, sessions with browsers, account sign-ins, then every producer of work (SPEC §3
+lists them, fork copies included). Producers stop first, so none can start a CLI after the sessions
+have listed the CLIs to stop. The HTTP application's own registry (`app.lifecycle`), with the server
+last, starts after the daemon's and stops after it, server first. Then the database closes and the
+lock is released. A pass in progress gets 2 s at most (`STOP_WAIT_MS`).
 
 ## 4. The AppEvents bus
 
-`events/app-events.ts` is the one typed bus for "this changed, tell whoever shows it", built by the
-composition root. It replaced an untyped status bus and a table of routes that announced list
-changes for the interface only (`LIST_ROUTES`), so a change made through the v1 API or an agent's
-MCP tool went unannounced. Now the domain function announces its own change, whatever the door.
+`events/app-events.ts` is the typed bus for list, status, title and working-directory changes, built
+by the composition root. It replaced an untyped status bus and `LIST_ROUTES`, a table of routes that
+announced list changes for the interface only, so a change made through the v1 API or an MCP tool
+went unannounced. Now the domain function announces its own change, whatever the door (the MCP
+server's direct writes aside). Per-account signals (toasts, chimes, decisions, notification history,
+settings, highlights) go through `PresencePort` (`notifications/presence.ts`), filled by the hub.
 
 | Event | Payload | Emitted by | Heard by |
 |---|---|---|---|
-| `listsChanged` | `reach`, optional `kinds` | domain functions in `conversations/`, `projects/`, `topics/`, `scheduler/`, `automations/`, `actions/`, agents' card edits, worktree cleanup, session imports | WebSocket hub (`lists-changed`) |
+| `listsChanged` | `reach`, optional `kinds` | domain functions in `conversations/`, `projects/`, `topics/`, `scheduler/`, `automations/`, `actions/`, agents' card edits, worktree cleanup, project moves (`sessions/project-moves.ts`); the import routes (`http/routes/claude-sessions.ts`, `native-sessions.ts`) announce an adopted session themselves, once its history is in | WebSocket hub (`lists-changed`) |
 | `status` | `StatusBroadcast` | `SessionManager` | WebSocket hub; `Notifications`, which settles requests on a status |
 | `title` | conversation, title | `conversations/title.ts` | WebSocket hub |
 | `workspace` | conversation | `sessions/project-moves.ts` | WebSocket hub (folder watches went stale) |
 
-`reach: 'shared'` goes to every open tab, `personal` to one account's tabs. A change that can
-revoke access must be shared: each tab then drops the subscriptions and watches its account lost.
-`kinds` (protocol `LIST_KINDS`: conversations, projects, folders, cards, topics, schedules,
-actions) lets a tab reread only those lists; without it, the tab rereads all of them. Delivery is
+`reach: 'shared'` goes to every open tab, `personal` to one account's. A change that can revoke
+access must be shared: each tab then drops the subscriptions and watches its account lost. `kinds`
+(protocol `LIST_KINDS`) lets a tab reread only those lists, or all of them when absent. Delivery is
 synchronous, so a listener reads the state the change just wrote. Journal events have their own
 channels on `EventLog` (section 6).
 
 ## 5. The CLI contract
 
-Server code outside `agents/` knows a CLI only through two interfaces.
+Sessions, routes and the journal reach a CLI through two interfaces, plus a third for accounts.
+Outside `agents/`, only one-CLI routes (`http/routes/claude-sessions.ts`, `claude-sandbox.ts`,
+`opencode-providers.ts`), account modules, `cli/` probes and a few helpers import CLI code.
 
-- `AgentAdapter` (`agents/registry.ts`): one per CLI, built once by `createAgentRegistry` because
-  it owns catalog and quota caches. It reports capabilities for the installed version, creates
-  runners, cuts and forks native sessions, lists models, usage and slash commands, resolves
-  `CLI_DEFAULT` settings, rebuilds file edits from native payloads and may offer native sessions
-  to adopt. Its `rawFormat` stamps each native payload it journals, so an old row finds its reader.
+- `AgentAdapter` (`agents/registry.ts`): one per CLI, built once by `createAgentRegistry` because it
+  owns catalog and quota caches. It reports capabilities for the installed version, creates runners,
+  cuts and forks native sessions, lists models, usage and slash commands, resolves `CLI_DEFAULT`
+  settings, rebuilds file edits from native payloads and may offer native sessions to adopt. Its
+  `rawFormat` stamps each native payload it journals, so an old row finds its reader.
 - `AgentRunner` (`agents/types.ts`): one per live session. `start`, `send`, `steer`, `interrupt`,
-  answers to permissions, questions, elicitations and plans, `compact`, `applyConfig`, `stop`,
-  and optional `importHistory` and `askSideQuestion`. What the CLI cannot do returns `false` or
-  `null`; `applyConfig` returning `false` means the caller restarts the session with the settings.
+  answers to permissions, questions, elicitations and plans, `compact`, `applyConfig`, `stop`, and
+  optional `importHistory` and `askSideQuestion`. What the CLI cannot do returns `false` or `null`;
+  `applyConfig` returning `false` means the caller restarts the session with the settings.
+- `AccountProvider` (`agents/accounts.ts`), one per CLI in `AccountKits` (`agents/account-kits.ts`):
+  the account a session runs on, its catalogs, quota reads and sign-ins. It sits beside the registry
+  since adapters are built from the configuration alone, while accounts need the database, the
+  secrets key and login services (`claude-accounts/`, `codex-accounts/`…).
 
 A runner gets a `RunnerContext` (`sessions/runner-context.ts`): where it works, what to inject
 (instructions, memory, skills, MCP servers), and `emit`, which journals an event. Every runner's
@@ -180,16 +182,12 @@ fake CLI and checks all of them with one verifier: the same turn bugs had been f
 
 Differences between CLIs are data, not `agent === 'x'` branches:
 
-- `AGENT_CAPABILITIES` (`packages/protocol/src/capabilities.ts`): what each CLI can do at its
-  target release. The adapter adjusts the row to the installed version (`capabilities(version)`),
-  `/api/agents` serves it, screens read it through `useAgentCapabilities` and server checks through
-  `installedCapabilities`. The interface hides what the CLI lacks; the runner still refuses it.
-- `config-descriptors.ts` (`EFFORT_FIELD`, `PERMISSION_POSTURE`): where a shared notion sits in
-  each CLI's configuration, whose vocabulary stays native (`agent-config.ts`).
-- `PREFERRED_CLI_RELEASES` (`cli-versions.ts`): each CLI's package and target release, which
-  Sillage installs and compares installs against with npm caret rules.
-- In the web app, `CLI_SETTINGS` (`components/chat/agent-settings.tsx`) builds each CLI's settings
-  and `ACCOUNT_SOURCES` (`lib/agent-accounts.ts`) describes its accounts.
+| Table | In | Holds |
+|---|---|---|
+| `AGENT_CAPABILITIES` | `packages/protocol/src/capabilities.ts` | What each CLI can do at its target release. The adapter adjusts the row to the installed version (`capabilities(version)`), `/api/agents` serves it, screens read it through `useAgentCapabilities` and server checks through `installedCapabilities`. The interface hides what the CLI lacks; the runner still refuses it |
+| `EFFORT_FIELD`, `PERMISSION_POSTURE` | `packages/protocol/src/config-descriptors.ts` | Where a shared notion sits in each CLI's configuration, whose vocabulary stays native (protocol `agent-config.ts`) |
+| `PREFERRED_CLI_RELEASES` | `packages/protocol/src/cli-versions.ts` | Each CLI's package (npm, or Antigravity's ACP registry ID, installed from pinned archives) and the target release Sillage installs and checks an install against by npm caret rules. OpenCode 1.x, a major Sillage still speaks, is accepted but never installed |
+| `CLI_SETTINGS`, `ACCOUNT_SOURCES` | `apps/web/src/components/chat/agent-settings.tsx`, `apps/web/src/lib/agent-accounts.ts` | Each CLI's settings model; how its extra accounts sign in and what they pay with |
 
 Every table but `ACCOUNT_SOURCES`, which lists only the CLIs with extra accounts, is keyed by
 `AgentKind` (`agentKindSchema`, protocol `events.ts`) and exhaustive: a new CLI fails compilation
@@ -201,48 +199,48 @@ of CLI names outside the adapters; the ones left are listed with a reason in its
 Everything a session produces is an event in the `events` table, appended by `EventLog`
 (`events/event-log.ts`) and stored before anyone is told (SPEC I2). The CLI's native message is kept
 beside it, stamped with the adapter's `rawFormat`, so a later renderer can use it without
-renormalizing.
+renormalizing. Only an archived session lightened by the Settings › Storage rule
+(`storage/retention.ts`) loses it, except on `turn.completed`.
 
-- **Numbering.** `seq` starts at 1 per conversation and has no gaps in storage: each write takes
-  `lastSeq + 1` onward inside the transaction that inserts the rows. No code deletes a single
-  event; retention deletes whole archived journals. What a client receives can skip numbers
-  (replay pages leave out superseded events and merge text deltas), so readers ask for
-  `seq > cursor` and never expect `cursor + 1`.
+- **Numbering.** `seq` starts at 1 per conversation, with no gaps in storage: each write takes
+  `lastSeq + 1` onward in the transaction that inserts the rows. No code deletes a single event;
+  retention deletes whole archived journals. A client can see gaps (replay pages leave out
+  superseded events and merge text deltas), so readers ask for `seq > cursor`, never `cursor + 1`.
 - **Same transaction.** With each event, `append` and `appendBatch` update the conversation row
-  (`lastSeq`, last notable event, list excerpt, journal size), project the row columns that follow
-  from it (`projectConversationRow`: model, context window, cost and token totals, turn count),
-  index completed messages for search, record paths touched outside the working directory, and
-  move images to `journal-media/`. The row thus never describes an uncommitted event nor misses a
-  committed one, whoever wrote it. The runner's `emit` keeps only effects outside the database.
+  (`lastSeq`, last notable event, list excerpt, journal size), project the columns that follow from
+  it (`projectConversationRow`: model, context window, cost and token totals, turn count), index
+  completed messages for search, record paths touched outside the working directory, and move images
+  to `journal-media/`. So the row never describes an uncommitted event nor misses a committed one,
+  whoever wrote it. The runner's `emit` does the rest after the append, in statements of its own:
+  usage rows (`TurnUsageRecorder.observe`) and background and loop counts
+  (`SessionManager.setActivity`), then notifications, checkpoints and title adoption.
 - **Channels.** After the commit, `append` emits on the conversation's channel (the WebSocket hub)
-  and on the cross-conversation one (`subscribeAll`: webhooks, usage-limit resumes, the quota
-  board, mockups, worktree status).
-- **Imports stay off the cross-conversation channel.** A Claude transcript import or resync, and
-  the history of an adopted native session (`sessions/history-import.ts`, batches bounded by
-  `IMPORT_BATCH`), go through `appendBatch`. Open tabs see them live; cross-conversation listeners
-  never do, and get no "historical" flag to check either. Each of them reacts to the present and
-  would report, resume or refresh for turns that happened elsewhere, days ago. Leaving imports out
-  keeps the safe answer the default for listeners not written yet.
+  and on the cross-conversation one (`subscribeAll`: webhooks, usage-limit resumes, the quota board,
+  mockups, worktree status).
+- **Imports stay off the cross-conversation channel.** A Claude transcript import or resync and an
+  adopted native session's history (`sessions/history-import.ts`, batches bounded by `IMPORT_BATCH`)
+  go through `appendBatch`. Open tabs see them live. Cross-conversation listeners react to the
+  present and would report, resume or refresh for turns that happened elsewhere, days ago; leaving
+  imports out, rather than flagging them, keeps that safe for listeners not written yet.
 - **Fork copies.** `copyThrough` copies a journal prefix inside SQLite, raw included, renumbered
   from 1, in slices of at most 1,000 rows or 4 MB, each its own transaction: as one transaction, a
-  large journal held the daemon still for seconds. The fork's conversation row is written in the
-  transaction that ends the copy, so no reader sees half a copy. A record in `app_settings` lets a
-  failure, the daemon's stop or the next boot (`discardUnfinishedCopies`) remove what an unfinished
-  copy wrote. A CLI without `nativeFork` gets a fork that carries the conversation as portable
-  context instead (`conversations/fork.ts`).
+  large journal held the daemon still for seconds. The fork's row is written in the transaction that
+  ends the copy, so no reader sees half a copy. A record in `app_settings` lets a failure, the
+  daemon's stop or the next boot (`discardUnfinishedCopies`) remove what an unfinished copy wrote. A
+  CLI without `nativeFork`, or a session that moved project (several native histories), gets a fork
+  carrying the conversation as portable context instead (`conversations/fork.ts`).
 
 **Thread projection.** Opening a long conversation does not replay its journal.
 `events/thread-projection.ts` keeps a stored fold of each thread (`thread_projections`,
 `thread_projection_rows`), advanced after commits in bounded batches, off the write path, and
 rebuilt when `THREAD_PROJECTION_VERSION` changes. The web app loads pages of it
-(`GET /api/conversations/:id/thread`), subscribes on `/api/ws` from the page's cursor and folds
-live events with the same `applyEvent` (`apps/web/src/lib/use-chat-stream.ts`). The fold lives in
-`packages/protocol/src/chat-state.ts`; `apps/web/src/lib/chat-fold.ts` re-exports it.
+(`GET /api/conversations/:id/thread`), subscribes on `/api/ws` from the page's cursor and folds live
+events with the protocol's `applyEvent` (`apps/web/src/lib/use-chat-stream.ts`).
 
-The stored projection works on **partial state**. Each batch starts from the scalar fields, the
-live items, the last item, the last user message, and the earlier items named by `eventItemKeys`
-of the events it folds. So an event may look up or change an earlier item only through a key
-`eventItemKeys` returns for it. An item found any other way is absent there, and the stored thread
+The stored projection works on **partial state**. Each batch starts from the scalar fields, the live
+items, the last item, the last user message, and the earlier items named by `eventItemKeys` of the
+events it folds. So an event may look up or change an earlier item only through a key
+`eventItemKeys` returns for it: an item found any other way is absent there, and the stored thread
 drifts from the full fold without an error. A fact that depends on the whole history is derived at
 render from a scalar instead (`autoReviewDenialStale`). `apps/server/test/replay.property.test.ts`
 checks that the stored projection equals the full fold, but only for events its journals contain.
@@ -250,12 +248,13 @@ checks that the stored projection equals the full fold, but only for events its 
 ## 7. Data directory
 
 Everything lives under `$SILLAGE_DATA_DIR`, by default `$XDG_DATA_HOME/sillage`
-(`~/.local/share/sillage`), built by `resolvePaths` in `config.ts` and by each folder's module.
+(`~/.local/share/sillage`), built by `resolvePaths` in `config.ts` and by each folder's module. The
+Desktop app sets it to `data/` in Electron's user-data folder and keeps its `config.toml` there.
 
 | Path | What | Why it is there |
 |---|---|---|
 | `sillage.db` (`-wal`, `-shm`), `sillage.db.instance-lock` | The database, and the sidecar lock (`instance/lock.ts`) | One SQLite file in WAL mode; the lock keeps a second server off it |
-| `secret.key` | Key for secrets and git tokens (`secrets/cipher.ts`) | Beside the database, not in it, so a copy of the database alone reveals nothing |
+| `secret.key` | Key for what the database stores encrypted: secrets, git tokens, account credentials, MCP sign-ins (`secrets/cipher.ts`) | Beside the database, not in it, so a copy of the database alone does not reveal what it encrypts |
 | `attachments/` | Uploads, by year and month | Files never go into SQLite |
 | `journal-media/` | Journal images, once per content hash | Base64 images in tool results once made up half of a measured journal |
 | `conversation-outputs/`, `conversation-mockups/`, `conversation-exports/` | Files agents make for the user, the version of each HTML mockup a message showed, exports | |
@@ -265,15 +264,17 @@ Everything lives under `$SILLAGE_DATA_DIR`, by default `$XDG_DATA_HOME/sillage`
 | `skill-library/`, `memory/`, `copilot/` | Skill library and agent memory per project, shared by every CLI; instruction folders Copilot reads | `copilot/` replaces the system temporary folder, shared with other local accounts |
 | `browser/` | Agent profiles (`profiles/`), browser profiles (`persistent/`), downloaded engines, `@playwright/mcp`, screenshots | Agent profiles go with their browser; browser profiles stay |
 | `terminals/` | Saved terminal metadata and screens | Restored at the next start |
-| `benchmarks/`, `benchmark-shares/`, `schedule-state/`; `browser/key`, `previews/key`, `user-browser/key`, `vapid.json` | Benchmark inputs and checks, shared results, task check state; keys signing browser tool tokens, preview addresses and sign-ins, web push (VAPID) | |
+| `benchmarks/`, `benchmark-shares/`, `schedule-state/` | Benchmark inputs and checks, shared results, task check state | |
+| `browser/key`, `user-browser/key`, `previews/key`, `vapid.json` | Keys: per-conversation tokens of the agent-browser and user-browser MCP servers; preview addresses and preview sign-ins; web push (VAPID) | On disk, so a CLI's MCP server keeps its token when the daemon restarts |
 | `bin/sillage-git-credential` | The launcher git calls, rewritten at each start | Follows the installed Node and release |
 | `process-origins/`, `fatal-reports/`, `storage-compaction*.json`, `claude-model-catalog.json` | Which session started each process agents left running, heap reports, a planned compaction, the Claude model catalog | Outlive the daemon |
-| `app/`, `node/`, `logs/` | Releases and their `current` link, private Node, macOS log file | Written by `install.sh`, not by the server |
+| `app/`, `node/`, `logs/` | Releases and their `current` link, private Node, macOS log file | Written by `install.sh`; the built-in updater (`update/executor.ts`) also adds releases to `app/` and swaps `current` |
 
 Outside it: the configuration file (`$SILLAGE_CONFIG`, else `$XDG_CONFIG_HOME/sillage/config.toml`,
-optional), skill source clones under `$XDG_CACHE_HOME/sillage/<hash>/skill-sources` (rebuilt on
-refresh, so backups skip them), and the CLIs' homes holding the host's own sign-ins (`~/.claude`,
-`~/.codex`…). Environment variables are listed in [SPEC.md §15](SPEC.md#15-deployment).
+optional), the CLIs' homes with the host's own sign-ins (`~/.claude`, `~/.codex`…), and skill source
+clones under `$XDG_CACHE_HOME/sillage/<hash>/skill-sources`, rebuilt from their sources. `<hash>`
+comes from the data directory's path, so two servers on one host never refresh the same clone.
+Environment variables are in [SPEC.md §15](SPEC.md#15-deployment).
 
 ## 8. Tests and CI
 
@@ -281,20 +282,19 @@ refresh, so backups skip them), and the CLIs' homes holding the host's own sign-
 |---|---|---|---|
 | Server tests | `apps/server/test/*.test.ts` | `pnpm --filter @sillage/server test` (node:test through tsx) | Services on temporary databases, runners against fake CLIs (`test/fixtures/`), the runner contract, the composition root, fast-check properties (`*.property.test.ts`) |
 | Web tests | `apps/web/test/*.test.ts` | `pnpm --filter @sillage/web test` (node:test through tsx) | Pure modules (fold helpers, formatting, settings tables), without a DOM |
-| UI checks | `scripts/*-ui-check.mjs`, a few `scripts/*-check.mjs`, helpers in `scripts/checks/` | `pnpm test:<name>`, or `node scripts/ui-checks.mjs` for a sweep | Each starts a server on a temporary database, Vite and Chromium (Playwright) |
+| UI checks | `scripts/*-ui-check.mjs`, a few `scripts/*-check.mjs`, helpers in `scripts/checks/` | `pnpm test:<name>`, or `node scripts/ui-checks.mjs` for a sweep | Most start a server on a temporary database and drive it with Playwright's Chromium, through Vite or the built web app (`apps/web/dist`, so build first). The `workflow` entries launch packaged desktop apps or use no browser |
 
-`pnpm test` runs the first two. Every UI check has a tier in `scripts/checks/manifest.mjs`: `ci`
-(a few per surface, needing only Node, git and Chromium), `local` (sweeps), `host` (needs
-something only a real host has) or `workflow` (a CI workflow runs it). The manifest exists because
-checks nobody ran broke silently.
+`pnpm test` runs the first two. Every `test:*` UI check has a tier in `scripts/checks/manifest.mjs`:
+`ci` (a few per surface, needing only Node, git and Chromium), `local` (sweeps), `host` (needs
+something only a real host has) or `workflow` (a CI workflow runs it). A check script without an
+alias is listed there with the reason. The manifest exists because checks nobody ran broke silently.
 
-`.github/workflows/ci.yml` runs on pull requests, pushes to `main` and every night. `preflight`
-checks that the runtime lock matches the lockfile, that scripts parse, that the UI check manifest
-is whole, and that the Codex and OpenCode bindings match the targeted releases (installed through
-`scripts/cli-release.mjs`). `ci` runs typecheck, `pnpm test`, the macOS desktop updater's rollback
-check, lint, `scripts/site-guide.mjs --check`, the build and the web bundle budget. `ui-smoke` runs
-the `ci` tier on pull requests that touch what it exercises, and at night. `macos` installs a
-release-style archive with `install.sh` under launchd on Apple Silicon. `desktop` (`desktop.yml`)
-packages and launches the Linux x64 and Windows x64 apps, with the update check when the app
-changed and at night. `release.yml`, on `v*` tags, runs `ci.yml` in its quick form (preflight and
-the main job) before building anything, so nothing ships from a red commit.
+| Workflow and job | Runs on | Does |
+|---|---|---|
+| `ci.yml`: `preflight` | pull requests, pushes to `main`, every night | Checks the runtime lock against the lockfile, that scripts parse, that the UI check manifest is whole, and the Codex and OpenCode bindings against the releases Sillage targets and OpenCode's supported 1.x (installed through `scripts/cli-release.mjs`). `ui-smoke`, `macos` and `desktop` wait for it, so a stale runtime lock fails before any archive is built |
+| `ci.yml`: `ci` | the same, beside `preflight` | Typecheck, `pnpm test`, the macOS desktop updater's rollback check, lint, `scripts/site-guide.mjs --check`, the build, the web bundle budget |
+| `ci.yml`: `ui-smoke` | pull requests that touch what it exercises, every night | The `ci` tier of UI checks |
+| `ci.yml`: `macos` | all but the quick form | Installs a release-style archive with `install.sh` under launchd on Apple Silicon |
+| `ci.yml`: `desktop` (`desktop.yml`) | all but the quick form | Packages and launches the Linux x64 and Windows x64 apps, with the update check when the app changed and at night |
+| `release.yml` | `v*` tags | Runs `ci.yml` in its quick form (`preflight` and `ci`). The archives, the Docker image and the GitHub release wait for it; the desktop apps build in parallel and are published after the release, so nothing ships from a red commit |
+| `pages.yml` | pushes to `main` that touch `site/`, its scripts or `install.sh`; a release published or edited | Publishes the website |

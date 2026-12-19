@@ -9,8 +9,9 @@ property: nothing that happens is lost when the network drops.
 **How to read this document** (19 Dec 2026). Sections 0 to 2 are the decisions and
 invariants that still hold. Where the product moved on, a dated amendment says how;
 the original wording stays when it still explains a choice. Sections 3 to 11 go
-deeper into parts of the daemon. They date from when Sillage drove Claude Code and
-Codex only, so the four other CLIs are described in their own documents
+deeper into parts of the daemon. Most of their text dates from when Sillage drove
+Claude Code and Codex only; §3's paragraphs on start and stop, logging and turns are
+kept current. The four other CLIs are described in their own documents
 ([OpenCode](OPENCODE.md), [Grok](GROK.md), [Copilot](COPILOT.md),
 [Antigravity](antigravity-integration.md)). Sections 12 to 18 are kept as history:
 they began as the plan, grew with notes, and no longer track the code. Each opens
@@ -26,7 +27,7 @@ code is right.
 |---|---|
 | Name | Sillage |
 | Multi-user model | Trusted circle: separate accounts, shareable resources, no system isolation |
-| CLI credentials | Each CLI's own sign-in on the host, shared by all users. Each user can add accounts of their own and pick one per conversation (amended 13 Oct 2026) |
+| CLI credentials | Each CLI's own sign-in on the host, shared by all users, which an administrator can renew from the interface for Claude, Codex, Grok and Copilot. Each user can add accounts of their own and pick one per conversation (amended 13 Oct and 3 Dec 2026) |
 | Agent CLIs | Claude Code, Codex, OpenCode, Grok, GitHub Copilot CLI, Antigravity (amended 6 Oct to 27 Nov 2026) |
 | CLI versions | Not bundled. Each release names a target per CLI in `PREFERRED_CLI_RELEASES` (amended 28 Jul 2026) |
 | Backend | Node 22.14 or later + TypeScript + Fastify |
@@ -56,7 +57,12 @@ Amendments, oldest first:
   provider itself. See [accounts.md](accounts.md).
 - **19 Oct 2026, desktop app.** An Electron app for one's own workstation bundles the
   server and its own Node ([desktop.md](desktop.md)).
-- **9 Dec 2026, heap.** The daemon's heap ceiling went from 256 to 1024 MB (rule 2 below).
+- **3 and 4 Dec 2026, host sign-ins.** An administrator can renew the host's own
+  sign-in from the interface: Claude's through `claude auth login`
+  (`/api/claude-accounts/host-login`), then Codex's, Grok's and Copilot's through
+  their device codes (`/api/host-logins/:agent`).
+- **9 Dec 2026, heap.** The heap ceiling of the installed service and of the Docker
+  image went from 256 to 1024 MB (rule 2 below).
 
 ### Docker: optional, not isolation
 
@@ -93,13 +99,19 @@ The resulting rules are nonnegotiable:
 
 1. No transcript in memory. Events are written to the database as they arrive;
    clients read them from the database.
-2. `--max-old-space-size=1024` on the daemon: a ceiling against leaks, not a budget. It was 256 until
-   one batch of heavy journal rows reached it and restarted the server in a loop
-   (raised 9 Dec 2026; `SILLAGE_HEAP_MB` raises it further).
+2. `--max-old-space-size=1024` on the installed service and the Docker image: a
+   ceiling against leaks, not a budget. It was 256 until one batch of heavy journal
+   rows reached it and restarted the server in a loop (raised 9 Dec 2026).
+   `SILLAGE_HEAP_MB` sets another value. The Desktop app passes no flag and lets
+   Node size the heap for the machine.
 3. No CLI hook forking a process per event.
 4. Frontend built and served statically by Fastify, no frontend Node server.
-5. Configurable concurrent-agent-session limit, queued beyond it (default 10 since
-   13 Sep 2026, was 3). A Claude session costs 400–500 MB, the only significant item.
+5. Configurable concurrent-session limit (default 10 since 13 Sep 2026, was 3). At
+   the limit, a new start stops the oldest idle session, which resumes on its next
+   message. When every session is working, the start is refused
+   (`session_limit_reached`) and the message is held for the user to send again:
+   nothing waits for a free slot. A Claude session costs 400–500 MB, the only
+   significant item.
 
 ---
 
@@ -168,10 +180,16 @@ Amended 19 Dec 2026: six CLIs share the schema. What differs between them is dat
 keyed by CLI (capabilities, configuration descriptors, settings and account
 tables, [ARCHITECTURE.md §5](ARCHITECTURE.md#5-the-cli-contract)), and the build
 fails until a new CLI has its row in each table that covers every CLI. A new CLI
-therefore adds rows to those tables, in the frontend too, but needs no database
-change: `conversations.agent` is plain text. A test fails on a new literal
+therefore adds rows to those tables, in the frontend too. It needs no change to the
+conversation or event tables (`conversations.agent` is plain text), but a CLI with
+extra accounts gets an accounts table of its own: Grok, Antigravity and Copilot each
+came with one (migrations 0045, 0054, 0080). A test fails on a new literal
 comparison of CLI names outside the adapters; those left are listed with their
 reason.
+
+Amended 30 Nov 2026: the Settings › Storage rule that lightens archived sessions
+drops the raw payload of every event but `turn.completed`
+(`apps/server/src/storage/retention.ts`).
 
 ### I4. Projects belong to no CLI
 
@@ -246,8 +264,9 @@ does not skip the next (`apps/server/src/lifecycle/`). The daemon's registry hol
 in start order, previews, terminals, sessions with browsers, account sign-ins, then
 every producer of work (webhooks, housekeeping, relay, agent requests, tasks,
 benchmarks, board, decisions, usage-limit resumes, prices, storage, background
-jobs); the HTTP application's registry starts after it and stops after it, the
-server first, then what only HTTP uses. Producers stop together, before the runners.
+jobs, fork copies in progress); the HTTP application's registry starts after it
+and stops after it, the server first, then what only HTTP uses. Producers stop
+together, before the runners.
 A periodic pass in progress, a background batch (history import, backfills, image
 move) or a housekeeping job is waited for at most 2 s, its signal aborted so it ends
 at its next row; the whole stop keeps its 12 s deadline. Each step logs `shutdown step
@@ -2267,8 +2286,10 @@ neither defaults to `0.0.0.0` outside Docker nor handles TLS itself.
 
 ## 16. Directory layout
 
-> Historical: `src/pty/`, `src/git/` and `web/src/theme/` below no longer exist, and the
-> Codex types live in `packages/codex-bindings`, not in the protocol. Current truth:
+> Historical: several paths below no longer exist or have moved (`src/pty/`, `src/git/`,
+> `web/src/theme/`, `web/src/components/terminal/`; compaction and retention are in
+> `src/storage/`, not `src/events/`), and the Codex types live in
+> `packages/codex-bindings`, not in the protocol. Current truth:
 > [ARCHITECTURE.md §2](ARCHITECTURE.md#2-packages) and the repository layout in the
 > [README](../README.md#working-on-sillage).
 
