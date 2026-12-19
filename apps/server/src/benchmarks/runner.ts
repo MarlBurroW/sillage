@@ -57,6 +57,7 @@ import { isInlineImage, type AttachmentStore } from '../attachments/store.js'
 import { createConversation } from '../conversations/create.js'
 import { deleteConversation } from '../conversations/delete.js'
 import { createPersonalWorkspace, personalWorkspaceRoot } from '../conversations/personal-workspaces.js'
+import type { AppEvents } from '../events/app-events.js'
 import { EventLog } from '../events/event-log.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound, conflict } from '../errors.js'
@@ -314,6 +315,7 @@ export class BenchmarkRunner {
   constructor(
     private readonly ctx: AppContext,
     private readonly sessions: SessionManager,
+    private readonly events: AppEvents,
     private readonly registry: AgentRegistry,
     private readonly log: EventLog,
     private readonly attachments: AttachmentStore,
@@ -619,7 +621,7 @@ export class BenchmarkRunner {
     })
     // Runs were opened to be measured, not continued: their threads go with them, as on deletion.
     for (const thread of removedThreads) {
-      await deleteConversation(this.ctx.db, this.sessions, this.attachments, thread).catch((err: unknown) => {
+      await deleteConversation({ db: this.ctx.db, sessions: this.sessions, attachments: this.attachments, events: this.events }, thread).catch((err: unknown) => {
         this.logger.warn({ err, conversation: thread }, 'removed benchmark variant left its conversation')
       })
     }
@@ -745,7 +747,7 @@ export class BenchmarkRunner {
       .from(conversations)
       .where(eq(conversations.benchmarkId, benchmarkId))
       .all()
-    for (const thread of threads) await deleteConversation(this.ctx.db, this.sessions, this.attachments, thread.id)
+    for (const thread of threads) await deleteConversation({ db: this.ctx.db, sessions: this.sessions, attachments: this.attachments, events: this.events }, thread.id)
     await rm(join(this.ctx.config.paths.data, 'benchmarks', benchmarkId), { recursive: true, force: true })
   }
 
@@ -851,7 +853,7 @@ export class BenchmarkRunner {
         files.push({ id: row.id, filename: row.filename, mimeType: row.mimeType, sizeBytes: row.sizeBytes, path: row.storagePath, inlineImage: isInlineImage(row.mimeType) })
       }
 
-      const conversation = await createConversation(this.ctx.db, this.sessions, {
+      const conversation = await createConversation({ db: this.ctx.db, sessions: this.sessions, events: this.events }, {
         projectId: null,
         workspaceId: workspace.id,
         userId: benchmark.userId,
@@ -898,7 +900,7 @@ export class BenchmarkRunner {
     await this.sessions.terminate(conversationId)
     // The run is gone with its benchmark or its variant: nothing would ever list or delete the
     // thread just opened for it, so it goes now, with its attachment copies.
-    if (kept.changes === 0) await deleteConversation(this.ctx.db, this.sessions, this.attachments, conversationId)
+    if (kept.changes === 0) await deleteConversation({ db: this.ctx.db, sessions: this.sessions, attachments: this.attachments, events: this.events }, conversationId)
   }
 
   // --- Settling ------------------------------------------------------------------

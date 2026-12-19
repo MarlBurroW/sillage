@@ -7,8 +7,8 @@ import { resolveAgentTags, setCardTags, type TagAuthor } from '../board/card-tag
 import type { BoardSync } from '../board/board-sync.js'
 import { createCard, updateCard } from '../board/cards.js'
 import type { AppContext } from '../context.js'
+import type { AppEvents } from '../events/app-events.js'
 import { Refusal, topicParam, type Requester } from './agent-requests-shared.js'
-import type { SessionManager } from './session-manager.js'
 
 /** Board requests: `create_card`, `update_card`, `attach_card`/`detach_card` and `link_cards`/`unlink_cards`. */
 
@@ -29,7 +29,7 @@ export function findCard(db: AppContext['db'], projectId: string, value: unknown
 export class CardRequests {
   constructor(
     private readonly ctx: AppContext,
-    private readonly sessions: Pick<SessionManager, 'statusBus'>,
+    private readonly events: AppEvents,
     /** GitHub board connection; absent keeps `create_card` local. */
     private readonly board?: BoardSync,
   ) {}
@@ -56,11 +56,12 @@ export class CardRequests {
     }
     // Resolve tags before writing anything: a refused name must leave the card untouched.
     const tags = payload.tags === undefined ? null : this.resolveTags(requester, payload.tags)
-    const topic = payload.topic === undefined ? null : topicParam(this.ctx.db, requester.projectId, payload.topic, card.topicId, requester)
+    const topic = payload.topic === undefined ? null : topicParam(this.ctx.db, this.events, requester.projectId, payload.topic, card.topicId, requester)
     if (tags) setCardTags(this.ctx.db, card.id, requester.projectId, tags.ids)
     updateCard(this.ctx.db, card, { ...body, ...(topic ? { topicId: topic.id } : {}) })
     this.board?.kick(requester.projectId)
-    if (topic) this.sessions.statusBus.emit('lists')
+    // Other fields reach other tabs' boards when the turn ends; a card changing topic moves under another heading.
+    if (topic) this.events.listsChanged({ reach: 'shared', kinds: ['cards'] })
     return `card:${card.number} updated.${tags ? describeTags(tags) : ''}${topic ? describeTopic(topic) : ''}`
   }
 
@@ -84,7 +85,7 @@ export class CardRequests {
       if (!current?.cardId) return 'This session is not attached to a card.'
       const card = this.ctx.db.select({ number: cards.number }).from(cards).where(eq(cards.id, current.cardId)).get()
       this.ctx.db.update(conversations).set({ cardId: null }).where(eq(conversations.id, requester.id)).run()
-      this.sessions.statusBus.emit('lists')
+      this.events.listsChanged({ reach: 'shared', kinds: ['conversations', 'cards'] })
       return card ? `Session detached from card:${card.number}; the card keeps its column and notes.` : 'Session detached.'
     }
 
@@ -101,7 +102,7 @@ export class CardRequests {
       .where(and(eq(cards.id, card.id), eq(cards.column, 'todo')))
       .run().changes > 0
     this.board?.kick(requester.projectId)
-    this.sessions.statusBus.emit('lists')
+    this.events.listsChanged({ reach: 'shared', kinds: ['conversations', 'cards'] })
     return [
       `Session attached to card:${card.number} “${card.title}”${previous ? ` (replacing card:${previous.number})` : ''}${advanced ? ', moved to in progress' : ''}.`,
       'The user now sees the card in the session list and header. Call read_card for its description and previous notes if you have not; leave a note with add_card_note before finishing.',
@@ -119,7 +120,7 @@ export class CardRequests {
     if (description.length > 20000) throw new Refusal('Description too long (maximum 20,000 characters).')
     const tags = payload.tags === undefined ? null : this.resolveTags(requester, payload.tags)
     // A card noted while working on a topic belongs to it unless the agent says otherwise.
-    const topic = topicParam(this.ctx.db, requester.projectId, payload.topic, requester.topicId, requester)
+    const topic = topicParam(this.ctx.db, this.events, requester.projectId, payload.topic, requester.topicId, requester)
 
     // Board settings decide unless agents explicitly request otherwise based on
     // user instructions, as tool descriptions require.

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,6 +13,7 @@ import type { AgentRegistry } from '../src/agents/registry.js'
 import { AttachmentStore } from '../src/attachments/store.js'
 import { bearerSecret, createApiToken, resolveApiToken } from '../src/auth/api-tokens.js'
 import type { Config } from '../src/config.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
 import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
@@ -62,10 +62,9 @@ async function harness(t: TestContext) {
   let steerWorks = true
   let beforeSend: (id: string) => void = () => {}
   let lists = 0
-  const statusBus = new EventEmitter()
-  statusBus.on('lists', () => { lists++ })
+  const events = new AppEvents()
+  events.on('listsChanged', () => { lists++ })
   const sessions = {
-    statusBus,
     async sendMessage(id: string, clientMessageId: string, text: string) {
       beforeSend(id)
       sent.push({ kind: 'send', id, clientMessageId, text })
@@ -89,9 +88,9 @@ async function harness(t: TestContext) {
   })
   registerErrorHandler(app)
   const webhooks = { trackMessage() {}, taskStopped() {} } as unknown as WebhookService
-  registerConversationRoutes(app, ctx, { log, sessions, registry, attachments: new AttachmentStore(db, join(dir, 'uploads')), webhooks })
+  registerConversationRoutes(app, ctx, { log, sessions, events, registry, attachments: new AttachmentStore(db, join(dir, 'uploads')), webhooks })
   const lifecycle = new LifecycleRegistry(app.log)
-  registerV1Routes(app, ctx, { log, sessions, registry, webhooks }, lifecycle)
+  registerV1Routes(app, ctx, { log, sessions, events, registry, webhooks }, lifecycle)
   t.after(async () => { await app.close(); await lifecycle.stop() })
 
   const api = (url: string, payload: object) =>
@@ -105,7 +104,7 @@ async function harness(t: TestContext) {
     db.update(conversations).set({ archivedAt: Date.now(), position }).where(eq(conversations.id, id)).run()
 
   return {
-    app, ctx, db, log, sessions, sent, api, web, row, order, file,
+    app, ctx, db, log, sessions, events, sent, api, web, row, order, file,
     lists: () => lists,
     setSteer: (value: boolean) => { steerWorks = value },
     setBeforeSend: (hook: (id: string) => void) => { beforeSend = hook },
@@ -171,7 +170,7 @@ test('a write in the interface refreshes lists when the conversation comes back 
 
 test('agents and the relay still never revive an archived conversation nor reorder lists', async (t) => {
   const h = await harness(t)
-  const operations = new SessionOperations(h.ctx, h.sessions, h.log)
+  const operations = new SessionOperations(h.ctx, { sessions: h.sessions, events: h.events }, h.log)
   const requester = { id: '', userId: 'owner', agent: 'claude' as const, worktreeId: null, topicId: null, scheduleId: null, title: '', projectId: 'project' }
 
   for (const kind of ['message_session', 'steer_session'] as const) {
@@ -183,7 +182,7 @@ test('agents and the relay still never revive an archived conversation nor reord
   // A live session still takes the message, without moving above the others.
   assert.match(await operations.actOnSession('message_session', requester, { session: 'other', body: 'Carry on.' }), /Message delivered/)
 
-  const relay = new SessionRelay(h.db, h.sessions, h.log)
+  const relay = new SessionRelay(h.db, h.sessions, h.events, h.log)
   const mail = (id: string, to: string) => h.db.insert(sessionMessages).values({
     id, projectId: 'project', fromConversationId: 'current', toConversationId: to, kind: 'message', body: 'Done on my side.', createdAt: Date.now(),
   }).run()

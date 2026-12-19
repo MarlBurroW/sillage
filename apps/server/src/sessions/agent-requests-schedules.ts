@@ -33,6 +33,7 @@ import {
 } from '@sillage/protocol'
 import { createWebhook, readSettings, revealSecret, webhookUrl } from '../automations/webhooks.js'
 import type { AppContext } from '../context.js'
+import type { AppEvents } from '../events/app-events.js'
 import { DomainError } from '../errors.js'
 import { assertTokenExecution } from '../http/v1/execution-policy.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
@@ -76,6 +77,7 @@ function canChange(task: ScheduledTaskRow, project: TaskScope, userId: string): 
 export class ScheduleRequests {
   constructor(
     private readonly ctx: AppContext,
+    private readonly events: AppEvents,
     private readonly configs: LaunchConfigs,
     /** Webhook signing-secret key; absent means `create_automation` is rejected. */
     private readonly encryptionKey?: Buffer,
@@ -138,6 +140,7 @@ export class ScheduleRequests {
     const config = await this.configs.launchConfig(agent, project, requester.userId, payload, requester.apiToken)
     const task = createScheduledTask(
       this.ctx.db,
+      this.events,
       this.ownerOf(requester, project),
       {
         name,
@@ -306,7 +309,7 @@ export class ScheduleRequests {
       throw new Refusal('Nothing to change: give at least one of `name`, `prompt`, a cadence (`every_minutes`, `cron`, `at`, `windows`, `timezone`, `redraw`), `agent`, `model`, `effort`, `max_duration_minutes`, `overlap`, `check_script`, `check_timeout_seconds` or `enabled`.')
     }
 
-    const next = updateScheduledTask(this.ctx.db, task, patch, requester.id || null)
+    const next = updateScheduledTask(this.ctx.db, this.events, task, patch, requester.id || null)
     // As in the form: resuming resets a webhook's tripped circuit breaker.
     if (patch.enabled) this.ctx.db.update(automationWebhooks).set({ trippedAt: null }).where(eq(automationWebhooks.taskId, task.id)).run()
     const cadence = readCadence(next.cadence)
@@ -479,6 +482,7 @@ export class ScheduleRequests {
     const { task, hook } = this.ctx.db.transaction(() => {
       const task = createScheduledTask(
         this.ctx.db,
+        this.events,
         this.ownerOf(requester, project),
         {
           name,

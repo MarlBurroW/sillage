@@ -8,7 +8,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { browserProfiles, conversationBrowserProfiles, conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users, type ApiTokenRow } from '@sillage/db'
+import { agentRequests, browserProfiles, conversationBrowserProfiles, conversations, librarySkills, mcpServers, openDatabase, projects, runMigrations, skillSources, users, type ApiTokenRow } from '@sillage/db'
 import { DEFAULT_CLAUDE_CONFIG, type McpServer, type McpServerListDto, type ScheduledTaskDto } from '@sillage/protocol'
 import { proposeMcpInstall } from '../src/agents/mcp-install.js'
 import { proposeSkillInstall } from '../src/skill-library/agent-install.js'
@@ -19,6 +19,7 @@ import { liveSessionContext } from '../src/agents/overview.js'
 import { transferTarget } from '../src/conversations/project-transfer.js'
 import { readableProjectsFilter } from '../src/projects/access.js'
 import type { Config } from '../src/config.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
 import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
@@ -106,10 +107,10 @@ async function harness(t: TestContext) {
   registerMcpRoutes(app, ctx, () => {}, { log, secrets, sessions })
   registerSkillInstallRoutes(app, ctx, { log, library, sources: skillSourceCache, sessions })
   registerInstructionRoutes(app, ctx)
-  registerTopicRoutes(app, ctx)
+  registerTopicRoutes(app, ctx, { events: new AppEvents() })
   registerMemoryRoutes(app, ctx)
   registerFileRoutes(app, ctx)
-  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: { aliveCount: () => 0 } as unknown as TerminalManager })
+  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: { aliveCount: () => 0 } as unknown as TerminalManager, events: new AppEvents() })
   registerSecretRoutes(app, ctx, secrets)
   // The host sign-in never starts a CLI here: what is checked is who may renew it.
   const hostLogin = { startHost: async () => ({ loginId: 'l', kind: 'host', state: 'waiting_code', authUrl: null, errorCode: null, error: null, account: null }) }
@@ -152,9 +153,10 @@ async function harness(t: TestContext) {
     const body = response.body ? (JSON.parse(response.body) as { error?: { code: string } }) : {}
     return { status: response.statusCode, code: body.error?.code ?? null, body: body as unknown }
   }
-  const tool = (conversationId: string, name: string, args: object = {}) => {
+  /** `wait` bounds a request for the daemon, which no test here runs. */
+  const tool = (conversationId: string, name: string, args: object = {}, wait?: number) => {
     const run = spawnSync(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
-      env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: 'shared', SILLAGE_MCP_CONVERSATION: conversationId },
+      env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: 'shared', SILLAGE_MCP_CONVERSATION: conversationId, ...(wait ? { SILLAGE_MCP_REQUEST_WAIT_MS: String(wait) } : {}) },
       encoding: 'utf8', timeout: 10000,
       input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) + '\n',
     })
@@ -473,7 +475,9 @@ test('agent tools answer like the interface for the account their session runs f
   const image = tool('c-member', 'set_project_image', { path: logo })
   assert.equal(image.isError, true)
   assert.match(out(image), /belongs to its owner/)
-  assert.equal(tool('c-owner', 'set_project_image', { path: logo }).isError, undefined)
+  // The owner's session reaches the daemon, whose own check project-image.test.ts covers.
+  tool('c-owner', 'set_project_image', { path: logo }, 200)
+  assert.deepEqual(db.select({ from: agentRequests.conversationId }).from(agentRequests).where(eq(agentRequests.kind, 'set_project_image')).all(), [{ from: 'c-owner' }])
 })
 
 test('cleaning a worktree and keeping its files belong to the project owner, through the interface and the agent tools', async (t) => {
@@ -481,7 +485,7 @@ test('cleaning a worktree and keeping its files belong to the project owner, thr
   // The workspace is no repository: what is checked is who may clean a tree, not the cleaning.
   const status = new WorktreeStatusService(db, log)
   const terminals = { underCwd: () => [], close: () => undefined } as unknown as TerminalManager
-  registerWorktreeRoutes(app, { db, config: {} as Config }, status, new WorktreeCleanup(db, dir, status, terminals, async () => {}))
+  registerWorktreeRoutes(app, { db, config: {} as Config }, status, new WorktreeCleanup(db, new AppEvents(), dir, status, terminals, async () => {}))
   const path = '/nowhere'
   const query = `?path=${encodeURIComponent(path)}`
   const options = { deleteBranch: false, archiveSessions: false, stopServices: false }
@@ -923,7 +927,7 @@ test('scheduled tasks: viewers read a project’s, its creator or owner changes 
   const registry = { adapter: () => ({ resolveDefaults: async (config: unknown) => config }) } as unknown as AgentRegistry
   // Check trials run for real: the scheduler's own wrapper only adds stopping on shutdown.
   const tasks = { testCheck: (script: string, context: CheckContext) => runCheck(script, context) } as unknown as TaskScheduler
-  registerScheduleRoutes(app, ctx, { sessions: {} as SessionManager, registry, tasks, automations: { key: randomBytes(32) } as unknown as AutomationReceiver })
+  registerScheduleRoutes(app, ctx, { events: new AppEvents(), sessions: {} as SessionManager, registry, tasks, automations: { key: randomBytes(32) } as unknown as AutomationReceiver })
   t.after(() => app.close())
   const call = async (user: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => {
     const response = await app.inject({ method, url, headers: { 'x-user': user }, ...(payload ? { payload } : {}) })

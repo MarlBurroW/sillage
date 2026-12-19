@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,6 +17,7 @@ import { GitAccessRequests } from '../src/git-credentials/access-requests.js'
 import { GitCredentialStore } from '../src/git-credentials/store.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 /**
  * A personal discussion has no project, yet its MCP server lists the browser profile and Git
@@ -38,13 +38,13 @@ async function harness(t: TestContext) {
   db.insert(browserProfiles).values({ id: 'perso', name: 'Perso', ownerId: 'owner', projectId: null, createdAt: 1, updatedAt: 1 }).run()
 
   const sessions = {
-    statusBus: new EventEmitter(),
     async sendMessage() {},
     async releaseRunner() { return true },
     notifyRequest() {},
   } as unknown as SessionManager
   const log = new EventLog(db)
   const requests = new AgentRequests({ db, config: { server: { publicUrl: 'http://sillage.test' } } as Config }, {
+    events: new AppEvents(),
     sessions, registry: {} as AgentRegistry, log,
     // Only what the profile tools touch: the session has its browser tools, and switching drops its connection.
     browsers: { agentToolsGiven: () => true, resetConversation() {}, close: async () => {} } as unknown as BrowserManager,

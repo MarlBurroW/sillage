@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,6 +20,7 @@ import type { AgentRegistry } from '../src/agents/registry.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { WebhookService } from '../src/webhooks/service.js'
 import type { Config } from '../src/config.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 const policy: ApiExecutionPolicy = { agents: [
   { agent: 'claude', models: ['alpha', 'beta'], efforts: ['low', 'medium'], maxBudgetUsd: 2 },
@@ -46,8 +46,7 @@ async function harness(t: TestContext, options: { policy?: ApiExecutionPolicy | 
     projectIds: ['project'], agent: 'claude', config: initial, executionPolicy: options.policy === undefined ? policy : options.policy, expiresAt: null, webhookUrl: null })
   let offline = false
   const sent: string[] = []
-  const sessions = { statusBus: new EventEmitter(),
-    modelsFor: async (_user: string, config: AgentConfig) => { if (offline) throw new Error('Catalog offline'); return catalogs(config.agent) },
+  const sessions = {    modelsFor: async (_user: string, config: AgentConfig) => { if (offline) throw new Error('Catalog offline'); return catalogs(config.agent) },
     sendMessage: async (id: string) => { sent.push(id) }, interrupt: async () => {}, steer: async () => true,
   } as unknown as SessionManager
   const adapter = (kind: string) => ({ kind, label: kind, models: async () => catalogs(kind), resolveDefaults: async (config: AgentConfig) => ({ ...config,
@@ -69,9 +68,9 @@ async function harness(t: TestContext, options: { policy?: ApiExecutionPolicy | 
   const log = new EventLog(db)
   // The MCP bridge's children end with it, as the daemon stops it once the server has closed.
   const lifecycle = new LifecycleRegistry(app.log)
-  registerV1Routes(app, ctx, { log, sessions, registry, webhooks: { trackMessage() {}, taskStopped() {} } as unknown as WebhookService }, lifecycle)
+  registerV1Routes(app, ctx, { events: new AppEvents(), log, sessions, registry, webhooks: { trackMessage() {}, taskStopped() {} } as unknown as WebhookService }, lifecycle)
   registerApiTokenRoutes(app, ctx, registry)
-  const requests = new AgentRequests(ctx, { sessions, registry, encryptionKey: Buffer.alloc(32, 1), log })
+  const requests = new AgentRequests(ctx, { events: new AppEvents(), sessions, registry, encryptionKey: Buffer.alloc(32, 1), log })
   requests.start()
   t.after(async () => { requests.stop(); await app.close(); await lifecycle.stop(); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
   const headers = { authorization: `Bearer ${secret}` }

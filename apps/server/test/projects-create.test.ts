@@ -18,6 +18,7 @@ import type { AttachmentStore } from '../src/attachments/store.js'
 import type { CloneJobs, StartCloneParams } from '../src/clone-jobs.js'
 import type { TerminalManager } from '../src/terminals/terminal-manager.js'
 import { readUserSettings } from '../src/settings/user-settings.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 async function harness(t: TestContext, cloneJobs = {} as CloneJobs) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-projects-'))
@@ -34,7 +35,7 @@ async function harness(t: TestContext, cloneJobs = {} as CloneJobs) {
   registerErrorHandler(app)
   const ctx = { db, config: { paths: { data: dir, database: join(dir, 'test.sqlite') } } as Config }
   // Exercise project creation only; other collaborators are never invoked.
-  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs, terminals: { aliveCount: () => 0 } as unknown as TerminalManager })
+  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs, terminals: { aliveCount: () => 0 } as unknown as TerminalManager, events: new AppEvents() })
   registerUserSettingsRoutes(app, ctx)
   registerFsRoutes(app, ctx as never)
   t.after(() => app.close())

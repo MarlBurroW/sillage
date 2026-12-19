@@ -8,7 +8,9 @@ import { EventLog } from '../../src/events/event-log.js'
 import { transcriptPath } from '../../src/agents/claude/transcript.js'
 import { importPreparedTranscript, prepareTranscript, savedTranscript } from '../../src/agents/claude/transcript-sync.js'
 
-const dir = await mkdtemp(join(tmpdir(), 'sillage-transcript-memory-'))
+// The test hands in a folder it removes itself, since a run killed at its time limit never reaches
+// `finally`; run by hand, the fixture makes its own.
+const dir = process.argv[3] ?? await mkdtemp(join(tmpdir(), 'sillage-transcript-memory-'))
 process.env.CLAUDE_CONFIG_DIR = dir
 const { db, sqlite } = openDatabase(join(dir, 'test.db'))
 try {

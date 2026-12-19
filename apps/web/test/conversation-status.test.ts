@@ -141,3 +141,33 @@ test('list signals within 150 ms make one reread, which leaving drops', async ()
   mock.timers.tick(500)
   assert.deepEqual(reread, [])
 })
+
+test('a burst rereads what its signals named, and everything once one names nothing', async () => {
+  const { feed, reread } = await openFeed([])
+  feed.onListsChanged(['topics'])
+  feed.onListsChanged(['schedules', 'topics'])
+  mock.timers.tick(150)
+  assert.deepEqual(reread, [queryKeys.topics.root(), queryKeys.schedules.root()])
+
+  reread.length = 0
+  feed.onListsChanged(['topics'])
+  // A server before kinds, or a change it could not name.
+  feed.onListsChanged()
+  feed.onListsChanged(['actions'])
+  mock.timers.tick(150)
+  assert.equal(reread.length, 10)
+
+  // The next burst starts from nothing again.
+  reread.length = 0
+  feed.onListsChanged(['actions'])
+  mock.timers.tick(150)
+  assert.deepEqual(reread, [queryKeys.actions.root()])
+
+  // A burst dropped on leaving leaves nothing behind for the next one.
+  reread.length = 0
+  feed.onListsChanged()
+  feed.dispose()
+  feed.onListsChanged(['folders'])
+  mock.timers.tick(150)
+  assert.deepEqual(reread, [queryKeys.projectFolders.root()])
+})

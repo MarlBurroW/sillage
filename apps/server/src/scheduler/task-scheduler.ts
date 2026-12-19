@@ -14,6 +14,7 @@ import {
 import { NOTIFICATIONS_PATH, conversationPath, nextScheduleRun, parseAgentConfig, schedulePath, type ScheduleCheckResultDto, type ScheduleRunTrigger } from '@sillage/protocol'
 import type { AgentRegistry } from '../agents/registry.js'
 import { createConversation } from '../conversations/create.js'
+import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
 import type { AppContext } from '../context.js'
 import { conflict, notFound } from '../errors.js'
@@ -26,6 +27,7 @@ import { readCadence, taskDirectory } from './tasks.js'
 import { detach } from '../detach.js'
 import { PeriodicTask } from '../lifecycle/periodic-task.js'
 import { subsystemLogger, type Logger } from '../logging/logger.js'
+import { scheduleChange } from './schedule-change.js'
 import { NotificationContentError, type Notifications } from '../notifications/dispatcher.js'
 import { NoticeContentError, noticeLinks, noticeRunButtons, readNoticeFiles } from '../notifications/notice-content.js'
 import { parseCheckNotice } from './check-notice.js'
@@ -49,6 +51,7 @@ export class TaskScheduler {
   constructor(
     private readonly ctx: AppContext,
     private readonly sessions: SessionManager,
+    private readonly events: AppEvents,
     private readonly registry: AgentRegistry,
     private readonly log: EventLog,
     /** Announces a task that starts failing; absent in tests that do not care. */
@@ -130,8 +133,11 @@ export class TaskScheduler {
       throw conflict('schedule_already_running', 'A run of this task is still in progress.')
     }
     const now = Date.now()
-    if (task.checkScript && !options.skipCheck) return this.startChecked(task, 'manual', now, now)
-    return this.fire(task, 'manual', now, now)
+    const run = task.checkScript && !options.skipCheck ? this.startChecked(task, 'manual', now, now) : await this.fire(task, 'manual', now, now)
+    // A person's trial shows in the task's row everywhere. Runs on the schedule are left out: each
+    // one would make every tab reread its schedules, and their sessions announce themselves.
+    this.events.listsChanged(scheduleChange(task))
+    return run
   }
 
   // --- Scheduled runs ------------------------------------------------------------
@@ -439,7 +445,7 @@ export class TaskScheduler {
           publicUrl: this.ctx.config.server.publicUrl,
           checkOutput,
         })
-    const row = await createConversation(this.ctx.db, this.sessions, {
+    const row = await createConversation({ db: this.ctx.db, sessions: this.sessions, events: this.events }, {
       id: conversationId,
       projectId: task.projectId,
       // A personal task's runs share its directory, so each finds what the previous one left.

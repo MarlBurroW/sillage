@@ -1,4 +1,3 @@
-import { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -44,6 +43,7 @@ import type { PushService } from '../src/push/push-service.js'
 import { TaskScheduler } from '../src/scheduler/task-scheduler.js'
 import { createScheduledTask } from '../src/scheduler/tasks.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 const event = (payload: unknown, headers: Record<string, string> = {}): AutomationEvent => ({
   headers,
@@ -141,7 +141,6 @@ async function harness(t: TestContext) {
 
   const sent: { to: string; text: string }[] = []
   const sessions = {
-    statusBus: new EventEmitter(),
     async sendMessage(to: string, _id: string, text: string) {
       sent.push({ to, text })
       db.update(conversations).set({ status: 'running' }).where(eq(conversations.id, to)).run()
@@ -151,18 +150,18 @@ async function harness(t: TestContext) {
     adapter: () => ({ resolveDefaults: async (config: AgentConfig) => (config.model ? config : { ...config, model: 'default' }) }),
   } as unknown as AgentRegistry
   const config = { paths: { worktrees: join(dir, 'worktrees') }, server: { publicUrl: 'https://sillage.example' } } as unknown as Config
-  const scheduler = new TaskScheduler({ db, config }, sessions, registry, new EventLog(db))
+  const scheduler = new TaskScheduler({ db, config }, sessions, new AppEvents(), registry, new EventLog(db))
   const pushes: string[] = []
   const push = { notify: async (_user: string, payload: { title: string }) => { pushes.push(payload.title); return [] } } as unknown as PushService
   const notifications = new Notifications(db, push)
   const key = randomBytes(32)
-  const receiver = new AutomationReceiver({ db, config }, key, scheduler, notifications)
+  const receiver = new AutomationReceiver({ db, config }, key, scheduler, new AppEvents(), notifications)
   // Tests drive sweeps themselves: asynchronous wakeups would race with
   // `tick()` calls and make verdicts nondeterministic.
   scheduler.kick = () => {}
 
   const automation = (settings: Partial<WebhookSettings> = {}, overlapPolicy: 'skip' | 'wait' = 'wait') => {
-    const task = createScheduledTask(db, { projectId: 'project', userId: 'owner' }, {
+    const task = createScheduledTask(db, new AppEvents(), { projectId: 'project', userId: 'owner' }, {
       name: 'Issues', agent: 'claude', config: DEFAULT_CLAUDE_CONFIG,
       prompt: 'Traite #{{payload.issue.number}} : {{payload.issue.title}} ({{vars.note}})',
       cadence: { kind: 'webhook' }, overlapPolicy, maxDurationMinutes: 30, enabled: true,
@@ -313,7 +312,7 @@ test('a fired session marked by another one is recorded as launched by it', asyn
 test('a repeated query key reaches the rules and the journal as the list of its values', async (t) => {
   const { db, config, receiver, automation, deliveries } = await harness(t)
   const app = Fastify()
-  registerAutomationRoutes(app, { db, config }, receiver)
+  registerAutomationRoutes(app, { db, config }, receiver, new AppEvents())
   await app.ready()
   t.after(() => app.close())
 
@@ -330,7 +329,7 @@ test('the test bench evaluates a call typed on the page and returns the message 
   app.addHook('onRequest', async (request) => {
     ;(request as unknown as { user: { id: string } }).user = { id: 'owner' }
   })
-  registerAutomationRoutes(app, { db, config }, receiver)
+  registerAutomationRoutes(app, { db, config }, receiver, new AppEvents())
   await app.ready()
   t.after(() => app.close())
 

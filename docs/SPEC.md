@@ -6,6 +6,19 @@ A sillage is the wake a ship leaves behind. Here, it is the ordered, replayable
 journal of everything your agents do, and the product's central technical
 property: nothing that happens is lost when the network drops.
 
+**How to read this document** (19 Dec 2026). Sections 0 to 2 are the decisions and
+invariants that still hold. Where the product moved on, a dated amendment says how;
+the original wording stays when it still explains a choice. Sections 3 to 11 go
+deeper into parts of the daemon. Most of their text dates from when Sillage drove
+Claude Code and Codex only; §3's paragraphs on start and stop, logging and turns are
+kept current. The other CLIs are described in their own documents ([Codex](CODEX.md),
+[OpenCode](OPENCODE.md), [Grok](GROK.md), [Copilot](COPILOT.md),
+[Antigravity](antigravity-integration.md)); §6 remains Claude Code's. Sections 12 to
+18 are kept as history: they began as the plan, grew with notes, and no longer track
+the code. Each opens with a line saying where the current truth lives. The map of the
+code is [ARCHITECTURE.md](ARCHITECTURE.md). When this document and the code disagree,
+the code is right.
+
 ---
 
 ## 0. Locked decisions
@@ -14,27 +27,56 @@ property: nothing that happens is lost when the network drops.
 |---|---|
 | Name | Sillage |
 | Multi-user model | Trusted circle: separate accounts, shareable resources, no system isolation |
-| CLI credentials | Host credentials (`~/.claude`, `~/.codex`), shared by all users |
-| Backend | Node 22 + TypeScript + Fastify |
+| CLI credentials | Each CLI's own sign-in on the host, shared by all users, which an administrator can renew from the interface for Claude, Codex, Grok and Copilot. Each user can add accounts of their own and pick one per conversation (amended 13 Oct, 3 and 4 Dec 2026) |
+| Agent CLIs | Claude Code, Codex, OpenCode, Grok, GitHub Copilot CLI, Antigravity (amended 6 Oct to 27 Nov 2026) |
+| CLI versions | Not bundled. Each release names a target per CLI in `PREFERRED_CLI_RELEASES` (amended 28 Jul 2026) |
+| Backend | Node 22.14 or later + TypeScript + Fastify |
 | Frontend | React 19 + Vite + Tailwind, installable PWA |
 | Database | SQLite (WAL) through Drizzle ORM |
-| Deployment | Systemd unit on host machine (installer provided); optional Docker image |
-| v1 target CLIs | Claude Code 2.1.x, Codex 0.142.x |
+| Deployment | User service installed by `install.sh` (systemd, launchd on macOS); optional Docker image and Helm chart; desktop app (amended 2 Sep to 19 Oct 2026) |
+
+Amendments, oldest first:
+
+- **28 Jul 2026, CLI versions.** The original table said "v1 target CLIs: Claude Code
+  2.1.x, Codex 0.142.x". Sillage stopped bundling CLI binaries: it uses the one on the
+  system, or installs the target release on request. One table,
+  `PREFERRED_CLI_RELEASES` in `packages/protocol/src/cli-versions.ts`, holds each CLI's
+  package and target release, and an installed version is compared with it by npm
+  caret rules. The number moves with each bump, so it is written only there.
+- **2 Sep 2026, Helm chart** (`deploy/helm/sillage`): the Docker image and volumes
+  on Kubernetes.
+- **13 Sep 2026, concurrent sessions.** The default limit went from 3 to 10
+  (`limits.maxConcurrentSessions`); a value set in the interface overrides it.
+- **5 Oct 2026, macOS.** `install.sh` installs a launchd agent on Apple Silicon.
+- **6 Oct to 27 Nov 2026, six CLIs.** OpenCode (6 Oct), Grok (17 Oct), Antigravity
+  (24 Oct) and GitHub Copilot CLI (27 Nov) joined Claude Code and Codex, each through
+  an adapter of its own; no project had to change (I4).
+- **13 Oct 2026, accounts.** The host sign-in is still the default, but a user can
+  register extra accounts that belong to that user alone, so another member of a
+  shared project cannot run a session on them. OpenCode has none: it signs in to each
+  provider itself. See [accounts.md](accounts.md).
+- **19 Oct 2026, desktop app.** An Electron app for one's own workstation bundles the
+  server and its own Node ([desktop.md](desktop.md)).
+- **3 and 4 Dec 2026, host sign-ins.** An administrator can renew the host's own
+  sign-in from the interface: Claude's through `claude auth login`
+  (`/api/claude-accounts/host-login`), then Codex's, Grok's and Copilot's through
+  their device codes (`/api/host-logins/:agent`).
+- **9 Dec 2026, heap.** The heap ceiling went to 1024 MB, from 256 on the installed
+  service and 512 in the Docker image (rule 2 below).
 
 ### Docker: optional, not isolation
 
-Initial decision: no Docker because agents need direct host-file-system access
-(workspaces are real directories), host credentials, `git`, and SSH keys. This
-remains true: the Docker image published since 0.1 provides no isolation, mounting
-credentials and projects from the host. It exists to simplify installation
-(no Node to manage, agent CLIs installed through the interface), not to isolate.
-The reference deployment remains a systemd daemon under your user account, now
-installed by `install.sh` with a versioned layout (`app/releases/vX.Y.Z` + `current`
-link) enabling UI updates.
+Initial decision: no Docker, because agents need direct access to the host's file
+system (workspaces are real directories), its credentials, `git` and SSH keys. This
+still holds. The Docker image provides no isolation: it mounts credentials and
+projects from the host, and exists to simplify installation (no Node to manage, agent
+CLIs installed through the interface). The reference deployment remains a service
+under your user account, installed by `install.sh` with a versioned layout
+(`app/releases/<version>` plus a `current` link) so the interface can update it.
 
 ### Why not Rust
 
-Both consumed protocols ship TypeScript types and change with every CLI release:
+The consumed protocols ship TypeScript types and change with every CLI release:
 
 - Claude Code: `@anthropic-ai/claude-agent-sdk`, wrapping the bidirectional control
   protocol (`control_request` / `control_response` frames over stdin/stdout).
@@ -42,9 +84,13 @@ Both consumed protocols ship TypeScript types and change with every CLI release:
   interactive permission requests.
 - Codex: `codex app-server generate-ts -o <dir>` generates bindings from the
   installed binary.
+- Amended 6 Oct 2026: OpenCode's server publishes an OpenAPI document, turned into
+  types by `openapi-typescript`.
+- Amended 17 Oct 2026: ACP, which Grok, Antigravity and Copilot speak, is typed by
+  `@agentclientprotocol/sdk`.
 
-Rewriting and tracking both manually in Rust would save about 50 MB RSS against
-450 MB used by one `claude` session. The wrong tradeoff.
+Rewriting and tracking these by hand in Rust would save about 50 MB RSS against
+450 MB used by one `claude` session (the original measurement). The wrong tradeoff.
 
 ### Machine constraint to respect
 
@@ -53,12 +99,20 @@ The resulting rules are nonnegotiable:
 
 1. No transcript in memory. Events are written to the database as they arrive;
    clients read them from the database.
-2. `--max-old-space-size=1024` on the daemon: a ceiling against leaks, not a budget. It was 256 until
-   one batch of heavy journal rows reached it and restarted the server in a loop.
+2. `--max-old-space-size=1024` on the installed service and the Docker image: a
+   ceiling against leaks, not a budget. It was 256 (512 in the Docker image) until
+   one batch of heavy journal rows reached it and restarted the server in a loop
+   (raised 9 Dec 2026).
+   `SILLAGE_HEAP_MB` sets another value. The Desktop app passes no flag and lets
+   Node size the heap for the machine.
 3. No CLI hook forking a process per event.
 4. Frontend built and served statically by Fastify, no frontend Node server.
-5. Configurable concurrent-agent-session limit (default: 3), queued beyond it.
-   A Claude session costs 400–500 MB, the only significant item.
+5. Configurable concurrent-session limit (default 10 since 13 Sep 2026, was 3). At
+   the limit, a new start stops the oldest idle session, preferring one with no
+   background work or loop running; it resumes on its next message. When every
+   session is working, the start is refused (`session_limit_reached`) and the message
+   is held for the user to send again: nothing waits for a free slot. A Claude
+   session costs 400–500 MB, the only significant item.
 
 ---
 
@@ -70,17 +124,21 @@ Explicitly outside scope to prevent drift:
   its own host.
 - No agent sandboxing of Sillage's own. Rely on CLI permission modes and the
   sandboxes the CLIs provide (Codex's sandbox, Claude Code's Bash sandbox).
-- No integrated code editor. Sillage is a conversation client, not an IDE.
-- No per-user billing, quotas, or cost reporting in v1 (total conversation cost
-  is shown without aggregation).
-- No real-time multi-user collaboration on one conversation in v1. Two users can
-  watch, but one owner sends messages.
+- Sillage is a conversation client, not an IDE. Amended: the original line said "no
+  integrated code editor", but the workspace panel has had a CodeMirror file editor
+  since the repository's first commit (27 Jul 2026), beside diffs and git.
+- No per-user billing or quotas. Amended 16 Nov 2026: the Consumption page
+  aggregates tokens and their price at public API rates, by CLI, model, project,
+  account or session. It is an equivalent, not an invoice, and every account sees
+  the whole instance.
+- No real-time multi-user collaboration on one conversation. Two users can watch,
+  but only the owner sends messages.
 
 ---
 
 ## 2. Architectural invariants
 
-These are the four rules directly addressing Omnigent's shortcomings.
+These rules address Omnigent's shortcomings.
 
 ### I1. Agent process is decoupled from transport
 
@@ -96,9 +154,10 @@ Client stores latest received `seq`; on reconnect it sends this cursor and
 receives the delta. UI never needs to guess what it missed.
 
 Gaps, stated once: the stored journal has none. `seq` runs from 1, every write
-(append, import batch, fork copy, which renumbers from 1) takes `last_seq + 1`
-onward in the transaction that inserts the rows, so `last_seq` is also the
-number of events, and no code deletes a single event. The only removal is a
+(append, import batch) takes `last_seq + 1` onward in the transaction that
+inserts the rows, so `last_seq` is also the number of events, and no code
+deletes a single event. A fork copy renumbers from 1 in slices written before
+its conversation exists, which then appears with `last_seq` at their count. The only removal is a
 whole journal: the retention deletes an archived one from its start, in
 batches, then the conversation itself. What a client receives may skip
 numbers, though: replay pages leave out superseded events and merge text
@@ -118,16 +177,31 @@ or another means writing an adapter without touching frontend or database.
 Every event's raw native payload is kept in a separate column. Specialized
 renderers (section 12.5) can use it later without renormalization.
 
+Amended 19 Dec 2026: six CLIs share the schema. What differs between them is data
+keyed by CLI (capabilities, configuration descriptors, settings and account
+tables, [ARCHITECTURE.md §5](ARCHITECTURE.md#5-the-cli-contract)), and the build
+fails until a new CLI has its row in each table that covers every CLI. A new CLI
+therefore adds rows to those tables, in the frontend too. It needs no change to the
+conversation or event tables (`conversations.agent` is plain text), but a CLI with
+extra accounts gets an accounts table of its own: Grok, Antigravity and Copilot each
+came with one (migrations 0045, 0054, 0080). A test fails on a new literal
+comparison of CLI names outside the adapters; those left are listed with their
+reason.
+
+Amended 30 Nov 2026: the Settings › Storage rule that lightens archived sessions
+drops the raw payload of every event but `turn.completed`
+(`apps/server/src/storage/retention.ts`).
+
 ### I4. Projects belong to no CLI
 
 CLI is a conversation property (`conversations.agent`), never a project property.
-One project simultaneously holds Claude and Codex conversations sharing its
+One project simultaneously holds conversations of any CLI sharing its
 workspace/worktrees. Nothing in UI should imply otherwise: no CLI choice at
 project creation, no project filtering by CLI.
 
-Corollary: adding a third CLI requires no existing project changes or recreation.
-New-conversation CLI selector defaults to the project's last conversation's CLI,
-derived from data rather than another setting to maintain.
+Corollary: adding a CLI requires no existing project changes or recreation; four
+were added this way. New-conversation CLI selector defaults to the project's last
+conversation's CLI, derived from data rather than another setting to maintain.
 
 ### I5. Idempotent sending
 
@@ -153,7 +227,7 @@ available for explicit review.
       │   Fastify  ──  REST + WS + static routes      │
       │   SessionManager  ── runner supervision       │
       │   EventLog  ── SQLite append + fan-out        │
-      │   PtyManager  ── node-pty terminals           │
+      │   TerminalManager  ── node-pty terminals      │
       └───────┬───────────────────────┬──────────────┘
               │ child_process         │ child_process
       ┌───────▼────────┐      ┌───────▼─────────┐
@@ -162,6 +236,9 @@ available for explicit review.
       │ stream-json    │      │ (JSON-RPC)      │
       └────────────────┘      └─────────────────┘
 ```
+
+The diagram shows the first two CLIs. [ARCHITECTURE.md §1](ARCHITECTURE.md#1-processes)
+shows all six, with the MCP servers, browsers, terminals and previews around the daemon.
 
 One Node process. Runners are direct children, not extra Node workers (each would
 waste 40 MB).
@@ -188,8 +265,9 @@ does not skip the next (`apps/server/src/lifecycle/`). The daemon's registry hol
 in start order, previews, terminals, sessions with browsers, account sign-ins, then
 every producer of work (webhooks, housekeeping, relay, agent requests, tasks,
 benchmarks, board, decisions, usage-limit resumes, prices, storage, background
-jobs); the HTTP application's registry starts after it and stops after it, the
-server first, then what only HTTP uses. Producers stop together, before the runners.
+jobs, fork copies in progress); the HTTP application's registry starts after it
+and stops after it, the server first, then what only HTTP uses. Producers stop
+together, before the runners.
 A periodic pass in progress, a background batch (history import, backfills, image
 move) or a housekeeping job is waited for at most 2 s, its signal aborted so it ends
 at its next row; the whole stop keeps its 12 s deadline. Each step logs `shutdown step
@@ -860,8 +938,21 @@ Server to client:
                 type: string, payload: unknown }
 { t: 'status',  conversationId: string, status: ConversationStatus }
 { t: 'catchup', conversationId: string, fromSeq: number, toSeq: number }
+{ t: 'lists-changed', kinds?: ListKind[] }
 { t: 'pong' }
 ```
+
+**List changes.** The domain function that writes a change announces it once on the
+daemon's event bus (`apps/server/src/events/app-events.ts`), whichever door called it:
+the interface, the v1 API, an agent's tool. The hub sends `lists-changed` to every
+tab for a shared change, and only to the account's tabs for a personal one (its
+discussions, bookmarks, project pins). The client rereads after a 150 ms burst.
+`kinds` names what changed (protocol `LIST_KINDS`: `conversations`, `projects`,
+`folders`, `cards`, `topics`, `schedules`, `actions`) and the client rereads only the
+views showing it (`apps/web/src/lib/list-kinds.ts`); without `kinds`, or with a kind
+it does not know, it rereads every list. Old clients ignore the field and old
+servers never send it. Timed runs and calls received by webhooks send nothing:
+their sessions announce themselves.
 
 **Reconnection sequence.** Client keeps latest `seq` per conversation in memory
 (and IndexedDB), then sends `subscribe` with that cursor on reconnect. Beyond
@@ -992,6 +1083,10 @@ an alternative deployment mode, not per-conversation setting.
 ---
 
 ## 12. Frontend
+
+> Historical: the frontend plan, grown with notes, and no longer kept in step with the
+> code (12.1 lists 7 routes; `apps/web/src/App.tsx` declares many more). Current truth:
+> `apps/web/src`, [features.md](features.md) and the user guide in [guide/](guide/).
 
 ### 12.1 Routes
 
@@ -2048,6 +2143,9 @@ invisible work while tab is closed.
 
 ## 13. Authentication
 
+> Historical. Current truth: `apps/server/src/auth/` (passwords, sessions, API tokens)
+> and `apps/server/src/http/require-user.ts`.
+
 - Argon2id passwords (`node-argon2`), library default parameters.
 - Opaque 32-byte session cookie, only SHA-256 stored. 30-day lifetime renewed on use.
 - No open registration. First account created by first-run tour
@@ -2063,6 +2161,9 @@ Permission decisions belong to conversation owner; `permission.resolved` records
 ---
 
 ## 14. Attachments
+
+> Historical. Current truth: `apps/server/src/attachments/store.ts` and the routes that
+> call it.
 
 - Multipart upload, 20 MB/file, 5 files/message. Attachment-only messages allowed,
   never messages with neither text nor files.
@@ -2083,6 +2184,13 @@ Permission decisions belong to conversation owner; `permission.resolved` records
 - Abandoned uploads reclaimed after 24 hours.
 
 ## 15. Deployment
+
+> Historical, except the environment-variable table and the start log line, which follow
+> `apps/server/src/config.ts` and `main.ts`. Current truth for the rest:
+> [install.md](install.md) for the installation modes,
+> [ARCHITECTURE.md §7](ARCHITECTURE.md#7-data-directory) for the data directory, and
+> `deploy/config.example.toml` for the configuration file. The TOML example below is
+> the original one: it still shows the old session limit of 3 and two CLIs.
 
 ```
 ~/.local/share/sillage/
@@ -2179,6 +2287,13 @@ neither defaults to `0.0.0.0` outside Docker nor handles TLS itself.
 
 ## 16. Directory layout
 
+> Historical: several paths below no longer exist or have moved (`src/pty/`, `src/git/`,
+> `web/src/theme/`, `web/src/components/terminal/`; compaction and retention are in
+> `src/storage/`, not `src/events/`), and the Codex types live in
+> `packages/codex-bindings`, not in the protocol. Current truth:
+> [ARCHITECTURE.md §2](ARCHITECTURE.md#2-packages) and the repository layout in the
+> [README](../README.md#working-on-sillage).
+
 ```
 sillage/
   apps/
@@ -2221,6 +2336,9 @@ sillage/
 ---
 
 ## 17. Delivery batches
+
+> Historical: the original delivery plan, kept for the order it chose. What shipped
+> since is in [features.md](features.md) and the git history.
 
 **Batch 0: foundation.** pnpm monorepo, Fastify, Drizzle/migrations, authentication,
 project CRUD, frontend shell, theme/tokens, build/systemd unit. Acceptance: sign in,
@@ -2498,8 +2616,13 @@ Two constraints from trials:
   granularity therefore **turn**, matching navigation ruler.
 
 New conversation journal copies original through cut; otherwise forked thread
-would be empty while agent remembers (I2). Codex fork does not roll back disk
-changes; explain this limit to users instead of making them guess.
+would be empty while agent remembers (I2). The copy runs in slices, each its own
+short transaction, so a long journal does not hold the daemon still; the
+conversation row is written in the transaction that ends it, so lists, search
+and readers see the fork whole or not at all. A copy that fails or is stopped
+removes what it wrote, and the next start removes what a killed one left.
+Codex fork does not roll back disk changes; explain this limit to users instead
+of making them guess.
 
 **Batch 6: tools side panel.** Unspecified work. Git-colored explorer, tabbed editing,
 terminals, agent change history. Batch 5 terminal already ready (section 10).
@@ -2507,6 +2630,11 @@ terminals, agent change history. Batch 5 terminal already ready (section 10).
 ---
 
 ## 18. Remaining open points
+
+> Historical: both points below are closed. Claude steers a turn in progress
+> (`ClaudeRunner.steer` in `apps/server/src/agents/claude/runner.ts`; `steer` is true for
+> Claude in `AGENT_CAPABILITIES`), and the Codex runner links each sub-agent to the call
+> that started it (`apps/server/src/agents/codex/sub-agents.ts`).
 
 Few, none blocking batch 0 or 1.
 

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { EventEmitter } from 'node:events'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -18,6 +17,7 @@ import { SkillSources } from '../src/skill-library/sources.js'
 import { SkillLibrary } from '../src/skill-library/store.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 /**
  * Agent-proposed skills: `search_skills` looks in the library, its sources and skills.sh;
@@ -66,14 +66,13 @@ async function harness(t: TestContext) {
   const library = new SkillLibrary(db, join(dir, 'library'), (projectId) => changes.push(projectId), sources)
   const sent: string[] = []
   const sessions = {
-    statusBus: new EventEmitter(),
     async sendMessage(_to: string, _id: string, text: string) { sent.push(text) },
     notifyRequest() {},
   } as unknown as SessionManager
   const log = new EventLog(db)
   const paths = { data: dir, database: dbPath }
   const config = { paths, skills: { library: true } } as unknown as Config
-  const requests = new AgentRequests({ db, config }, { sessions, registry: {} as AgentRegistry, log, skills: { library, sources } })
+  const requests = new AgentRequests({ db, config }, { events: new AppEvents(), sessions, registry: {} as AgentRegistry, log, skills: { library, sources } })
 
   const mcp = async (name: string, args: object) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {

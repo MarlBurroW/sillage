@@ -2,7 +2,6 @@ import { canonicalMainFolder } from '../projects/folder-path.js'
 import { isUnder } from '../agents/paths.js'
 import { detach } from '../detach.js'
 import { randomUUID } from 'node:crypto'
-import { EventEmitter } from 'node:events'
 import { eq } from 'drizzle-orm'
 import { statusPatch } from '../conversations/status-change.js'
 import { conversations, type ConversationRow, type Db } from '@sillage/db'
@@ -13,7 +12,6 @@ import {
   type AgentConfig,
   type AgentKind,
   type BackgroundTaskOutput,
-  type ConversationMetrics,
   type ConversationStatus,
   type SideExchange,
   type SillageEvent,
@@ -51,6 +49,7 @@ import { LiveConfig } from './live-config.js'
 import { CliGate } from './cli-gate.js'
 import type { PriceCatalog } from '../pricing/catalog.js'
 import { subsystemLogger } from '../logging/logger.js'
+import { AppEvents, type StatusBroadcast } from '../events/app-events.js'
 
 export type { ConversationNotifier } from './session-notifications.js'
 
@@ -74,19 +73,6 @@ type ConversationPhase =
   /** A warm CLI with no turn: idle, interrupted, or failed and about to be stopped. */
   | 'idle'
 
-/** Bus `status` payload reused unchanged by same-named WebSocket messages: hubs merely rebroadcast. */
-export interface StatusBroadcast {
-  conversationId: string
-  status: ConversationStatus
-  warm: boolean
-  background: number
-  loops: number
-  /** See protocol `status`: active configuration or `null` for cold sessions. */
-  appliedConfig: AgentConfig | null
-  lastNotableSeq: number
-  metrics: ConversationMetrics
-}
-
 /** What a session manager is built with besides its core dependencies, by name. */
 export interface SessionManagerOptions extends RunnerTools {
   /** What each turn consumed; absent in tests that do not look at consumption. */
@@ -98,6 +84,11 @@ export interface SessionManagerOptions extends RunnerTools {
    * nobody; the daemon's routing exists before the WebSocket hub, which only fills its presence.
    */
   notifier?: ConversationNotifier | null
+  /**
+   * Where statuses, titles and moves are announced: the daemon's one bus (`composition.ts`).
+   * Absent in tests that listen to nothing, which get a bus of their own.
+   */
+  events?: AppEvents
 }
 
 export class SessionManager {
@@ -121,7 +112,7 @@ export class SessionManager {
   private readonly notifier: ConversationNotifier | null
   /** Prices status pushes' cost like list rows; the hub's snapshots read them too. */
   readonly prices: PriceCatalog | null
-  readonly statusBus = new EventEmitter()
+  private readonly events: AppEvents
   private readonly accounts: SessionAccounts
   private readonly contexts: RunnerContextFactory
 
@@ -133,11 +124,11 @@ export class SessionManager {
     secrets: SecretStore,
     /** Every agent type's extra accounts: what a session's account resolves to. */
     accounts: AccountProviders,
-    { usage = null, prices = null, notifier = null, ...tools }: SessionManagerOptions = {},
+    { usage = null, prices = null, notifier = null, events = new AppEvents(), ...tools }: SessionManagerOptions = {},
   ) {
     this.prices = prices
     this.notifier = notifier
-    this.statusBus.setMaxListeners(200)
+    this.events = events
     this.cliGate = new CliGate(registry)
     this.accounts = new SessionAccounts(log, accounts)
     this.queue = new MessageQueue(db, log)
@@ -163,7 +154,7 @@ export class SessionManager {
       isBusy: (conversationId) => this.isBusy(conversationId),
       setStatus: (conversationId, status) => this.setStatus(conversationId, status),
     })
-    this.moves = new ProjectMoves(db, log, this.statusBus, {
+    this.moves = new ProjectMoves(db, log, events, {
       canMove: (conversationId) => {
         const phase = this.phase(conversationId)
         return (phase === 'idle' || phase === 'cold') && !this.hasDetachedWork(conversationId)
@@ -261,7 +252,7 @@ export class SessionManager {
       appliedConfig: warm ? this.appliedConfig(conversationId) : null,
       ...statusSnapshot(this.db, conversationId, this.prices),
     }
-    this.statusBus.emit('status', update)
+    this.events.status(update)
   }
 
   /** Records continuing detached work in three synchronized steps: memory read by status streams, conversation rows visible across processes and broadcasts notifying clients. Separating them risks divergence, already observed before database updates were added. Without in-memory runners, ignore events from vanished processes whose teardown resets already ran. */
@@ -522,14 +513,20 @@ export class SessionManager {
     }
   }
 
-  /** Imports through the same event translator as live sessions, preserving tool metadata. */
+  /**
+   * Imports through the same event translator as live sessions, preserving tool metadata. The
+   * history is journaled as an import, not as live work (`HistoryImport`): an old turn end
+   * notifies nobody, and an old usage limit schedules no resume. A failed import leaves what the
+   * runner still held unwritten; the caller removes the conversation anyway.
+   */
   async importNativeHistory(conversation: ConversationRow): Promise<void> {
     const release = this.useCli(conversation.agent)
     try {
-      const context = this.contexts.build(conversation)
+      const { context, history } = this.contexts.buildImport(conversation)
       const runner = this.registry.adapter(conversation.agent).createRunner(context)
       if (!runner.importHistory) throw new Error('This CLI does not support history import.')
       try { await runner.importHistory() } finally { await runner.stop() }
+      history.finish()
     } finally {
       release()
     }
@@ -953,7 +950,7 @@ export class SessionManager {
     const title = await managed.runner.suggestedTitle()
     if (!title || title === conversation.title) return
 
-    adoptSessionTitle(this.db, this.statusBus, conversationId, title, 'cli')
+    adoptSessionTitle(this.db, this.events, conversationId, title, 'cli')
   }
 
   /** Applies reread database configuration; see `LiveConfig.reload`. */

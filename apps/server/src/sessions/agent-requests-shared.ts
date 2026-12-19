@@ -1,6 +1,7 @@
 import type { ApiTokenRow, ConversationRow, Db } from '@sillage/db'
 import { ZodError } from 'zod'
 import { DomainError, Refusal } from '../errors.js'
+import type { ListEvents } from '../events/app-events.js'
 import { resolveAgentTopic, topicRefs } from '../topics/topics.js'
 
 /** Shared by every agent request handler: the refusal the caller reads verbatim, the requester shape and error wording. */
@@ -28,6 +29,7 @@ export interface StartSessionPayload {
  */
 export function topicParam(
   db: Db,
+  events: ListEvents,
   projectId: string,
   value: unknown,
   fallback: string | null,
@@ -38,7 +40,7 @@ export function topicParam(
   if (value !== undefined) {
     if (typeof value !== 'string' || !value.trim()) throw new Refusal('The `topic` parameter is a topic name, or `@none` for no topic.')
     if (value.trim().length > 60) throw new Refusal('Topic name too long (maximum 60 characters).')
-    ;({ id, created } = resolveAgentTopic(db, projectId, value, { userId: requester.userId, conversationId: requester.id || null }))
+    ;({ id, created } = resolveAgentTopic(db, events, projectId, value, { userId: requester.userId, conversationId: requester.id || null }))
   }
   return { id, name: id ? topicRefs(db, [id]).get(id)?.name ?? null : null, created }
 }

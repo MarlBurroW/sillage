@@ -28,9 +28,9 @@ export function indexMessage(run: Runner, conversationId: string, seq: number): 
     GROUP BY event.conversation_id, event.seq`)
 }
 
-/** Indexes an entire conversation after fork journal copying. */
-export function indexConversation(run: Runner, conversationId: string): void {
-  run.run(sql`${EXTRACT} AND event.conversation_id = ${conversationId}
+/** Indexes the messages of one stretch of a journal: each slice of a fork's copy, as it is written. */
+export function indexRange(run: Runner, conversationId: string, afterSeq: number, throughSeq: number): void {
+  run.run(sql`${EXTRACT} AND event.conversation_id = ${conversationId} AND event.seq > ${afterSeq} AND event.seq <= ${throughSeq}
     GROUP BY event.conversation_id, event.seq`)
 }
 

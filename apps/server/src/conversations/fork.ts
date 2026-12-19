@@ -4,12 +4,12 @@ import {
   conversationHandoffs,
   conversationProjectMoves,
   conversations,
-  writeTransaction,
   type ConversationRow,
   type Db,
 } from '@sillage/db'
 import { AGENT_CAPABILITIES } from '@sillage/protocol'
 import { ForkError } from '../agents/registry.js'
+import { conversationChange, type ListEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
 import { badRequest } from '../errors.js'
 import type { SessionManager } from '../sessions/session-manager.js'
@@ -19,16 +19,14 @@ import { buildHandoff, clampHandoffTokens, HandoffError, readHandoffItems } from
 /**
  * Forks a conversation at a point in its history. Source read access suffices: forking shared
  * conversations is a read, and forks belong to their creator. The caller loads `source` through
- * that check. Order matters: fork the native session first, the only step susceptible to external
- * failures, so failure leaves nothing in the database.
+ * that check. Order matters: fork the native session first, where most failures come from, so
+ * they leave nothing in the database; a copy that fails or is stopped removes what it wrote.
  *
  * Returns the new row as stored: it is inserted with empty counters, and the journal copy (plus
  * the portable notice) sets them, with the excerpt, from the retained prefix.
  */
 export async function forkConversation(
-  db: Db,
-  log: EventLog,
-  sessions: SessionManager,
+  { db, log, sessions, events }: { db: Db; log: EventLog; sessions: Pick<SessionManager, 'forkSession' | 'inheritCheckpoints'>; events: ListEvents },
   source: ConversationRow,
   userId: string,
   options: { throughSeq: number; title?: string },
@@ -56,12 +54,6 @@ export async function forkConversation(
     throw err
   }
 
-  const [lowest] = db
-    .select({ min: min(conversations.position) })
-    .from(conversations)
-    .where(source.projectId ? eq(conversations.projectId, source.projectId) : and(isNull(conversations.projectId), eq(conversations.userId, userId)))
-    .all()
-
   const now = Date.now()
   const row: ConversationRow = {
     ...source,
@@ -84,35 +76,45 @@ export async function forkConversation(
     // The source's live work is not the fork's: counted here, it would show the fork busy.
     backgroundCount: 0,
     loopCount: 0,
-    // The journal is copied immediately afterward and sets these from the copied prefix.
+    // The journal copy sets these from the copied prefix.
     lastSeq: 0,
     lastNotableSeq: 0,
     lastExcerpt: null,
     lastExcerptRole: null,
     pinned: false,
-    position: (lowest?.min ?? 0) - 1,
+    // First in its list, as a new conversation is: set by `reveal`, which reads the list once the
+    // copy is done.
+    position: 0,
     archivedAt: null,
     createdAt: now,
     updatedAt: now,
   }
-  // One transaction: a fork row without its journal shows an empty thread while the agent
-  // remembers the whole history (invariant I2), and nothing would ever fill it in.
-  writeTransaction(db, (tx) => {
-    tx.insert(conversations).values(row).run()
+  // The row, its moves and its handoff appear in the transaction that ends the journal copy, never
+  // before: a fork row without its whole journal shows a truncated thread while the agent
+  // remembers the whole history (invariant I2). The copy before it runs in slices, so the
+  // daemon keeps answering during a long one.
+  await log.copyThrough(id, row.id, throughSeq, {
+    reveal: (tx) => {
+      // Read here rather than before the copy: the list may have gained a conversation meanwhile.
+      const [lowest] = tx
+        .select({ min: min(conversations.position) })
+        .from(conversations)
+        .where(source.projectId ? eq(conversations.projectId, source.projectId) : and(isNull(conversations.projectId), eq(conversations.userId, userId)))
+        .all()
+      tx.insert(conversations).values({ ...row, position: (lowest?.min ?? 0) - 1 }).run()
 
-    for (const move of moves) tx.insert(conversationProjectMoves).values({
-      ...move, id: randomUUID(), conversationId: row.id, throughSeq: Math.min(move.throughSeq!, throughSeq),
-    }).run()
+      for (const move of moves) tx.insert(conversationProjectMoves).values({
+        ...move, id: randomUUID(), conversationId: row.id, throughSeq: Math.min(move.throughSeq!, throughSeq),
+      }).run()
 
-    log.copyThrough(id, row.id, throughSeq, tx)
-
-    // Forks of continuations remain continuations: context arrives through the system
-    // prompt on every start and would be lost without a dedicated row.
-    if (portable) {
-      tx.insert(conversationHandoffs).values({ conversationId: row.id, fromConversationId: id, throughSeq, budgetTokens: portable.budgetTokens, text: portable.text, createdAt: now }).run()
-    } else if (handoff) {
-      tx.insert(conversationHandoffs).values({ ...handoff, conversationId: row.id }).run()
-    }
+      // Forks of continuations remain continuations: context arrives through the system
+      // prompt on every start and would be lost without a dedicated row.
+      if (portable) {
+        tx.insert(conversationHandoffs).values({ conversationId: row.id, fromConversationId: id, throughSeq, budgetTokens: portable.budgetTokens, text: portable.text, createdAt: now }).run()
+      } else if (handoff) {
+        tx.insert(conversationHandoffs).values({ ...handoff, conversationId: row.id }).run()
+      }
+    },
   })
   // Copied turn markers must reference the same snapshots.
   await sessions.inheritCheckpoints(id, row.id)
@@ -122,5 +124,7 @@ export async function forkConversation(
   }
 
   // Read back: the copy and the notice set the counters, the excerpt and the dates in the database.
-  return db.select().from(conversations).where(eq(conversations.id, row.id)).get()!
+  const stored = db.select().from(conversations).where(eq(conversations.id, row.id)).get()!
+  events.listsChanged(conversationChange(stored))
+  return stored
 }

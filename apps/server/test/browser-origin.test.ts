@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -24,6 +23,7 @@ import type { TerminalManager } from '../src/terminals/terminal-manager.js'
 import { registerWebSocketHub } from '../src/ws/hub.js'
 import { PresencePort } from '../src/notifications/presence.js'
 import { registerTerminalHub } from '../src/ws/terminal-hub.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 const PUBLIC_HOST = 'sillage.example.test'
 const PUBLIC_ORIGIN = `https://${PUBLIC_HOST}`
@@ -44,7 +44,7 @@ async function harness(t: TestContext, profile: 'server' | 'desktop' = 'server')
   const config = { server: { publicUrl: '' }, paths: { data: dir } } as Config
   const ctx = { db, config }
   const sessions = {
-    statusBus: new EventEmitter(), warmConversationIds: () => [],
+    warmConversationIds: () => [],
   } as unknown as SessionManager
   let attachments = 0
   const terminals = {
@@ -69,7 +69,7 @@ async function harness(t: TestContext, profile: 'server' | 'desktop' = 'server')
   })
   app.get('/api/health', () => ({ ok: true }))
   app.get('/api/benchmark-previews/run/index.html', () => 'preview')
-  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions, presence: new PresencePort() })
+  await registerWebSocketHub(app, ctx, { events: new AppEvents(), log: {} as EventLog, sessions, presence: new PresencePort() })
   registerTerminalHub(app, ctx, terminals)
   await app.listen({ host: '127.0.0.1', port: 0 })
   const { port } = app.server.address() as AddressInfo

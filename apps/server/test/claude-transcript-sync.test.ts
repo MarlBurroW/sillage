@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test, type TestContext } from 'node:test'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import Fastify from 'fastify'
 import { claudeTranscriptCursors, conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import { EventLog } from '../src/events/event-log.js'
+import { AppEvents, type ListsChange } from '../src/events/app-events.js'
 import { importPreparedTranscript, prepareTranscript, savedTranscript } from '../src/agents/claude/transcript-sync.js'
 import { TranscriptChanged } from '../src/agents/claude/transcript-reader.js'
 import { transcriptPath, translateTranscript, type TranscriptEntry } from '../src/agents/claude/transcript.js'
@@ -252,7 +253,7 @@ test('HTTP synchronization is single-flight and still enforces conversation owne
   const app = Fastify()
   app.addHook('onRequest', async (request) => { request.user = { id: String(request.headers['x-user'] ?? 'u'), username: 'u', displayName: 'u', passwordHash: '', isAdmin: false, createdAt: 1 } })
   let releases = 0
-  registerClaudeSessionRoutes(app, { db: f.db, config: {} as Config }, { log: f.log, sessions: { releaseRunner: async () => { releases++; await new Promise((resolve) => setTimeout(resolve, 20)); return true } } as unknown as SessionManager, registry: {} as AgentRegistry })
+  registerClaudeSessionRoutes(app, { db: f.db, config: {} as Config }, { log: f.log, events: new AppEvents(), sessions: { releaseRunner: async () => { releases++; await new Promise((resolve) => setTimeout(resolve, 20)); return true } } as unknown as SessionManager, registry: {} as AgentRegistry })
   t.after(() => app.close())
   const [one, two] = await Promise.all([app.inject({ method: 'POST', url: '/api/conversations/c/claude-sync' }), app.inject({ method: 'POST', url: '/api/conversations/c/claude-sync' })])
   assert.equal(one.statusCode, 200)
@@ -271,25 +272,42 @@ test('HTTP initial import preserves the title and removes a failed partial conve
   for (const id of [native, failed]) await writeFile(transcriptPath(f.dir, id), jsonl(entries))
   const app = Fastify()
   app.addHook('onRequest', async (request) => { request.user = f.db.select().from(users).get() })
-  registerClaudeSessionRoutes(app, { db: f.db, config: {} as Config }, { log: f.log, sessions: {} as SessionManager, registry: { adapter: () => ({ resolveDefaults: async (config: unknown) => config }) } as unknown as AgentRegistry })
+  const events = new AppEvents()
+  const announced: ListsChange[] = []
+  events.on('listsChanged', (change) => announced.push(change))
+  registerClaudeSessionRoutes(app, { db: f.db, config: {} as Config }, { log: f.log, events, sessions: {} as SessionManager, registry: { adapter: () => ({ resolveDefaults: async (config: unknown) => config }) } as unknown as AgentRegistry })
   t.after(() => app.close())
   const created = await app.inject({ method: 'POST', url: `/api/projects/p/claude-sessions/${native}/import` })
   assert.equal(created.statusCode, 201, created.body)
+  assert.deepEqual(announced, [{ reach: 'shared', kinds: ['conversations'] }], 'other tabs list the imported session')
   assert.equal(created.json().title, 'A transcript imported in bounded batches')
   assert.equal(f.log.read(created.json().id, 0, 100).filter(({ event }) => event.type === 'message.completed').length, 2)
   const duplicate = await app.inject({ method: 'POST', url: `/api/projects/p/claude-sessions/${native}/import` })
   assert.equal(duplicate.statusCode, 400)
   const count = f.db.select().from(conversations).all().length
-  f.log.appendBatch = () => { throw new Error('simulated failure') }
+  const indexed = () => f.db.all<{ id: string }>(sql`SELECT DISTINCT conversation_id AS id FROM search_messages ORDER BY id`).map((row) => row.id)
+  const searchable = indexed()
+  // A failure once a batch is in, as when the transcript changes under a long import.
+  const appendBatch = f.log.appendBatch.bind(f.log)
+  f.log.appendBatch = (...args) => { appendBatch(...args); throw new Error('simulated failure') }
   const rejected = await app.inject({ method: 'POST', url: `/api/projects/p/claude-sessions/${failed}/import` })
   assert.equal(rejected.statusCode, 500)
   assert.equal(f.db.select().from(conversations).all().length, count)
+  // The journal goes with the row; its search entries, outside the cascade, go too.
+  assert.deepEqual(indexed(), searchable)
+  assert.equal(announced.length, 1, 'a session removed again is not announced')
 })
 
 test('an 80 MB first import and journal anchor recovery fit in a 64 MiB JS heap', { timeout: 90_000 }, async () => {
   const { execFile } = await import('node:child_process')
   const { promisify } = await import('node:util')
   for (const mode of ['import', 'recover']) {
-    await promisify(execFile)(process.execPath, ['--max-old-space-size=64', '--import', import.meta.resolve('tsx'), fileURLToPath(new URL('./fixtures/transcript-memory.mts', import.meta.url)), mode], { timeout: 40_000 })
+    // About 350 MB each: removed here, because the time limit kills the fixture before its own cleanup.
+    const dir = await mkdtemp(join(tmpdir(), 'sillage-transcript-memory-'))
+    try {
+      await promisify(execFile)(process.execPath, ['--max-old-space-size=64', '--import', import.meta.resolve('tsx'), fileURLToPath(new URL('./fixtures/transcript-memory.mts', import.meta.url)), mode, dir], { timeout: 40_000 })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   }
 })

@@ -1,19 +1,22 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import Fastify from 'fastify'
 import { z } from 'zod'
-import { conversations, openDatabase, projects, runMigrations, users, type ConversationRow } from '@sillage/db'
-import { PREFERRED_CLI_RELEASES, type AgentKind, type ClaudeSessionDto } from '@sillage/protocol'
+import { conversations, openDatabase, projects, runMigrations, turnUsage, users, type ConversationRow } from '@sillage/db'
+import { PREFERRED_CLI_RELEASES, type AgentKind, type ClaudeSessionDto, type SillageEvent } from '@sillage/protocol'
 import { AgentRegistry, createAgentRegistry, type NativeSessionSource } from '../src/agents/registry.js'
 import { loadConfig } from '../src/config.js'
+import { TurnUsageRecorder } from '../src/consumption/recorder.js'
+import { AppEvents, type ListsChange, type StatusBroadcast } from '../src/events/app-events.js'
+import { EventLog } from '../src/events/event-log.js'
 import { notFound, registerErrorHandler } from '../src/http/errors.js'
 import { registerNativeSessionImportRoutes } from '../src/http/routes/native-sessions.js'
+import { HistoryImport } from '../src/sessions/history-import.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import { fakeAdapter, fakeRunner } from './session-support.js'
 
@@ -60,9 +63,25 @@ async function fixture(t: TestContext) {
   ])
 
   const replayed: ConversationRow[] = []
+  let finished = 0
+  // Each announcement with the number of replays done by then, and whether the failed one's row was still there.
+  const events = new AppEvents()
+  const announced: { finished: number; change: ListsChange }[] = []
+  const heard: string[] = []
+  const failedRow = () => db.select({ id: conversations.id }).from(conversations).where(eq(conversations.agentSessionId, FAILING)).get() ? 'row' : 'gone'
+  events.on('listsChanged', (change) => { announced.push({ finished, change }); heard.push(`lists:${failedRow()}`) })
+  events.on('status', (update) => heard.push(`status:${update.status}:${failedRow()}`))
+  /** A turn of the failing session's past: what its replay journals before the CLI dies. */
+  const partial: SillageEvent[] = [
+    { type: 'session.started', agent: 'antigravity', agentSessionId: FAILING, model: 'old-model', cwd: dir, tools: [] },
+    { type: 'turn.started' },
+    { type: 'message.completed', messageId: 'u1', role: 'user', blocks: [{ type: 'text', text: 'Earlier question' }], parentToolCallId: null },
+    { type: 'turn.completed', stopReason: 'completed', outcome: 'completed', costUsd: 0.1, inputTokens: 10, outputTokens: 2, cacheCreationTokens: 0, cacheReadTokens: 0 },
+  ]
   // What the routes and `createConversation` use, typed so a changed signature fails the typecheck.
-  const used: Pick<SessionManager, 'statusBus' | 'accountHome' | 'importNativeHistory'> = {
-    statusBus: new EventEmitter(),
+  const sessions: Pick<SessionManager, 'sendMessage' | 'accountHome' | 'importNativeHistory'> = {
+    // Imports send no first message.
+    sendMessage: async () => assert.fail('an import sends no message'),
     accountHome: (agent, userId, account) => {
       if (!account) return undefined
       if (agent !== 'antigravity' || userId !== 'u' || account !== ACCOUNT) throw notFound('agent_account_not_found', 'Unknown connected Google account.')
@@ -70,20 +89,28 @@ async function fixture(t: TestContext) {
     },
     importNativeHistory: async (row) => {
       replayed.push(row)
-      if (row.agentSessionId === FAILING) throw new Error('simulated replay failure')
+      if (row.agentSessionId === FAILING) {
+        // As when the CLI dies during its replay: a turn journaled, then the error status the
+        // session manager broadcasts to every tab that reads the project.
+        const history = new HistoryImport(new EventLog(db), row.id, new TurnUsageRecorder(db))
+        for (const event of partial) history.add(event, undefined, 'test')
+        history.flush()
+        events.status({ conversationId: row.id, status: 'error' } as StatusBroadcast)
+        throw new Error('simulated replay failure')
+      }
+      finished++
     },
   }
-  const sessions = used as SessionManager
 
   const app = Fastify()
   app.addHook('onRequest', async (request) => {
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'u'))).get()
   })
   registerErrorHandler(app)
-  registerNativeSessionImportRoutes(app, { db, config: {} as never }, sessions, registry)
+  registerNativeSessionImportRoutes(app, { db, config: {} as never }, { sessions, events, registry })
   t.after(() => app.close())
   const rows = () => db.select().from(conversations).all()
-  return { app, dir, rows, replayed, antigravity, opencode }
+  return { app, db, dir, rows, replayed, announced, heard, antigravity, opencode }
 }
 
 test('native session import: one pair of routes per CLI declaring nativeSessions, none for the others', async (t) => {
@@ -165,6 +192,10 @@ test('native session import: refusals and a failed replay keep the same codes an
   const failed = await f.app.inject({ method: 'POST', url: `/api/projects/p/antigravity-sessions/${FAILING}/import` })
   assert.equal(failed.statusCode, 500)
   assert.equal(count(), before)
+  // Nor what its replay wrote that the journal's cascade does not reach: the consumption page
+  // would count turns never adopted, and search would hold messages of no conversation.
+  assert.deepEqual(f.db.select().from(turnUsage).all(), [])
+  assert.deepEqual(f.db.all(sql`SELECT conversation_id FROM search_messages`), [])
 
   const adopted = await f.app.inject({ method: 'POST', url: `/api/projects/p/antigravity-sessions/${NATIVE}/import` })
   assert.equal(adopted.statusCode, 201, adopted.body)
@@ -172,6 +203,21 @@ test('native session import: refusals and a failed replay keep the same codes an
   assert.equal(again.statusCode, 400)
   assert.equal(again.json().error.code, 'session_already_imported')
   assert.equal(count(), before + 1)
+})
+
+test('native session import: the lists hear of an adopted session once its history is in, and of a failed one once it is gone', async (t) => {
+  const f = await fixture(t)
+  const failed = await f.app.inject({ method: 'POST', url: `/api/projects/p/antigravity-sessions/${FAILING}/import` })
+  assert.equal(failed.statusCode, 500)
+  // The error status reached the tabs while the row existed, and a tab that did not know the
+  // conversation reread its lists on it: they hear again once the row is gone.
+  assert.deepEqual(f.heard, ['status:error:row', 'lists:gone'])
+  assert.deepEqual(f.announced, [{ finished: 0, change: { reach: 'shared', kinds: ['conversations'] } }])
+  f.announced.length = 0
+
+  const adopted = await f.app.inject({ method: 'POST', url: `/api/projects/p/antigravity-sessions/${NATIVE}/import` })
+  assert.equal(adopted.statusCode, 201, adopted.body)
+  assert.deepEqual(f.announced, [{ finished: 1, change: { reach: 'shared', kinds: ['conversations'] } }])
 })
 
 test('native session import: every CLI whose sessions the draft page offers has import routes', async (t) => {

@@ -5,6 +5,9 @@ import { conversations, type ProjectRow } from '@sillage/db'
 import { readProjectDefaults, type AgentConfig, type AgentKind, type ClaudeSessionsDto } from '@sillage/protocol'
 import type { AgentRegistry, NativeSessionSource } from '../../agents/registry.js'
 import { createConversation } from '../../conversations/create.js'
+import { discardFailedImport } from '../../conversations/delete.js'
+import { conversationChange } from '../../events/app-events.js'
+import type { Services } from '../../composition.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import { readUserSettings } from '../../settings/user-settings.js'
 import { badRequest, notFound } from '../errors.js'
@@ -16,6 +19,8 @@ import { requireReadableProject } from '../../projects/access.js'
 
 const accountQuery = z.object({ account: z.string().uuid().optional() })
 
+type ImportServices = Pick<Services, 'events'> & { sessions: Pick<SessionManager, 'sendMessage' | 'accountHome' | 'importNativeHistory'> }
+
 /**
  * Sessions begun with a CLI outside Sillage, offered for adoption in a project, for every CLI whose
  * adapter declares `nativeSessions`: `GET /api/projects/:id/<agent>-sessions` lists those of the
@@ -26,13 +31,17 @@ const accountQuery = z.object({ account: z.string().uuid().optional() })
  * Import lists again rather than trusting the ID: only a session the CLI reports for this very
  * folder is adopted, so the native cwd is always checked.
  */
-export function registerNativeSessionImportRoutes(app: FastifyInstance, ctx: AppContext, sessions: SessionManager, registry: AgentRegistry): void {
+export function registerNativeSessionImportRoutes(
+  app: FastifyInstance,
+  ctx: AppContext,
+  { sessions, events, registry }: ImportServices & { registry: Pick<AgentRegistry, 'all'> },
+): void {
   for (const adapter of registry.all()) {
-    if (adapter.nativeSessions) registerImportRoutes(app, ctx, sessions, adapter.kind, adapter.nativeSessions)
+    if (adapter.nativeSessions) registerImportRoutes(app, ctx, { sessions, events }, adapter.kind, adapter.nativeSessions)
   }
 }
 
-function registerImportRoutes(app: FastifyInstance, ctx: AppContext, sessions: SessionManager, agent: AgentKind, source: NativeSessionSource): void {
+function registerImportRoutes(app: FastifyInstance, ctx: AppContext, { sessions, events }: ImportServices, agent: AgentKind, source: NativeSessionSource): void {
   const importing = new Set<string>()
   const projectFor = (id: string, userId: string): ProjectRow => requireReadableProject(ctx.db, id, userId, { archived: 'include' })
   // Sessions already behind a conversation, Sillage's own included.
@@ -76,15 +85,23 @@ function registerImportRoutes(app: FastifyInstance, ctx: AppContext, sessions: S
       const info = (await source.list(project.workspacePath, home)).find((entry) => entry.sessionId === sessionId)
       if (!info) throw notFound('transcript_not_found', 'No transcript found for this session in the project folder.')
       const config = configFor(project, user.id, account)
-      const row = await createConversation(ctx.db, sessions, { projectId: id, userId: user.id, agent, config, worktreeId: null, cardId: null, origin: null, title: info.title })
+      // Announced once its history is in, as Claude's import is, rather than at creation: a tab
+      // that listed it early would show a thread still filling.
+      const unannounced = { listsChanged: () => {} }
+      const row = await createConversation({ db: ctx.db, sessions, events: unannounced }, { projectId: id, userId: user.id, agent, config, worktreeId: null, cardId: null, origin: null, title: info.title })
       ctx.db.update(conversations).set({ agentSessionId: sessionId, titleSetByUser: false }).where(eq(conversations.id, row.id)).run()
       try {
         await sessions.importNativeHistory({ ...row, agentSessionId: sessionId })
+        events.listsChanged(conversationChange(row))
         const loaded = ctx.db.select().from(conversations).where(eq(conversations.id, row.id)).get()!
         return reply.status(201).send(conversationToDto(loaded, user.id, 0, null, false))
       } catch (error) {
         // A failed replay must not hold the native ID with a partial journal.
-        ctx.db.delete(conversations).where(eq(conversations.id, row.id)).run()
+        discardFailedImport(ctx.db, row.id)
+        // A status the runner set during the replay (an error, as its CLI died) went to every
+        // tab that reads the project, and a tab that did not know the conversation reread its
+        // lists on it: those tabs hear that it is gone.
+        events.listsChanged(conversationChange(row))
         throw error
       }
     } finally {

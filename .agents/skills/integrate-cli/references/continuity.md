@@ -94,6 +94,9 @@ correctly after a restart. Inject on creation only, never on resume, and keep th
   and the ID shape. The shared routes (`http/routes/native-sessions.ts`) list again on
   import, so only a session the CLI reports for that folder is adopted.
 - `importHistory` replays a native session into a new journal, without a model request.
+  Its `ctx.emit` writes as an import (`sessions/history-import.ts`): in batches, out of
+  reach of webhooks, quotas, the usage-limit resume and notifications. The runner needs no
+  guard of its own for those, only for what it does to its CLI and its own state.
 - Antigravity sets `replaying`, emits `session.started`, then turns each user chunk into
   `endTurn`, a user `message.completed` and `turn.started`, the last through
   `TurnLifecycle.begin({ status: false })` so the conversation is not shown as working.

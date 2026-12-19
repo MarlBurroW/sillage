@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,6 +18,7 @@ import type { AgentRegistry } from '../src/agents/registry.js'
 import type { Config } from '../src/config.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { WebhookService } from '../src/webhooks/service.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 /** Journal readers that must not pull a whole conversation into the daemon heap: fork copy, handoff, public task events. */
 
@@ -69,7 +69,7 @@ test('a fork copies its prefix inside SQLite, renumbered, with raw, bytes, turns
   conversation('fork')
   log.appendBatch('source', JOURNAL.map((event, index) => ({ ts: index + 1, event, raw: { native: index, text: 'é'.repeat(index) } })))
 
-  assert.equal(log.copyThrough('source', 'fork', 9), 9)
+  assert.equal(await log.copyThrough('source', 'fork', 9), 9)
   const source = db.select().from(conversations).where(eq(conversations.id, 'source')).get()!
   const fork = db.select().from(conversations).where(eq(conversations.id, 'fork')).get()!
   assert.equal(fork.lastSeq, 9)
@@ -85,7 +85,7 @@ test('a fork copies its prefix inside SQLite, renumbered, with raw, bytes, turns
 
   // A partial fork stops at its cut point and keeps counting turns of that prefix only.
   conversation('partial')
-  assert.equal(log.copyThrough('source', 'partial', 6), 6)
+  assert.equal(await log.copyThrough('source', 'partial', 6), 6)
   const partial = db.select().from(conversations).where(eq(conversations.id, 'partial')).get()!
   assert.equal(partial.lastSeq, 6)
   assert.equal(partial.turnCount, 1)
@@ -139,9 +139,9 @@ test('public task events page in bytes, filter in SQL and never loop on a filter
   })
   registerErrorHandler(app)
   const ctx = { db, config: { server: { port: 7317, publicUrl: 'https://example.test' }, paths: {}, limits: { maxConcurrentSessions: 4 } } as unknown as Config }
-  const sessions = { statusBus: new EventEmitter() } as unknown as SessionManager
+  const sessions = {} as unknown as SessionManager
   const lifecycle = new LifecycleRegistry(app.log)
-  registerV1Routes(app, ctx, { log, sessions, registry: { all: () => [] } as unknown as AgentRegistry, webhooks: {} as unknown as WebhookService }, lifecycle)
+  registerV1Routes(app, ctx, { events: new AppEvents(), log, sessions, registry: { all: () => [] } as unknown as AgentRegistry, webhooks: {} as unknown as WebhookService }, lifecycle)
   t.after(async () => { await app.close(); await lifecycle.stop() })
   const page = async (query: string) => {
     const response = await app.inject({ url: `/api/v1/tasks/task/events?${query}`, headers: { authorization: `Bearer ${secret}` } })

@@ -39,7 +39,7 @@ import { requireUser } from '../require-user.js'
 export function registerScheduleRoutes(
   app: FastifyInstance,
   ctx: AppContext,
-  { sessions, registry, tasks, automations }: Pick<Services, 'sessions' | 'registry' | 'tasks' | 'automations'>,
+  { sessions, events, registry, tasks, automations }: Pick<Services, 'sessions' | 'events' | 'registry' | 'tasks' | 'automations'>,
 ): void {
   // Read on every call: configuration may be missing at registration time.
   const publicUrl = () => publicUrlOf(ctx.db, ctx.config)
@@ -79,7 +79,7 @@ export function registerScheduleRoutes(
     // Create the task and webhook together: automation without an address would never
     // receive anything and would remain silently broken.
     const row = ctx.db.transaction(() => {
-      const created = createScheduledTask(ctx.db, owner, input)
+      const created = createScheduledTask(ctx.db, events, owner, input)
       if (body.cadence.kind === 'webhook') {
         const template = AUTOMATION_TEMPLATES.find((entry) => entry.id === body.webhook?.template)
         createWebhook(ctx.db, automations.key, created.id, { ...template?.settings, ...body.webhook?.settings }, template?.id ?? null)
@@ -121,7 +121,7 @@ export function registerScheduleRoutes(
       ? await registry.adapter(body.agent ?? task.agent).resolveDefaults(body.config)
       : undefined
     const patch = task.projectId ? { ...body, config } : { ...body, config, decisionsEnabled: undefined }
-    return one(updateScheduledTask(ctx.db, task, patch))
+    return one(updateScheduledTask(ctx.db, events, task, patch))
   })
 
   app.delete('/api/schedules/:id', async (request, reply) => {
@@ -129,7 +129,7 @@ export function registerScheduleRoutes(
     const { id } = request.params as { id: string }
     loadWritable(id, user.id)
 
-    const running = deleteScheduledTask(ctx.db, id)
+    const running = deleteScheduledTask(ctx.db, events, id)
     // An in-flight run loses its bounds when its task disappears, so stop it too.
     await Promise.all(running.map((conversationId) => sessions.terminate(conversationId)))
     // State retained by its check between runs is no longer needed.
@@ -195,6 +195,6 @@ export function registerScheduleRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     const body = approveScheduleCheckBodySchema.parse(request.body)
-    return one(approveScheduleCheck(ctx.db, loadWritable(id, user.id), body.script))
+    return one(approveScheduleCheck(ctx.db, events, loadWritable(id, user.id), body.script))
   })
 }

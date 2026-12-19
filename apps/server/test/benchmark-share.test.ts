@@ -18,6 +18,7 @@ import { displayOrder, BenchmarkShares } from '../src/benchmarks/share.js'
 import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerBenchmarkRoutes } from '../src/http/routes/benchmarks.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 function folder(t: TestContext, files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'sillage-share-'))
@@ -272,7 +273,7 @@ test('benchmark sharing: a frozen public snapshot, an identical archive, revocat
   }
 
   const ctx = { db, config: { paths: { data: dir }, server: { publicUrl: 'https://sillage.example' } } } as unknown as AppContext
-  const runner = new BenchmarkRunner(ctx, { terminate: async () => undefined } as never, {} as never, {} as never, {} as never)
+  const runner = new BenchmarkRunner(ctx, { terminate: async () => undefined } as never, new AppEvents(), {} as never, {} as never, {} as never)
   runner.kick = () => undefined
   const app = Fastify()
   registerErrorHandler(app)

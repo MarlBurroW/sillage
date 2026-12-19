@@ -10,6 +10,7 @@ import type {
 } from '@sillage/protocol'
 import { GitError, removeWorktree } from '../git.js'
 import { deleteBranch } from '../git-workflow.js'
+import type { ListEvents } from '../events/app-events.js'
 import { controlServiceApp, scanServiceApps, serviceAppsAvailable } from '../services/apps.js'
 import { processOrigins, type ProcessOrigins } from '../services/origins.js'
 import { readProcessHost } from '../services/ownership.js'
@@ -26,6 +27,7 @@ export class WorktreeCleanup {
 
   constructor(
     private readonly db: Db,
+    private readonly events: ListEvents,
     dataDirectory: string,
     private readonly status: WorktreeStatusService,
     private readonly terminals: TerminalManager,
@@ -175,6 +177,9 @@ export class WorktreeCleanup {
         .set({ archivedAt: Date.now() })
         .where(and(inArray(conversations.id, ids), isNull(conversations.archivedAt)))
         .run().changes
+      // Whoever cleans up, the interface or an agent's `remove_worktree`: a tree's sessions are
+      // project sessions, listed by every tab that reads the project.
+      if (result.archived > 0) this.events.listsChanged({ reach: 'shared', kinds: ['conversations'] })
       // Turn snapshots live in the tree's repository: remove them before the tree.
       for (const id of ids) await this.dropCheckpoints(id).catch(() => undefined)
     }

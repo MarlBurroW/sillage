@@ -1,7 +1,7 @@
-import type { EventEmitter } from 'node:events'
 import { stat } from 'node:fs/promises'
 import { eq, isNull } from 'drizzle-orm'
 import { conversationProjectMoves, type Db } from '@sillage/db'
+import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
 import { conflict } from '../errors.js'
 import { commitProjectMove, pendingProjectMove, prepareProjectMove, requestProjectMove } from '../conversations/project-transfer.js'
@@ -22,7 +22,7 @@ export class ProjectMoves {
   constructor(
     private readonly db: Db,
     private readonly log: EventLog,
-    private readonly statusBus: EventEmitter,
+    private readonly events: AppEvents,
     private readonly hooks: ProjectMoveHooks,
   ) {}
 
@@ -42,12 +42,12 @@ export class ProjectMoves {
     await this.apply(conversationId)
     const stored = this.db.select().from(conversationProjectMoves).where(eq(conversationProjectMoves.id, result.move.id)).get()
     if (stored?.error) throw conflict('project_move_failed', stored.error)
+    // The lists change once the move applies, which `apply` announces: a pending move shows in no list.
     if (stored?.completedAt === null) this.log.append(conversationId, {
       type: 'agent.notice', id: result.move.id, code: 'project_move_pending', level: 'info',
       message: `Move to ${result.project.name} scheduled after the turn and background work finish.`,
       details: { project: result.project.name },
     })
-    this.statusBus.emit('lists')
     return { projectId: result.project.id, projectName: result.project.name, pending: Boolean(pendingProjectMove(this.db, conversationId)) }
   }
 
@@ -72,9 +72,9 @@ export class ProjectMoves {
       const current = prepareProjectMove(this.db, this.log, conversationId)
       if (!current) return
       commitProjectMove(this.db, current)
-      this.statusBus.emit('workspace', { conversationId })
+      this.events.workspace(conversationId)
       // Revoke old viewers' subscriptions before publishing events in the destination project.
-      this.statusBus.emit('lists')
+      this.events.listsChanged({ reach: 'shared', kinds: ['conversations'] })
       this.log.append(conversationId, {
         type: 'agent.notice', id: current.move.id, code: 'project_moved', level: 'info',
         message: `Session moved to ${current.project.name}. History is preserved; the next message uses the destination workspace and instructions.`,

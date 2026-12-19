@@ -12,6 +12,7 @@ import {
 } from '@sillage/protocol'
 import type { AgentRegistry } from '../agents/registry.js'
 import { createConversation } from '../conversations/create.js'
+import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
 import { instanceCapabilities } from '../instance/profile.js'
 import type { AppContext } from '../context.js'
@@ -60,6 +61,7 @@ export class WelcomeConversations {
     private readonly ctx: AppContext,
     private readonly log: EventLog,
     private readonly sessions: SessionManager,
+    private readonly events: AppEvents,
     private readonly registry: Pick<AgentRegistry, 'adapter'>,
     private readonly profile: InstanceProfile,
   ) {}
@@ -69,7 +71,7 @@ export class WelcomeConversations {
     this.sessions.assertCliEnabled(body.agent)
     const defaults = readUserSettings(this.ctx.db, userId).agentDefaults[body.agent]
     const config = welcomeConfig(await this.registry.adapter(body.agent).resolveDefaults(defaults))
-    const row = await createConversation(this.ctx.db, this.sessions, {
+    const row = await createConversation({ db: this.ctx.db, sessions: this.sessions, events: this.events }, {
       projectId: null,
       workspaceRoot: personalWorkspaceRoot(this.ctx.config.paths.data),
       userId,

@@ -51,6 +51,7 @@ import { WELCOME_TOOLS_OFF, welcomeToolDecision } from '../welcome/policy.js'
 import { linkedWorktreePaths } from '../worktrees/linked.js'
 import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import type { SessionAccounts } from './session-accounts.js'
+import { HistoryImport } from './history-import.js'
 import { subsystemLogger } from '../logging/logger.js'
 
 /**
@@ -131,6 +132,19 @@ export class RunnerContextFactory {
   }
 
   build(conversation: ConversationRow, lease?: RunnerLease): RunnerContext {
+    return this.context(conversation, { lease })
+  }
+
+  /**
+   * For adopting a native session (`SessionManager.importNativeHistory`): what the runner replays
+   * goes to the returned history, which the caller finishes once the runner has stopped.
+   */
+  buildImport(conversation: ConversationRow): { context: RunnerContext; history: HistoryImport } {
+    const history = new HistoryImport(this.log, conversation.id, this.usage)
+    return { context: this.context(conversation, { history }), history }
+  }
+
+  private context(conversation: ConversationRow, { lease, history }: { lease?: RunnerLease; history?: HistoryImport }): RunnerContext {
     const memoryDirOrNull = (agent: ConversationRow['agent'], dir: string | null, sillageMcp: boolean) =>
       agent !== 'claude' && dir ? memoryAppendixForCodex(dir, sillageMcp, 'project', true, agent !== 'antigravity') : null
     const conversationId = conversation.id
@@ -425,6 +439,12 @@ export class RunnerContextFactory {
       // What remains here are effects on processes and services that live outside the database.
       emit: (event: SillageEvent, raw?: unknown, rawFormat?: string) => {
         if (superseded()) return
+        // An adopted session's past: journaled as an import (`HistoryImport`), and none of the
+        // effects below concern it. No process of this daemon ran those turns, nobody waits on them.
+        if (history) {
+          history.add(event, raw, rawFormat ?? adapter.rawFormat)
+          return
+        }
         const entry = this.log.append(conversationId, event, raw, rawFormat ?? adapter.rawFormat)
         this.usage?.observe(conversationId, entry, raw)
         if (event.type === 'turn.completed' && conversation.projectId === null && !conversation.benchmarkId) {
@@ -457,7 +477,11 @@ export class RunnerContextFactory {
       },
 
       setStatus: (status) => {
-        if (!superseded()) this.hooks.setStatus(conversationId, status)
+        if (superseded()) return
+        // The broadcast reads the row's counters: the history replayed so far goes in first, as
+        // when each event was appended on its own.
+        history?.flush()
+        this.hooks.setStatus(conversationId, status)
       },
 
       setAgentSessionId: (sessionId) => {

@@ -19,6 +19,7 @@ import { registerFeatureProposalRoutes } from '../src/http/routes/feature-propos
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import { readUserSettings, writeFeatures, writeOnboarding } from '../src/settings/user-settings.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 /**
  * Agents offering a feature the person's profile left out of their interface (card 285): only
@@ -43,7 +44,7 @@ async function harness(t: TestContext, { profile = 'server' as InstanceProfile, 
   const proposals = new FeatureProposals(db, log, profile, { settingsChanged: (userId) => settingsPushed.push(userId), newsOn: () => { newsFetched++ }, setupReady })
   const ctx = { db, config: { paths: { data: dir, memory: join(dir, 'memory') } } } as unknown as AppContext
   const sessions = { notifyRequest() {} } as unknown as SessionManager
-  const requests = new AgentRequests(ctx, { sessions, registry: {} as AgentRegistry, log, featureProposals: proposals })
+  const requests = new AgentRequests(ctx, { events: new AppEvents(), sessions, registry: {} as AgentRegistry, log, featureProposals: proposals })
 
   const app = Fastify()
   app.addHook('preHandler', async (request) => {

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,6 +17,7 @@ import type { AgentRegistry } from '../src/agents/registry.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { WebhookService } from '../src/webhooks/service.js'
 import type { Config } from '../src/config.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 test('the v1 task list follows the project read rule, like the task it links to', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-v1-task-list-'))
@@ -43,9 +43,9 @@ test('the v1 task list follows the project read rule, like the task it links to'
     if (identity) { request.user = identity.user; request.apiToken = identity.token }
   })
   registerErrorHandler(app)
-  const sessions = { statusBus: new EventEmitter() } as unknown as SessionManager
+  const sessions = {} as unknown as SessionManager
   const lifecycle = new LifecycleRegistry(app.log)
-  registerV1Routes(app, ctx, { log: new EventLog(db), sessions, registry: { all: () => [] } as unknown as AgentRegistry,
+  registerV1Routes(app, ctx, { events: new AppEvents(), log: new EventLog(db), sessions, registry: { all: () => [] } as unknown as AgentRegistry,
     webhooks: { trackMessage() {}, taskStopped() {} } as unknown as WebhookService }, lifecycle)
   t.after(async () => { await app.close(); await lifecycle.stop(); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
   const get = (url: string) => app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${secret}` } })

@@ -20,6 +20,7 @@ import { registerUserRoutes } from '../src/http/routes/users.js'
 import { createSampleProject } from '../src/projects/sample.js'
 import { publicUrlOf, readAppSettings, writeAppSettings } from '../src/settings/app-settings.js'
 import { readUserSettings } from '../src/settings/user-settings.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 const run = promisify(execFile)
 
@@ -192,7 +193,7 @@ test('projet d’essai : un dépôt écrit dans le dossier demandé, créé au b
   db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', isAdmin: true, createdAt: 1 }).run()
   const parent = join(dir, 'projects')
 
-  const row = await createSampleProject(ctx, 'owner', { parentDir: parent, visibility: 'private' })
+  const row = await createSampleProject(ctx, new AppEvents(), 'owner', { parentDir: parent, visibility: 'private' })
   assert.equal(row.workspacePath, join(parent, 'sillage-sample'))
   assert.equal(row.instructionsMode, 'sillage')
   assert.equal(row.turnCheckpoints, true)
@@ -217,6 +218,6 @@ test('projet d’essai : un dépôt écrit dans le dossier demandé, créé au b
   assert.equal(tests, 'failed')
 
   // Second sample projects must not overwrite first ones.
-  const second = await createSampleProject(ctx, 'owner', { parentDir: parent, visibility: 'private' })
+  const second = await createSampleProject(ctx, new AppEvents(), 'owner', { parentDir: parent, visibility: 'private' })
   assert.equal(second.workspacePath, join(parent, 'sillage-sample-2'))
 })

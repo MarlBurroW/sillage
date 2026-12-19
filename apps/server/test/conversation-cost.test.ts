@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,6 +19,7 @@ import { PriceCatalog } from '../src/pricing/catalog.js'
 import { usageSummary } from '../src/pricing/conversation-usage.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { WebhookService } from '../src/webhooks/service.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 async function harness(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-conversation-cost-'))
@@ -46,8 +46,8 @@ async function harness(t: TestContext) {
   })
   registerErrorHandler(app)
   const ctx = { db, config: { server: { port: 7317, publicUrl: 'https://example.test' }, paths: { data: dir, database, memory: join(dir, 'memory'), worktrees: join(dir, 'worktrees') } } as Config } as AppContext
-  const sessions = { statusBus: new EventEmitter() } as unknown as SessionManager
-  registerConversationRoutes(app, ctx, { log, sessions, registry: {} as AgentRegistry, attachments: new AttachmentStore(db, join(dir, 'uploads')), webhooks: {} as WebhookService, prices })
+  const sessions = {} as unknown as SessionManager
+  registerConversationRoutes(app, ctx, { events: new AppEvents(), log, sessions, registry: {} as AgentRegistry, attachments: new AttachmentStore(db, join(dir, 'uploads')), webhooks: {} as WebhookService, prices })
   t.after(() => app.close())
   return { app, priced: usageSummary(db, prices, 'c')!.costUsd }
 }

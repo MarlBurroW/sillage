@@ -3,6 +3,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { conversations, type ConversationRow } from '@sillage/db'
 import { parseAgentConfig, taskReplyBodySchema } from '@sillage/protocol'
 import { deliverMessage } from '../conversations/send.js'
+import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
 import type { AppContext } from '../context.js'
 import { assertTokenExecution } from '../http/v1/execution-policy.js'
@@ -15,16 +16,22 @@ import type { SessionManager } from './session-manager.js'
 /** What these operations drive on the target session. */
 type SessionControls = Pick<
   SessionManager,
-  'interrupt' | 'steer' | 'sendMessage' | 'statusBus' | 'resolvePermission' | 'answerQuestion' | 'reviewPlan' | 'resolveElicitation'
+  'interrupt' | 'steer' | 'sendMessage' | 'resolvePermission' | 'answerQuestion' | 'reviewPlan' | 'resolveElicitation'
 >
 
 export class SessionOperations {
+  private readonly sessions: SessionControls
+  private readonly events: AppEvents
+
   constructor(
     private readonly ctx: AppContext,
-    private readonly sessions: SessionControls,
+    { sessions, events }: { sessions: SessionControls; events: AppEvents },
     /** Journal for finding open requests resolved by `reply_session`. */
     private readonly log?: EventLog,
-  ) {}
+  ) {
+    this.sessions = sessions
+    this.events = events
+  }
 
   /** Personal assistants and sessionless clients manage the account's project sessions.
    * Project sessions keep signed inter-session delivery. Target ownership still applies. */
@@ -65,7 +72,7 @@ export class SessionOperations {
       throw new Refusal(`Message too long (${body.length} characters, maximum ${MAX_LAUNCH_PROMPT_CHARS}).`)
     }
     const deliver = (mode: 'send' | 'steer') =>
-      deliverMessage({ db: this.ctx.db, sessions: this.sessions }, target, { clientMessageId: randomUUID(), text: body }, { origin: 'agent', mode })
+      deliverMessage({ db: this.ctx.db, sessions: this.sessions, events: this.events }, target, { clientMessageId: randomUUID(), text: body }, { origin: 'agent', mode })
     if (kind === 'steer_session') {
       // Steering exists only during active turns and callers often lose the
       // race: fall back to an ordinary message rather than losing the text.

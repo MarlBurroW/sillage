@@ -16,6 +16,29 @@ export const MAX_WATCHED_PATHS = 200
 const treeScopeSchema = z.enum(['conversation', 'project', 'personal', 'folder', 'project-folder'])
 export type TreeScope = z.infer<typeof treeScopeSchema>
 
+/**
+ * What a list change touched, named by the data that changed rather than by the views to reread:
+ * the server knows what it wrote, the client knows which of its views show it (a card lists its
+ * sessions, a project counts them). Shared by the server's event bus and the client's mapping, so
+ * neither can name a family the other does not know.
+ */
+export const LIST_KINDS = [
+  /** Sessions and discussions: creation, deletion, title, archive, pin, order, bookmark, card or topic link. */
+  'conversations',
+  /** Project rows: creation, settings, visibility, order, pin, image. */
+  'projects',
+  /** Folders attached to a project. */
+  'folders',
+  /** Board cards and their tags. */
+  'cards',
+  'topics',
+  /** Scheduled tasks and webhook automations, with their runs and deliveries. */
+  'schedules',
+  /** Project actions (buttons). */
+  'actions',
+] as const
+export type ListKind = (typeof LIST_KINDS)[number]
+
 export const clientMessageSchema = z.discriminatedUnion('t', [
   z.object({
     t: z.literal('subscribe'),
@@ -167,13 +190,15 @@ export type ServerMessage =
    */
   | { t: 'catchup'; conversationId: string; fromSeq: number; toSeq: number }
   /**
-   * The project or conversation list changed: the client rereads it.
+   * A list changed: the client rereads it.
    *
    * The signal does not describe the change. Deletions, renames, archiving and reordering occur
    * only a few times per minute; rereading gives authoritative state without a delta for every
-   * action.
+   * action. `kinds` names what changed when the server knows; absent, or naming a kind the client
+   * does not know (a newer server), the client rereads every list. Servers before `kinds` never
+   * send it, and clients before it ignore it, so either side may be older.
    */
-  | { t: 'lists-changed' }
+  | { t: 'lists-changed'; kinds?: ListKind[] }
   | { t: 'pong' }
   | { t: 'error'; code: string; message: string; params?: Record<string, string | number> }
 

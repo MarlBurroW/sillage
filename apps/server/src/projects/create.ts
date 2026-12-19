@@ -7,6 +7,7 @@ import { createProjectBodySchema, type InstructionsMode, type MemoryMode } from 
 import { readUserSettings } from '../settings/user-settings.js'
 import { repoInstructionFiles } from '../instructions/store.js'
 import type { AppContext } from '../context.js'
+import type { ListEvents } from '../events/app-events.js'
 import { assertUsableWorkspace, resolveProjectFolderPaths } from './folder-path.js'
 import { badRequest, conflict } from '../errors.js'
 
@@ -46,9 +47,14 @@ export async function assertFreeDestination(parentDir: string, directory: string
   return destination
 }
 
-/** Append to the list: inserting in the middle would visually move projects the user organized manually. */
+/**
+ * Append to the list: inserting in the middle would visually move projects the user organized
+ * manually. Every way of making a project ends here (interface, clone, sample, v1, an agent's
+ * `create_project`), so it is announced here.
+ */
 export const insertProject = async (
   ctx: AppContext,
+  events: ListEvents,
   ownerId: string,
   fields: {
     name: string
@@ -93,18 +99,19 @@ export const insertProject = async (
       tx.insert(projectFolders).values(folderPaths.map(path => ({ id: randomUUID(), projectId: row.id, path }))).run()
     }
   })
+  events.listsChanged({ reach: 'shared', kinds: ['projects'] })
   return row
 }
 
 /** Shared with the interface to keep validation and initial values consistent. */
-export async function createProject(ctx: AppContext, ownerId: string, input: unknown) {
+export async function createProject(ctx: AppContext, events: ListEvents, ownerId: string, input: unknown) {
   const body = createProjectBodySchema.parse(input)
   const workspacePath = 'workspacePath' in body
     ? await assertUsableWorkspace(body.workspacePath)
     : await assertFreeDestination(body.parentDir, body.directory, { createParent: true })
   const folderPaths = await resolveProjectFolderPaths(workspacePath, body.folderPaths)
   if ('parentDir' in body) await mkdir(workspacePath, { recursive: true })
-  return insertProject(ctx, ownerId, {
+  return insertProject(ctx, events, ownerId, {
     name: body.name,
     workspacePath,
     visibility: body.visibility,

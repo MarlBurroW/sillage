@@ -14,7 +14,6 @@ import {
   conversations,
   projects,
   users,
-  writeTransaction,
   type ConversationRow,
 } from '@sillage/db'
 import {
@@ -50,6 +49,8 @@ import { isInlineImage } from '../../attachments/store.js'
 import { createConversation } from '../../conversations/create.js'
 import { deleteConversation } from '../../conversations/delete.js'
 import { forkConversation } from '../../conversations/fork.js'
+import { reorderConversations, setFavorite } from '../../conversations/lists.js'
+import { updateConversation } from '../../conversations/update.js'
 import {
   buildHandoff,
   clampHandoffTokens,
@@ -70,7 +71,6 @@ import { badRequest, conflict, forbidden, notFound } from '../errors.js'
 import { lenientQueryText, parseQuery, queryFlag } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { requireReadableProject } from '../../projects/access.js'
-import { detach } from '../../detach.js'
 
 /** Replay page limits (`EventLog.readForReplay`). Every page costs a round trip and clients load sequentially; 500-event pages required 147 requests for the largest conversation. Byte limits bound database payloads and daemon memory; row limits bound the preceding listing. Keep the cap at 16 MB: the largest conversations replay below 96 MB in a constrained heap, whereas old 500-event pages exceeded 128 MB. Larger pages save a few round trips at the expense of memory also needed by active sessions. */
 const PAGE_ROWS = 5000
@@ -147,14 +147,14 @@ export function conversationToDto(
 }
 
 /** `prices` lists rows' usage; tests leave it out, and their rows carry none. */
-type ConversationRouteServices = Pick<Services, 'log' | 'sessions' | 'registry' | 'attachments' | 'webhooks'> & Partial<Pick<Services, 'prices'>>
+type ConversationRouteServices = Pick<Services, 'log' | 'sessions' | 'events' | 'registry' | 'attachments' | 'webhooks'> & Partial<Pick<Services, 'prices'>>
 
 export function registerConversationRoutes(
   app: FastifyInstance,
   ctx: AppContext,
   services: ConversationRouteServices,
 ): void {
-  const { log, sessions, registry, attachments, webhooks } = services
+  const { log, sessions, events, registry, attachments, webhooks } = services
   const prices = services.prices ?? null
   /** Resolves outgoing attachments in client-selected order. Unknown IDs, other users' files and already-sent files reject the whole request: silently omitting files would be worse, since users would assume the agent received everything. */
   const resolveAttachments = (userId: string, ids: string[]): OutgoingAttachment[] => {
@@ -364,7 +364,7 @@ export function registerConversationRoutes(
       if (body.worktreeId) assertWorktreeBelongs(ctx, id, body.worktreeId)
       if (body.cardId) assertCardInProject(ctx, body.cardId, id)
       const config = await registry.adapter(body.agent).resolveDefaults(body.config)
-      const row = await createConversation(ctx.db, sessions, {
+      const row = await createConversation({ db: ctx.db, sessions, events }, {
         id: draftId,
         projectId: id ?? null,
         workspaceRoot: personalWorkspaceRoot(ctx.config.paths.data),
@@ -405,49 +405,21 @@ export function registerConversationRoutes(
       .send(conversationToDto(row, user.id, 0, readCardLink(ctx, row.cardId), false))
   })
 
-  /** Manual conversation order within a project. Clients send the complete intended list; rewriting positions together avoids gaps and ties caused by individual moves. */
+  /** Manual conversation order within a project, or among the caller's personal discussions. */
   for (const endpoint of ['/api/projects/:id/conversations/order', '/api/discussions/order']) app.post(endpoint, async (request) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     const body = reorderConversationsBodySchema.parse(request.body)
 
     if (id) requireReadableProject(ctx.db, id, user.id, { archived: 'include' })
-
-    const known = new Set(
-      ctx.db
-        .select({ id: conversations.id })
-        .from(conversations)
-        .where(id ? eq(conversations.projectId, id) : and(isNull(conversations.projectId), eq(conversations.userId, user.id)))
-        .all()
-        .map((row) => row.id),
-    )
-    // An ID outside the project would move another project's conversation:
-    // reject the whole request rather than apply a partial order.
-    const intruder = body.ids.find((conversationId) => !known.has(conversationId))
-    if (intruder) {
-      throw badRequest(
-        'conversation_not_in_project',
-        'Conversation {id} does not belong to this project.',
-        { id: intruder },
-      )
-    }
-
-    writeTransaction(ctx.db, (tx) => {
-      body.ids.forEach((conversationId, index) => {
-        tx.update(conversations)
-          .set({ position: index })
-          .where(eq(conversations.id, conversationId))
-          .run()
-      })
-    })
-
+    reorderConversations(ctx.db, events, id ? { projectId: id } : { personalOf: user.id }, body.ids)
     return { ok: true }
   })
 
   app.post('/api/conversations/:id/project', async (request, reply) => {
     const user = requireUser(request)
     const source = await loadWritable((request.params as { id: string }).id, user.id)
-    const result = await continueInProject(ctx, sessions, source, user.id, request.body)
+    const result = await continueInProject(ctx, { sessions, events }, source, user.id, request.body)
     return reply.status(201).send(conversationToDto(result.conversation, user.id, 0, null, false))
   })
 
@@ -457,7 +429,7 @@ export function registerConversationRoutes(
     const { id } = request.params as { id: string }
     const body = forkConversationBodySchema.parse(request.body)
     const source = await loadReadable(id, user.id)
-    const row = await forkConversation(ctx.db, log, sessions, source, user.id, body)
+    const row = await forkConversation({ db: ctx.db, log, sessions, events }, source, user.id, body)
 
     // Forks inherit card attachment: they explore the same work differently.
     return reply
@@ -494,7 +466,7 @@ export function registerConversationRoutes(
     }
 
     const config = await registry.adapter(body.agent).resolveDefaults(body.config)
-    const row = await createConversation(ctx.db, sessions, {
+    const row = await createConversation({ db: ctx.db, sessions, events }, {
       projectId: source.projectId,
       workspaceId: source.workspaceId,
       userId: user.id,
@@ -599,13 +571,7 @@ export function registerConversationRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     await loadReadable(id, user.id)
-
-    ctx.db
-      .insert(conversationFavorites)
-      .values({ conversationId: id, userId: user.id, createdAt: Date.now() })
-      .onConflictDoNothing()
-      .run()
-
+    setFavorite(ctx.db, events, id, user.id, true)
     return { favorite: true }
   })
 
@@ -613,17 +579,7 @@ export function registerConversationRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     await loadReadable(id, user.id)
-
-    ctx.db
-      .delete(conversationFavorites)
-      .where(
-        and(
-          eq(conversationFavorites.conversationId, id),
-          eq(conversationFavorites.userId, user.id),
-        ),
-      )
-      .run()
-
+    setFavorite(ctx.db, events, id, user.id, false)
     return { favorite: false }
   })
 
@@ -719,43 +675,7 @@ export function registerConversationRoutes(
     const { id } = request.params as { id: string }
     const body = updateConversationBodySchema.parse(request.body)
     const conversation = await loadWritable(id, user.id)
-
-    const patch: Partial<ConversationRow> = {}
-    if (body.title !== undefined) {
-      patch.title = body.title.trim()
-      patch.titleSetByUser = true
-      patch.titleSetByAgent = false
-    }
-    if (body.pinned !== undefined) patch.pinned = body.pinned
-    if (body.archived !== undefined) patch.archivedAt = body.archived ? Date.now() : null
-    // Archived conversations have no turns left to undo: remove their snapshots from git.
-    if (body.archived === true && conversation.archivedAt === null) detach(sessions.dropCheckpoints(id), 'checkpoint cleanup on archive')
-
-    if (body.cardId !== undefined) {
-      if (body.cardId) {
-        if (!conversation.projectId) throw badRequest('personal_project_target', 'Personal discussions cannot be attached to a project card.')
-        assertCardInProject(ctx, body.cardId, conversation.projectId)
-      }
-      patch.cardId = body.cardId
-      // Attaching later does not advance the card: the action says this session already
-      // worked on this task, rather than launching anything.
-    }
-
-    if (body.config !== undefined) {
-      if (body.config.agent !== conversation.agent) {
-        throw badRequest('config_agent_immutable', 'The CLI of a conversation cannot change.')
-      }
-      patch.config = JSON.stringify(body.config)
-    }
-
-    if (Object.keys(patch).length > 0) {
-      ctx.db.update(conversations).set(patch).where(eq(conversations.id, id)).run()
-    }
-
-    // The SDK applies model, effort and permission-mode changes live, preserving session
-    // context. The manager handles and reports fallback restarts.
-    if (body.config !== undefined) await sessions.reloadConfig(id)
-
+    await updateConversation(ctx, { sessions, events }, conversation, body)
     return { ok: true }
   })
 
@@ -763,7 +683,7 @@ export function registerConversationRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     await loadWritable(id, user.id)
-    await deleteConversation(ctx.db, sessions, attachments, id)
+    await deleteConversation({ db: ctx.db, sessions, attachments, events }, id)
     return reply.status(204).send()
   })
 
@@ -779,7 +699,7 @@ export function registerConversationRoutes(
 
     // An archived conversation comes back to the list: see conversations/send.ts.
     const files = resolveAttachments(user.id, body.attachmentIds)
-    await deliverMessage({ db: ctx.db, sessions }, conversation, {
+    await deliverMessage({ db: ctx.db, sessions, events }, conversation, {
       clientMessageId: body.clientMessageId, text: body.text, attachments: files, mentions: body.mentions, skills: body.skills, voice: body.voice,
     }, { origin: 'user', mode: 'send' })
 
@@ -797,7 +717,7 @@ export function registerConversationRoutes(
     // A conversation archived mid-turn still runs; steering it is a write like a send and brings
     // it back the same way.
     const files = resolveAttachments(user.id, body.attachmentIds)
-    const steered = await deliverMessage({ db: ctx.db, sessions }, conversation, {
+    const steered = await deliverMessage({ db: ctx.db, sessions, events }, conversation, {
       clientMessageId: body.clientMessageId, text: body.text, attachments: files, mentions: body.mentions, skills: body.skills, voice: body.voice,
     }, { origin: 'user', mode: 'steer' })
     if (!steered) {

@@ -2,9 +2,8 @@ import { deleteProject } from '../../projects/delete.js'
 import { and, asc, count, eq, isNull, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { cards, conversations, projectFolders, projectImages, projectPins, projects, users, writeTransaction } from '@sillage/db'
+import { cards, conversations, projectImages, projectPins, projects, users } from '@sillage/db'
 import {
-  applyAgentToolOverrides,
   createProjectBodySchema,
   openExplorerFolderBodySchema,
   createSampleProjectBodySchema,
@@ -13,7 +12,6 @@ import {
   parseRemoteUrl,
   readProjectDefaults,
   reorderProjectsBodySchema,
-  serializeProjectDefaults,
   startCloneBodySchema,
   updateProjectBodySchema,
   type CardColumn,
@@ -26,7 +24,7 @@ import { MENTION_RESULTS, searchWorkspaceEntries } from '../../search/search-fil
 import { credentialEnv, credentialHelperCommand } from '../../git-credential/helper.js'
 import { listBranches, readGitStatus } from '../../git.js'
 import type { AppContext } from '../context.js'
-import { badRequest, conflict, forbidden, notFound } from '../errors.js'
+import { badRequest, forbidden, notFound } from '../errors.js'
 import { parseQuery, queryFlag } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { projectCwd } from '../../workspace.js'
@@ -35,13 +33,14 @@ import { createSampleProject } from '../../projects/sample.js'
 import {
   projectImageDto,
   readProjectImage,
+  removeProjectImage,
   sniffProjectImage,
   writeProjectImage,
 } from '../../projects/image.js'
-import { assertUsableWorkspace, canonicalMainFolder, resolveProjectFolderPaths } from '../../projects/folder-path.js'
-import { attachProjectFolder, listProjectFolders } from '../../projects/folders.js'
-import { samePath } from '../../agents/paths.js'
-import { assertScopeWriter } from '../scope-access.js'
+import { resolveProjectFolderPaths } from '../../projects/folder-path.js'
+import { attachProjectFolder, detachProjectFolder, listProjectFolders } from '../../projects/folders.js'
+import { reorderProjects, setProjectPin } from '../../projects/lists.js'
+import { updateProject } from '../../projects/update.js'
 import { readableProjectsFilter, requireReadableProject } from '../../projects/access.js'
 import { assertFreeDestination, createProject, insertProject } from '../../projects/create.js'
 import { readProjectAgentTools } from '../../agents/agent-tools.js'
@@ -52,7 +51,7 @@ const listQuerySchema = z.object({ archived: queryFlag })
 const filesQuerySchema = z.object({ q: z.string().optional(), worktreeId: z.string().optional() })
 
 /** `sessions` stops a deleted project's conversations; tests that delete none leave it out. */
-type ProjectRouteServices = Pick<Services, 'attachments' | 'terminals'> & Partial<Pick<Services, 'sessions'>> & {
+type ProjectRouteServices = Pick<Services, 'attachments' | 'terminals' | 'events'> & Partial<Pick<Services, 'sessions'>> & {
   /** Clones in progress, which the creation dialog polls. */
   cloneJobs: CloneJobs
 }
@@ -60,7 +59,7 @@ type ProjectRouteServices = Pick<Services, 'attachments' | 'terminals'> & Partia
 export function registerProjectRoutes(
   app: FastifyInstance,
   ctx: AppContext,
-  { attachments, cloneJobs, terminals, sessions }: ProjectRouteServices,
+  { attachments, cloneJobs, terminals, sessions, events }: ProjectRouteServices,
 ): void {
   // Users see projects they own or that are shared; only owners edit or delete them. An archived
   // project stays reachable here: unarchiving it goes through PATCH.
@@ -159,15 +158,12 @@ export function registerProjectRoutes(
     const { id } = request.params as { id: string }
     const user = requireUser(request)
     const { path } = openExplorerFolderBodySchema.parse(request.body)
-    return attachProjectFolder(ctx, user, id, path)
+    return attachProjectFolder(ctx, events, user, id, path)
   })
 
   app.delete('/api/projects/:id/folders/:folderId', async (request, reply) => {
     const { id, folderId } = request.params as { id: string; folderId: string }
-    assertScopeWriter(ctx, requireUser(request), id)
-    const removed = ctx.db.delete(projectFolders)
-      .where(and(eq(projectFolders.projectId, id), eq(projectFolders.id, folderId))).run()
-    if (!removed.changes) throw notFound('workspace_not_found', 'Directory not found.')
+    detachProjectFolder(ctx, events, requireUser(request), id, folderId)
     return reply.status(204).send()
   })
 
@@ -175,7 +171,7 @@ export function registerProjectRoutes(
     const user = requireUser(request)
     const body = createProjectBodySchema.parse(request.body)
 
-    const row = await createProject(ctx, user.id, body)
+    const row = await createProject(ctx, events, user.id, body)
     if ('parentDir' in body) {
       // Only the interface remembers the directory suggested for the next creation.
       rememberProjectsDir(ctx.db, user.id, body.parentDir)
@@ -202,7 +198,7 @@ export function registerProjectRoutes(
     const user = requireUser(request)
     const body = createSampleProjectBodySchema.parse(request.body)
 
-    const row = await createSampleProject(ctx, user.id, body)
+    const row = await createSampleProject(ctx, events, user.id, body)
     rememberProjectsDir(ctx.db, user.id, body.parentDir)
 
     const dto: ProjectDto = {
@@ -247,7 +243,7 @@ export function registerProjectRoutes(
       env: credentialEnv(ctx.config.paths, user.id),
       helper: credentialHelperCommand(ctx.config.paths, user.id),
       createProject: async () => {
-        const row = await insertProject(ctx, user.id, {
+        const row = await insertProject(ctx, events, user.id, {
           name: body.name,
           workspacePath: destination,
           visibility: body.visibility,
@@ -271,30 +267,11 @@ export function registerProjectRoutes(
     return job
   })
 
-  /** Manual project order. Clients send the entire displayed list; rewriting positions together avoids gaps and ties from individual moves. Positions belong to projects, like conversation positions: accounts viewing the same shared project also share its rank. */
+  /** Manual project order: see `reorderProjects`. */
   app.post('/api/projects/order', async (request) => {
     const user = requireUser(request)
     const body = reorderProjectsBodySchema.parse(request.body)
-
-    const visible = new Set(
-      ctx.db
-        .select({ id: projects.id })
-        .from(projects)
-        .where(readableProjectsFilter(user.id, { includeArchived: true }))
-        .all()
-        .map((row) => row.id),
-    )
-    // An invisible project in the list would reorder something the user cannot see:
-    // reject the entire request rather than apply a partial order.
-    const intruder = body.ids.find((id) => !visible.has(id))
-    if (intruder) throw notFound('project_not_found', 'Project not found.')
-
-    writeTransaction(ctx.db, (tx) => {
-      body.ids.forEach((id, index) => {
-        tx.update(projects).set({ position: index }).where(eq(projects.id, id)).run()
-      })
-    })
-
+    reorderProjects(ctx.db, events, user.id, body.ids)
     return { ok: true }
   })
 
@@ -308,44 +285,7 @@ export function registerProjectRoutes(
       throw forbidden('project_edit_forbidden', 'Only the owner can modify this project.')
     }
 
-    const patch: Partial<typeof projects.$inferInsert> = {}
-    if (body.name !== undefined) patch.name = body.name
-    if (body.workspacePath !== undefined) {
-      // Running runners retain their cwd until their next start:
-      // CLI working directories are fixed at launch.
-      patch.workspacePath = await assertUsableWorkspace(body.workspacePath)
-    }
-    if (body.visibility !== undefined) patch.visibility = body.visibility
-    if (body.color !== undefined) patch.color = body.color
-    if (body.defaultConfig !== undefined) {
-      // Read and rewrite the whole value: the screen edits one CLI at a time, and writing
-      // both would overwrite a preset another tab may have just saved.
-      const current = readProjectDefaults(project.defaultConfig)
-      patch.defaultConfig = serializeProjectDefaults({
-        ...current,
-        [body.defaultConfig.agent]: body.defaultConfig.config,
-      })
-    }
-    if (body.archived !== undefined) patch.archivedAt = body.archived ? Date.now() : null
-    if (body.turnCheckpoints !== undefined) patch.turnCheckpoints = body.turnCheckpoints
-    if (body.crossProjects !== undefined) patch.crossProjects = body.crossProjects
-    // Merged into the stored choices so one family's switch never resets another's.
-    if (body.agentTools !== undefined) {
-      patch.agentTools = JSON.stringify(applyAgentToolOverrides(readProjectAgentTools(project.agentTools), body.agentTools))
-    }
-    // Applied on the next runner launch; running sessions retain their memory.
-    if (body.memoryMode !== undefined) patch.memoryMode = body.memoryMode
-
-    if (Object.keys(patch).length > 0) {
-      const main = patch.workspacePath && canonicalMainFolder(patch.workspacePath)
-      writeTransaction(ctx.db, tx => {
-        if (main && tx.select({ path: projectFolders.path }).from(projectFolders)
-          .where(eq(projectFolders.projectId, id)).all().some(folder => samePath(folder.path, main))) {
-          throw conflict('project_folder_attached', 'This folder is attached to the project. Detach it before choosing it as the main folder.')
-        }
-        tx.update(projects).set(patch).where(eq(projects.id, id)).run()
-      })
-    }
+    await updateProject(ctx, events, project, body)
     return { ok: true }
   })
 
@@ -353,7 +293,7 @@ export function registerProjectRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
 
-    await deleteProject(ctx, id, user.id, attachments, terminals, sessions)
+    await deleteProject(ctx, { attachments, terminals, sessions, events }, id, user.id)
     return reply.status(204).send()
   })
 
@@ -363,13 +303,7 @@ export function registerProjectRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     loadVisibleProject(id, user.id)
-
-    ctx.db
-      .insert(projectPins)
-      .values({ projectId: id, userId: user.id, createdAt: Date.now() })
-      .onConflictDoNothing()
-      .run()
-
+    setProjectPin(ctx.db, events, id, user.id, true)
     return { pinned: true }
   })
 
@@ -377,12 +311,7 @@ export function registerProjectRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     loadVisibleProject(id, user.id)
-
-    ctx.db
-      .delete(projectPins)
-      .where(and(eq(projectPins.projectId, id), eq(projectPins.userId, user.id)))
-      .run()
-
+    setProjectPin(ctx.db, events, id, user.id, false)
     return { pinned: false }
   })
 
@@ -433,7 +362,7 @@ export function registerProjectRoutes(
       )
     }
 
-    const image = writeProjectImage(ctx.db, id, { mimeType, data, provisional: false })
+    const image = writeProjectImage(ctx.db, events, id, { mimeType, data, provisional: false })
     return { image: projectImageDto(id, image) }
   })
 
@@ -445,7 +374,7 @@ export function registerProjectRoutes(
       throw forbidden('project_edit_forbidden', 'Only the owner can modify this project.')
     }
 
-    await ctx.db.delete(projectImages).where(eq(projectImages.projectId, id))
+    removeProjectImage(ctx.db, events, id)
     return reply.status(204).send()
   })
 

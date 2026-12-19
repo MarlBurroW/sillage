@@ -8,12 +8,19 @@ import { continueInProjectBodySchema, parseAgentConfig } from '@sillage/protocol
 import type { AppContext } from '../context.js'
 import { badRequest, forbidden } from '../errors.js'
 import { createProject } from '../projects/create.js'
+import type { AppEvents } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { refuseGitInternals, resolveConversationCwd, resolveInside, resolveRealInside } from '../workspace.js'
 import { createConversation } from './create.js'
 
 /** The useful brief is explicit; the private transcript and memory are never copied implicitly. */
-export async function continueInProject(ctx: AppContext, sessions: SessionManager, source: ConversationRow, userId: string, input: unknown) {
+export async function continueInProject(
+  ctx: AppContext,
+  { sessions, events }: { sessions: Pick<SessionManager, 'sendMessage'>; events: AppEvents },
+  source: ConversationRow,
+  userId: string,
+  input: unknown,
+) {
   if (source.userId !== userId || source.projectId !== null) throw forbidden('personal_discussion_required', 'Choose one of your personal discussions.')
   const body = continueInProjectBodySchema.parse(input)
   const root = resolveConversationCwd(ctx.db, source)
@@ -27,7 +34,7 @@ export async function continueInProject(ctx: AppContext, sessions: SessionManage
     bytes += info.size
     selected.push({ path, absolute })
   }
-  const project = await createProject(ctx, userId, body.project)
+  const project = await createProject(ctx, events, userId, body.project)
   const copied: string[] = []
   try {
     const space = await statfs(project.workspacePath).catch(() => null)
@@ -41,7 +48,7 @@ export async function continueInProject(ctx: AppContext, sessions: SessionManage
       await copyFile(file.absolute, destination, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE)
       copied.push(destination)
     }
-    const row = await createConversation(ctx.db, sessions, {
+    const row = await createConversation({ db: ctx.db, sessions, events }, {
       projectId: project.id, userId, agent: source.agent, config: parseAgentConfig(source.config),
       worktreeId: null, cardId: null, title: project.name, origin: null,
       handoff: {
@@ -56,6 +63,7 @@ export async function continueInProject(ctx: AppContext, sessions: SessionManage
   } catch (error) {
     for (const file of copied) await rm(file, { force: true })
     ctx.db.delete(projects).where(eq(projects.id, project.id)).run()
+    events.listsChanged({ reach: 'shared', kinds: ['projects'] })
     if ((error as NodeJS.ErrnoException).code === 'ENOSPC') throw badRequest('handoff_disk_full', 'Not enough free space in the project folder to copy the selected files.')
     throw error
   }

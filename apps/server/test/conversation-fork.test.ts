@@ -4,13 +4,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { eq } from 'drizzle-orm'
-import { conversationHandoffs, conversations, events, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { eq, sql } from 'drizzle-orm'
+import { appSettings, conversationHandoffs, conversations, events, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import { defaultConfigFor, type AgentKind } from '@sillage/protocol'
 import { AgentRegistry, ForkError, type AgentAdapter } from '../src/agents/registry.js'
+import { canReadConversation } from '../src/conversations/access.js'
 import { loadConfig } from '../src/config.js'
 import { forkConversation } from '../src/conversations/fork.js'
+import { AppEvents } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
+import { searchMessages } from '../src/search/search-messages.js'
 import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.js'
 
 /**
@@ -51,7 +54,8 @@ async function harness(t: TestContext) {
   }
   const row = (id: string) => db.select().from(conversations).where(eq(conversations.id, id)).get()!
   const seqs = (id: string) => db.select({ seq: events.seq }).from(events).where(eq(events.conversationId, id)).all().map((event) => event.seq)
-  return { db, log, sessions, create, row, seqs, cuts, failNextFork: () => { failFork = true } }
+  const deps = { db, log, sessions, events: new AppEvents() }
+  return { db, log, sessions, deps, create, row, seqs, cuts, failNextFork: () => { failFork = true } }
 }
 
 test('a native fork belongs to the member who forks, keeps the journal up to the cut and nothing of its origin', async (t) => {
@@ -60,7 +64,7 @@ test('a native fork belongs to the member who forks, keeps the journal up to the
   h.create('neighbor', 'codex', { position: -2 })
   const cut = h.seqs('source')[0]!
 
-  const fork = await forkConversation(h.db, h.log, h.sessions, h.row('source'), 'member', { throughSeq: cut })
+  const fork = await forkConversation(h.deps, h.row('source'), 'member', { throughSeq: cut })
 
   assert.deepEqual(h.cuts, [{ throughSeq: cut }])
   assert.equal(h.row(fork.id).userId, 'member')
@@ -88,7 +92,7 @@ test('a CLI without native forks gets the retained journal as portable context, 
   h.create('source', 'copilot')
   const cut = h.seqs('source')[0]!
 
-  const fork = await forkConversation(h.db, h.log, h.sessions, h.row('source'), 'owner', { throughSeq: cut, title: 'Try blue' })
+  const fork = await forkConversation(h.deps, h.row('source'), 'owner', { throughSeq: cut, title: 'Try blue' })
 
   assert.deepEqual(h.cuts, [])
   assert.equal(fork.agentSessionId, null)
@@ -113,12 +117,12 @@ test('a cut past the end or a refusal by the CLI leaves nothing behind', async (
   const before = h.db.select().from(conversations).all().length
 
   await assert.rejects(
-    forkConversation(h.db, h.log, h.sessions, h.row('source'), 'owner', { throughSeq: h.row('source').lastSeq + 1 }),
+    forkConversation(h.deps, h.row('source'), 'owner', { throughSeq: h.row('source').lastSeq + 1 }),
     { status: 400, code: 'fork_point_unknown' },
   )
   h.failNextFork()
   await assert.rejects(
-    forkConversation(h.db, h.log, h.sessions, h.row('source'), 'owner', { throughSeq: h.row('source').lastSeq }),
+    forkConversation(h.deps, h.row('source'), 'owner', { throughSeq: h.row('source').lastSeq }),
     { status: 400, code: 'fork_failed', message: 'The CLI refused the cut.' },
   )
   assert.equal(h.db.select().from(conversations).all().length, before)
@@ -139,7 +143,7 @@ test('a fork takes its list excerpt, unread marker and live counts from the reta
   assert.equal(source.lastExcerpt, 'Painted it green')
   assert.ok(source.lastNotableSeq > cut)
 
-  const fork = await forkConversation(h.db, h.log, h.sessions, source, 'member', { throughSeq: cut })
+  const fork = await forkConversation(h.deps, source, 'member', { throughSeq: cut })
 
   const stored = h.row(fork.id)
   assert.deepEqual(fork, stored, 'the fork returned is the row as stored')
@@ -148,4 +152,63 @@ test('a fork takes its list excerpt, unread marker and live counts from the reta
   assert.equal(stored.lastNotableSeq, cut, 'the copied turn end, not the source request past the cut')
   assert.equal(stored.backgroundCount, 0)
   assert.equal(stored.loopCount, 0)
+})
+
+/** A source long enough for several slices of the journal copy (1,000 rows each). */
+function longSource(h: Awaited<ReturnType<typeof harness>>) {
+  h.create('source', 'codex', { agentSessionId: 'native' })
+  h.log.appendBatch('source', Array.from({ length: 2500 }, (_, index) => ({
+    ts: 10 + index,
+    event: { type: 'message.completed', messageId: `step${index}`, role: 'assistant', parentToolCallId: null, blocks: [{ type: 'text', text: `Beige wall, coat ${index}` }] },
+  })))
+  return h.row('source')
+}
+
+/** Journal rows without a conversation: a fork's copy in progress, under the id it will have. */
+const copying = (h: Awaited<ReturnType<typeof harness>>) =>
+  h.db.all<{ id: string }>(sql`SELECT DISTINCT conversation_id AS id FROM events WHERE conversation_id NOT IN (SELECT id FROM conversations)`).map((row) => row.id)
+
+async function midCopy(h: Awaited<ReturnType<typeof harness>>, fork: Promise<unknown>): Promise<string> {
+  let settled = false
+  void fork.then(() => { settled = true }, () => { settled = true })
+  while (copying(h).length === 0 && !settled) await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(settled, false, 'the copy ended before it could be seen')
+  return copying(h)[0]!
+}
+
+test('a fork stays out of lists, search and reads until its whole journal is copied', async (t) => {
+  const h = await harness(t)
+  const source = longSource(h)
+  const listed = () => h.db.select({ id: conversations.id }).from(conversations).all().map((row) => row.id).sort()
+  const before = listed()
+
+  const forking = forkConversation(h.deps, source, 'member', { throughSeq: source.lastSeq })
+  const id = await midCopy(h, forking)
+  assert.ok(h.seqs(id).length < source.lastSeq, 'part of the journal is written')
+  assert.deepEqual(listed(), before, 'no row to list yet')
+  assert.ok(searchMessages(h.db, 'member', 'beige', 10_000).every((hit) => hit.conversationId === 'source'), 'search finds the source only')
+  assert.equal(canReadConversation(h.db, id, 'member'), false, 'nor can a reader or the hub open it')
+
+  const fork = await forking
+  assert.equal(fork.id, id)
+  assert.equal(fork.lastSeq, source.lastSeq)
+  assert.equal(h.seqs(fork.id).length, source.lastSeq)
+  assert.ok(searchMessages(h.db, 'member', 'beige', 10_000).some((hit) => hit.conversationId === fork.id))
+  assert.equal(canReadConversation(h.db, id, 'member'), true)
+})
+
+test('a daemon stopping mid-copy answers 503 and leaves no fork, no journal rows and no record', async (t) => {
+  const h = await harness(t)
+  const source = longSource(h)
+  const before = h.db.select().from(conversations).all().length
+
+  const forking = forkConversation(h.deps, source, 'member', { throughSeq: source.lastSeq })
+  await midCopy(h, forking)
+  await h.log.stopCopies()
+  await assert.rejects(forking, { status: 503, code: 'fork_interrupted' })
+
+  assert.equal(h.db.select().from(conversations).all().length, before)
+  assert.deepEqual(copying(h), [])
+  assert.equal(h.db.select().from(conversationHandoffs).all().length, 0)
+  assert.equal(h.db.select().from(appSettings).all().filter((row) => row.key.startsWith('forkCopy:')).length, 0)
 })

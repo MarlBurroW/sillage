@@ -2,14 +2,28 @@ import { eq } from 'drizzle-orm'
 import { cards, conversations, projects } from '@sillage/db'
 import type { AttachmentStore } from '../attachments/store.js'
 import type { AppContext } from '../context.js'
+import type { ListEvents } from '../events/app-events.js'
 import { forbidden, notFound } from '../errors.js'
 import { dropConversation } from '../search/search-index.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { SkillLibrary } from '../skill-library/store.js'
 import type { TerminalManager } from '../terminals/terminal-manager.js'
 
-/** UI and assistant deletion share ownership checks and cleanup; the workspace is never removed. */
-export async function deleteProject(ctx: AppContext, id: string, userId: string, attachments: AttachmentStore, terminals: TerminalManager, sessions?: SessionManager): Promise<void> {
+/**
+ * UI and assistant deletion share ownership checks and cleanup; the workspace is never removed.
+ * `sessions` stops the project's conversations; tests that delete none leave it out.
+ */
+export async function deleteProject(
+  ctx: AppContext,
+  { attachments, terminals, sessions, events }: {
+    attachments: Pick<AttachmentStore, 'removeForConversations' | 'removeForCards'>
+    terminals: Pick<TerminalManager, 'closeForProject'>
+    sessions?: Pick<SessionManager, 'terminate'>
+    events: ListEvents
+  },
+  id: string,
+  userId: string,
+): Promise<void> {
   const project = ctx.db.select().from(projects).where(eq(projects.id, id)).get()
   if (!project) throw notFound('project_not_found', 'Project not found.')
   if (project.ownerId !== userId) throw forbidden('project_delete_forbidden', 'Only the owner can delete this project.')
@@ -22,4 +36,6 @@ export async function deleteProject(ctx: AppContext, id: string, userId: string,
   terminals.closeForProject(id)
   new SkillLibrary(ctx.db, ctx.config.paths.skillLibrary).removeProject(id)
   ctx.db.delete(projects).where(eq(projects.id, id)).run()
+  // No kinds: its sessions, cards, topics, schedules and actions went with it.
+  events.listsChanged({ reach: 'shared' })
 }

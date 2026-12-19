@@ -15,6 +15,7 @@ import { registerErrorHandler } from '../src/http/errors.js'
 import { registerProjectCreationRoutes } from '../src/http/v1/projects.js'
 import { registerDiscoveryRoutes } from '../src/http/v1/discovery.js'
 import { loadProjectForToken } from '../src/http/v1/access.js'
+import { AppEvents } from '../src/events/app-events.js'
 
 async function harness(t: TestContext, scopes: ApiScope[] = ['projects:read', 'projects:write'], projectIds: string[] = []) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-api-projects-'))
@@ -34,7 +35,7 @@ async function harness(t: TestContext, scopes: ApiScope[] = ['projects:read', 'p
   })
   registerErrorHandler(app)
   const ctx = { db, config: {} as Config }
-  registerProjectCreationRoutes(app, ctx)
+  registerProjectCreationRoutes(app, ctx, new AppEvents())
   registerDiscoveryRoutes(app, ctx, {} as AgentRegistry, {} as SessionManager)
   t.after(() => app.close())
   const headers = { authorization: `Bearer ${secret}` }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { ConversationDto, ConversationMetrics, ConversationStatus } from '@sillage/protocol'
 import { wsClient, type StatusWatcher } from './ws-client'
+import { listFamilies } from './list-kinds'
 import { queryKeys } from './query-keys'
 
 /**
@@ -180,6 +181,8 @@ export function useStatusFeed(): void {
  */
 export function statusFeed(queryClient: QueryClient): StatusWatcher & { dispose: () => void } {
   let listsTimer: number | null = null
+  /** Kinds the burst named so far; `null` once one signal named none, which rereads everything. */
+  let listKinds: Set<string> | null = new Set()
 
   return {
     onStatus: ({
@@ -244,28 +247,23 @@ export function statusFeed(queryClient: QueryClient): StatusWatcher & { dispose:
       void queryClient.invalidateQueries({ queryKey: queryKeys.projectFolders.root() })
       void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
     },
-    onListsChanged: () => {
+    onListsChanged: (kinds) => {
+      if (listKinds) {
+        if (kinds?.length) for (const kind of kinds) listKinds.add(kind)
+        else listKinds = null
+      }
       if (listsTimer !== null) return
       listsTimer = window.setTimeout(() => {
         listsTimer = null
-        void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.schedules.root() })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.actions.root() })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.worktreeStatus.root() })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.projectFolders.root() })
-        // Agents attach their sessions to cards and grow the tag catalog outside any route.
-        void queryClient.invalidateQueries({ queryKey: queryKeys.cards.root() })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.cardTags.root() })
-        // Anyone in a shared project, and agents, add, rename and fill topics.
-        void queryClient.invalidateQueries({ queryKey: queryKeys.topics.root() })
-        // The open thread's header must also reflect renames or deletion elsewhere without requiring navigation away.
-        void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.root() })
+        const families = listFamilies(listKinds ? [...listKinds] : undefined)
+        listKinds = new Set()
+        for (const queryKey of families) void queryClient.invalidateQueries({ queryKey })
       }, LISTS_REFRESH_DELAY_MS)
     },
     dispose: () => {
       if (listsTimer !== null) clearTimeout(listsTimer)
       listsTimer = null
+      listKinds = new Set()
     },
   }
 }

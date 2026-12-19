@@ -50,7 +50,7 @@ function sidebar() {
   const watcher: StatusWatcher = {
     onStatus: (update) => heard.push(`${update.conversationId} ${update.status}`),
     onResync: () => heard.push('resync'),
-    onListsChanged: () => heard.push('lists'),
+    onListsChanged: (kinds) => heard.push(kinds ? `lists ${kinds.join(' ')}` : 'lists'),
   }
   return { watcher, heard }
 }
@@ -326,8 +326,10 @@ test('statuses reach the sidebar for every thread; thread messages only the view
     status('c2', 'running'), event('c2', 4), { t: 'title', conversationId: 'c2', title: 'Other' },
     status('c1', 'running'), event('c1', 1), { t: 'title', conversationId: 'c1', title: 'Mine' },
     { t: 'catchup', conversationId: 'c1', fromSeq: 1, toSeq: 900 }, { t: 'lists-changed' },
+    { t: 'lists-changed', kinds: ['cards', 'topics'] },
   ] satisfies ServerMessage[]) latest().say(message)
-  assert.deepEqual(side.heard, ['c2 running', 'c1 running', 'lists'])
+  // What changed reaches the sidebar as the server named it; a server before kinds names nothing.
+  assert.deepEqual(side.heard, ['c2 running', 'c1 running', 'lists', 'lists cards topics'])
   assert.deepEqual(thread.heard, ['disconnected', 'connected', 'status running', 'event 1', 'title Mine', 'catchup'])
 })
 

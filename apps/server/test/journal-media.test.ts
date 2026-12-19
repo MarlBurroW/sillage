@@ -89,7 +89,7 @@ test('forks share the files; the collector removes them once no conversation nee
   log.append('source', viewed(image))
   log.append('source', viewed(image))
   assert.equal(files().length, 1, 'the same bytes are stored once')
-  log.copyThrough('source', 'fork', 2)
+  await log.copyThrough('source', 'fork', 2)
   db.delete(conversations).where(eq(conversations.id, 'source')).run()
 
   const maintenance = new JournalMediaMaintenance(db, media, async () => Infinity)

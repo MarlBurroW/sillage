@@ -55,8 +55,12 @@ export interface StatusWatcher {
    * reload displayed data from its source.
    */
   onResync(): void
-  /** A project or conversation was added, removed, or edited elsewhere. */
-  onListsChanged(): void
+  /**
+   * A list changed elsewhere. `kinds` names what changed when the server knows (see protocol
+   * `LIST_KINDS`); absent, every list may have. Strings rather than `ListKind`: a newer server may
+   * name a kind this client does not know.
+   */
+  onListsChanged(kinds?: readonly string[]): void
 }
 
 const MAX_BACKOFF_MS = 15_000
@@ -409,7 +413,7 @@ class WsClient {
     }
 
     if (message.t === 'lists-changed') {
-      for (const watcher of this.statusWatchers) watcher.onListsChanged()
+      for (const watcher of this.statusWatchers) watcher.onListsChanged(message.kinds)
       return
     }
 

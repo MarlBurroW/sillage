@@ -244,7 +244,10 @@ same way for the account their session runs for: `edit_instructions` and
 `write_instructions` in project scope and `set_project_image` take the project owner's
 session, global instructions an administrator's (`actingAccountOwnsProject` in
 `sillage-mcp.mjs`, the twin of `assertScopeWriter`). Covered by
-`apps/server/test/scope-rule.test.ts`.
+`apps/server/test/scope-rule.test.ts`. `set_project_image` goes on to the daemon
+(`agent_requests`), which checks the owner again, reads and classifies the file like an
+upload and writes the image, so other tabs show it; the MCP server resolves a relative
+path against the session's directory first.
 
 Code: `apps/server/src/agents/mcp-install.ts`, the answer route in `http/routes/mcp.ts`,
 the form in `apps/web/src/components/chat/McpInstallPrompt.tsx`, the project page section

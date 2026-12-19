@@ -192,6 +192,7 @@ const REQUEST_WAIT_MS = {
   // `git worktree add` checks out the whole tree, taking seconds for large repositories.
   create_worktree: 60000,
   attach_project_folder: 15000,
+  set_project_image: 15000,
   // The first progress assessment launches several Git commands per tree.
   list_worktrees: 30000,
   // Stops services in the tree, then `git worktree remove` deletes it file by file.
@@ -240,21 +241,6 @@ const PEER_HISTORY_LIMIT = 20
 /** Relay safeguards informing senders immediately when messages will be held. Must match `apps/server/src/sessions/session-relay.ts`, the authoritative decision maker, which this standalone module cannot import. */
 const MAX_HOPS = 6
 const WAKES_PER_HOUR = 6
-
-/** Project image size and classification must match protocol `MAX_PROJECT_IMAGE_BYTES` and `apps/server/src/projects/image.ts`, which this module cannot import. */
-const MAX_PROJECT_IMAGE_BYTES = 1024 * 1024
-
-function sniffProjectImage(buffer) {
-  const head = buffer.subarray(0, 4).toString('latin1')
-  if (head === '\x89PNG') return 'image/png'
-  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg'
-  if (head === 'GIF8') return 'image/gif'
-  if (head === 'RIFF' && buffer.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp'
-  if (!buffer.includes(0) && /<svg[\s>]/i.test(buffer.subarray(0, 4096).toString('utf8'))) {
-    return 'image/svg+xml'
-  }
-  return null
-}
 
 /** SILLAGE.md section limit matching protocol `MAX_INSTRUCTIONS_CHARS`. */
 const MAX_INSTRUCTIONS_CHARS = 40000
@@ -2878,18 +2864,6 @@ function moveCard(cardId, column) {
   )
 }
 
-function setProjectImage(mimeType, data, provisional) {
-  writeDb()
-    .prepare(
-      `INSERT INTO project_images (project_id, mime_type, data, provisional, updated_at)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (project_id) DO UPDATE SET
-         mime_type = excluded.mime_type, data = excluded.data,
-         provisional = excluded.provisional, updated_at = excluded.updated_at`,
-    )
-    .run(callScope().projectId, mimeType, data, provisional ? 1 : 0, Date.now())
-}
-
 /** Project instruction mode. Must match `resolveInstructionsMode` in `apps/server/src/instructions/store.ts`: projects predating this setting follow repositories when instruction files exist. */
 function projectInstructionsMode() {
   const project = db
@@ -3786,42 +3760,12 @@ async function callTool(name, args) {
     }
     const path = typeof args?.path === 'string' ? args.path.trim() : ''
     if (!path) return { ...text('The `path` parameter is required.'), isError: true }
-    const provisional = args?.provisional === true
-
-    const file = resolve(path)
-    let data
-    try {
-      // Check size before reading: accidentally referenced videos or archives must
-      // not enter memory merely to be rejected.
-      const info = statSync(file)
-      if (!info.isFile()) return { ...text(`${file} is not a file.`), isError: true }
-      if (info.size > MAX_PROJECT_IMAGE_BYTES) {
-        return {
-          ...text(
-            `Image too large (${Math.round(info.size / 1024)} KiB, maximum ${MAX_PROJECT_IMAGE_BYTES / 1024} KiB). It is displayed at a small size: resize to 256 pixels per side and retry.`,
-          ),
-          isError: true,
-        }
-      }
-      data = readFileSync(file)
-    } catch (error) {
-      return { ...text(`Cannot read ${file}: ${error.message}`), isError: true }
+    if (!CURRENT_CONVERSATION && !USER) {
+      return { ...text('This session has no identity: Sillage would not know whom to act for.'), isError: true }
     }
-
-    const mimeType = sniffProjectImage(data)
-    if (!mimeType) {
-      return {
-        ...text(`${file} is not a recognized image. Accepted formats: PNG, JPEG, GIF, WebP, SVG.`),
-        isError: true,
-      }
-    }
-
-    setProjectImage(mimeType, data, provisional)
-    return text(
-      provisional
-        ? 'Project image set as provisional: later sessions will be reminded to replace it when the project has a real logo.'
-        : 'Project image updated.',
-    )
+    // The daemon writes the image so other tabs see it, and checks the file there: resolved here,
+    // where a relative path means the session's directory.
+    return requestDaemon('set_project_image', { path: resolve(path), provisional: args?.provisional === true })
   }
 
   if (name === 'send_session_message') {

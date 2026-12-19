@@ -4,6 +4,7 @@ import { and, eq, isNull, min } from 'drizzle-orm'
 import { conversationHandoffs, conversations, type ConversationRow, type Db } from '@sillage/db'
 import type { AgentConfig, AgentKind } from '@sillage/protocol'
 import type { OutgoingAttachment } from '../agents/types.js'
+import { conversationChange, type ListEvents } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { assertTopicInProject } from '../topics/topics.js'
 
@@ -64,10 +65,16 @@ export interface CreateConversationInput {
   }
 }
 
+/** What creating a conversation writes to, starts and announces. */
+export interface CreateConversationDeps {
+  db: Db
+  sessions: Pick<SessionManager, 'sendMessage'>
+  events: ListEvents
+}
+
 /** Creates conversations and sends their first message. Shared by interface and API: terminology differs but the action is identical, and duplicated code would diverge at the first added field. */
 export async function createConversation(
-  db: Db,
-  sessions: SessionManager,
+  { db, sessions, events }: CreateConversationDeps,
   input: CreateConversationInput,
 ): Promise<ConversationRow> {
   // Place first within the project, matching the previous date order:
@@ -163,9 +170,8 @@ export async function createConversation(
     }
   }
 
-  // Sessions created outside a list route (start_session, continue_in_project, schedules,
-  // automations) would otherwise stay missing from open sidebars until a reload, as a session
-  // without a first turn never emits a status that could reveal it.
-  sessions.statusBus.emit('lists')
+  // Every door announces it here, the interface, the API, agents, schedules and automations
+  // alike: a session without a first turn never emits a status that could reveal it.
+  events.listsChanged(conversationChange(row))
   return row
 }

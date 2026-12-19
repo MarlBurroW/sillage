@@ -130,13 +130,24 @@ export function checkMigrations(db: Db, migrationsFolder: string): MigrationChec
 }
 
 export function runMigrations(db: Db, migrationsFolder: string): void {
-  // SQLite ignores foreign_keys changes inside a transaction. Drizzle rebuilds tables
-  // in its migration transaction; disabling beforehand prevents DROP from cascading into journals.
-  const enabled = db.all<{ foreign_keys: number }>(sql`PRAGMA foreign_keys`)[0]?.foreign_keys === 1
-  if (enabled) db.run(sql`PRAGMA foreign_keys = OFF`)
+  // Drizzle rebuilds tables in its migration transaction: unchecked, a DROP does not cascade into journals.
+  withoutForeignKeys(db, () => migrate(db, { migrationsFolder }))
+}
+
+/**
+ * Runs `body`, which opens its own transactions, with foreign keys unchecked on this connection,
+ * then checks them again. The connection is synchronous: no other statement runs in between.
+ * SQLite ignores the switch inside a transaction, so called from one this throws rather than run
+ * `body` checked after all.
+ */
+export function withoutForeignKeys<T>(db: Db, body: () => T): T {
+  const checked = () => db.all<{ foreign_keys: number }>(sql`PRAGMA foreign_keys`)[0]?.foreign_keys === 1
+  if (!checked()) return body()
+  db.run(sql`PRAGMA foreign_keys = OFF`)
   try {
-    migrate(db, { migrationsFolder })
+    if (checked()) throw new Error('Foreign keys cannot be switched off inside a transaction.')
+    return body()
   } finally {
-    if (enabled) db.run(sql`PRAGMA foreign_keys = ON`)
+    db.run(sql`PRAGMA foreign_keys = ON`)
   }
 }

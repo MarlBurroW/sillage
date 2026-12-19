@@ -214,13 +214,13 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
 
   registerHealthRoutes(app, lifecycle)
   registerAuthRoutes(app, ctx)
-  registerProjectRoutes(app, ctx, { attachments, cloneJobs: new CloneJobs(), terminals, sessions })
+  registerProjectRoutes(app, ctx, { attachments, cloneJobs: new CloneJobs(), terminals, sessions, events: services.events })
   registerConversationRoutes(app, ctx, services)
   registerExportRoutes(app, ctx, log, lifecycle)
   registerCheckpointRoutes(app, ctx, sessions)
   registerSessionMessageRoutes(app, ctx, relay)
   registerClaudeSessionRoutes(app, ctx, services)
-  registerNativeSessionImportRoutes(app, ctx, sessions, registry)
+  registerNativeSessionImportRoutes(app, ctx, services)
   registerFsRoutes(app, ctx)
   const cliInstaller = new CliInstaller(ctx.config.paths.agents, {
     acquire: async (kind) => {
@@ -271,7 +271,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   // Stateless beside the agent-side instance in createServices: the open request lives in the journal.
   registerGitAccessRoutes(app, ctx, { log, requests: new GitAccessRequests(log, sessions, gitCredentials, undefined, child('git-access')), credentials: gitCredentials, catalog: repoCatalog })
   // Stateless too: a welcome conversation's open cards live in its journal.
-  registerWelcomeRoutes(app, ctx, new WelcomeConversations(ctx, log, sessions, registry, INSTANCE_PROFILE))
+  registerWelcomeRoutes(app, ctx, new WelcomeConversations(ctx, log, sessions, services.events, registry, INSTANCE_PROFILE))
   // So do agents' offers to turn a feature on.
   registerFeatureProposalRoutes(app, ctx, new FeatureProposals(ctx.db, log, INSTANCE_PROFILE, { settingsChanged: (userId) => notifications.settingsChanged(userId) }))
   const claudeHostStatus = new ClaudeHostStatus(ctx.db, () => registry.adapter('claude').cli.executable(), notifications, undefined, ctx.config.agents.claude.enabled, child('claude-host'))
@@ -293,7 +293,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   })
   registerWorktreeRoutes(app, ctx, worktreeStatus, worktreeCleanup)
   registerCardRoutes(app, ctx, attachments, board)
-  registerTopicRoutes(app, ctx, sessions.statusBus)
+  registerTopicRoutes(app, ctx, services)
   registerBoardLinkRoutes(app, ctx, board)
   registerUserRoutes(app, ctx)
   registerApiTokenRoutes(app, ctx, registry)
@@ -304,13 +304,13 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerNotificationRoutes(app, ctx, notifications, new NotificationActions(ctx, notifications, decisions, tasks, actions))
   registerSearchRoutes(app, ctx)
   registerPaletteRoutes(app, ctx, skillLibrary)
-  registerSettingsRoutes(app, ctx, scheduler)
+  registerSettingsRoutes(app, ctx, scheduler, services.events)
   registerScheduleRoutes(app, ctx, services)
   registerBenchmarkRoutes(app, ctx, benchmarkRunner)
   registerBenchmarkPresetRoutes(app, ctx, prices)
   registerConsumptionRoutes(app, ctx, prices, turnUsage)
-  registerAutomationRoutes(app, ctx, automations)
-  registerActionRoutes(app, ctx, sessions, actions)
+  registerAutomationRoutes(app, ctx, automations, services.events)
+  registerActionRoutes(app, ctx, sessions, services.events, actions)
   registerSttRoutes(app, ctx, secrets)
   registerVoiceRoutes(app, ctx, secrets)
   const news = registerNewsRoutes(app, ctx, services.news)

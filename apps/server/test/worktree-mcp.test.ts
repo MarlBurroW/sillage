@@ -18,6 +18,7 @@ import type { TerminalManager } from '../src/terminals/terminal-manager.js'
 import { WorktreeCleanup } from '../src/worktrees/cleanup.js'
 import { linkedWorktreePaths } from '../src/worktrees/linked.js'
 import { WorktreeStatusService } from '../src/worktrees/status-service.js'
+import { AppEvents, type ListsChange } from '../src/events/app-events.js'
 
 /** Agent-created worktrees: real MCP subprocess, daemon request sweeps and a real repository. */
 function git(cwd: string, ...args: string[]): string {
@@ -55,8 +56,11 @@ function harness(t: TestContext) {
   const status = new WorktreeStatusService(db, new EventLog(db))
   const terminals = { underCwd: () => [] as string[], close: () => undefined } as unknown as TerminalManager
   const dropped: string[] = []
-  const cleanup = new WorktreeCleanup(db, join(dir, 'data'), status, terminals, async (id) => { dropped.push(id) })
-  const requests = new AgentRequests({ db, config }, { sessions: {} as SessionManager, registry: {} as AgentRegistry, worktreeStatus: status, worktreeCleanup: cleanup })
+  const events = new AppEvents()
+  const changes: ListsChange[] = []
+  events.on('listsChanged', (change) => changes.push(change))
+  const cleanup = new WorktreeCleanup(db, events, join(dir, 'data'), status, terminals, async (id) => { dropped.push(id) })
+  const requests = new AgentRequests({ db, config }, { events, sessions: {} as SessionManager, registry: {} as AgentRegistry, worktreeStatus: status, worktreeCleanup: cleanup })
 
   const rpc = async (message: object, conversation = 'agent') => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
@@ -76,7 +80,7 @@ function harness(t: TestContext) {
   const call = async (name: string, args: object, conversation?: string) =>
     (await rpc({ method: 'tools/call', params: { name, arguments: args } }, conversation)) as { content: { text: string }[]; isError?: boolean }
 
-  return { db, repo, config, rpc, call, dropped, requests }
+  return { db, repo, config, rpc, call, dropped, changes, requests }
 }
 
 test('les trois outils sont proposés aux sessions', async (t) => {
@@ -148,7 +152,7 @@ test('create_worktree refuse un nom ou une base qui serait lu comme autre chose'
 })
 
 test('remove_worktree : fusionné sans force, tout le reste avec force, jamais son propre arbre', async (t) => {
-  const { db, repo, config, call, dropped } = harness(t)
+  const { db, repo, config, call, dropped, changes } = harness(t)
   const missing = await call('remove_worktree', {})
   assert.equal(missing.isError, true)
   assert.match(missing.content[0]!.text, /`worktree` parameter is required/)
@@ -198,9 +202,12 @@ test('remove_worktree : fusionné sans force, tout le reste avec force, jamais s
   assert.equal(blocked.isError, true)
   assert.match(blocked.content[0]!.text, /“Busy” is still working in this tree/)
   db.update(conversations).set({ status: 'idle' }).where(eq(conversations.id, 'busy')).run()
+  changes.length = 0
   const archived = await call('remove_worktree', { worktree: 'feat/lived' })
   assert.equal(archived.isError, undefined, archived.content[0]?.text)
   assert.match(archived.content[0]!.text, /2 session\(s\) that lived there archived/)
+  // The tabs drop them from their active lists, as for a cleanup from the interface.
+  assert.deepEqual(changes, [{ reach: 'shared', kinds: ['conversations'] }])
   assert.ok(db.select().from(conversations).where(eq(conversations.id, 'idle')).get()?.archivedAt)
   assert.deepEqual(dropped.sort(), ['busy', 'idle'])
 

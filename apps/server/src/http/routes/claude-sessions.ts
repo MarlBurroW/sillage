@@ -13,6 +13,7 @@ import { type TranslatedEvent } from '../../agents/claude/transcript.js'
 import { importPreparedTranscript, prepareTranscript, savedTranscript } from '../../agents/claude/transcript-sync.js'
 import { TranscriptChanged } from '../../agents/claude/transcript-reader.js'
 import type { EventLog } from '../../events/event-log.js'
+import { discardFailedImport } from '../../conversations/delete.js'
 import { readUserSettings } from '../../settings/user-settings.js'
 import { resolveConversationCwd } from '../../workspace.js'
 import { samePath } from '../../agents/paths.js'
@@ -41,7 +42,7 @@ function importTitle(info: { customTitle?: string; summary?: string } | null, fi
 export function registerClaudeSessionRoutes(
   app: FastifyInstance,
   ctx: AppContext,
-  { log, sessions, registry }: Pick<Services, 'log' | 'sessions' | 'registry'>,
+  { log, sessions, events, registry }: Pick<Services, 'log' | 'sessions' | 'events' | 'registry'>,
 ): void {
   const syncing = new Map<string, Promise<ClaudeSyncDto>>()
   const loadProject = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
@@ -192,10 +193,12 @@ export function registerClaudeSessionRoutes(
     }
     try {
       const { lastSeq } = await importPreparedTranscript({ prepared, db: ctx.db, log, id: row.id, cwd: project.workspacePath, lastSeq: 0, opening, release: async () => true })
+      // Announced once its journal is in: a row whose import fails is removed again.
+      events.listsChanged({ reach: 'shared', kinds: ['conversations'] })
       return reply.status(201).send(conversationToDto({ ...row, lastSeq }, user.id, 0, null, false))
     } catch (error) {
       // A failed initial import must not reserve the native ID with a partial journal.
-      ctx.db.delete(conversations).where(eq(conversations.id, row.id)).run()
+      discardFailedImport(ctx.db, row.id)
       throw error
     }
   })
