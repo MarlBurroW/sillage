@@ -574,6 +574,7 @@
      }
     ],
     "keywords": [
+     "self-hosted server",
      "install",
      "script",
      "docker",
@@ -623,6 +624,7 @@
      }
     ],
     "keywords": [
+     "installer sur un serveur",
      "installer",
      "script",
      "docker",
@@ -681,6 +683,9 @@
      }
     ],
     "keywords": [
+     "open on the go",
+     "use phone",
+     "resume on phone",
      "phone",
      "tablet",
      "mobile",
@@ -736,6 +741,9 @@
      }
     ],
     "keywords": [
+     "ouvrir en déplacement",
+     "utiliser le téléphone",
+     "reprendre sur téléphone",
      "téléphone",
      "tablette",
      "mobile",
@@ -799,6 +807,7 @@
      }
     ],
     "keywords": [
+     "connect Claude Code",
      "claude code",
      "codex",
      "opencode",
@@ -857,6 +866,7 @@
      }
     ],
     "keywords": [
+     "connecter Claude Code",
      "claude code",
      "codex",
      "opencode",
@@ -930,6 +940,8 @@
      }
     ],
     "keywords": [
+     "second account",
+     "multiple accounts",
      "subscription",
      "api key",
      "billing",
@@ -1000,6 +1012,8 @@
      }
     ],
     "keywords": [
+     "deuxième compte",
+     "multicompte",
      "abonnement",
      "clé d’api",
      "facturation",
@@ -1054,6 +1068,7 @@
      }
     ],
     "keywords": [
+     "spending limits",
      "quota",
      "rate limit",
      "5h",
@@ -1100,6 +1115,7 @@
      }
     ],
     "keywords": [
+     "limiter les dépenses",
      "quota",
      "limite de débit",
      "5h",
@@ -1158,6 +1174,9 @@
      }
     ],
     "keywords": [
+     "message queue",
+     "stop an agent",
+     "cancel",
      "session",
      "thread",
      "chat",
@@ -1223,6 +1242,9 @@
      }
     ],
     "keywords": [
+     "file de messages",
+     "interrompre un agent",
+     "arrêter",
      "session",
      "fil",
      "chat",
@@ -1609,6 +1631,8 @@
      }
     ],
     "keywords": [
+     "hand over",
+     "switch from Claude to Codex",
      "handoff",
      "continue",
      "another CLI",
@@ -1633,7 +1657,7 @@
      "coordinate-sessions"
     ],
     "translated": true,
-    "markdown": "# Switch agents, fork and link conversations\n\n> Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.\n\n- Where: **Continue in another CLI...**\n- Where: **Move to another project**\n- Where: **Fork**\n- Where: **Shortcuts › Session**\n- Who: Anyone who can read a conversation can continue it in another CLI or copy its reference; the new conversation is theirs. Forking and moving are for the conversation's owner.\n- Editions: Desktop and Server\n\nAn agent's session belongs to its CLI: you cannot change the agent of a conversation. Sillage gives you four ways around that, each starting a new thread or relocating one without losing the history: continue in another CLI, fork from a message, point to another conversation, or move a conversation to another project.\n\n![The dialog that continues a conversation in another CLI](https://usesillage.dev/screenshots/handoff-light.webp)\n\n## Continue in another CLI\n\nUse it when another agent suits the next step better, or when the first one has hit its limit.\n\n1. Open the conversation and click **Continue in another CLI...** in the header.\n2. Under **Continue with**, pick a CLI. The one in use is not offered.\n3. Pick its **Model** and, if you have several, its **Account**.\n4. Choose **Context carried over**: 8k, 16k (the default), 32k or 64k tokens.\n5. Click the \"Continue with …\" button, which names the chosen CLI.\n\nThe new conversation opens in the same worktree, on the same card and topic. It shows **Ready to continue** with the **Transferred context**: click **Continue with this context** to let the agent pick up from there, or write your next request in the composer. Your request is never shortened and becomes the first message of the thread.\n\n### What the next agent receives\n\nThe agent does not get a summary. It receives a selection of the old thread, in full text, with roles, in this priority order:\n\n1. the original request;\n2. the latest exchanges, working backward without skipping messages (interrupted turns are marked as partial);\n3. the tool calls inside that window, most recent first, with long inputs and outputs truncated.\n\nWhat does not fit is replaced by a reference saying which messages are missing, and the agent can read them back with the Sillage MCP server's `read_conversation` tool. Reasoning, attachments and each CLI's native tool state are not transferred. The budget is counted conservatively, one token per byte, so a larger budget leaves less room for the work ahead.\n\nThe block stays in the new conversation's instructions for its whole life. **Session details** in the header shows the exact text under **Context carried over from the source**, with a chip that links back to the source.\n\nProject memory is shared between CLIs and can contradict the transferred thread when an earlier session wrote something else: the agent is told the continued thread takes precedence.\n\n## Fork from a message\n\nA fork starts a new conversation with the same CLI that continues the history up to the message before the one you chose.\n\n1. Point at one of your messages and click **Fork**.\n2. Read the confirmation (**Fork from this message?**) and click **Fork**.\n\nThe original is untouched. The chosen message comes back in the branch's composer so you can rephrase it. The branch keeps the card and is titled like the original with \"(branche)\" added. For Claude Code, Codex, OpenCode and Grok Build the fork is native: the CLI branches its own session. Antigravity and Copilot have no native fork, so the branch starts a new session that receives the history as portable context, as in a handoff. The same holds for a conversation that was moved to another project.\n\n## Reference another conversation\n\nType `@@` in the composer to search sessions by title, agent or id. Pick one with <kbd>Enter</kbd> or <kbd>Tab</kbd>: the field shows its title, tinted, with the session's details on hover, and the agent receives a `session:` reference. The title goes as one piece: <kbd>Backspace</kbd> removes it whole. The sent message shows it as a link with a preview. Archived sessions appear once you type a search. In a project conversation, the **Shortcuts** menu under the composer also offers **Session**. **Copy reference** in a session's menu copies its reference to paste anywhere, and a pasted Sillage conversation address works too.\n\nReferences in your messages and in the agent's replies show the session's title, agent and state, and open the original thread. An agent receiving a reference can read that conversation through its Sillage tools.\n\nIn a project, the picker offers **Sessions in this project**. If the project has **Act on my other projects** turned on (**Project settings › Agents**), it offers **Sessions of your projects** instead, and references to those projects work. In a personal discussion it lists all the sessions you can read. A session you cannot read shows **Session unavailable**.\n\n## Move a conversation to another project\n\nUse it when a session was started in the wrong project.\n\n1. Click **Move to another project** in the header.\n2. Choose the **Destination project** (any project you own or that is shared, unless archived) and click **Move session**.\n\nThe conversation keeps its id, title, history, attachments and favorite mark, and its old link still opens it. If the agent is working, the move waits for the turn and background work to end. The next message starts a new native thread in the destination folder, with that project's instructions, memory, skills and MCP servers; the agent receives selected past messages and can reread the rest. Files and project memory are not moved. The card, topic and worktree are detached, and earlier revert points no longer apply. Moving into a shared project makes the conversation readable to its members (**This project is shared: its members will be able to read this conversation.**).\n\nOnly the owner can move a conversation. Personal discussions, scheduled runs and benchmark runs cannot be moved; a discussion becomes a project through **Create a project** (see [personal discussions](personal-discussions.md)). An agent can do the same with its `move_session` tool, after asking you for the destination.\n"
+    "markdown": "# Switch agents, fork and link conversations\n\n> Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.\n\n- Where: **Continue in another CLI...**\n- Where: **Move to another project**\n- Where: **Fork**\n- Where: **Shortcuts › Session**\n- Who: Anyone who can read a conversation can continue it in another CLI or copy its reference; the new conversation is theirs. Forking and moving are for the conversation's owner.\n- Editions: Desktop and Server\n\nEach conversation stays with the CLI that started it. To switch agents, open a linked conversation and choose how much of the original thread to carry over. You can also fork from a message, reference another conversation or move a thread to a different project.\n\n![Handoff from Claude Code with Codex selected and a context budget of 16k tokens](https://usesillage.dev/screenshots/handoff-light.webp)\n\n## Continue in another CLI\n\nFor example, ask Codex to review a change Claude Code just made, or pick up the work when Claude Code hits its limit.\n\n1. Open the conversation and click **Continue in another CLI...** in the header.\n2. Under **Continue with**, pick a CLI. The one in use is not offered.\n3. Pick its **Model** and, if you have several, its **Account**.\n4. Under **Context carried over**, keep the default budget of 16k tokens or choose 8k, 32k or 64k.\n5. Click the \"Continue with …\" button, which names the chosen CLI.\n\nThe new conversation opens in the same worktree, on the same card and topic. It shows **Ready to continue** with the **Transferred context**: click **Continue with this context** to let the agent pick up from there, or write your next request in the composer. Your request is never shortened and becomes the first message of the thread.\n\n### What the next agent receives\n\nThe agent does not get a summary. It receives a selection of the old thread, in full text, with roles, in this priority order:\n\n1. the original request;\n2. the latest exchanges, working backward without skipping messages (interrupted turns are marked as partial);\n3. the tool calls inside that window, most recent first, with long inputs and outputs truncated.\n\nWhat does not fit is replaced by a reference saying which messages are missing, and the agent can read them back with the Sillage MCP server's `read_conversation` tool. Reasoning, attachments and each CLI's native tool state are not transferred. The budget is counted conservatively, one token per byte, so a larger budget leaves less room for the work ahead.\n\nThe block stays in the new conversation's instructions for its whole life. **Session details** in the header shows the exact text under **Context carried over from the source**, with a chip that links back to the source.\n\nProject memory is shared between CLIs and can contradict the transferred thread when an earlier session wrote something else: the agent is told the continued thread takes precedence.\n\n## Fork from a message\n\nA fork starts a new conversation with the same CLI that continues the history up to the message before the one you chose.\n\n1. Point at one of your messages and click **Fork**.\n2. Read the confirmation (**Fork from this message?**) and click **Fork**.\n\nThe original is untouched. The chosen message comes back in the branch's composer so you can rephrase it. The branch keeps the card and is titled like the original with \"(branche)\" added. For Claude Code, Codex, OpenCode and Grok Build the fork is native: the CLI branches its own session. Antigravity and Copilot have no native fork, so the branch starts a new session that receives the history as portable context, as in a handoff. The same holds for a conversation that was moved to another project.\n\n## Reference another conversation\n\nType `@@` in the composer to search sessions by title, agent or id. Pick one with <kbd>Enter</kbd> or <kbd>Tab</kbd>: the field shows its title, tinted, with the session's details on hover, and the agent receives a `session:` reference. The title goes as one piece: <kbd>Backspace</kbd> removes it whole. The sent message shows it as a link with a preview. Archived sessions appear once you type a search. In a project conversation, the **Shortcuts** menu under the composer also offers **Session**. **Copy reference** in a session's menu copies its reference to paste anywhere, and a pasted Sillage conversation address works too.\n\nReferences in your messages and in the agent's replies show the session's title, agent and state, and open the original thread. An agent receiving a reference can read that conversation through its Sillage tools.\n\nIn a project, the picker offers **Sessions in this project**. If the project has **Act on my other projects** turned on (**Project settings › Agents**), it offers **Sessions of your projects** instead, and references to those projects work. In a personal discussion it lists all the sessions you can read. A session you cannot read shows **Session unavailable**.\n\n## Move a conversation to another project\n\nUse it when a session was started in the wrong project.\n\n1. Click **Move to another project** in the header.\n2. Choose the **Destination project** (any project you own or that is shared, unless archived) and click **Move session**.\n\nThe conversation keeps its id, title, history, attachments and favorite mark, and its old link still opens it. If the agent is working, the move waits for the turn and background work to end. The next message starts a new native thread in the destination folder, with that project's instructions, memory, skills and MCP servers; the agent receives selected past messages and can reread the rest. Files and project memory are not moved. The card, topic and worktree are detached, and earlier revert points no longer apply. Moving into a shared project makes the conversation readable to its members (**This project is shared: its members will be able to read this conversation.**).\n\nOnly the owner can move a conversation. Personal discussions, scheduled runs and benchmark runs cannot be moved; a discussion becomes a project through **Create a project** (see [personal discussions](personal-discussions.md)). An agent can do the same with its `move_session` tool, after asking you for the destination.\n"
    },
    "fr": {
     "title": "Changer d'agent, forker et relier des conversations",
@@ -1662,6 +1686,8 @@
      }
     ],
     "keywords": [
+     "passer le relais",
+     "passer de Claude à Codex",
      "passage de relais",
      "continuer",
      "autre CLI",
@@ -1688,7 +1714,7 @@
      "coordinate-sessions"
     ],
     "translated": true,
-    "markdown": "# Changer d'agent, forker et relier des conversations\n\n> Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.\n\n- Où : **Continuer dans un autre CLI...**\n- Où : **Déplacer vers un autre projet**\n- Où : **Forker**\n- Où : **Raccourcis › Session**\n- Qui : Toute personne qui peut lire une conversation peut la continuer dans un autre CLI ou copier sa référence ; la nouvelle conversation lui appartient. Forker et déplacer reviennent au propriétaire de la conversation.\n- Éditions : Desktop et Server\n\nLa session d'un agent appartient à son CLI : tu ne peux pas changer l'agent d'une conversation. Sillage te donne quatre façons de contourner cela, chacune démarrant un nouveau fil ou déplaçant un fil sans perdre l'historique : continuer dans un autre CLI, forker depuis un message, pointer vers une autre conversation, ou déplacer une conversation vers un autre projet.\n\n![La fenêtre qui continue une conversation dans un autre CLI](https://usesillage.dev/screenshots/handoff-light.webp)\n\n## Continuer dans un autre CLI\n\nUtilise-le quand un autre agent convient mieux à l'étape suivante, ou quand le premier a atteint sa limite.\n\n1. Ouvre la conversation et clique sur **Continuer dans un autre CLI...** dans l'en-tête.\n2. Sous **Continuer avec**, choisis un CLI. Celui en cours n'est pas proposé.\n3. Choisis son **Modèle** et, si tu en as plusieurs, son **Compte**.\n4. Choisis **Contexte transmis** : 8k, 16k (par défaut), 32k ou 64k tokens.\n5. Clique sur le bouton « Continuer avec … », qui nomme le CLI choisi.\n\nLa nouvelle conversation s'ouvre dans le même worktree, sur la même carte et dans le même topic. Elle affiche **Prêt à continuer** avec le **Contexte transmis** : clique sur **Continuer avec ce contexte** pour que l'agent reprenne à partir de là, ou écris ta prochaine demande dans le composeur. Ta demande n'est jamais raccourcie et devient le premier message du fil.\n\n### Ce que reçoit le nouvel agent\n\nL'agent ne reçoit pas de résumé. Il reçoit une sélection de l'ancien fil, en texte intégral, avec les rôles, dans cet ordre de priorité :\n\n1. la demande d'origine ;\n2. les derniers échanges, en remontant depuis la fin sans sauter de message (les tours interrompus sont signalés comme partiels) ;\n3. les appels d'outils de cette fenêtre, les plus récents d'abord, avec les longues entrées et sorties tronquées.\n\nCe qui ne tient pas est remplacé par une référence qui dit quels messages manquent, et l'agent peut les relire avec l'outil `read_conversation` du serveur MCP de Sillage. La réflexion, les pièces jointes et l'état natif des outils de chaque CLI ne sont pas transférés. Le budget est compté de façon prudente, un token par octet : un budget plus grand laisse moins de place au travail à venir.\n\nCe bloc reste dans les consignes de la nouvelle conversation pendant toute sa vie. **Détails de la session**, dans l'en-tête, montre le texte exact sous **Contexte transmis depuis la source**, avec une pastille qui renvoie à la source.\n\nLa mémoire du projet est partagée entre les CLI et peut contredire le fil transféré quand une session antérieure a écrit autre chose : l'agent est prévenu que le fil continué prime.\n\n## Forker depuis un message\n\nUn fork démarre une nouvelle conversation avec le même CLI, qui reprend l'historique jusqu'au message précédant celui que tu as choisi.\n\n1. Pointe l'un de tes messages et clique sur **Forker**.\n2. Lis la confirmation (**Forker à partir de ce message ?**) et clique sur **Forker**.\n\nL'original n'est pas touché. Le message choisi revient dans le composeur de la branche pour que tu le reformules. La branche garde la carte et porte le titre de l'original avec « (branche) » ajouté. Pour Claude Code, Codex, OpenCode et Grok Build, le fork est natif : le CLI branche sa propre session. Antigravity et Copilot n'ont pas de fork natif : la branche démarre une nouvelle session qui reçoit l'historique comme contexte portable, comme dans un passage de relais. Il en va de même pour une conversation qui a été déplacée vers un autre projet.\n\n## Référencer une autre conversation\n\nTape `@@` dans le composeur pour chercher des sessions par titre, agent ou identifiant. Choisis-en une avec <kbd>Entrée</kbd> ou <kbd>Tab</kbd> : le champ affiche son titre, teinté, avec le détail de la session au survol, et l'agent reçoit une référence `session:`. Le titre forme un bloc : <kbd>Retour arrière</kbd> l'efface d'un coup. Le message envoyé l'affiche comme un lien avec un aperçu. Les sessions archivées apparaissent dès que tu tapes une recherche. Dans une conversation de projet, le menu **Raccourcis** sous le composeur propose aussi **Session**. **Copier la référence**, dans le menu d'une session, copie sa référence pour la coller où tu veux, et une adresse de conversation Sillage collée fonctionne aussi.\n\nLes références dans tes messages et dans les réponses de l'agent montrent le titre, l'agent et l'état de la session, et ouvrent le fil d'origine. Un agent qui reçoit une référence peut lire cette conversation avec ses outils Sillage.\n\nDans un projet, le sélecteur propose **Sessions de ce projet**. Si le projet a activé **Agir sur mes autres projets** (**Réglages du projet › Agents**), il propose **Sessions de tes projets** à la place, et les références vers ces projets fonctionnent. Dans une discussion personnelle, il liste toutes les sessions que tu peux lire. Une session que tu ne peux pas lire affiche **Session indisponible**.\n\n## Déplacer une conversation vers un autre projet\n\nUtilise-le quand une session a été démarrée dans le mauvais projet.\n\n1. Clique sur **Déplacer vers un autre projet** dans l'en-tête.\n2. Choisis le **Projet de destination** (tout projet qui t'appartient ou qui est partagé, sauf s'il est archivé) et clique sur **Déplacer la session**.\n\nLa conversation garde son identifiant, son titre, son historique, ses pièces jointes et sa marque de favori, et son ancien lien l'ouvre toujours. Si l'agent travaille, le déplacement attend la fin du tour et du travail de fond. Le message suivant démarre un nouveau fil natif dans le dossier de destination, avec les consignes, la mémoire, les skills et les serveurs MCP de ce projet ; l'agent reçoit une sélection de messages passés et peut relire le reste. Les fichiers et la mémoire du projet ne sont pas déplacés. La carte, le sujet et le worktree sont détachés, et les anciens points de retour en arrière ne s'appliquent plus. Déplacer vers un projet partagé rend la conversation lisible par ses membres (**Ce projet est partagé : ses membres pourront lire cette conversation.**).\n\nSeul le propriétaire peut déplacer une conversation. Les discussions personnelles, les exécutions planifiées et les exécutions de benchmark ne se déplacent pas ; une discussion devient un projet avec **Créer un projet** (vois les [discussions personnelles](personal-discussions.md)). Un agent peut faire de même avec son outil `move_session`, après t'avoir demandé la destination.\n"
+    "markdown": "# Changer d'agent, forker et relier des conversations\n\n> Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.\n\n- Où : **Continuer dans un autre CLI...**\n- Où : **Déplacer vers un autre projet**\n- Où : **Forker**\n- Où : **Raccourcis › Session**\n- Qui : Toute personne qui peut lire une conversation peut la continuer dans un autre CLI ou copier sa référence ; la nouvelle conversation lui appartient. Forker et déplacer reviennent au propriétaire de la conversation.\n- Éditions : Desktop et Server\n\nChaque conversation reste liée au CLI qui l'a démarrée. Pour changer d'agent, ouvre une conversation liée à la première et choisis la quantité de contexte à transmettre. Tu peux aussi forker à partir d'un message, faire référence à une autre conversation ou déplacer un fil vers un autre projet.\n\n![Relais depuis Claude Code avec Codex sélectionné et 16k jetons de contexte](https://usesillage.dev/screenshots/fr/handoff-light.webp)\n\n## Continuer dans un autre CLI\n\nTu peux par exemple demander à Codex de relire une modification de Claude Code ou de reprendre le travail quand Claude Code atteint sa limite.\n\n1. Ouvre la conversation et clique sur **Continuer dans un autre CLI...** dans l'en-tête.\n2. Sous **Continuer avec**, choisis un CLI. Celui en cours n'est pas proposé.\n3. Choisis son **Modèle** et, si tu en as plusieurs, son **Compte**.\n4. Sous **Contexte transmis**, garde le budget par défaut de 16k jetons ou choisis 8k, 32k ou 64k jetons.\n5. Clique sur le bouton « Continuer avec … », qui nomme le CLI choisi.\n\nLa nouvelle conversation s'ouvre dans le même worktree, sur la même carte et dans le même topic. Elle affiche **Prêt à continuer** avec le **Contexte transmis** : clique sur **Continuer avec ce contexte** pour que l'agent reprenne à partir de là, ou écris ta prochaine demande dans le composeur. Ta demande n'est jamais raccourcie et devient le premier message du fil.\n\n### Ce que reçoit le nouvel agent\n\nL'agent ne reçoit pas de résumé. Il reçoit une sélection de l'ancien fil, en texte intégral, avec les rôles, dans cet ordre de priorité :\n\n1. la demande d'origine ;\n2. les derniers échanges, en remontant depuis la fin sans sauter de message (les tours interrompus sont signalés comme partiels) ;\n3. les appels d'outils de cette fenêtre, les plus récents d'abord, avec les longues entrées et sorties tronquées.\n\nCe qui ne tient pas est remplacé par une référence qui dit quels messages manquent, et l'agent peut les relire avec l'outil `read_conversation` du serveur MCP de Sillage. La réflexion, les pièces jointes et l'état natif des outils de chaque CLI ne sont pas transférés. Le budget est compté de façon prudente, un token par octet : un budget plus grand laisse moins de place au travail à venir.\n\nCe bloc reste dans les consignes de la nouvelle conversation pendant toute sa vie. **Détails de la session**, dans l'en-tête, montre le texte exact sous **Contexte transmis depuis la source**, avec une pastille qui renvoie à la source.\n\nLa mémoire du projet est partagée entre les CLI et peut contredire le fil transféré quand une session antérieure a écrit autre chose : l'agent est prévenu que le fil continué prime.\n\n## Forker depuis un message\n\nUn fork démarre une nouvelle conversation avec le même CLI, qui reprend l'historique jusqu'au message précédant celui que tu as choisi.\n\n1. Pointe l'un de tes messages et clique sur **Forker**.\n2. Lis la confirmation (**Forker à partir de ce message ?**) et clique sur **Forker**.\n\nL'original n'est pas touché. Le message choisi revient dans le composeur de la branche pour que tu le reformules. La branche garde la carte et porte le titre de l'original avec « (branche) » ajouté. Pour Claude Code, Codex, OpenCode et Grok Build, le fork est natif : le CLI branche sa propre session. Antigravity et Copilot n'ont pas de fork natif : la branche démarre une nouvelle session qui reçoit l'historique comme contexte portable, comme dans un passage de relais. Il en va de même pour une conversation qui a été déplacée vers un autre projet.\n\n## Référencer une autre conversation\n\nTape `@@` dans le composeur pour chercher des sessions par titre, agent ou identifiant. Choisis-en une avec <kbd>Entrée</kbd> ou <kbd>Tab</kbd> : le champ affiche son titre, teinté, avec le détail de la session au survol, et l'agent reçoit une référence `session:`. Le titre forme un bloc : <kbd>Retour arrière</kbd> l'efface d'un coup. Le message envoyé l'affiche comme un lien avec un aperçu. Les sessions archivées apparaissent dès que tu tapes une recherche. Dans une conversation de projet, le menu **Raccourcis** sous le composeur propose aussi **Session**. **Copier la référence**, dans le menu d'une session, copie sa référence pour la coller où tu veux, et une adresse de conversation Sillage collée fonctionne aussi.\n\nLes références dans tes messages et dans les réponses de l'agent montrent le titre, l'agent et l'état de la session, et ouvrent le fil d'origine. Un agent qui reçoit une référence peut lire cette conversation avec ses outils Sillage.\n\nDans un projet, le sélecteur propose **Sessions de ce projet**. Si le projet a activé **Agir sur mes autres projets** (**Réglages du projet › Agents**), il propose **Sessions de tes projets** à la place, et les références vers ces projets fonctionnent. Dans une discussion personnelle, il liste toutes les sessions que tu peux lire. Une session que tu ne peux pas lire affiche **Session indisponible**.\n\n## Déplacer une conversation vers un autre projet\n\nUtilise-le quand une session a été démarrée dans le mauvais projet.\n\n1. Clique sur **Déplacer vers un autre projet** dans l'en-tête.\n2. Choisis le **Projet de destination** (tout projet qui t'appartient ou qui est partagé, sauf s'il est archivé) et clique sur **Déplacer la session**.\n\nLa conversation garde son identifiant, son titre, son historique, ses pièces jointes et sa marque de favori, et son ancien lien l'ouvre toujours. Si l'agent travaille, le déplacement attend la fin du tour et du travail de fond. Le message suivant démarre un nouveau fil natif dans le dossier de destination, avec les consignes, la mémoire, les skills et les serveurs MCP de ce projet ; l'agent reçoit une sélection de messages passés et peut relire le reste. Les fichiers et la mémoire du projet ne sont pas déplacés. La carte, le sujet et le worktree sont détachés, et les anciens points de retour en arrière ne s'appliquent plus. Déplacer vers un projet partagé rend la conversation lisible par ses membres (**Ce projet est partagé : ses membres pourront lire cette conversation.**).\n\nSeul le propriétaire peut déplacer une conversation. Les discussions personnelles, les exécutions planifiées et les exécutions de benchmark ne se déplacent pas ; une discussion devient un projet avec **Créer un projet** (vois les [discussions personnelles](personal-discussions.md)). Un agent peut faire de même avec son outil `move_session`, après t'avoir demandé la destination.\n"
    }
   },
   {
@@ -2414,6 +2440,8 @@
      }
     ],
     "keywords": [
+     "website",
+     "site",
      "dev server",
      "vite",
      "next",
@@ -2469,6 +2497,7 @@
      }
     ],
     "keywords": [
+     "site web",
      "serveur de dev",
      "vite",
      "next",
@@ -2822,6 +2851,7 @@
      }
     ],
     "keywords": [
+     "multiple agents",
      "multi-agent",
      "delegate",
      "message",
@@ -2867,6 +2897,7 @@
      }
     ],
     "keywords": [
+     "plusieurs agents",
      "multi-agent",
      "déléguer",
      "message",
@@ -2928,6 +2959,7 @@
      }
     ],
     "keywords": [
+     "keep memory between sessions",
      "rules",
      "conventions",
      "SILLAGE.md",
@@ -2986,6 +3018,7 @@
      }
     ],
     "keywords": [
+     "garder la mémoire entre les sessions",
      "règles",
      "conventions",
      "SILLAGE.md",
@@ -3142,6 +3175,7 @@
      }
     ],
     "keywords": [
+     "add an MCP server",
      "integrations",
      "tools",
      "oauth",
@@ -3194,6 +3228,7 @@
      }
     ],
     "keywords": [
+     "ajouter un serveur MCP",
      "intégrations",
      "outils",
      "oauth",
@@ -3443,6 +3478,7 @@
      }
     ],
     "keywords": [
+     "use a browser",
      "chromium",
      "playwright",
      "headless",
@@ -3505,6 +3541,7 @@
      }
     ],
     "keywords": [
+     "utiliser un navigateur",
      "chromium",
      "playwright",
      "headless",
@@ -3551,6 +3588,9 @@
      }
     ],
     "keywords": [
+     "every morning",
+     "automate",
+     "schedule a task",
      "cron",
      "recurring",
      "interval",
@@ -3596,6 +3636,10 @@
      }
     ],
     "keywords": [
+     "programmer une tâche",
+     "chaque matin",
+     "automatiser",
+     "planifier une tâche",
      "cron",
      "récurrent",
      "intervalle",
@@ -3681,7 +3725,7 @@
      "remote-access"
     ],
     "translated": true,
-    "markdown": "# Start work from outside events\n\n> Start a session when a service calls a webhook or when a GitHub issue arrives, and let unattended agents leave you a question to answer later.\n\n- Where: **Project views › Automations** (address in Sillage `/p/:project/schedules`)\n- Where: **Board › Link to GitHub** (address in Sillage `/p/:project/board`)\n- Where: **Decisions** (address in Sillage `/decisions`)\n- Who: Anyone working in the project (owner or member) creates a webhook automation; it is then configured, paused or deleted by its creator or the project's owner, and other members see it. Linking a board to GitHub and its maintenance rules belong to the project's owner. Decisions go to the account that owns the task or the board link.\n- Editions: Desktop and Server\n\nSessions do not have to start from you. A webhook automation opens a session each time a service\nsends it an event: a labelled issue, a failed CI run, a new pull request. GitHub maintenance does\nthe same for the issues of a repository linked to a project's board, and carries later comments\ninto that issue's session. When such an unattended agent needs a human choice, it can leave a\ndecision for you and carry on once you answer.\n\nWebhooks receive calls from the internet, so they belong to Server, with a public address set for\nthe instance (see [remote access](remote-access.md)). Desktop listens on `127.0.0.1` only and has no\naddress a service could call. GitHub maintenance and decisions work in both editions, since Sillage\npolls GitHub itself.\n\n## Create a webhook automation\n\n1. Open the project's **Automations** and click **New automation**.\n2. Under **Starts**, choose **From a webhook**.\n3. Pick a **Template**: **Generic webhook**, or a preset for\n   GitHub (an issue labelled \"sillage\", a \"/sillage\" comment, a new pull request, a failed CI run)\n   or GitLab. Give it a **Name** and a **Prompt**, then click\n   **Create and configure**.\n4. On the automation page, under **Configuration**, open\n   **Connection**. Give the service the **URL** and\n   the **Secret** (**Show the secret**). For GitHub: repository\n   Settings, Webhooks, Add webhook, with the content type `application/json` and the events your\n   conditions expect.\n5. Choose how calls are checked under **Verification**:\n   **HMAC signature** (GitHub and most services),\n   **Token in a header** (GitLab) or **None**. With none,\n   anyone who gets the address can start sessions on the project: keep it for tests.\n\n**New address and secret** replaces the address and the secret; the old address stops working\nat once, so update the calling service.\n\n## Decide which calls start a session\n\nUnder **Configuration**, the automation page has five sections:\n**Connection**, **Conditions**,\n**Prompt**, **Agent** and **Safeguards**.\n\n- **Conditions.** Rules on the call's fields, matched with **All match** or\n  **At least one**: \"equals\", \"contains\", \"matches the regex\", \"exists\" and more. A\n  call that fails them is ignored. For what rules cannot say, **Add a script** adds a\n  sandboxed script (no network, no files, 100 ms at most) that returns `null` to ignore the call,\n  `{ skip: \"reason\" }` to say why, or `{ subject, vars }` to launch.\n- **Prompt.** What each session receives. Quote the call with `{{payload.…}}` and the script's\n  values with `{{vars.name}}`. Click a field in the test bench to insert it.\n- **Agent.** The CLI, model, effort and permissions of the session each call opens.\n- **Safeguards.** The session's **Maximum duration (min)**, what happens\n  **If the previous run is still going** (**skip** drops the call,\n  **wait** queues it, merging waiting calls about the same subject),\n  whether the agent may ask you a decision (see below), the **Subject** field,\n  the **Delivery ID header** header (to ignore a call a service sends twice), and\n  **Runs per hour before pausing** (10 by default). Past that limit the automation pauses itself and\n  notifies you: check that it is not triggering itself, then **Resume** it.\n  Sessions that mark their own GitHub or GitLab publications are recognised and counted against a\n  launch-chain limit, to stop loops.\n\n## Test before you rely on it\n\nOpen the ****Test**** view of the automation. The\n**Test bench** takes an example call or a received one, and shows live what your\nsettings would do with it: the verdict, the first message the session would get, and the script's\nresult. Nothing is launched. **Copy as curl** gives the command that sends the call for\nreal, signature included, which may start a session.\n\nThe ****History**** view is the **Log**: the last\n100 calls received, each with its verdict (**Launched**,\n**Filtered**, **Duplicate**,\n**Rejected**, **Circuit breaker** and others) and a link\nto the session it opened. **Run this call again for real** re-sends a received call, and\n**Try** loads it into the test bench.\n\n## Maintain a GitHub repository's issues\n\nLink the project's board to a GitHub repository, and its issues appear as cards. Maintenance goes\nfurther: a new issue opens a session on its card, and later comments reach that session, so it\nkeeps the history. One session per issue.\n\n1. Open the project's board and click **Link to GitHub** (the project's owner only). You\n   need a GitHub token on your account under\n   **Settings › Git access**; see [secrets and Git](secrets-and-git.md).\n2. In the dialog, fill in the **Repository** and sync options, then open the\n   **Maintenance** tab.\n3. Switch on **New issue** and write **What to do with a new issue**: what the\n   session does with an issue (reproduce it, fix it and open a pull request, or reply that it is\n   noted).\n4. Switch on **New comment** to relay later comments, with\n   **What to do with a new comment**. Under **If the session is working**, a comment\n   either waits for the end of the turn or steers the current one.\n5. Choose **How to reply**, **Who speaks** (as you, or with a signature\n   that says an AI wrote it), the session's agent and **Where it works**: one worktree\n   per issue, or the main tree.\n6. Keep **Sessions and comments per hour, at most** sensible (10 by default) and save.\n\nEverything Sillage's agents publish on GitHub carries an invisible marker, so it never starts a\nsession itself. The limit above is the backstop if an agent forgets the marker. Maintenance is off\nby default. Sillage polls GitHub every couple of minutes, so a new issue does not start a session\ninstantly. See [the board](board.md) for the sync options.\n\n## Let an unattended agent ask you\n\nA scheduled task, a webhook automation or GitHub maintenance runs with nobody watching. If you\nallow it, the agent can request a decision: it asks without blocking, then resumes in its session\nonce you answer. This is separate from a CLI's permission requests.\n\n1. Switch on **The agent can ask you to decide**: in the **Safeguards** section\n   of a scheduled task or of a webhook automation, or in the board's\n   **Maintenance** tab.\n2. Set the **Longest wait for an answer (hours)** (1 to 168). After that, the question's default choice\n   applies, or the agent is told nobody answered.\n\nThe question reaches the account that owns the task or the board link, as a toast\n(**Decision to make**), a push notification on Server, and a row under\n**To decide** in Activity. Click **Answer**, pick one of the\n**Suggested answers** or write **Your answer**, add a note for the agent if you\nwant, and click **Send**. **Later** leaves it pending, and\n**Open the session** shows the session.\n\nThe **Decisions** page lists what is **Pending** and, under\n**All**, answered, expired and withdrawn decisions. See also\n[activity and notifications](activity-and-notifications.md).\n"
+    "markdown": "# Start work from outside events\n\n> Start a session when a service calls a webhook or when a GitHub issue arrives, and let unattended agents leave you a question to answer later.\n\n- Where: **Project views › Automations** (address in Sillage `/p/:project/schedules`)\n- Where: **Board › Link to GitHub** (address in Sillage `/p/:project/board`)\n- Where: **Decisions** (address in Sillage `/decisions`)\n- Who: Anyone working in the project (owner or member) creates a webhook automation; it is then configured, paused or deleted by its creator or the project's owner, and other members see it. Linking a board to GitHub and its maintenance rules belong to the project's owner. Decisions go to the account that owns the task or the board link.\n- Editions: Desktop and Server\n\nSessions do not have to start from you. A webhook automation opens a session each time a service\nsends it an event: a labelled issue, a failed CI run, a new pull request. GitHub maintenance does\nthe same for the issues of a repository linked to a project's board, and carries later comments\ninto that issue's session. When such an unattended agent needs a human choice, it can leave a\ndecision for you and carry on once you answer.\n\nWebhooks receive calls from the internet, so they belong to Server, with a public address set for\nthe instance (see [remote access](remote-access.md)). Desktop listens on `127.0.0.1` only and has no\naddress a service could call. GitHub maintenance and decisions work in both editions, since Sillage\npolls GitHub itself.\n\n## Create a webhook automation\n\n1. Open the project's **Automations** and click **New automation**.\n2. Under **Starts**, choose **From a webhook**.\n3. Pick a **Template**: **Generic webhook**, or a preset for\n   GitHub (an issue labelled \"sillage\", a \"/sillage\" comment, a new pull request, a failed CI run)\n   or GitLab. Give it a **Name** and a **Prompt**, then click\n   **Create and configure**.\n4. On the automation page, under **Configuration**, open\n   **Connection**. Give the service the **URL** and\n   the **Secret** (**Show the secret**). For GitHub: repository\n   Settings, Webhooks, Add webhook, with the content type `application/json` and the events your\n   conditions expect.\n5. Choose how calls are checked under **Verification**:\n   **HMAC signature** (GitHub and most services),\n   **Token in a header** (GitLab) or **None**. With none,\n   anyone who gets the address can start sessions on the project: keep it for tests.\n\n**New address and secret** replaces the address and the secret; the old address stops working\nat once, so update the calling service.\n\n## Decide which calls start a session\n\nUnder **Configuration**, the automation page has five sections:\n**Connection**, **Conditions**,\n**Prompt**, **Agent** and **Safeguards**.\n\n- **Conditions.** Rules on the call's fields, matched with **All match** or\n  **At least one**: \"equals\", \"contains\", \"matches the regex\", \"exists\" and more. A\n  call that fails them is ignored. For what rules cannot say, **Add a script** adds a\n  sandboxed script (no network, no files, 100 ms at most) that returns `null` to ignore the call,\n  `{ skip: \"reason\" }` to say why, or `{ subject, vars }` to launch.\n- **Prompt.** What each session receives. Quote the call with `{{payload.…}}` and the script's\n  values with `{{vars.name}}`. Click a field in the test bench to insert it.\n- **Agent.** The CLI, model, effort and permissions of the session each call opens.\n- **Safeguards.** The session's **Maximum duration (min)**, what happens\n  **If the previous run is still going** (**skip** drops the call,\n  **wait** queues it, merging waiting calls about the same subject),\n  whether the agent may ask you a decision (see below), the **Subject** field,\n  the **Delivery ID header** header (to ignore a call a service sends twice), and\n  **Runs per hour before pausing** (10 by default). Past that limit the automation pauses itself and\n  notifies you in Notifications, like a failing task (the **Scheduled task failing** switch\n  covers both): check that it is not triggering itself, then **Resume** it.\n  Sessions that mark their own GitHub or GitLab publications are recognised and counted against a\n  launch-chain limit, to stop loops.\n\n## Test before you rely on it\n\nOpen the ****Test**** view of the automation. The\n**Test bench** takes an example call or a received one, and shows live what your\nsettings would do with it: the verdict, the first message the session would get, and the script's\nresult. Nothing is launched. **Copy as curl** gives the command that sends the call for\nreal, signature included, which may start a session.\n\nThe ****History**** view is the **Log**: the last\n100 calls received, each with its verdict (**Launched**,\n**Filtered**, **Duplicate**,\n**Rejected**, **Circuit breaker** and others) and a link\nto the session it opened. **Run this call again for real** re-sends a received call, and\n**Try** loads it into the test bench.\n\n## Maintain a GitHub repository's issues\n\nLink the project's board to a GitHub repository, and its issues appear as cards. Maintenance goes\nfurther: a new issue opens a session on its card, and later comments reach that session, so it\nkeeps the history. One session per issue.\n\n1. Open the project's board and click **Link to GitHub** (the project's owner only). You\n   need a GitHub token on your account under\n   **Settings › Git access**; see [secrets and Git](secrets-and-git.md).\n2. In the dialog, fill in the **Repository** and sync options, then open the\n   **Maintenance** tab.\n3. Switch on **New issue** and write **What to do with a new issue**: what the\n   session does with an issue (reproduce it, fix it and open a pull request, or reply that it is\n   noted).\n4. Switch on **New comment** to relay later comments, with\n   **What to do with a new comment**. Under **If the session is working**, a comment\n   either waits for the end of the turn or steers the current one.\n5. Choose **How to reply**, **Who speaks** (as you, or with a signature\n   that says an AI wrote it), the session's agent and **Where it works**: one worktree\n   per issue, or the main tree.\n6. Keep **Sessions and comments per hour, at most** sensible (10 by default) and save.\n\nEverything Sillage's agents publish on GitHub carries an invisible marker, so it never starts a\nsession itself. The limit above is the backstop if an agent forgets the marker. Maintenance is off\nby default. Sillage polls GitHub every couple of minutes, so a new issue does not start a session\ninstantly. See [the board](board.md) for the sync options.\n\n## Let an unattended agent ask you\n\nA scheduled task, a webhook automation or GitHub maintenance runs with nobody watching. If you\nallow it, the agent can request a decision: it asks without blocking, then resumes in its session\nonce you answer. This is separate from a CLI's permission requests.\n\n1. Switch on **The agent can ask you to decide**: in the **Safeguards** section\n   of a scheduled task or of a webhook automation, or in the board's\n   **Maintenance** tab.\n2. Set the **Longest wait for an answer (hours)** (1 to 168). After that, the question's default choice\n   applies, or the agent is told nobody answered.\n\nThe question reaches the account that owns the task or the board link, as a toast\n(**Decision to make**), a push notification on Server, and a row under\n**To decide** in Activity. Click **Answer**, pick one of the\n**Suggested answers** or write **Your answer**, add a note for the agent if you\nwant, and click **Send**. **Later** leaves it pending, and\n**Open the session** shows the session.\n\nThe **Decisions** page lists what is **Pending** and, under\n**All**, answered, expired and withdrawn decisions. See also\n[activity and notifications](activity-and-notifications.md).\n"
    },
    "fr": {
     "title": "Démarrer du travail depuis des événements extérieurs",
@@ -3733,7 +3777,7 @@
      "remote-access"
     ],
     "translated": true,
-    "markdown": "# Démarrer du travail depuis des événements extérieurs\n\n> Démarre une session quand un service appelle un webhook ou quand une issue GitHub arrive, et laisse les agents sans surveillance te poser une question à laquelle répondre plus tard.\n\n- Où : **Vues du projet › Automatisations** (adresse dans Sillage `/p/:project/schedules`)\n- Où : **Board › Relier à GitHub** (adresse dans Sillage `/p/:project/board`)\n- Où : **Décisions** (adresse dans Sillage `/decisions`)\n- Qui : Toute personne qui travaille dans le projet (propriétaire ou membre) crée une automatisation par webhook ; elle est ensuite configurée, mise en pause ou supprimée par son créateur ou par le propriétaire du projet, et les autres membres la voient. Relier un board à GitHub et ses règles de maintenance reviennent au propriétaire du projet. Les décisions vont au compte qui possède la tâche ou le lien du board.\n- Éditions : Desktop et Server\n\nUne session n’a pas besoin de partir de toi. Une automatisation par webhook ouvre une session à\nchaque événement qu’un service lui envoie : une issue étiquetée, un CI en échec, une nouvelle pull\nrequest. La maintenance GitHub fait de même pour les issues d’un dépôt relié au board d’un projet,\net transmet les commentaires suivants à la session de cette issue. Quand un agent sans\nsurveillance a besoin d’un choix humain, il peut te laisser une décision et continuer dès que tu\nréponds.\n\nLes webhooks reçoivent des appels venus d’internet : ils relèvent de Server, avec une adresse\npublique définie pour l’instance (voir [accès à distance](remote-access.md)). Desktop n’écoute que\nsur `127.0.0.1` et n’a aucune adresse qu’un service puisse appeler. La maintenance GitHub et les\ndécisions fonctionnent dans les deux éditions, puisque Sillage interroge GitHub lui-même.\n\n## Créer une automatisation par webhook\n\n1. Ouvre les **Automatisations** du projet et clique sur **Nouvelle automatisation**.\n2. Sous **Démarre**, choisis **Par un webhook**.\n3. Choisis un **Modèle** : **Webhook générique**, ou un\n   préréglage pour GitHub (une issue étiquetée « sillage », un commentaire « /sillage », une\n   nouvelle pull request, un CI en échec) ou GitLab. Donne-lui un **Nom** et un\n   **Prompt**, puis clique sur **Créer et configurer**.\n4. Sur la page de l’automatisation, sous **Configuration**, ouvre\n   **Connexion**. Donne au service l’**URL** et le\n   **Secret** (**Afficher le secret**). Pour GitHub : Settings du\n   dépôt, Webhooks, Add webhook, avec le type de contenu `application/json` et les événements que\n   tes conditions attendent.\n5. Choisis comment les appels sont contrôlés sous **Vérification** :\n   **Signature HMAC** (GitHub et la plupart des services),\n   **Jeton dans un en-tête** (GitLab) ou **Aucune**. Sans\n   contrôle, quiconque obtient l’adresse peut démarrer des sessions sur le projet : réserve cela\n   aux tests.\n\n**Nouvelle adresse et nouveau secret** remplace l’adresse et le secret ; l’ancienne adresse cesse de\nfonctionner aussitôt, pense à mettre à jour le service appelant.\n\n## Décider quels appels démarrent une session\n\nSous **Configuration**, la page de l’automatisation a cinq sections :\n**Connexion**, **Conditions**,\n**Prompt**, **Agent** et **Garde-fous**.\n\n- **Conditions.** Des règles sur les champs de l’appel, combinées avec\n  **Toutes** ou **Au moins une** : « est égal à », « contient »,\n  « correspond à la regex », « existe » et d’autres. Un appel qui ne les remplit pas est ignoré.\n  Pour ce que les règles ne savent pas dire, **Ajouter un script** ajoute un script en bac à\n  sable (sans réseau, sans fichiers, 100 ms au plus) qui renvoie `null` pour ignorer l’appel,\n  `{ skip: \"raison\" }` pour dire pourquoi, ou `{ subject, vars }` pour lancer.\n- **Prompt.** Ce que chaque session reçoit. Cite l’appel avec `{{payload.…}}` et les valeurs du\n  script avec `{{vars.nom}}`. Clique sur un champ dans le banc d’essai pour l’insérer.\n- **Agent.** Le CLI, le modèle, l’effort et les permissions de la session que chaque appel ouvre.\n- **Garde-fous.** La **Durée maximale (min)** de la session, ce qui se passe\n  **Si le tir précédent tourne encore** (**sauter** abandonne l’appel,\n  **attendre** le met en file, en fusionnant les appels en attente sur le même\n  sujet), si l’agent peut te demander une décision (voir plus bas), le champ\n  **Sujet**, l’en-tête **En-tête d’identifiant de livraison** (pour ignorer un\n  appel qu’un service envoie deux fois), et **Lancements par heure avant la pause** (10 par défaut). Au-delà, l’automatisation se met en pause et te\n  prévient : vérifie qu’elle ne se déclenche pas elle-même, puis **Reprendre**.\n  Les sessions qui marquent leurs propres publications GitHub ou GitLab sont reconnues et comptées\n  dans une limite de chaîne de lancements, pour empêcher les boucles.\n\n## Tester avant de t’y fier\n\nOuvre la vue ****Tester**** de l’automatisation. Le\n**Banc d’essai** prend un appel d’exemple ou un appel reçu, et montre en direct ce que\ntes réglages en feraient : le verdict, le premier message que la session recevrait, et le résultat\ndu script. Rien n’est lancé. **Copier en curl** donne la commande qui envoie l’appel pour\nde vrai, signature comprise, ce qui peut démarrer une session.\n\nLa vue ****Historique**** est le **Journal** : les 100\nderniers appels reçus, chacun avec son verdict (**Lancé**,\n**Filtré**, **Doublon**,\n**Refusé**, **Disjoncteur** et d’autres) et un\nlien vers la session qu’il a ouverte. **Relancer cet appel pour de vrai** renvoie un appel reçu, et\n**Essayer** le charge dans le banc d’essai.\n\n## Entretenir les issues d’un dépôt GitHub\n\nRelie le board du projet à un dépôt GitHub, et ses issues apparaissent comme des cartes. La\nmaintenance va plus loin : une nouvelle issue ouvre une session sur sa carte, et les commentaires\nsuivants arrivent dans cette session, qui garde ainsi l’historique. Une session par issue.\n\n1. Ouvre le board du projet et clique sur **Relier à GitHub** (réservé au propriétaire du\n   projet). Il te faut un jeton GitHub sur ton compte sous\n   **Réglages › Accès git** ; voir [secrets et Git](secrets-and-git.md).\n2. Dans la boîte de dialogue, renseigne le **Dépôt** et les options de\n   synchronisation, puis ouvre l’onglet **Maintenance**.\n3. Active **Nouvelle issue** et écris **Que faire d’une nouvelle issue** : ce que la\n   session fait d’une issue (la reproduire, la corriger et ouvrir une pull request, ou répondre\n   qu’elle est notée).\n4. Active **Nouveau commentaire** pour relayer les commentaires suivants, avec\n   **Que faire d’un nouveau commentaire**. Sous **Si la session travaille**, un commentaire\n   attend la fin du tour ou infléchit le tour en cours.\n5. Choisis **Manière de répondre**, **Qui parle** (comme toi, ou avec une\n   signature qui dit qu’une IA a écrit), l’agent de la session et **Où elle travaille** :\n   un worktree par issue, ou l’arbre principal.\n6. Garde **Sessions et commentaires par heure, au plus** raisonnable (10 par défaut) et enregistre.\n\nTout ce que les agents de Sillage publient sur GitHub porte un marqueur invisible : cela ne démarre\ndonc jamais de session. La limite ci-dessus est le filet de sécurité si un agent oublie le\nmarqueur. La maintenance est désactivée par défaut. Sillage interroge GitHub toutes les deux\nminutes environ : une nouvelle issue ne démarre pas une session instantanément. Voir\n[le board](board.md) pour les options de synchronisation.\n\n## Laisser un agent sans surveillance te poser une question\n\nUne tâche planifiée, une automatisation par webhook ou la maintenance GitHub tourne sans que\npersonne regarde. Si tu l’autorises, l’agent peut demander une décision : il pose sa question sans\nbloquer, puis reprend dans sa session dès que tu réponds. Cela n’a rien à voir avec les demandes de\npermission d’un CLI.\n\n1. Active **L'agent peut te demander de trancher** : dans la section **Garde-fous**\n   d’une tâche planifiée ou d’une automatisation par webhook, ou dans l’onglet\n   **Maintenance** du board.\n2. Règle **Attente maximale d’une réponse (heures)** (de 1 à 168). Passé ce délai, le choix par défaut de la\n   question s’applique, ou l’agent apprend que personne n’a répondu.\n\nLa question parvient au compte qui possède la tâche ou le lien du board, sous forme de toast\n(**Décision à prendre**), de notification push sur Server, et de ligne sous\n**À décider** dans l’Activité. Clique sur **Répondre**, choisis\nl’une des **Réponses proposées** ou écris **Ta réponse**, ajoute une note pour\nl’agent si tu veux, puis clique sur **Envoyer**. **Plus tard** la\nlaisse en attente, et **Ouvrir la session** affiche la session.\n\nLa page **Décisions** liste ce qui est **En attente** et, sous\n**Toutes**, les décisions répondues, expirées et retirées. Voir aussi\n[activité et notifications](activity-and-notifications.md).\n"
+    "markdown": "# Démarrer du travail depuis des événements extérieurs\n\n> Démarre une session quand un service appelle un webhook ou quand une issue GitHub arrive, et laisse les agents sans surveillance te poser une question à laquelle répondre plus tard.\n\n- Où : **Vues du projet › Automatisations** (adresse dans Sillage `/p/:project/schedules`)\n- Où : **Board › Relier à GitHub** (adresse dans Sillage `/p/:project/board`)\n- Où : **Décisions** (adresse dans Sillage `/decisions`)\n- Qui : Toute personne qui travaille dans le projet (propriétaire ou membre) crée une automatisation par webhook ; elle est ensuite configurée, mise en pause ou supprimée par son créateur ou par le propriétaire du projet, et les autres membres la voient. Relier un board à GitHub et ses règles de maintenance reviennent au propriétaire du projet. Les décisions vont au compte qui possède la tâche ou le lien du board.\n- Éditions : Desktop et Server\n\nUne session n’a pas besoin de partir de toi. Une automatisation par webhook ouvre une session à\nchaque événement qu’un service lui envoie : une issue étiquetée, un CI en échec, une nouvelle pull\nrequest. La maintenance GitHub fait de même pour les issues d’un dépôt relié au board d’un projet,\net transmet les commentaires suivants à la session de cette issue. Quand un agent sans\nsurveillance a besoin d’un choix humain, il peut te laisser une décision et continuer dès que tu\nréponds.\n\nLes webhooks reçoivent des appels venus d’internet : ils relèvent de Server, avec une adresse\npublique définie pour l’instance (voir [accès à distance](remote-access.md)). Desktop n’écoute que\nsur `127.0.0.1` et n’a aucune adresse qu’un service puisse appeler. La maintenance GitHub et les\ndécisions fonctionnent dans les deux éditions, puisque Sillage interroge GitHub lui-même.\n\n## Créer une automatisation par webhook\n\n1. Ouvre les **Automatisations** du projet et clique sur **Nouvelle automatisation**.\n2. Sous **Démarre**, choisis **Par un webhook**.\n3. Choisis un **Modèle** : **Webhook générique**, ou un\n   préréglage pour GitHub (une issue étiquetée « sillage », un commentaire « /sillage », une\n   nouvelle pull request, un CI en échec) ou GitLab. Donne-lui un **Nom** et un\n   **Prompt**, puis clique sur **Créer et configurer**.\n4. Sur la page de l’automatisation, sous **Configuration**, ouvre\n   **Connexion**. Donne au service l’**URL** et le\n   **Secret** (**Afficher le secret**). Pour GitHub : Settings du\n   dépôt, Webhooks, Add webhook, avec le type de contenu `application/json` et les événements que\n   tes conditions attendent.\n5. Choisis comment les appels sont contrôlés sous **Vérification** :\n   **Signature HMAC** (GitHub et la plupart des services),\n   **Jeton dans un en-tête** (GitLab) ou **Aucune**. Sans\n   contrôle, quiconque obtient l’adresse peut démarrer des sessions sur le projet : réserve cela\n   aux tests.\n\n**Nouvelle adresse et nouveau secret** remplace l’adresse et le secret ; l’ancienne adresse cesse de\nfonctionner aussitôt, pense à mettre à jour le service appelant.\n\n## Décider quels appels démarrent une session\n\nSous **Configuration**, la page de l’automatisation a cinq sections :\n**Connexion**, **Conditions**,\n**Prompt**, **Agent** et **Garde-fous**.\n\n- **Conditions.** Des règles sur les champs de l’appel, combinées avec\n  **Toutes** ou **Au moins une** : « est égal à », « contient »,\n  « correspond à la regex », « existe » et d’autres. Un appel qui ne les remplit pas est ignoré.\n  Pour ce que les règles ne savent pas dire, **Ajouter un script** ajoute un script en bac à\n  sable (sans réseau, sans fichiers, 100 ms au plus) qui renvoie `null` pour ignorer l’appel,\n  `{ skip: \"raison\" }` pour dire pourquoi, ou `{ subject, vars }` pour lancer.\n- **Prompt.** Ce que chaque session reçoit. Cite l’appel avec `{{payload.…}}` et les valeurs du\n  script avec `{{vars.nom}}`. Clique sur un champ dans le banc d’essai pour l’insérer.\n- **Agent.** Le CLI, le modèle, l’effort et les permissions de la session que chaque appel ouvre.\n- **Garde-fous.** La **Durée maximale (min)** de la session, ce qui se passe\n  **Si le tir précédent tourne encore** (**sauter** abandonne l’appel,\n  **attendre** le met en file, en fusionnant les appels en attente sur le même\n  sujet), si l’agent peut te demander une décision (voir plus bas), le champ\n  **Sujet**, l’en-tête **En-tête d’identifiant de livraison** (pour ignorer un\n  appel qu’un service envoie deux fois), et **Lancements par heure avant la pause** (10 par défaut). Au-delà, l’automatisation se met en pause et te\n  prévient dans Notifications, comme une tâche en échec (l’interrupteur\n  **Tâche planifiée en échec** règle les deux) : vérifie qu’elle ne se déclenche pas elle-même,\n  puis **Reprendre**.\n  Les sessions qui marquent leurs propres publications GitHub ou GitLab sont reconnues et comptées\n  dans une limite de chaîne de lancements, pour empêcher les boucles.\n\n## Tester avant de t’y fier\n\nOuvre la vue ****Tester**** de l’automatisation. Le\n**Banc d’essai** prend un appel d’exemple ou un appel reçu, et montre en direct ce que\ntes réglages en feraient : le verdict, le premier message que la session recevrait, et le résultat\ndu script. Rien n’est lancé. **Copier en curl** donne la commande qui envoie l’appel pour\nde vrai, signature comprise, ce qui peut démarrer une session.\n\nLa vue ****Historique**** est le **Journal** : les 100\nderniers appels reçus, chacun avec son verdict (**Lancé**,\n**Filtré**, **Doublon**,\n**Refusé**, **Disjoncteur** et d’autres) et un\nlien vers la session qu’il a ouverte. **Relancer cet appel pour de vrai** renvoie un appel reçu, et\n**Essayer** le charge dans le banc d’essai.\n\n## Entretenir les issues d’un dépôt GitHub\n\nRelie le board du projet à un dépôt GitHub, et ses issues apparaissent comme des cartes. La\nmaintenance va plus loin : une nouvelle issue ouvre une session sur sa carte, et les commentaires\nsuivants arrivent dans cette session, qui garde ainsi l’historique. Une session par issue.\n\n1. Ouvre le board du projet et clique sur **Relier à GitHub** (réservé au propriétaire du\n   projet). Il te faut un jeton GitHub sur ton compte sous\n   **Réglages › Accès git** ; voir [secrets et Git](secrets-and-git.md).\n2. Dans la boîte de dialogue, renseigne le **Dépôt** et les options de\n   synchronisation, puis ouvre l’onglet **Maintenance**.\n3. Active **Nouvelle issue** et écris **Que faire d’une nouvelle issue** : ce que la\n   session fait d’une issue (la reproduire, la corriger et ouvrir une pull request, ou répondre\n   qu’elle est notée).\n4. Active **Nouveau commentaire** pour relayer les commentaires suivants, avec\n   **Que faire d’un nouveau commentaire**. Sous **Si la session travaille**, un commentaire\n   attend la fin du tour ou infléchit le tour en cours.\n5. Choisis **Manière de répondre**, **Qui parle** (comme toi, ou avec une\n   signature qui dit qu’une IA a écrit), l’agent de la session et **Où elle travaille** :\n   un worktree par issue, ou l’arbre principal.\n6. Garde **Sessions et commentaires par heure, au plus** raisonnable (10 par défaut) et enregistre.\n\nTout ce que les agents de Sillage publient sur GitHub porte un marqueur invisible : cela ne démarre\ndonc jamais de session. La limite ci-dessus est le filet de sécurité si un agent oublie le\nmarqueur. La maintenance est désactivée par défaut. Sillage interroge GitHub toutes les deux\nminutes environ : une nouvelle issue ne démarre pas une session instantanément. Voir\n[le board](board.md) pour les options de synchronisation.\n\n## Laisser un agent sans surveillance te poser une question\n\nUne tâche planifiée, une automatisation par webhook ou la maintenance GitHub tourne sans que\npersonne regarde. Si tu l’autorises, l’agent peut demander une décision : il pose sa question sans\nbloquer, puis reprend dans sa session dès que tu réponds. Cela n’a rien à voir avec les demandes de\npermission d’un CLI.\n\n1. Active **L'agent peut te demander de trancher** : dans la section **Garde-fous**\n   d’une tâche planifiée ou d’une automatisation par webhook, ou dans l’onglet\n   **Maintenance** du board.\n2. Règle **Attente maximale d’une réponse (heures)** (de 1 à 168). Passé ce délai, le choix par défaut de la\n   question s’applique, ou l’agent apprend que personne n’a répondu.\n\nLa question parvient au compte qui possède la tâche ou le lien du board, sous forme de toast\n(**Décision à prendre**), de notification push sur Server, et de ligne sous\n**À décider** dans l’Activité. Clique sur **Répondre**, choisis\nl’une des **Réponses proposées** ou écris **Ta réponse**, ajoute une note pour\nl’agent si tu veux, puis clique sur **Envoyer**. **Plus tard** la\nlaisse en attente, et **Ouvrir la session** affiche la session.\n\nLa page **Décisions** liste ce qui est **En attente** et, sous\n**Toutes**, les décisions répondues, expirées et retirées. Voir aussi\n[activité et notifications](activity-and-notifications.md).\n"
    }
   },
   {
@@ -3770,6 +3814,7 @@
      }
     ],
     "keywords": [
+     "agent waiting",
      "alerts",
      "unread",
      "badge",
@@ -3831,6 +3876,7 @@
      }
     ],
     "keywords": [
+     "agent attend",
      "alertes",
      "non lu",
      "pastille",
@@ -3880,6 +3926,7 @@
      }
     ],
     "keywords": [
+     "public API",
      "rest",
      "bearer",
      "token",
@@ -3926,6 +3973,7 @@
      }
     ],
     "keywords": [
+     "API publique",
      "rest",
      "bearer",
      "jeton",
@@ -4086,6 +4134,8 @@
      }
     ],
     "keywords": [
+     "spent",
+     "spending",
      "tokens",
      "cost",
      "price",
@@ -4134,6 +4184,8 @@
      }
     ],
     "keywords": [
+     "dépensé",
+     "dépenses",
      "tokens",
      "coût",
      "prix",
@@ -4397,6 +4449,8 @@
      }
     ],
     "keywords": [
+     "who can see my projects",
+     "project access",
      "users",
      "admin",
      "administrator",
@@ -4447,6 +4501,8 @@
      }
     ],
     "keywords": [
+     "qui peut voir mes projets",
+     "accès aux projets",
      "utilisateurs",
      "admin",
      "administrateur",
@@ -4508,6 +4564,7 @@
      }
     ],
     "keywords": [
+     "change the theme",
      "theme",
      "dark",
      "light",
@@ -4580,6 +4637,7 @@
      }
     ],
     "keywords": [
+     "changer le thème",
      "thème",
      "sombre",
      "clair",
@@ -4742,6 +4800,7 @@
     ],
     "keywords": [
      "database",
+     "stored conversations",
      "sqlite",
      "disk",
      "size",
@@ -4790,6 +4849,7 @@
     ],
     "keywords": [
      "base de données",
+     "conversations stockées",
      "sqlite",
      "disque",
      "taille",

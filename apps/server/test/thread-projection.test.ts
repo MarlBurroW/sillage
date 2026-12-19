@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
-import { applyEvent, emptyChatState, deserializeChatState, serializeChatState, type ChatState } from '@sillage/protocol/chat-state'
-import { sillageEventSchema, type SillageEvent } from '@sillage/protocol'
+import { applyEvent, autoReviewDenialStale, emptyChatState, deserializeChatState, serializeChatState, type AutoReviewDenialState, type ChatState } from '@sillage/protocol/chat-state'
+import { AUTO_REVIEW_ALLOWED_NOTICE, AUTO_REVIEW_DENIED_NOTICE, sillageEventSchema, type SillageEvent } from '@sillage/protocol'
 import { EventLog } from '../src/events/event-log.js'
 import { ThreadProjection } from '../src/events/thread-projection.js'
 import { coalesceDeltas } from '../src/events/coalesce.js'
@@ -147,4 +147,34 @@ test('late tool names and human metadata survive persisted pages and projection 
       f.sqlite.prepare('update thread_projections set version=2').run()
     }
   } finally { f.sqlite.close() }
+})
+
+// card:305. The allowance names its denial by review, which no field of the event carried, and a
+// new Codex thread rewrote earlier denials the batch had not loaded: after a reload the denial
+// offered « Allow once » again, and the server answered 409.
+test('a denial allowed in a later batch reads back as allowed, and one from an earlier thread as stale', () => {
+  const { sqlite, add, reference, build } = fixture()
+  const denial = (reviewId: string, threadId: string) => add({ type: 'agent.notice', id: `auto-review-${reviewId}`, code: AUTO_REVIEW_DENIED_NOTICE,
+    level: 'warning', message: 'Denied', details: { reviewId, threadId, action: { type: 'command', command: 'rm -rf build' } } })
+  add({ type: 'session.started', agent: 'codex', agentSessionId: 'thread-a', model: 'm', cwd: '/', tools: [] })
+  add(message('u1', 'user', 'clean up'))
+  denial('r1', 'thread-a')
+  denial('r2', 'thread-a')
+  add(message('a1', 'assistant', 'The review denied it.'))
+  const projection = build()
+  // Later batches load neither denial: they are neither live nor the last item.
+  add(message('u2', 'user', 'allow the first one'))
+  add({ type: 'agent.notice', code: AUTO_REVIEW_ALLOWED_NOTICE, level: 'info', message: 'Allowed', details: { reviewId: 'r1' } })
+  build()
+  add({ type: 'session.started', agent: 'codex', agentSessionId: 'thread-b', model: 'm', cwd: '/', tools: [] })
+  add(message('a2', 'assistant', 'Started anew.'))
+  build()
+
+  const { state } = all(projection)
+  assert.deepEqual(wire(state), wire(reference()))
+  const denials = state.items.flatMap((item) => item.kind === 'notice' && item.code === AUTO_REVIEW_DENIED_NOTICE ? [item.details as AutoReviewDenialState] : [])
+  assert.deepEqual(denials.map((details) => details.allowed ?? false), [true, false])
+  assert.equal(state.agentSessionId, 'thread-b')
+  assert.deepEqual(denials.map((details) => autoReviewDenialStale(details, state.agentSessionId)), [false, true])
+  sqlite.close()
 })

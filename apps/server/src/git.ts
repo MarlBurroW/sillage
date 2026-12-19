@@ -1,27 +1,25 @@
-import { execFile, spawn } from 'node:child_process'
-import { promisify } from 'node:util'
 import type { FileState } from '@sillage/protocol'
-
-const run = promisify(execFile)
+import { GitRunError, runGit, spawnGit, type GitMode } from './platform/git-runner.js'
 
 const GIT_TIMEOUT_MS = 5000
 /** Creating or removing a worktree checks out or deletes a whole tree: on a large repository, with LFS or an antivirus, that outlasts the 5 s sized for state reads, and git was killed halfway every time. */
 const WORKTREE_TIMEOUT_MS = 120_000
 
 /**
- * For `git status` run on our behalf: by default it refreshes the index stat cache, which takes
- * `index.lock` and makes an agent's concurrent `git add` or `git commit` fail. The explorer runs
- * it each time a watched directory changes, so precisely while agents write and commit.
+ * Git's nonzero exit, rejected the way `execFile` did: callers learn "absent" from it
+ * (`config --get-all` with no value, `rev-parse --verify` before the first commit), and
+ * `gitMessage` shows git's own `stderr`.
  */
-const NO_OPTIONAL_LOCKS = { GIT_OPTIONAL_LOCKS: '0' }
+class GitExitError extends Error {
+  constructor(args: readonly string[], readonly code: number, readonly stderr: string) {
+    super(`Command failed: git ${args.join(' ')}\n${stderr}`)
+  }
+}
 
-async function git(cwd: string, args: string[], env?: NodeJS.ProcessEnv, timeout = GIT_TIMEOUT_MS): Promise<string> {
-  const { stdout } = await run('git', args, {
-    cwd,
-    timeout,
-    maxBuffer: 4 * 1024 * 1024,
-    ...(env ? { env: { ...process.env, ...env } } : {}),
-  })
+/** `mode` per call: status, log and show only look ('read' keeps them off `index.lock`), worktree and config changes write. */
+async function git(cwd: string, args: string[], mode: GitMode, timeout = GIT_TIMEOUT_MS): Promise<string> {
+  const { code, stdout, stderr } = await runGit(cwd, args, { mode, timeout, maxBuffer: 4 * 1024 * 1024 })
+  if (code !== 0) throw new GitExitError(args, code, stderr)
   return stdout
 }
 
@@ -33,12 +31,12 @@ export interface GitStatus {
 /** Returns null outside git repositories, a normal case because projects may target arbitrary directories. */
 export async function readGitStatus(cwd: string): Promise<GitStatus | null> {
   try {
-    const inside = (await git(cwd, ['rev-parse', '--is-inside-work-tree'])).trim()
+    const inside = (await git(cwd, ['rev-parse', '--is-inside-work-tree'], 'read')).trim()
     if (inside !== 'true') return null
 
     const [branch, porcelain] = await Promise.all([
-      git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']),
-      git(cwd, ['status', '--porcelain'], NO_OPTIONAL_LOCKS),
+      git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'], 'read'),
+      git(cwd, ['status', '--porcelain'], 'read'),
     ])
 
     return { branch: branch.trim(), isDirty: porcelain.trim().length > 0 }
@@ -48,7 +46,7 @@ export async function readGitStatus(cwd: string): Promise<GitStatus | null> {
 }
 
 export async function listBranches(cwd: string): Promise<string[]> {
-  const stdout = await git(cwd, ['branch', '--format=%(refname:short)', '--sort=-committerdate'])
+  const stdout = await git(cwd, ['branch', '--format=%(refname:short)', '--sort=-committerdate'], 'read')
   return stdout.split('\n').map((l) => l.trim()).filter(Boolean)
 }
 
@@ -62,13 +60,14 @@ export class GitError extends Error {
 /** Extracts git errors, far more useful than 'exit code 128'. A timeout says so: the partial stderr of a killed git ("Preparing worktree") read like its answer. */
 function gitMessage(err: unknown): string {
   if (killedByTimeout(err)) return `git a dépassé ${WORKTREE_TIMEOUT_MS / 1000} s et a été interrompu.`
-  const stderr = (err as { stderr?: string }).stderr
+  const stderr = err instanceof GitExitError ? err.stderr : undefined
   const text = stderr?.trim() || (err instanceof Error ? err.message : String(err))
   return text.split('\n').slice(0, 3).join(' ').trim()
 }
 
+/** Stopped at the clock. Output over `maxBuffer` is not a timeout: a large commit's `show` fails at once, and saying "120 s" would mislead, so it keeps its own message and `removeWorktree` does not retry it. */
 function killedByTimeout(err: unknown): boolean {
-  return (err as { killed?: boolean }).killed === true
+  return err instanceof GitRunError && err.reason === 'timeout'
 }
 
 /** Creates worktrees. `git worktree add` rejects existing branches, so attach them instead of requiring new names: resuming branches is common. */
@@ -87,7 +86,7 @@ export async function addWorktree(
       reusedBranch
         ? ['worktree', 'add', path, branch]
         : ['worktree', 'add', path, '-b', branch, baseRef],
-      undefined,
+      'write',
       WORKTREE_TIMEOUT_MS,
     )
   } catch (err) {
@@ -106,14 +105,14 @@ export async function addWorktree(
 
 export async function removeWorktree(repo: string, path: string, force: boolean): Promise<void> {
   try {
-    await git(repo, ['worktree', 'remove', ...(force ? ['--force'] : []), path], undefined, WORKTREE_TIMEOUT_MS)
+    await git(repo, ['worktree', 'remove', ...(force ? ['--force'] : []), path], 'write', WORKTREE_TIMEOUT_MS)
   } catch (err) {
     if (!killedByTimeout(err)) throw new GitError(gitMessage(err))
     // Killed halfway, git leaves its administrative entry behind with part of the files: finish
     // the removal rather than leave a ghost the next listing shows as missing.
     try {
       // Same mode as asked: forcing an unforced removal could delete modified files.
-      await git(repo, ['worktree', 'remove', ...(force ? ['--force'] : []), path], undefined, WORKTREE_TIMEOUT_MS)
+      await git(repo, ['worktree', 'remove', ...(force ? ['--force'] : []), path], 'write', WORKTREE_TIMEOUT_MS)
     } catch (again) {
       throw new GitError(gitMessage(again))
     }
@@ -163,9 +162,7 @@ export async function cloneRepository(
   env: NodeJS.ProcessEnv,
   onProgress: (progress: CloneProgress) => void,
 ): Promise<void> {
-  const child = spawn('git', ['clone', '--progress', '--', url, destination], {
-    env: { ...process.env, ...env },
-  })
+  const child = spawnGit(undefined, ['clone', '--progress', '--', url, destination], { mode: 'write', env })
 
   // Only recent lines help diagnosis, while large clones produce thousands:
   // retaining all would waste memory.
@@ -190,7 +187,8 @@ export async function cloneRepository(
     }
     resetIdleTimer()
 
-    child.stderr.on('data', (chunk: Buffer) => {
+    // Optional only in the type: spawnGit pipes stderr unless told otherwise.
+    child.stderr?.on('data', (chunk: Buffer) => {
       resetIdleTimer()
       // Git separates phase updates with carriage returns to rewrite lines in place:
       // treat them as line endings.
@@ -225,15 +223,15 @@ export async function cloneRepository(
 
 /** Registers Sillage's credential helper in repository-local configuration. Not global: accounts clone using their own owner IDs, which global configuration cannot represent simultaneously. Worktrees inherit main-repository configuration. Precede with an empty value to clear system/global helpers, especially macOS Keychain, as explained in `credentialEnv`. */
 export async function setCredentialHelper(cwd: string, helper: string): Promise<void> {
-  await git(cwd, ['config', '--local', '--replace-all', 'credential.helper', ''])
-  await git(cwd, ['config', '--local', '--add', 'credential.helper', helper])
+  await git(cwd, ['config', '--local', '--replace-all', 'credential.helper', ''], 'write')
+  await git(cwd, ['config', '--local', '--add', 'credential.helper', helper], 'write')
 }
 
 /** Local credential helpers in git query order. Null outside repositories or without local helpers. */
 export async function readLocalCredentialHelpers(cwd: string): Promise<string[] | null> {
   try {
     // `-z` terminates values with null bytes, preserving the initial empty value.
-    const raw = await git(cwd, ['config', '--local', '-z', '--get-all', 'credential.helper'])
+    const raw = await git(cwd, ['config', '--local', '-z', '--get-all', 'credential.helper'], 'read')
     return raw.split('\0').slice(0, -1)
   } catch {
     return null
@@ -242,9 +240,9 @@ export async function readLocalCredentialHelpers(cwd: string): Promise<string[] 
 
 /** Replaces all local helpers including order. Clear and rewrite rather than `--replace-all` with patterns: only this preserves every value's position. */
 export async function writeLocalCredentialHelpers(cwd: string, helpers: string[]): Promise<void> {
-  await git(cwd, ['config', '--local', '--unset-all', 'credential.helper'])
+  await git(cwd, ['config', '--local', '--unset-all', 'credential.helper'], 'write')
   for (const helper of helpers) {
-    await git(cwd, ['config', '--local', '--add', 'credential.helper', helper])
+    await git(cwd, ['config', '--local', '--add', 'credential.helper', helper], 'write')
   }
 }
 
@@ -269,12 +267,14 @@ export function readFileStates(cwd: string): Promise<Map<string, FileState> | nu
 async function readFileStatesNow(cwd: string): Promise<Map<string, FileState> | null> {
   let raw: string
   try {
-    const inside = (await git(cwd, ['rev-parse', '--is-inside-work-tree'])).trim()
+    const inside = (await git(cwd, ['rev-parse', '--is-inside-work-tree'], 'read')).trim()
     if (inside !== 'true') return null
+    // 'read' matters most here: the explorer runs this each time a watched directory changes,
+    // so precisely while agents commit, and a status refreshing the index would hold its lock.
     raw = await git(
       cwd,
       ['status', '--porcelain', '-z', '--untracked-files=all', '--ignored=matching'],
-      NO_OPTIONAL_LOCKS,
+      'read',
     )
   } catch {
     return null
@@ -335,11 +335,11 @@ export async function readCommits(
   all = false,
 ): Promise<{ commits: Commit[]; hasMore: boolean } | null> {
   try {
-    if ((await git(cwd, ['rev-parse', '--is-inside-work-tree'])).trim() !== 'true') return null
+    if ((await git(cwd, ['rev-parse', '--is-inside-work-tree'], 'read')).trim() !== 'true') return null
   } catch {
     return null
   }
-  const hasHead = await git(cwd, ['rev-parse', '--verify', 'HEAD']).then(() => true).catch(() => false)
+  const hasHead = await git(cwd, ['rev-parse', '--verify', 'HEAD'], 'read').then(() => true).catch(() => false)
   if (!all && !hasHead) return { commits: [], hasMore: false }
 
   // Explicit refs exclude technical stash and checkpoint commits.
@@ -350,7 +350,7 @@ export async function readCommits(
     `--max-count=${limit + 1}`,
     `--skip=${skip}`,
     '--format=%H%x00%h%x00%s%x00%an%x00%ct%x00%D%x00%P',
-  ])
+  ], 'read')
 
   const commits = raw
     .split('\n')
@@ -405,8 +405,8 @@ function parseNumstat(numstat: string): DiffFile[] {
 export async function readCommitDiff(cwd: string, hash: string): Promise<WorkingDiff> {
   try {
     const [numstat, patch] = await Promise.all([
-      git(cwd, ['show', '--format=', '--numstat', '-m', '--first-parent', hash]),
-      git(cwd, ['show', '--format=', '--patch', '-m', '--first-parent', hash]),
+      git(cwd, ['show', '--format=', '--numstat', '-m', '--first-parent', hash], 'read'),
+      git(cwd, ['show', '--format=', '--patch', '-m', '--first-parent', hash], 'read'),
     ])
 
     const truncated = Buffer.byteLength(patch) > MAX_DIFF_BYTES

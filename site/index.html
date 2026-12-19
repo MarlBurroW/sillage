@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sillage: one workspace for your coding agents</title>
-  <meta name="description" content="Sillage runs Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI in one self-hosted workspace, with your own accounts. Review their changes beside the conversation, from your desk or your phone.">
+  <meta name="description" content="Run Claude Code, Codex and four other coding agents with your own accounts. Keep your projects on your computer or server and review changes from your phone.">
   <link rel="canonical" href="https://usesillage.dev/">
   <link rel="alternate" hreflang="en" href="https://usesillage.dev/">
   <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/">
@@ -13,8 +13,8 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="art/lake.svg" as="fetch" data-lake-source crossorigin media="(scripting: enabled)">
-  <link rel="stylesheet" href="style.css?v=trace-5">
+  <link rel="stylesheet" href="style.css?v=trace-7">
+  <link rel="stylesheet" href="home.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -22,21 +22,35 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="fr_FR">
   <meta property="og:title" content="Sillage: one workspace for your coding agents">
-  <meta property="og:description" content="Sillage runs Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI in one self-hosted workspace, with your own accounts. Review their changes beside the conversation, from your desk or your phone.">
+  <meta property="og:description" content="Run Claude Code, Codex and four other coding agents with your own accounts. Keep your projects on your computer or server and review changes from your phone.">
   <meta property="og:url" content="https://usesillage.dev/">
   <meta property="og:image" content="https://usesillage.dev/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Sillage brings your coding agents into one workspace. A conversation appears beside a sailboat on the lake.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js','draw-lake'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="main.js?v=trace-5" defer blocking="render" onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="gallery.js?v=trace-7" defer></script>
+  <script src="agents.js?v=trace-7" defer blocking="render"></script>
   <script>
-    // Only the return from a profile needs both rows of marks before
-    // pagereveal. Never hold the first paint waiting for a slow script.
-    const agentLayout = document.currentScript.previousElementSibling
-    if (window.navigation?.activation?.from?.url?.includes('/agents.html#agent-')) {
-      document.addEventListener('readystatechange', () => agentLayout.removeAttribute('blocking'), { once: true })
-    } else agentLayout.removeAttribute('blocking')
+    // Only a history traversal needs the original boats ready for the return
+    // animation. Following an ordinary link home should paint immediately.
+    {
+      const layout = document.currentScript.previousElementSibling
+      const trip = window.navigation?.activation
+      const returning = trip?.navigationType === 'traverse' && trip.from?.url?.includes('/agents.html')
+      if (location.hash === '#agents' || returning) {
+        document.documentElement.dataset.agentLoading = ''
+        document.addEventListener('DOMContentLoaded', () => delete document.documentElement.dataset.agentLoading)
+      }
+      if (returning && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+        document.addEventListener('readystatechange', () => setTimeout(() => layout.removeAttribute('blocking'), 120), { once: true })
+      } else layout.removeAttribute('blocking')
+    }
   </script>
-  <script src="tour.js?v=trace-4" defer></script>
+  <script src="finder.js?v=trace-7" defer></script>
+  <script src="tour.js?v=trace-7" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -103,7 +117,7 @@
       <button class="daylight" data-daylight type="button" aria-label="Switch theme" disabled hidden></button>
     </section>
     <!-- Let the lake paint as soon as its markup is available, even if main.js is still loading. -->
-    <script src="wake.js?v=trace-4" async fetchpriority="high" onerror="document.documentElement.classList.remove('draw-lake')"></script>
+    <script src="wake.js?v=trace-7" async fetchpriority="high" onerror="document.documentElement.classList.remove('draw-lake')"></script>
 
     <div class="soundings">
     <section id="gallery" class="gallery wrap" data-tabs aria-label="Sillage in five screens">
@@ -135,7 +149,21 @@
               <use class="signal" href="#crossing"/><use class="signal" href="#crossing" transform="translate(0 590) scale(1 -1)"/>
             </svg>
             <button id="preview-conversation-phone" class="shot handset" type="button" data-zoom data-layout="phone" disabled aria-label="Enlarge the mobile conversation capture"><picture>
-              <source media="(prefers-color-scheme: dark)" srcset="screenshots/hero-mobile-dark.webp, screenshots/hero-mobile-2x-dark.webp 2x"><img width="480" height="712" src="screenshots/hero-mobile-light.webp" srcset="screenshots/hero-mobile-light.webp, screenshots/hero-mobile-2x-light.webp 2x" alt="Claude Code editing Nimbus on a phone" loading="lazy" decoding="async"></picture></button>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/hero-mobile-dark.webp, screenshots/hero-mobile-2x-dark.webp 2x"><img width="480" height="712" src="screenshots/hero-mobile-light.webp" srcset="screenshots/hero-mobile-light.webp, screenshots/hero-mobile-2x-light.webp 2x" alt="Claude Code editing Nimbus on a phone" fetchpriority="high" decoding="async"></picture></button>
+            <ol class="landmarks" inert>
+              <li id="spot-worktree" data-computer="20 5.2 17 3.8 39 7.1" data-phone="1 14.4 38 6.1 47 17.5">
+                <button type="button" aria-label="Branch" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>Each task can have its own worktree. Here, the agent is working on feat/offline-cache. <a href="guide/worktrees.html#read-the-state-of-a-worktree">Read the guide</a></p>
+              </li>
+              <li id="spot-edit" data-computer="38.6 64 17.4 4.4 36.3 66.2" data-phone="2 45 58 6.5 69 48.3" data-hero-mobile-dark="2 51.8 58 6.5 69 55.1">
+                <button type="button" aria-label="File edits" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>Expand the edit to see what changed in CityList.tsx. <a href="guide/tool-activity.html#choose-how-tool-calls-look">Read the guide</a></p>
+              </li>
+              <li id="spot-model" data-computer="43.5 90.1 11 3.8 57 92" data-phone="12 82 32 7 51 85.5">
+                <button type="button" aria-label="Model and effort" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>Claude is using Sonnet 5 at medium effort. Pick both settings for your next message. <a href="guide/composer-and-status-line.html#choose-the-model-and-effort">Read the guide</a></p>
+              </li>
+            </ol>
           </div>
           <figcaption class="caption">Claude Code edits the offline cache for Nimbus, then reports which tests passed.</figcaption>
         </figure>
@@ -151,6 +179,20 @@
             </svg>
             <button id="preview-board-phone" class="shot handset" type="button" data-zoom data-layout="phone" disabled aria-label="Enlarge the mobile board capture"><picture>
               <source media="(prefers-color-scheme: dark)" srcset="screenshots/board-mobile-dark.webp, screenshots/board-mobile-2x-dark.webp 2x"><img width="480" height="712" src="screenshots/board-mobile-light.webp" srcset="screenshots/board-mobile-light.webp, screenshots/board-mobile-2x-light.webp 2x" alt="Nimbus board on a phone" loading="lazy" decoding="async"></picture></button>
+            <ol class="landmarks" inert>
+              <li id="spot-card" data-computer="89.8 0.6 7.6 5.7 86.8 4" data-phone="68.2 9.4 21.3 7.6 61 13">
+                <button type="button" aria-label="New card" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>Describe the task, then start an agent right from the card. <a href="guide/board.html#create-and-edit-a-card">Read the guide</a></p>
+              </li>
+              <li id="spot-columns" data-computer="35 15.2 14.8 4 52.3 17.5" data-phone="16 29 24.5 6.5 29 39">
+                <button type="button" aria-label="Work in progress" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>Start a session from a to-do card and Sillage moves it here automatically. <a href="guide/board.html#start-a-session-from-a-card">Read the guide</a></p>
+              </li>
+              <li id="spot-topic" data-computer="19 39.5 8.6 4.4 30 41.7" data-phone="5 75.8 26 6.5 39 79">
+                <button type="button" aria-label="Topics" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>The orange marker groups tasks for the radar map. Filter by topic to see just those cards. <a href="guide/topics.html#use-topics-on-the-board">Read the guide</a></p>
+              </li>
+            </ol>
           </div>
           <figcaption class="caption">The project board. A card keeps its topic, its branch and the sessions that work on it.</figcaption>
         </figure>
@@ -166,6 +208,20 @@
             </svg>
             <button id="preview-code-phone" class="shot handset" type="button" data-zoom data-layout="phone" disabled aria-label="Enlarge the mobile Git capture"><picture>
               <source media="(prefers-color-scheme: dark)" srcset="screenshots/panel-git-mobile-dark.webp, screenshots/panel-git-mobile-2x-dark.webp 2x"><img width="480" height="712" src="screenshots/panel-git-mobile-light.webp" srcset="screenshots/panel-git-mobile-light.webp, screenshots/panel-git-mobile-2x-light.webp 2x" alt="Changes to forecast.ts on a phone" loading="lazy" decoding="async"></picture></button>
+            <ol class="landmarks" data-align-left inert>
+              <li id="spot-branch" data-computer="46.6 5.1 12 4.5 61 7.4" data-phone="11.4 8.3 34.8 7.2 55 12">
+                <button type="button" aria-label="Current branch" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>Check the branch before committing. Here, the changes belong to feat/offline-cache. <a href="guide/files-editor-git.html#review-and-use-git">Read the guide</a></p>
+              </li>
+              <li id="spot-files" data-computer="46.2 16.4 14.4 8.7 63 21" data-phone="11.3 44.6 63.5 13.1 83 51.2">
+                <button type="button" aria-label="Changed files" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>Two files have changed. Open one to review its diff before staging it. <a href="guide/files-editor-git.html#commit-changes">Read the guide</a></p>
+              </li>
+              <li id="spot-line" data-computer="46.3 37.7 14.6 3.2 63 39.2" data-phone="11.3 75.8 53.3 6.5 72 79">
+                <button type="button" aria-label="Cite a line" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>Select a line number in the diff to ask your agent about that exact change. <a href="guide/files-editor-git.html#point-the-agent-at-lines-of-code">Read the guide</a></p>
+              </li>
+            </ol>
           </div>
           <figcaption class="caption">Check the lines your agent changed in forecast.ts before you commit.</figcaption>
         </figure>
@@ -181,6 +237,20 @@
             </svg>
             <button id="preview-activity-phone" class="shot handset" type="button" data-zoom data-layout="phone" disabled aria-label="Enlarge the mobile activity capture"><picture>
               <source media="(prefers-color-scheme: dark)" srcset="screenshots/wall-mobile-dark.webp, screenshots/wall-mobile-2x-dark.webp 2x"><img width="480" height="712" src="screenshots/wall-mobile-light.webp" srcset="screenshots/wall-mobile-light.webp, screenshots/wall-mobile-2x-light.webp 2x" alt="Active sessions on a phone" loading="lazy" decoding="async"></picture></button>
+            <ol class="landmarks" inert>
+              <li id="spot-waiting" data-computer="31 0.6 7.8 4.5 34.8 8.6" data-phone="26 0.4 27.8 6.2 67.7 4.6">
+                <button type="button" aria-label="Waiting for you" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>One session needs your input. Filter the wall to see just the agents waiting for you. <a href="guide/session-wall.html#open-the-wall">Read the guide</a></p>
+              </li>
+              <li id="spot-permission" data-computer="22.6 39.5 21.3 3.2 46.5 41.2" data-phone="5.2 56.6 89.2 6.2 82 68.5">
+                <button type="button" aria-label="Permission request" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>Claude wants to run a migration in dry-run mode. Open the session to review the command and decide. <a href="guide/conversations.html#answer-the-agent">Read the guide</a></p>
+              </li>
+              <li id="spot-wall" data-computer="61 93.3 14.5 4.8 78 95.4" data-phone="2.3 77.3 64 8.5 82 81.8">
+                <button type="button" aria-label="Another session" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>The second agent keeps working. Open its conversation, then return to the same wall. <a href="guide/session-wall.html#open-a-session-over-the-wall">Read the guide</a></p>
+              </li>
+            </ol>
           </div>
           <figcaption class="caption">Activity shows which session needs your permission while the other keeps working.</figcaption>
         </figure>
@@ -196,27 +266,90 @@
             </svg>
             <button id="preview-usage-phone" class="shot handset" type="button" data-zoom data-layout="phone" disabled aria-label="Enlarge the mobile consumption capture"><picture>
               <source media="(prefers-color-scheme: dark)" srcset="screenshots/consumption-mobile-dark.webp, screenshots/consumption-mobile-2x-dark.webp 2x"><img width="480" height="712" src="screenshots/consumption-mobile-light.webp" srcset="screenshots/consumption-mobile-light.webp, screenshots/consumption-mobile-2x-light.webp 2x" alt="Token usage on a phone" loading="lazy" decoding="async"></picture></button>
+            <ol class="landmarks" inert>
+              <li id="spot-period" data-computer="78.4 0.8 20.5 4.1 75.7 4.7" data-phone="65.8 1.2 30.5 7.3 58.4 5.5">
+                <button type="button" aria-label="Time range" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>Choose a period to update the totals and the chart together. This view covers 30 days. <a href="guide/consumption.html#open-the-consumption-page">Read the guide</a></p>
+              </li>
+              <li id="spot-cost" data-computer="19.7 8.4 15.5 10.4 18 13.6" data-phone="3 11.6 46 17.9 46 31.7">
+                <button type="button" aria-label="Estimated cost" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>Sillage estimates what these tokens would cost at public API prices. Your actual bill can differ. <a href="guide/consumption.html#read-the-figures">Read the guide</a></p>
+              </li>
+              <li id="spot-daily" data-computer="24.1 32.2 13.2 19.1 40.2 42.5" data-phone="14 63 49.9 29.1 72 74.4">
+                <button type="button" aria-label="Daily usage" aria-controls="landmark-detail" aria-expanded="false"></button>
+                <p hidden>Blue shows Codex and orange shows Claude Code. Switch between cost and token counts. <a href="guide/consumption.html#read-the-figures">Read the guide</a></p>
+              </li>
+            </ol>
           </div>
           <figcaption class="caption">Track token use and estimated cost over 30 days. These figures are illustrative.</figcaption>
         </figure>
       </div>
+      <svg class="landmark-route" aria-hidden="true" fill="none" stroke="currentColor">
+        <defs><path id="landmark-line" pathLength="1"></path></defs>
+        <use href="#landmark-line"></use><use href="#landmark-line"></use>
+        <circle r="5"></circle>
+      </svg>
+      <div id="landmark-detail" class="landmark-detail" hidden role="group" tabindex="-1" aria-labelledby="landmark-title">
+        <button type="button" class="icon-button" data-spot-share title="Copy link to this detail" aria-label="Copy link to this detail"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.5-.54l-3 3a5 5 0 0 0 7.07 7.07l1.72-1.71"/></svg></button>
+        <span class="share-status" role="status"></span>
+        <button type="button" class="icon-button landmark-close" aria-label="Close detail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+        <div aria-live="polite" aria-atomic="true">
+          <h2 id="landmark-title"></h2>
+          <div class="landmark-lens" aria-hidden="true"><div></div></div>
+          <div class="landmark-text"></div>
+        </div>
+        <div class="landmark-controls">
+          <button type="button" class="icon-button" aria-label="Previous detail" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+          <span></span>
+          <button type="button" class="icon-button" aria-label="Next detail" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        </div>
+      </div>
+      <button class="explore" type="button" hidden aria-controls="landmark-detail" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg>Explore this screen</button>
       <a class="film-link" href="#film" data-film-open="film"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="m10 8.4 5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/></svg>Watch the film <small>2 min 15</small></a>
     </section>
 
-    <section class="section band roster" aria-labelledby="agents-title">
+    <section class="section band roster" id="agents" aria-labelledby="agents-title">
       <div class="wrap">
         <div class="section-head">
           <h2 id="agents-title">Use your existing accounts.</h2>
           <p>Sillage runs each agent’s official CLI. You keep your subscriptions, models and permissions.</p>
-          <p><a class="link" href="agents.html?pair=claude,codex#compare">Compare Claude Code and Codex</a></p>
         </div>
         <div class="agent-table">
-          <a class="agent-row" href="agents.html#agent-claude"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" /></svg><span class="agent-name">Claude Code<small>Anthropic</small></span><svg class="agent-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
-          <a class="agent-row" href="agents.html#agent-codex"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z" /></svg><span class="agent-name">Codex<small>OpenAI</small></span><svg class="agent-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
-          <a class="agent-row" href="agents.html#agent-opencode"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M4 1h16v22H4V1zm4 4v14h8V5H8z" /><path d="M8 10h8v9H8z" opacity="0.3" /></svg><span class="agent-name">OpenCode<small>Open source</small></span><svg class="agent-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
-          <a class="agent-row" href="agents.html#agent-grok"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815" /></svg><span class="agent-name">Grok Build<small>xAI</small></span><svg class="agent-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
-          <a class="agent-row" href="agents.html#agent-antigravity"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.1452 14.6818C14.9937 15.3182 16.2664 14.894 15.0997 13.7273C11.5998 10.3333 12.3421 1 7.99366 1C3.64518 1 4.3876 10.3333 0.887603 13.7273C-0.385123 15 0.993664 15.3182 1.84215 14.6818C5.13002 12.4545 4.9179 8.5303 7.99366 8.5303C11.0694 8.5303 10.8573 12.4545 14.1452 14.6818Z"/></svg><span class="agent-name">Antigravity<small>Google</small></span><svg class="agent-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
-          <a class="agent-row" href="agents.html#agent-copilot"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.998 14C4.006 14 1.11 11.457 1 10.728v-1.7c.074-.549.592-1.472 1.39-1.803l.031-.19a4 4 0 0 1 .11-.534c-.176-.444-.222-.946-.222-1.446 0-.759.112-1.544.606-2.168.507-.64 1.308-.98 2.384-1.1 1.055-.117 1.98.03 2.576.667q.066.07.121.144a2 2 0 0 1 .126-.144c.596-.638 1.52-.784 2.576-.667 1.076.12 1.877.46 2.383 1.1.495.624.607 1.41.607 2.168 0 .5-.047 1.002-.223 1.446.058.199.086.374.11.534l.033.19c.808.336 1.332 1.284 1.392 1.829v1.634C15 11.356 12.068 14 7.998 14m0-1.296c1.995 0 4.011-.969 4.377-1.25V7.738l-.02-.1c-.429.182-.94.253-1.511.253-1.003 0-1.802-.285-2.371-.865A2.82 2.812 0 0 1 8 6.38a2.835 2.828 0 0 1-.476.648c-.569.58-1.368.865-2.371.865-.57 0-1.082-.07-1.511-.254l-.02.101v3.714c.366.282 2.381 1.25 4.376 1.25M6.917 3.347c-.17-.18-.558-.36-1.472-.259-.892.099-1.294.353-1.499.611-.216.272-.323.689-.323 1.356 0 .693.113 1.022.27 1.197.142.158.454.33 1.262.33.746 0 1.171-.204 1.433-.47.275-.282.46-.722.54-1.356.102-.816-.033-1.218-.211-1.409m3.635-.259c-.913-.101-1.302.08-1.47.26-.179.19-.315.592-.212 1.408.08.634.265 1.074.54 1.356.262.266.687.47 1.434.47.807 0 1.12-.172 1.262-.33.156-.175.269-.504.269-1.197 0-.667-.108-1.084-.324-1.356-.204-.258-.606-.512-1.499-.61Z"/><path d="M6.469 8.765a.656.655 0 0 1 .656.654v1.31a.656.655 0 0 1-1.313 0V9.42a.656.655 0 0 1 .657-.654Zm3.718.654v1.31a.656.655 0 0 1-1.312 0V9.42a.656.655 0 0 1 1.313 0z"/></svg><span class="agent-name">GitHub Copilot<small>GitHub</small></span><svg class="agent-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+          <a class="agent-row" href="agents.html#agent-claude">
+            <span class="berth" data-rig="claude" aria-hidden="true"><span class="yacht"><svg><use href="#m-claude"/></svg></span></span>
+            <span class="agent-name"><span>Claude Code</span><small>Anthropic</small></span>
+          </a>
+          <a class="agent-row" href="agents.html#agent-codex">
+            <span class="berth" data-rig="codex" aria-hidden="true"><span class="yacht"><svg><use href="#m-codex"/></svg></span></span>
+            <span class="agent-name"><span>Codex</span><small>OpenAI</small></span>
+          </a>
+          <a class="agent-row" href="agents.html#agent-opencode">
+            <span class="berth" data-rig="opencode" aria-hidden="true"><span class="yacht"><svg><use href="#m-opencode"/></svg></span></span>
+            <span class="agent-name"><span>OpenCode</span><small>Open source</small></span>
+          </a>
+          <a class="agent-row" href="agents.html#agent-grok">
+            <span class="berth" data-rig="grok" aria-hidden="true"><span class="yacht"><svg><use href="#m-grok"/></svg></span></span>
+            <span class="agent-name"><span>Grok Build</span><small>xAI</small></span>
+          </a>
+          <a class="agent-row" href="agents.html#agent-antigravity">
+            <span class="berth" data-rig="antigravity" aria-hidden="true"><span class="yacht"><svg><use href="#m-antigravity"/></svg></span></span>
+            <span class="agent-name"><span>Antigravity</span><small>Google</small></span>
+          </a>
+          <a class="agent-row" href="agents.html#agent-copilot">
+            <span class="berth" data-rig="copilot" aria-hidden="true"><span class="yacht"><svg><use href="#m-copilot"/></svg></span></span>
+            <span class="agent-name"><span>GitHub Copilot</span><small>GitHub</small></span>
+          </a>
+        </div>
+        <div class="fleet-tools">
+          <div class="fleet-choices" role="group" aria-label="Choose two agents" hidden>
+            <label class="agent-choice"><svg aria-hidden="true"><use/></svg><span aria-hidden="true"></span><select aria-label="First agent"></select></label>
+            <button type="button" class="icon-button" title="Swap the agents" aria-label="Swap the agents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg></button>
+            <label class="agent-choice"><svg aria-hidden="true"><use/></svg><span aria-hidden="true"></span><select aria-label="Second agent"></select></label>
+          </div>
+          <div class="fleet-links">
+            <a class="button button-primary" href="agents.html?pair=claude,codex#compare"><span>Compare</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+            <a class="link" href="agents.html#handoff">How handoff works</a>
+          </div>
         </div>
       </div>
     </section>
@@ -227,65 +360,143 @@
       <div class="wrap">
         <div class="section-head">
           <h2 id="capabilities-title">From the first prompt to the merge.</h2>
-          <p>Give each agent a branch, check the diff and merge when you’re ready. Sillage keeps the conversation and the code together.</p>
+          <a class="finder-open guide-search-open" href="features.html#catalog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search all features</span><kbd aria-hidden="true" hidden></kbd></a>
         </div>
       </div>
-      <!-- The names of the catalog's features, drifting. Decoration: scripts/site-currents.mjs fills it. -->
+      <!-- The finder exposes this same list once, in reading order. -->
       <div class="currents" aria-hidden="true">
         <!-- currents -->
-        <div class="current"><div class="current-run"><span>Six native coding agents</span><span>Switch agents without starting over</span><span>Sub-agents and background work, in view</span><span>A workspace that gets out of the way</span><span>Keyboard shortcuts for what you repeat</span><span>A file explorer beside the conversation</span><span>Git history and code review</span><span>Follow a branch through delivery</span><span>Your recurring commands, one click away</span><span>Images, audio and video in context</span><span>Start sessions from the board</span><span>Topics for sessions and cards</span><span>Shared project instructions</span><span>MCP servers in one place</span><span>Agents that find the skill they need</span><span>Your own browser, lent to agents</span><span>Manage the agent installations</span><span>Webhook-triggered work</span><span>Resume after a usage limit</span><span>A session wall for parallel work</span><span>Understand token consumption</span><span>Follow up and comment on runs</span><span>Keep the database in check</span><span>Public conversation links</span><span>Present a benchmark</span><span>Private access from your devices</span><span>Read what an update brings</span></div><div class="current-run"><span>Six native coding agents</span><span>Switch agents without starting over</span><span>Sub-agents and background work, in view</span><span>A workspace that gets out of the way</span><span>Keyboard shortcuts for what you repeat</span><span>A file explorer beside the conversation</span><span>Git history and code review</span><span>Follow a branch through delivery</span><span>Your recurring commands, one click away</span><span>Images, audio and video in context</span><span>Start sessions from the board</span><span>Topics for sessions and cards</span><span>Shared project instructions</span><span>MCP servers in one place</span><span>Agents that find the skill they need</span><span>Your own browser, lent to agents</span><span>Manage the agent installations</span><span>Webhook-triggered work</span><span>Resume after a usage limit</span><span>A session wall for parallel work</span><span>Understand token consumption</span><span>Follow up and comment on runs</span><span>Keep the database in check</span><span>Public conversation links</span><span>Present a benchmark</span><span>Private access from your devices</span><span>Read what an update brings</span></div></div>
-        <div class="current"><div class="current-run"><span>Conversations that stay with you</span><span>References between conversations</span><span>Your own composer layout</span><span>Search across your conversations</span><span>Dictation and voice mode</span><span>Folders beyond the repository</span><span>A checkpoint around every turn</span><span>Clean up finished work</span><span>Preview what the agent is building</span><span>A place for each project</span><span>Connect related work</span><span>Sessions that can coordinate</span><span>Project memory across sessions</span><span>Sign in to hosted MCP servers</span><span>Choose the tools agents get</span><span>Several accounts per agent</span><span>Scheduled agent tasks</span><span>GitHub issue maintenance</span><span>An API for tasks</span><span>Know when a session needs you</span><span>Compare models on the same work</span><span>Know what is running on your host</span><span>Conversation exports that work offline</span><span>Demo links for a preview</span><span>Sillage Desktop</span><span>An installable web app with push</span><span>Desktop updates in the app</span></div><div class="current-run"><span>Conversations that stay with you</span><span>References between conversations</span><span>Your own composer layout</span><span>Search across your conversations</span><span>Dictation and voice mode</span><span>Folders beyond the repository</span><span>A checkpoint around every turn</span><span>Clean up finished work</span><span>Preview what the agent is building</span><span>A place for each project</span><span>Connect related work</span><span>Sessions that can coordinate</span><span>Project memory across sessions</span><span>Sign in to hosted MCP servers</span><span>Choose the tools agents get</span><span>Several accounts per agent</span><span>Scheduled agent tasks</span><span>GitHub issue maintenance</span><span>An API for tasks</span><span>Know when a session needs you</span><span>Compare models on the same work</span><span>Know what is running on your host</span><span>Conversation exports that work offline</span><span>Demo links for a preview</span><span>Sillage Desktop</span><span>An installable web app with push</span><span>Desktop updates in the app</span></div></div>
-        <div class="current"><div class="current-run"><span>A message queue and live steering</span><span>Tool activity, at your reading pace</span><span>A status line you choose</span><span>A command palette that acts</span><span>A little reading while agents work</span><span>An editor that follows the work</span><span>Parallel work, separate worktrees</span><span>Terminals in your workspace</span><span>Git and GitHub access for agents</span><span>Local cards and GitHub issues</span><span>Keep the conversation with its task</span><span>Act on your other projects</span><span>A shared skill library</span><span>Agent-proposed integrations</span><span>A browser for agents, watched live</span><span>Renew a CLI sign-in from Sillage</span><span>Check first, wake the agent when needed</span><span>Decisions for autonomous tasks</span><span>Connect your own tools to Sillage</span><span>What a session cost and used</span><span>Compare the outputs, not just the numbers</span><span>See what the machine is doing</span><span>Review before sharing</span><span>Share a complete benchmark</span><span>Sillage Server</span><span>A guided first project</span></div><div class="current-run"><span>A message queue and live steering</span><span>Tool activity, at your reading pace</span><span>A status line you choose</span><span>A command palette that acts</span><span>A little reading while agents work</span><span>An editor that follows the work</span><span>Parallel work, separate worktrees</span><span>Terminals in your workspace</span><span>Git and GitHub access for agents</span><span>Local cards and GitHub issues</span><span>Keep the conversation with its task</span><span>Act on your other projects</span><span>A shared skill library</span><span>Agent-proposed integrations</span><span>A browser for agents, watched live</span><span>Renew a CLI sign-in from Sillage</span><span>Check first, wake the agent when needed</span><span>Decisions for autonomous tasks</span><span>Connect your own tools to Sillage</span><span>What a session cost and used</span><span>Compare the outputs, not just the numbers</span><span>See what the machine is doing</span><span>Review before sharing</span><span>Share a complete benchmark</span><span>Sillage Server</span><span>A guided first project</span></div></div>
+        <div class="current" tabindex="-1"><div class="current-run"><span data-tool="native-agents" data-tour="5">Six native coding agents</span><span data-tool="handoff" data-tour="242">Switch agents without starting over</span><span data-tool="agents-pane">Sub-agents and background work, in view</span><span data-tool="reading" data-tour="393">A workspace that gets out of the way</span><span data-tool="keyboard-shortcuts">Keyboard shortcuts for what you repeat</span><span data-tool="file-explorer">A file explorer beside the conversation</span><span data-tool="git" data-tour="102">Git history and code review</span><span data-tool="worktree-delivery" data-tour="143">Follow a branch through delivery</span><span data-tool="project-actions" data-tour="182">Your recurring commands, one click away</span><span data-tool="media">Images, audio and video in context</span><span data-tool="board-launch">Start sessions from the board</span><span data-tool="topics">Topics for sessions and cards</span><span data-tool="instructions" data-tour="219">Shared project instructions</span><span data-tool="mcp" data-tour="210">MCP servers in one place</span><span data-tool="skill-proposals" data-tour="234">Agents that find the skill they need</span><span data-tool="user-browser">Your own browser, lent to agents</span><span data-tool="cli-updates">Manage the agent installations</span><span data-tool="webhooks">Webhook-triggered work</span><span data-tool="usage-resume" data-tour="341">Resume after a usage limit</span><span data-tool="activity" data-tour="125">A session wall for parallel work</span><span data-tool="consumption" data-tour="335">Understand token consumption</span><span data-tool="benchmark-follow-ups">Follow up and comment on runs</span><span data-tool="storage">Keep the database in check</span><span data-tool="public-links">Public conversation links</span><span data-tool="benchmark-slideshow">Present a benchmark</span><span data-tool="remote-access" data-tour="412">Private access from your devices</span><span data-tool="release-notes">Read what an update brings</span></div></div>
+        <div class="current" tabindex="-1"><div class="current-run"><span data-tool="persistent-sessions" data-tour="176">Conversations that stay with you</span><span data-tool="session-references">References between conversations</span><span data-tool="composer" data-tour="315">Your own composer layout</span><span data-tool="search">Search across your conversations</span><span data-tool="dictation">Dictation and voice mode</span><span data-tool="project-folders">Folders beyond the repository</span><span data-tool="checkpoints" data-tour="110">A checkpoint around every turn</span><span data-tool="worktree-cleanup">Clean up finished work</span><span data-tool="previews" data-tour="82">Preview what the agent is building</span><span data-tool="project-spaces">A place for each project</span><span data-tool="card-relations">Connect related work</span><span data-tool="coordination" data-tour="153">Sessions that can coordinate</span><span data-tool="memory">Project memory across sessions</span><span data-tool="mcp-oauth">Sign in to hosted MCP servers</span><span data-tool="agent-tools" data-tour="363">Choose the tools agents get</span><span data-tool="accounts">Several accounts per agent</span><span data-tool="schedules" data-tour="263">Scheduled agent tasks</span><span data-tool="issue-maintenance" data-tour="256">GitHub issue maintenance</span><span data-tool="task-api">An API for tasks</span><span data-tool="attention">Know when a session needs you</span><span data-tool="benchmarks" data-tour="372">Compare models on the same work</span><span data-tool="services">Know what is running on your host</span><span data-tool="conversation-export">Conversation exports that work offline</span><span data-tool="demo-links" data-tour="96">Demo links for a preview</span><span data-tool="desktop" data-tour="399">Sillage Desktop</span><span data-tool="notifications">An installable web app with push</span><span data-tool="desktop-updates">Desktop updates in the app</span></div></div>
+        <div class="current" tabindex="-1"><div class="current-run"><span data-tool="queue-and-steer" data-tour="57">A message queue and live steering</span><span data-tool="tool-presentation">Tool activity, at your reading pace</span><span data-tool="status-line" data-tour="327">A status line you choose</span><span data-tool="command-palette" data-tour="383">A command palette that acts</span><span data-tool="news">A little reading while agents work</span><span data-tool="editor">An editor that follows the work</span><span data-tool="worktrees" data-tour="138">Parallel work, separate worktrees</span><span data-tool="terminals">Terminals in your workspace</span><span data-tool="github-access">Git and GitHub access for agents</span><span data-tool="board" data-tour="249">Local cards and GitHub issues</span><span data-tool="card-sessions">Keep the conversation with its task</span><span data-tool="cross-projects">Act on your other projects</span><span data-tool="skills" data-tour="234">A shared skill library</span><span data-tool="mcp-proposals" data-tour="199">Agent-proposed integrations</span><span data-tool="agent-browser" data-tour="72">A browser for agents, watched live</span><span data-tool="sign-in-renewal">Renew a CLI sign-in from Sillage</span><span data-tool="check-scripts" data-tour="276">Check first, wake the agent when needed</span><span data-tool="decisions">Decisions for autonomous tasks</span><span data-tool="external-mcp">Connect your own tools to Sillage</span><span data-tool="session-details">What a session cost and used</span><span data-tool="benchmark-outputs">Compare the outputs, not just the numbers</span><span data-tool="resources">See what the machine is doing</span><span data-tool="export-review">Review before sharing</span><span data-tool="benchmark-sharing">Share a complete benchmark</span><span data-tool="server" data-tour="416">Sillage Server</span><span data-tool="onboarding" data-tour="440">A guided first project</span></div></div>
         <!-- /currents -->
       </div>
-      <svg class="art-sprite" width="0" height="0" aria-hidden="true" focusable="false"><symbol id="m-claude" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" /></symbol><symbol id="m-codex" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z" /></symbol><symbol id="m-opencode" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M4 1h16v22H4V1zm4 4v14h8V5H8z" /><path d="M8 10h8v9H8z" opacity="0.3" /></symbol><symbol id="m-grok" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815" /></symbol><symbol id="m-antigravity" viewBox="0 0 16 16" fill="currentColor"><path d="M14.1452 14.6818C14.9937 15.3182 16.2664 14.894 15.0997 13.7273C11.5998 10.3333 12.3421 1 7.99366 1C3.64518 1 4.3876 10.3333 0.887603 13.7273C-0.385123 15 0.993664 15.3182 1.84215 14.6818C5.13002 12.4545 4.9179 8.5303 7.99366 8.5303C11.0694 8.5303 10.8573 12.4545 14.1452 14.6818Z"/></symbol><symbol id="m-copilot" viewBox="0 0 16 16" fill="currentColor"><path d="M7.998 14C4.006 14 1.11 11.457 1 10.728v-1.7c.074-.549.592-1.472 1.39-1.803l.031-.19a4 4 0 0 1 .11-.534c-.176-.444-.222-.946-.222-1.446 0-.759.112-1.544.606-2.168.507-.64 1.308-.98 2.384-1.1 1.055-.117 1.98.03 2.576.667q.066.07.121.144a2 2 0 0 1 .126-.144c.596-.638 1.52-.784 2.576-.667 1.076.12 1.877.46 2.383 1.1.495.624.607 1.41.607 2.168 0 .5-.047 1.002-.223 1.446.058.199.086.374.11.534l.033.19c.808.336 1.332 1.284 1.392 1.829v1.634C15 11.356 12.068 14 7.998 14m0-1.296c1.995 0 4.011-.969 4.377-1.25V7.738l-.02-.1c-.429.182-.94.253-1.511.253-1.003 0-1.802-.285-2.371-.865A2.82 2.812 0 0 1 8 6.38a2.835 2.828 0 0 1-.476.648c-.569.58-1.368.865-2.371.865-.57 0-1.082-.07-1.511-.254l-.02.101v3.714c.366.282 2.381 1.25 4.376 1.25M6.917 3.347c-.17-.18-.558-.36-1.472-.259-.892.099-1.294.353-1.499.611-.216.272-.323.689-.323 1.356 0 .693.113 1.022.27 1.197.142.158.454.33 1.262.33.746 0 1.171-.204 1.433-.47.275-.282.46-.722.54-1.356.102-.816-.033-1.218-.211-1.409m3.635-.259c-.913-.101-1.302.08-1.47.26-.179.19-.315.592-.212 1.408.08.634.265 1.074.54 1.356.262.266.687.47 1.434.47.807 0 1.12-.172 1.262-.33.156-.175.269-.504.269-1.197 0-.667-.108-1.084-.324-1.356-.204-.258-.606-.512-1.499-.61Z"/><path d="M6.469 8.765a.656.655 0 0 1 .656.654v1.31a.656.655 0 0 1-1.313 0V9.42a.656.655 0 0 1 .657-.654Zm3.718.654v1.31a.656.655 0 0 1-1.312 0V9.42a.656.655 0 0 1 1.313 0z"/></symbol><symbol id="m-sillage" viewBox="0 0 100 100" fill="currentColor"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79ZM23 79C47 79 39 21 65 21H78C54 21 62 79 36 79ZM42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></symbol><symbol id="m-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 3.5 8 12 12.5 20.5 8 12 3.5Z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.5 8.5 4.5 8.5-4.5"/></symbol></svg>
+      <svg class="art-sprite" width="0" height="0" aria-hidden="true" focusable="false"><symbol id="m-claude" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" /></symbol><symbol id="m-codex" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z" /></symbol><symbol id="m-opencode" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M4 1h16v22H4V1zm4 4v14h8V5H8z" /><path d="M8 10h8v9H8z" opacity="0.3" /></symbol><symbol id="m-grok" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815" /></symbol><symbol id="m-antigravity" viewBox="0 0 16 16" fill="currentColor"><path d="M14.1452 14.6818C14.9937 15.3182 16.2664 14.894 15.0997 13.7273C11.5998 10.3333 12.3421 1 7.99366 1C3.64518 1 4.3876 10.3333 0.887603 13.7273C-0.385123 15 0.993664 15.3182 1.84215 14.6818C5.13002 12.4545 4.9179 8.5303 7.99366 8.5303C11.0694 8.5303 10.8573 12.4545 14.1452 14.6818Z"/></symbol><symbol id="m-copilot" viewBox="0 0 16 16" fill="currentColor"><path d="M7.998 14C4.006 14 1.11 11.457 1 10.728v-1.7c.074-.549.592-1.472 1.39-1.803l.031-.19a4 4 0 0 1 .11-.534c-.176-.444-.222-.946-.222-1.446 0-.759.112-1.544.606-2.168.507-.64 1.308-.98 2.384-1.1 1.055-.117 1.98.03 2.576.667q.066.07.121.144a2 2 0 0 1 .126-.144c.596-.638 1.52-.784 2.576-.667 1.076.12 1.877.46 2.383 1.1.495.624.607 1.41.607 2.168 0 .5-.047 1.002-.223 1.446.058.199.086.374.11.534l.033.19c.808.336 1.332 1.284 1.392 1.829v1.634C15 11.356 12.068 14 7.998 14m0-1.296c1.995 0 4.011-.969 4.377-1.25V7.738l-.02-.1c-.429.182-.94.253-1.511.253-1.003 0-1.802-.285-2.371-.865A2.82 2.812 0 0 1 8 6.38a2.835 2.828 0 0 1-.476.648c-.569.58-1.368.865-2.371.865-.57 0-1.082-.07-1.511-.254l-.02.101v3.714c.366.282 2.381 1.25 4.376 1.25M6.917 3.347c-.17-.18-.558-.36-1.472-.259-.892.099-1.294.353-1.499.611-.216.272-.323.689-.323 1.356 0 .693.113 1.022.27 1.197.142.158.454.33 1.262.33.746 0 1.171-.204 1.433-.47.275-.282.46-.722.54-1.356.102-.816-.033-1.218-.211-1.409m3.635-.259c-.913-.101-1.302.08-1.47.26-.179.19-.315.592-.212 1.408.08.634.265 1.074.54 1.356.262.266.687.47 1.434.47.807 0 1.12-.172 1.262-.33.156-.175.269-.504.269-1.197 0-.667-.108-1.084-.324-1.356-.204-.258-.606-.512-1.499-.61Z"/><path d="M6.469 8.765a.656.655 0 0 1 .656.654v1.31a.656.655 0 0 1-1.313 0V9.42a.656.655 0 0 1 .657-.654Zm3.718.654v1.31a.656.655 0 0 1-1.312 0V9.42a.656.655 0 0 1 1.313 0z"/></symbol><symbol id="m-sillage" viewBox="0 0 100 100" fill="currentColor"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79ZM23 79C47 79 39 21 65 21H78C54 21 62 79 36 79ZM42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></symbol>
+        <g id="skiff" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M-28 0L43 0M-23 -7C-44 -9 -65 -13 -88 -18M-23 7C-44 9 -65 13 -88 18" fill="none" stroke="var(--wake)" stroke-width="1.25" opacity=".58"/>
+          <path d="M-19 -13C3 -24 29 -15 45 0C29 15 3 24 -19 13Z" fill="var(--hull)" stroke="var(--pen)" stroke-width="1.8"/>
+          <path d="M-17 8Q16 12 41 0Q15 23 -18 13Z" fill="var(--pen)" opacity=".37"/>
+          <path d="M19 -10L37 0L19 10L23 0Z" fill="var(--surface)"/>
+          <circle r="19.5" fill="var(--surface)" stroke="var(--pen)" stroke-width="1.6"/>
+        </g>
+      </svg>
       <div class="bento wrap">
         <article class="tile tile-wide">
-          <div class="tile-art" aria-hidden="true"><svg viewBox="0 0 560 230" focusable="false"><defs><linearGradient id="art-tail" gradientUnits="userSpaceOnUse" x1="-92" y1="0" x2="-18" y2="0"><stop offset="0" class="art-tail-from"/><stop offset="1" class="art-tail-to"/></linearGradient><clipPath id="lane-straight"><rect x="112" y="0" width="340" height="230"/></clipPath></defs><path class="art-line" d="M0 115H44M516 115H560"/><path class="art-line" d="M44 115C82 115 82 53 120 53H440C478 53 478 115 516 115"/><path class="art-line" d="M44 115H516"/><path class="art-line" d="M44 115C82 115 82 177 120 177H440C478 177 478 115 516 115"/><circle class="lane-merge" cx="516" cy="115" r="4.5" style="--time:9s;--delay:-2s"/><circle class="lane-merge" cx="516" cy="115" r="4.5" style="--time:12s;--delay:-7s"/><circle class="lane-merge" cx="516" cy="115" r="4.5" style="--time:10.5s;--delay:-4s"/><circle class="art-dot" cx="44" cy="115" r="4.5"/><circle class="art-dot" cx="516" cy="115" r="4.5"/><g clip-path="url(#lane-straight)"><g class="lane-run" style="--y:53px;--rest:230px;--time:9s;--delay:-2s"><path class="art-tail" d="M-92 0H-18"/><circle class="art-node" r="16"/><use href="#m-claude" x="-8.5" y="-8.5" width="17" height="17"/></g><g class="lane-run" style="--y:115px;--rest:380px;--time:12s;--delay:-7s"><path class="art-tail" d="M-92 0H-18"/><circle class="art-node" r="16"/><use href="#m-codex" x="-8.5" y="-8.5" width="17" height="17"/></g><g class="lane-run" style="--y:177px;--rest:305px;--time:10.5s;--delay:-4s"><path class="art-tail" d="M-92 0H-18"/><circle class="art-node" r="16"/><use href="#m-copilot" x="-8.5" y="-8.5" width="17" height="17"/></g></g><circle class="lane-commit lane-commit-20" cx="187.6" cy="53" r="4" style="--time:9s;--delay:-2s"/><circle class="lane-commit lane-commit-45 is-ahead" cx="264.6" cy="53" r="4" style="--time:9s;--delay:-2s"/><circle class="lane-commit lane-commit-70 is-ahead" cx="341.6" cy="53" r="4" style="--time:9s;--delay:-2s"/><circle class="lane-commit lane-commit-20" cx="187.6" cy="115" r="4" style="--time:12s;--delay:-7s"/><circle class="lane-commit lane-commit-45" cx="264.6" cy="115" r="4" style="--time:12s;--delay:-7s"/><circle class="lane-commit lane-commit-70" cx="341.6" cy="115" r="4" style="--time:12s;--delay:-7s"/><circle class="lane-commit lane-commit-20" cx="187.6" cy="177" r="4" style="--time:10.5s;--delay:-4s"/><circle class="lane-commit lane-commit-45" cx="264.6" cy="177" r="4" style="--time:10.5s;--delay:-4s"/><circle class="lane-commit lane-commit-70 is-ahead" cx="341.6" cy="177" r="4" style="--time:10.5s;--delay:-4s"/></svg></div>
+          <div class="tile-art branches" aria-hidden="true">
+            <svg viewBox="0 0 640 224" focusable="false">
+              <path class="trace" d="M66 112C114 112 112 47 161 47H480C528 47 526 112 574 112" pathLength="100"/>
+              <path class="trace" d="M66 112H574" pathLength="100"/>
+              <path class="trace" d="M66 112C114 112 112 177 161 177H480C528 177 526 112 574 112" pathLength="100"/>
+              <circle class="wave" cx="574" cy="112" r="10" style="--at:1.33s"/>
+              <g transform="translate(251 47)"><g class="skiff" style="--from:-95px;--at:0s"><use href="#skiff"/><use href="#m-claude" x="-11.5" y="-11.5" width="23" height="23"/></g></g>
+              <g transform="translate(452 112)"><g class="skiff" style="--from:-296px;--at:0.06s"><use href="#skiff"/><use href="#m-codex" x="-11.5" y="-11.5" width="23" height="23"/></g></g>
+              <g transform="translate(354 177)"><g class="skiff" style="--from:-198px;--at:0.18s"><use href="#skiff"/><use href="#m-copilot" x="-11.5" y="-11.5" width="23" height="23"/></g></g>
+              <circle class="commit" cx="190" cy="47" r="5" style="--at:0.66s"/>
+              <circle class="commit" cx="190" cy="112" r="5" style="--at:0.66s"/><circle class="commit" cx="286" cy="112" r="5" style="--at:0.86s"/><circle class="commit" cx="382" cy="112" r="5" style="--at:1.04s"/>
+              <circle class="commit" cx="190" cy="177" r="5" style="--at:0.66s"/><circle class="commit" cx="286" cy="177" r="5" style="--at:0.86s"/>
+            </svg>
+          </div>
           <div class="tile-text">
             <h3>Run several agents at once.</h3>
-            <p>A branch per task, and every session in view.</p>
-            <ul class="tile-links"><li><a href="features.html#worktrees">Worktrees</a></li><li><a href="features.html#activity">Session wall</a></li><li><a href="features.html#board-launch">Launch from the board</a></li><li><a href="features.html#topics">Topics</a></li><li><a href="features.html#queue-and-steer">Queue and steer</a></li><li><a href="features.html#agents-pane">Sub-agents</a></li><li><a href="features.html#handoff">CLI handoff</a></li><li><a href="features.html#coordination">Session coordination</a></li></ul>
+            <p>One agent fixes the bug while another writes tests. Each works on a separate branch.</p>
+            <details class="tile-tools">
+              <summary>Explore tools</summary>
+              <ul class="tile-links"><li><a href="features.html#worktrees">Worktrees</a></li><li><a href="features.html#activity">Session wall</a></li><li><a href="features.html#board-launch">Launch from the board</a></li><li><a href="features.html#topics">Topics</a></li><li><a href="features.html#queue-and-steer">Queue and steer</a></li><li><a href="features.html#agents-pane">Sub-agents</a></li><li><a href="features.html#handoff">CLI handoff</a></li><li><a href="features.html#coordination">Session coordination</a></li></ul>
+            </details>
           </div>
         </article>
         <article class="tile">
-          <div class="tile-art" aria-hidden="true"><svg viewBox="0 0 280 190" focusable="false"><path class="art-line" d="M0 122H280"/><circle class="art-node" cx="30" cy="122" r="8.5"/><circle class="art-dot-quiet" cx="30" cy="122" r="3"/><path class="art-line" d="M30 134v9"/><circle class="art-node" cx="106" cy="122" r="8.5"/><circle class="art-dot-quiet" cx="106" cy="122" r="3"/><path class="art-line" d="M106 134v9"/><circle class="art-node" cx="182" cy="122" r="8.5"/><circle class="art-dot-quiet" cx="182" cy="122" r="3"/><path class="art-line" d="M182 134v9"/><rect class="art-node" x="25" y="148" width="10" height="10" transform="rotate(45 30 153)"/><rect class="art-node" x="177" y="148" width="10" height="10" transform="rotate(45 182 153)"/><circle class="review-ripple" cx="106" cy="153" r="8"/><g class="review-target"><rect class="art-node art-node-accent" x="101" y="148" width="10" height="10" transform="rotate(45 106 153)"/></g><path class="art-line art-accent-soft art-dash" d="M257 104C257 28 106 28 106 108"/><path class="art-line art-accent" d="M98.5 101l7.5 10.5 7.5-10.5"/><path class="art-pulse review-pulse" pathLength="100" d="M257 104C257 28 106 28 106 108"/><circle class="review-ping" cx="257" cy="122" r="16"/><g transform="translate(257 122)"><circle class="art-node" r="16"/><use href="#m-codex" x="-8.5" y="-8.5" width="17" height="17"/></g></svg></div>
+          <div class="tile-art inspect" aria-hidden="true">
+            <svg viewBox="0 0 320 224" focusable="false">
+              <path class="arc" d="M47 91C47 13 144 6 144 66"/><path class="tip" d="M137 58L144 67L151 58"/>
+              <path class="trace" d="M47 91C47 13 144 6 144 66" pathLength="100"/>
+              <circle class="wave" cx="144" cy="89" r="13" style="--at:1.37s"/>
+              <circle class="seal" cx="264" cy="91" r="18"/><use href="#m-codex" x="253.5" y="80.5" width="21" height="21"/>
+            </svg>
+          </div>
           <div class="tile-text">
-            <h3>Review every turn.</h3>
-            <p>See what each turn changed beside the conversation, and go back to a checkpoint.</p>
-            <ul class="tile-links"><li><a href="features.html#git">Git and diffs</a></li><li><a href="features.html#checkpoints">Checkpoints</a></li><li><a href="features.html#file-explorer">Explorer and editor</a></li><li><a href="features.html#terminals">Terminals</a></li><li><a href="features.html#previews">Dev-server previews</a></li><li><a href="features.html#agent-browser">Agent browser</a></li></ul>
+            <h3>Review changes as you go.</h3>
+            <p>Check the diff after each turn and roll back to a checkpoint if needed.</p>
+            <details class="tile-tools">
+              <summary>Explore tools</summary>
+              <ul class="tile-links"><li><a href="features.html#git">Git and diffs</a></li><li><a href="features.html#checkpoints">Checkpoints</a></li><li><a href="features.html#file-explorer">Explorer and editor</a></li><li><a href="features.html#terminals">Terminals</a></li><li><a href="features.html#previews">Dev-server previews</a></li><li><a href="features.html#agent-browser">Agent browser</a></li></ul>
+            </details>
           </div>
         </article>
         <article class="tile">
-          <div class="tile-art" aria-hidden="true"><svg viewBox="0 0 280 190" focusable="false"><rect class="art-node" x="24" y="48" width="112" height="74" rx="7"/><path class="art-line art-round" d="M12 133h136"/><circle class="any-ack" cx="80" cy="85" r="22"/><use class="art-brand" href="#m-sillage" x="64" y="69" width="32" height="32"/><rect class="art-node" x="204" y="36" width="54" height="108" rx="11"/><path class="art-line art-round" d="M223 47h16"/><use class="art-brand" href="#m-sillage" x="219" y="80" width="24" height="24"/><circle class="any-tap" cx="231" cy="124" r="6"/><path class="art-line art-dash" d="M142 78C162 54 184 54 200 74"/><path class="any-pulse any-out" pathLength="100" d="M142 78C162 54 184 54 200 74"/><path class="any-pulse any-back" pathLength="100" d="M200 74C184 54 162 54 142 78"/><circle class="any-ping" cx="254" cy="40" r="6.5"/><g class="any-dot"><circle class="art-dot-accent" cx="254" cy="40" r="6.5"/></g></svg></div>
+          <div class="tile-art remote" aria-hidden="true">
+            <svg viewBox="0 0 320 224" focusable="false">
+              <use href="#m-sillage" x="88" y="89" width="36" height="36"/>
+              <use href="#m-sillage" x="228" y="96.5" width="27" height="27"/>
+              <path class="trace" d="M153 61C170 27 208 29 224 49" pathLength="100"/>
+              <path class="trace return" d="M224 49C208 29 170 27 153 61" pathLength="100"/>
+              <circle class="wave" cx="269" cy="63" r="9" style="--at:1.29s"/>
+              <circle class="alert" cx="269" cy="63" r="9"/>
+              <circle class="wave" cx="106" cy="107" r="17" style="--at:3.8s"/>
+            </svg>
+          </div>
           <div class="tile-text">
             <h3>Answer from anywhere.</h3>
-            <p>Answer a question on your phone, or talk to your agent hands-free and hear its reply.</p>
-            <ul class="tile-links"><li><a href="features.html#persistent-sessions">Persistent sessions</a></li><li><a href="features.html#remote-access">Remote access</a></li><li><a href="features.html#dictation">Voice mode</a></li><li><a href="features.html#notifications">Push notifications <span class="tile-tag">Server</span></a></li><li><a href="features.html#decisions">Decisions</a></li><li><a href="features.html#usage-resume">Usage-limit resume</a></li><li><a href="features.html#attention">Sounds and tab count</a></li></ul>
+            <p>Approve a command from your phone or dictate your next request.</p>
+            <details class="tile-tools">
+              <summary>Explore tools</summary>
+              <ul class="tile-links"><li><a href="features.html#persistent-sessions">Persistent sessions</a></li><li><a href="features.html#remote-access">Remote access</a></li><li><a href="features.html#dictation">Voice mode</a></li><li><a href="features.html#notifications">Push notifications <span class="tile-tag">Server</span></a></li><li><a href="features.html#decisions">Decisions</a></li><li><a href="features.html#usage-resume">Usage-limit resume</a></li><li><a href="features.html#attention">Sounds and tab count</a></li></ul>
+            </details>
           </div>
         </article>
         <article class="tile">
-          <div class="tile-art" aria-hidden="true"><svg viewBox="0 0 280 190" focusable="false"><path class="art-line" d="M140 57C140 104 30 92 30 136"/><path class="art-pulse ctx-pulse" pathLength="100" style="--delay:0s" d="M140 57C140 104 30 92 30 136"/><path class="art-line" d="M140 57C140 104 74 92 74 136"/><path class="art-pulse ctx-pulse" pathLength="100" style="--delay:0.5s" d="M140 57C140 104 74 92 74 136"/><path class="art-line" d="M140 57C140 104 118 92 118 136"/><path class="art-pulse ctx-pulse" pathLength="100" style="--delay:0.9s" d="M140 57C140 104 118 92 118 136"/><path class="art-line" d="M140 57C140 104 162 92 162 136"/><path class="art-pulse ctx-pulse" pathLength="100" style="--delay:1.4s" d="M140 57C140 104 162 92 162 136"/><path class="art-line" d="M140 57C140 104 206 92 206 136"/><path class="art-pulse ctx-pulse" pathLength="100" style="--delay:1.8s" d="M140 57C140 104 206 92 206 136"/><path class="art-line" d="M140 57C140 104 250 92 250 136"/><path class="art-pulse ctx-pulse" pathLength="100" style="--delay:2.2s" d="M140 57C140 104 250 92 250 136"/><circle class="art-node" cx="140" cy="38" r="19"/><use class="art-brand" href="#m-layers" x="130" y="28" width="20" height="20"/><g transform="translate(30 150)" style="--delay:0s"><circle class="art-node ctx-node" r="14"/><use href="#m-claude" x="-7.5" y="-7.5" width="15" height="15"/></g><g transform="translate(74 150)" style="--delay:0.5s"><circle class="art-node ctx-node" r="14"/><use href="#m-codex" x="-7.5" y="-7.5" width="15" height="15"/></g><g transform="translate(118 150)" style="--delay:0.9s"><circle class="art-node ctx-node" r="14"/><use href="#m-opencode" x="-7.5" y="-7.5" width="15" height="15"/></g><g transform="translate(162 150)" style="--delay:1.4s"><circle class="art-node ctx-node" r="14"/><use href="#m-grok" x="-7.5" y="-7.5" width="15" height="15"/></g><g transform="translate(206 150)" style="--delay:1.8s"><circle class="art-node ctx-node" r="14"/><use href="#m-antigravity" x="-7.5" y="-7.5" width="15" height="15"/></g><g transform="translate(250 150)" style="--delay:2.2s"><circle class="art-node ctx-node" r="14"/><use href="#m-copilot" x="-7.5" y="-7.5" width="15" height="15"/></g></svg></div>
+          <div class="tile-art context" aria-hidden="true">
+            <svg viewBox="0 0 320 224" focusable="false">
+              <g style="--at:0.00s"><path class="trace" d="M160 98C160 135 35 117 35 170" pathLength="100"/><circle class="seal" cx="35" cy="170" r="19"/><use href="#m-claude" x="24" y="159" width="22" height="22"/></g>
+              <g style="--at:0.13s"><path class="trace" d="M160 98C160 135 85 117 85 170" pathLength="100"/><circle class="seal" cx="85" cy="170" r="19"/><use href="#m-codex" x="74" y="159" width="22" height="22"/></g>
+              <g style="--at:0.26s"><path class="trace" d="M160 98C160 135 135 117 135 170" pathLength="100"/><circle class="seal" cx="135" cy="170" r="19"/><use href="#m-opencode" x="124" y="159" width="22" height="22"/></g>
+              <g style="--at:0.39s"><path class="trace" d="M160 98C160 135 185 117 185 170" pathLength="100"/><circle class="seal" cx="185" cy="170" r="19"/><use href="#m-grok" x="174" y="159" width="22" height="22"/></g>
+              <g style="--at:0.52s"><path class="trace" d="M160 98C160 135 235 117 235 170" pathLength="100"/><circle class="seal" cx="235" cy="170" r="19"/><use href="#m-antigravity" x="224" y="159" width="22" height="22"/></g>
+              <g style="--at:0.65s"><path class="trace" d="M160 98C160 135 285 117 285 170" pathLength="100"/><circle class="seal" cx="285" cy="170" r="19"/><use href="#m-copilot" x="274" y="159" width="22" height="22"/></g>
+            </svg>
+          </div>
           <div class="tile-text">
-            <h3>One context for every agent.</h3>
-            <p>Instructions, memory, skills and MCP servers, shared by all six.</p>
-            <ul class="tile-links"><li><a href="features.html#instructions">Instructions</a></li><li><a href="features.html#memory">Memory</a></li><li><a href="features.html#skills">Skills</a></li><li><a href="features.html#mcp">MCP servers</a></li><li><a href="features.html#user-browser">Your own browser</a></li><li><a href="features.html#cross-projects">Cross-project work</a></li></ul>
+            <h3>Share project context.</h3>
+            <p>Write your project instructions once and share them with all six agents.</p>
+            <details class="tile-tools">
+              <summary>Explore tools</summary>
+              <ul class="tile-links"><li><a href="features.html#instructions">Instructions</a></li><li><a href="features.html#memory">Memory</a></li><li><a href="features.html#skills">Skills</a></li><li><a href="features.html#mcp">MCP servers</a></li><li><a href="features.html#user-browser">Your own browser</a></li><li><a href="features.html#cross-projects">Cross-project work</a></li></ul>
+            </details>
           </div>
         </article>
         <article class="tile">
-          <div class="tile-art" aria-hidden="true"><svg viewBox="0 0 280 190" focusable="false"><defs><linearGradient id="art-sweep" gradientUnits="userSpaceOnUse" x1="83.5" y1="0" x2="140" y2="0"><stop offset="0" class="art-tail-from"/><stop offset="1" class="art-tail-to"/></linearGradient></defs><circle class="art-line" cx="140" cy="95" r="64"/><path class="art-line" d="M140 39L140 31M168 46.5L172 39.6M188.5 67L195.4 63M196 95L204 95M188.5 123L195.4 127M168 143.5L172 150.4M140 151L140 159M112 143.5L108 150.4M91.5 123L84.6 127M84 95L76 95M91.5 67L84.6 63M112 46.5L108 39.6"/><g class="clock-hand"><path class="art-sweep" d="M83.5 65A64 64 0 0 1 140 31"/><path class="art-line art-ink" d="M140 95V46"/></g><circle class="dial-ripple" cx="140" cy="31" r="6" style="--delay:0s"/><g class="dial-mark" style="--delay:0s"><circle class="art-dot-accent" cx="140" cy="31" r="6"/></g><circle class="dial-ripple" cx="195.4" cy="127" r="6" style="--delay:3s"/><g class="dial-mark" style="--delay:3s"><circle class="art-dot-accent" cx="195.4" cy="127" r="6"/></g><circle class="dial-ripple" cx="84.6" cy="127" r="6" style="--delay:6s"/><g class="dial-mark" style="--delay:6s"><circle class="art-dot-accent" cx="84.6" cy="127" r="6"/></g><circle class="art-dot" cx="140" cy="95" r="5"/></svg></div>
+          <div class="tile-art timer" aria-hidden="true">
+            <svg viewBox="0 0 320 224" focusable="false">
+              <g transform="translate(160 113)"><g class="hand"><path d="M-3.5 0L0 -47L3.5 0L0 15Z" fill="var(--signal)" stroke="var(--signal)" stroke-linejoin="round" stroke-width="2"/><circle class="seal" r="6"/></g></g>
+              <circle class="wave" cx="160" cy="56" r="4.5" style="--at:0s"/><circle class="tick" cx="160" cy="56" r="4.3"/>
+              <circle class="wave" cx="217" cy="113" r="4.5" style="--at:0.57s"/><circle class="tick" cx="217" cy="113" r="4.3"/>
+              <circle class="wave" cx="160" cy="170" r="4.5" style="--at:1.14s"/><circle class="tick" cx="160" cy="170" r="4.3"/>
+              <circle class="wave" cx="103" cy="113" r="4.5" style="--at:1.72s"/><circle class="tick" cx="103" cy="113" r="4.3"/>
+            </svg>
+          </div>
           <div class="tile-text">
             <h3>Automate the routine.</h3>
-            <p>A prompt on a schedule or on an event, and a script that decides whether an agent is needed.</p>
-            <ul class="tile-links"><li><a href="features.html#schedules">Schedules</a></li><li><a href="features.html#check-scripts">Check scripts</a></li><li><a href="features.html#webhooks">Webhooks <span class="tile-tag">Server</span></a></li><li><a href="features.html#issue-maintenance">GitHub issues</a></li><li><a href="features.html#task-api">Task API</a></li><li><a href="features.html#external-mcp">External tools (MCP)</a></li></ul>
+            <p>Run a check every morning. Start an agent only when there’s work to do.</p>
+            <details class="tile-tools">
+              <summary>Explore tools</summary>
+              <ul class="tile-links"><li><a href="features.html#schedules">Schedules</a></li><li><a href="features.html#check-scripts">Check scripts</a></li><li><a href="features.html#webhooks">Webhooks <span class="tile-tag">Server</span></a></li><li><a href="features.html#issue-maintenance">GitHub issues</a></li><li><a href="features.html#task-api">Task API</a></li><li><a href="features.html#external-mcp">External tools (MCP)</a></li></ul>
+            </details>
           </div>
         </article>
         <article class="tile tile-wide">
-          <div class="tile-art" aria-hidden="true"><svg viewBox="0 0 560 230" focusable="false"><path class="art-line" d="M110 160H450"/><g class="measure-units"><circle class="art-unit" cx="150" cy="146" r="5" style="--k:0"/><circle class="art-unit" cx="150" cy="132" r="5" style="--k:1"/><circle class="art-unit" cx="150" cy="118" r="5" style="--k:2"/><circle class="art-unit" cx="150" cy="104" r="5" style="--k:3"/><circle class="art-unit" cx="150" cy="90" r="5" style="--k:4"/><circle class="art-unit art-unit-top" cx="150" cy="76" r="5" style="--k:5"/><circle class="art-unit" cx="202" cy="146" r="5" style="--k:0.6"/><circle class="art-unit" cx="202" cy="132" r="5" style="--k:1.6"/><circle class="art-unit" cx="202" cy="118" r="5" style="--k:2.6"/><circle class="art-unit" cx="202" cy="104" r="5" style="--k:3.6"/><circle class="art-unit" cx="202" cy="90" r="5" style="--k:4.6"/><circle class="art-unit" cx="202" cy="76" r="5" style="--k:5.6"/><circle class="art-unit" cx="202" cy="62" r="5" style="--k:6.6"/><circle class="art-unit art-unit-top" cx="202" cy="48" r="5" style="--k:7.6"/><circle class="art-unit" cx="254" cy="146" r="5" style="--k:1.2"/><circle class="art-unit" cx="254" cy="132" r="5" style="--k:2.2"/><circle class="art-unit" cx="254" cy="118" r="5" style="--k:3.2"/><circle class="art-unit art-unit-top" cx="254" cy="104" r="5" style="--k:4.2"/><circle class="art-unit" cx="306" cy="146" r="5" style="--k:1.8"/><circle class="art-unit" cx="306" cy="132" r="5" style="--k:2.8"/><circle class="art-unit" cx="306" cy="118" r="5" style="--k:3.8"/><circle class="art-unit" cx="306" cy="104" r="5" style="--k:4.8"/><circle class="art-unit art-unit-top" cx="306" cy="90" r="5" style="--k:5.8"/><circle class="art-unit" cx="358" cy="146" r="5" style="--k:2.4"/><circle class="art-unit" cx="358" cy="132" r="5" style="--k:3.4"/><circle class="art-unit art-unit-top" cx="358" cy="118" r="5" style="--k:4.4"/><circle class="art-unit" cx="410" cy="146" r="5" style="--k:3"/><circle class="art-unit" cx="410" cy="132" r="5" style="--k:4"/><circle class="art-unit" cx="410" cy="118" r="5" style="--k:5"/><circle class="art-unit" cx="410" cy="104" r="5" style="--k:6"/><circle class="art-unit" cx="410" cy="90" r="5" style="--k:7"/><circle class="art-unit" cx="410" cy="76" r="5" style="--k:8"/><circle class="art-unit art-unit-top" cx="410" cy="62" r="5" style="--k:9"/></g><g transform="translate(150 184)"><circle class="art-node" r="14"/><use href="#m-claude" x="-7.5" y="-7.5" width="15" height="15"/></g><g transform="translate(202 184)"><circle class="art-node" r="14"/><use href="#m-codex" x="-7.5" y="-7.5" width="15" height="15"/></g><g transform="translate(254 184)"><circle class="art-node" r="14"/><use href="#m-opencode" x="-7.5" y="-7.5" width="15" height="15"/></g><g transform="translate(306 184)"><circle class="art-node" r="14"/><use href="#m-grok" x="-7.5" y="-7.5" width="15" height="15"/></g><g transform="translate(358 184)"><circle class="art-node" r="14"/><use href="#m-antigravity" x="-7.5" y="-7.5" width="15" height="15"/></g><g transform="translate(410 184)"><circle class="art-node" r="14"/><use href="#m-copilot" x="-7.5" y="-7.5" width="15" height="15"/></g></svg></div>
+          <div class="tile-art survey" aria-hidden="true">
+            <svg viewBox="0 0 640 224" focusable="false">
+              <path class="trace" d="M112 129L164 115L216 123L268 80L320 107L372 88L424 52L476 70L528 32" pathLength="100"/>
+              <circle class="wave" cx="528" cy="32" r="8" style="--at:1.86s"/>
+            </svg>
+          </div>
           <div class="tile-text">
-            <h3>Measure, compare, share.</h3>
-            <p>What each agent costs, which model does the job best, and a clean way to show it.</p>
-            <ul class="tile-links"><li><a href="features.html#consumption">Consumption</a></li><li><a href="features.html#session-details">Session cost</a></li><li><a href="features.html#resources">Machine resources</a></li><li><a href="features.html#benchmarks">Benchmarks</a></li><li><a href="features.html#conversation-export">Exports</a></li><li><a href="features.html#public-links">Public links <span class="tile-tag">Server</span></a></li><li><a href="features.html#demo-links">Demo links <span class="tile-tag">Server</span></a></li></ul>
+            <h3>Compare models on the same task.</h3>
+            <p>Review the results side by side, then compare time and estimated cost.</p>
+            <details class="tile-tools">
+              <summary>Explore tools</summary>
+              <ul class="tile-links"><li><a href="features.html#consumption">Consumption</a></li><li><a href="features.html#session-details">Session cost</a></li><li><a href="features.html#resources">Machine resources</a></li><li><a href="features.html#benchmarks">Benchmarks</a></li><li><a href="features.html#conversation-export">Exports</a></li><li><a href="features.html#public-links">Public links <span class="tile-tag">Server</span></a></li><li><a href="features.html#demo-links">Demo links <span class="tile-tag">Server</span></a></li></ul>
+            </details>
           </div>
         </article>
         <article class="tile tile-catalog">
@@ -294,7 +505,7 @@
           </div>
           <div class="tile-text">
             <h3>And 40 more.</h3>
-            <p>Search all 80 features, with what works in Desktop, in Server or in both.</p>
+            <p>Browse all 80 features and filter by edition.</p>
             <p class="tile-cta"><a class="link" href="features.html">Open the catalog</a></p>
           </div>
         </article>
@@ -313,10 +524,18 @@
             <li><button type="button" data-chapter="editions"><span>6:39</span>Desktop or Server?</button></li>
           </ol>
           <p class="film-also"><a class="film-link" href="film/sillage-film.mp4" data-film-open="film"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="m10 8.4 5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/></svg>Or the two-minute film <small>music, no voice</small></a></p>
+          <details class="film-description">
+            <summary>Film description</summary>
+            <div id="film-description">
+              <p>The film has music and no narration. A developer picks one of six coding agents, sends a request, reviews the diff and hands the conversation to Codex.</p>
+              <p>The session wall flags an agent waiting for an answer. Tasks on the board link to conversations. Each task has its own Git worktree. A reply arrives from a phone, and a schedule starts another session.</p>
+              <p>In the preview, the developer points to a change. An agent checks the result in a browser. The last scenes compare models on the same task, show token use and costs, and open the command palette, skills and MCP servers.</p>
+            </div>
+          </details>
         </div>
         <div class="film-stage">
           <video id="tour" controls preload="none" playsinline data-poster="film/tour-poster.jpg" width="1920" height="1080" data-film="tour" aria-label="The Sillage tour, narrated by its developer, 7 minutes 47 seconds"><source src="film/tour.mp4" type="video/mp4"><track kind="captions" srclang="en" label="English" src="film/tour.vtt"><a href="film/tour.mp4">Download the tour</a></video>
-          <video hidden controls preload="none" playsinline data-poster="film/poster.jpg" width="1920" height="1080" data-film="film" aria-label="Sillage product film, 2 minutes 15 seconds"><source src="film/sillage-film.mp4" type="video/mp4"><a href="film/sillage-film.mp4">Download the product film</a></video>
+          <video hidden controls preload="none" playsinline data-poster="film/poster.jpg" width="1920" height="1080" data-film="film" aria-describedby="film-description" aria-label="Sillage product film, 2 minutes 15 seconds"><source src="film/sillage-film.mp4" type="video/mp4"><a href="film/sillage-film.mp4">Download the product film</a></video>
           <a class="film-poster shot" data-film-open="tour" href="#tour" aria-label="Play the tour, 7 minutes 47 seconds, narrated">
             <picture><source srcset="film/tour-dark.jpg" media="(prefers-color-scheme: dark)"><img src="film/tour-light.jpg" width="1920" height="1080" alt="" loading="lazy" decoding="async"></picture>
             <span class="film-play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="m10 8.4 5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/></svg>Play the tour</span>
@@ -338,7 +557,7 @@
               <p>Use Desktop or a browser. Remote access lets you continue on your phone.</p>
             </li>
             <li>
-              <h3><a href="download.html#compare">Sillage</a></h3>
+              <h3><a href="#get">Sillage</a></h3>
               <p>Sillage saves conversations, cards and memory alongside your Git projects on your machine.</p>
             </li>
             <li>
@@ -384,42 +603,67 @@
       <div class="wrap">
         <div class="section-head">
           <h2 id="get-title">Where will Sillage run?</h2>
-          <p>Both editions include the same tools for projects, agents and Git. Each keeps its own data. <a class="link" href="download.html#compare">Compare editions</a></p>
+          <p>Both editions have the same agents and Git tools. Each keeps its own data. <a class="link" href="download.html#compare">Compare editions</a></p>
         </div>
         <div class="install">
+          <div class="studio" aria-hidden="true">
+            <div class="worktop">
+              <div class="machine"><i class="lid"></i><i class="studio-phone"></i></div>
+            </div>
+            <div class="worktop">
+              <div class="machine"><i class="studio-phone"></i></div>
+            </div>
+          </div>
+          <fieldset class="situations">
+            <legend class="sr-only">Compare how Desktop and Server work in each situation</legend>
+            <label><input type="radio" name="situation" value="laptop" aria-describedby="home-desktop desktop-laptop home-server server-laptop" checked><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17V6q0-2 2-2h10q2 0 2 2v11M2 17h20l-1 2q-.5 1-2 1H5q-1.5 0-2-1Z"/></svg>On your laptop</span></label>
+            <label><input type="radio" name="situation" id="get-phone" value="phone" aria-describedby="home-desktop desktop-phone home-server server-phone"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2Zm3 17h2M10 5h4"/></svg>On your phone</span></label>
+            <label><input type="radio" name="situation" id="get-sleep" value="sleep" aria-label="Laptop asleep" aria-describedby="home-desktop desktop-sleep home-server server-sleep"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h8l-8 9h8m3-18h8l-8 9h8"/></svg>Laptop asleep</span></label>
+          </fieldset>
           <div class="install-way">
-            <picture class="cabin cabin-desktop">
-              <source srcset="art/cabin-dark.svg" media="(prefers-color-scheme: dark)">
-              <img src="art/cabin-light.svg" width="960" height="640" alt="" loading="lazy" decoding="async">
-            </picture>
-            <h3>Desktop</h3>
-            <p>Work on your own computer. The app guides you through setup and handles updates.</p>
-            <a class="button button-primary" href="download.html#install-desktop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download Desktop</a>
+            <h3 id="home-desktop">Desktop</h3>
+            <div class="situation-copy">
+              <p id="desktop-laptop">Your agents run on your laptop. The app takes care of updates.</p>
+              <p id="desktop-phone">Turn on <a class="link" href="guide/remote-access.html#desktop-turn-on-remote-access">remote access</a> with Tailscale. The app keeps your laptop awake.</p>
+              <p id="desktop-sleep">Your agents pause. You lose access from your phone.</p>
+            </div>
+            <a class="button button-primary" href="download.html#install-desktop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Download<span> Desktop</span></span></a>
+          </div>
+          <div class="install-way">
+            <h3 id="home-server">Server</h3>
+            <div class="situation-copy">
+              <p id="server-laptop">You run Sillage on your own server. Open it in your browser.</p>
+              <p id="server-phone">Connect over HTTPS to follow sessions and get <a class="link" href="guide/remote-access.html#turn-on-push-notifications-server">push notifications</a>.</p>
+              <p id="server-sleep">Your agents keep working on the other machine as long as it stays awake.</p>
+            </div>
+            <a class="button button-secondary" href="download.html#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 6 6-6 6M12 18h8"/></svg><span>Install<span> Server</span></span></a>
+          </div>
+          <div class="install-tools">
+            <h3>Desktop downloads</h3>
             <div class="install-list">
               <a data-asset="mac-arm64.dmg" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-mac-arm64.dmg"><span>macOS</span><span>Apple Silicon, .dmg · <span data-asset-size="mac-arm64.dmg">193 MB</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
               <a data-asset="win-x64.exe" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-win-x64.exe"><span>Windows</span><span>x64, .exe · <span data-asset-size="win-x64.exe">162 MB</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
               <a href="download.html?platform=linux#install-desktop"><span>Linux</span><span>.deb or AppImage, x64 or arm64</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
             </div>
-            <a class="link" href="guide/install-desktop.html">Desktop setup guide</a>
+            <div class="setup-guide" aria-live="polite" aria-atomic="true">
+              <a class="link" href="guide/install-desktop.html" data-current>Desktop setup guide</a>
+              <a class="link" href="guide/install-desktop.html#install-on-macos" data-guide-for="mac-arm64.dmg">macOS setup guide</a>
+              <a class="link" href="guide/install-desktop.html#install-on-windows" data-guide-for="win-x64.exe">Windows setup guide</a>
+            </div>
           </div>
-          <div class="install-way">
-            <picture class="cabin cabin-server">
-              <source srcset="art/cabin-dark.svg" media="(prefers-color-scheme: dark)">
-              <img src="art/cabin-light.svg" width="960" height="640" alt="" loading="lazy" decoding="async">
-            </picture>
-            <h3>Server</h3>
-            <p>Run agents on Linux or an Apple Silicon Mac. Close the browser and pick up from another device.</p>
+          <div class="install-tools">
+            <h3>Server on Linux or macOS <span>(Apple Silicon)</span></h3>
             <div class="command">
               <pre><code id="home-install-command">curl -fsSL https://<wbr>raw.githubusercontent.com/<wbr>MarlBurroW/<wbr>sillage/<wbr>main/<wbr>install.sh | bash</code></pre>
               <button class="copy-button" type="button" data-copy="#home-install-command" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button>
             </div>
             <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
-            <div class="install-list">
-              <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#docker"><span>Docker</span><span>amd64 and arm64 image</span></a>
-              <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md"><span>Kubernetes</span><span>Helm chart</span></a>
-              <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/windows.md"><span>Windows</span><span>Through WSL2</span></a>
+            <div class="server-options">
+              <a href="guide/install-server.html#docker">Docker</a>
+              <a href="guide/install-server.html#kubernetes-helm">Kubernetes</a>
+              <a href="guide/install-server.html#windows-with-wsl2">Windows (WSL2)</a>
             </div>
-            <a class="link" href="download.html#install">Server setup and remote access</a>
+            <a class="link" href="guide/remote-access.html#server-pick-a-route">Remote access guide</a>
           </div>
         </div>
       </div>
@@ -430,20 +674,23 @@
       <div class="faq wrap">
         <div class="faq-head">
           <h2 id="faq-title">Before you install.</h2>
-          <p>Something missing or unclear?</p>
-          <a class="link" href="https://github.com/MarlBurroW/sillage/issues">Open an issue</a>
+          <a class="book-link" href="docs.html#start">
+            <span class="guidebook" aria-hidden="true"><i class="sailboat"></i></span>
+            <span>Your first session in six steps <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
+          </a>
         </div>
         <div class="rows">
-          <details><summary>Is Sillage free?</summary><p>Yes. Sillage is free and open source under the MIT license. You bring the accounts, subscriptions or API keys your agents require. There is no Sillage subscription.</p></details>
-          <details><summary>Does it replace my coding agents?</summary><p>No. Sillage runs the native Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI tools. They keep their own capabilities and permission flows, and share one interface for your projects and conversations.</p></details>
+          <details><summary>Is Sillage free?</summary><p>Yes. Sillage is free and open source under the MIT license. You bring the accounts, subscriptions or API keys your agents require. There is no Sillage subscription.</p><a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Read the MIT license</a></details>
+          <details><summary>Does it replace my coding agents?</summary><p>No. Sillage runs the native Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI tools. They keep their own capabilities and permission flows, and share one interface for your projects and conversations.</p><a class="link" href="agents.html#compare">Compare the agents</a></details>
           <details><summary>What do I need before installing?</summary><p>For Desktop, the app and Git: macOS has it with Apple’s Command Line Tools, Windows needs Git for Windows, and the Linux .deb installs it. For Server, a Linux host with systemd or an Apple Silicon Mac, with curl, tar and Git; the installer brings Node.js if needed. Then install the agent CLIs from Sillage’s settings and sign in with your accounts.</p><a class="link" href="download.html#install-desktop">System requirements</a></details>
-          <details><summary>Where do my code and conversations live?</summary><p>Sillage stores its workspace on the computer or server you choose. Your agents still talk to their configured AI providers: hosting Sillage yourself doesn’t make those models local. OpenCode can use local models when its providers support them.</p></details>
+          <details><summary>Where do my code and conversations live?</summary><p>Sillage stores its workspace on the computer or server you choose. Your agents still talk to their configured AI providers: hosting Sillage yourself doesn’t make those models local. OpenCode can use local models when its providers support them.</p><a class="link" href="guide/storage-and-backup.html">Storage and backups</a></details>
           <details><summary>Does Sillage collect data about me?</summary><p>No. There is no telemetry, analytics or crash reporting, and nothing about you or your code goes to its author. Sillage does contact a few services on its own, such as GitHub to check for updates; the security page lists each one, and when.</p><a class="link" href="security.html#leaves">What Sillage sends, and when</a></details>
-          <details><summary>Can I use it from my phone?</summary><p>Yes. Open Sillage Server in your phone’s browser, or enable Remote access in Desktop, which uses Tailscale. Desktop has to stay open; Server runs as a service. In both cases the host must stay awake. Push notifications are available in the Server edition.</p></details>
-          <details><summary>Can I share my server with a team?</summary><p>Server supports several accounts and shared projects for people you trust. Agents run under the same system account, so it is not an isolated environment for untrusted users. Put it behind a VPN or a protected HTTPS address. <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/remote-access.md">Remote access guide</a></p></details>
-          <details><summary>How do updates work?</summary><p>Desktop checks GitHub for a new release when it starts and every four hours, downloads it in the background, and installs it when you choose <strong>Restart and update</strong>. Server updates from Settings › About or by running the install command again, and keeps the two previous versions on disk. With Docker, pull a newer image.</p></details>
+          <details><summary>Can I use it from my phone?</summary><p>Yes. Keep Desktop open and turn on remote access with Tailscale, or open Server in your browser. Server also supports push notifications over HTTPS. <a class="link" href="#get-sleep">What if my laptop goes to sleep?</a></p></details>
+          <details><summary>Can I share my server with a team?</summary><p>Server supports several accounts and shared projects for people you trust. Agents run under the same system account, so it is not an isolated environment for untrusted users. Put it behind a VPN or a protected HTTPS address. <a class="link" href="guide/remote-access.html">Remote access guide</a></p><a class="link" href="guide/users-and-permissions.html#share-a-project">Share a project</a></details>
+          <details><summary>How do updates work?</summary><p>Desktop checks GitHub for a new release when it starts and every four hours, downloads it in the background, and installs it when you choose <strong>Restart and update</strong>. Server updates from Settings › About or by running the install command again, and keeps the two previous versions on disk. With Docker, pull a newer image.</p><a class="link" href="guide/updates-and-release-notes.html">Update instructions</a></details>
           <details><summary>How mature is Sillage?</summary><p>Young, and moving fast: <!-- release-count -->70<!-- /release-count --> releases since July 2026, each listed with its notes. Much of Sillage is built from inside Sillage, so its everyday paths get constant use. Bugs and rough edges go to GitHub issues.</p><a class="link" href="changelog.html">Read the changelog</a></details>
         </div>
+        <p class="faq-more">Something missing or unclear? <a class="link" href="https://github.com/MarlBurroW/sillage/issues">Open an issue</a></p>
       </div>
     </section>
 
@@ -522,6 +769,48 @@
     </div>
     <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
   </footer>
+  <dialog class="finder" aria-label="Explore features">
+    <div class="guide-query">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input type="text" inputmode="search" role="combobox" aria-controls="finder-options" aria-expanded="false" aria-autocomplete="list" aria-label="Search all features" placeholder="Find a feature" autocomplete="off" spellcheck="false">
+      <button class="icon-button" type="button" data-dialog-close aria-label="Close search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+    </div>
+    <div class="finder-body">
+      <div class="finder-index">
+        <div class="finder-scope">
+          <span role="status"></span>
+          <button type="button" hidden>Show all</button>
+        </div>
+        <div id="finder-options" role="listbox" aria-label="Features"></div>
+        <a class="finder-browse" href="features.html">Open the catalog</a>
+      </div>
+      <article class="finder-detail" tabindex="-1" aria-labelledby="finder-title" hidden>
+        <div class="finder-tools">
+          <button type="button" class="finder-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Results</button>
+          <div class="finder-pager">
+            <button type="button" class="icon-button" aria-label="Previous feature" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <span></span>
+            <button type="button" class="icon-button" aria-label="Next feature" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+          </div>
+        </div>
+        <div class="finder-art"></div>
+        <div class="finder-copy">
+          <div class="finder-meta">
+            <p class="finder-edition"></p>
+            <a class="finder-demo" data-film-open="tour" href="#tour" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="m10 8.5 5.5 3.5-5.5 3.5Z" fill="currentColor" stroke="none"/></svg>Watch at <span></span></a>
+          </div>
+          <h2 id="finder-title" aria-live="polite"></h2>
+          <p class="finder-description"></p>
+          <div class="finder-actions">
+            <a class="finder-spot button button-small button-primary" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8"/></svg> See on screen</a>
+            <a class="finder-guide button button-small button-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></svg> Read the guide</a>
+          </div>
+          <a class="finder-page link">Full entry</a>
+        </div>
+      </article>
+    </div>
+  </dialog>
+
   <dialog class="zoom-dialog gallery-viewer" data-zoom-dialog aria-label="Product screenshot">
     <div class="viewer-toolbar">
       <button type="button" class="icon-button" data-zoom-prev aria-keyshortcuts="ArrowLeft" aria-label="Previous screenshot"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>

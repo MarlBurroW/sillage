@@ -5,7 +5,7 @@ summary: Put Sillage on a host you control with the one-line script, Docker, Kub
 who: Installing and updating the service is the host's administrator. The first account created in the browser becomes the Sillage administrator.
 editions: [server]
 where: ["{{ui:settings.title > settings.section.about}} | /settings/a-propos", "{{ui:settings.title > settings.section.accounts}} | /settings/comptes"]
-keywords: [install, script, docker, compose, kubernetes, helm, wsl2, macos, systemd, launchd, self-hosted, port 7317, first account, administrator, backup]
+keywords: [self-hosted server, install, script, docker, compose, kubernetes, helm, wsl2, macos, systemd, launchd, self-hosted, port 7317, first account, administrator, backup]
 features: [server]
 related: [getting-started, desktop-or-server, remote-access, users-and-permissions, updates-and-release-notes, storage-and-backup, connect-agents]
 ---

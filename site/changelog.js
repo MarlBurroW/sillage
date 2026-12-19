@@ -22,7 +22,7 @@
   const opened = new Set()
 
   function countLabel(count) {
-    return count + (french ? ' version' : ' release') + (count === 1 ? '' : 's')
+    return count + (french ? ' version' : ' release') + (count === 1 || (french && !count) ? '' : 's')
   }
 
   // The text links work on their own. Enhance each with a small chart drawn
@@ -87,7 +87,7 @@
   }
 
   function syncLinks() {
-    const target = document.getElementById(location.hash.slice(1))
+    const target = fragmentTarget()
     const anchor = target?.matches('.release-entry, .release-month') ? location.hash : ''
     syncLanguageLinks((since.value ? '?since=' + since.value : '') + anchor)
   }
@@ -98,7 +98,7 @@
     const version = url.searchParams.get('since')
     since.value = entries.some(({ element }) => element.id === version) ? version : ''
     apply()
-    const target = document.getElementById(location.hash.slice(1))
+    const target = fragmentTarget()
     if (target?.matches('.release-entry, .release-month') && target.hidden) {
       // A link to a specific release takes priority over stale filters.
       since.value = search.value = ''
@@ -117,7 +117,7 @@
     if (since.value) url.searchParams.set('since', since.value)
     else url.searchParams.delete('since')
     if (!keepHash) url.hash = ''
-    if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url)
+    writeFilterAddress(url, push)
     syncLinks()
   }
 

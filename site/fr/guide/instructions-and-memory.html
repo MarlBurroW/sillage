@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Donner aux agents des consignes partagées et une mémoire de projet: guide de Sillage</title>
+  <title>Donner aux agents des consignes partagées et une mémoire de projet : guide de Sillage</title>
   <meta name="description" content="Écris les règles que suivent tous les agents, pour toi, pour tout le monde et par projet, et relis ce que les agents ont appris sur un projet.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/instructions-and-memory.html">
   <link rel="alternate" type="text/markdown" href="instructions-and-memory.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-5">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Écris les règles que suivent tous les agents, pour toi, pour tout le monde et par projet, et relis ce que les agents ont appris sur un projet.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/instructions-and-memory.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-1" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-context">Contexte et outils des agents</a></p>
           <h1>Donner aux agents des consignes partagées et une mémoire de projet</h1>
           <p class="lede">Écris les règles que suivent tous les agents, pour toi, pour tout le monde et par projet, et relis ce que les agents ont appris sur un projet.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -215,7 +219,15 @@ consignes, pas dans la mémoire.</p>
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Thèmes du guide"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>Tous les thèmes</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Parcourir par thème</span><span hidden>Ouvrir tout le guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">

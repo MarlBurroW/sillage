@@ -1,12 +1,12 @@
 ---
-source: 9f21b9a15253
+source: 432d98a2a774
 title: Atteindre Sillage depuis un téléphone ou un autre ordinateur
 nav: Accès distant
 summary: Donne à Sillage une adresse HTTPS privée, ouvre-le depuis tes autres appareils, installe-le comme une app et active les notifications push.
 who: Régler l’adresse et, sur Desktop, l’accès à distance, revient aux administrateurs. Chaque compte active les notifications pour ses propres appareils.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.remoteAccess}} | /settings/acces-distant", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications", "{{ui:settings.title > settings.section.about > about.tour.welcome}} | /settings/a-propos"]
-keywords: [téléphone, tablette, mobile, tailscale, serve, vpn, https, pwa, installer l’app, écran d’accueil, push, notifications, qr code, cloudflare tunnel, wireguard, adresse publique]
+keywords: [ouvrir en déplacement, utiliser le téléphone, reprendre sur téléphone, téléphone, tablette, mobile, tailscale, serve, vpn, https, pwa, installer l’app, écran d’accueil, push, notifications, qr code, cloudflare tunnel, wireguard, adresse publique]
 features: [remote-access, notifications]
 related: [getting-started, desktop-or-server, install-server, install-desktop, activity-and-notifications, users-and-permissions]
 ---

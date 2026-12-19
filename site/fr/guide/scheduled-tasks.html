@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lancer des tâches d’agent à heure fixe: guide de Sillage</title>
+  <title>Lancer des tâches d’agent à heure fixe : guide de Sillage</title>
   <meta name="description" content="Démarre un agent à intervalle régulier, dans des plages horaires à des heures variables, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/scheduled-tasks.html">
   <link rel="alternate" type="text/markdown" href="scheduled-tasks.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-5">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Démarre un agent à intervalle régulier, dans des plages horaires à des heures variables, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/scheduled-tasks.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-1" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-automation">Automatisation</a></p>
           <h1>Lancer des tâches d’agent à heure fixe</h1>
           <p class="lede">Démarre un agent à intervalle régulier, dans des plages horaires à des heures variables, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -79,7 +83,7 @@ permissions que tu as réglés, et Sillage ajoute le contexte de l’exécution 
 de vérification peut décider avant tout si l’exécution est nécessaire.</p>
 <p>L’hôte doit être éveillé et Sillage lancé au moment où une tâche est due. Sur Desktop, quitter
 l’app ou mettre l’ordinateur en veille supprime les exécutions.</p>
-<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique"><picture><source srcset="../../screenshots/schedule-dark.webp 1600w, ../../screenshots/schedule-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/schedule-light.webp" srcset="../../screenshots/schedule-light.webp 1600w, ../../screenshots/schedule-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique" loading="lazy" decoding="async"></picture></button><figcaption>La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique</figcaption></figure>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique"><picture><source srcset="../../screenshots/schedule-dark.webp 1600w, ../../screenshots/schedule-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/schedule-light.webp" srcset="../../screenshots/schedule-light.webp 1600w, ../../screenshots/schedule-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique" loading="lazy" decoding="async"></picture></button><figcaption>La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique</figcaption></figure>
 <h2 id="trouver-les-automatisations-d-un-projet" data-alternate="find-the-automations-of-a-project">Trouver les automatisations d’un projet<a class="anchor" href="#trouver-les-automatisations-d-un-projet" aria-label="Lien vers cette section">#</a></h2>
 <p>Ouvre le projet et choisis <span class="ui-path"><span class="ui">Automatisations</span></span> dans sa barre de vues. La page liste
 les tâches du projet, avec le moment de chaque exécution, la prochaine et la dernière, et leurs
@@ -274,7 +278,15 @@ mais pas reprises automatiquement. Voir <a href="usage-limits.html">limites d’
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Thèmes du guide"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>Tous les thèmes</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Parcourir par thème</span><span hidden>Ouvrir tout le guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">
@@ -327,9 +339,16 @@ mais pas reprises automatiquement. Voir <a href="usage-limits.html">limites d’
     <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
   </footer>
 
-  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture du produit">
-    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Agrandir</button><button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture d’écran du produit">
+    <div class="viewer-toolbar">
+      <p data-zoom-title></p>
+      <button type="button" class="viewer-size" data-zoom-size aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7.5 10.5h6"/><path d="M10.5 7.5v6"/></svg> <span>Agrandir</span></button>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="zoom-viewport">
+      <p class="viewer-message" data-zoom-message role="status" hidden></p>
+      <div class="zoom-frame"><img data-zoom-image alt=""></div>
+    </div>
   </dialog>
 </body>
 </html>

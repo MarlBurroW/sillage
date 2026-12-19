@@ -5,7 +5,7 @@ summary: Let one session message another, wait for it to finish, delegate work t
 who: Anyone working in a project. The switch that lets a project's agents act on your other projects, and the project's tool families, are set by the project owner; the instance defaults, by an administrator. Only a conversation's owner delivers or discards a message held for it.
 editions: [desktop, server]
 where: ["{{ui:project.settings.title > project.section.agents > agentTools.project.title}} | /p/:project?section=agents", "{{ui:settings.title > settings.section.agentTools}} | /settings/outils-agents"]
-keywords: [multi-agent, delegate, message, wake, notify, orchestrate, parallel, sub-session, start_session, cross-project]
+keywords: [multiple agents, multi-agent, delegate, message, wake, notify, orchestrate, parallel, sub-session, start_session, cross-project]
 features: [coordination, cross-projects]
 related: [agent-tools, worktrees, board, topics, find-your-work, scheduled-tasks]
 ---

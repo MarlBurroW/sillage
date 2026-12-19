@@ -2,6 +2,7 @@ import { lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync, unlinkSyn
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { linksTo, linkTo } from '../platform/links.js'
+import { CLI_HOME_DIRS } from '../agents/cli-homes.js'
 
 /**
  * Additional account `COPILOT_HOME`s, following `GrokAccountHomes`: one directory per account
@@ -13,7 +14,7 @@ import { linksTo, linkTo } from '../platform/links.js'
 
 /** Server `$COPILOT_HOME`, falling back to `~/.copilot`, holding the CLI's own sign-in. */
 export function userCopilotHome(): string {
-  return process.env.COPILOT_HOME || join(homedir(), '.copilot')
+  return process.env.COPILOT_HOME || join(homedir(), CLI_HOME_DIRS.copilot)
 }
 
 /**

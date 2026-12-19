@@ -47,6 +47,10 @@ and the pages offer both through `srcset`.
 For the home gallery on phones, use
 `SILLAGE_SHOTS=hero-mobile,board-mobile,panel-git-mobile,wall-mobile,consumption-mobile`.
 These views show the actual 480 × 712 mobile layout. Capture both scales in each theme.
+For the French handoff dialog, use `SILLAGE_SHOTS=handoff SILLAGE_SHOT_LOCALE=fr`
+with the same WebP and scale settings. This writes to `site/screenshots/fr/`.
+The agent page and the guide pick up the localized capture in both themes. Leave the
+English files in place for untranslated views.
 
 The website uses self-hosted Archivo for headings and body copy, with JetBrains Mono
 for code and film timings. Both licenses are in `site/fonts`. Indigo marks actions and
@@ -63,9 +67,10 @@ the mast near x = 538. Keep the crop in `style.css` and the pivots in `wake.js`
 aligned with the hull. The canvas covers the bottom 34% of the lake. The 404
 and the home page without scripts use the complete drawing as a CSS background.
 
-The home page preloads `art/lake.svg`. Load `wake.js` asynchronously after the
-hero markup so a slow `main.js` cannot hold up the artwork. The sun and moon
-control stays disabled until the theme handler is ready. Both palettes live in
+Load `wake.js` asynchronously after the hero markup so a slow `main.js` cannot
+hold up the artwork. The script fetches `art/lake.svg` relative to its own URL.
+Avoid a second preload in the page head, which WebKit may download separately.
+The sun and moon control stays disabled until the theme handler is ready. Both palettes live in
 the drawing so the boat keeps moving during a theme change. The inline SVG follows `data-theme`. For backgrounds and social cards
 use `lake.svg#wake-night` to select the same night palette by fragment.
 Each of the three branches starts with an absolute M.
@@ -79,8 +84,22 @@ new theme spreads out from that point in three rings. Keep scrolling clear,
 stop drawing at rest or out of sight, and skip motion under `prefers-reduced-motion`.
 Run `node scripts/site-ui-check.mjs` to check the connections and fallback.
 
-The same lake is visible through the window in both rows of the cabin sheet.
-Desktop is above Server, both on the home page and in the comparison table.
+The download comparison uses `cabin-{light,dark}.svg`, with Desktop above
+Server. On the home page they share a window onto the lake. In
+`scripts/site-art-studio.mjs`, `studio.svg` and its `#night` view have four
+1800 × 420 rows. The first is a panorama. The others pair two 900 × 420 frames
+for the machines, the screen and closed lid, and the two phone states.
+Keep the hinge at (450, 317) in the frame and at 75.476% in the stylesheet.
+Fold the screen to the hinge before showing the projected lid. In software
+rendering WebKit can paint both sides of the plane at once.
+
+Each radio in `#get` describes both editions through `aria-describedby`.
+Keep the matching answers in radio order. Links to `#get-phone` and
+`#get-sleep` target the radios themselves, so the language switch can keep
+the situation in view. The comparison works without scripts and switches
+directly to the final poses under reduced motion. Both window scenes use
+a lighter version of the hero's contours at their smaller display size.
+
 At the foot of the home page the same boat reaches the lighthouse. The three
 rows in `harbour-{light,dark}.svg` hold the shore, beam and boat. The beam turns
 about the lamp at (740, 129) in a 1000 × 540 frame. Keep the end of the animation
@@ -94,8 +113,12 @@ subject. Each cell has a 600 × 400 view box. The compass needle and the selecte
 agent's mark use the same coordinates in the page. Keep them aligned with the
 foreground during the entrance and in the stills from `scripts/site-social-image.mjs`.
 The four drawings in `scripts/site-art-systems.mjs` follow the download options
-(macOS, Windows, Linux, Server). The kit sheet holds eight square icons in catalog
-order across two rows. The guide reuses the kit and the small flow drawings.
+(macOS, Windows, Linux, Server). The same script draws the first-launch steps
+in a three-by-three sheet, `setup-{light,dark}.svg`. The top row holds folder,
+Git and notice, the middle row chip, parcel and portable, the bottom row host,
+account and devices. Use `data-drawing` to reuse a step across platforms.
+The kit sheet holds eight square icons in catalog order across two rows. The
+guide reuses the kit and the small flow drawings.
 
 For "Where your code lives.", `scripts/site-art-route.mjs` pairs a 1440 × 300
 shoreline with four 360 × 300 subjects on a second row. On wide screens the boat
@@ -123,13 +146,18 @@ breaks both the theme switch and the outer link.
 The public site consists of static pages, `index.html`, `features.html`,
 `agents.html`, `download.html`, `docs.html`, `devblog.html`, `changelog.html` and `security.html`,
 plus `404.html`, which GitHub Pages serves at any missing address (its `<base>` keeps
-relative links working at any depth). All pages use `style.css`. When the shared
-header, footer or cache tags change, update all English pages, build the translations
-and regenerate the guide in both languages.
+relative links working at any depth). All pages use `style.css`. The gallery, feature
+drawings, finder and films use `home.css` on the home page only. Keep the style for
+controls shared with the guide in `style.css`. When the shared header, footer or cache
+tags change, update all English pages, build the translations and regenerate the guide
+in both languages.
 
 The user guide adds one page per subject under `guide/` (and `fr/guide/`), generated by
 `node scripts/site-guide.mjs` from `docs/guide/` (its README gives the format). Each page
-takes the header and footer of `docs.html` in its language, so they are never written twice.
+takes the header, development-version notice and footer of `docs.html` in its language.
+Only the Docs landing page preloads the illustrated first session on small screens.
+A link tagged `data-docs-only` stays out of the generated articles. Both guide
+directories redirect to the index on their respective Docs page.
 A band of water carries the title and, floating on it like the site's other sheets, the card
 saying where the feature lives, who may change it and which editions have it: what a reader
 comes for, and the page's one strong element. Below, three columns: the guide's list (short
@@ -141,12 +169,34 @@ with a square edge mark. A generated region of `docs.html` groups direct article
 by topic below six steps for a first session. The root `llms.txt` points agents to the
 Markdown copy of each page.
 
+Edit the guide illustrations in `scripts/site-art-journey.mjs` and regenerate
+them with `node scripts/site-art.mjs`. The FAQ and download page fold up the
+three layers of `guidebook.svg`. The same `sailboat.svg` can travel from the
+book to the guide with a cross-document view transition. Keep the receiving
+`pagereveal` handler inside the main element of `docs.html` so it runs before
+the first snapshot and stays out of individual articles. Intro drawings must
+fit the viewport even during their entrance or Chromium can drop the transition.
+
+The six tabs on `docs.html#start` follow the six landings on `journey.svg` in
+reading order. The sky and reflection stay still while the two mountain and
+shoreline strips move at different speeds. All three SVGs use the `#night`
+fragment in dark mode. Keep the steps addressable by fragment in both languages.
+With reduced motion the scene changes immediately. Without scripts the six
+descriptions and links stay visible together.
+
 The same build writes `site/guide/search.json` and `site/fr/guide/search.json`.
 On the index and in each article, `guide-search.js` loads just the current language
 when the reader opens search (Ctrl or Cmd + K). It matches titles, headings, UI paths
-and keywords locally. A heading result uses the table of contents anchor. Keep the
+and keywords locally. The guide and feature catalog share question parsing with the
+home finder. Add common search terms to the corresponding guide front matter or
+feature keywords in both languages. A heading result uses the table of contents anchor. Keep the
 topic links available when scripts or the search index fail to load. The empty
 finder suggests first steps on the index and related articles inside a topic.
+It tries the full query before stripping common words from English and French
+questions. Browse by topic uses the same index and opens on the article's own
+section. The topic list and its articles sit side by side on desktop and open
+one at a time on phones. Keep the input unfocused when opening this view by
+touch so the reader has the full height of the screen.
 
 On small screens the guide list, section outline and search stay above the article.
 The security and extension privacy pages share the section tracker, with a native
@@ -179,9 +229,12 @@ the six agents share a row. The gallery selection slides between tabs without
 moving their hit areas. Disclosures animate their height where the browser supports
 `interpolate-size`, and never under reduced motion.
 
-Every capture that is a `button.shot[data-zoom]` opens the full image in the viewer
-and shows a magnifier on hover or focus. A page with zoomable captures carries the
-`data-zoom-dialog` markup. The home gallery pairs the computer and phone captures
+Every `button.shot[data-zoom]` opens a real capture. Keep the standard
+`data-zoom-dialog` markup in `agents.html` and `features.html` in sync.
+The devblog and the user guide take their viewer from the Agents page.
+The viewer uses the last `srcset` descriptor to reserve the full width before
+the high-resolution image arrives, so keep candidates in ascending order.
+The home gallery pairs the computer and phone captures
 of each view from 960 CSS pixels up. The page shows just the phone up to 600px
 and just the computer in between. Keep both choices available in the viewer.
 Changing devices keeps the selected view and changing views keeps the device.
@@ -190,6 +243,17 @@ including on a computer. A click or tap zooms around the point the reader chose.
 At full size the viewer pans with the mouse, arrow keys or touch. Otherwise
 horizontal swipes and arrow keys page through views. Closing the viewer returns
 focus to the visible capture in the last tab viewed.
+
+Each gallery view has three landmarks. A link such as `index.html#spot-files`
+in the feature catalog opens one in context. Keep the IDs stable in both
+languages. When replacing a screenshot, check its `data-computer` and
+`data-phone` values on each landmark. They give the crop's left, top, width
+and height, then the pin's center x and y, all as percentages of the actual
+image without its frame. Place the pin beside the detail it explains.
+If one capture scrolls differently, an attribute named after that file
+(e.g. `data-hero-mobile-dark`) overrides just its coordinates.
+`gallery.js` uses that same image for the magnified crop. Check both themes,
+the narrow view and the link to the relevant heading in the guide.
 
 On pages without a hero, `main.js` gives each section's heading a `#` link to
 itself. Cross-document view transitions keep the top bar still. The six logos
@@ -200,24 +264,42 @@ lands on the same row of marks. Keep the progress boat inside the viewport
 even before the first scroll frame. Otherwise the extra width cancels mobile
 transitions. Without view transitions or with reduced motion the links work directly.
 
-The home page shows real captures once, in the gallery under the hero. It does not line
-them up section after section: with this many features, a few large screens reduce the
-product to themselves. Breadth is shown by "From the first prompt to the merge.": the names of
-every feature drifting in three currents (`scripts/site-currents.mjs` fills them from the
-catalog, in each language; `site-i18n.mjs` calls it after a build), then a grid of
-illustrated tiles, one per kind of work, each with a drawing, a title, one line and its
-features as links to the catalog. The drawings are diagrams of an idea, with the agents'
-own marks as characters (`#m-…` symbols in the page's sprite): never a picture of the
-interface, a conversation, a diff or a control, which only real captures may show. They
-are inline SVG styled from the theme tokens and fitted whole in their box. Each tells its
-idea as a short loop (an agent drops commits along its branch, which merges back; a pulse
-runs back to a checkpoint; a question crosses to the phone and the answer comes back), and
-rests on the moment that sums it up, which is what reduced motion shows. Off screen the
-drawings wait, and each starts once its tile is well in view: `main.js` sets `data-running`,
-and without the script they simply play. The closing tile says how many features the catalog
-holds and how many the tiles leave out: both are static in the HTML (the figure runs up from
-zero once, in the browser), and the UI check compares them, and the currents, with the
-catalog.
+The fleet below the gallery shares its boats with the handoff on the Agents
+page. `scripts/site-art-fleet.mjs` draws a shore 1800 units wide in the first
+row of `site/art/fleet.svg`. The two rows below use 300-unit squares for the
+boats and their orange sails. The last row holds reflections and the two
+shared drawings from the first session. Keep the rig order and the sail
+positions in `style.css` aligned with the sheet. Use the actual SVG marks in
+the page for the sail logos so the browser can carry them into the table.
+
+The home page shows real captures once, in the gallery under the hero. The
+section “From the first prompt to the merge.” uses six drawings to show the
+kinds of work Sillage can do. Leave the interface, conversations, diffs and
+controls to the real captures. The drawings use a shared sheet of six plates
+(`scripts/site-art-capabilities.mjs`, built by `node scripts/site-art.mjs` into
+`site/art/work.svg`). The night version uses the same SVG with the fragment
+`#night`. Draw moving parts in the matching inline SVG in `site/index.html`,
+using the agent symbols from its sprite. Each scene plays once as it comes
+into view and settles on the frame used for reduced motion.
+
+Keep the groups of catalog links in the six `.tile-tools` disclosures. Each
+featured entry belongs to a single group. Without JavaScript, the links
+open the corresponding rows on `features.html`. With it, `site/finder.js`
+opens a group, or the whole catalog from the search field or Cmd/Ctrl + K.
+The buttons preview the first two links in each group. The three rows of
+names above the drawings follow scrolling and stay still when reading.
+On touch screens they scroll independently. Each name opens the same entry
+as a search result. Only the first
+request for a preview fetches the localized catalog for its search terms,
+descriptions, editions, guide links and gallery destinations. Following any of
+those links saves the query and selected feature on the current history entry.
+Back restores the same preview and keyboard focus, even if the page reloaded.
+
+Run `node scripts/site-currents.mjs` after changing English catalog titles,
+feature IDs or video timings. It writes the names and their IDs into both
+home pages. The translation build also refreshes the French rows. Update
+both counts on the closing tile when the number of entries or links
+changes. The site check compares the links, names and counts with the catalog.
 
 Each page sets a `js` class on `<html>` from an inline script in its head, and takes it
 back if `main.js` cannot load (`onerror`). The stylesheet uses it to lay out, from the first
@@ -244,27 +326,48 @@ along a path in a drawing has a gap longer than the path, or it shows a second t
 far end. The 404 page reuses the home page's hero and
 wake.
 
-The install command wraps rather than scrolling, with break opportunities (`<wbr>`)
-after the slashes of its address, so the whole address can be read before anyone runs
-it; on phones the copy button keeps only its icon.
+The install command wraps at the slashes of its address (`<wbr>`) so people
+can read the whole command before running it. On phones the copy button keeps
+its icon beside the code. At 24em and below the button and its label sit
+under the command to leave it the full width, including with larger text.
 
 The Desktop panel filters packages, requirements and first-launch notes together.
-`?platform=mac`, `?platform=windows` and `?platform=linux` preserve the choice along
-with the Desktop anchor when sharing a link or changing languages. The Server
-copy button points to `#install` without a platform filter. Only the home
-and download pages request current release assets from GitHub. The comparison
-keeps both editions visible on a phone. Rows that leave the site for the repository
-carry the external-link mark.
+`?platform=mac`, `?platform=windows` and `?platform=linux` open the corresponding
+instructions and preserve the choice when sharing a link or changing languages.
+A plain click on a package also opens its instructions. On the home page,
+match `data-guide-for` to the package's `data-asset` so the setup link leads
+directly to the corresponding section. Let the browser handle the download,
+including cancellation. The Server share button points to
+`#install` without a platform filter. Only the home and download pages request
+current release assets from GitHub. Both editions stay in view side by side
+on phones with standard text sizes. Rows that lead to the repository carry
+the external-link mark.
 
 The feature catalog combines an illustrated topic list, an edition filter and
-word search. A topic or feature lives in the URL fragment. A feature link always
+word search. The catalog and the home page rank matches by feature ID, keywords,
+title and body. Put common search terms in each row's `data-keywords` and
+translate them in the French catalog. The build keeps the English terms too,
+so someone can search with the vocabulary of their CLI.
+
+A topic or feature lives in the URL fragment. A feature link always
 opens its details, even if a stale filter would hide it. Link each feature to the
 guide article that lists its ID in `features`. When the link names a heading,
 translate the full relative URL in the French catalog, including the heading slug.
 The agent comparison is checked against `AGENT_CAPABILITIES` by the site UI test.
 The two-agent view reuses the same table cells in the order encoded in
 `agents.html?pair=claude,codex#compare`. Add `&diff=1` before the fragment to show
-only the rows that differ. Keep these links working in both languages.
+only the rows that differ. The home fleet (`index.html?pair=claude,codex#agents`)
+and `agents.html?pair=claude,codex#handoff` use the same order. The first
+agent hands work to the second. Keep these links working in both languages.
+When traversing history from Agents, the home page gives the deferred scripts a
+short head start to pair the boats before the first frame. Following a regular
+link home or using reduced motion skips that wait.
+`agents.js` takes the six IDs and visible names from the profile links. Keep
+the handoff example labelled with the pair in the real capture, even when
+the reader is looking at a different pair. Both this page and the guide use
+`data-zoom-crop="handoff"` to show the dialog first and let readers pan across
+the full screenshot after zooming. When replacing this capture, check the
+crop in `style.css` against the light and dark screenshots for both languages.
 
 `changelog.html` is filled by `node scripts/site-changelog.mjs` from the GitHub
 releases, between `<!-- changelog:… -->` markers. The same run writes the latest
@@ -335,6 +438,12 @@ French; English notes for the releases first published in French live in
 `scripts/site-changelog/en/`. A release without French notes shows its English ones,
 marked as such, until its translation is added.
 
+Pages checks local resources with `node scripts/site-assets.mjs` before rebuilding
+and again before upload. This runs on Node 22 without installing the workspace.
+Commit the complete bilingual output, including the latest releases. If GitHub
+cannot return its releases, Pages restores that copy in its disposable checkout.
+Otherwise a fresh translation could leave English release notes in French pages.
+
 The application bundles these files too: the window it shows after an update reads its notes
 from `scripts/site-changelog/{en,fr}/<tag>.md` (the newest twelve), so it works offline and in
 French. From v0.52.0 on, the commit that prepares a release adds both files, the English one
@@ -374,13 +483,20 @@ by default, has its blacks crushed by Chromium. The tour is made in
 and in its French catalog are the films' own, to update with them. Chapter buttons
 seek to the visible minute and second in their first span. When the narration
 changes, use each language's captions to find its own times and update the
-playback checks in `scripts/site-ui-check.mjs`. Each language's copy
+playback checks in `scripts/site-ui-check.mjs`. In `scripts/site-currents.mjs`,
+`tourStarts` pairs each featured passage with the first second of the
+relevant caption, English first and French second. The finder starts the
+tour there on request. Closing the player restores the same search and
+selection. Each language's copy
 weighs just under 50 MB, the size above which GitHub warns about a file: that project's
 `video/web-encode.sh` encodes it from the full-quality film in two passes at a set
 bitrate, and writes the captions and the poster beside it.
 
 `site/tour.js` adds a chapter list and a searchable transcript to the narrated
-tour. Press `/` in the player to search and Enter to play the first match.
+tour. Captions start when the player first opens. Subsequent visits on the
+same page keep the viewer's choice. Press `/` in the player to search and Enter to
+play the first match. Keep the text description below the short film's link in
+sync with that film's scenes.
 Use the browser's own WebVTT track so searching and following the narration
 work with the same timing and language as the native captions. The time
 button copies the address of the current second, e.g. `/fr/#tour=170`. Such

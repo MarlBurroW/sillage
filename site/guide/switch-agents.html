@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-5">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.">
   <meta property="og:url" content="https://usesillage.dev/guide/switch-agents.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-1" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
           <h1>Switch agents, fork and link conversations</h1>
           <p class="lede">Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -80,15 +84,15 @@
       </nav>
       <article class="guide-article">
         <div class="guide-body">
-<p>An agent's session belongs to its CLI: you cannot change the agent of a conversation. Sillage gives you four ways around that, each starting a new thread or relocating one without losing the history: continue in another CLI, fork from a message, point to another conversation, or move a conversation to another project.</p>
-<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Enlarge: The dialog that continues a conversation in another CLI"><picture><source srcset="../screenshots/handoff-dark.webp 1600w, ../screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/handoff-light.webp" srcset="../screenshots/handoff-light.webp 1600w, ../screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="The dialog that continues a conversation in another CLI" loading="lazy" decoding="async"></picture></button><figcaption>The dialog that continues a conversation in another CLI</figcaption></figure>
+<p>Each conversation stays with the CLI that started it. To switch agents, open a linked conversation and choose how much of the original thread to carry over. You can also fork from a message, reference another conversation or move a thread to a different project.</p>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom data-zoom-crop="handoff" disabled aria-label="Enlarge: Handoff from Claude Code with Codex selected and a context budget of 16k tokens"><picture><source srcset="../screenshots/handoff-dark.webp 1600w, ../screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/handoff-light.webp" srcset="../screenshots/handoff-light.webp 1600w, ../screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="Handoff from Claude Code with Codex selected and a context budget of 16k tokens" loading="lazy" decoding="async"></picture></button><figcaption>Handoff from Claude Code with Codex selected and a context budget of 16k tokens</figcaption></figure>
 <h2 id="continue-in-another-cli" data-alternate="continuer-dans-un-autre-cli">Continue in another CLI<a class="anchor" href="#continue-in-another-cli" aria-label="Link to this section">#</a></h2>
-<p>Use it when another agent suits the next step better, or when the first one has hit its limit.</p>
+<p>For example, ask Codex to review a change Claude Code just made, or pick up the work when Claude Code hits its limit.</p>
 <ol>
 <li>Open the conversation and click <span class="ui-path"><span class="ui">Continue in another CLI...</span></span> in the header.</li>
 <li>Under <span class="ui-path"><span class="ui">Continue with</span></span>, pick a CLI. The one in use is not offered.</li>
 <li>Pick its <span class="ui-path"><span class="ui">Model</span></span> and, if you have several, its <span class="ui-path"><span class="ui">Account</span></span>.</li>
-<li>Choose <span class="ui-path"><span class="ui">Context carried over</span></span>: 8k, 16k (the default), 32k or 64k tokens.</li>
+<li>Under <span class="ui-path"><span class="ui">Context carried over</span></span>, keep the default budget of 16k tokens or choose 8k, 32k or 64k.</li>
 <li>Click the &quot;Continue with …&quot; button, which names the chosen CLI.</li>
 </ol>
 <p>The new conversation opens in the same worktree, on the same card and topic. It shows <span class="ui-path"><span class="ui">Ready to continue</span></span> with the <span class="ui-path"><span class="ui">Transferred context</span></span>: click <span class="ui-path"><span class="ui">Continue with this context</span></span> to let the agent pick up from there, or write your next request in the composer. Your request is never shortened and becomes the first message of the thread.</p>
@@ -144,7 +148,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Search results"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Browse by topic</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Guide topics"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>All topics</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Browse by topic</span><span hidden>Open the full guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">
@@ -198,8 +210,18 @@
   </footer>
 
   <dialog class="zoom-dialog" data-zoom-dialog aria-label="Product screenshot">
-    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Zoom in</button><button class="icon-button" type="button" data-dialog-close aria-label="Close screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+    <div class="viewer-toolbar">
+      <p data-zoom-title></p>
+      <button type="button" class="viewer-size" data-zoom-size aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7.5 10.5h6"/><path d="M10.5 7.5v6"/></svg>
+        <span>Zoom in</span>
+      </button>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Close screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="zoom-viewport">
+      <p class="viewer-message" data-zoom-message role="status" hidden></p>
+      <div class="zoom-frame"><img data-zoom-image alt=""></div>
+    </div>
   </dialog>
 </body>
 </html>

@@ -4,7 +4,8 @@ import type { SillageEvent } from '@sillage/protocol'
 
 // The fold is React-independent; only initial language selection reads browsers.
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => 'fr' }, configurable: true })
-const { applyEvent, emptyChatState, isAwaitingUser } = await import('../../web/src/lib/chat-fold.js')
+const { applyEvent, autoReviewDenialStale, emptyChatState, isAwaitingUser } = await import('../../web/src/lib/chat-fold.js')
+type AutoReviewDenialState = import('@sillage/protocol/chat-state').AutoReviewDenialState
 
 const fold = (events: SillageEvent[]) => events.reduce((state, event, index) =>
   applyEvent(state, index + 1, index * 100, event), emptyChatState())
@@ -92,6 +93,10 @@ test('an allowed denial shows its new state in place, and a denial from another 
   assert.equal(notices[0]!.kind === 'notice' && notices[0]!.level, undefined)
   assert.deepEqual(notices.map((item) => item.kind === 'notice' && item.details), [
     { reviewId: 'r1', threadId: 'thread-a', action: { type: 'command', command: 'rm' }, allowed: true },
-    { reviewId: 'r2', threadId: 'thread-a', action: { type: 'command', command: 'rm' }, stale: true },
+    { reviewId: 'r2', threadId: 'thread-a', action: { type: 'command', command: 'rm' } },
   ])
+  // Staleness is read against the thread the session runs now, not written into earlier denials.
+  assert.equal(state.agentSessionId, 'thread-b')
+  assert.deepEqual(notices.map((item) => item.kind === 'notice' && autoReviewDenialStale(item.details as AutoReviewDenialState, state.agentSessionId)), [false, true])
+  assert.equal(autoReviewDenialStale(notices[1]!.kind === 'notice' ? notices[1]!.details as AutoReviewDenialState : undefined, 'thread-a'), false)
 })

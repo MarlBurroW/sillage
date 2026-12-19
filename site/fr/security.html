@@ -14,7 +14,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-5">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -25,9 +25,12 @@
   <meta property="og:description" content="Ce que Sillage garde sur ta machine, chaque requête qu’il fait de lui-même, comment les comptes et les agents sont protégés, ses limites, et comment signaler une vulnérabilité.">
   <meta property="og:url" content="https://usesillage.dev/fr/security.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/security.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un cadenas et une bouée illustrent la sécurité et la confidentialité dans Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -47,7 +50,7 @@
     <section class="page-intro wrap" aria-labelledby="security-title">
       <h1 id="security-title">Sécurité et confidentialité</h1>
       <p class="lede">Sillage fait tourner des agents de code qui lisent et modifient des fichiers sur une machine qui t’appartient. Voici ce qu’il garde, ce qu’il envoie, qui peut y accéder, et où s’arrête sa protection.</p>
-      <p class="security-checked">Vérifié par rapport au code de la <a href="changelog.html#v0.53.0">v0.53.0</a> le <time datetime="2026-12-04">4 décembre 2026</time>.</p>
+      <p class="security-checked">Pour Sillage <a href="changelog.html#v0.61.0">v0.61.0</a>, mise à jour le <time datetime="2026-12-19">19 décembre 2026</time>.</p>
     </section>
     <nav class="chapter-nav" aria-label="Sur cette page">
       <div class="wrap">
@@ -97,12 +100,13 @@
             <tr><th scope="row">Serveurs MCP à connexion OAuth</th><td><div class="column-label" aria-hidden="true">Quand</div><div>Quand tu te connectes, puis quand la requête d’un agent a besoin d’un jeton frais</div></td><td><div class="column-label" aria-hidden="true">Pourquoi</div><div>Connexion, renouvellement du jeton et requêtes des agents vers ce serveur</div></td></tr>
             <tr><th scope="row">Flux que tu ajoutes</th><td><div class="column-label" aria-hidden="true">Quand</div><div>Toutes les heures, une fois la veille activée (désactivée par défaut)</div></td><td><div class="column-label" aria-hidden="true">Pourquoi</div><div>Titres pendant que les agents travaillent</div></td></tr>
             <tr><th scope="row">Services push des navigateurs</th><td><div class="column-label" aria-hidden="true">Quand</div><div>Quand une session a besoin de toi, sur Server, si tu as activé les notifications</div></td><td><div class="column-label" aria-hidden="true">Pourquoi</div><div>Notifications</div></td></tr>
-            <tr><th scope="row">Adresses que tu configures</th><td><div class="column-label" aria-hidden="true">Quand</div><div>Appels de webhook et dictée, quand tu les configures</div></td><td><div class="column-label" aria-hidden="true">Pourquoi</div><div>Automatisations, transcription vocale</div></td></tr>
+            <tr><th scope="row">Adresses de webhook que tu configures</th><td><div class="column-label" aria-hidden="true">Quand</div><div>Lors de l’appel d’un webhook</div></td><td><div class="column-label" aria-hidden="true">Pourquoi</div><div>Automatisations</div></td></tr>
+            <tr><th scope="row">Tes fournisseurs de services vocaux</th><td><div class="column-label" aria-hidden="true">Quand</div><div>Quand tu dictes ou utilises le mode vocal</div></td><td><div class="column-label" aria-hidden="true">Pourquoi</div><div>Le service de transcription reçoit le son du micro. Si tu actives la correction, un modèle reçoit aussi la transcription. ElevenLabs, Mistral ou Google reçoit le texte que Sillage lit à voix haute.</div></td></tr>
           </tbody>
         </table>
         <div class="leaves-notes">
           <p>Grok Build et GitHub Copilot CLI tournent avec leur télémétrie client désactivée, et OpenCode avec le partage désactivé. Claude Code, Codex et Antigravity gardent leurs propres réglages.</p>
-          <p>Une image qu’un message intègre depuis une adresse web est chargée par ton navigateur depuis cette adresse. Les polices sont livrées avec Sillage : rien n’est récupéré auprès d’un service de polices.</p>
+          <p>Ton navigateur charge les images externes des messages à leur adresse d’origine. Sillage intègre les polices de son interface. Les maquettes HTML d’une conversation s’exécutent dans un bac à sable et peuvent charger des scripts, des styles, des images et des polices depuis des <a class="link" href="https://github.com/MarlBurroW/sillage/blob/v0.61.0/packages/protocol/src/mockups.ts">sites autorisés</a>, dont Google Fonts.</p>
         </div>
       </div>
     </section>
@@ -112,7 +116,7 @@
         <div class="split-text">
           <h2 id="access-title">Qui peut y accéder</h2>
           <p>Server écoute sur <code>127.0.0.1</code>, port 7317. Accède-y par Tailscale, un autre VPN ou un reverse proxy HTTPS, et n’expose jamais ce port directement sur Internet.</p>
-          <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/remote-access.md">Guide de l’accès distant</a>
+          <a class="link" href="guide/remote-access.html">Guide de l’accès distant</a>
         </div>
         <div class="facts">
             <div><h3>Comptes sur Server</h3><p>Les mots de passe sont hachés avec Argon2id. Une session est un jeton aléatoire, stocké sous forme hachée, dans un cookie HttpOnly qui est Secure en HTTPS, valable 30 jours. Changer un mot de passe déconnecte les autres sessions du compte. Il n’y a pas encore d’authentification à deux facteurs.</p></div>

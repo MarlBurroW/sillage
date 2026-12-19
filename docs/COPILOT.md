@@ -226,7 +226,9 @@ Quirks of 1.0.116 the next maintainer must know, still true of 1.0.117 unless sa
 ## Sign-in, accounts and usage
 
 By default Copilot uses the sign-in of the machine: `copilot login`, or a token in the
-server's environment. A token in `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN`
+server's environment. That sign-in and the machine's sessions live in `COPILOT_HOME`
+(`~/.copilot`), which the Docker image, the compose example and the Helm chart keep on a
+volume like the other CLIs' homes. A token in `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN`
 wins over a stored login without saying so: a `GH_TOKEN` exported for the GitHub CLI
 also decides which plan pays. Without either, Copilot falls back to the GitHub CLI's
 login (`gh auth login`); its error message lists that method.

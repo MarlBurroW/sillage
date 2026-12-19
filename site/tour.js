@@ -77,12 +77,11 @@
   const share = position.querySelector('button')
   const timestamp = share.querySelector('[data-time]')
   const status = position.querySelector('[role="status"]')
-  const clock = (seconds) => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
   bindShare(share, status, () => '#tour=' + Math.floor(filmTime(film)))
 
   function syncPosition() {
     const now = filmTime(film)
-    const label = clock(now)
+    const label = filmClock(now)
     if (timestamp.textContent !== label) timestamp.textContent = label
     if (!Number.isFinite(film.duration) || !film.duration) return
     if (wave.hidden) {
@@ -91,7 +90,7 @@
       wave.hidden = false
     }
     slider.value = Math.floor(now)
-    slider.setAttribute('aria-valuetext', label + ' / ' + clock(film.duration))
+    slider.setAttribute('aria-valuetext', label + ' / ' + filmClock(film.duration))
     wave.style.setProperty('--played', (100 * now) / film.duration + '%')
   }
   slider.addEventListener('input', () => {
@@ -101,7 +100,7 @@
   slider.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return
     const ratio = Math.min(1, Math.max(0, event.offsetX / slider.clientWidth))
-    hint.textContent = clock(ratio * film.duration)
+    hint.textContent = filmClock(ratio * film.duration)
     hint.style.left = ratio * 100 + '%'
     hint.hidden = false
   })
@@ -196,38 +195,14 @@
       if (!row.hidden) matches.push(row)
     }
     text.querySelector('.tour-empty').hidden = !cues.length || matches.length > 0
-    highlightSearch(words, matches)
+    highlightSearch(words, matches, 'tour-match')
     setTabStop(matches[0])
     follow.disabled = !!words.length
     list.scrollTop = 0
     showCurrent()
   }
 
-  // Mobile keyboards can cover a centred dialog without changing 100dvh.
-  // Keep the results still through the tap, until the keyboard actually
-  // retreats. Leave pinch zoom and hardware keyboards alone.
-  const viewport = window.visualViewport
-  if (viewport) {
-    function fitSearch() {
-      if (viewport.scale !== 1 || innerHeight - viewport.height < 100 || text.hidden || tools.hidden) {
-        dialog.removeAttribute('data-keyboard')
-        return
-      }
-      dialog.dataset.keyboard = viewport.height < 280 ? 'short' : 'open'
-      dialog.style.setProperty('--visible-top', viewport.offsetTop + 'px')
-      dialog.style.setProperty('--visible-height', viewport.height + 'px')
-    }
-    search.addEventListener('focus', () => {
-      viewport.addEventListener('resize', fitSearch)
-      viewport.addEventListener('scroll', fitSearch)
-      fitSearch()
-    })
-    dialog.addEventListener('close', () => {
-      viewport.removeEventListener('resize', fitSearch)
-      viewport.removeEventListener('scroll', fitSearch)
-      dialog.removeAttribute('data-keyboard')
-    })
-  }
+  fitSearchDialog(dialog, search)
 
   dialog.addEventListener('keydown', (event) => {
     if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || tools.hidden || event.target === search)
@@ -288,7 +263,7 @@
       row.tabIndex = -1
       const start = cue.startTime
       const time = document.createElement('span')
-      time.textContent = clock(start)
+      time.textContent = filmClock(start)
       const line = cue.text.replace(/\s+/g, ' ')
       row.append(time, line)
       row.addEventListener('click', () => seek(start))
@@ -311,7 +286,8 @@
     showCurrent()
   }
 
-  track.addEventListener('load', loadCues)
+  // Opening the player can load captions before anyone asks for the transcript.
+  track.addEventListener('load', () => { if (!text.hidden) loadCues() })
   track.addEventListener('error', loadCues)
   tools.addEventListener('tabselect', showText)
   if (window.ResizeObserver) {
@@ -326,7 +302,11 @@
     position.hidden = tools.hidden = !tour
     status.textContent = ''
     if (!tour) return
-    if (!chapters.length) buildChapters()
+    if (!chapters.length) {
+      // Load captions on first open, then respect the native player's CC switch.
+      if (track.track.mode === 'disabled') track.track.mode = 'showing'
+      buildChapters()
+    }
     requestAnimationFrame(() => {
       updateTime()
       showText()

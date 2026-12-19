@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-5">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Put Sillage on a host you control with the one-line script, Docker, Kubernetes or WSL2, create the first administrator, and keep the service running.">
   <meta property="og:url" content="https://usesillage.dev/guide/install-server.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-1" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Get started</a></p>
           <h1>Install Sillage Server</h1>
           <p class="lede">Put Sillage on a host you control with the one-line script, Docker, Kubernetes or WSL2, create the first administrator, and keep the service running.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -80,8 +84,8 @@
       </nav>
       <article class="guide-article">
         <div class="guide-body">
-<p>Sillage Server is a service on a machine you control: a Linux box, a Mac, a container or a cluster. You open it from a browser, and the agents run on that machine under its system account. By default it listens on the host's loopback interface, port 7317; to reach it from other devices see <a href="remote-access.html">remote-access</a>.</p>
-<p>Pick the setup that fits the host. Each setup opens on the first run in the browser; with no account in the database, it creates the first one, and that account is the administrator. See <a href="getting-started.html">getting-started</a>.</p>
+<p>Sillage Server is a service on a machine you control: a Linux box, a Mac, a container or a cluster. You open it from a browser, and the agents run on that machine under its system account. By default it listens on the host's loopback interface, port 7317; to reach it from other devices see <a href="remote-access.html">Remote access</a>.</p>
+<p>Pick the setup that fits the host. Each setup opens on the first run in the browser; with no account in the database, it creates the first one, and that account is the administrator. See <a href="getting-started.html">First steps</a>.</p>
 <h2 id="linux-with-the-one-line-script" data-alternate="linux-avec-le-script-en-une-ligne">Linux, with the one-line script<a class="anchor" href="#linux-with-the-one-line-script" aria-label="Link to this section">#</a></h2>
 <p>Needs Linux x64 or arm64 with systemd, plus curl, tar and Git. In the host's terminal:</p>
 <div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-12" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button></div><pre id="guide-snippet-12"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/MarlBurroW/sillage/main/install.sh | bash
@@ -95,7 +99,7 @@
 <li>Memory of the server alone: 1 GB, agents excluded; reaching it restarts Sillage. <span class="ui-path"><span class="ui">Resources</span></span> shows the use and how to raise it. Installations older than this setting keep 256 MB until you run the script again: updating from the interface does not change it.</li>
 </ul>
 <h2 id="macos-apple-silicon" data-alternate="macos-apple-silicon">macOS (Apple Silicon)<a class="anchor" href="#macos-apple-silicon" aria-label="Link to this section">#</a></h2>
-<p>Run the same command in Terminal. Git must be present: if not, run <code>xcode-select --install</code> first. It installs under <code>~/.local/share/sillage</code> and runs Sillage as a launchd agent: it starts with your session and keeps running with Terminal closed, but nothing runs while the Mac sleeps. For an app in its own window, use <a href="install-desktop.html">install-desktop</a> instead.</p>
+<p>Run the same command in Terminal. Git must be present: if not, run <code>xcode-select --install</code> first. It installs under <code>~/.local/share/sillage</code> and runs Sillage as a launchd agent: it starts with your session and keeps running with Terminal closed, but nothing runs while the Mac sleeps. For an app in its own window, use <a href="install-desktop.html">Install Desktop</a> instead.</p>
 <ul>
 <li>Logs: <code>tail -f ~/.local/share/sillage/logs/sillage.log</code> (not rotated).</li>
 <li>Stop: <code>launchctl bootout gui/$(id -u)/io.github.marlburrow.sillage</code>. Running the script again starts it.</li>
@@ -143,14 +147,14 @@ docker compose up -d
 </div>
 <p>Open the ingress host: the first run creates the first account. Without a browser, <code>kubectl -n sillage exec -it deploy/sillage -- node /app/server/cli/user-create.js</code> does the same. Sillage runs as a single replica: its state is a SQLite database on a <code>ReadWriteOnce</code> volume, so give it a block storage class rather than NFS. The <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md">chart README</a> covers ingress, WebSocket timeouts, egress, the agents' browsers where the cluster applies a seccomp profile, and what to back up.</p>
 <h2 id="the-first-account" data-alternate="le-premier-compte">The first account<a class="anchor" href="#the-first-account" aria-label="Link to this section">#</a></h2>
-<p>The first run's account step asks for a <span class="ui-path"><span class="ui">Display name</span></span>, a <span class="ui-path"><span class="ui">Username</span></span> and a <span class="ui-path"><span class="ui">Password</span></span>. This account administers the instance. There is no open sign-up: an administrator creates other accounts in <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accounts</span></span>, with a temporary password that each person can replace at the start of their own first run, on first sign-in. See <a href="users-and-permissions.html">users-and-permissions</a>.</p>
+<p>The first run's account step asks for a <span class="ui-path"><span class="ui">Display name</span></span>, a <span class="ui-path"><span class="ui">Username</span></span> and a <span class="ui-path"><span class="ui">Password</span></span>. This account administers the instance. There is no open sign-up: an administrator creates other accounts in <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accounts</span></span>, with a temporary password that each person can replace at the start of their own first run, on first sign-in. See <a href="users-and-permissions.html">Accounts and permissions</a>.</p>
 <p>Agents and the terminal run under the host's system user, so whoever signs in can read and write that user's files. Use a strong password and keep Sillage behind a VPN or a protected HTTPS proxy rather than open on the Internet.</p>
 <h2 id="install-the-agents" data-alternate="installer-les-agents">Install the agents<a class="anchor" href="#install-the-agents" aria-label="Link to this section">#</a></h2>
-<p>The CLIs are optional at install time. Install and sign in the ones you want from the first run's <span class="ui-path"><span class="ui">Your agents</span></span> step, or later from <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">CLI versions</span></span>. On Server, installing CLIs is for administrators. See <a href="connect-agents.html">connect-agents</a>.</p>
+<p>The CLIs are optional at install time. Install and sign in the ones you want from the first run's <span class="ui-path"><span class="ui">Your agents</span></span> step, or later from <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">CLI versions</span></span>. On Server, installing CLIs is for administrators. See <a href="connect-agents.html">Agent CLIs</a>.</p>
 <h2 id="update" data-alternate="mettre-a-jour">Update<a class="anchor" href="#update" aria-label="Link to this section">#</a></h2>
-<p>Sillage tells administrators when a release is out and what changed. Each setup updates its own way: see <a href="updates-and-release-notes.html">updates-and-release-notes</a>.</p>
+<p>Sillage tells administrators when a release is out and what changed. Each setup updates its own way: see <a href="updates-and-release-notes.html">Updates and release notes</a>.</p>
 <h2 id="back-up" data-alternate="sauvegarder">Back up<a class="anchor" href="#back-up" aria-label="Link to this section">#</a></h2>
-<p>Everything lives in the data directory: <code>~/.local/share/sillage</code> for the script and macOS installs, the data volume for Docker and Helm (mounted at <code>/home/node/.local/share/sillage</code> in the container). See <a href="storage-and-backup.html">storage-and-backup</a> and the <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#back-up-and-restore">install guide</a>.</p>
+<p>Everything lives in the data directory: <code>~/.local/share/sillage</code> for the script and macOS installs, the data volume for Docker and Helm (mounted at <code>/home/node/.local/share/sillage</code> in the container). See <a href="storage-and-backup.html">Storage and backups</a> and the <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#back-up-and-restore">install guide</a>.</p>
 <p>For all setups in depth, see the <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md">installation guide</a>.</p>
         </div>
         <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
@@ -176,7 +180,15 @@ docker compose up -d
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Search results"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Browse by topic</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Guide topics"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>All topics</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Browse by topic</span><span hidden>Open the full guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">

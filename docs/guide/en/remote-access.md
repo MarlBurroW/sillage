@@ -5,7 +5,7 @@ summary: Give Sillage a private HTTPS address, open it from your other devices, 
 who: Setting the address and, on Desktop, remote access, is for administrators. Each account turns on notifications for its own devices.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.remoteAccess}} | /settings/acces-distant", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications", "{{ui:settings.title > settings.section.about > about.tour.welcome}} | /settings/a-propos"]
-keywords: [phone, tablet, mobile, tailscale, serve, vpn, https, pwa, install app, home screen, push, notifications, qr code, cloudflare tunnel, wireguard, public address]
+keywords: [open on the go, use phone, resume on phone, phone, tablet, mobile, tailscale, serve, vpn, https, pwa, install app, home screen, push, notifications, qr code, cloudflare tunnel, wireguard, public address]
 features: [remote-access, notifications]
 related: [getting-started, desktop-or-server, install-server, install-desktop, activity-and-notifications, users-and-permissions]
 ---

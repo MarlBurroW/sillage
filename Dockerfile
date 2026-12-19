@@ -53,10 +53,13 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Base-image `node` user (uid 1000) suffices: agents need a real account with
-# writable HOME for credentials.
+# writable HOME for credentials. Each CLI's sign-in directory is created here, owned by
+# `node`, so a volume mounted on it starts writable; the list follows CLI_HOME_DIRS
+# (apps/server/src/agents/cli-homes.ts), and deploy-mounts.test.ts checks it.
 USER node
 RUN mkdir -p /home/node/.local/share/sillage /home/node/.config/sillage \
              /home/node/.claude /home/node/.codex /home/node/.local/share/opencode /home/node/.grok \
+             /home/node/.copilot /home/node/.gemini \
              /home/node/workspace
 
 ENV NODE_ENV=production \

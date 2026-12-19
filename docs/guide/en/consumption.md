@@ -5,7 +5,7 @@ summary: See the tokens and API-equivalent cost of your agents by period, CLI, m
 who: Anyone sees the consumption page, which covers the whole instance. Only an administrator refreshes the price list.
 editions: [desktop, server]
 where: ["{{ui:consumption.title}} | /consumption", "{{ui:statusBar.configure}}"]
-keywords: [tokens, cost, price, spend, usage, cache, dollars, budget, api price, expensive, hover, details, input, output]
+keywords: [spent, spending, tokens, cost, price, spend, usage, cache, dollars, budget, api price, expensive, hover, details, input, output]
 features: [consumption, session-details]
 related: [usage-limits, agent-accounts, composer-and-status-line, find-your-work, appearance-and-preferences]
 ---

@@ -1,12 +1,12 @@
 ---
-source: 1b62b43d64a6
+source: 1172bbaa1d4f
 title: Comprendre la consommation de tokens et le coût
 nav: Consommation
 summary: Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.
 who: Chacun voit la page de consommation, qui couvre toute l’instance. Seul un administrateur actualise la liste des prix.
 editions: [desktop, server]
 where: ["{{ui:consumption.title}} | /consumption", "{{ui:statusBar.configure}}"]
-keywords: [tokens, coût, prix, dépense, usage, cache, dollars, budget, prix api, cher, survol, détails, entrée, sortie]
+keywords: [dépensé, dépenses, tokens, coût, prix, dépense, usage, cache, dollars, budget, prix api, cher, survol, détails, entrée, sortie]
 features: [consumption, session-details]
 related: [usage-limits, agent-accounts, composer-and-status-line, find-your-work, appearance-and-preferences]
 ---

@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-5">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Install the six agent CLIs from Settings, keep their versions in line, and sign them in with the machine's existing sign-ins or from the interface.">
   <meta property="og:url" content="https://usesillage.dev/guide/connect-agents.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-1" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-agents">Agents and accounts</a></p>
           <h1>Install and sign in your agents</h1>
           <p class="lede">Install the six agent CLIs from Settings, keep their versions in line, and sign them in with the machine's existing sign-ins or from the interface.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -83,7 +87,7 @@
 <p>Sillage does not reimplement the agents: it runs the vendors' own command-line tools (CLIs) on the machine that hosts it. The six CLIs are Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI. This page covers getting each one installed, keeping its version in line with what Sillage expects, and signing it in.</p>
 <h2 id="what-installed-and-signed-in-mean" data-alternate="ce-que-installe-et-connecte-veulent-dire">What &quot;installed&quot; and &quot;signed in&quot; mean<a class="anchor" href="#what-installed-and-signed-in-mean" aria-label="Link to this section">#</a></h2>
 <p>A CLI must be present on the machine and signed in to a provider account before a conversation can use it. Sillage looks for each CLI by its usual executable name, so a CLI you already installed is picked up as is. Sillage can also install a copy of its own, which it then prefers for new conversations.</p>
-<p>A CLI keeps one sign-in per machine: the <strong>host sign-in</strong>. Every conversation that does not name another account uses it. If the CLI is already signed in on the machine, there is nothing to do in Sillage. To use another subscription or an API key for a given conversation, add an account: see <a href="agent-accounts.html">agent-accounts</a>.</p>
+<p>A CLI keeps one sign-in per machine: the <strong>host sign-in</strong>. Every conversation that does not name another account uses it. If the CLI is already signed in on the machine, there is nothing to do in Sillage. To use another subscription or an API key for a given conversation, add an account: see <a href="agent-accounts.html">Accounts per agent</a>.</p>
 <h2 id="install-a-cli-from-settings" data-alternate="installer-un-cli-depuis-les-reglages">Install a CLI from Settings<a class="anchor" href="#install-a-cli-from-settings" aria-label="Link to this section">#</a></h2>
 <ol>
 <li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">CLI versions</span></span>.</li>
@@ -158,14 +162,14 @@
 </ol>
 <p>Closing the dialog before you confirm stops the attempt and leaves the current sign-in as it was.</p>
 <p>If an environment variable carrying a token is set for the server, the state reads <span class="ui-path"><span class="ui">Token from the environment</span></span>: it answers ahead of the stored sign-in, so signing in again changes nothing until that variable is removed.</p>
-<p>Antigravity and OpenCode have no host sign-in to renew from here. Antigravity signs in through its accounts, OpenCode through its providers: see <a href="agent-accounts.html">agent-accounts</a>.</p>
+<p>Antigravity and OpenCode have no host sign-in to renew from here. Antigravity signs in through its accounts, OpenCode through its providers: see <a href="agent-accounts.html">Accounts per agent</a>.</p>
 <h2 id="renew-an-expired-sign-in" data-alternate="renouveler-une-connexion-expiree">Renew an expired sign-in<a class="anchor" href="#renew-an-expired-sign-in" aria-label="Link to this section">#</a></h2>
 <p>When the host sign-in of Claude Code, Codex, Grok Build or Copilot expires, turns fail and the failed turn shows a sign-in button for administrators; other accounts are told to ask an administrator. The same button sits in the agent's settings section. Use it as described above: idle conversations pick up the new sign-in at their next turn.</p>
 <p>For Claude, the <span class="ui-path"><span class="ui">Host CLI sign-in</span></span> row also shows the estimated expiry date, and warns before it: the date can be an estimate, and the sign-in may stop working up to three days earlier. Older CLI versions, API keys and environment tokens report no date.</p>
 <h2 id="when-claude-code-cannot-read-its-configuration" data-alternate="quand-claude-code-ne-peut-pas-lire-sa-configuration">When Claude Code cannot read its configuration<a class="anchor" href="#when-claude-code-cannot-read-its-configuration" aria-label="Link to this section">#</a></h2>
 <p>If the CLI's <code>.claude.json</code> is damaged, every Claude conversation fails at once. Instead of an empty error, the thread shows a notice naming the file; open its details for the path of the CLI's newest backup and the command that restores it (<code>cp -f</code> of the backup over the file, run on the machine that hosts the CLI). When no backup exists, fix the JSON or move the file aside and the CLI starts over with defaults. Sillage does not restore it for you. Claude accounts share this file: only their sign-in differs. It lives on the Sillage machine, so on Server it is on the server, not on your computer.</p>
 <h2 id="enable-or-disable-a-cli" data-alternate="activer-ou-desactiver-un-cli">Enable or disable a CLI<a class="anchor" href="#enable-or-disable-a-cli" aria-label="Link to this section">#</a></h2>
-<p>Enabling or disabling a CLI is part of the server configuration, not a switch in the interface. Each CLI has an <code>enabled</code> setting (on by default) and the executable to run, in the <code>[agents.&lt;name&gt;]</code> tables of the configuration file: <code>~/.config/sillage/config.toml</code> on Server (or the path in <code>SILLAGE_CONFIG</code>), <code>config.toml</code> in the app's data folder on Desktop (see <a href="install-desktop.html">install-desktop</a>). For example, <code>enabled = false</code> under <code>[agents.copilot]</code>. A disabled CLI is not probed, not offered for install, shows <span class="ui-path"><span class="ui">Disabled</span></span> in <span class="ui-path"><span class="ui">CLI versions</span></span>, and refuses to start a conversation. Restart Sillage after editing the file.</p>
+<p>Enabling or disabling a CLI is part of the server configuration, not a switch in the interface. Each CLI has an <code>enabled</code> setting (on by default) and the executable to run, in the <code>[agents.&lt;name&gt;]</code> tables of the configuration file: <code>~/.config/sillage/config.toml</code> on Server (or the path in <code>SILLAGE_CONFIG</code>), <code>config.toml</code> in the app's data folder on Desktop (see <a href="install-desktop.html">Install Desktop</a>). For example, <code>enabled = false</code> under <code>[agents.copilot]</code>. A disabled CLI is not probed, not offered for install, shows <span class="ui-path"><span class="ui">Disabled</span></span> in <span class="ui-path"><span class="ui">CLI versions</span></span>, and refuses to start a conversation. Restart Sillage after editing the file.</p>
         </div>
         <footer class="guide-footer">
           <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="agent-accounts.html"><strong>Use several accounts per agent</strong><span>Add extra subscriptions or API keys for an agent, then choose which one each conversation runs on.</span></a><a href="usage-limits.html"><strong>Handle subscription limits and resume after them</strong><span>See how much of your subscription quota is used, know what happens when a limit stops a turn, and let Sillage resume the session once the limit lifts.</span></a><a href="switch-agents.html"><strong>Switch agents, fork and link conversations</strong><span>Continue a conversation in another CLI, fork it from an earlier message, reference one conversation from another, or move it to another project.</span></a><a href="desktop-or-server.html"><strong>Choose between Desktop and Server</strong><span>Sillage comes in two editions with the same agents and project tools; this page says what differs, so you can pick one.</span></a><a href="users-and-permissions.html"><strong>Manage accounts and who can change what</strong><span>Create accounts on a Server instance, understand the administrator role and the global, project and personal scopes, and share a project with other accounts.</span></a></div></section>
@@ -189,7 +193,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Search results"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Browse by topic</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Guide topics"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>All topics</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Browse by topic</span><span hidden>Open the full guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">

@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Utiliser plusieurs comptes par agent: guide de Sillage</title>
+  <title>Utiliser plusieurs comptes par agent : guide de Sillage</title>
   <meta name="description" content="Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/agent-accounts.html">
   <link rel="alternate" type="text/markdown" href="agent-accounts.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-5">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/agent-accounts.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-1" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-agents">Agents et comptes</a></p>
           <h1>Utiliser plusieurs comptes par agent</h1>
           <p class="lede">Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -116,7 +120,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>Les conversations qui ne choisissent pas de compte utilisent la connexion propre du CLI sur la machine : voir <a href="connect-agents.html">connect-agents</a>.</p>
+<p>Les conversations qui ne choisissent pas de compte utilisent la connexion propre du CLI sur la machine : voir <a href="connect-agents.html">Les CLI des agents</a>.</p>
 <h2 id="ajouter-un-compte-claude" data-alternate="add-a-claude-account">Ajouter un compte Claude<a class="anchor" href="#ajouter-un-compte-claude" aria-label="Lien vers cette section">#</a></h2>
 <ol>
 <li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Comptes Claude</span></span> et clique sur <span class="ui-path"><span class="ui">Ajouter un compte</span></span>.</li>
@@ -199,7 +203,7 @@
 <h2 id="definir-un-compte-par-defaut" data-alternate="set-a-default-account">Définir un compte par défaut<a class="anchor" href="#definir-un-compte-par-defaut" aria-label="Lien vers cette section">#</a></h2>
 <p>Choisis l’agent dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Défauts des CLI</span></span> et règle son <span class="ui-path"><span class="ui">Compte</span></span> : chaque nouvelle conversation que tu démarres avec cet agent commence dessus. Le réglage suit ton compte Sillage : deux personnes d’un même projet peuvent démarrer sur des comptes différents. Les conversations déjà ouvertes gardent leur propre choix.</p>
 <h2 id="comparer-l-usage-entre-comptes" data-alternate="compare-usage-across-accounts">Comparer l’usage entre comptes<a class="anchor" href="#comparer-l-usage-entre-comptes" aria-label="Lien vers cette section">#</a></h2>
-<p>La barre d’état montre le quota du compte sur lequel tourne une conversation, et son panneau liste chaque fenêtre : voir <a href="usage-limits.html">usage-limits</a> et <a href="composer-and-status-line.html">composer-and-status-line</a>. La page <span class="ui-path"><span class="ui">Consommation</span></span> répartit les tokens et le coût par agent, modèle, projet et compte Sillage, pas par compte d’agent : voir <a href="consumption.html">consumption</a>.</p>
+<p>La barre d’état montre le quota du compte sur lequel tourne une conversation, et son panneau liste chaque fenêtre : voir <a href="usage-limits.html">Limites d’usage</a> et <a href="composer-and-status-line.html">Composeur et barre d’état</a>. La page <span class="ui-path"><span class="ui">Consommation</span></span> répartit les tokens et le coût par agent, modèle, projet et compte Sillage, pas par compte d’agent : voir <a href="consumption.html">Consommation</a>.</p>
         </div>
         <footer class="guide-footer">
           <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="connect-agents.html"><strong>Installer et connecter tes agents</strong><span>Installe les six CLI d’agents depuis les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.</span></a><a href="usage-limits.html"><strong>Gérer les limites d’abonnement et reprendre après elles</strong><span>Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.</span></a><a href="composer-and-status-line.html"><strong>Régler le composeur et la barre d'état</strong><span>Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.</span></a><a href="consumption.html"><strong>Comprendre la consommation de tokens et le coût</strong><span>Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.</span></a><a href="users-and-permissions.html"><strong>Gérer les comptes et savoir qui peut changer quoi</strong><span>Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.</span></a></div></section>
@@ -219,7 +223,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Thèmes du guide"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>Tous les thèmes</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Parcourir par thème</span><span hidden>Ouvrir tout le guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">

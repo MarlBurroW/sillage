@@ -5,7 +5,7 @@ summary: Start a conversation with an agent, steer it or ask it a side question 
 who: Anyone who can open the project starts conversations in it. Only a conversation's owner writes to it; other members of a shared project read it.
 editions: [desktop, server]
 where: ["{{ui:shell.project.sessions}} | /p/:project/c/new", "{{ui:discussions.title}} | /discussions/new", "{{ui:composer.settings.title}}", "{{ui:settings.title > settings.section.files > files.outside.title}} | /settings/fichiers"]
-keywords: [session, thread, chat, prompt, queue, steer, interrupt, side question, btw, aside, permissions, attachments, images, outputs, file links, archive, delete, rename, resume, journal]
+keywords: [message queue, stop an agent, cancel, session, thread, chat, prompt, queue, steer, interrupt, side question, btw, aside, permissions, attachments, images, outputs, file links, archive, delete, rename, resume, journal]
 features: [native-agents, persistent-sessions, queue-and-steer, media]
 related: [composer-and-status-line, tool-activity, switch-agents, find-your-work, worktrees, personal-discussions]
 ---

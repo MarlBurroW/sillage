@@ -5,7 +5,7 @@ summary: Let agents browse the web in a headless browser you watch live, signed 
 who: The browser tool family is switched on by an administrator for the instance, and by a project's owner for the project. Personal browser profiles and linked browsers belong to each account. A project's profiles are created by its owner and used by its members.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.agentTools}} | /settings/outils-agents", "{{ui:project.settings.title > project.section.agents > agentTools.project.title}} | /p/:project?section=agents", "{{ui:tour.step.panel.title > panel.tab.browser}}", "{{ui:settings.title > browserProfiles.settings.title}} | /settings/navigateurs-sillage", "{{ui:project.settings.title > project.section.browsers}} | /p/:project?section=browsers", "{{ui:settings.title > userBrowser.settings.title}} | /settings/navigateur"]
-keywords: [chromium, playwright, headless, web, sign-in, cookies, login, linkedin, github, chrome extension, tabs, take over]
+keywords: [use a browser, chromium, playwright, headless, web, sign-in, cookies, login, linkedin, github, chrome extension, tabs, take over]
 features: [agent-browser, user-browser]
 related: [agent-tools, secrets-and-git, previews, projects, activity-and-notifications]
 ---

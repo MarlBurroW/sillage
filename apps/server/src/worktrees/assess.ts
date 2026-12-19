@@ -1,10 +1,11 @@
-import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstat, readdir, stat } from 'node:fs/promises'
-import { join, posix, win32 } from 'node:path'
+import { cp, lstat, mkdtemp, readdir, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, posix, resolve, win32 } from 'node:path'
 import type { WorktreeFileDto, WorktreeState } from '@sillage/protocol'
+import { runGit, type GitMode, type GitRunResult } from '../platform/git-runner.js'
 
-/** Worktree progress against the repository default branch. Ask whether anything remains absent from the base, rather than whether the branch is an ancestor of main: squash, cherry-pick and manual copying can merge content without ancestry, while never-committed worktrees can look merged despite holding all the work. Compare content through `git merge-tree`, which calculates merges without touching worktrees or refs. All operations are reads except temporary objects left by `merge-tree` and `stash create`, later collected by `gc`. */
+/** Worktree progress against the repository default branch. Ask whether anything remains absent from the base, rather than whether the branch is an ancestor of main: squash, cherry-pick and manual copying can merge content without ancestry, while never-committed worktrees can look merged despite holding all the work. Compare content through `git merge-tree`, which calculates merges without touching worktrees or refs. All operations are reads except temporary objects left by `merge-tree` and `stash create`, later collected by `gc`; `stash create` writes a private copy of the index, never the worktree's own. */
 
 /** State reads with generous timeout for cold large repositories. */
 const READ_TIMEOUT_MS = 15_000
@@ -21,31 +22,18 @@ const MAX_FILES_LISTED = 30
 /** Beyond this many leftover files, offering to keep them all at once would be a blind gesture. */
 const MAX_FILES_FINGERPRINTED = 2_000
 
-interface GitResult {
-  code: number
-  stdout: string
+/**
+ * Exit codes stay visible: `merge-tree` returns 1 for conflicts while still producing a tree, which
+ * exceptions would hide. Rejects only when git gives no code (timeout, too much output, not startable).
+ * The assessment polls while agents commit, so reads must not take `index.lock` (card:309).
+ */
+function git(cwd: string, args: string[], mode: GitMode, input?: string, env?: NodeJS.ProcessEnv): Promise<GitRunResult> {
+  return runGit(cwd, args, { mode, timeout: READ_TIMEOUT_MS, input, env })
 }
 
-/** Git wrapper exposing exit codes: `merge-tree` returns 1 for conflicts while still producing a tree, which exceptions would hide. */
-function git(cwd: string, args: string[], input?: string): Promise<GitResult> {
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      'git',
-      args,
-      { cwd, timeout: READ_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024, env: process.env },
-      (err, stdout) => {
-        const code = (err as { code?: unknown } | null)?.code
-        if (err && typeof code !== 'number') return reject(err)
-        resolve({ code: typeof code === 'number' ? code : 0, stdout })
-      },
-    )
-    if (input !== undefined) child.stdin?.end(input)
-    else child.stdin?.end()
-  })
-}
-
+/** For reads only: a nonzero exit is a failure here, not state. */
 async function out(cwd: string, args: string[]): Promise<string> {
-  const result = await git(cwd, args)
+  const result = await git(cwd, args, 'read')
   if (result.code !== 0) throw new Error(`git ${args[0]} a répondu ${result.code}`)
   return result.stdout
 }
@@ -77,12 +65,12 @@ export class WorktreeListError extends Error {
  * is gone", and cleanup then deleted directories that still held work.
  */
 export async function listWorktrees(repo: string): Promise<WorktreeEntry[]> {
-  const listed = await git(repo, ['worktree', 'list', '--porcelain', '-z']).catch((err: unknown) => {
+  const listed = await git(repo, ['worktree', 'list', '--porcelain', '-z'], 'read').catch((err: unknown) => {
     throw new WorktreeListError(`git worktree list failed: ${err instanceof Error ? err.message : String(err)}`)
   })
   if (listed.code === 0) return parseWorktreeList(listed.stdout)
 
-  const repository = await git(repo, ['rev-parse', '--git-dir']).catch(() => null)
+  const repository = await git(repo, ['rev-parse', '--git-dir'], 'read').catch(() => null)
   if (repository && repository.code !== 0) return []
   throw new WorktreeListError(`git worktree list answered ${listed.code}`)
 }
@@ -114,9 +102,9 @@ export function parseWorktreeList(raw: string, platform: NodeJS.Platform = proce
 
 /** Branch used to assess worktrees. `origin/HEAD` identifies the default, but prefer its local counterpart because users merge locally before pushing: `origin/main` would incorrectly mark unpushed merges as pending. Without remotes, try `main` or `master`, then the main worktree's branch. */
 export async function defaultBase(repo: string): Promise<string | null> {
-  const exists = (ref: string) => git(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).then((r) => r.code === 0)
+  const exists = (ref: string) => git(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], 'read').then((r) => r.code === 0)
 
-  const remoteHead = await git(repo, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
+  const remoteHead = await git(repo, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], 'read')
   if (remoteHead.code === 0) {
     const remote = remoteHead.stdout.trim()
     const local = remote.replace(/^origin\//, '')
@@ -126,7 +114,7 @@ export async function defaultBase(repo: string): Promise<string | null> {
   for (const name of ['main', 'master']) {
     if (await exists(`refs/heads/${name}`)) return name
   }
-  const head = await git(repo, ['rev-parse', '--abbrev-ref', 'HEAD'])
+  const head = await git(repo, ['rev-parse', '--abbrev-ref', 'HEAD'], 'read')
   const current = head.stdout.trim()
   return head.code === 0 && current && current !== 'HEAD' ? current : null
 }
@@ -135,14 +123,14 @@ export async function defaultBase(repo: string): Promise<string | null> {
 export async function remoteBase(repo: string, base: string | null): Promise<string | null> {
   if (!base || base.startsWith('origin/')) return null
   const ref = `refs/remotes/origin/${base}`
-  return (await git(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])).code === 0 ? ref : null
+  return (await git(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], 'read')).code === 0 ? ref : null
 }
 
 /** `merge-tree --merge-base` requires git 2.40. Debian 12 and therefore the Docker image use 2.39, as Apple's Command Line Tools have for a long time. Read once per process: versions do not change without restarting. */
 let mergeBaseSupport: Promise<boolean> | null = null
 
 function supportsMergeBase(cwd: string): Promise<boolean> {
-  mergeBaseSupport ??= git(cwd, ['version']).then(
+  mergeBaseSupport ??= git(cwd, ['version'], 'read').then(
     (result) => {
       const match = /(\d+)\.(\d+)/.exec(result.stdout)
       if (!match) return false
@@ -221,7 +209,7 @@ async function mergedTree(
     ...(mergeBase ? [`--merge-base=${mergeBase}`] : []),
     base,
     ref,
-  ])
+  ], 'read')
   const tree = result.stdout.split('\n')[0]?.trim() ?? ''
   if (!/^[0-9a-f]{40,64}$/.test(tree)) return null
   return { tree, conflicts: result.code !== 0 }
@@ -260,8 +248,8 @@ async function untrackedInBase(path: string, base: string, files: string[]): Pro
   if (files.length > MAX_UNTRACKED_COMPARED) return false
 
   const [local, known] = await Promise.all([
-    git(path, ['hash-object', '--stdin-paths'], files.join('\n') + '\n'),
-    git(path, ['cat-file', '--batch-check=%(objectname)'], files.map((f) => `${base}:${f}`).join('\n') + '\n'),
+    git(path, ['hash-object', '--stdin-paths'], 'read', files.join('\n') + '\n'),
+    git(path, ['cat-file', '--batch-check=%(objectname)'], 'read', files.map((f) => `${base}:${f}`).join('\n') + '\n'),
   ])
   if (local.code !== 0 || known.code !== 0) return false
 
@@ -310,7 +298,7 @@ const OWN_COMMIT = /^(commit( \((?!merge\))[^)]*\))?|cherry-pick|revert): /
  */
 async function ownCommits(repo: string, branch: string | null | undefined): Promise<boolean | null> {
   if (!branch) return null
-  const result = await git(repo, ['reflog', 'show', '--format=%gs', `refs/heads/${branch}`, '--'])
+  const result = await git(repo, ['reflog', 'show', '--format=%gs', `refs/heads/${branch}`, '--'], 'read')
   if (result.code !== 0) return null
   const subjects = result.stdout.split('\n').filter(Boolean)
   if (subjects.some((subject) => OWN_COMMIT.test(subject))) return true
@@ -324,7 +312,7 @@ async function ownCommits(repo: string, branch: string | null | undefined): Prom
 export async function missingFromRemote(repo: string, base: string, remote: string, head: string): Promise<boolean> {
   // Nothing waits in the local base: the usual case, settled without looking at the branch.
   if ((await line(repo, ['rev-list', '--count', `${remote}..${base}`])) === '0') return false
-  if ((await git(repo, ['merge-base', '--is-ancestor', head, remote])).code === 0) return false
+  if ((await git(repo, ['merge-base', '--is-ancestor', head, remote], 'read')).code === 0) return false
   const [remoteTree, merged] = await Promise.all([
     line(repo, ['rev-parse', `${remote}^{tree}`]),
     mergedTree(repo, remote, head),
@@ -333,6 +321,30 @@ export async function missingFromRemote(repo: string, base: string, remote: stri
 }
 
 /** Assesses worktree commits and modifications absent from the base. `base` is resolved by `defaultBase`. Missing `entry.path` yields `missing`, which takes precedence over all other states. */
+/**
+ * `stash create` against a copy of the worktree's index. It refreshes and rewrites the index it is
+ * given under `<index>.lock` whatever GIT_OPTIONAL_LOCKS says: on the worktree's own index, every
+ * assessment of a dirty tree made an agent's concurrent `git add` or `git commit` there fail, and
+ * failed itself while the agent held the lock (card:309). The copy keeps its timestamps for the
+ * reason checkpoints keep theirs: a fresh date makes git trust stale stat data. Null when git
+ * makes no stash, or the index cannot be copied.
+ */
+async function stashCreate(path: string): Promise<string | null> {
+  const located = await git(path, ['rev-parse', '--git-path', 'index'], 'read')
+  if (located.code !== 0) return null
+  const tmp = await mkdtemp(join(tmpdir(), 'sillage-assess-'))
+  try {
+    const index = join(tmp, 'index')
+    await cp(resolve(path, located.stdout.trim()), index, { preserveTimestamps: true })
+    const stash = await git(path, ['stash', 'create'], 'write', undefined, { GIT_INDEX_FILE: index })
+    return stash.code === 0 ? stash.stdout.trim() || null : null
+  } catch {
+    return null
+  } finally {
+    await rm(tmp, { recursive: true, force: true })
+  }
+}
+
 export async function assessWorktree(
   repo: string,
   base: string,
@@ -370,7 +382,7 @@ export async function assessWorktree(
   const untracked = entries.filter((e) => e.untracked)
   let trackedInBase = tracked.length === 0
   if (tracked.length > 0) {
-    const stash = (await git(entry.path, ['stash', 'create'])).stdout.trim()
+    const stash = await stashCreate(entry.path)
     if (stash) {
       const modern = options.legacyGit === undefined ? await supportsMergeBase(repo) : !options.legacyGit
       // Without `--merge-base`, merging stashes also includes branch commits:

@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-5">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="The Services page lists the processes Sillage started, with their ports, and lets you stop them; the Resources page shows processor, memory, disk and network, and which sessions use them.">
   <meta property="og:url" content="https://usesillage.dev/guide/services-and-resources.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-1" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-projects">Projects and code</a></p>
           <h1>See what runs on the host and what it costs</h1>
           <p class="lede">The Services page lists the processes Sillage started, with their ports, and lets you stop them; the Resources page shows processor, memory, disk and network, and which sessions use them.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -89,7 +93,7 @@
 <li><strong><span class="ui-path"><span class="ui">Detached processes</span></span></strong>: commands whose launcher has ended but which the Sillage service still holds.</li>
 </ul>
 <p>An entry shows a shortened command line, the process ID, elapsed time, memory, ports, and a link to the project's conversation or terminal that started it (<span class="ui-path"><span class="ui">Open conversation</span></span>). Command lines are reduced for reading: the CLI's wrapping is removed, and values that look like secrets (tokens, passwords, authorization headers) are masked.</p>
-<p>The <span class="ui-path"><span class="ui">Browsers</span></span> tab lists the browsers agents have open, with their profile, tabs and conversation: <span class="ui-path"><span class="ui">Watch live</span></span> shows one, <span class="ui-path"><span class="ui">Close the browser</span></span> closes it. See <a href="browsers.html">browsers</a>.</p>
+<p>The <span class="ui-path"><span class="ui">Browsers</span></span> tab lists the browsers agents have open, with their profile, tabs and conversation: <span class="ui-path"><span class="ui">Watch live</span></span> shows one, <span class="ui-path"><span class="ui">Close the browser</span></span> closes it. See <a href="browsers.html">Browsers</a>.</p>
 <h3 id="stop-something" data-alternate="arreter-quelque-chose">Stop something<a class="anchor" href="#stop-something" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>On a command, click <span class="ui-path"><span class="ui">Stop</span></span>: it sends SIGTERM to the command and to every process under it. If the entry stays in the list, it is still running, since a process can ignore SIGTERM or a watcher can restart its child.</li>
@@ -100,7 +104,7 @@
 </aside>
 <p>Entries marked <span class="ui-path"><span class="ui">View only</span></span> cannot be stopped from here: their origin is not known to Sillage (a permanent app of unknown origin can still be managed by an administrator). Launchers and tools cannot be stopped here either: stop the conversation or close the terminal instead. Closing the browser stops nothing.</p>
 <h3 id="what-is-listed" data-alternate="ce-qui-est-liste">What is listed<a class="anchor" href="#what-is-listed" aria-label="Link to this section">#</a></h3>
-<p>The view follows process ancestry, not folders: only descendants of the Sillage server appear, plus the <code>sillage-app-*</code> units. Services started on their own, processes under tmux or screen and other systemd units are not shown. A project's members stop its entries; an entry of unknown origin is for administrators; a private project's entries are never shown to someone who cannot open the project, administrators included. Ports are information only: Sillage does not expose or proxy them. To look at a dev server, see <a href="previews.html">previews</a>.</p>
+<p>The view follows process ancestry, not folders: only descendants of the Sillage server appear, plus the <code>sillage-app-*</code> units. Services started on their own, processes under tmux or screen and other systemd units are not shown. A project's members stop its entries; an entry of unknown origin is for administrators; a private project's entries are never shown to someone who cannot open the project, administrators included. Ports are information only: Sillage does not expose or proxy them. To look at a dev server, see <a href="previews.html">Previews</a>.</p>
 <h2 id="see-what-the-machine-is-doing" data-alternate="voir-ce-que-fait-la-machine">See what the machine is doing<a class="anchor" href="#see-what-the-machine-is-doing" aria-label="Link to this section">#</a></h2>
 <p>Open <span class="ui-path"><span class="ui">Resources</span></span> in the rail. A line says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.</p>
 <ul>
@@ -134,7 +138,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Search results"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Browse by topic</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Guide topics"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>All topics</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Browse by topic</span><span hidden>Open the full guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">

@@ -5,7 +5,7 @@ summary: Change the interface language, the time zone, the theme, fonts, convers
 who: Each account sets its own. The interface language and the sounds belong to each device.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.general}} | /settings/general", "{{ui:settings.title > settings.section.appearance}} | /settings/apparence", "{{ui:settings.title > sounds.title}} | /settings/sons", "{{ui:settings.title > radio.settings.title}} | /settings/radio", "{{ui:settings.title > news.title}} | /settings/veille"]
-keywords: [theme, dark, light, contrast, quick settings, font, language, french, english, time zone, timezone, clock, 12-hour, 24-hour, sound, volume, radio, claude fm, rss, atom, feed, focus mode, concentration, syntax]
+keywords: [change the theme, theme, dark, light, contrast, quick settings, font, language, french, english, time zone, timezone, clock, 12-hour, 24-hour, sound, volume, radio, claude fm, rss, atom, feed, focus mode, concentration, syntax]
 features: [reading, news]
 related: [features, voice, activity-and-notifications, composer-and-status-line, tool-activity, conversations, users-and-permissions]
 ---

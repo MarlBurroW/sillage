@@ -79,6 +79,9 @@ jobs:
         || matrix.target == 'linux-arm64' && 'ubuntu-22.04-arm'
         || matrix.target == 'win-x64' && 'windows-2025'
         || 'ubuntu-22.04' }}
+    # A green win-x64 run with the update check takes about 20 minutes; a hung launch must not
+    # hold a runner for the default six hours.
+    timeout-minutes: 75
     env:
       PLATFORM: >-
         ${{ startsWith(matrix.target, 'darwin') && 'darwin'

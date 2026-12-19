@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { join, sep } from 'node:path'
 import type { BackgroundTask, BackgroundTaskOutput } from '@sillage/protocol'
 import { fields } from './tools.js'
+import { CLI_HOME_DIRS } from '../cli-homes.js'
 
 /**
  * Grok's background work (probed on 1.0.62 and 1.0.94). `_x.ai/session_notification`
@@ -48,7 +49,7 @@ export function outputFiles(update: Record<string, unknown>): [string, string][]
 
 /** The session's `GROK_HOME`: an account's, or the CLI's own. */
 export function grokHome(env: Record<string, string | undefined> | undefined): string {
-  return env?.GROK_HOME || process.env.GROK_HOME || join(homedir(), '.grok')
+  return env?.GROK_HOME || process.env.GROK_HOME || join(homedir(), CLI_HOME_DIRS.grok)
 }
 
 /**

@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Installer Sillage Desktop: guide de Sillage</title>
+  <title>Installer Sillage Desktop : guide de Sillage</title>
   <meta name="description" content="Télécharge l’app pour ton système, passe l’avertissement du premier lancement, et sache où vivent ses données.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/install-desktop.html">
   <link rel="alternate" type="text/markdown" href="install-desktop.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-5">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Télécharge l’app pour ton système, passe l’avertissement du premier lancement, et sache où vivent ses données.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/install-desktop.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-1" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Premiers pas</a></p>
           <h1>Installer Sillage Desktop</h1>
           <p class="lede">Télécharge l’app pour ton système, passe l’avertissement du premier lancement, et sache où vivent ses données.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -121,8 +125,8 @@
 </div>
 <p>Il installe Git et le profil AppArmor qu’Ubuntu 24.04 et suivants exigent avant que le Chromium de la fenêtre puisse démarrer. L’AppImage convient aux autres distributions ; sous Ubuntu 24.04 et suivants, elle ne démarre pas sans un tel profil.</p>
 <h2 id="premier-lancement" data-alternate="first-launch">Premier lancement<a class="anchor" href="#premier-lancement" aria-label="Lien vers cette section">#</a></h2>
-<p>La fenêtre s’ouvre aussitôt sur une page de démarrage pendant que le serveur démarre, puis le premier lancement commence : ce qu’est Sillage et tes agents, puis une conversation avec l’un d’eux, qui règle le reste (apparence, permissions, tes consignes, accès depuis tes autres appareils) et mène à ton premier projet. Ouvres-en une nouvelle depuis <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui ui-long">Ouvrir la discussion de bienvenue</span></span>. Voir <a href="getting-started.html">getting-started</a>.</p>
-<p>Installe depuis l’app les CLI d’agents que tu veux ; elle apporte son propre npm. Elle lit l’environnement de ton shell de connexion au lancement (ton environnement utilisateur sous Windows) : les CLI installés avec Homebrew, npm ou nvm sont trouvés comme dans ton terminal. Voir <a href="connect-agents.html">connect-agents</a>.</p>
+<p>La fenêtre s’ouvre aussitôt sur une page de démarrage pendant que le serveur démarre, puis le premier lancement commence : ce qu’est Sillage et tes agents, puis une conversation avec l’un d’eux, qui règle le reste (apparence, permissions, tes consignes, accès depuis tes autres appareils) et mène à ton premier projet. Ouvres-en une nouvelle depuis <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui ui-long">Ouvrir la discussion de bienvenue</span></span>. Voir <a href="getting-started.html">Premiers pas avec Sillage</a>.</p>
+<p>Installe depuis l’app les CLI d’agents que tu veux ; elle apporte son propre npm. Elle lit l’environnement de ton shell de connexion au lancement (ton environnement utilisateur sous Windows) : les CLI installés avec Homebrew, npm ou nvm sont trouvés comme dans ton terminal. Voir <a href="connect-agents.html">Les CLI des agents</a>.</p>
 <h2 id="ce-que-veut-dire-faire-tourner-l-app" data-alternate="what-running-the-app-means">Ce que veut dire faire tourner l’app<a class="anchor" href="#ce-que-veut-dire-faire-tourner-l-app" aria-label="Lien vers cette section">#</a></h2>
 <ul>
 <li>Sur macOS, fermer la fenêtre laisse l’app et ses sessions tourner ; quitte avec <kbd>⌘</kbd> <kbd>Q</kbd>. Sur Windows et Linux, fermer la dernière fenêtre quitte l’app.</li>
@@ -153,9 +157,9 @@
 </tr>
 </tbody>
 </table></div>
-<p>La base (projets, conversations, réglages) et les fichiers auxquels elle renvoie sont dans <code>data/</code> ; le journal du serveur est <code>logs/server.log</code>. Les dossiers de tes projets restent où ils sont, hors de ce dossier. Sauvegarde ce dossier pour garder tes conversations : voir <a href="storage-and-backup.html">storage-and-backup</a>.</p>
+<p>La base (projets, conversations, réglages) et les fichiers auxquels elle renvoie sont dans <code>data/</code> ; le journal du serveur est <code>logs/server.log</code>. Les dossiers de tes projets restent où ils sont, hors de ce dossier. Sauvegarde ce dossier pour garder tes conversations : voir <a href="storage-and-backup.html">Stockage et sauvegardes</a>.</p>
 <h2 id="mettre-a-jour" data-alternate="update">Mettre à jour<a class="anchor" href="#mettre-a-jour" aria-label="Lien vers cette section">#</a></h2>
-<p>L’app vérifie au démarrage puis toutes les quatre heures, télécharge une nouvelle version en arrière-plan, et propose <span class="ui-path"><span class="ui">Redémarrer et mettre à jour</span></span> dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span></span>. Sur macOS et avec l’AppImage, une version téléchargée s’installe aussi quand tu quittes l’app. Voir <a href="updates-and-release-notes.html">updates-and-release-notes</a>.</p>
+<p>L’app vérifie au démarrage puis toutes les quatre heures, télécharge une nouvelle version en arrière-plan, et propose <span class="ui-path"><span class="ui">Redémarrer et mettre à jour</span></span> dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">À propos</span></span>. Sur macOS et avec l’AppImage, une version téléchargée s’installe aussi quand tu quittes l’app. Voir <a href="updates-and-release-notes.html">Mises à jour et notes de version</a>.</p>
 <h2 id="desinstaller" data-alternate="uninstall">Désinstaller<a class="anchor" href="#desinstaller" aria-label="Lien vers cette section">#</a></h2>
 <ul>
 <li>macOS : quitte Sillage, puis supprime <code>/Applications/Sillage.app</code> et <code>~/Library/Application Support/Sillage</code>.</li>
@@ -183,7 +187,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Thèmes du guide"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>Tous les thèmes</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Parcourir par thème</span><span hidden>Ouvrir tout le guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">

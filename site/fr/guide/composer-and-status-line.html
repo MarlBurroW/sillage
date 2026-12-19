@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Régler le composeur et la barre d'état: guide de Sillage</title>
+  <title>Régler le composeur et la barre d'état : guide de Sillage</title>
   <meta name="description" content="Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/composer-and-status-line.html">
   <link rel="alternate" type="text/markdown" href="composer-and-status-line.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-5">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/composer-and-status-line.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-1" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
           <h1>Régler le composeur et la barre d'état</h1>
           <p class="lede">Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -90,7 +94,7 @@
 <li><strong>Compte</strong> : le compte sur lequel la session est facturée.</li>
 <li><strong>Réglages propres à un CLI</strong> : vitesse, sandbox, réseau et vérification des approbations pour Codex, confinement de bash, budget, style de réponse, conseiller ou modèle qui lance les recherches web pour Claude Code, recherche web pour Grok Build, etc. Le modèle des recherches web (Claude Code 2.1.349 ou plus, ignoré par les versions plus anciennes) peut être <strong>Modèle de la session</strong>, pour que le modèle de la conversation lise lui-même les résultats, ou un modèle moins cher pour les longues sessions ; le changer redémarre la session.</li>
 <li><strong><span class="ui-path"><span class="ui">Vérification</span></span></strong> (Codex) : qui répond à ses demandes d'approbation. <span class="ui-path"><span class="ui">Toi</span></span>, en cartes d'autorisation ; ou <span class="ui-path"><span class="ui">Vérification automatique</span></span>, un modèle vérificateur de Codex qui autorise ou refuse chacune selon le risque, sur ton quota. Voir <a href="conversations.html#repondre-a-l-agent">les actions refusées</a>.</li>
-<li><strong>Serveurs MCP et skills</strong> : les serveurs de l'instance et la bibliothèque de skills que la session reçoit. Vois les <a href="mcp-servers.html">serveurs MCP</a> et les <a href="skills.html">skills</a>.</li>
+<li><strong>Serveurs MCP et skills</strong> : les serveurs de l'instance et la bibliothèque de skills que la session reçoit. Vois les <a href="mcp-servers.html">serveurs MCP</a> et les <a href="skills.html">Skills</a>.</li>
 </ul>
 <p>Sur téléphone, la pastille du modèle ouvre tout le panneau. Quand une liste d'options dépend d'une connexion que tu viens de changer, un bouton de rechargement interroge de nouveau le CLI.</p>
 <h2 id="garder-ces-reglages-pour-les-prochaines-sessions" data-alternate="keep-these-settings-for-the-next-sessions">Garder ces réglages pour les prochaines sessions<a class="anchor" href="#garder-ces-reglages-pour-les-prochaines-sessions" aria-label="Lien vers cette section">#</a></h2>
@@ -232,7 +236,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Thèmes du guide"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>Tous les thèmes</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Parcourir par thème</span><span hidden>Ouvrir tout le guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">

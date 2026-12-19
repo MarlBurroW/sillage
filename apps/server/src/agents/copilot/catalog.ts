@@ -8,6 +8,7 @@ import { toSlashCommands } from '../acp/commands.js'
 import { CachedProbeMap } from '../cached-probe.js'
 import { CLIENT_INFO } from '../codex/client-info.js'
 import { COPILOT_AUTO_MODEL, copilotProbeLaunch, copilotProcessEnv, explainSignIn } from './launch.js'
+import { CLI_HOME_DIRS } from '../cli-homes.js'
 
 /**
  * Copilot's models follow the signed-in plan (a Free plan lists only Auto) and arrive only with a
@@ -92,7 +93,7 @@ export function modelCatalog(state: unknown): AgentModelDto[] {
  * prompt, and `session/close` keeps it (observed on 1.0.116): unlisted, but one more per catalog
  * read. The probe removes its own, and only its own: a session with an event log is someone's.
  */
-export function forgetProbeSession(sessionId: unknown, home = process.env.COPILOT_HOME || join(homedir(), '.copilot')): void {
+export function forgetProbeSession(sessionId: unknown, home = process.env.COPILOT_HOME || join(homedir(), CLI_HOME_DIRS.copilot)): void {
   if (typeof sessionId !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(sessionId)) return
   const dir = join(home, 'session-state', sessionId)
   if (!existsSync(dir) || existsSync(join(dir, 'events.jsonl'))) return

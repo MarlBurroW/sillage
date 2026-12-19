@@ -1,12 +1,12 @@
 ---
-source: 9d306f520096
+source: 993ec3102886
 title: Lancer des tâches d’agent à heure fixe
 nav: Tâches planifiées
 summary: Démarre un agent à intervalle régulier, dans des plages horaires à des heures variables, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.
 who: Toute personne qui travaille dans le projet (propriétaire ou membre) crée des tâches. Une tâche est modifiée, lancée, mise en pause ou supprimée par son créateur ou par le propriétaire du projet ; les autres membres la voient, avec son historique. Les agents peuvent créer eux-mêmes des tâches quand la famille d’outils des planifications est active.
 editions: [desktop, server]
 where: ["{{ui:shell.project.views > schedule.sidebar.heading}} | /p/:project/schedules"]
-keywords: [cron, récurrent, intervalle, plage horaire, au hasard, n’importe quand, fois par jour, variation, sans surveillance, veille, routine, minuteur, une fois, script de vérification, économie de jetons]
+keywords: [programmer une tâche, chaque matin, automatiser, planifier une tâche, cron, récurrent, intervalle, plage horaire, au hasard, n’importe quand, fois par jour, variation, sans surveillance, veille, routine, minuteur, une fois, script de vérification, économie de jetons]
 features: [schedules, check-scripts]
 related: [webhooks-and-issues, agent-tools, activity-and-notifications, usage-limits, projects]
 ---

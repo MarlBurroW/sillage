@@ -106,10 +106,18 @@ spec:
             - name: home
               mountPath: /home/node/.local/share/opencode
               subPath: opencode
-            # Connexion, sessions et binaire de Grok Build.
+            # Grok Build sign-in, sessions and binary.
             - name: home
               mountPath: /home/node/.grok
               subPath: grok
+            # GitHub Copilot CLI sign-in and sessions.
+            - name: home
+              mountPath: /home/node/.copilot
+              subPath: copilot
+            # Antigravity sign-in and conversation history.
+            - name: home
+              mountPath: /home/node/.gemini
+              subPath: gemini
             {{- end }}
             {{- if .Values.storage.workspace.enabled }}
             - name: workspace

@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { AgentKind, AgentUsage, UsageResetOutcome, UsageWindow } from '@sillage/protocol'
+import { configAccount, type AgentConfig, type AgentKind, type AgentUsage, type UsageResetOutcome, type UsageWindow } from '@sillage/protocol'
 import { api } from './api'
 import { translate, type MessageKey } from './i18n'
 
@@ -90,9 +90,13 @@ export function busiestWindows(usage: AgentUsage, count = 2): (UsageWindow & { u
     .slice(0, count)
 }
 
-/** Additional account selected by configuration, null for the CLI login. */
-export function usageAccountOf(config: { agent: AgentKind; account?: string | null } | null | undefined): string | null {
-  return config?.agent === 'claude' || config?.agent === 'codex' || config?.agent === 'grok' || config?.agent === 'antigravity' ? (config.account ?? null) : null
+/**
+ * Additional account selected by configuration, null for the CLI login. The protocol's own reading:
+ * a list of CLIs kept here missed Copilot when it gained accounts, and its sessions showed the
+ * host's quota.
+ */
+export function usageAccountOf(config: AgentConfig | null | undefined): string | null {
+  return config ? configAccount(config) : null
 }
 
 /**

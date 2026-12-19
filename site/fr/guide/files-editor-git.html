@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Parcourir les fichiers, éditer le code et relire les changements Git: guide de Sillage</title>
+  <title>Parcourir les fichiers, éditer le code et relire les changements Git : guide de Sillage</title>
   <meta name="description" content="Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/files-editor-git.html">
   <link rel="alternate" type="text/markdown" href="files-editor-git.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-5">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/files-editor-git.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-1" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-projects">Projets et code</a></p>
           <h1>Parcourir les fichiers, éditer le code et relire les changements Git</h1>
           <p class="lede">Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -73,7 +77,7 @@
       <article class="guide-article">
         <div class="guide-body">
 <p>Le panneau s’ouvre à côté de la conversation, avec le bouton du panneau dans l’en-tête de la conversation ; les vues de projet comme le board l’ont aussi. Dans une conversation, il travaille dans le dossier propre à la session, worktree compris ; depuis une vue de projet, dans le dossier du projet. Les onglets de cette page sont <span class="ui-path"><span class="ui">Fichiers</span></span>, <span class="ui-path"><span class="ui">Git</span></span> et <span class="ui-path"><span class="ui">Historique</span></span>.</p>
-<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : L’onglet Fichiers : l’explorateur à gauche, un fichier ouvert dans l’éditeur, les fichiers modifiés marqués"><picture><source srcset="../../screenshots/panel-files-dark.webp 1840w, ../../screenshots/panel-files-2x-dark.webp 3680w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/panel-files-light.webp" srcset="../../screenshots/panel-files-light.webp 1840w, ../../screenshots/panel-files-2x-light.webp 3680w" sizes="(max-width: 900px) 100vw, 46rem" width="1840" height="1100" alt="L’onglet Fichiers : l’explorateur à gauche, un fichier ouvert dans l’éditeur, les fichiers modifiés marqués" loading="lazy" decoding="async"></picture></button><figcaption>L’onglet Fichiers : l’explorateur à gauche, un fichier ouvert dans l’éditeur, les fichiers modifiés marqués</figcaption></figure>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : L’onglet Fichiers : l’explorateur à gauche, un fichier ouvert dans l’éditeur, les fichiers modifiés marqués"><picture><source srcset="../../screenshots/panel-files-dark.webp 1840w, ../../screenshots/panel-files-2x-dark.webp 3680w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/panel-files-light.webp" srcset="../../screenshots/panel-files-light.webp 1840w, ../../screenshots/panel-files-2x-light.webp 3680w" sizes="(max-width: 900px) 100vw, 46rem" width="1840" height="1100" alt="L’onglet Fichiers : l’explorateur à gauche, un fichier ouvert dans l’éditeur, les fichiers modifiés marqués" loading="lazy" decoding="async"></picture></button><figcaption>L’onglet Fichiers : l’explorateur à gauche, un fichier ouvert dans l’éditeur, les fichiers modifiés marqués</figcaption></figure>
 <p>Le panneau peut se placer à côté du fil ou par-dessus (<span class="ui-path"><span class="ui ui-long">Afficher à côté de la conversation</span></span>, <span class="ui-path"><span class="ui ui-long">Afficher par-dessus la conversation</span></span>), prendre tout l’écran (<span class="ui-path"><span class="ui ui-long">Afficher l’IDE en plein écran</span></span>) et se redimensionner en tirant sur son bord.</p>
 <h2 id="trouver-et-gerer-les-fichiers" data-alternate="find-and-manage-files">Trouver et gérer les fichiers<a class="anchor" href="#trouver-et-gerer-les-fichiers" aria-label="Lien vers cette section">#</a></h2>
 <p>L’onglet <span class="ui-path"><span class="ui">Fichiers</span></span> montre l’explorateur (<span class="ui-path"><span class="ui">Explorateur</span></span>) à côté de l’éditeur. <span class="ui-path"><span class="ui">Masquer l'arborescence</span></span> et <span class="ui-path"><span class="ui">Afficher l'arborescence</span></span> le replient.</p>
@@ -109,7 +113,7 @@
 <h2 id="relire-et-utiliser-git" data-alternate="review-and-use-git">Relire et utiliser Git<a class="anchor" href="#relire-et-utiliser-git" aria-label="Lien vers cette section">#</a></h2>
 <p>L’onglet <span class="ui-path"><span class="ui">Git</span></span> travaille sur le dépôt du dossier courant. Si le dossier n’est pas un dépôt, il propose <span class="ui-path"><span class="ui">Initialiser un dépôt</span></span>.</p>
 <p>L’en-tête montre la branche, ce qu’elle suit et le nombre de commits à pousser ou à tirer. Ses boutons <span class="ui-path"><span class="ui">Fetch</span></span>, <span class="ui-path"><span class="ui">Pull</span></span>, <span class="ui-path"><span class="ui">Push</span></span> (ou <span class="ui-path"><span class="ui">Publier la branche</span></span> pour une nouvelle branche) et le menu <span class="ui-path"><span class="ui">Autres actions git</span></span> (pull avec merge ou rebase, force push avec lease, stash) parlent au dépôt distant avec les identifiants décrits dans <a href="secrets-and-git.html">secrets et accès Git</a>.</p>
-<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : L’onglet Git : changements, branches et stashes à côté du graphe des commits et d’un diff"><picture><source srcset="../../screenshots/panel-git-dark.webp 1840w, ../../screenshots/panel-git-2x-dark.webp 3680w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/panel-git-light.webp" srcset="../../screenshots/panel-git-light.webp 1840w, ../../screenshots/panel-git-2x-light.webp 3680w" sizes="(max-width: 900px) 100vw, 46rem" width="1840" height="1100" alt="L’onglet Git : changements, branches et stashes à côté du graphe des commits et d’un diff" loading="lazy" decoding="async"></picture></button><figcaption>L’onglet Git : changements, branches et stashes à côté du graphe des commits et d’un diff</figcaption></figure>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : L’onglet Git : changements, branches et stashes à côté du graphe des commits et d’un diff"><picture><source srcset="../../screenshots/panel-git-dark.webp 1840w, ../../screenshots/panel-git-2x-dark.webp 3680w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/panel-git-light.webp" srcset="../../screenshots/panel-git-light.webp 1840w, ../../screenshots/panel-git-2x-light.webp 3680w" sizes="(max-width: 900px) 100vw, 46rem" width="1840" height="1100" alt="L’onglet Git : changements, branches et stashes à côté du graphe des commits et d’un diff" loading="lazy" decoding="async"></picture></button><figcaption>L’onglet Git : changements, branches et stashes à côté du graphe des commits et d’un diff</figcaption></figure>
 <h3 id="valider-des-changements" data-alternate="commit-changes">Valider des changements<a class="anchor" href="#valider-des-changements" aria-label="Lien vers cette section">#</a></h3>
 <ol>
 <li>Sous <span class="ui-path"><span class="ui">Changements</span></span>, ouvre un fichier pour lire son diff. <span class="ui-path"><span class="ui">Ajouter à l’index</span></span> et <span class="ui-path"><span class="ui">Retirer de l’index</span></span> déplacent les fichiers entre <span class="ui-path"><span class="ui">Hors de l’index</span></span> et <span class="ui-path"><span class="ui">Dans l’index</span></span> ; <span class="ui-path"><span class="ui">Abandonner les changements</span></span> jette les changements d’un fichier, après confirmation.</li>
@@ -166,7 +170,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Thèmes du guide"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>Tous les thèmes</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Parcourir par thème</span><span hidden>Ouvrir tout le guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">
@@ -219,9 +231,16 @@
     <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
   </footer>
 
-  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture du produit">
-    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Agrandir</button><button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture d’écran du produit">
+    <div class="viewer-toolbar">
+      <p data-zoom-title></p>
+      <button type="button" class="viewer-size" data-zoom-size aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7.5 10.5h6"/><path d="M10.5 7.5v6"/></svg> <span>Agrandir</span></button>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="zoom-viewport">
+      <p class="viewer-message" data-zoom-message role="status" hidden></p>
+      <div class="zoom-frame"><img data-zoom-image alt=""></div>
+    </div>
   </dialog>
 </body>
 </html>

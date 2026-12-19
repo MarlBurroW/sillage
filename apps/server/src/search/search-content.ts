@@ -1,8 +1,8 @@
-import { spawn } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ContentMatchDto, ContentSearchDto } from '@sillage/protocol'
 import { listWorkspaceFiles } from '../files.js'
+import { spawnGit } from '../platform/git-runner.js'
 
 /**
  * Search inside the working directory's files, for the explorer. `git grep` in a repository: fast,
@@ -62,11 +62,10 @@ function gitGrep(cwd: string, query: string, caseSensitive: boolean): Promise<Co
     let truncated = false
     let pending = ''
     let settled = false
-    const child = spawn(
-      'git',
+    const child = spawnGit(
+      cwd,
       ['grep', '-I', '-n', '-z', '--no-color', '--untracked', ...(caseSensitive ? [] : ['-i']), '-F', '-e', query, '--', '.'],
-      // A read: no index refresh, so no lock taken from under an agent.
-      { cwd, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' }, stdio: ['ignore', 'pipe', 'ignore'] },
+      { mode: 'read', stdio: ['ignore', 'pipe', 'ignore'] },
     )
     const finish = (value: ContentSearchDto | null) => {
       if (settled) return
@@ -79,8 +78,8 @@ function gitGrep(cwd: string, query: string, caseSensitive: boolean): Promise<Co
       child.kill()
     }, TIMEOUT_MS)
 
-    child.stdout.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => {
+    child.stdout?.setEncoding('utf8')
+    child.stdout?.on('data', (chunk: string) => {
       if (truncated) return
       pending += chunk
       let newline = pending.indexOf('\n')

@@ -1,6 +1,6 @@
-import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync, rmSync, rmdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { runGitSync } from '../../platform/git-runner.js'
 import { parseSkillMarkdown } from '../../skill-library/frontmatter.js'
 
 /**
@@ -29,10 +29,17 @@ export function releaseSystemSkills(cwd: string): void {
   if (count === 1) removeMaterializedSystemSkills(cwd)
 }
 
-/** True when git tracks something under `path`: the user's own files, never ours to delete. */
+/**
+ * True when git tracks something under `path`: the user's own files, never ours to delete. The run
+ * blocks the daemon, so a git stuck on a hung network mount gives up after 10 s; without an answer
+ * (that, or git missing) the folder counts as tracked: leaving our copy behind costs a stray
+ * folder, deleting the user's on a guess costs their files. A nonzero exit (not a repository)
+ * still means nothing is tracked.
+ */
 function tracked(cwd: string, path: string): boolean {
-  const result = spawnSync('git', ['ls-files', '--', path], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-  return result.status === 0 && result.stdout.trim() !== ''
+  const result = runGitSync(cwd, ['ls-files', '--', path], { mode: 'read', timeout: 10_000 })
+  if (result.code === null) return true
+  return result.code === 0 && result.stdout.trim() !== ''
 }
 
 /**

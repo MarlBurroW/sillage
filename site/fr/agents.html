@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agents : Sillage</title>
-  <meta name="description" content="Comment Sillage fonctionne avec Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI : comptes, modèles, contexte partagé et passage d’une conversation d’un agent à l’autre.">
+  <meta name="description" content="Compare les six agents de Sillage. Connecte tes comptes, choisis un modèle et passe le relais à un autre agent avec le contexte de la conversation.">
   <link rel="canonical" href="https://usesillage.dev/fr/agents.html">
   <link rel="alternate" hreflang="en" href="https://usesillage.dev/agents.html">
   <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/agents.html">
@@ -14,7 +14,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-5">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -22,21 +22,26 @@
   <meta property="og:locale" content="fr_FR">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Six agents de code, un seul espace de travail">
-  <meta property="og:description" content="Comment Sillage fonctionne avec Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI : comptes, modèles, contexte partagé et passage d’une conversation d’un agent à l’autre.">
+  <meta property="og:description" content="Compare les six agents de Sillage. Connecte tes comptes, choisis un modèle et passe le relais à un autre agent avec le contexte de la conversation.">
   <meta property="og:url" content="https://usesillage.dev/fr/agents.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/agents.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Six voiliers représentent les six agents de code de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-5" defer blocking="render" onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../agents.js?v=trace-7" defer blocking="render"></script>
   <script>
-    // Wait for the agent tabs to be parsed before a cross-page transition.
-    // Release the first paint at "interactive" even if main.js is still in flight.
+    // Capture the right boats on a trip between pages. Give the deferred
+    // scripts a short head start, but never wait for a stalled connection.
     const agentLayout = document.currentScript.previousElementSibling
-    if (location.hash.startsWith('#agent-')) {
-      document.addEventListener('readystatechange', () => agentLayout.removeAttribute('blocking'), { once: true })
+    if (location.hash.startsWith('#agent-') || ['#handoff', '#compare'].includes(location.hash)) {
+      document.documentElement.dataset.agentLoading = location.hash === '#handoff' || new URLSearchParams(location.search).has('pair') ? 'pair' : 'all'
+      document.addEventListener('DOMContentLoaded', () => delete document.documentElement.dataset.agentLoading)
+      document.addEventListener('readystatechange', () => setTimeout(() => agentLayout.removeAttribute('blocking'), 120), { once: true })
     } else agentLayout.removeAttribute('blocking')
   </script>
-  <script src="../pages.js?v=trace-4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -99,8 +104,8 @@
       <div class="agent-panel" id="agent-codex" role="tabpanel" aria-labelledby="agent-tab-codex">
         <div class="agent-summary">
           <p class="agent-maker" id="codex"><svg aria-hidden="true"><use href="#mark-codex"/></svg>OpenAI</p>
-          <h2>Reprends le fil avec Codex.</h2>
-          <p>Retrouve ta tâche sur sa branche. Examine le diff, demande une seconde lecture à Codex avec <code>/review</code> et garde ses remarques à côté du code.</p>
+          <h2>Relis les changements avec Codex.</h2>
+          <p>Ouvre le diff de ta branche, demande une seconde lecture à Codex avec <code>/review</code> et garde ses remarques à côté du code.</p>
           <div class="agent-guides"><a class="link" href="guide/agent-accounts.html#ajouter-un-compte-codex-grok-ou-copilot">Connecter Codex</a> <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/accounts.md#codex">Référence technique</a></div>
         </div>
         <div class="facts">
@@ -192,10 +197,10 @@
             <th scope="col"><a href="#agent-antigravity" title="Antigravity"><svg aria-hidden="true"><use href="#mark-antigravity"/></svg><span>Antigravity</span></a></th>
             <th scope="col"><a href="#agent-copilot" title="GitHub Copilot"><svg aria-hidden="true"><use href="#mark-copilot"/></svg><span>GitHub Copilot</span></a></th>
             <th scope="col" data-choice hidden>
-              <label><svg aria-hidden="true"><use/></svg><select aria-label="Premier agent"></select></label>
+              <label class="agent-choice"><svg aria-hidden="true"><use/></svg><span aria-hidden="true"></span><select aria-label="Premier agent"></select></label>
             </th>
             <th scope="col" data-choice hidden>
-              <label><svg aria-hidden="true"><use/></svg><select aria-label="Deuxième agent"></select></label>
+              <label class="agent-choice"><svg aria-hidden="true"><use/></svg><span aria-hidden="true"></span><select aria-label="Deuxième agent"></select></label>
             </th>
           </tr>
         </thead>
@@ -217,20 +222,23 @@
               <td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td><span class="sr-only">Non</span></td>
             </tr>
             <tr data-capability="compact">
-              <th scope="row">Résumer le contexte à la demande</th>
+              <th scope="row"><a href="guide/conversations.html#ce-que-propose-l-en-tete">Résumer le contexte à la demande</a></th>
               <td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td data-supported><span class="sr-only">Oui</span></td>
             </tr>
             <tr data-capability="readBackgroundOutput">
-              <th scope="row">Lire la sortie d’une tâche de fond</th>
+              <th scope="row"><a href="guide/tool-activity.html#suivre-les-sous-agents-et-le-travail-de-fond">Lire la sortie d’une tâche de fond</a></th>
               <td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td data-supported><span class="sr-only">Oui</span></td><td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td><span class="sr-only">Non</span></td>
             </tr>
             <tr data-capability="stopBackgroundTask">
-              <th scope="row">Arrêter une tâche de fond</th>
+              <th scope="row"><a href="guide/tool-activity.html#suivre-les-sous-agents-et-le-travail-de-fond">Arrêter une tâche de fond</a></th>
               <td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td data-supported><span class="sr-only">Oui</span></td><td><span class="sr-only">Non</span></td><td><span class="sr-only">Non</span></td><td><span class="sr-only">Non</span></td>
             </tr>
         </tbody>
       </table>
-      <p class="facts-note">Ce tableau correspond aux versions installées par Sillage. L’import de sessions et les tâches de fond demandent OpenCode 2. Tu peux infléchir un tour avec Copilot à partir de la version 1.0.125. Si le fork natif est indisponible, Sillage ouvre une nouvelle session avec l’historique choisi.</p>
+      <div class="compare-tail">
+        <p class="facts-note">Ce tableau correspond aux versions installées par Sillage. L’import de sessions et les tâches de fond demandent OpenCode 2. Tu peux infléchir un tour avec Copilot à partir de la version 1.0.125. Si le fork natif est indisponible, Sillage ouvre une nouvelle session avec l’historique choisi.</p>
+        <a class="link" href="#handoff" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 3 10l7 3 3 8 8-18ZM10 13l11-10"/></svg><span>Passer le relais à <span data-recipient>Codex</span></span></a>
+      </div>
     </section>
 
     <section class="section band" aria-labelledby="shared-title">
@@ -254,22 +262,48 @@
     </section>
 
     <section class="section" id="handoff" aria-labelledby="handoff-title">
-      <div class="split wrap">
-        <div class="split-text">
-          <h2 id="handoff-title">Confier une conversation à un autre agent</h2>
-          <p>Choisis un autre agent et un budget de contexte. Une nouvelle conversation s’ouvre avec l’historique retenu, dans le même worktree et sur la même carte de tâche. L’originale reste disponible, et la nouvelle y renvoie par un lien.</p>
-          <a class="link" href="guide/switch-agents.html#continuer-dans-un-autre-cli">Guide du transfert de conversation</a>
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="handoff-title">Passe le relais.</h2>
+          <p>Demande à un autre agent de relire une modification ou de prendre la suite si le premier atteint sa limite. Sillage ouvre une nouvelle conversation reliée à la précédente.</p>
         </div>
-        <div class="handoff-detail">
-          <figure class="split-figure"><button class="shot crop" style="--a:0.6250;--ratio:444/805;--w:0.2775;--x:0.3613;--y:0.098" type="button" data-zoom disabled aria-label="Agrandir : la boîte de dialogue « Continuer dans un autre CLI », avec Codex choisi parmi cinq agents, un modèle et un budget de contexte de 16k tokens"><picture><source srcset="../screenshots/handoff-dark.webp 1600w, ../screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" media="(prefers-color-scheme: dark)"><img src="../screenshots/handoff-light.webp" srcset="../screenshots/handoff-light.webp 1600w, ../screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" width="1600" height="1000" alt="La boîte de dialogue « Continuer dans un autre CLI », avec Codex choisi parmi cinq agents, un modèle et un budget de contexte de 16k tokens" loading="lazy" decoding="async"></picture></button><figcaption class="caption">La boîte de dialogue, ouverte depuis une conversation Claude Code.</figcaption></figure>
-          <div>
-          <div class="facts">
-            <div><h3>La demande d’origine</h3><p>Ton premier message donne au prochain agent le point de départ du travail.</p></div>
-            <div><h3>Les derniers échanges</h3><p>Les messages récents gardent leur texte, leur ordre et leurs rôles, dans la limite du budget choisi.</p></div>
-            <div><h3>L’activité d’outils pertinente</h3><p>Les entrées et sorties récentes des outils accompagnent ces échanges, avec des limites de longueur.</p></div>
-            <div><h3>Des références à l’historique plus ancien</h3><p>Le prochain agent peut lire les échanges omis de la conversation d’origine quand il en a besoin.</p></div>
+        <div class="split relay">
+          <div class="relay-crew">
+            <div class="relay-scene" aria-hidden="true">
+              <svg viewBox="0 0 900 410" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <path class="arc" d="M170 112Q450 -37 770 112" stroke-dasharray="4 10"/>
+                <path class="relay-pulse" d="M170 112Q450 -37 770 112" pathLength="100"/>
+                <path class="bearing" d="M209 90l14 1-8 12M702 72l8 13-16 2"/>
+                <circle cx="170" cy="112" r="7"/><circle cx="770" cy="112" r="7"/>
+              </svg>
+              <span class="berth" data-rig="claude" aria-hidden="true"><span class="yacht"><svg><use href="#mark-claude"/></svg></span></span>
+              <span class="berth" data-rig="codex" aria-hidden="true"><span class="yacht"><svg><use href="#mark-codex"/></svg></span></span>
+              <span class="cargo"></span>
+            </div>
+            <div class="fleet-choices" role="group" aria-label="Sens du relais" hidden>
+              <label class="agent-choice"><svg aria-hidden="true"><use/></svg><span aria-hidden="true"></span><select aria-label="Agent actuel"></select></label>
+              <button type="button" class="icon-button" title="Inverser les agents" aria-label="Inverser les agents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg></button>
+              <label class="agent-choice"><svg aria-hidden="true"><use/></svg><span aria-hidden="true"></span><select aria-label="Agent suivant"></select></label>
+            </div>
           </div>
-          <p class="footnote">Le raisonnement, les pièces jointes et l’état des outils natifs ne sont pas transmis. Tu écris la demande suivante dans la nouvelle conversation.</p>
+          <div class="relay-notes">
+            <details name="handoff" data-cargo="messages" open>
+              <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 3 10l7 3 3 8 8-18ZM10 13l11-10"/></svg><span>Ce que reçoit <span data-recipient>Codex</span></span></summary>
+              <p>Ta demande initiale, puis les derniers échanges et des extraits d’appels d’outils. Par défaut, tu transmets jusqu’à 16k jetons. Tu peux aussi choisir 8k, 32k ou 64k jetons.</p>
+            </details>
+            <details name="handoff" data-cargo="project">
+              <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V5h7l2 3h9v11z M3 11h18"/></svg>Ce que les deux agents partagent</summary>
+              <p>La nouvelle conversation reprend le même worktree et la même carte de tâche. Les deux agents ont accès aux fichiers, aux consignes et à la mémoire du projet.</p>
+            </details>
+            <details name="handoff" data-cargo="source">
+              <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 18q0-2 2-2h14M8 8h6M8 11h4"/></svg><span>Le fil d’origine avec <span data-sender>Claude Code</span></span></summary>
+              <p>Le nouvel agent peut retrouver les messages qui dépassaient la limite. Sillage exclut du transfert le raisonnement, les pièces jointes et l’état interne des outils du CLI.</p>
+            </details>
+            <div class="relay-links">
+              <a class="link" href="#compare" hidden>Comparer ces agents</a>
+              <a class="link" href="guide/switch-agents.html#continuer-dans-un-autre-cli">Guide du relais</a>
+              <figure class="relay-example"><button data-zoom-crop="handoff" class="shot crop" type="button" data-zoom disabled aria-label="Voir un exemple de relais de Claude Code à Codex" aria-haspopup="dialog"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z M4 16l5-5 5 5 2-2 4 4M15 9h.01"/></svg>Voir un exemple</span><picture><source srcset="../screenshots/fr/handoff-dark.webp 1600w, ../screenshots/fr/handoff-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" media="(prefers-color-scheme: dark)"><img src="../screenshots/fr/handoff-light.webp" srcset="../screenshots/fr/handoff-light.webp 1600w, ../screenshots/fr/handoff-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" width="1600" height="1000" alt="La boîte de dialogue « Continuer dans un autre CLI », avec Codex choisi parmi cinq agents, un modèle et un budget de 16k jetons" loading="lazy" decoding="async"></picture></button><figcaption class="caption">De Claude Code à Codex</figcaption></figure>
+            </div>
           </div>
         </div>
       </div>
@@ -333,8 +367,15 @@
     <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
   </footer>
   <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture d’écran du produit">
-    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Agrandir</button><button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+    <div class="viewer-toolbar">
+      <p data-zoom-title></p>
+      <button type="button" class="viewer-size" data-zoom-size aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7.5 10.5h6"/><path d="M10.5 7.5v6"/></svg> <span>Agrandir</span></button>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="zoom-viewport">
+      <p class="viewer-message" data-zoom-message role="status" hidden></p>
+      <div class="zoom-frame"><img data-zoom-image alt=""></div>
+    </div>
   </dialog>
 </body>
 </html>

@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Installer et connecter tes agents: guide de Sillage</title>
+  <title>Installer et connecter tes agents : guide de Sillage</title>
   <meta name="description" content="Installe les six CLI d’agents depuis les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/connect-agents.html">
   <link rel="alternate" type="text/markdown" href="connect-agents.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-5">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Installe les six CLI d’agents depuis les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/connect-agents.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-1" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-agents">Agents et comptes</a></p>
           <h1>Installer et connecter tes agents</h1>
           <p class="lede">Installe les six CLI d’agents depuis les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -75,7 +79,7 @@
 <p>Sillage ne réimplémente pas les agents : il lance les outils en ligne de commande (CLI) des éditeurs, sur la machine qui l’héberge. Les six CLI sont Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI. Cette page explique comment installer chacun, garder sa version alignée sur celle que Sillage attend et le connecter.</p>
 <h2 id="ce-que-installe-et-connecte-veulent-dire" data-alternate="what-installed-and-signed-in-mean">Ce que « installé » et « connecté » veulent dire<a class="anchor" href="#ce-que-installe-et-connecte-veulent-dire" aria-label="Lien vers cette section">#</a></h2>
 <p>Un CLI doit être présent sur la machine et connecté à un compte chez son fournisseur avant qu’une conversation puisse l’utiliser. Sillage cherche chaque CLI sous son nom d’exécutable habituel : un CLI que tu as déjà installé est repris tel quel. Sillage peut aussi installer sa propre copie, qu’il préfère ensuite pour les nouvelles conversations.</p>
-<p>Un CLI garde une seule connexion par machine : la <strong>connexion de l’hôte</strong>. Toute conversation qui ne nomme pas un autre compte l’utilise. Si le CLI est déjà connecté sur la machine, il n’y a rien à faire dans Sillage. Pour utiliser un autre abonnement ou une clé d’API dans une conversation donnée, ajoute un compte : voir <a href="agent-accounts.html">agent-accounts</a>.</p>
+<p>Un CLI garde une seule connexion par machine : la <strong>connexion de l’hôte</strong>. Toute conversation qui ne nomme pas un autre compte l’utilise. Si le CLI est déjà connecté sur la machine, il n’y a rien à faire dans Sillage. Pour utiliser un autre abonnement ou une clé d’API dans une conversation donnée, ajoute un compte : voir <a href="agent-accounts.html">Comptes par agent</a>.</p>
 <h2 id="installer-un-cli-depuis-les-reglages" data-alternate="install-a-cli-from-settings">Installer un CLI depuis les réglages<a class="anchor" href="#installer-un-cli-depuis-les-reglages" aria-label="Lien vers cette section">#</a></h2>
 <ol>
 <li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Versions des CLI</span></span>.</li>
@@ -150,14 +154,14 @@
 </ol>
 <p>Fermer la fenêtre avant de confirmer arrête la tentative et laisse la connexion actuelle telle quelle.</p>
 <p>Si une variable d’environnement portant un jeton est définie pour le serveur, l’état indique <span class="ui-path"><span class="ui">Jeton de l’environnement</span></span> : elle passe avant la connexion enregistrée, donc se reconnecter ne change rien tant que cette variable est présente.</p>
-<p>Antigravity et OpenCode n’ont pas de connexion d’hôte à renouveler ici. Antigravity se connecte par ses comptes, OpenCode par ses fournisseurs : voir <a href="agent-accounts.html">agent-accounts</a>.</p>
+<p>Antigravity et OpenCode n’ont pas de connexion d’hôte à renouveler ici. Antigravity se connecte par ses comptes, OpenCode par ses fournisseurs : voir <a href="agent-accounts.html">Comptes par agent</a>.</p>
 <h2 id="renouveler-une-connexion-expiree" data-alternate="renew-an-expired-sign-in">Renouveler une connexion expirée<a class="anchor" href="#renouveler-une-connexion-expiree" aria-label="Lien vers cette section">#</a></h2>
 <p>Quand la connexion de l’hôte de Claude Code, Codex, Grok Build ou Copilot expire, les tours échouent et le tour en échec affiche un bouton de connexion pour les administrateurs ; les autres comptes sont invités à demander à un administrateur. Le même bouton se trouve dans la section de réglages de l’agent. Utilise-le comme décrit plus haut : les conversations au repos reprennent la nouvelle connexion à leur prochain tour.</p>
 <p>Pour Claude, la ligne <span class="ui-path"><span class="ui">Connexion du CLI hôte</span></span> montre aussi la date d’expiration estimée et te prévient avant : la date peut être une estimation, et la connexion peut cesser de fonctionner jusqu’à trois jours plus tôt. Les anciennes versions du CLI, les clés d’API et les jetons d’environnement ne donnent aucune date.</p>
 <h2 id="quand-claude-code-ne-peut-pas-lire-sa-configuration" data-alternate="when-claude-code-cannot-read-its-configuration">Quand Claude Code ne peut pas lire sa configuration<a class="anchor" href="#quand-claude-code-ne-peut-pas-lire-sa-configuration" aria-label="Lien vers cette section">#</a></h2>
 <p>Si le <code>.claude.json</code> du CLI est abîmé, toutes les conversations Claude échouent d’un coup. Au lieu d’une erreur vide, le fil affiche un avis qui nomme le fichier ; ses détails donnent le chemin de la sauvegarde la plus récente du CLI et la commande qui la restaure (un <code>cp -f</code> de la sauvegarde sur le fichier, à lancer sur la machine qui héberge le CLI). Sans sauvegarde, corrige le JSON ou déplace le fichier : le CLI repart alors des réglages par défaut. Sillage ne le restaure pas à ta place. Les comptes Claude partagent ce fichier : seule leur connexion diffère. Il se trouve sur la machine de Sillage, donc sur le serveur en édition Server, pas sur ton ordinateur.</p>
 <h2 id="activer-ou-desactiver-un-cli" data-alternate="enable-or-disable-a-cli">Activer ou désactiver un CLI<a class="anchor" href="#activer-ou-desactiver-un-cli" aria-label="Lien vers cette section">#</a></h2>
-<p>Activer ou désactiver un CLI relève de la configuration du serveur, pas d’un interrupteur de l’interface. Chaque CLI a un réglage <code>enabled</code> (actif par défaut) et l’exécutable à lancer, dans les tables <code>[agents.&lt;nom&gt;]</code> du fichier de configuration : <code>~/.config/sillage/config.toml</code> sur Server (ou le chemin donné par <code>SILLAGE_CONFIG</code>), <code>config.toml</code> dans le dossier de données de l’app sur Desktop (voir <a href="install-desktop.html">install-desktop</a>). Par exemple, <code>enabled = false</code> sous <code>[agents.copilot]</code>. Un CLI désactivé n’est pas sondé, n’est pas proposé à l’installation, affiche <span class="ui-path"><span class="ui">Désactivé</span></span> dans <span class="ui-path"><span class="ui">Versions des CLI</span></span> et refuse de démarrer une conversation. Redémarre Sillage après avoir modifié le fichier.</p>
+<p>Activer ou désactiver un CLI relève de la configuration du serveur, pas d’un interrupteur de l’interface. Chaque CLI a un réglage <code>enabled</code> (actif par défaut) et l’exécutable à lancer, dans les tables <code>[agents.&lt;nom&gt;]</code> du fichier de configuration : <code>~/.config/sillage/config.toml</code> sur Server (ou le chemin donné par <code>SILLAGE_CONFIG</code>), <code>config.toml</code> dans le dossier de données de l’app sur Desktop (voir <a href="install-desktop.html">Installer Desktop</a>). Par exemple, <code>enabled = false</code> sous <code>[agents.copilot]</code>. Un CLI désactivé n’est pas sondé, n’est pas proposé à l’installation, affiche <span class="ui-path"><span class="ui">Désactivé</span></span> dans <span class="ui-path"><span class="ui">Versions des CLI</span></span> et refuse de démarrer une conversation. Redémarre Sillage après avoir modifié le fichier.</p>
         </div>
         <footer class="guide-footer">
           <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="agent-accounts.html"><strong>Utiliser plusieurs comptes par agent</strong><span>Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.</span></a><a href="usage-limits.html"><strong>Gérer les limites d’abonnement et reprendre après elles</strong><span>Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.</span></a><a href="switch-agents.html"><strong>Changer d'agent, forker et relier des conversations</strong><span>Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.</span></a><a href="desktop-or-server.html"><strong>Choisir entre Desktop et Server</strong><span>Sillage existe en deux éditions, avec les mêmes agents et les mêmes outils de projet ; cette page dit ce qui diffère, pour que tu choisisses.</span></a><a href="users-and-permissions.html"><strong>Gérer les comptes et savoir qui peut changer quoi</strong><span>Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.</span></a></div></section>
@@ -177,7 +181,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Thèmes du guide"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>Tous les thèmes</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Parcourir par thème</span><span hidden>Ouvrir tout le guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">

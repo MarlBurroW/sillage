@@ -5,7 +5,7 @@ summary: Open an agent's dev server in the panel with hot reload, pick an elemen
 who: Anyone sees and opens the dev servers of projects they can open. Demo links are each account's own. The preview domain is set by an administrator.
 editions: [desktop, server]
 where: ["{{ui:tour.step.panel.title > panel.tab.preview}}", "{{ui:settings.title > settings.section.previews}} | /settings/apercus"]
-keywords: [dev server, vite, next, django, hot reload, iframe, localhost, port, share, public link, wildcard, dns, certificate, reverse proxy, element picker, selector, mockup, design, HTML, button, tailwind]
+keywords: [website, site, dev server, vite, next, django, hot reload, iframe, localhost, port, share, public link, wildcard, dns, certificate, reverse proxy, element picker, selector, mockup, design, HTML, button, tailwind]
 features: [previews, demo-links]
 related: [terminals-and-actions, services-and-resources, remote-access, install-server, coordinate-sessions]
 ---

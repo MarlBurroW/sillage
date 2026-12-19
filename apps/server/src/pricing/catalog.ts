@@ -39,6 +39,7 @@ export class PriceCatalog {
   private readonly loaded = new Map<SourceId, Loaded>()
   private error: PriceCatalogStatus['error'] = null
   private inflight: Promise<void> | null = null
+  private timer: NodeJS.Timeout | null = null
   /** Names of the shipped list: a stored table reduced before names were kept has none. */
   private readonly shippedNames: PriceTable
   private refetchRequested = false
@@ -92,7 +93,13 @@ export class PriceCatalog {
       }
     }
     check()
-    setInterval(check, HOUR).unref()
+    this.timer = setInterval(check, HOUR)
+    this.timer.unref()
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer)
+    this.timer = null
   }
 
   /** Asks every source now. Never rejects: the outcome is in `status()`. */

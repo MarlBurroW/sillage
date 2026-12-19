@@ -5,8 +5,10 @@
 # container replacement.
 #
 # Then authenticate: mount credential directories from host (sign in once on host
-# with `claude` / `codex login` / `opencode auth login`), or use `docker exec`
-# inside the container.
+# with `claude` / `codex login` / `opencode auth login` / `grok` / `copilot login`), or
+# sign in from the interface or with `docker exec` inside the container. Keep every
+# mount below even for a CLI you sign in to inside the container: without it, the
+# sign-in lives in the container and is lost at the next update.
 #
 # First account (automatically administrator):
 #   docker compose exec -it sillage node /app/server/cli/user-create.js
@@ -39,6 +41,10 @@ services:
       - ~/.local/share/opencode:/home/node/.local/share/opencode
       # Grok Build keeps its sign-in, sessions, and binary here.
       - ~/.grok:/home/node/.grok
+      # GitHub Copilot CLI: sign-in and sessions (session-state/, session-store.db).
+      - ~/.copilot:/home/node/.copilot
+      # Antigravity: sign-in and conversation history.
+      - ~/.gemini:/home/node/.gemini
       # Your repositories: Sillage projects point to these paths.
       - ~/projects:/home/node/workspace
     # The agents' browsers (Settings > Agent tools, off by default) open pages in a sandbox that

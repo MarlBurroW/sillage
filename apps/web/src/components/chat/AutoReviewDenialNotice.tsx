@@ -1,5 +1,5 @@
 import { ShieldX } from 'lucide-react'
-import type { AutoReviewDenialState } from '@sillage/protocol/chat-state'
+import { autoReviewDenialStale, type AutoReviewDenialState } from '@sillage/protocol/chat-state'
 import type { NoticeItem } from '../../lib/chat-fold'
 import { allowDeniedAction } from '../../lib/conversations'
 import { useTranslate, type MessageKey, type MessageParams } from '../../lib/i18n'
@@ -23,17 +23,24 @@ type Denial = AutoReviewDenialState & { action?: ReviewedAction; rationale?: str
 /**
  * An action Codex's automatic review denied, shown where it happened with the one way Codex offers
  * past it: allowing that exact action once. The turn waits for nothing, so this is a warning, not a
- * request card. Denials journaled before the review was kept have no button.
+ * request card. Denials journaled before the review was kept have no button; one made in a thread
+ * the session has since left (`agentSessionId`, the thread it runs now) keeps it, disabled.
  */
-export function AutoReviewDenialNotice({ conversationId, item, canDecide }: { conversationId: string; item: NoticeItem; canDecide: boolean }) {
+export function AutoReviewDenialNotice({ conversationId, item, canDecide, agentSessionId }: {
+  conversationId: string
+  item: NoticeItem
+  canDecide: boolean
+  agentSessionId: string | null
+}) {
   const t = useTranslate()
   const { answer, button, error } = useRequestAnswer<'allow'>()
   const denial = (item.details ?? {}) as Denial
+  const stale = autoReviewDenialStale(denial, agentSessionId)
   const target = denial.action ? describeAction(denial.action) : null
   const allowable = canDecide && !!denial.reviewId && !denial.allowed
 
   return (
-    <div role="status" className="sg-notice sg-notice-caution px-3 py-2 text-sm" data-auto-review-denial={denial.allowed ? 'allowed' : denial.stale ? 'stale' : 'denied'}>
+    <div role="status" className="sg-notice sg-notice-caution px-3 py-2 text-sm" data-auto-review-denial={denial.allowed ? 'allowed' : stale ? 'stale' : 'denied'}>
       <div className="flex items-start gap-2">
         <ShieldX size={15} className="sg-notice-icon mt-0.5 shrink-0" aria-hidden />
         <div className="min-w-0 flex-1">
@@ -52,14 +59,14 @@ export function AutoReviewDenialNotice({ conversationId, item, canDecide }: { co
             size="sm"
             variant="secondary"
             {...button('allow')}
-            disabled={denial.stale || button('allow').disabled}
+            disabled={stale || button('allow').disabled}
             onClick={() => void answer('allow', () => allowDeniedAction(conversationId, denial.reviewId!))}
             data-auto-review-allow
           >
             {t('codex.autoReview.allowOnce')}
           </Button>
           <InfoHint label={t('request.info')}>
-            {t(denial.stale ? 'codex.autoReview.stale.hint' : 'codex.autoReview.allowOnce.hint')}
+            {t(stale ? 'codex.autoReview.stale.hint' : 'codex.autoReview.allowOnce.hint')}
           </InfoHint>
         </div>
       ) : null}

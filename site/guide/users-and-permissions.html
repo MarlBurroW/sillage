@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-5">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Create accounts on a Server instance, understand the administrator role and the global, project and personal scopes, and share a project with other accounts.">
   <meta property="og:url" content="https://usesillage.dev/guide/users-and-permissions.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-1" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-admin">Administration</a></p>
           <h1>Manage accounts and who can change what</h1>
           <p class="lede">Create accounts on a Server instance, understand the administrator role and the global, project and personal scopes, and share a project with other accounts.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -86,7 +90,7 @@
 </aside>
 <h2 id="server-and-desktop" data-alternate="server-et-desktop">Server and Desktop<a class="anchor" href="#server-and-desktop" aria-label="Link to this section">#</a></h2>
 <p>Server is a service on a host you control, with as many accounts as you create. The first account, created by the first run when the instance starts, is an administrator. There is no open sign-up.</p>
-<p>Desktop is for one person. It has a single account, an administrator, opened by the launcher: no password, no sign-in page, no account list, and no sharing of projects. Everything on this page about creating accounts and sharing applies to Server only. See <a href="desktop-or-server.html">desktop-or-server</a>.</p>
+<p>Desktop is for one person. It has a single account, an administrator, opened by the launcher: no password, no sign-in page, no account list, and no sharing of projects. Everything on this page about creating accounts and sharing applies to Server only. See <a href="desktop-or-server.html">Desktop or Server</a>.</p>
 <h2 id="who-may-change-what" data-alternate="qui-peut-changer-quoi">Who may change what<a class="anchor" href="#who-may-change-what" aria-label="Link to this section">#</a></h2>
 <p>Sillage applies one rule to everything that has a scope:</p>
 <div class="table-scroll"><table class="stack-rows">
@@ -142,9 +146,9 @@
 <li>Set it to <span class="ui-path"><span class="ui">Shared</span></span> and save.</li>
 </ol>
 <p>A shared project shows a shared icon in the navigation. Other accounts then see it, its board, its files and its conversations, and can start their own sessions in it. They see its settings read-only, with a notice naming the owner. Each account writes only in its own conversations: other people's conversations in the project can be read, not written to. The owner stays the one who changes the project's configuration.</p>
-<p>Switch the project back to <span class="ui-path"><span class="ui">Private</span></span> to hide it again. To hand someone a single conversation or a read-only link rather than a project, see <a href="export-and-share.html">export-and-share</a>.</p>
+<p>Switch the project back to <span class="ui-path"><span class="ui">Private</span></span> to hide it again. To hand someone a single conversation or a read-only link rather than a project, see <a href="export-and-share.html">Export and share</a>.</p>
 <h2 id="where-each-account-s-work-lives" data-alternate="ou-vit-le-travail-de-chaque-compte">Where each account's work lives<a class="anchor" href="#where-each-account-s-work-lives" aria-label="Link to this section">#</a></h2>
-<p>Sessions, extra agent accounts, git credentials and preferences follow the account that created them. Another account, even an administrator, cannot pick someone's extra agent accounts or use their credentials: see <a href="agent-accounts.html">agent-accounts</a> and <a href="secrets-and-git.html">secrets-and-git</a>. Consumption figures, by contrast, cover the whole instance for every account: see <a href="consumption.html">consumption</a>.</p>
+<p>Sessions, extra agent accounts, git credentials and preferences follow the account that created them. Another account, even an administrator, cannot pick someone's extra agent accounts or use their credentials: see <a href="agent-accounts.html">Accounts per agent</a> and <a href="secrets-and-git.html">Secrets and Git access</a>. Consumption figures, by contrast, cover the whole instance for every account: see <a href="consumption.html">Consumption</a>.</p>
         </div>
         <footer class="guide-footer">
           <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="projects.html"><strong>Create and manage projects</strong><span>A project is a working folder with its conversations, board, files and settings; create one from a folder, a clone or a sample, then share it, link more folders or remove it.</span></a><a href="desktop-or-server.html"><strong>Choose between Desktop and Server</strong><span>Sillage comes in two editions with the same agents and project tools; this page says what differs, so you can pick one.</span></a><a href="remote-access.html"><strong>Reach Sillage from a phone or another computer</strong><span>Give Sillage a private HTTPS address, open it from your other devices, install it as an app and turn on push notifications.</span></a><a href="instructions-and-memory.html"><strong>Give agents shared instructions and a project memory</strong><span>Write the rules every agent follows, for you, for everyone and per project, and review what agents have learned about a project.</span></a><a href="mcp-servers.html"><strong>Connect MCP servers</strong><span>Declare an integration once, for the whole instance or one project, and every agent that should use it gets it.</span></a><a href="secrets-and-git.html"><strong>Store secrets and give agents Git access</strong><span>Keep tokens in Sillage's encrypted store, reference them from MCP servers, and let your agents' own git and gh commands use your GitHub token.</span></a><a href="export-and-share.html"><strong>Export and share a conversation</strong><span>Build a self-contained copy of a conversation, check it for credentials and personal data, then download it or publish a public link.</span></a></div></section>
@@ -168,7 +172,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Search results"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Browse by topic</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Guide topics"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>All topics</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Browse by topic</span><span hidden>Open the full guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">

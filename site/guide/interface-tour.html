@@ -15,7 +15,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-5">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="The rail, the column, the conversation, the panel and the palette, named one by one, so you (or an agent) can give and follow directions.">
   <meta property="og:url" content="https://usesillage.dev/guide/interface-tour.html">
   <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../guide-search.js?v=trace-1" defer></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,6 +63,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-start">Get started</a></p>
           <h1>Find your way around the interface</h1>
           <p class="lede">The rail, the column, the conversation, the panel and the palette, named one by one, so you (or an agent) can give and follow directions.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Where to find it">
@@ -97,7 +101,7 @@
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Activity</span></span></th>
-<td>Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall (<a href="session-wall.html">session-wall</a>).</td>
+<td>Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall (<a href="session-wall.html">Session wall</a>).</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Notifications</span></span></th>
@@ -125,11 +129,11 @@
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Appearance</span></span></th>
-<td>A panel over the page with the main appearance settings, not a space: <a href="appearance-and-preferences.html#from-the-rail">appearance-and-preferences</a>.</td>
+<td>A panel over the page with the main appearance settings, not a space: <a href="appearance-and-preferences.html#from-the-rail">Appearance and preferences</a>.</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Services</span></span>, <span class="ui-path"><span class="ui">Resources</span></span>, <span class="ui-path"><span class="ui">Consumption</span></span></th>
-<td>Full-width tool pages: <a href="services-and-resources.html">services-and-resources</a> and <a href="consumption.html">consumption</a>.</td>
+<td>Full-width tool pages: <a href="services-and-resources.html">Services and resources</a> and <a href="consumption.html">Consumption</a>.</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Settings</span></span></th>
@@ -145,10 +149,10 @@
 <h2 id="the-column" data-alternate="la-colonne">The column<a class="anchor" href="#the-column" aria-label="Link to this section">#</a></h2>
 <p>The column lists what the selected space holds. <span class="ui-path"><span class="ui">Services</span></span>, <span class="ui-path"><span class="ui">Resources</span></span>, <span class="ui-path"><span class="ui">Consumption</span></span> and <span class="ui-path"><span class="ui">Settings</span></span> have none: they use the full width.</p>
 <ul>
-<li><strong><span class="ui-path"><span class="ui">Activity</span></span></strong>: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall (<a href="session-wall.html">session-wall</a>). Waiting questions and decisions are answered here: see <a href="activity-and-notifications.html">activity-and-notifications</a>.</li>
+<li><strong><span class="ui-path"><span class="ui">Activity</span></span></strong>: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall (<a href="session-wall.html">Session wall</a>). Waiting questions and decisions are answered here: see <a href="activity-and-notifications.html">Activity and notifications</a>.</li>
 <li><strong><span class="ui-path"><span class="ui">Notifications</span></span></strong>: the messages, with buttons to mark all read, delete read ones and open the notification settings.</li>
 <li><strong><span class="ui-path"><span class="ui">Discussions</span></span></strong>: personal conversations, plus <span class="ui-path"><span class="ui">Personal memory</span></span> and <span class="ui-path"><span class="ui">Discussion folders</span></span>.</li>
-<li><strong><span class="ui-path"><span class="ui">Benchmarks</span></span></strong>: your model comparisons (<a href="benchmarks.html">benchmarks</a>).</li>
+<li><strong><span class="ui-path"><span class="ui">Benchmarks</span></span></strong>: your model comparisons (<a href="benchmarks.html">Benchmarks</a>).</li>
 <li><strong>A project</strong>: its name and folder at the top, a menu of project actions, then the <strong>views bar</strong>, then the sessions.</li>
 </ul>
 <h3 id="a-project-s-views-bar" data-alternate="la-barre-des-vues-d-un-projet">A project's views bar<a class="anchor" href="#a-project-s-views-bar" aria-label="Link to this section">#</a></h3>
@@ -163,15 +167,15 @@
 <tbody>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Board</span></span></th>
-<td>The project's cards: <a href="board.html">board</a>. The figure counts open cards, in amber when some await review.</td>
+<td>The project's cards: <a href="board.html">Board</a>. The figure counts open cards, in amber when some await review.</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Worktrees</span></span></th>
-<td>Appears once the project has extra worktrees: <a href="worktrees.html">worktrees</a>.</td>
+<td>Appears once the project has extra worktrees: <a href="worktrees.html">Worktrees</a>.</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Automations</span></span></th>
-<td>The project's scheduled tasks and automations: <a href="scheduled-tasks.html">scheduled-tasks</a>.</td>
+<td>The project's scheduled tasks and automations: <a href="scheduled-tasks.html">Scheduled tasks</a>.</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Settings</span></span></th>
@@ -180,20 +184,20 @@
 </tbody>
 </table></div>
 <h3 id="the-sessions-list" data-alternate="la-liste-des-sessions">The sessions list<a class="anchor" href="#the-sessions-list" aria-label="Link to this section">#</a></h3>
-<p>Under the bar, <span class="ui-path"><span class="ui">Sessions</span></span> lists the project's conversations, grouped under topics when you use them (<a href="topics.html">topics</a>). Three buttons sit in its heading: <span class="ui-path"><span class="ui">Filter sessions</span></span>, <span class="ui-path"><span class="ui">New topic</span></span> and <span class="ui-path"><span class="ui">New session</span></span>. Archived sessions are in a folded section below, headed by their count. How a row looks is a setting (<a href="appearance-and-preferences.html">appearance-and-preferences</a>).</p>
+<p>Under the bar, <span class="ui-path"><span class="ui">Sessions</span></span> lists the project's conversations, grouped under topics when you use them (<a href="topics.html">Topics</a>). Three buttons sit in its heading: <span class="ui-path"><span class="ui">Filter sessions</span></span>, <span class="ui-path"><span class="ui">New topic</span></span> and <span class="ui-path"><span class="ui">New session</span></span>. Archived sessions are in a folded section below, headed by their count. How a row looks is a setting (<a href="appearance-and-preferences.html">Appearance and preferences</a>).</p>
 <h2 id="the-conversation" data-alternate="la-conversation">The conversation<a class="anchor" href="#the-conversation" aria-label="Link to this section">#</a></h2>
 <p>A conversation has three parts.</p>
 <p><strong>The header</strong> carries the title and, on the right, an action bar. Depending on the conversation, it holds:</p>
 <ul>
 <li><span class="ui-path"><span class="ui">Account usage</span></span>, the project instructions (or <span class="ui-path"><span class="ui">Memory and instructions</span></span> in a personal conversation) and <span class="ui-path"><span class="ui">Search the conversation</span></span>.</li>
 <li><span class="ui-path"><span class="ui">Export and share</span></span> (the conversation's owner only), <span class="ui-path"><span class="ui">Compact the context</span></span> and <span class="ui-path"><span class="ui">Session details</span></span>.</li>
-<li><span class="ui-path"><span class="ui">Create a project</span></span> in a personal conversation, <span class="ui-path"><span class="ui">Continue in another CLI...</span></span> to hand it to another agent (<a href="switch-agents.html">switch-agents</a>), and <span class="ui-path"><span class="ui">Move to another project</span></span> where moving is allowed.</li>
-<li>In a project conversation, <span class="ui-path"><span class="ui">Link to a card</span></span> (or, once a card is linked, a button that shows or hides it in the panel), and <span class="ui-path"><span class="ui">Actions</span></span> for the project's actions (<a href="terminals-and-actions.html">terminals-and-actions</a>).</li>
-<li><span class="ui-path"><span class="ui">Enter focus mode</span></span>, which keeps only the conversation on screen (<a href="appearance-and-preferences.html">appearance-and-preferences</a>).</li>
+<li><span class="ui-path"><span class="ui">Create a project</span></span> in a personal conversation, <span class="ui-path"><span class="ui">Continue in another CLI...</span></span> to hand it to another agent (<a href="switch-agents.html">Handoff and forks</a>), and <span class="ui-path"><span class="ui">Move to another project</span></span> where moving is allowed.</li>
+<li>In a project conversation, <span class="ui-path"><span class="ui">Link to a card</span></span> (or, once a card is linked, a button that shows or hides it in the panel), and <span class="ui-path"><span class="ui">Actions</span></span> for the project's actions (<a href="terminals-and-actions.html">Terminals and actions</a>).</li>
+<li><span class="ui-path"><span class="ui">Enter focus mode</span></span>, which keeps only the conversation on screen (<a href="appearance-and-preferences.html">Appearance and preferences</a>).</li>
 <li>At the far right corner, <span class="ui-path"><span class="ui">Open the panel</span></span> or <span class="ui-path"><span class="ui">Close the panel</span></span>.</li>
 </ul>
 <p><strong>The thread</strong> shows messages, tool calls and what the agent changed.</p>
-<p><strong>The composer</strong> is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See <a href="composer-and-status-line.html">composer-and-status-line</a>. On a new conversation, you choose the agent first, under <span class="ui-path"><span class="ui">Agent</span></span>.</p>
+<p><strong>The composer</strong> is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See <a href="composer-and-status-line.html">Composer and status line</a>. On a new conversation, you choose the agent first, under <span class="ui-path"><span class="ui">Agent</span></span>.</p>
 <h2 id="the-panel" data-alternate="le-panneau">The panel<a class="anchor" href="#the-panel" aria-label="Link to this section">#</a></h2>
 <p>The panel sits beside the conversation. It opens and closes with the header's panel button or <kbd>Ctrl</kbd> <kbd>.</kbd>. Its tabs run down a narrow strip on its left edge:</p>
 <div class="table-scroll"><table class="stack-rows">
@@ -208,7 +212,7 @@
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Files</span></span></th>
 <td><div class="column-label" aria-hidden="true">Shown</div><div>Always</div></td>
-<td><div class="column-label" aria-hidden="true">Holds</div><div>The project's files and editor: <a href="files-editor-git.html">files-editor-git</a>.</div></td>
+<td><div class="column-label" aria-hidden="true">Holds</div><div>The project's files and editor: <a href="files-editor-git.html">Files, editor and Git</a>.</div></td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Git</span></span></th>
@@ -223,7 +227,7 @@
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Terminals</span></span></th>
 <td><div class="column-label" aria-hidden="true">Shown</div><div>In a project</div></td>
-<td><div class="column-label" aria-hidden="true">Holds</div><div>Terminals: <a href="terminals-and-actions.html">terminals-and-actions</a>.</div></td>
+<td><div class="column-label" aria-hidden="true">Holds</div><div>Terminals: <a href="terminals-and-actions.html">Terminals and actions</a>.</div></td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Actions</span></span></th>
@@ -233,7 +237,7 @@
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Preview</span></span></th>
 <td><div class="column-label" aria-hidden="true">Shown</div><div>In a project, while a dev server listens (always on Desktop)</div></td>
-<td><div class="column-label" aria-hidden="true">Holds</div><div><a href="previews.html">previews</a>.</div></td>
+<td><div class="column-label" aria-hidden="true">Holds</div><div><a href="previews.html">Previews</a>.</div></td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Card</span></span></th>
@@ -248,18 +252,18 @@
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Browser</span></span></th>
 <td><div class="column-label" aria-hidden="true">Shown</div><div>Where agents may use a browser</div></td>
-<td><div class="column-label" aria-hidden="true">Holds</div><div><a href="browsers.html">browsers</a>.</div></td>
+<td><div class="column-label" aria-hidden="true">Holds</div><div><a href="browsers.html">Browsers</a>.</div></td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">MCP</span></span></th>
 <td><div class="column-label" aria-hidden="true">Shown</div><div>In a conversation</div></td>
-<td><div class="column-label" aria-hidden="true">Holds</div><div>The MCP servers the session received: <a href="mcp-servers.html">mcp-servers</a>.</div></td>
+<td><div class="column-label" aria-hidden="true">Holds</div><div>The MCP servers the session received: <a href="mcp-servers.html">MCP servers</a>.</div></td>
 </tr>
 </tbody>
 </table></div>
 <p>Personal conversations have no project, so they lack the project-only tabs.</p>
 <h2 id="the-command-palette" data-alternate="la-palette-de-commandes">The command palette<a class="anchor" href="#the-command-palette" aria-label="Link to this section">#</a></h2>
-<p><span class="ui-path"><span class="ui">Search</span></span> in the rail, or <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) from anywhere, opens a search over projects, conversations and their messages, files, cards, automations, skills, MCP servers, settings and commands, ranked and grouped by project. Type to filter, <kbd>↑</kbd> and <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. In a project, the palette starts in that project; press the shortcut again to search everywhere. See <a href="find-your-work.html">find-your-work</a>.</p>
+<p><span class="ui-path"><span class="ui">Search</span></span> in the rail, or <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) from anywhere, opens a search over projects, conversations and their messages, files, cards, automations, skills, MCP servers, settings and commands, ranked and grouped by project. Type to filter, <kbd>↑</kbd> and <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close. In a project, the palette starts in that project; press the shortcut again to search everywhere. See <a href="find-your-work.html">Search and palette</a>.</p>
 <p>Press <kbd>?</kbd> outside a text field for the list of keyboard shortcuts (<span class="ui-path"><span class="ui">Keyboard shortcuts</span></span>).</p>
 <h2 id="settings" data-alternate="les-reglages">Settings<a class="anchor" href="#settings" aria-label="Link to this section">#</a></h2>
 <p><span class="ui-path"><span class="ui">Settings</span></span> is a page of its own with a list of sections on the left (a list you drill into on a phone), grouped under <span class="ui-path"><span class="ui">Personal</span></span>, <span class="ui-path"><span class="ui">Agents</span></span>, <span class="ui-path"><span class="ui">Projects and tools</span></span> and <span class="ui-path"><span class="ui">Administration</span></span>, plus a search field. Administrators see more sections than other accounts, and some depend on the edition: Desktop has no <span class="ui-path"><span class="ui">Account</span></span>, <span class="ui-path"><span class="ui">Notifications</span></span> or <span class="ui-path"><span class="ui">Accounts</span></span> section, and only Desktop has <span class="ui-path"><span class="ui">Remote access</span></span>. Each section's address is <code>/settings/&lt;section&gt;</code>.</p>
@@ -267,7 +271,7 @@
 <h2 id="on-a-phone" data-alternate="sur-telephone">On a phone<a class="anchor" href="#on-a-phone" aria-label="Link to this section">#</a></h2>
 <p>There is no rail on screen. The menu button at the top left (<span class="ui-path"><span class="ui">Open navigation</span></span>) opens a drawer holding the rail and the column. Choosing a space with a list keeps the drawer open on it; choosing a session or a tool page closes it. The panel covers the page instead of sitting beside it.</p>
 <h2 id="have-a-part-pointed-out" data-alternate="te-faire-montrer-une-partie">Have a part pointed out<a class="anchor" href="#have-a-part-pointed-out" aria-label="Link to this section">#</a></h2>
-<p>In the welcome conversation, ask the agent where something is: it can point at the rail, the column, the composer, the panel or the palette, which then stands out with a short caption. On a phone, it points at the menu button that opens the rail and the column. <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui ui-long">Open the welcome conversation</span></span> opens a new welcome conversation; nothing you set is undone. See <a href="getting-started.html">getting-started</a>.</p>
+<p>In the welcome conversation, ask the agent where something is: it can point at the rail, the column, the composer, the panel or the palette, which then stands out with a short caption. On a phone, it points at the menu button that opens the rail and the column. <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui ui-long">Open the welcome conversation</span></span> opens a new welcome conversation; nothing you set is undone. See <a href="getting-started.html">First steps</a>.</p>
         </div>
         <footer class="guide-footer">
           <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="getting-started.html"><strong>Get started with Sillage</strong><span>From nothing to a first conversation with an agent, then picking it up from another device.</span></a><a href="conversations.html"><strong>Work in a conversation</strong><span>Start a conversation with an agent, steer it or ask it a side question while it works, answer its requests, and keep, rename, archive or delete it.</span></a><a href="composer-and-status-line.html"><strong>Set up the composer and the status line</strong><span>Choose the model, effort and permissions of a conversation, pin the controls you use most, pick what the status line shows, and dictate a prompt.</span></a><a href="projects.html"><strong>Create and manage projects</strong><span>A project is a working folder with its conversations, board, files and settings; create one from a folder, a clone or a sample, then share it, link more folders or remove it.</span></a><a href="find-your-work.html"><strong>Find your conversations, files and commands</strong><span>Search messages, projects, cards and files from the palette, search inside a thread, filter the session list, and move around with the keyboard.</span></a><a href="activity-and-notifications.html"><strong>Know when Sillage needs you</strong><span>See which sessions wait on you, answer questions and decisions from one list, read the messages that need no answer, and choose how Sillage alerts you on each device.</span></a><a href="files-editor-git.html"><strong>Browse files, edit code and review Git changes</strong><span>The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.</span></a><a href="appearance-and-preferences.html"><strong>Set your appearance and personal preferences</strong><span>Change the interface language, the time zone, the theme, fonts, conversation width, session list and tool display, sounds, the radio and news feeds.</span></a></div></section>
@@ -291,7 +295,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Search results"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Browse by topic</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Guide topics"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>All topics</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Browse by topic</span><span hidden>Open the full guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">

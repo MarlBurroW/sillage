@@ -2,12 +2,13 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, unlinkSync } from 'node:
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { linksTo, linkTo } from '../platform/links.js'
+import { CLI_HOME_DIRS } from '../agents/cli-homes.js'
 
 /** Additional account `CODEX_HOME`. One directory per account with only `auth.json` initially real; other user-home entries are symlinked. Codex therefore shares configuration, skills, memory and especially threads, allowing resume and fork across accounts (probed on 0.162.1). SQLite follows links before placing journals beside real databases. Refresh links on every launch: new Codex versions create entries (`memories/`, `goals_1.sqlite`…) that existing accounts must also see. Real entries Codex creates within account homes (journals, `history.jsonl`) remain account-local and untouched. */
 
 /** Server `$CODEX_HOME`, falling back to `~/.codex`, holding CLI authentication. */
 export function userCodexHome(): string {
-  return process.env.CODEX_HOME || join(homedir(), '.codex')
+  return process.env.CODEX_HOME || join(homedir(), CLI_HOME_DIRS.codex)
 }
 
 /**

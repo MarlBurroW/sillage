@@ -4917,6 +4917,7 @@ export const fr: Catalog = {
   'toast.usageLimit.title': "Limite d'usage atteinte",
   'toast.scheduleFailed.title': 'Une tâche planifiée échoue',
   'toast.scheduleFailed.open': 'Ouvrir la tâche',
+  'toast.scheduleFailed.paused': "Mise en pause après plus de {max} lancements en une heure. Vérifie qu'elle ne se relance pas en boucle, puis réactive-la.",
   'push.prefs.scheduleFailed': 'Tâche planifiée en échec',
   'push.prefs.scheduleFailed.hint': "Une tâche planifiée ou une automatisation n'a pas pu démarrer, sa vérification a échoué, ou son exécution a échoué ou dépassé sa durée. Seul le premier échec d'une série est annoncé.",
   'usageLimit.notice.title': "Limite d'usage atteinte",

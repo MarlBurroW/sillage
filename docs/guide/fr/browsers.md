@@ -1,12 +1,12 @@
 ---
-source: 725ec08c0414
+source: 12de8f5da3d9
 title: Donner un navigateur aux agents
 nav: Navigateurs
 summary: Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.
 who: La famille d’outils navigateur est activée par un administrateur pour l’instance, et par le propriétaire d’un projet pour ce projet. Les profils personnels et les navigateurs liés appartiennent à chaque compte. Les profils d’un projet sont créés par son propriétaire et utilisés par ses membres.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.agentTools}} | /settings/outils-agents", "{{ui:project.settings.title > project.section.agents > agentTools.project.title}} | /p/:project?section=agents", "{{ui:tour.step.panel.title > panel.tab.browser}}", "{{ui:settings.title > browserProfiles.settings.title}} | /settings/navigateurs-sillage", "{{ui:project.settings.title > project.section.browsers}} | /p/:project?section=browsers", "{{ui:settings.title > userBrowser.settings.title}} | /settings/navigateur"]
-keywords: [chromium, playwright, headless, web, connexion, cookies, identifiants, linkedin, github, extension chrome, onglets, prendre la main]
+keywords: [utiliser un navigateur, chromium, playwright, headless, web, connexion, cookies, identifiants, linkedin, github, extension chrome, onglets, prendre la main]
 features: [agent-browser, user-browser]
 related: [agent-tools, secrets-and-git, previews, projects, activity-and-notifications]
 ---

@@ -11,7 +11,8 @@ import {
 } from '@sillage/db'
 import type { AutomationEvent, DeliveryReason, DeliveryVerdict, WebhookSettings } from '@sillage/protocol'
 import type { AppContext } from '../http/context.js'
-import type { PushService } from '../push/push-service.js'
+import { detach } from '../detach.js'
+import type { Notifications } from '../notifications/dispatcher.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
 import { launchRefusal } from '../sessions/agent-requests.js'
 import {
@@ -42,7 +43,7 @@ export class AutomationReceiver {
     /** Encryption key for signature secrets, shared with routes. */
     readonly key: Buffer,
     private readonly tasks: TaskScheduler,
-    private readonly push: PushService,
+    private readonly notifications: Pick<Notifications, 'dispatch'>,
   ) {}
 
   setLogger(logger: FastifyBaseLogger): void {
@@ -190,19 +191,24 @@ export class AutomationReceiver {
     })
   }
 
-  /** Pauses automation and notifies its author. Resuming requires human action: self-resetting circuit breakers would let loops restart. */
+  /**
+   * Pauses automation and notifies its author. Resuming requires human action: self-resetting
+   * circuit breakers would let loops restart. Through the notification center like every other
+   * producer: the history keeps it, the account's switch for failing tasks applies, and the
+   * interface words it in the reader's language (`pausedAfter`).
+   */
   private trip(task: ScheduledTaskRow, hook: AutomationWebhookRow, max: number): void {
     const now = Date.now()
     this.ctx.db.update(automationWebhooks).set({ trippedAt: now }).where(eq(automationWebhooks.taskId, hook.taskId)).run()
     this.ctx.db.update(scheduledTasks).set({ enabled: false, updatedAt: now }).where(eq(scheduledTasks.id, task.id)).run()
     this.logger?.warn({ task: task.id }, 'automation circuit breaker tripped')
-    void this.push
-      .notify(task.userId, {
-        title: `Automatisation en pause : ${task.name}`,
-        body: `Plus de ${max} lancements en une heure. Vérifie qu'elle ne se relance pas en boucle, puis réactive-la.`,
-        url: `/p/${task.projectId}/schedules`,
-        tag: `automation-${task.id}`,
-      })
-      .catch((err: unknown) => this.logger?.warn({ err }, 'circuit breaker notification failed'))
+    detach(this.notifications.dispatch(task.userId, {
+      kind: 'scheduleFailed',
+      source: { type: 'schedule', id: task.id },
+      projectId: task.projectId,
+      // The service worker titles a push by its kind; this title only shows where it cannot.
+      push: { title: 'An automation was paused', body: task.name, url: `/p/${task.projectId}/schedules/${task.id}`, tag: `automation-${task.id}`, kind: 'scheduleFailed' },
+      toast: { kind: 'scheduleFailed', taskId: task.id, projectId: task.projectId, taskName: task.name, error: null, pausedAfter: max },
+    }), 'automation circuit breaker notification')
   }
 }

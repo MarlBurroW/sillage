@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Travailler dans une conversation: guide de Sillage</title>
+  <title>Travailler dans une conversation : guide de Sillage</title>
   <meta name="description" content="Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/conversations.html">
   <link rel="alternate" type="text/markdown" href="conversations.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-5">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/conversations.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-1" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-conversations">Conversations</a></p>
           <h1>Travailler dans une conversation</h1>
           <p class="lede">Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -73,7 +77,7 @@
       <article class="guide-article">
         <div class="guide-body">
 <p>Une conversation est une session d'un agent : Claude Code, Codex, OpenCode, Grok Build, Google Antigravity ou GitHub Copilot CLI. Sillage lance le CLI de l'agent avec ton compte et tes outils, et garde tout le fil dans un journal sur l'hôte. Tu peux fermer le navigateur, revenir plus tard ou ouvrir le fil depuis un autre appareil : les réponses et l'activité des outils sont toujours là. Le travail continue tant que l'hôte est allumé et que Sillage tourne.</p>
-<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : Un agent qui demande une autorisation dans une conversation"><picture><source srcset="../../screenshots/permission-dark.webp 1600w, ../../screenshots/permission-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/permission-light.webp" srcset="../../screenshots/permission-light.webp 1600w, ../../screenshots/permission-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="Un agent qui demande une autorisation dans une conversation" loading="lazy" decoding="async"></picture></button><figcaption>Un agent qui demande une autorisation dans une conversation</figcaption></figure>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Agrandir : Un agent qui demande une autorisation dans une conversation"><picture><source srcset="../../screenshots/permission-dark.webp 1600w, ../../screenshots/permission-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../../screenshots/permission-light.webp" srcset="../../screenshots/permission-light.webp 1600w, ../../screenshots/permission-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="Un agent qui demande une autorisation dans une conversation" loading="lazy" decoding="async"></picture></button><figcaption>Un agent qui demande une autorisation dans une conversation</figcaption></figure>
 <h2 id="demarrer-une-conversation" data-alternate="start-a-conversation">Démarrer une conversation<a class="anchor" href="#demarrer-une-conversation" aria-label="Lien vers cette section">#</a></h2>
 <ol>
 <li>Ouvre un projet, puis clique sur <span class="ui-path"><span class="ui">Nouvelle session</span></span> dans sa colonne (ou appuie sur <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Maj</kbd> <kbd>O</kbd> sur Mac). Pour une conversation hors de tout projet, vois les <a href="personal-discussions.html">discussions personnelles</a>.</li>
@@ -91,7 +95,7 @@
 <li>Un worktree existant, listé par son nom. Il est marqué <span class="ui-path"><span class="ui">Modifications non commitées</span></span> quand il contient des changements.</li>
 <li><span class="ui-path"><span class="ui">Nouveau worktree...</span></span> : saisis un <span class="ui-path"><span class="ui">Nom de branche</span></span> (une branche existante est reprise telle quelle), éventuellement la branche de départ <span class="ui-path"><span class="ui">Depuis</span></span>, puis clique sur <span class="ui-path"><span class="ui">Créer</span></span>.</li>
 </ul>
-<p>Partir d'une carte du board suggère le worktree de la carte, ou une branche nommée d'après elle. Vois les <a href="worktrees.html">worktrees</a>.</p>
+<p>Partir d'une carte du board suggère le worktree de la carte, ou une branche nommée d'après elle. Vois les <a href="worktrees.html">Worktrees</a>.</p>
 <h3 id="reprendre-une-session-lancee-dans-un-terminal" data-alternate="resume-a-session-started-in-a-terminal">Reprendre une session lancée dans un terminal<a class="anchor" href="#reprendre-une-session-lancee-dans-un-terminal" aria-label="Lien vers cette section">#</a></h3>
 <p>Pour Claude Code, OpenCode, Antigravity et Copilot, un brouillon dans le dossier du projet liste les sessions antérieures du CLI sous « Ou reprendre une session … ». Clique sur l'une d'elles pour l'adopter : Sillage ne copie rien et la conversation continue la même session. Évite de l'utiliser des deux côtés en même temps. La liste est masquée quand un worktree est sélectionné.</p>
 <h2 id="envoyer-mettre-en-file-et-inflechir" data-alternate="send-queue-and-steer">Envoyer, mettre en file et infléchir<a class="anchor" href="#envoyer-mettre-en-file-et-inflechir" aria-label="Lien vers cette section">#</a></h2>
@@ -138,7 +142,7 @@
 <li><span class="ui-path"><span class="ui">Renommer</span></span>, ou double-clique sur le titre. Un nom que tu as choisi n'est jamais remplacé par la suggestion de l'agent.</li>
 <li><span class="ui-path"><span class="ui">Mettre en favori</span></span>, pour la retrouver sous <span class="ui-path"><span class="ui">Favoris</span></span> dans Activité.</li>
 <li><span class="ui-path"><span class="ui">Copier la référence</span></span> : copie une référence <code>session:</code> à coller dans un message ou une carte. Elle reste valable après un renommage ou un archivage.</li>
-<li><span class="ui-path"><span class="ui">Déplacer vers</span></span>, pour la classer dans un topic. Vois les <a href="topics.html">topics</a>.</li>
+<li><span class="ui-path"><span class="ui">Déplacer vers</span></span>, pour la classer dans un topic. Vois les <a href="topics.html">Topics</a>.</li>
 <li><span class="ui-path"><span class="ui">Archiver</span></span> : la conversation quitte la liste et passe sous le pli « Archivées » au bas de la colonne. Archiver supprime aussi ses points de retour en arrière.</li>
 <li><span class="ui-path"><span class="ui">Supprimer</span></span> : supprime la conversation après confirmation. Pour une discussion personnelle, son dossier et ta mémoire personnelle sont conservés.</li>
 </ul>
@@ -168,7 +172,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Thèmes du guide"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>Tous les thèmes</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Parcourir par thème</span><span hidden>Ouvrir tout le guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">
@@ -221,9 +233,16 @@
     <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
   </footer>
 
-  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture du produit">
-    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Agrandir</button><button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture d’écran du produit">
+    <div class="viewer-toolbar">
+      <p data-zoom-title></p>
+      <button type="button" class="viewer-size" data-zoom-size aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7.5 10.5h6"/><path d="M10.5 7.5v6"/></svg> <span>Agrandir</span></button>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="zoom-viewport">
+      <p class="viewer-message" data-zoom-message role="status" hidden></p>
+      <div class="zoom-frame"><img data-zoom-image alt=""></div>
+    </div>
   </dialog>
 </body>
 </html>

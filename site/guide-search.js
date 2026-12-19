@@ -1,3 +1,83 @@
+// Normalize the local index once, including the headings that can be deep-linked.
+function guideSearchIndex(pages, french) {
+  const clean = (text) => normalizeSearch(text).replace(/[^a-z0-9]+/g, ' ').trim()
+  const generic = new Set((french
+    ? 'utiliser ouvrir acceder activer desactiver ajouter configurer changer voir trouver'
+    : 'use open access enable disable add configure set up change view find'
+  ).split(' '))
+  const entries = pages.map((page) => {
+    const terms = clean(page.terms)
+    return {
+      page, title: clean(page.title), terms, keywords: terms.split(' ').filter((word) => !noiseWords.has(word)).join(' '),
+      detail: clean([page.topic, page.summary, page.slug].join(' ')),
+      headings: page.headings.map((heading) => ({ heading, text: clean(heading.text) })),
+    }
+  })
+
+  function rank(words, phrase) {
+    // At most one result per page. A literal heading always opens that section.
+    const short = words.join(' ')
+    const subjects = words.filter((word) => !generic.has(word)).length
+    const results = []
+    for (const { page, title, terms, keywords, detail, headings } of entries) {
+      let best = 0
+      let section = ''
+      let heading
+      for (const candidate of headings) {
+        const count = words.filter((word) => candidate.text.includes(word)).length
+        if (count > best || (count === best && candidate.text.includes(phrase) && !section.includes(phrase)) ||
+            candidate.text === phrase) {
+          best = count
+          section = candidate.text
+          heading = candidate.heading
+          if (section === phrase) break
+        }
+      }
+      // The short label leads the terms. Prefer “Projects” over an incidental
+      // mention of “project” in another title.
+      const named = terms.startsWith(phrase) || terms.startsWith(short)
+      let score = (title.includes(phrase) ? 10 : 0) + (named ? 14 : 0)
+      if (words.length > 1 && (terms.includes(phrase) || keywords.includes(short))) score += 7
+      let found = 0
+      for (const word of words) {
+        if (title.includes(word)) score += 6
+        else if (terms.includes(word)) score += 5
+        else if (section.includes(word)) score += 4
+        else if (detail.includes(word)) score++
+        else continue
+        found++
+      }
+      if (!enoughTerms(found, words.length, subjects)) continue
+      score += found * 3
+      const specific = section === phrase ||
+        (best === words.length && !title.includes(phrase) && !named && !terms.includes(phrase))
+      // “Open project” in one heading beats “project” in the page title
+      // and “open” in a heading about a different task.
+      if (specific && words.length > 1) score += 6
+      const exact = title === phrase ? 2 : section === phrase ? 1 : 0
+      results.push({ page, heading: specific ? heading : null, score, exact })
+    }
+    return results.sort((a, b) => b.exact - a.exact || b.score - a.score)
+  }
+
+  return (value) => {
+    const phrase = clean(value)
+    if (!phrase) return { words: [], matches: [] }
+    let words = questionWords(phrase)
+    let matches = rank(words, phrase)
+    // Only fall back to “voice mode” if “enable voice mode” finds nothing.
+    // Keep unknown nouns so a missing subject still produces an empty list.
+    if (!matches.length && words.length > 1) {
+      const shorter = words.filter((word) => !generic.has(word))
+      if (shorter.length && shorter.length < words.length) {
+        words = shorter
+        matches = rank(words, words.join(' '))
+      }
+    }
+    return { words, matches }
+  }
+}
+
 // Shared by the documentation index and every article. The localized index
 // is fetched once, only when the reader opens the finder.
 (() => {
@@ -10,45 +90,108 @@
   const list = dialog.querySelector('.guide-results')
   const status = dialog.querySelector('[role="status"]')
   const browse = dialog.querySelector('.guide-browse')
+  const directory = dialog.querySelector('.guide-directory')
+  const sections = directory.querySelector('.guide-sections')
+  const title = directory.querySelector('h2')
+  const articles = directory.querySelector('.guide-articles')
+  const closeButton = dialog.querySelector('[data-dialog-close]')
+  const compact = matchMedia('(max-width: 48em)')
   const base = new URL('guide/', browse.href)
   const french = document.documentElement.lang === 'fr'
   const topic = document.querySelector('.guide-hero')?.dataset.section
-  const normalize = (text) => normalizeSearch(text).replace(/[^a-z0-9]+/g, ' ').trim()
+  let search
   let pages
   let loading = false
   let selected = 0
+  let browsing = false
 
-  // Return one link per guide. A match in a more specific heading can take
-  // the reader straight there, using the same id as the table of contents.
-  function match(page, words, phrase) {
-    const title = normalize(page.title)
-    const terms = normalize(page.terms)
-    const detail = normalize(page.topic + ' ' + page.summary)
-    let best = 0
-    let heading
-    for (const section of page.headings) {
-      const text = normalize(section.text)
-      const score = words.filter((word) => text.includes(word)).length
-      if (score > best) {
-        best = score
-        heading = section
+  // Keep the index useful with just a pointer. On small screens the same
+  // columns become successive views, so no sideways scrolling is required.
+  function showDirectory(visible) {
+    directory.hidden = !visible
+    list.hidden = status.hidden = visible
+    browse.firstElementChild.hidden = visible
+    browse.lastElementChild.hidden = !visible
+    if (!visible) return
+    input.setAttribute('aria-expanded', 'false')
+    input.removeAttribute('aria-activedescendant')
+    directory.removeAttribute('data-reading')
+    if (!sections.childElementCount) {
+      const topics = new Map(pages.map((page) => [page.section, page.topic]))
+      for (const [id, label] of topics) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.dataset.section = id
+        button.textContent = label
+        const count = document.createElement('span')
+        count.textContent = pages.filter((page) => page.section === id).length
+        button.append(count)
+        button.addEventListener('click', () => {
+          choose(button)
+          directory.setAttribute('data-reading', '')
+          if (compact.matches) title.focus({ preventScroll: true })
+        })
+        sections.append(button)
       }
+      choose(sections.querySelector('[data-section="' + topic + '"]') || sections.firstElementChild)
     }
-    const section = normalize(heading?.text || '')
-    // The short label leads the terms. Prefer “Projects” over an incidental
-    // mention of “project” in another title.
-    const named = terms.startsWith(phrase)
-    let score = (title.includes(phrase) ? 10 : 0) + (named ? 14 : 0)
-    for (const word of words) {
-      if (title.includes(word)) score += 6
-      else if (section.includes(word)) score += 4
-      else if (terms.includes(word)) score += 3
-      else if (detail.includes(word)) score++
-      else return null
-    }
-    const specific = best === words.length && !title.includes(phrase) && !named
-    return { page, heading: specific ? heading : null, score }
+    activeSection().focus()
   }
+
+  function activeSection() {
+    return sections.querySelector('[aria-pressed="true"]')
+  }
+
+  function choose(button) {
+    for (const entry of sections.children) {
+      entry.setAttribute('aria-pressed', String(entry === button))
+      entry.tabIndex = entry === button || compact.matches ? 0 : -1
+    }
+    const group = pages.filter((page) => page.section === button.dataset.section)
+    title.textContent = group[0].topic
+    title.dataset.section = button.dataset.section
+    articles.replaceChildren(...group.map((page) => {
+      const link = document.createElement('a')
+      link.href = new URL(page.slug + '.html', base)
+      if (location.pathname === link.pathname) link.setAttribute('aria-current', 'page')
+      const name = document.createElement('strong')
+      name.textContent = page.title
+      const summary = document.createElement('span')
+      summary.textContent = page.summary
+      link.append(name, summary)
+      return link
+    }))
+    articles.scrollTop = 0
+  }
+
+  function backToTopics() {
+    directory.removeAttribute('data-reading')
+    activeSection().focus()
+  }
+  directory.querySelector('.guide-return').addEventListener('click', backToTopics)
+  directory.addEventListener('keydown', (event) => {
+    const row = event.target.closest('.guide-sections button, .guide-articles a')
+    if (event.key === 'ArrowLeft' && !sections.contains(event.target)) {
+      backToTopics()
+    } else if (event.key === 'ArrowRight' && sections.contains(row)) {
+      row.click()
+      articles.firstElementChild.focus()
+    } else if (row && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+      const entries = row.parentElement.children
+      const i = Array.prototype.indexOf.call(entries, row)
+      const next = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: -1 }
+      const target = entries[(next[event.key] + entries.length) % entries.length]
+      if (!compact.matches && sections.contains(row)) choose(target)
+      target.focus()
+    } else return
+    event.preventDefault()
+  })
+  compact.addEventListener('change', () => {
+    if (!sections.childElementCount) return
+    for (const entry of sections.children) entry.tabIndex = compact.matches || entry === activeSection() ? 0 : -1
+    // Do not hide a reader's focus if they turn the phone sideways.
+    if (!directory.hidden) directory.toggleAttribute('data-reading', !sections.contains(document.activeElement))
+  })
 
   function select(index) {
     const options = list.querySelectorAll('a')
@@ -63,15 +206,16 @@
 
   function render() {
     if (!pages) return
-    const phrase = normalize(input.value)
-    const words = phrase ? [...new Set(phrase.split(' '))] : []
+    if (browsing) return showDirectory(true)
+    if (!directory.hidden) showDirectory(false)
+    const { words, matches } = search(input.value)
     // In an article, the empty finder offers the other pages of its topic.
     // On the main docs page it starts with the first steps.
     const group = pages.find((page) => page.section === topic) || pages[0]
-    const matches = phrase
-      ? pages.map((page) => match(page, words, phrase)).filter(Boolean).sort((a, b) => b.score - a.score)
-      : pages.filter((page) => page.topic === group.topic && !location.pathname.endsWith('/' + page.slug + '.html')).map((page) => ({ page }))
-    const items = matches.map(({ page, heading }, index) => {
+    const suggestions = words.length ? matches : pages.filter((page) =>
+      page.section === group.section && !location.pathname.endsWith('/' + page.slug + '.html')
+    ).map((page) => ({ page }))
+    const items = suggestions.map(({ page, heading }, index) => {
       const item = document.createElement('li')
       item.setAttribute('role', 'presentation')
       const link = document.createElement('a')
@@ -83,7 +227,7 @@
       const title = document.createElement('strong')
       title.textContent = heading?.text || page.title
       link.append(title)
-      if (phrase) {
+      if (words.length) {
         if (page.section) link.dataset.section = page.section
         const context = document.createElement('span')
         context.textContent = heading ? page.title : page.topic
@@ -99,17 +243,25 @@
     input.setAttribute('aria-expanded', String(items.length > 0))
     select(0)
     const count = items.length
-    if (!phrase && group.section) status.dataset.section = group.section
+    if (!words.length && group.section) status.dataset.section = group.section
     else delete status.dataset.section
-    if (!phrase) status.textContent = group.topic
+    if (!words.length) status.textContent = group.topic
     else if (!count) status.textContent = french ? 'Aucun résultat. Essaie un autre mot.' : 'No results. Try another word.'
     else status.textContent = count + (french ? ' résultat' : ' result') + (count > 1 ? 's' : '')
   }
 
-  async function open() {
-    dialog.showModal()
-    input.focus()
-    input.select()
+  async function open(byTopic = false) {
+    // When the reader asks for topics, leave the phone keyboard down.
+    browsing = byTopic
+    input.autofocus = !browsing
+    closeButton.autofocus = browsing
+    if (browsing) input.value = ''
+    showDirectory(false)
+    if (!dialog.open) dialog.showModal()
+    if (!browsing) {
+      input.focus()
+      input.select()
+    }
     // A quick close and reopen can happen while the index is still in flight.
     if (loading) return
     if (!pages) {
@@ -119,7 +271,10 @@
         const response = await fetch(new URL('search.json', base))
         if (!response.ok) throw new Error()
         const index = await response.json()
-        if (!Array.isArray(index) || !index.length) throw new Error()
+        if (!Array.isArray(index) || !index.length || index.some((page) =>
+          !page?.section || !page.title || !page.topic || !Array.isArray(page.headings) || !/^[a-z0-9-]+$/.test(page.slug)
+        )) throw new Error()
+        search = guideSearchIndex(index, french)
         pages = index
       } catch {
         status.textContent = french ? 'Recherche indisponible. Le guide reste accessible par thème.' : 'Search unavailable. Browse the guide by topic.'
@@ -134,17 +289,43 @@
   trigger.querySelector('kbd').textContent = /Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
   slot.prepend(trigger)
   trigger.hidden = false
-  trigger.addEventListener('click', open)
+  trigger.addEventListener('click', () => open())
+  const shortcut = document.querySelector('.page-intro a[href="#guides"]')
+  shortcut?.setAttribute('aria-haspopup', 'dialog')
+  shortcut?.addEventListener('click', (event) => {
+    if (!isPlainClick(event)) return
+    event.preventDefault()
+    open(true)
+  })
+  browse.addEventListener('click', (event) => {
+    // Stay a normal link if the index failed to load, or the reader
+    // explicitly asked for every page in one list.
+    if (!isPlainClick(event) || !pages || browsing) return
+    event.preventDefault()
+    open(true)
+  })
+  fitSearchDialog(dialog, input)
   document.addEventListener('keydown', (event) => {
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return
-    if (document.querySelector('dialog[open]')) return
+    if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open]:not(.guide-search)')) return
     event.preventDefault()
-    open()
+    if (dialog.open) {
+      input.focus()
+      input.select()
+    } else open()
   })
-  input.addEventListener('input', render)
+  input.addEventListener('input', () => {
+    browsing = false
+    render()
+  })
   input.addEventListener('keydown', (event) => {
     if (event.isComposing) return
-    if (event.key === 'Enter') list.querySelector('[aria-selected="true"]')?.click()
+    if (browsing && ['ArrowUp', 'ArrowDown', 'Enter'].includes(event.key)) {
+      if (!directory.hidden) {
+        if (compact.matches && directory.hasAttribute('data-reading')) articles.firstElementChild.focus()
+        else activeSection().focus()
+      }
+    } else if (event.key === 'Enter') list.querySelector('[aria-selected="true"]')?.click()
     else if (event.key === 'ArrowDown') select(selected + 1)
     else if (event.key === 'ArrowUp') select(selected - 1)
     else if (event.key === 'Escape') dialog.close()

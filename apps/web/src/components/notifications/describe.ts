@@ -144,7 +144,7 @@ export function describeNotification(notification: InAppNotification, t: typeof 
         icon: CalendarX2,
         title: t('toast.scheduleFailed.title'),
         headline: notification.taskName,
-        detail: notification.error,
+        detail: notification.pausedAfter !== undefined ? t('toast.scheduleFailed.paused', { max: notification.pausedAfter }) : notification.error,
         openLabel: t('toast.scheduleFailed.open'),
         target: { to: `/p/${notification.projectId}/schedules/${notification.taskId}` },
       }

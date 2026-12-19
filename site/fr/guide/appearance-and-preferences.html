@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Régler ton apparence et tes préférences personnelles: guide de Sillage</title>
+  <title>Régler ton apparence et tes préférences personnelles : guide de Sillage</title>
   <meta name="description" content="Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.">
   <link rel="canonical" href="https://usesillage.dev/fr/guide/appearance-and-preferences.html">
   <link rel="alternate" type="text/markdown" href="appearance-and-preferences.md">
@@ -15,7 +15,7 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
   <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../../style.css?v=trace-5">
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -26,10 +26,13 @@
   <meta property="og:description" content="Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.">
   <meta property="og:url" content="https://usesillage.dev/fr/guide/appearance-and-preferences.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../../guide-search.js?v=trace-1" defer></script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -52,6 +55,7 @@
           <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-admin">Administration</a></p>
           <h1>Régler ton apparence et tes préférences personnelles</h1>
           <p class="lede">Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
           
         </div>
         <aside class="guide-card" aria-label="Où le trouver">
@@ -72,7 +76,7 @@
       </nav>
       <article class="guide-article">
         <div class="guide-body">
-<p>Presque tout l’aspect et le comportement de Sillage se règle à ta main, et les réglages suivent ton compte : une autre personne sur la même instance garde les siens. Deux dépendent de l’appareil : la langue de l’interface et les sons. Cette page les passe en revue. Les notifications ont leur propre page : voir <a href="activity-and-notifications.html">activity-and-notifications</a>.</p>
+<p>Presque tout l’aspect et le comportement de Sillage se règle à ta main, et les réglages suivent ton compte : une autre personne sur la même instance garde les siens. Deux dépendent de l’appareil : la langue de l’interface et les sons. Cette page les passe en revue. Les notifications ont leur propre page : voir <a href="activity-and-notifications.html">Activité et notifications</a>.</p>
 <h2 id="langue-fuseau-horaire-et-format-de-l-heure" data-alternate="language-time-zone-and-time-format">Langue, fuseau horaire et format de l’heure<a class="anchor" href="#langue-fuseau-horaire-et-format-de-l-heure" aria-label="Lien vers cette section">#</a></h2>
 <p>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Général</span></span>.</p>
 <ul>
@@ -101,7 +105,7 @@
 <p><span class="ui-path"><span class="ui">Coloration syntaxique</span></span> choisit le thème de couleurs du code dans le fil, les appels d’outils, les diffs et l’éditeur. Le thème à fort contraste garde sa propre palette.</p>
 <h3 id="agent-outils-et-reflexion" data-alternate="agent-tools-and-thinking">Agent : outils et réflexion<a class="anchor" href="#agent-outils-et-reflexion" aria-label="Lien vers cette section">#</a></h3>
 <ul>
-<li><span class="ui-path"><span class="ui ui-long">Outils dans les conversations</span></span> choisit comment les outils apparaissent : <span class="ui-path"><span class="ui">Lignes discrètes</span></span> (par défaut), <span class="ui-path"><span class="ui">Chronologie</span></span>, <span class="ui-path"><span class="ui">Par intention</span></span>, <span class="ui-path"><span class="ui">Aperçus utiles</span></span>, <span class="ui-path"><span class="ui">Console compacte</span></span>, <span class="ui-path"><span class="ui">Classique</span></span> ou <span class="ui-path"><span class="ui">Sobre</span></span>. Les séquences terminées se replient quand l’agent reprend la parole, sans interrompre ta lecture. Voir <a href="tool-activity.html">tool-activity</a>.</li>
+<li><span class="ui-path"><span class="ui ui-long">Outils dans les conversations</span></span> choisit comment les outils apparaissent : <span class="ui-path"><span class="ui">Lignes discrètes</span></span> (par défaut), <span class="ui-path"><span class="ui">Chronologie</span></span>, <span class="ui-path"><span class="ui">Par intention</span></span>, <span class="ui-path"><span class="ui">Aperçus utiles</span></span>, <span class="ui-path"><span class="ui">Console compacte</span></span>, <span class="ui-path"><span class="ui">Classique</span></span> ou <span class="ui-path"><span class="ui">Sobre</span></span>. Les séquences terminées se replient quand l’agent reprend la parole, sans interrompre ta lecture. Voir <a href="tool-activity.html">Activité des outils</a>.</li>
 <li><span class="ui-path"><span class="ui">Réflexion</span></span> choisit comment la réflexion de l’agent apparaît : <span class="ui-path"><span class="ui">Repliée</span></span> garde une ligne par pensée avec sa durée, sur laquelle tu cliques pour lire ; <span class="ui-path"><span class="ui">En direct</span></span> l’ouvre pendant que l’agent l’écrit et la replie quand la réponse commence ; <span class="ui-path"><span class="ui">Masquée</span></span> la retire du fil. Seul l’affichage change : la réflexion passée revient quand tu rebascules.</li>
 </ul>
 <p>Si tu as dit à la discussion de bienvenue que tu n’es pas technique, tu pars de <span class="ui-path"><span class="ui">Sobre</span></span> et <span class="ui-path"><span class="ui">Masquée</span></span> tant que tu n’as pas choisi ; un choix fait ici reste, même s’il correspond au réglage par défaut.</p>
@@ -139,7 +143,15 @@
     </div>
     <p class="guide-search-status" role="status" aria-live="polite"></p>
     <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
-    <a class="link guide-browse" href="../docs.html#guides">Parcourir par thème</a>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Thèmes du guide"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>Tous les thèmes</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Parcourir par thème</span><span hidden>Ouvrir tout le guide</span></a>
   </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">

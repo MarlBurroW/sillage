@@ -13,7 +13,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=trace-5">
+  <link rel="stylesheet" href="style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -24,9 +24,12 @@
   <meta property="og:description" content="What Sillage keeps on your machine, every request it makes on its own, how accounts and agents are protected, its limits, and how to report a vulnerability.">
   <meta property="og:url" content="https://usesillage.dev/security.html">
   <meta property="og:image" content="https://usesillage.dev/og/security.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A padlock and a lifebuoy illustrate security and privacy in Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -54,7 +57,7 @@
     <section class="page-intro wrap" aria-labelledby="security-title">
       <h1 id="security-title">Security and privacy</h1>
       <p class="lede">Sillage runs coding agents that read and change files on a machine you own. Here is what it keeps, what it sends, who can reach it, and where its protection stops.</p>
-      <p class="security-checked">Checked against the code of <a href="changelog.html#v0.53.0">v0.53.0</a> on <time datetime="2026-12-04">4 December 2026</time>.</p>
+      <p class="security-checked">For Sillage <a href="changelog.html#v0.61.0">v0.61.0</a>, updated <time datetime="2026-12-19">19 December 2026</time>.</p>
     </section>
     <nav class="chapter-nav" aria-label="On this page">
       <div class="wrap">
@@ -112,12 +115,13 @@
             <tr><th scope="row">MCP servers with OAuth sign-in</th><td><div class="column-label" aria-hidden="true">When</div><div>When you sign in, then when an agent’s request needs a fresh token</div></td><td><div class="column-label" aria-hidden="true">What for</div><div>Sign-in, token renewal and the agents’ requests to that server</div></td></tr>
             <tr><th scope="row">Feeds you add</th><td><div class="column-label" aria-hidden="true">When</div><div>Hourly, once news is switched on (off by default)</div></td><td><div class="column-label" aria-hidden="true">What for</div><div>Headlines while agents work</div></td></tr>
             <tr><th scope="row">Browser push services</th><td><div class="column-label" aria-hidden="true">When</div><div>When a session needs you, on Server, if you turned notifications on</div></td><td><div class="column-label" aria-hidden="true">What for</div><div>Notifications</div></td></tr>
-            <tr><th scope="row">Addresses you configure</th><td><div class="column-label" aria-hidden="true">When</div><div>Webhook calls and dictation, when you set them up</div></td><td><div class="column-label" aria-hidden="true">What for</div><div>Automations, speech to text</div></td></tr>
+            <tr><th scope="row">Webhook addresses you configure</th><td><div class="column-label" aria-hidden="true">When</div><div>When a webhook runs</div></td><td><div class="column-label" aria-hidden="true">What for</div><div>Automations</div></td></tr>
+            <tr><th scope="row">Your voice providers</th><td><div class="column-label" aria-hidden="true">When</div><div>When you dictate or use voice mode</div></td><td><div class="column-label" aria-hidden="true">What for</div><div>The transcription service receives microphone audio. Optional cleanup sends the transcript to a model. ElevenLabs, Mistral or Google receives the text you ask Sillage to read aloud.</div></td></tr>
           </tbody>
         </table>
         <div class="leaves-notes">
           <p>Grok Build and GitHub Copilot CLI run with their client telemetry switched off, and OpenCode with sharing off. Claude Code, Codex and Antigravity keep their own settings.</p>
-          <p>An image a message embeds from a web address is loaded by your browser from that address. Fonts ship with Sillage: nothing is fetched from a font service.</p>
+          <p>Your browser loads external images in messages from their original addresses. Sillage bundles its interface fonts. HTML mockups in a conversation run in a sandbox and can load scripts, styles, images and fonts from <a class="link" href="https://github.com/MarlBurroW/sillage/blob/v0.61.0/packages/protocol/src/mockups.ts">approved hosts</a>, including Google Fonts.</p>
         </div>
       </div>
     </section>
@@ -127,7 +131,7 @@
         <div class="split-text">
           <h2 id="access-title">Who can reach it</h2>
           <p>Server listens on <code>127.0.0.1</code>, port 7317. Reach it through Tailscale, another VPN or an HTTPS reverse proxy, and never expose that port to the internet directly.</p>
-          <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/remote-access.md">Remote access guide</a>
+          <a class="link" href="guide/remote-access.html">Remote access guide</a>
         </div>
         <div class="facts">
             <div><h3>Accounts on Server</h3><p>Passwords are hashed with Argon2id. A session is a random token, stored hashed, in an HttpOnly cookie that is Secure over HTTPS, valid 30 days. Changing a password signs out the account’s other sessions. There is no two-factor authentication yet.</p></div>
@@ -150,7 +154,7 @@
             <div><h3>Agents starting agents</h3><p>A session that starts another one cannot give it wider permissions, and an API key needs the autonomous tasks scope to run without approvals.</p></div>
             <div><h3>Containing a task</h3><p>Give a task its own worktree so it works on its own branch, and turn on checkpoints to put files back as they were before a turn.</p></div>
             <div><h3>Your GitHub access</h3><p>The GitHub token you connect in Sillage reaches the <code>git</code> and <code>gh</code> commands of your own sessions, after any sign-in the machine already has. Copilot sessions never receive it.</p></div>
-            <div><h3>Your own browser</h3><p>With the Sillage extension, agents act in your Chrome, signed in to your accounts. That is off until you link a browser yourself, and it lasts only while the extension’s switch is on, for your own conversations. The tabs an agent uses are framed in Sillage’s colours, and you can take one back at any time. The extension has its own <a class="link" href="extension-privacy.html">privacy policy</a>.</p></div>
+            <div><h3>Your own browser</h3><p>With the Sillage extension, agents act in your Chrome, signed in to your accounts. That is off until you link a browser yourself, and it lasts only while the extension’s switch is on, for your own conversations. The tabs an agent uses are framed in Sillage’s colors, and you can take one back at any time. The extension has its own <a class="link" href="extension-privacy.html">privacy policy</a>.</p></div>
             <div><h3>Shared servers</h3><p>Server accounts are meant for people you trust. Every agent runs under the same system account, so accounts separate projects and settings, not files. Do not host people you would not give a shell to.</p></div>
         </div>
       </div>

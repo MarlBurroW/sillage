@@ -1,6 +1,6 @@
-import type { ConversationDto } from '@sillage/protocol'
+import { configAccount, type ConversationDto } from '@sillage/protocol'
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { modelsAccount, useAgentModels } from '../../lib/agents'
+import { useAgentModels } from '../../lib/agents'
 import { useConversationConfig } from '../../lib/conversation-config'
 import { useProjectInstructions } from '../../lib/instructions'
 import { useMcpServers } from '../../lib/mcp'
@@ -41,7 +41,7 @@ function ReadAhead({ conversation }: { conversation: ConversationDto }) {
   const quota = useStatusBar().items.some((item) => item.key === 'quota' && item.on)
   useProjectInstructions(conversation.projectId ?? undefined)
   useMcpServers()
-  useAgentModels(conversation.agent, true, config && modelsAccount(config))
+  useAgentModels(conversation.agent, true, config && configAccount(config))
   useAgentUsage(conversation.agent, quota, usageAccountOf(config))
   return null
 }

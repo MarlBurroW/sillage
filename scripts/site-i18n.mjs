@@ -35,8 +35,8 @@ const RAW = new Set(['script', 'style'])
 // Inline elements a text may contain. The opaque ones are kept whole: icons, images, code.
 const INLINE = new Set(['a', 'abbr', 'b', 'br', 'code', 'em', 'i', 'img', 'kbd', 'mark', 'picture', 'q', 's', 'small', 'span', 'strong', 'sub', 'sup', 'svg', 'time', 'u', 'wbr'])
 const OPAQUE = new Set(['br', 'code', 'img', 'kbd', 'picture', 'svg', 'wbr'])
-const TRANSLATED_ATTRIBUTES = new Set(['alt', 'title', 'aria-label', 'placeholder'])
-const TRANSLATED_META = new Set(['description', 'og:title', 'og:description', 'twitter:title', 'twitter:description'])
+const TRANSLATED_ATTRIBUTES = new Set(['alt', 'title', 'aria-label', 'placeholder', 'data-keywords'])
+const TRANSLATED_META = new Set(['description', 'og:title', 'og:description', 'og:image:alt', 'twitter:title', 'twitter:description'])
 const URL_ATTRIBUTES = new Set(['href', 'src', 'poster', 'data-poster'])
 // Article slugs are shared, but heading ids come from the localized Markdown.
 const guideHeading = (name, value) => name === 'href' && /^guide\/[a-z0-9-]+\.html#.+/.test(value)
@@ -277,7 +277,9 @@ function rewriteTag(tag, html, context) {
   for (const { name, value, valueStart, valueEnd } of parsed.attrs) {
     if (value === null) continue
     let next = value
-    if (TRANSLATED_ATTRIBUTES.has(name) && /\p{L}/u.test(value)) next = typeset(language, lookup(value))
+    // Keep the terms used by the CLIs searchable alongside the local vocabulary.
+    if (name === 'data-keywords') next = [...new Set((value + ' ' + lookup(value)).split(/\s+/))].join(' ')
+    else if (TRANSLATED_ATTRIBUTES.has(name) && /\p{L}/u.test(value)) next = typeset(language, lookup(value))
     else if (name === 'content' && parsed.name === 'meta' && TRANSLATED_META.has(property || '')) next = typeset(language, lookup(value))
     else if (name === 'content' && property === 'og:url') next = pageUrl(page, language)
     else if (name === 'content' && property === 'og:locale') next = LANGUAGES[language].locale
@@ -291,7 +293,7 @@ function rewriteTag(tag, html, context) {
     else if (parsed.name === 'track' && name === 'label') next = LANGUAGES[language].name
     else if (guideHeading(name, value)) next = lookup(value)
     else if (URL_ATTRIBUTES.has(name) && rel !== 'alternate') next = rewriteUrl(localizedMedia(value, language))
-    else if (name === 'srcset') next = value.split(',').map((candidate) => candidate.trim().replace(/^\S+/, (url) => rewriteUrl(url))).join(', ')
+    else if (name === 'srcset') next = value.split(',').map((candidate) => candidate.trim().replace(/^\S+/, (url) => rewriteUrl(localizedMedia(url, language)))).join(', ')
     if (next !== value) edits.push({ start: valueStart, end: valueEnd, text: next.replace(/"/g, '&quot;') })
   }
   for (const edit of edits.sort((a, b) => b.start - a.start)) out = out.slice(0, edit.start) + edit.text + out.slice(edit.end)

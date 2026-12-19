@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 import { posix, resolve } from 'node:path'
 import type {
@@ -16,6 +15,7 @@ import type {
   GitResetMode,
   GitStashDto,
 } from '@sillage/protocol'
+import { GitRunError, runGit, type GitMode, type GitRunResult } from './platform/git-runner.js'
 
 /** Panel git workflow: everyday repository operations without a terminal, covering index, commits, branches, remotes and stash. Separate from display-only `git.ts`: functions here modify user repositories, and git errors become translatable codes often offering remedies (force, stash, rebase). Always use git itself: repository hooks, configuration (`pull.rebase`, `commit.gpgsign`, `core.hooksPath`) and credential helpers behave exactly as in the user's shell. */
 
@@ -41,60 +41,35 @@ export class GitActionError extends Error {
 }
 
 interface RunOptions {
+  /** Chosen per call: the same helpers serve the panel's reads and its writes. */
+  mode: GitMode
   timeout?: number
   env?: NodeJS.ProcessEnv
   input?: string
 }
 
-interface RunResult {
-  code: number
-  stdout: string
-  stderr: string
+type RunResult = GitRunResult
+
+/** Runs git and returns output regardless of exit code: callers know whether nonzero means an error (empty commit) or state (merge conflicts). Only missing git, timeouts and runaway output throw. */
+async function exec(cwd: string, args: string[], options: RunOptions): Promise<RunResult> {
+  try {
+    return await runGit(cwd, args, {
+      mode: options.mode,
+      timeout: options.timeout ?? READ_TIMEOUT_MS,
+      env: options.env,
+      input: options.input,
+    })
+  } catch (error) {
+    if (!(error instanceof GitRunError)) throw error
+    if (error.reason === 'timeout') throw new GitActionError('git_timeout', error.message)
+    // Output past the buffer stays a plain failure: the panel shows `git_failed` with this detail,
+    // whereas `git_timeout` has a fixed text that would blame the clock.
+    throw new GitActionError('git_failed', error.message)
+  }
 }
 
-/** Runs git and returns output regardless of exit code: callers know whether nonzero means an error (empty commit) or state (merge conflicts). Only missing git and timeouts throw. */
-function exec(cwd: string, args: string[], options: RunOptions = {}): Promise<RunResult> {
-  return new Promise((resolvePromise, reject) => {
-    const child = execFile(
-      'git',
-      args,
-      {
-        cwd,
-        timeout: options.timeout ?? READ_TIMEOUT_MS,
-        maxBuffer: 16 * 1024 * 1024,
-        env: { ...process.env, ...options.env },
-      },
-      (error, stdout, stderr) => {
-        if (error) {
-          const failure = error as NodeJS.ErrnoException & {
-            killed?: boolean
-            signal?: string | null
-            code?: unknown
-          }
-          if (failure.killed || failure.signal === 'SIGTERM') {
-            reject(new GitActionError('git_timeout', `git ${args[0]} took too long and was stopped.`))
-            return
-          }
-          if (typeof failure.code !== 'number') {
-            reject(new GitActionError('git_failed', `git could not be started: ${failure.message}`))
-            return
-          }
-          resolvePromise({ code: failure.code, stdout, stderr })
-          return
-        }
-        resolvePromise({ code: 0, stdout, stderr })
-      },
-    )
-
-    if (options.input !== undefined && child.stdin) {
-      child.stdin.on('error', () => {})
-      child.stdin.end(options.input)
-    }
-  })
-}
-
-/** Read whose failure is an error: return output or throw. */
-async function read(cwd: string, args: string[], options: RunOptions = {}): Promise<string> {
+/** Run whose failure is an error: return output or throw. */
+async function run(cwd: string, args: string[], options: RunOptions): Promise<string> {
   const result = await exec(cwd, args, options)
   if (result.code !== 0) throw classify(result, args)
   return result.stdout
@@ -311,7 +286,7 @@ function parsePorcelain(raw: string): Porcelain {
 
 /** Pending git operation inferred from marker files git keeps in its directory, the same files its shell prompt reads. */
 async function readOperation(cwd: string): Promise<GitOperation | null> {
-  const raw = await read(cwd, [
+  const raw = await run(cwd, [
     'rev-parse',
     '--git-path', 'rebase-merge',
     '--git-path', 'rebase-apply',
@@ -319,7 +294,7 @@ async function readOperation(cwd: string): Promise<GitOperation | null> {
     '--git-path', 'CHERRY_PICK_HEAD',
     '--git-path', 'REVERT_HEAD',
     '--git-path', 'BISECT_LOG',
-  ])
+  ], { mode: 'read' })
   const [rebaseMerge, rebaseApply, merge, cherryPick, revert, bisect] = raw
     .trim()
     .split('\n')
@@ -345,23 +320,23 @@ async function readOperation(cwd: string): Promise<GitOperation | null> {
   return null
 }
 
-/** Full repository state in one read. Launch git reads concurrently to avoid multiplying tab opening time. Use `GIT_OPTIONAL_LOCKS=0` for status: otherwise refreshing the stat cache takes an index lock and can collide with an agent committing. Returns null outside repositories because projects may target arbitrary directories. */
+/** Full repository state in one read. Launch git reads concurrently to avoid multiplying tab opening time. Read mode (`GIT_OPTIONAL_LOCKS=0`) matters most for status: otherwise refreshing the stat cache takes an index lock and can collide with an agent committing. Returns null outside repositories because projects may target arbitrary directories. */
 export async function readRepoStatus(cwd: string): Promise<GitRepoStatusDto | null> {
-  const inside = await exec(cwd, ['rev-parse', '--is-inside-work-tree'])
+  const inside = await exec(cwd, ['rev-parse', '--is-inside-work-tree'], { mode: 'read' })
   if (inside.code !== 0 || inside.stdout.trim() !== 'true') return null
 
-  const quiet = { env: { GIT_OPTIONAL_LOCKS: '0' } }
+  const reading = { mode: 'read' } as const
   const [porcelain, stagedStat, unstagedStat, head, remotes, stashes, operation, prefix] =
     await Promise.all([
-      read(cwd, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all'], quiet),
-      exec(cwd, ['diff', '--cached', '--numstat', '--no-relative', '-z', '-M'], quiet),
-      exec(cwd, ['diff', '--numstat', '--no-relative', '-z', '-M'], quiet),
+      run(cwd, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all'], reading),
+      exec(cwd, ['diff', '--cached', '--numstat', '--no-relative', '-z', '-M'], reading),
+      exec(cwd, ['diff', '--numstat', '--no-relative', '-z', '-M'], reading),
       // Fails on repositories without commits: ordinary state rather than a failure.
-      exec(cwd, ['log', '-1', '--format=%H%x00%h%x00%s%x00%b']),
-      read(cwd, ['remote']),
-      exec(cwd, ['rev-list', '--walk-reflogs', '--count', 'refs/stash']),
+      exec(cwd, ['log', '-1', '--format=%H%x00%h%x00%s%x00%b'], reading),
+      run(cwd, ['remote'], reading),
+      exec(cwd, ['rev-list', '--walk-reflogs', '--count', 'refs/stash'], reading),
       readOperation(cwd),
-      read(cwd, ['rev-parse', '--show-prefix']),
+      run(cwd, ['rev-parse', '--show-prefix'], reading),
     ])
 
   const status = parsePorcelain(porcelain)
@@ -422,7 +397,7 @@ export async function readFileDiff(cwd: string, path: string, area: GitArea): Pr
   // Terminal preferences (colors, prefixes, external diff) are not
   // a unified patch usable by the interface.
   args.splice(1, 0, '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/')
-  const result = await exec(cwd, args, { env: { GIT_OPTIONAL_LOCKS: '0' } })
+  const result = await exec(cwd, args, { mode: 'read' })
   // --no-index can also exit 1 for inaccessible files. In that case,
   // empty output is not an empty diff: surface Git's error.
   const difference = area === 'untracked' && result.code === 1 && result.stdout.length > 0
@@ -436,27 +411,28 @@ export async function readFileDiff(cwd: string, path: string, area: GitArea): Pr
 
 /** Stages paths, or the whole working directory including deletions when none are given. */
 export async function stage(cwd: string, paths?: string[]): Promise<void> {
-  await read(cwd, paths ? ['add', '-A', '--', ...paths] : ['add', '-A'], { timeout: LOCAL_TIMEOUT_MS })
+  await run(cwd, paths ? ['add', '-A', '--', ...paths] : ['add', '-A'], { mode: 'write', timeout: LOCAL_TIMEOUT_MS })
 }
 
 /** Unstages without changing working files. Use `reset` rather than `restore --staged`: only the former works before the first commit. */
 export async function unstage(cwd: string, paths?: string[]): Promise<void> {
-  await read(cwd, paths ? ['reset', '-q', '--', ...paths] : ['reset', '-q'], { timeout: LOCAL_TIMEOUT_MS })
+  await run(cwd, paths ? ['reset', '-q', '--', ...paths] : ['reset', '-q'], { mode: 'write', timeout: LOCAL_TIMEOUT_MS })
 }
 
 /** Discards working-directory changes at these paths. Tracked files return to their index version; untracked files are deleted. Two commands are needed because `checkout` ignores untracked files and `clean` ignores tracked ones. Classify using the index rather than client input. */
 export async function discard(cwd: string, paths: string[]): Promise<void> {
-  const listed = await read(cwd, ['ls-files', '-z', '--', ...paths])
+  const listed = await run(cwd, ['ls-files', '-z', '--', ...paths], { mode: 'read' })
   const tracked = new Set(listed.split('\0').filter(Boolean))
   const untracked = paths.filter((path) => !tracked.has(path))
 
   if (tracked.size > 0) {
-    await read(cwd, ['checkout', '-q', '--', ...paths.filter((path) => tracked.has(path))], {
+    await run(cwd, ['checkout', '-q', '--', ...paths.filter((path) => tracked.has(path))], {
+      mode: 'write',
       timeout: LOCAL_TIMEOUT_MS,
     })
   }
   if (untracked.length > 0) {
-    await read(cwd, ['clean', '-f', '-d', '-q', '--', ...untracked], { timeout: LOCAL_TIMEOUT_MS })
+    await run(cwd, ['clean', '-f', '-d', '-q', '--', ...untracked], { mode: 'write', timeout: LOCAL_TIMEOUT_MS })
   }
 }
 
@@ -471,11 +447,11 @@ export async function commit(
   const result = await exec(
     cwd,
     ['commit', '--file=-', '--cleanup=whitespace', ...(options.amend ? ['--amend'] : [])],
-    { input: `${message.trimEnd()}\n`, timeout: LOCAL_TIMEOUT_MS, env: NO_EDITOR },
+    { mode: 'write', input: `${message.trimEnd()}\n`, timeout: LOCAL_TIMEOUT_MS, env: NO_EDITOR },
   )
   if (result.code !== 0) throw classify(result, ['commit'])
 
-  const hashes = await read(cwd, ['log', '-1', '--format=%H%x00%h'])
+  const hashes = await run(cwd, ['log', '-1', '--format=%H%x00%h'], { mode: 'read' })
   const [hash, shortHash] = hashes.trim().split('\0')
   return { hash: hash ?? '', shortHash: shortHash ?? '', summary: null, conflicts: false }
 }
@@ -493,13 +469,13 @@ function parseTrack(track: string): { ahead: number; behind: number; gone: boole
 
 /** Local and remote branches, newest commit first. `%(worktreepath)` identifies branches checked out elsewhere, which cannot be checked out here; show this instead of waiting for git to reject them. Exclude `origin/HEAD` by full name because `refname:short` abbreviates it as `origin`. */
 export async function readBranches(cwd: string): Promise<GitBranchesDto> {
-  const raw = await read(cwd, [
+  const raw = await run(cwd, [
     'for-each-ref',
     '--sort=-committerdate',
     '--format=%(refname)%00%(refname:short)%00%(objectname:short)%00%(committerdate:unix)%00%(subject)%00%(upstream:short)%00%(upstream:track)%00%(HEAD)%00%(worktreepath)',
     'refs/heads',
     'refs/remotes',
-  ])
+  ], { mode: 'read' })
 
   const local: GitBranchDto[] = []
   const remote: GitRemoteBranchDto[] = []
@@ -535,30 +511,31 @@ export async function createBranch(
   checkout: boolean,
 ): Promise<void> {
   const start = from ? [from] : []
-  await read(cwd, checkout ? ['switch', '-c', name, ...start] : ['branch', name, ...start], {
+  await run(cwd, checkout ? ['switch', '-c', name, ...start] : ['branch', name, ...start], {
+    mode: 'write',
     timeout: LOCAL_TIMEOUT_MS,
   })
 }
 
 /** Checks out local branches, remote branches or commits. `switch` requires three distinct commands: remote branches create tracking local branches of the same name; commits detach HEAD. Resolve reference types rather than guessing from names. */
 export async function checkout(cwd: string, ref: string): Promise<void> {
-  const isLocal = (await exec(cwd, ['rev-parse', '--verify', '--quiet', `refs/heads/${ref}`])).code === 0
+  const isLocal = (await exec(cwd, ['rev-parse', '--verify', '--quiet', `refs/heads/${ref}`], { mode: 'read' })).code === 0
   if (isLocal) {
-    await read(cwd, ['switch', ref], { timeout: LOCAL_TIMEOUT_MS })
+    await run(cwd, ['switch', ref], { mode: 'write', timeout: LOCAL_TIMEOUT_MS })
     return
   }
 
-  const isRemote = (await exec(cwd, ['rev-parse', '--verify', '--quiet', `refs/remotes/${ref}`])).code === 0
+  const isRemote = (await exec(cwd, ['rev-parse', '--verify', '--quiet', `refs/remotes/${ref}`], { mode: 'read' })).code === 0
   if (isRemote) {
-    await read(cwd, ['switch', '--track', ref], { timeout: LOCAL_TIMEOUT_MS })
+    await run(cwd, ['switch', '--track', ref], { mode: 'write', timeout: LOCAL_TIMEOUT_MS })
     return
   }
 
-  await read(cwd, ['switch', '--detach', ref], { timeout: LOCAL_TIMEOUT_MS })
+  await run(cwd, ['switch', '--detach', ref], { mode: 'write', timeout: LOCAL_TIMEOUT_MS })
 }
 
 export async function deleteBranch(cwd: string, name: string, force: boolean): Promise<void> {
-  await read(cwd, ['branch', force ? '-D' : '-d', name], { timeout: LOCAL_TIMEOUT_MS })
+  await run(cwd, ['branch', force ? '-D' : '-d', name], { mode: 'write', timeout: LOCAL_TIMEOUT_MS })
 }
 
 /** Finishes operations that may leave conflicts. Nonzero exit codes are errors only when the repository is not awaiting resolution: merges stopping on conflicts successfully did the requested work and await continuation. */
@@ -574,7 +551,7 @@ async function settle(cwd: string, result: RunResult, args: string[]): Promise<G
 
 export async function merge(cwd: string, ref: string): Promise<GitActionDto> {
   const args = ['merge', '--no-edit', ref]
-  return settle(cwd, await exec(cwd, args, { timeout: LOCAL_TIMEOUT_MS, env: NO_EDITOR }), args)
+  return settle(cwd, await exec(cwd, args, { mode: 'write', timeout: LOCAL_TIMEOUT_MS, env: NO_EDITOR }), args)
 }
 
 const ABORT: Record<GitOperation, string[]> = {
@@ -598,7 +575,7 @@ const CONTINUE: Record<GitOperation, string[]> = {
 export async function abortOperation(cwd: string): Promise<void> {
   const operation = await readOperation(cwd)
   if (!operation) throw new GitActionError('git_no_operation', 'No merge, rebase or similar operation is in progress.')
-  await read(cwd, ABORT[operation], { timeout: LOCAL_TIMEOUT_MS })
+  await run(cwd, ABORT[operation], { mode: 'write', timeout: LOCAL_TIMEOUT_MS })
 }
 
 /** Continues the pending operation after conflicts are resolved and staged. */
@@ -606,21 +583,21 @@ export async function continueOperation(cwd: string): Promise<GitActionDto> {
   const operation = await readOperation(cwd)
   if (!operation) throw new GitActionError('git_no_operation', 'No merge, rebase or similar operation is in progress.')
   const args = CONTINUE[operation]
-  return settle(cwd, await exec(cwd, args, { timeout: LOCAL_TIMEOUT_MS, env: NO_EDITOR }), args)
+  return settle(cwd, await exec(cwd, args, { mode: 'write', timeout: LOCAL_TIMEOUT_MS, env: NO_EDITOR }), args)
 }
 
 // Remote
 
 export async function fetch(cwd: string, env: NodeJS.ProcessEnv): Promise<GitActionDto> {
   const args = ['fetch', '--all', '--prune']
-  const result = await exec(cwd, args, { timeout: NETWORK_TIMEOUT_MS, env })
+  const result = await exec(cwd, args, { mode: 'write', timeout: NETWORK_TIMEOUT_MS, env })
   if (result.code !== 0) throw classify(result, args)
   return { summary: summarize(result), conflicts: false }
 }
 
 export async function pull(cwd: string, rebase: boolean | undefined, env: NodeJS.ProcessEnv): Promise<GitActionDto> {
   const args = ['pull', '--no-edit', ...(rebase === undefined ? [] : [rebase ? '--rebase' : '--no-rebase'])]
-  return settle(cwd, await exec(cwd, args, { timeout: NETWORK_TIMEOUT_MS, env }), args)
+  return settle(cwd, await exec(cwd, args, { mode: 'write', timeout: NETWORK_TIMEOUT_MS, env }), args)
 }
 
 /** Publishes the current branch. Without upstream, publish and track its own name rather than ask `git push` to guess. `--force-with-lease` overwrites only what the last fetch saw, protecting others' work arriving afterward. */
@@ -629,22 +606,22 @@ export async function push(
   options: { force: boolean; remote: string | undefined },
   env: NodeJS.ProcessEnv,
 ): Promise<GitActionDto> {
-  const upstream = await exec(cwd, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'])
+  const upstream = await exec(cwd, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'], { mode: 'read' })
   const force = options.force ? ['--force-with-lease'] : []
 
   let args: string[]
   if (upstream.code === 0) {
     args = ['push', ...force]
   } else {
-    const branch = (await read(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim()
+    const branch = (await run(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'], { mode: 'read' })).trim()
     if (branch === 'HEAD') throw new GitActionError('git_detached_push', 'HEAD is detached: there is no branch to push.')
-    const remotes = (await read(cwd, ['remote'])).split('\n').map((line) => line.trim()).filter(Boolean)
+    const remotes = (await run(cwd, ['remote'], { mode: 'read' })).split('\n').map((line) => line.trim()).filter(Boolean)
     const remote = options.remote ?? (remotes.includes('origin') ? 'origin' : remotes[0])
     if (!remote) throw new GitActionError('git_remote_unreachable', 'This repository has no remote to push to.')
     args = ['push', '--set-upstream', ...force, remote, branch]
   }
 
-  const result = await exec(cwd, args, { timeout: NETWORK_TIMEOUT_MS, env })
+  const result = await exec(cwd, args, { mode: 'write', timeout: NETWORK_TIMEOUT_MS, env })
   if (result.code !== 0) throw classify(result, args)
   return { summary: summarize(result), conflicts: false }
 }
@@ -653,7 +630,7 @@ export async function push(
 
 /** Stashes, newest first. Git's message includes the source branch ('On main: …', 'WIP on main: …'); extract it to identify where reapplying the stash is least surprising. */
 export async function readStashes(cwd: string): Promise<GitStashDto[]> {
-  const raw = await read(cwd, ['stash', 'list', '-z', '--format=%gd%x1f%gs%x1f%ct'])
+  const raw = await run(cwd, ['stash', 'list', '-z', '--format=%gd%x1f%gs%x1f%ct'], { mode: 'read' })
   return raw
     .split('\0')
     .filter(Boolean)
@@ -680,7 +657,7 @@ export async function stashPush(
     ...(includeUntracked ? ['--include-untracked'] : []),
     ...(message ? ['-m', message] : []),
   ]
-  const result = await exec(cwd, args, { timeout: LOCAL_TIMEOUT_MS })
+  const result = await exec(cwd, args, { mode: 'write', timeout: LOCAL_TIMEOUT_MS })
   if (result.code !== 0) throw classify(result, args)
   return { summary: summarize(result), conflicts: false }
 }
@@ -688,11 +665,11 @@ export async function stashPush(
 /** Reapplies a stash, retaining it (`apply`) or removing it (`pop`). */
 export async function stashApply(cwd: string, index: number, pop: boolean): Promise<GitActionDto> {
   const args = ['stash', pop ? 'pop' : 'apply', `stash@{${index}}`]
-  return settle(cwd, await exec(cwd, args, { timeout: LOCAL_TIMEOUT_MS }), args)
+  return settle(cwd, await exec(cwd, args, { mode: 'write', timeout: LOCAL_TIMEOUT_MS }), args)
 }
 
 export async function stashDrop(cwd: string, index: number): Promise<void> {
-  await read(cwd, ['stash', 'drop', `stash@{${index}}`], { timeout: LOCAL_TIMEOUT_MS })
+  await run(cwd, ['stash', 'drop', `stash@{${index}}`], { mode: 'write', timeout: LOCAL_TIMEOUT_MS })
 }
 
 // Commits
@@ -700,21 +677,21 @@ export async function stashDrop(cwd: string, index: number): Promise<void> {
 /** Creates an inverse commit without an editor; git's default message identifies the reverted commit. */
 export async function revertCommit(cwd: string, hash: string): Promise<GitActionDto> {
   const args = ['revert', '--no-edit', hash]
-  return settle(cwd, await exec(cwd, args, { timeout: LOCAL_TIMEOUT_MS, env: NO_EDITOR }), args)
+  return settle(cwd, await exec(cwd, args, { mode: 'write', timeout: LOCAL_TIMEOUT_MS, env: NO_EDITOR }), args)
 }
 
 /** Resets a branch to a commit. `hard` discards current work and requires prior confirmation. */
 export async function resetTo(cwd: string, hash: string, mode: GitResetMode): Promise<void> {
-  await read(cwd, ['reset', `--${mode}`, hash], { timeout: LOCAL_TIMEOUT_MS })
+  await run(cwd, ['reset', `--${mode}`, hash], { mode: 'write', timeout: LOCAL_TIMEOUT_MS })
 }
 
 // Repository
 
 /** Initializes git on branch `main`, the first terminal step for projects created without cloning. Reject directories already within repositories: nested `git init` would create an unsolicited subrepository. */
 export async function initRepository(cwd: string): Promise<void> {
-  const inside = await exec(cwd, ['rev-parse', '--is-inside-work-tree'])
+  const inside = await exec(cwd, ['rev-parse', '--is-inside-work-tree'], { mode: 'read' })
   if (inside.code === 0 && inside.stdout.trim() === 'true') {
     throw new GitActionError('git_already_repository', 'This directory is already inside a git repository.')
   }
-  await read(cwd, ['init', '-q', '-b', 'main'], { timeout: LOCAL_TIMEOUT_MS })
+  await run(cwd, ['init', '-q', '-b', 'main'], { mode: 'write', timeout: LOCAL_TIMEOUT_MS })
 }

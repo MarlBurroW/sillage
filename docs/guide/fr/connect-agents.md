@@ -1,12 +1,12 @@
 ---
-source: 9588559ed398
+source: edc0a6cd98fd
 title: Installer et connecter tes agents
 nav: Les CLI des agents
 summary: Installe les six CLI d’agents depuis les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.
 who: Installer, mettre à jour et renouveler la connexion propre d’un CLI, un administrateur. Chacun ajoute ses propres comptes supplémentaires (voir agent-accounts). Activer ou désactiver un CLI, qui peut modifier le fichier de configuration de Sillage sur l’hôte.
 editions: [desktop, server]
 where: ["{{ui:settings.title > cliUpdates.title}} | /settings/cli-versions", "{{ui:settings.title > settings.section.claudeAccounts}} | /settings/comptes-claude", "{{ui:settings.title > settings.section.codexAccounts}} | /settings/comptes-codex", "{{ui:settings.title > settings.section.opencodeProviders}} | /settings/fournisseurs-opencode"]
-keywords: [claude code, codex, opencode, grok build, antigravity, copilot, cli, installer, mise à jour, version, connexion, expirée, jeton, npm]
+keywords: [connecter Claude Code, claude code, codex, opencode, grok build, antigravity, copilot, cli, installer, mise à jour, version, connexion, expirée, jeton, npm]
 features: [native-agents, cli-updates, sign-in-renewal]
 related: [agent-accounts, usage-limits, switch-agents, desktop-or-server, users-and-permissions]
 ---

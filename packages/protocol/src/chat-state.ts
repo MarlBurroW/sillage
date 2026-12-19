@@ -24,7 +24,17 @@ import type {
 
 /** Fold the event log into the display model (invariant I2: rendering is a pure function of the log, replayable from scratch).
  *
- * All displayed information must originate here. If UI state cannot be derived from this function, the server is missing an event; the client does not need another state variable. */
+ * All displayed information must originate here. If UI state cannot be derived from this function, the server is missing an event; the client does not need another state variable.
+ *
+ * Partial state. The server's stored projection (`thread-projection.ts`) does not fold from the
+ * whole thread: each batch starts from the scalar fields, the live items, the last item, the last
+ * user message, and the earlier items named by `eventItemKeys` of the events it folds. So an event
+ * may only look up or change an earlier item through a key `eventItemKeys` returns for it; an item
+ * found any other way is simply absent there, and the stored thread drifts from the fold without
+ * an error. Something that depends on the whole history, such as which denials belong to a thread
+ * the session left, is derived at render from a scalar instead (`autoReviewDenialStale`). The
+ * property that the stored projection equals the full fold (`replay.property.test.ts`) only
+ * catches a miss if its journals generate the event. */
 
 export interface MessageItem {
   kind: 'message'
@@ -418,6 +428,11 @@ export interface ContextState {
 export interface ChatState {
   planId: string | null
   diffId: string | null
+  /**
+   * The CLI's own session or thread, as the latest `session.started` names it; null before any.
+   * A fork or a lost thread started anew changes it within one conversation.
+   */
+  agentSessionId: string | null
   items: ChatItem[]
   queued: QueuedMessage[]
   heldSessionMessages: HeldSessionMessage[]
@@ -573,6 +588,7 @@ export function emptyChatState(): ChatState {
   return {
     planId: null,
     diffId: null,
+    agentSessionId: null,
     items: [],
     queued: [],
     heldSessionMessages: [],
@@ -893,15 +909,44 @@ const PROMINENT_NOTICES = new Set<string>([USAGE_LIMIT_STOP_NOTICE, USAGE_LIMIT_
 /** The notice item of a review's denial: the runner names it after the review. */
 export const autoReviewNoticeId = (reviewId: string) => `auto-review-${reviewId}`
 
-/**
- * State the thread adds to a denial's journaled details: `allowed` once the user allowed it,
- * `stale` once the session runs another Codex thread, where the approval would mean nothing.
- */
+/** A denial's journaled details, plus `allowed`, which the thread adds once the user allowed it. */
 export interface AutoReviewDenialState {
   reviewId?: string
   threadId?: string
   allowed?: boolean
-  stale?: boolean
+}
+
+/**
+ * A denial made in another Codex thread than the one the session runs now (a fork, a lost thread
+ * started anew), where allowing it would mean nothing. Derived at render rather than written into
+ * the denial: the thread change would have to reach every earlier denial, which a stored
+ * projection batch does not load.
+ */
+export function autoReviewDenialStale(denial: AutoReviewDenialState | undefined, agentSessionId: string | null | undefined): boolean {
+  return !!denial?.threadId && !!agentSessionId && !denial.allowed && denial.threadId !== agentSessionId
+}
+
+/**
+ * Earlier items an event may look up or change, by item id (see the partial state note at the top).
+ * The stored projection reloads these before folding the event; a lookup by any other key finds
+ * nothing there.
+ */
+export function eventItemKeys(event: SillageEvent): string[] {
+  const keys: string[] = []
+  const fields = event as unknown as Record<string, unknown>
+  for (const field of ['messageId', 'toolCallId', 'requestId', 'taskId', 'id', 'key'] as const) {
+    if (field in event && fields[field] != null) keys.push(String(fields[field]))
+  }
+  if (event.type === 'background.updated') for (const task of event.tasks) keys.push(task.id)
+  // A completion announced twice (a CLI resumed after a restart lists its lost agents again) is
+  // recognized by the report already in the thread.
+  if (event.type === 'task.completed') keys.push(taskReportId(event.taskId, event.runId))
+  // An allowance carries no id of its own: it settles the denial named after its review.
+  if (event.type === 'agent.notice' && event.code === AUTO_REVIEW_ALLOWED_NOTICE) {
+    const reviewId = (event.details as AutoReviewDenialState | undefined)?.reviewId
+    if (reviewId) keys.push(autoReviewNoticeId(reviewId))
+  }
+  return keys
 }
 
 /**
@@ -937,13 +982,8 @@ export function applyEvent(
 
   switch (event.type) {
     case 'session.started': {
-      // Another thread (a fork, a lost one started anew): its earlier denials can no longer be allowed.
-      state.items.forEach((item, index) => {
-        if (item.kind !== 'notice' || item.code !== AUTO_REVIEW_DENIED_NOTICE) return
-        const details = item.details as AutoReviewDenialState | undefined
-        if (!details?.threadId || details.threadId === event.agentSessionId || details.stale || details.allowed) return
-        replaceItem(state, index, { ...item, details: { ...details, stale: true } })
-      })
+      // Denials made in an earlier thread read it to know they can no longer be allowed.
+      state.agentSessionId = event.agentSessionId
       // The CLI re-emits initialization when the model changes during a session: the only reliable
       // signal for marking the switch in the thread.
       const requested = event.requestedModel
@@ -1753,6 +1793,14 @@ export function applyEvent(
     }
     case 'message.started':
       break
+    // Consumption outside the turn's totals (sub-agents, other models): `turn_usage` records it
+    // (consumption/recorder.ts); the thread's counters follow `turn.completed` alone.
+    case 'usage.consumed':
+      break
+    default:
+      // Every event type is folded or ignored by name: a new one fails compilation here rather
+      // than vanishing from the thread.
+      event satisfies never
   }
 
   for (let i = previousLength; i < state.items.length; i++) {

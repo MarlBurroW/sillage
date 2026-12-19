@@ -5,7 +5,7 @@ summary: Create accounts on a Server instance, understand the administrator role
 who: Creating accounts, changing roles and global settings, an administrator. A project's configuration, its owner. Personal preferences, each account. Members of a shared project read its configuration and work in it.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.accounts}} | /settings/comptes", "{{ui:settings.title > settings.section.account}} | /settings/compte", "{{ui:project.settings.title > project.section.general}} | /p/:project?section=general"]
-keywords: [users, admin, administrator, member, role, password, sharing, shared project, private, owner, permissions, sign in, login]
+keywords: [who can see my projects, project access, users, admin, administrator, member, role, password, sharing, shared project, private, owner, permissions, sign in, login]
 features: []
 related: [projects, desktop-or-server, remote-access, instructions-and-memory, mcp-servers, secrets-and-git, export-and-share]
 ---

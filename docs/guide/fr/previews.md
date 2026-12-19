@@ -1,12 +1,12 @@
 ---
-source: ec748d5addba
+source: dd4f3c47935c
 title: Prévisualiser ce qu’un agent construit
 nav: Aperçus
 summary: Ouvre le serveur de dev d’un agent dans le panneau avec rechargement à chaud, désigne un élément de la page pour l’envoyer à l’agent, et sur Server donne un lien de démo à des personnes sans compte.
 who: Chacun voit et ouvre les serveurs de dev des projets qu’il peut ouvrir. Les liens de démo sont propres à chaque compte. Le domaine des aperçus est fixé par un administrateur.
 editions: [desktop, server]
 where: ["{{ui:tour.step.panel.title > panel.tab.preview}}", "{{ui:settings.title > settings.section.previews}} | /settings/apercus"]
-keywords: [serveur de dev, vite, next, django, rechargement à chaud, iframe, localhost, port, partager, lien public, wildcard, dns, certificat, reverse proxy, sélecteur d’élément, maquette, design, HTML, bouton, tailwind]
+keywords: [site web, serveur de dev, vite, next, django, rechargement à chaud, iframe, localhost, port, partager, lien public, wildcard, dns, certificat, reverse proxy, sélecteur d’élément, maquette, design, HTML, bouton, tailwind]
 features: [previews, demo-links]
 related: [terminals-and-actions, services-and-resources, remote-access, install-server, coordinate-sessions]
 ---

@@ -4926,6 +4926,7 @@ export const en = {
   'toast.usageLimit.title': 'Usage limit reached',
   'toast.scheduleFailed.title': 'A scheduled task is failing',
   'toast.scheduleFailed.open': 'Open the task',
+  'toast.scheduleFailed.paused': 'Paused after more than {max} launches in an hour. Check that it does not relaunch itself in a loop, then turn it back on.',
   'push.prefs.scheduleFailed': 'Scheduled task failing',
   'push.prefs.scheduleFailed.hint': 'A scheduled task or automation could not start, its check failed, or its run failed or ran out of time. Only the first failure in a row is announced.',
   'usageLimit.notice.title': 'Usage limit reached',

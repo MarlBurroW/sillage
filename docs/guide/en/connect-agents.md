@@ -5,7 +5,7 @@ summary: Install the six agent CLIs from Settings, keep their versions in line, 
 who: Installing, updating and renewing a CLI's own sign-in, an administrator. Anyone adds their own extra accounts (see agent-accounts). Enabling or disabling a CLI, whoever can edit Sillage's configuration file on the host.
 editions: [desktop, server]
 where: ["{{ui:settings.title > cliUpdates.title}} | /settings/cli-versions", "{{ui:settings.title > settings.section.claudeAccounts}} | /settings/comptes-claude", "{{ui:settings.title > settings.section.codexAccounts}} | /settings/comptes-codex", "{{ui:settings.title > settings.section.opencodeProviders}} | /settings/fournisseurs-opencode"]
-keywords: [claude code, codex, opencode, grok build, antigravity, copilot, cli, install, update, version, login, sign in, expired, token, npm]
+keywords: [connect Claude Code, claude code, codex, opencode, grok build, antigravity, copilot, cli, install, update, version, login, sign in, expired, token, npm]
 features: [native-agents, cli-updates, sign-in-renewal]
 related: [agent-accounts, usage-limits, switch-agents, desktop-or-server, users-and-permissions]
 ---

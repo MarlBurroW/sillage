@@ -5,7 +5,7 @@ summary: Write the rules every agent follows, for you, for everyone and per proj
 who: Global instructions, an administrator. A project's instructions and memory, its owner; members read them. Personal instructions and memory, each account.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.instructions}} | /settings/consignes", "{{ui:project.settings.title > project.section.instructions}} | /p/:project?section=instructions", "{{ui:project.settings.title > project.section.memory}} | /p/:project?section=memory", "{{ui:conversation.instructions}}", "{{ui:discussions.memory}} | /discussions/memory"]
-keywords: [rules, conventions, SILLAGE.md, AGENTS.md, CLAUDE.md, system prompt, notes, MEMORY.md, remember, context, preferences, profile]
+keywords: [keep memory between sessions, rules, conventions, SILLAGE.md, AGENTS.md, CLAUDE.md, system prompt, notes, MEMORY.md, remember, context, preferences, profile]
 features: [instructions, memory]
 related: [agent-tools, skills, projects, personal-discussions, mcp-servers]
 ---

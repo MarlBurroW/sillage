@@ -33,7 +33,9 @@ feature exists: Google's unimplemented fork endpoint does exactly that.
 
 ## Native storage and account boundaries
 
-`GEMINI_HOME` is the actual `.gemini` directory, not its parent. Each managed
+`GEMINI_HOME` is the actual `.gemini` directory, not its parent. The machine's own
+sign-in uses `~/.gemini`, which the Docker image, the compose example and the Helm
+chart keep on a volume like the other CLIs' homes. Each managed
 account has its own home. `AGY_ACP_FORCE_FILE_STORAGE=1` avoids sharing the macOS
 keychain identity. Ambient API keys and Google project variables are removed from
 explicit account environments; only that account's values are restored.

@@ -5,7 +5,7 @@ summary: Read how much the database weighs, lighten or delete archived conversat
 who: Storage, archiving and backups, an administrator (on Desktop, the only account is one). Anyone archives their own conversations by hand.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.storage}} | /settings/stockage", "{{ui:settings.title > settings.section.archiving}} | /settings/archivage"]
-keywords: [database, sqlite, disk, size, purge, compact, archive, retention, delete, images, backup, restore, copy, migrate]
+keywords: [database, stored conversations, sqlite, disk, size, purge, compact, archive, retention, delete, images, backup, restore, copy, migrate]
 features: [storage]
 related: [find-your-work, users-and-permissions, updates-and-release-notes, install-server, install-desktop, activity-and-notifications]
 ---

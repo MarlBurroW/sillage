@@ -34,6 +34,7 @@ First add the kind to `agentKindSchema` in `packages/protocol/src/events.ts`. Th
 | `packages/protocol/src/user-settings.ts` | `ComposerLayout`, `AgentDefaults` interfaces | Composer layout and the user's defaults. |
 | `packages/protocol/src/v1.ts` | `EFFORT_FIELD`, `OVERRIDABLE_CONFIG_FIELDS`, `isPermissiveConfig` | The effort field name, which fields API callers may override, and which modes count as permissive for `tasks:autonomous`. |
 | `apps/server/src/agents/cli-binary.ts` | `names` in `installable` | Default executable name. |
+| `apps/server/src/agents/cli-homes.ts` | `CLI_HOME_DIRS` | The sign-in directory under HOME. Then add it to the `mkdir` of `Dockerfile`, the volumes of `deploy/docker-compose.example.yml` and the `home` subPath mounts of `deploy/helm/sillage/templates/deployment.yaml` (plus the comment in `values.yaml` and the chart README): `deploy-mounts.test.ts` fails until all three mount it. |
 | `apps/server/src/conversations/handoff.ts` | `AGENT_NAMES` | Display name used in handoff context. |
 | `apps/server/src/exports/render.ts` | `agents` | Name in HTML exports. |
 | `apps/server/src/sessions/agent-requests.ts` | `effortOf` | How to read the effort. |
@@ -85,8 +86,8 @@ Server:
   - It is plain JS outside the module graph, so neither typecheck nor lint checks it.
   - The constants it duplicates from `packages/protocol` must stay in agreement, as its
     comments say.
-- `http/app.ts`, `main.ts`: register the account routes, wire them in, and add them to
-  `closeAll`.
+- `http/app.ts`, `main.ts`: register the account routes, wire them in, and close the login
+  service in the shutdown (`daemon-shutdown.test.ts` fails until its `closeAll` is there).
 - `http/v1/config.ts`, `discovery.ts`, `tasks.ts`, `execution-policy.ts`,
   `routes/api-tokens.ts`: mostly generic through `EFFORT_FIELD`, but read them. Budget
   handling is Claude only.

@@ -1,5 +1,3 @@
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import { eq } from 'drizzle-orm'
 import { boardLinks, type Db, type ProjectRow } from '@sillage/db'
 import type { WorktreePullRequest } from '@sillage/protocol'
@@ -9,8 +7,8 @@ import { credentialEnv } from '../git-credential/helper.js'
 import { githubRepoFromRemote } from '../git-credentials/github.js'
 import type { GitCredentialStore } from '../git-credentials/store.js'
 import { detach } from '../detach.js'
+import { runGit } from '../platform/git-runner.js'
 
-const exec = promisify(execFile)
 const REFRESH_MS = 2 * 60_000
 type Snapshot = Map<string, WorktreePullRequest>
 interface Entry { key: string; at: number; pending: boolean; pulls: Snapshot }
@@ -55,12 +53,14 @@ export class WorktreeRemoteStatus {
 
   private async refresh(project: ProjectRow, branches: string[], link: typeof boardLinks.$inferSelect | undefined): Promise<Snapshot> {
     const repo = project.workspacePath
-    const { stdout } = await exec('git', ['remote', 'get-url', 'origin'], { cwd: repo, timeout: 5_000 })
-    const origin = githubRepoFromRemote(stdout.trim())
+    const remote = await runGit(repo, ['remote', 'get-url', 'origin'], { mode: 'read', timeout: 5_000, maxBuffer: 1024 * 1024 })
+    // No origin: nothing to fetch or match, and `get` keeps the snapshot empty.
+    if (remote.code !== 0) throw new Error(`git remote get-url answered ${remote.code}`)
+    const origin = githubRepoFromRemote(remote.stdout.trim())
     // Ignore custom fetch mappings: automatic refresh must never move local branches.
-    const fetched = exec('git', ['fetch', '--no-tags', '--refmap=', 'origin', '+refs/heads/*:refs/remotes/origin/*'], {
-      cwd: repo, timeout: 30_000, maxBuffer: 1024 * 1024,
-      env: { ...process.env, ...credentialEnv(this.paths, project.ownerId), GIT_SSH_COMMAND: 'ssh -o BatchMode=yes' },
+    const fetched = runGit(repo, ['fetch', '--no-tags', '--refmap=', 'origin', '+refs/heads/*:refs/remotes/origin/*'], {
+      mode: 'write', timeout: 30_000, maxBuffer: 1024 * 1024,
+      env: { ...credentialEnv(this.paths, project.ownerId), GIT_SSH_COMMAND: 'ssh -o BatchMode=yes' },
     }).catch(() => undefined)
     const pulls: Snapshot = new Map()
     if (link && origin) {

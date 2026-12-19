@@ -1,12 +1,12 @@
 ---
-source: 63ea6cd6da72
+source: b71b172c5efc
 title: Donner aux agents des consignes partagées et une mémoire de projet
 nav: Consignes et mémoire
 summary: Écris les règles que suivent tous les agents, pour toi, pour tout le monde et par projet, et relis ce que les agents ont appris sur un projet.
 who: Consignes globales, un administrateur. Consignes et mémoire d’un projet, son propriétaire ; les membres les lisent. Consignes et mémoire personnelles, chaque compte.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.instructions}} | /settings/consignes", "{{ui:project.settings.title > project.section.instructions}} | /p/:project?section=instructions", "{{ui:project.settings.title > project.section.memory}} | /p/:project?section=memory", "{{ui:conversation.instructions}}", "{{ui:discussions.memory}} | /discussions/memory"]
-keywords: [règles, conventions, SILLAGE.md, AGENTS.md, CLAUDE.md, prompt système, notes, MEMORY.md, retenir, contexte, préférences, profil]
+keywords: [garder la mémoire entre les sessions, règles, conventions, SILLAGE.md, AGENTS.md, CLAUDE.md, prompt système, notes, MEMORY.md, retenir, contexte, préférences, profil]
 features: [instructions, memory]
 related: [agent-tools, skills, projects, personal-discussions, mcp-servers]
 ---

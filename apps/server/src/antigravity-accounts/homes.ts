@@ -4,9 +4,10 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { linkTo } from '../platform/links.js'
 import { agentProcessEnv } from '../agents/process-env.js'
+import { CLI_HOME_DIRS } from '../agents/cli-homes.js'
 
 export function userAntigravityHome(): string {
-  return process.env.GEMINI_HOME || join(homedir(), '.gemini')
+  return process.env.GEMINI_HOME || join(homedir(), CLI_HOME_DIRS.antigravity)
 }
 
 function segment(value: string): string {

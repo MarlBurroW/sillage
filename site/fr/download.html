@@ -14,7 +14,7 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=trace-5">
+  <link rel="stylesheet" href="../style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -25,10 +25,13 @@
   <meta property="og:description" content="Télécharge Sillage Desktop pour macOS, Windows ou Linux, ou installe Sillage Server en une commande sur un hôte que tu contrôles.">
   <meta property="og:url" content="https://usesillage.dev/fr/download.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/download.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un colis illustre les téléchargements de Sillage Desktop et Server.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="../main.js?v=trace-5" defer onerror="document.documentElement.classList.remove('js')"></script>
-  <script src="../pages.js?v=trace-4" defer onerror="document.querySelector('[data-platform-filter]').hidden = true"></script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../pages.js?v=trace-7" defer onerror="document.querySelector('[data-platform-filter]').hidden = true"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -48,7 +51,7 @@
     <section class="page-intro wrap">
       <h1>Télécharger Sillage</h1>
       <p class="lede">Gratuit et open source sur macOS, Windows et Linux.</p>
-      <p class="page-intro-meta"><span>Dernière version : <!-- latest-release --><a href="changelog.html#v0.61.0">v0.61.0</a>, <time datetime="2026-12-12">12 décembre 2026</time><!-- /latest-release --></span><a class="link" href="changelog.html">Ce qui a changé</a></p>
+      <p class="page-intro-meta"><span>Dernière version : <!-- latest-release --><a href="changelog.html#v0.61.0">v0.61.0</a>, <time datetime="2026-12-12">12 décembre 2026</time><!-- /latest-release --></span><a class="link" href="changelog.html">Ce qui a changé</a><a class="link" href="#compare">Comparer les éditions</a></p>
     </section>
 
     <section class="editions wrap" data-tabs aria-label="Choisir ton édition de Sillage">
@@ -71,22 +74,73 @@
         </div>
         <div class="download-options package-grid">
           <section class="package-group" data-platform-group="mac" aria-labelledby="package-mac-title">
-            <div class="package-heading"><h3 id="package-mac-title">macOS</h3><p>Apple Silicon uniquement</p></div>
+            <div class="package-heading"><h3 id="package-mac-title">macOS</h3><p>Apple Silicon · macOS 13 ou plus récent</p></div>
             <div class="package-links"><a class="package-link" data-asset="mac-arm64.dmg" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-mac-arm64.dmg"><span><strong>Télécharger pour Apple Silicon</strong><small>.dmg · <span data-asset-size="mac-arm64.dmg">193 Mo</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a></div>
+            <details class="package-setup" data-platform-note="mac">
+              <summary>Premier lancement sur macOS</summary>
+              <ol class="setup-steps">
+                <li data-drawing="folder">
+                  <h4>Déplace Sillage dans Applications</h4>
+                  <p>Ouvre le <code>.dmg</code> et glisse Sillage dans Applications pour que l’app puisse se mettre à jour.</p>
+                </li>
+                <li data-drawing="git">
+                  <h4>Vérifie que tu as Git</h4>
+                  <p>S’il te manque Git, installe les outils en ligne de commande d’Apple.</p>
+                </li>
+                <li data-drawing="notice">
+                  <h4>Ouvre l’app</h4>
+                  <p>L’app n’est pas encore notariée. Si macOS la bloque, consulte le <a class="link" href="guide/install-desktop.html#installer-sur-macos">guide de démarrage</a>.</p>
+                </li>
+              </ol>
+            </details>
           </section>
           <section class="package-group" data-platform-group="windows" aria-labelledby="package-windows-title">
-            <div class="package-heading"><h3 id="package-windows-title">Windows</h3><p>PC x64</p></div>
+            <div class="package-heading"><h3 id="package-windows-title">Windows</h3><p>x64 · Windows 10 ou 11</p></div>
             <div class="package-links"><a class="package-link" data-asset="win-x64.exe" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-win-x64.exe"><span><strong>Télécharger pour Windows x64</strong><small>installeur .exe · <span data-asset-size="win-x64.exe">162 Mo</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a></div>
+            <details class="package-setup" data-platform-note="windows">
+              <summary>Premier lancement sur Windows</summary>
+              <ol class="setup-steps">
+                <li data-drawing="git">
+                  <h4>Installe Git for Windows</h4>
+                  <p>Sillage utilise Git et Bash, tous deux fournis avec <a class="link" href="https://git-scm.com/download/win">Git for Windows</a>.</p>
+                </li>
+                <li data-drawing="folder">
+                  <h4>Lance l’installeur</h4>
+                  <p>Ouvre le fichier <code>.exe</code>. Sillage s’installe pour ton compte, sans droits d’administration.</p>
+                </li>
+                <li data-drawing="notice">
+                  <h4>Ouvre l’app</h4>
+                  <p>L’app n’est pas encore signée. Si SmartScreen affiche une alerte, consulte le <a class="link" href="guide/install-desktop.html#installer-sur-windows">guide de démarrage</a>.</p>
+                </li>
+              </ol>
+            </details>
           </section>
           <section class="package-group" data-platform-group="linux" aria-labelledby="package-linux-title">
-            <div class="package-heading"><h3 id="package-linux-title">Linux</h3><p>Choisis ta distribution et ton processeur</p></div>
+            <div class="package-heading"><h3 id="package-linux-title">Linux</h3><p>.deb ou AppImage · x64 ou arm64</p></div>
             <div class="package-links"><a class="package-link" data-asset="linux-amd64.deb" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-linux-amd64.deb"><span><strong>Debian et Ubuntu, x64</strong><small>.deb · <span data-asset-size="linux-amd64.deb">150 Mo</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a> <a class="package-link" data-asset="linux-arm64.deb" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-linux-arm64.deb"><span><strong>Debian et Ubuntu, arm64</strong><small>.deb · <span data-asset-size="linux-arm64.deb">145 Mo</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a> <a class="package-link" data-asset="linux-x86_64.AppImage" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-linux-x86_64.AppImage"><span><strong>Autres distributions, x64</strong><small>AppImage · <span data-asset-size="linux-x86_64.AppImage">198 Mo</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a> <a class="package-link" data-asset="linux-arm64.AppImage" href="https://github.com/MarlBurroW/sillage/releases/latest/download/Sillage-linux-arm64.AppImage"><span><strong>Autres distributions, arm64</strong><small>AppImage · <span data-asset-size="linux-arm64.AppImage">199 Mo</span></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></a></div>
+            <details class="package-setup" data-platform-note="linux">
+              <summary>Quel paquet Linux choisir ?</summary>
+              <ol class="setup-steps">
+                <li data-drawing="chip">
+                  <h4>Identifie ton processeur</h4>
+                  <p>Lance <code>uname -m</code>. Choisis x64 pour <code>x86_64</code> ou arm64 pour <code>aarch64</code>.</p>
+                </li>
+                <li data-drawing="parcel">
+                  <h4>Debian ou Ubuntu</h4>
+                  <p>Le <a class="link" href="guide/install-desktop.html#installer-sur-linux">paquet .deb</a> installe Git et le profil AppArmor nécessaire sur les versions récentes d’Ubuntu.</p>
+                </li>
+                <li data-drawing="portable">
+                  <h4>Autres distributions</h4>
+                  <p>Télécharge l’AppImage, rends-la exécutable et ouvre-la. Installe Git séparément.</p>
+                </li>
+              </ol>
+            </details>
           </section>
         </div>
         <div class="requirements" aria-labelledby="desktop-requirements-title">
           <div>
             <h3 id="desktop-requirements-title">Configuration requise</h3>
-            <p>L’application embarque son propre serveur et son runtime Node.js. Git est la seule chose à installer toi-même, sauf avec le .deb, qui l’installe.</p>
+            <p>Sillage embarque son serveur et Node.js. Installe Git séparément, sauf si tu utilises le paquet .deb.</p>
           </div>
           <dl class="facts">
             <div data-platform-note="mac"><dt>macOS</dt><dd>macOS 13 Ventura ou version ultérieure, sur Apple Silicon. Git est fourni avec les Command Line Tools d’Apple.</dd></div>
@@ -94,19 +148,8 @@
             <div data-platform-note="linux"><dt>Linux</dt><dd>x64 ou arm64, sur Ubuntu 22.04, Debian 12 ou une distribution plus récente.</dd></div>
             <div><dt>Agents</dt><dd>Installe les CLI depuis l’application, puis connecte-toi avec tes propres comptes. Un CLI déjà installé sur l’ordinateur est pris en compte.</dd></div>
             <div><dt>Mémoire</dt><dd>Sillage lui-même demande peu. Chaque session en cours consomme ce dont son CLI a besoin : une session Claude Code prend 400 à 500 Mo.</dd></div>
+            <div><dt>Téléphone</dt><dd>Active <a class="link" href="guide/remote-access.html#desktop-activer-l-acces-a-distance">l’accès distant avec Tailscale</a>. Garde l’app ouverte et l’ordinateur allumé.</dd></div>
           </dl>
-        </div>
-        <div class="first-launch">
-          <div>
-            <h3>Avant le premier lancement</h3>
-            <p>Les applications ne sont pas encore signées, et Sillage a besoin de Git. Pour chaque système, une ou deux choses à savoir.</p>
-          </div>
-          <div class="rows">
-            <details data-platform-note="mac"><summary>macOS : Git et l’autorisation à la première ouverture</summary><p>Déplace Sillage de l’image disque vers Applications. Installe les Command Line Tools d’Apple si Git manque. L’application n’est pas encore notarisée ; au premier lancement, macOS peut demander de passer par <strong>Réglages Système › Confidentialité et sécurité › Ouvrir quand même</strong>.</p><a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/desktop.md#macos">Guide d’installation sur macOS</a></details>
-            <details data-platform-note="windows"><summary>Windows : Git et SmartScreen</summary><p>Installe Git for Windows, puis lance l’installeur de Sillage. L’installation se fait par utilisateur. L’application n’est pas encore signée, donc SmartScreen peut afficher un avertissement au premier lancement ; le guide explique l’étape <strong>Informations complémentaires › Exécuter quand même</strong>.</p><a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/desktop.md#windows">Guide d’installation sur Windows</a></details>
-            <details data-platform-note="linux"><summary>Linux : choisir le paquet</summary><p>Sur Debian ou Ubuntu, utilise le paquet .deb : il installe Git et le profil AppArmor dont le bac à sable de Chromium a besoin sur les versions récentes d’Ubuntu. L’AppImage est prévue pour les autres distributions. Choisis x64 ou arm64 selon ton processeur.</p><a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/desktop.md#linux">Guide d’installation sur Linux</a></details>
-            <details><summary>Accéder à Desktop depuis ton téléphone</summary><p>Active l’accès privé par Tailscale dans les réglages « Accès distant » de Desktop. L’application doit rester ouverte et l’ordinateur hors veille.</p><a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/desktop.md#remote-access">Accès distant pour Desktop</a></details>
-          </div>
         </div>
       </div>
 
@@ -127,12 +170,21 @@
               <button class="copy-button" type="button" data-copy="#install-command" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button>
             </div>
             <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
-            <ol class="steps">
-              <li><h3>Installe sur ton hôte</h3><p>L’installeur prépare le runtime et le service en arrière-plan.</p></li>
-              <li><h3>Ouvre ton espace de travail</h3><p>La visite guidée du premier lancement crée ton compte et connecte tes agents.</p></li>
-              <li><h3>Connecte tes appareils</h3><p>Utilise Tailscale ou une adresse HTTPS protégée, en suivant le guide d’accès distant.</p></li>
-            </ol>
           </div>
+          <ol class="setup-steps">
+            <li data-drawing="host">
+              <h3>Installe Sillage sur l’hôte</h3>
+              <p>Lance la commande ci-dessus pour installer le service en arrière-plan et son environnement.</p>
+            </li>
+            <li data-drawing="account">
+              <h3>Configure ton compte</h3>
+              <p>Ouvre Sillage dans ton navigateur pour <a class="link" href="guide/install-server.html#le-premier-compte">créer le premier compte</a> et connecter tes agents.</p>
+            </li>
+            <li data-drawing="devices">
+              <h3>Connecte tes appareils</h3>
+              <p>Accède à ton serveur via Tailscale ou une <a class="link" href="guide/remote-access.html#server-choisir-un-chemin-d-acces">adresse HTTPS protégée</a>.</p>
+            </li>
+          </ol>
         </div>
         <div class="requirements" aria-labelledby="server-requirements-title">
           <div>
@@ -152,7 +204,7 @@
             <h3 id="server-guides-title">Guides</h3>
             <p>Les autres façons d’installer Server, et comment y accéder depuis tes appareils.</p>
           </div>
-          <div class="install-list"><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md"><span>Installation et mises à jour</span><span>Le script, ses options, les mises à jour</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/remote-access.md"><span>Accès distant</span><span>Tailscale ou HTTPS</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#docker"><span>Docker</span><span>Image amd64 et arm64</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/windows.md"><span>Windows</span><span>Par WSL2</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md"><span>Kubernetes</span><span>Chart Helm</span></a></div>
+          <div class="install-list"><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md"><span>Installation et mises à jour</span><span>Le script, ses options, les mises à jour</span></a> <a href="guide/remote-access.html"><span>Accès distant</span><span>Tailscale ou HTTPS</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#docker"><span>Docker</span><span>Image amd64 et arm64</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/windows.md"><span>Windows</span><span>Par WSL2</span></a> <a href="https://github.com/MarlBurroW/sillage/blob/main/deploy/helm/sillage/README.md"><span>Kubernetes</span><span>Chart Helm</span></a></div>
         </div>
       </div>
     </section>
@@ -161,7 +213,7 @@
       <div class="wrap">
         <div class="section-head">
           <h2 id="comparison-title">Desktop ou Server</h2>
-          <p>L’espace de travail est le même. Ce qui change, c’est où il tourne et comment tu y accèdes.</p>
+          <p>Choisis où installer Sillage et comment y accéder. <a class="link" href="index.html#get">Voir les deux éditions en situation</a></p>
         </div>
         <div class="table-scroll comparison-scroll" role="region" aria-label="Comparaison de Desktop et Server">
           <table>
@@ -181,8 +233,8 @@
             <tbody>
               <tr><th scope="row">Projets, agents, board et Git</th><td>Inclus</td><td>Inclus</td></tr>
               <tr><th scope="row">Où il tourne</th><td>Dans l’application de bureau</td><td>Un service en arrière-plan</td></tr>
-              <tr><th scope="row">Ce qui doit rester ouvert</th><td>L’application et son ordinateur</td><td>L’hôte seulement</td></tr>
-              <tr><th scope="row">Accès depuis d’autres appareils</th><td>Accès privé par Tailscale</td><td>Tailscale ou HTTPS protégé</td></tr>
+              <tr><th scope="row"><a class="link" href="index.html#get-sleep">Ce qui doit rester ouvert</a></th><td>L’application et son ordinateur</td><td>L’hôte seulement</td></tr>
+              <tr><th scope="row"><a class="link" href="index.html#get-phone">Accès depuis d’autres appareils</a></th><td>Accès privé par Tailscale</td><td>Tailscale ou HTTPS protégé</td></tr>
               <tr><th scope="row">Comptes utilisateur</th><td>Un espace de travail personnel</td><td>Des comptes pour les personnes en qui tu as confiance</td></tr>
               <tr><th scope="row">Notifications push et application web installable</th><td>Non disponible</td><td>Disponible en HTTPS</td></tr>
               <tr><th scope="row">Automatisations par webhook depuis internet</th><td>Non disponible</td><td>Avec une adresse joignable</td></tr>
@@ -194,9 +246,13 @@
     </section>
 
     <section class="section closing">
-      <div class="next-step wrap">
-        <div><h2>Découvre ce qu’il fait une fois installé.</h2><p>La liste des fonctionnalités compte 80 entrées, chacune avec ce qu’elle fait et où elle fonctionne.</p></div>
-        <a class="button button-secondary" href="features.html">Parcourir les fonctionnalités</a>
+      <div class="next-step wrap open-guide">
+        <span class="guidebook" aria-hidden="true"><i class="sailboat"></i></span>
+        <div>
+          <h2>Prêt pour ta première session ?</h2>
+          <p>Demande à ton agent de t’expliquer le code d’un projet. Tu peux commencer avec le projet d’exemple fourni avec Sillage.</p>
+          <div class="next-actions"><a class="button button-primary" href="docs.html#start-open">Suivre le guide <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a> <a class="button button-secondary" href="features.html">Voir les fonctionnalités</a></div>
+        </div>
       </div>
     </section>
   </main>

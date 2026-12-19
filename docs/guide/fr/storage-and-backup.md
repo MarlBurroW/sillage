@@ -1,12 +1,12 @@
 ---
-source: 299ba3b315f9
+source: 8b3a9599b09f
 title: Garder la base légère et sauvegarder ton espace de travail
 nav: Stockage et sauvegardes
 summary: Lis le poids de la base de données, allège ou supprime les conversations archivées, archive automatiquement les inactives, et sauvegarde et restaure tout l’espace de travail.
 who: Stockage, archivage et sauvegardes, un administrateur (sur Desktop, le compte unique en est un). Chacun archive à la main ses propres conversations.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.storage}} | /settings/stockage", "{{ui:settings.title > settings.section.archiving}} | /settings/archivage"]
-keywords: [base de données, sqlite, disque, taille, purge, compacter, archive, rétention, supprimer, images, sauvegarde, restauration, copie, migrer]
+keywords: [base de données, conversations stockées, sqlite, disque, taille, purge, compacter, archive, rétention, supprimer, images, sauvegarde, restauration, copie, migrer]
 features: [storage]
 related: [find-your-work, users-and-permissions, updates-and-release-notes, install-server, install-desktop, activity-and-notifications]
 ---

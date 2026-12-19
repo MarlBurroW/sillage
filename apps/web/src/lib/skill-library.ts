@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { zipSync, type Zippable } from 'fflate'
+import type { Zippable } from 'fflate'
 import type {
   AdoptLibrarySkillBody,
   AnswerSkillInstallBody,
@@ -151,6 +151,9 @@ function encodePath(path: string): string {
  * level, recognized by the server as the skill directory.
  */
 async function zipFolder(files: File[]): Promise<Blob> {
+  // Loaded on upload only: the composer's skill picker imports this module, and fflate would
+  // otherwise ride in the main bundle for a folder upload few people make.
+  const { zipSync } = await import('fflate')
   const entries: Zippable = {}
   for (const file of files) {
     entries[file.webkitRelativePath || file.name] = new Uint8Array(await file.arrayBuffer())

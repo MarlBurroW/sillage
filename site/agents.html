@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agents: Sillage</title>
-  <meta name="description" content="How Sillage works with Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI: accounts, models, shared context and handing a conversation from one agent to another.">
+  <meta name="description" content="Compare the six coding agents in Sillage. Connect your accounts, choose a model and hand a conversation to another agent with its context.">
   <link rel="canonical" href="https://usesillage.dev/agents.html">
   <link rel="alternate" hreflang="en" href="https://usesillage.dev/agents.html">
   <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/agents.html">
@@ -13,7 +13,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=trace-5">
+  <link rel="stylesheet" href="style.css?v=trace-7">
   <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
@@ -21,21 +21,26 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="fr_FR">
   <meta property="og:title" content="Six coding agents, one workspace">
-  <meta property="og:description" content="How Sillage works with Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI: accounts, models, shared context and handing a conversation from one agent to another.">
+  <meta property="og:description" content="Compare the six coding agents in Sillage. Connect your accounts, choose a model and hand a conversation to another agent with its context.">
   <meta property="og:url" content="https://usesillage.dev/agents.html">
   <meta property="og:image" content="https://usesillage.dev/og/agents.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Six sailboats represent the six coding agents in Sillage.">
   <meta name="twitter:card" content="summary_large_image">
   <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
-  <script src="main.js?v=trace-5" defer blocking="render" onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="agents.js?v=trace-7" defer blocking="render"></script>
   <script>
-    // Wait for the agent tabs to be parsed before a cross-page transition.
-    // Release the first paint at "interactive" even if main.js is still in flight.
+    // Capture the right boats on a trip between pages. Give the deferred
+    // scripts a short head start, but never wait for a stalled connection.
     const agentLayout = document.currentScript.previousElementSibling
-    if (location.hash.startsWith('#agent-')) {
-      document.addEventListener('readystatechange', () => agentLayout.removeAttribute('blocking'), { once: true })
+    if (location.hash.startsWith('#agent-') || ['#handoff', '#compare'].includes(location.hash)) {
+      document.documentElement.dataset.agentLoading = location.hash === '#handoff' || new URLSearchParams(location.search).has('pair') ? 'pair' : 'all'
+      document.addEventListener('DOMContentLoaded', () => delete document.documentElement.dataset.agentLoading)
+      document.addEventListener('readystatechange', () => setTimeout(() => agentLayout.removeAttribute('blocking'), 120), { once: true })
     } else agentLayout.removeAttribute('blocking')
   </script>
-  <script src="pages.js?v=trace-4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -109,8 +114,8 @@
       <div class="agent-panel" id="agent-codex" role="tabpanel" aria-labelledby="agent-tab-codex">
         <div class="agent-summary">
           <p class="agent-maker" id="codex"><svg aria-hidden="true"><use href="#mark-codex"/></svg>OpenAI</p>
-          <h2>Pick up a Codex thread.</h2>
-          <p>Resume a task on its branch. Review the diff, ask Codex for a second look with <code>/review</code> and keep its findings beside the code.</p>
+          <h2>Review changes with Codex.</h2>
+          <p>Open the diff on your branch, ask Codex for a second look with <code>/review</code> and keep its findings beside the code.</p>
           <div class="agent-guides">
             <a class="link" href="guide/agent-accounts.html#add-a-codex-grok-or-copilot-account">Connect Codex</a>
             <a class="link" href="https://github.com/MarlBurroW/sillage/blob/main/docs/accounts.md#codex">Technical reference</a>
@@ -217,10 +222,10 @@
             <th scope="col"><a href="#agent-antigravity" title="Antigravity"><svg aria-hidden="true"><use href="#mark-antigravity"/></svg><span>Antigravity</span></a></th>
             <th scope="col"><a href="#agent-copilot" title="GitHub Copilot"><svg aria-hidden="true"><use href="#mark-copilot"/></svg><span>GitHub Copilot</span></a></th>
             <th scope="col" data-choice hidden>
-              <label><svg aria-hidden="true"><use/></svg><select aria-label="First agent"></select></label>
+              <label class="agent-choice"><svg aria-hidden="true"><use/></svg><span aria-hidden="true"></span><select aria-label="First agent"></select></label>
             </th>
             <th scope="col" data-choice hidden>
-              <label><svg aria-hidden="true"><use/></svg><select aria-label="Second agent"></select></label>
+              <label class="agent-choice"><svg aria-hidden="true"><use/></svg><span aria-hidden="true"></span><select aria-label="Second agent"></select></label>
             </th>
           </tr>
         </thead>
@@ -242,20 +247,23 @@
               <td data-supported><span class="sr-only">Yes</span></td><td data-supported><span class="sr-only">Yes</span></td><td data-supported><span class="sr-only">Yes</span></td><td data-supported><span class="sr-only">Yes</span></td><td><span class="sr-only">No</span></td><td><span class="sr-only">No</span></td>
             </tr>
             <tr data-capability="compact">
-              <th scope="row">Summarize context on demand</th>
+              <th scope="row"><a href="guide/conversations.html#what-the-header-offers">Summarize context on demand</a></th>
               <td data-supported><span class="sr-only">Yes</span></td><td data-supported><span class="sr-only">Yes</span></td><td data-supported><span class="sr-only">Yes</span></td><td data-supported><span class="sr-only">Yes</span></td><td><span class="sr-only">No</span></td><td data-supported><span class="sr-only">Yes</span></td>
             </tr>
             <tr data-capability="readBackgroundOutput">
-              <th scope="row">Read background output</th>
+              <th scope="row"><a href="guide/tool-activity.html#follow-sub-agents-and-background-work">Read background output</a></th>
               <td data-supported><span class="sr-only">Yes</span></td><td><span class="sr-only">No</span></td><td data-supported><span class="sr-only">Yes</span></td><td data-supported><span class="sr-only">Yes</span></td><td><span class="sr-only">No</span></td><td><span class="sr-only">No</span></td>
             </tr>
             <tr data-capability="stopBackgroundTask">
-              <th scope="row">Stop a background task</th>
+              <th scope="row"><a href="guide/tool-activity.html#follow-sub-agents-and-background-work">Stop a background task</a></th>
               <td data-supported><span class="sr-only">Yes</span></td><td><span class="sr-only">No</span></td><td data-supported><span class="sr-only">Yes</span></td><td><span class="sr-only">No</span></td><td><span class="sr-only">No</span></td><td><span class="sr-only">No</span></td>
             </tr>
         </tbody>
       </table>
-      <p class="facts-note">For the CLI versions installed by Sillage. OpenCode session import and background tasks require version 2. Copilot accepts instructions mid-turn from version 1.0.125. When a native fork is unavailable, Sillage opens a new session with the selected history.</p>
+      <div class="compare-tail">
+        <p class="facts-note">For the CLI versions installed by Sillage. OpenCode session import and background tasks require version 2. Copilot accepts instructions mid-turn from version 1.0.125. When a native fork is unavailable, Sillage opens a new session with the selected history.</p>
+        <a class="link" href="#handoff" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 3 10l7 3 3 8 8-18ZM10 13l11-10"/></svg><span>Hand over to <span data-recipient>Codex</span></span></a>
+      </div>
     </section>
 
     <section class="section band" aria-labelledby="shared-title">
@@ -279,22 +287,48 @@
     </section>
 
     <section class="section" id="handoff" aria-labelledby="handoff-title">
-      <div class="split wrap">
-        <div class="split-text">
-          <h2 id="handoff-title">Hand a conversation to another agent</h2>
-          <p>Choose another agent and a context budget. A new conversation opens with the selected history, in the same worktree and on the same task card. The original stays available, with a link back from the new one.</p>
-          <a class="link" href="guide/switch-agents.html#continue-in-another-cli">Handoff guide</a>
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="handoff-title">Switch agents mid-project.</h2>
+          <p>Ask a second agent to review a change or take over when the first one hits its limit. Sillage opens a new conversation linked to the original.</p>
         </div>
-        <div class="handoff-detail">
-          <figure class="split-figure"><button class="shot crop" style="--a:0.6250;--ratio:444/805;--w:0.2775;--x:0.3613;--y:0.098" type="button" data-zoom disabled aria-label="Enlarge: The Continue in another CLI dialog: Codex selected among five agents, a model and a 16k-token context budget"><picture><source srcset="screenshots/handoff-dark.webp 1600w, screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" media="(prefers-color-scheme: dark)"><img src="screenshots/handoff-light.webp" srcset="screenshots/handoff-light.webp 1600w, screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" width="1600" height="1000" alt="The Continue in another CLI dialog: Codex selected among five agents, a model and a 16k-token context budget" loading="lazy" decoding="async"></picture></button><figcaption class="caption">The dialog, opened from a Claude Code conversation.</figcaption></figure>
-          <div>
-          <div class="facts">
-            <div><h3>The original request</h3><p>Your first message gives the next agent the starting point for the work.</p></div>
-            <div><h3>The latest exchanges</h3><p>Recent messages keep their text, order and roles, up to the selected budget.</p></div>
-            <div><h3>Relevant tool activity</h3><p>Recent tool inputs and outputs accompany those exchanges, with length limits.</p></div>
-            <div><h3>References to earlier history</h3><p>The next agent can read omitted exchanges from the original conversation when it needs them.</p></div>
+        <div class="split relay">
+          <div class="relay-crew">
+            <div class="relay-scene" aria-hidden="true">
+              <svg viewBox="0 0 900 410" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <path class="arc" d="M170 112Q450 -37 770 112" stroke-dasharray="4 10"/>
+                <path class="relay-pulse" d="M170 112Q450 -37 770 112" pathLength="100"/>
+                <path class="bearing" d="M209 90l14 1-8 12M702 72l8 13-16 2"/>
+                <circle cx="170" cy="112" r="7"/><circle cx="770" cy="112" r="7"/>
+              </svg>
+              <span class="berth" data-rig="claude" aria-hidden="true"><span class="yacht"><svg><use href="#mark-claude"/></svg></span></span>
+              <span class="berth" data-rig="codex" aria-hidden="true"><span class="yacht"><svg><use href="#mark-codex"/></svg></span></span>
+              <span class="cargo"></span>
+            </div>
+            <div class="fleet-choices" role="group" aria-label="Handoff direction" hidden>
+              <label class="agent-choice"><svg aria-hidden="true"><use/></svg><span aria-hidden="true"></span><select aria-label="Current agent"></select></label>
+              <button type="button" class="icon-button" title="Swap the agents" aria-label="Swap the agents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg></button>
+              <label class="agent-choice"><svg aria-hidden="true"><use/></svg><span aria-hidden="true"></span><select aria-label="Next agent"></select></label>
+            </div>
           </div>
-          <p class="footnote">Reasoning, attachments and native tool state are not transferred. You write the next request in the new conversation.</p>
+          <div class="relay-notes">
+            <details name="handoff" data-cargo="messages" open>
+              <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 3 10l7 3 3 8 8-18ZM10 13l11-10"/></svg><span>What <span data-recipient>Codex</span> receives</span></summary>
+              <p>Your first request, then recent messages and excerpts from tool calls. The default budget is 16k tokens. You can also choose 8k, 32k or 64k.</p>
+            </details>
+            <details name="handoff" data-cargo="project">
+              <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V5h7l2 3h9v11z M3 11h18"/></svg>What both agents share</summary>
+              <p>The new conversation uses the same worktree and task card. Both agents can see the files, project instructions and shared memory.</p>
+            </details>
+            <details name="handoff" data-cargo="source">
+              <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 18q0-2 2-2h14M8 8h6M8 11h4"/></svg><span>The original thread with <span data-sender>Claude Code</span></span></summary>
+              <p>The next agent can look up messages that didn’t fit. Sillage leaves out reasoning, attachments and the CLI’s internal tool state.</p>
+            </details>
+            <div class="relay-links">
+              <a class="link" href="#compare" hidden>Compare these agents</a>
+              <a class="link" href="guide/switch-agents.html#continue-in-another-cli">Handoff guide</a>
+              <figure class="relay-example"><button data-zoom-crop="handoff" class="shot crop" type="button" data-zoom disabled aria-label="See an example of a handoff from Claude Code to Codex" aria-haspopup="dialog"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z M4 16l5-5 5 5 2-2 4 4M15 9h.01"/></svg>See an example</span><picture><source srcset="screenshots/handoff-dark.webp 1600w, screenshots/handoff-2x-dark.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" media="(prefers-color-scheme: dark)"><img src="screenshots/handoff-light.webp" srcset="screenshots/handoff-light.webp 1600w, screenshots/handoff-2x-light.webp 3200w" sizes="(max-width: 600px) calc(100vw * 4.216), calc(min(100vw, 1240px) * 1.265)" width="1600" height="1000" alt="The Continue in another CLI dialog: Codex selected among five agents, a model and a 16k-token context budget" loading="lazy" decoding="async"></picture></button><figcaption class="caption">Claude Code to Codex</figcaption></figure>
+            </div>
           </div>
         </div>
       </div>
@@ -358,8 +392,18 @@
     <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
   </footer>
   <dialog class="zoom-dialog" data-zoom-dialog aria-label="Product screenshot">
-    <div class="viewer-toolbar"><p data-zoom-title></p><button type="button" class="viewer-size" data-zoom-size aria-pressed="false">Zoom in</button><button class="icon-button" type="button" data-dialog-close aria-label="Close screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-    <div class="zoom-viewport"><img data-zoom-image alt=""></div>
+    <div class="viewer-toolbar">
+      <p data-zoom-title></p>
+      <button type="button" class="viewer-size" data-zoom-size aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7.5 10.5h6"/><path d="M10.5 7.5v6"/></svg>
+        <span>Zoom in</span>
+      </button>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Close screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="zoom-viewport">
+      <p class="viewer-message" data-zoom-message role="status" hidden></p>
+      <div class="zoom-frame"><img data-zoom-image alt=""></div>
+    </div>
   </dialog>
 </body>
 </html>
