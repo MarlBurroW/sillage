@@ -26,6 +26,7 @@ import type { AgentRegistry } from '../../agents/registry.js'
 import { createConversation } from '../../conversations/create.js'
 import { deliverMessage } from '../../conversations/send.js'
 import type { EventLog } from '../../events/event-log.js'
+import { readableProjectsFilter } from '../../projects/access.js'
 import type { SessionManager } from '../../sessions/session-manager.js'
 import { readUserSettings } from '../../settings/user-settings.js'
 import type { AppContext } from '../context.js'
@@ -88,7 +89,9 @@ export function registerTaskRoutes(
         and(
           eq(conversations.userId, filter.userId),
           isNull(conversations.archivedAt),
-          isNull(projects.archivedAt),
+          // The rule loadTaskForToken applies to one task: a member's task drops out of the list
+          // once the owner stops sharing its project, and archived projects stay hidden.
+          readableProjectsFilter(filter.userId, { includeArchived: false }),
           allowed.length > 0 ? inArray(projects.id, allowed) : undefined,
           filter.scope === 'token' ? eq(conversations.createdByTokenId, token.id) : undefined,
           filter.projectId ? eq(conversations.projectId, filter.projectId) : undefined,
