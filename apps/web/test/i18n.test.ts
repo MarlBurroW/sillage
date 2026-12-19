@@ -153,6 +153,7 @@ const FAMILIES: readonly Family[] = [
   { keys: 'skills.problem.*.detail', file: `${WEB}routes/SkillEditorPage.tsx`, source: '`skills.problem.${skill.problem}.detail`', reason: 'skill problem details' },
   { keys: 'statusBar.item.*.description', file: `${WEB}components/chat/status-bar/StatusBarSettings.tsx`, source: '`statusBar.item.${item.key}.description`', reason: 'one line per status bar item' },
   { keys: 'terminal.shortcuts.*', file: `${WEB}components/panel/TerminalView.tsx`, source: '`terminal.shortcuts.${item}`', reason: 'terminal shortcut list' },
+  { keys: 'toolbar.tool.*', file: `${WEB}routes/conversation/ConversationToolbar.tsx`, source: '`toolbar.tool.${key}`', reason: 'one name per movable conversation button', values: { in: [`${WEB}lib/toolbars.ts`] } },
   { keys: 'toolcall.workflow.ended.*', file: `${WEB}components/chat/WorkflowStrip.tsx`, source: '`toolcall.workflow.ended.${task.outcome', reason: 'how a workflow ended' },
   { keys: 'usage.resets.outcome.*', file: `${WEB}components/chat/UsagePanel.tsx`, source: '`usage.resets.outcome.${outcome.outcome}`', reason: 'usage reset outcome' },
   { keys: 'userBrowser.install.*', file: `${WEB}components/user-browser/InstallBrowserDialog.tsx`, source: '`userBrowser.install.${about}`', reason: 'install option titles', values: { in: [`${WEB}components/user-browser/InstallBrowserDialog.tsx`] } },

@@ -1887,7 +1887,6 @@ export const fr: Catalog = {
   'services.tab.processes': 'Processus',
   'services.tab.browsers': 'Navigateurs',
   'resources.title': 'Ressources',
-  'resources.rail.hint': 'Charge de la machine et qui la consomme',
   'resources.loading': 'Lecture de la machine…',
   'resources.disk.lowShort': 'Disque presque plein : {free} libres.',
   'resources.disk.see': "Voir ce qui l'occupe",
@@ -7007,7 +7006,6 @@ export const fr: Catalog = {
   'error.forbidden_host': 'Cette adresse n’est pas autorisée pour cette instance Sillage.',
   // Tableau de bord de consommation
   'consumption.title': 'Consommation',
-  'consumption.rail.hint': 'Tokens et coût équivalent API',
   'consumption.period.label': 'Période',
   'consumption.period.7d': '7 jours',
   'consumption.period.30d': '30 jours',

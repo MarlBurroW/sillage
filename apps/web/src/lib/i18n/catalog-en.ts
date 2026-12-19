@@ -1896,7 +1896,6 @@ export const en = {
   'services.tab.processes': 'Processes',
   'services.tab.browsers': 'Browsers',
   'resources.title': 'Resources',
-  'resources.rail.hint': 'Machine load and who uses it',
   'resources.loading': 'Reading the machine…',
   'resources.disk.lowShort': 'Disk almost full: {free} free.',
   'resources.disk.see': 'See what fills it',
@@ -7017,7 +7016,6 @@ export const en = {
   'error.forbidden_host': 'This address is not allowed for this Sillage instance.',
   // Consumption dashboard
   'consumption.title': 'Consumption',
-  'consumption.rail.hint': 'Tokens and API-equivalent cost',
   'consumption.period.label': 'Period',
   'consumption.period.7d': '7 days',
   'consumption.period.30d': '30 days',
