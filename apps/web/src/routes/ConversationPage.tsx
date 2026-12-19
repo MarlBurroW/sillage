@@ -100,8 +100,14 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     // Old project URLs and agent-triggered moves follow the same stable conversation ID.
     if (!inForeground) navigate(place + location.search + location.hash, { replace: true })
     refreshFileLinks(conversation.id)
-    for (const key of ['tree', 'tree-search', 'tree-content', 'git', 'commits']) {
-      void queryClient.invalidateQueries({ queryKey: [key, conversation.id] })
+    // A conversation's own scope is its bare id (`encodeScope`).
+    const scope = conversation.id
+    for (const queryKey of [
+      queryKeys.tree.ofScope(scope), queryKeys.treeSearch.ofScope(scope), queryKeys.commits.ofScope(scope),
+      // Read by a single module each, so not shared families.
+      ['tree-content', scope], ['git', scope],
+    ]) {
+      void queryClient.invalidateQueries({ queryKey })
     }
   }, [inForeground, conversation, location.pathname, location.search, location.hash, navigate, queryClient])
   const stream = useChatStream(conversationId, conversation?.status ?? 'idle')
