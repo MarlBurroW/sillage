@@ -14,7 +14,11 @@ import {
   type AgentAvailabilityListDto,
   type AgentKind,
 } from '@sillage/protocol'
+import { AntigravityRunner } from '../src/agents/antigravity/runner.js'
 import type { CliDescription } from '../src/agents/cli-binary.js'
+import { CodexRunner } from '../src/agents/codex/runner.js'
+import { CopilotRunner } from '../src/agents/copilot/runner.js'
+import { GrokRunner } from '../src/agents/grok/runner.js'
 import { CliInstaller } from '../src/agents/cli-install.js'
 import { createAgentRegistry, installedCapabilities, type AgentAdapter } from '../src/agents/registry.js'
 import { loadConfig } from '../src/config.js'
@@ -138,5 +142,20 @@ test('protocol: a CLI takes a dollar cap exactly when its configuration has the 
 test('protocol: a CLI has Sillage accounts exactly when its configuration names one', () => {
   for (const kind of agentKindSchema.options) {
     assert.equal(AGENT_CAPABILITIES[kind].accounts, 'account' in defaultConfigFor(kind), kind)
+  }
+})
+
+test('a CLI without mcpReconnect has a runner that refuses every reconnection', async () => {
+  // The MCP panel's reconnect button follows the flag; it used to be a hand-written set of these two.
+  assert.deepEqual(agentKindSchema.options.filter((kind) => AGENT_CAPABILITIES[kind].mcpReconnect), ['claude', 'opencode'])
+  const refusing: Partial<Record<AgentKind, { prototype: { reconnectMcpServer(name: string): Promise<boolean> } }>> = {
+    codex: CodexRunner, grok: GrokRunner, antigravity: AntigravityRunner, copilot: CopilotRunner,
+  }
+  for (const kind of agentKindSchema.options) {
+    if (AGENT_CAPABILITIES[kind].mcpReconnect) continue
+    const runner = refusing[kind]
+    assert.ok(runner, `${kind} has no mcpReconnect: list its runner here`)
+    // These answers depend on no session state, so a bare receiver is enough.
+    assert.equal(await runner.prototype.reconnectMcpServer.call({}, 'server'), false, kind)
   }
 })

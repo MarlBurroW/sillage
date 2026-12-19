@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import {
+  agentKindSchema,
   claudeEffortSchema,
   configAccount,
   effortOf,
@@ -191,7 +192,8 @@ export type MeasuredRows = Map<string, { durationMs: number | null; costUsd: num
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
-const AGENT_ORDER: AgentKind[] = ['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot']
+/** The protocol's order: a CLI added there sorts after the others instead of before them all. */
+const AGENT_ORDER: readonly AgentKind[] = agentKindSchema.options
 
 function effortRank(effort: string | null): number {
   if (effort === null || effort === '') return Number.POSITIVE_INFINITY

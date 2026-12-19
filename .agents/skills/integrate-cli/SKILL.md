@@ -23,9 +23,10 @@ swallowed. This skill exists to prevent that.
    the CLI's `AGENT_CAPABILITIES` row (`packages/protocol/src/capabilities.ts`) as its adapter
    adjusts it to the installed version, served by `/api/agents`. This is invariant I3 in
    `docs/SPEC.md`. To add behavior, fill a row or implement a method rather
-   than writing `if (agent === 'x')`. The code still has per-kind chains that typecheck does
-   not catch, and some of them fall through to another CLI. Add an explicit case to each one
-   (see [touchpoints](references/touchpoints.md)).
+   than writing `if (agent === 'x')`. The name comparisons left outside the adapters are
+   listed with their reasons in `apps/server/test/agent-name-comparisons.allowlist.json`, and
+   `agent-name-comparisons.test.ts` fails on a new one. Typecheck does not reach them: read each
+   for the new CLI (see [touchpoints](references/touchpoints.md)).
 2. **Probe the installed binary and record the version.** Docs and source leave things out.
    A call that returns `{}` does not prove the feature exists: Antigravity's `session/fork`
    is a stub. Some parameters are accepted and then ignored, like ACP `systemPrompt` in Grok

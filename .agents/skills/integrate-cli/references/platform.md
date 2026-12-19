@@ -198,7 +198,9 @@ kind out of `ExtraAccountAgent`.
 - **Health.** Emit `mcp.updated`. Without a native health stream, report `configured` and
   switch to `connected` after the first successful call (Antigravity).
 - **Reconnect.** Implement `reconnectMcpServer(name)` if the CLI has a per-server reconnect,
-  otherwise return `false`.
+  otherwise return `false`. Set `mcpReconnect` in the capabilities row to match: the MCP panel
+  offers its button from the flag, and `agent-capabilities.test.ts` checks that a CLI without
+  it has a runner that refuses.
 - **Live changes.** `reloadMcpServer` relies on `applyConfig` returning `false` when the
   server set changed. Codex used to return `true` and silently kept the old tools
   (`93c6f270e`).

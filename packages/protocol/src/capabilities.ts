@@ -73,11 +73,17 @@ export interface AgentCapabilities {
    * tokens can impose one on the sessions they start.
    */
   budgetCap: boolean
+  /**
+   * The runner can retry one failed MCP server during a session (`reconnectMcpServer`), so the MCP
+   * panel offers a button per failed server. Without it, servers are launch-time settings and a
+   * restart is the only retry; the server answers `mcp_reconnect_unsupported` as a safety net.
+   */
+  mcpReconnect: boolean
 }
 
 export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
   // The only CLI with a dollar cap per session (`maxBudgetUsd`, Agent SDK). Its command list mixes
-  // skills with commands.
+  // skills with commands. The SDK reconnects one MCP server, or takes a new server list, mid-session.
   claude: {
     steer: true,
     compact: true,
@@ -92,6 +98,7 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     skillsAsCommands: true,
     accounts: true,
     budgetCap: true,
+    mcpReconnect: true,
   },
   codex: {
     steer: true,
@@ -107,6 +114,8 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     skillsAsCommands: false,
     accounts: true,
     budgetCap: false,
+    // `config/mcpServer/reload` rereads config files, not the thread overrides Sillage passes.
+    mcpReconnect: false,
   },
   // The 2.x row; the adapter adjusts it for a 1.x install (`OpencodeAdapter.capabilities`).
   // `steer` is true, probed on opencode 1.18.25 and 2.4.1: a prompt sent during a turn is consumed
@@ -115,6 +124,7 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
   // them and page a shell's output; 1.x never reports any. Native sessions are adoptable from 2.x,
   // whose stored history the runner replays; 1.x lists none. Side questions go through 2.x's
   // `generate`. No Sillage accounts: OpenCode signs in per model provider, for the whole instance.
+  // Both generations' servers connect one MCP server on request, so `mcpReconnect` holds for 1.x too.
   opencode: {
     steer: true,
     compact: true,
@@ -129,6 +139,7 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     skillsAsCommands: false,
     accounts: false,
     budgetCap: false,
+    mcpReconnect: true,
   },
   // Google ACP supports native import, but neither live steering, manual compaction nor side
   // questions (the 1.5.2 Python server; the Go CLI's `/btw` waits for card 268).
@@ -146,6 +157,7 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     skillsAsCommands: false,
     accounts: true,
     budgetCap: false,
+    mcpReconnect: false,
   },
   // Grok Build speaks ACP plus `_x.ai/…` extensions: `interject` inserts a message
   // into the current turn; `exit_plan_mode` submits the plan (probed on 1.0.62). Its
@@ -167,6 +179,7 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     skillsAsCommands: true,
     accounts: true,
     budgetCap: false,
+    mcpReconnect: false,
   },
   // GitHub Copilot CLI 1.0.116 over ACP. A prompt sent during a turn cancels it; 1.0.125 steers
   // through `_session/steering` instead, and the adapter turns `steer` off for an older install,
@@ -194,6 +207,7 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
     skillsAsCommands: true,
     accounts: true,
     budgetCap: false,
+    mcpReconnect: false,
   },
 }
 

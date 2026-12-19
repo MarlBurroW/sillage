@@ -1,23 +1,35 @@
 # Touchpoints: every place that names a CLI
 
-Lists like this go out of date. Treat the greps below as the source of truth, and use the
-lists as a map of what each place does. Last checked against `main` at 572a0391b
-(November 2026); the account and native-session rows in December 2026, when they became
-providers.
+Lists like this go out of date. Treat the greps and the comparison test below as the source of
+truth, and use the lists as a map of what each place does. Last checked against 764dcbcfd0
+(December 2026, card 330), after the account, capability, effort, permission and settings
+tables replaced most name comparisons.
 
 ```sh
-# Every place a kind is named. Antigravity was the last CLI added, so it shows the full surface.
-git grep -n -i antigravity -- apps packages scripts deploy ':!*.lock'
-# Comparisons outside adapters. These are the branches typecheck will not catch.
-git grep -n -E "(===|!==) '(claude|codex|opencode|grok|antigravity)'" -- apps packages ':!apps/server/src/agents/*/**'
+# Every place a kind is named. Copilot was the last CLI added, so it shows the full surface.
+git grep -n -i copilot -- apps packages scripts deploy ':!*.lock'
+# Comparisons, adapters included (outside them, the test below holds the list).
+git grep -n -E "(===|!==) '(claude|codex|opencode|grok|antigravity|copilot)'|case '(claude|codex|opencode|grok|antigravity|copilot)'" -- apps packages
+# Every comparison left outside apps/server/src/agents/, each with its line.
+LIST_AGENT_NAME_COMPARISONS=1 pnpm --filter @sillage/server exec tsx --test test/agent-name-comparisons.test.ts
 # Past integrations, file by file
+git show --stat --diff-merges=first-parent 11a9ccdaea  # Copilot, PR #26 (69 files); follow-ups:
+                            # f86d1d7bd7 (accounts), f4ca977e43 (interface and UI check)
 git show --stat e67c41628   # Antigravity (99 files)
-git show --stat 00c16ad12   # Grok merge; follow-ups: be72d3c2b (accounts and gauge),
+git show --stat 8149edb74c  # Grok merge; follow-ups: be72d3c2b (accounts and gauge),
                             # fcc09ae03 (Windows launch), 37ea9fa92 (login in onboarding)
 git show --stat 3ad0c719b   # per-account model catalogs for every CLI
 git show --stat f97f29f97   # MCP reconnect (runner contract method)
 git show --stat 2eface80f   # managed CLI updates
 ```
+
+**Name comparisons are counted.** `apps/server/test/agent-name-comparisons.test.ts` finds every
+literal comparison of agent names outside the adapters (`===`, `!==`, `case`, and membership in a
+hand-written list of names) and holds them to `agent-name-comparisons.allowlist.json`, where each
+has its reason. A new one fails `pnpm test`. Read it from a capability, a descriptor or a
+`Record<AgentKind, …>` table instead, or add it to the allowlist with the reason a reviewer will
+read. The allowlist is also the list of silent places to read for a new CLI: each entry says what
+the named CLI does differently, and the new one may need the same (§1, Remaining comparisons).
 
 ## 1. Declare the kind
 
@@ -29,7 +41,7 @@ First add the kind to `agentKindSchema` in `packages/protocol/src/events.ts`. Th
 
 | File | Symbol | What to decide |
 |---|---|---|
-| `packages/protocol/src/capabilities.ts` | `AGENT_CAPABILITIES` | Thirteen flags: `steer`, `compact`, `resyncSessions`, `planReview`, `cliSessions`, `stopBackgroundTask`, `readBackgroundOutput`, `draftCommands`, `nativeFork`, `sideQuestion`, `skillsAsCommands`, `accounts`, `budgetCap`. Each flag says what was probed, and the existing rows comment on why. The row describes the preferred release; the adapter's `capabilities(version)` adjusts it when an installed release differs, and screens read the result through `useAgentCapabilities`. |
+| `packages/protocol/src/capabilities.ts` | `AGENT_CAPABILITIES` | Fourteen flags: `steer`, `compact`, `resyncSessions`, `planReview`, `cliSessions`, `stopBackgroundTask`, `readBackgroundOutput`, `draftCommands`, `nativeFork`, `sideQuestion`, `skillsAsCommands`, `accounts`, `budgetCap`, `mcpReconnect`. Each flag says what was probed, and the existing rows comment on why. The row describes the preferred release; the adapter's `capabilities(version)` adjusts it when an installed release differs, and screens read the result through `useAgentCapabilities`. |
 | `packages/protocol/src/cli-versions.ts` | `PREFERRED_CLI_RELEASES` | `{package, version}`. Compatibility uses caret rules, and a newer install is never downgraded. |
 | `packages/protocol/src/agent-config.ts` | `DEFAULT_CONFIGS` | Default config (see §2). |
 | `packages/protocol/src/user-settings.ts` | `ComposerLayout`, `AgentDefaults` interfaces | Composer layout and the user's defaults. |
@@ -41,8 +53,9 @@ First add the kind to `agentKindSchema` in `packages/protocol/src/events.ts`. Th
 | `apps/server/src/exports/render.ts` | `agents` | Name in HTML exports. |
 | `apps/server/src/sessions/agent-requests-models.ts` | `ASKS_BEFORE` | The sentence a launching agent reads when the session will ask (`asks` posture). |
 | `apps/server/src/agents/account-kits.ts` | `createAccountKits` (`satisfies Record<AgentKind, AccountProvider>`) | The CLI's account provider, even without accounts (`NoAccountProvider`); a home per account is in `platform.md` § Accounts. `AccountProviders.get` throws for a kind without one rather than lending it another CLI's accounts. |
-| `apps/web/src/components/AgentIcon.tsx` | `BRAND`, `AGENT_META` | Brand color, label, vendor, blurb key and SVG mark. Put new entries after an entry's doc comment, not inside it. |
-| `apps/web/src/lib/onboarding.ts` | `withPermissionChoice` | Mapping of the onboarding permission choice. |
+| `packages/protocol/src/agent-marks.ts` | `AGENT_MARKS` | The SVG mark, shared with the server-rendered shared pages. |
+| `apps/web/src/components/AgentIcon.tsx` | `AGENT_META` | Label, short label, vendor, brand colour and blurb key. Put new entries after an entry's doc comment, not inside it. |
+| `packages/protocol/src/permission-choice.ts` | `withPermissionChoice` | The onboarding permission choice in the CLI's vocabulary, for the first-run screens and the welcome conversation. An exhaustive `switch`: its return type asks for the case. |
 | `apps/web/src/components/onboarding/AgentsStep.tsx` | `CLI_LOGIN` | Login hint. Its `EXTRA_LABEL` follows once the kind has accounts (§3). |
 
 **Silent: no type error.** Each item below compiles even if you forget it.
@@ -76,7 +89,9 @@ Server:
   `HomeAccountAgent`. Sessions (`accountEnv`), catalogs (`modelsFor`), quotas, usage reads,
   host sign-ins and the shutdown reach the account from there, with no branch to add.
   `account-providers.test.ts` holds each CLI's variables and codes.
-- `sessions/session-manager.ts`: the memory appendix branches.
+- `sessions/runner-context.ts`: the memory appendix branches (Claude loads the index itself;
+  Antigravity's file viewer cannot open the memory directory), and the environment and notes
+  only Claude Code reads. See Remaining comparisons below.
 - `http/routes/conversations.ts`: the portable fork follows the `nativeFork` capability.
 - The adapter's `nativeSessions` when `cliSessions` is true: `sessionId` (the ID shape),
   `perAccount` (sessions live in each account's home) and `list(workspace, home)`.
@@ -85,16 +100,18 @@ Server:
   to write; `native-session-import.test.ts` fails while `cliSessions` and `nativeSessions`
   disagree.
 - `instructions/store.ts`: the string that lists the CLIs.
-- `memory/store.ts`: `memoryAppendixForCodex(…, nativeFileAccess)` and how the runner gets
-  the appendix.
+- `memory/store.ts`: `memoryAppendixForCodex(…, nativeFileAccess)`, which
+  `sessions/runner-context.ts` calls for every CLI but Claude.
 - `agents/mcp-builtin.ts`: `declaredMcpOnly` applies `strictMcp` to Claude only; the built-in
   server, the browser servers and the browser panel all ask it.
 - `agents/cli-install.ts`: npm is the default, so add a branch for anything else.
-- `mcp/sillage-mcp.mjs` lists the kinds by hand in four places: the `start_session`
-  description, two enums, and the `list_models` enum.
+- `mcp/sillage-mcp.mjs` lists the kinds by hand in five places: the `create_automation`
+  description, and the enums of `start_session`, `schedule_task`, `update_schedule` and
+  `list_models`.
   - It is plain JS outside the module graph, so neither typecheck nor lint checks it.
-  - The constants it duplicates from `packages/protocol` must stay in agreement, as its
-    comments say.
+  - `mcp-parity.test.ts` fails while an enum differs from `agentKindSchema`; the description
+    is prose, so update it by hand. The other constants it duplicates from
+    `packages/protocol` must stay in agreement too, as its comments say.
 - `http/routes/home-accounts.ts`: a `<kind>AccountRoutes` spec, added to
   `registerAllHomeAccountRoutes`, serves `/api/<kind>-accounts`, the paths the web builds
   by kind. The shutdown closes every kit's login through `AccountProviders.closeAll`. A
@@ -128,11 +145,36 @@ Web:
   (Copilot's first version did).
 - `lib/use-chat-stream.ts`: query invalidation on notices, for example
   `antigravity_account_signed_out`.
+- `components/panel/McpPane.tsx`: the reconnect button of a failed server follows the
+  `mcpReconnect` capability, which `agent-capabilities.test.ts` ties to the runners that refuse.
+
+**Remaining comparisons.** `agent-name-comparisons.allowlist.json` lists each comparison still
+written outside the adapters, with its reason. Those that a new CLI may need to join:
+- usage and cost read from Claude's native result (`consumption/turn-usage.ts`,
+  `benchmarks/metrics.ts`), for a CLI whose totals are cumulative or per model;
+- `git-credential/session-env.ts`: Copilot does not get the account's `GH_TOKEN`, which it
+  would take as its own sign-in;
+- `sessions/runner-context.ts`: the memory appendices, Claude-only environment and notes, and
+  Antigravity's signed-out account hook (with `stopAntigravityAccount` in
+  `session-manager.ts`);
+- `http/routes/conversations.ts`: a member branching another user's Antigravity conversation
+  starts from their own defaults, since the source names the owner's account;
+- `welcome/policy.ts`: Codex's read-only sandbox for the welcome conversation;
+- web: OpenCode's sub-agent mentions (`useMentionableAgents`), the Codex and Grok efforts the
+  server resolves at launch (`benchmark-lineup.ts`), Antigravity's account for draft commands
+  (`DraftConversationPage.tsx`), Claude's API-key billing (`use-thread-model.ts`), Claude's
+  host sign-in fix (`ChatThread.tsx`) and the API token form's permission controls.
+
+The others narrow a configuration to fields only that CLI has, serve a feature only it has
+(Claude's resync and workflow threads, Claude's model aliases in schedules), or belong to the
+demo seed and the manual MCP probe.
 
 Tests and scripts that count CLIs:
 - `apps/server/test/runner-contract.ts` `RunnerKind`, and a drive plus its `test(...)` line in
   `runner-contract.test.ts`. Without them the new runner is never held to the rules the others
   share, and nothing fails (see [events-and-tools](events-and-tools.md#tests-to-extend)).
+- `apps/server/test/agent-name-comparisons.test.ts` fails on a new name comparison outside the
+  adapters, and on an allowlist entry the code no longer has.
 - `scripts/windows-feedback-ui-check.mjs` counts the `draft-agent` options.
 - `scripts/onboarding-ui-check.mjs` reads the sentence that names the offered CLIs.
 - `scripts/disabled-cli-ui-check.mjs`.

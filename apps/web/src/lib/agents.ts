@@ -98,6 +98,7 @@ const NO_CAPABILITIES: AgentCapabilities = {
   skillsAsCommands: false,
   accounts: false,
   budgetCap: false,
+  mcpReconnect: false,
 }
 
 /**

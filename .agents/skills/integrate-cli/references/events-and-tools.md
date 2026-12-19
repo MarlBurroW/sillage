@@ -217,7 +217,7 @@ or lies without it.
   - Stopping needs `stopBackgroundTask` (C only today).
 
 **Snapshots.** Each one carries the full list and replaces the previous one.
-- `mcp.updated`: all five CLIs.
+- `mcp.updated`: all six CLIs.
 - `commands.updated`: C/O/G/A.
 - `skills.updated`: X/A. Emit it yourself if the CLI publishes no inventory.
 - `loops.updated`: C.
