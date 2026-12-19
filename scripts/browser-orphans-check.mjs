@@ -12,6 +12,9 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
+// The daemon logs the directory as a field: on the next line in pretty output, before the message in JSON.
+const RECLAIMED = /closed a browser an earlier run had left\n\s*dir: "[^"]*persistent|"dir":"[^"]*persistent[^"]*".*"msg":"closed a browser an earlier run had left"/
+
 // The browsers' processes (card #253) on a temporary demo instance, with a real engine and real
 // ends of the daemon: killed outright, its browsers quit by themselves with their last cookies
 // written; a browser left running all the same, as earlier versions did, is closed at the next
@@ -200,7 +203,7 @@ try {
   await until('the orphan', () => existsSync(join(profileDir, 'DevToolsActivePort')))
   server = await startServer()
   view = await openProfile()
-  assert.match(server.output, /closed a browser an earlier run had left on .*persistent/)
+  assert.match(server.output, RECLAIMED)
   assert.deepEqual(browsers().map((entry) => entry.piped), [true], 'one browser on the directory, the daemon\'s')
   await stillSignedIn(view, 'first')
   console.log('an orphan on the profile was closed, its sign-ins kept')
@@ -223,7 +226,7 @@ try {
   console.log(`daemon stopped with a browser that hangs in ${Date.now() - hung} ms`)
   server = await startServer()
   view = await openProfile()
-  assert.match(server.output, /closed a browser an earlier run had left on .*persistent/)
+  assert.match(server.output, RECLAIMED)
   assert.equal(browsers().length, 1)
   await stillSignedIn(view, 'first', 'second')
   console.log('the next one closed it, its sign-ins kept')
