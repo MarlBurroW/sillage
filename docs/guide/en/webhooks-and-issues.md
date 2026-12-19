@@ -62,7 +62,8 @@ Under {{ui:automation.navigation.configuration}}, the automation page has five s
   whether the agent may ask you a decision (see below), the {{ui:automation.guards.subject}} field,
   the {{ui:automation.guards.delivery}} header (to ignore a call a service sends twice), and
   {{ui:automation.guards.rate}} (10 by default). Past that limit the automation pauses itself and
-  notifies you: check that it is not triggering itself, then {{ui:schedule.action.resume}} it.
+  notifies you in Notifications, like a failing task (the {{ui:push.prefs.scheduleFailed}} switch
+  covers both): check that it is not triggering itself, then {{ui:schedule.action.resume}} it.
   Sessions that mark their own GitHub or GitLab publications are recognised and counted against a
   launch-chain limit, to stop loops.
 

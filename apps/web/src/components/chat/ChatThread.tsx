@@ -71,6 +71,7 @@ export function ChatThread({
   rows,
   conversationId,
   canDecide = false,
+  agentSessionId = null,
   mayCollapseTools = true,
   revealTools = false,
   onFork,
@@ -88,6 +89,11 @@ export function ChatThread({
    * prompts render without actions.
    */
   canDecide?: boolean
+  /**
+   * The CLI thread the session runs now (`ChatState.agentSessionId`): a denial from an earlier one
+   * can no longer be allowed. Absent on subagent threads, which hold no denials.
+   */
+  agentSessionId?: string | null
   /** A completed sequence may fold now: false while the reader is elsewhere, so nothing moves. */
   mayCollapseTools?: boolean
   /**
@@ -291,7 +297,7 @@ export function ChatThread({
             return <DiffCard key={item.id} item={item} conversationId={conversationId} />
           case 'notice': {
             if (item.code === AUTO_REVIEW_DENIED_NOTICE) {
-              return <AutoReviewDenialNotice key={item.id} conversationId={conversationId} item={item} canDecide={canDecide} />
+              return <AutoReviewDenialNotice key={item.id} conversationId={conversationId} item={item} canDecide={canDecide} agentSessionId={agentSessionId} />
             }
             const line = (
               <div key={item.id} className="flex items-center gap-3 py-1">

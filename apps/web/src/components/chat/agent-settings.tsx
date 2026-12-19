@@ -5,6 +5,7 @@ import { cloneElement, useCallback, useMemo, useState, type ReactElement, type R
 import {
   CLI_DEFAULT,
   claudeEffortSchema,
+  configAccount,
   codexModeSchema,
   DEFAULT_CLAUDE_CONFIG,
   type AgentConfig,
@@ -23,7 +24,7 @@ import {
   type OpencodePermission,
   type OpencodePermissions,
 } from '@sillage/protocol'
-import { catalogModel, effortLabel, effortsFor, modelsAccount, supportsFastMode, useAgentModels, useRefreshAgentModels } from '../../lib/agents'
+import { catalogModel, effortLabel, effortsFor, supportsFastMode, useAgentModels, useRefreshAgentModels } from '../../lib/agents'
 import { useClaudeAccounts } from '../../lib/claude-accounts'
 import { useClaudeSandboxSupport, useRefreshClaudeSandboxSupport } from '../../lib/claude-sandbox'
 import { useCodexAccounts } from '../../lib/codex-accounts'
@@ -468,9 +469,9 @@ export function useAgentSettings({
   const t = useTranslate()
   // Probe only the selected agent: each probe starts its corresponding server-side CLI. Codex and
   // Antigravity list the models of the signed-in plan, so the chosen account selects the catalog.
-  const { data: catalog, error: catalogError, isFetching: catalogFetching } = useAgentModels(config.agent, probeModels, modelsAccount(config))
+  const { data: catalog, error: catalogError, isFetching: catalogFetching } = useAgentModels(config.agent, probeModels, configAccount(config))
   // A list that lags a login or plan change should not wait an hour of cache: the model panel can reread it.
-  const refetchCatalog = useRefreshAgentModels(config.agent, modelsAccount(config))
+  const refetchCatalog = useRefreshAgentModels(config.agent, configAccount(config))
   const [catalogRefreshing, setCatalogRefreshing] = useState(false)
   const refreshCatalog = useCallback(() => {
     setCatalogRefreshing(true)

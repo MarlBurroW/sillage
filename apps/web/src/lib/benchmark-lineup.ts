@@ -2,6 +2,7 @@ import { useQueries } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import {
   claudeEffortSchema,
+  configAccount,
   isPermissiveConfig,
   shortModelName,
   validComparisonDraft,
@@ -16,7 +17,7 @@ import {
   type ModelListPrice,
   type UpdateBenchmarkSettingsBody,
 } from '@sillage/protocol'
-import { agentModelsQuery, catalogModel, modelsAccount } from './agents'
+import { agentModelsQuery, catalogModel } from './agents'
 
 /**
  * A benchmark lineup while it is edited: in the creation form, from a preset, or when an existing
@@ -159,7 +160,7 @@ export function useLineupCatalogs(rows: LineupRow[], installed: (agent: AgentKin
     const seen = new Map<string, { agent: AgentKind; account: string | null }>()
     for (const row of rows) {
       if (!row.config) continue
-      const account = modelsAccount(row.config)
+      const account = configAccount(row.config)
       seen.set(catalogKey(row.agent, account), { agent: row.agent, account })
     }
     return [...seen.entries()]
@@ -174,7 +175,7 @@ export function useLineupFacts(rows: LineupRow[], installed: (agent: AgentKind) 
     const facts = new Map<string, LineupFacts>()
     for (const row of rows) {
       if (!row.config) continue
-      facts.set(row.key, rowFacts(row.config, catalogs.get(catalogKey(row.agent, modelsAccount(row.config))), row.known))
+      facts.set(row.key, rowFacts(row.config, catalogs.get(catalogKey(row.agent, configAccount(row.config))), row.known))
     }
     return facts
   }, [rows, catalogs])

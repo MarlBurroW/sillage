@@ -77,7 +77,7 @@ async function mountThread(page) {
       const [items, setItems] = React.useState(state.items)
       window.emitEvent = (event) => { fold(event); setItems(state.items) }
       return React.createElement('div', { id: 'thread', className: 'mx-auto flex max-w-3xl flex-col gap-3 p-3' },
-        React.createElement(ChatThread, { rows: buildRows(items), conversationId: 'fixture', canDecide: true }))
+        React.createElement(ChatThread, { rows: buildRows(items), conversationId: 'fixture', canDecide: true, agentSessionId: state.agentSessionId }))
     }
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client: new QueryClient() },
       React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null, React.createElement(Harness)))))

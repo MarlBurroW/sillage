@@ -131,6 +131,10 @@ async function seedHistory(dataDir) {
   add('request', 'cliRequest', ['conversation', 'c1'],
     { kind: 'cliRequest', request: 'permission', conversationId: 'c1', projectId: project.id, conversationTitle: 'Corriger le build', detail: 'Bash : pnpm test' },
     { at: now - 240_000, resolved: now - 200_000 })
+  // An automation its circuit breaker paused (card:319): the interface words why, from a number.
+  add('paused', 'scheduleFailed', ['schedule', 'issues-hook'],
+    { kind: 'scheduleFailed', taskId: 'issues-hook', projectId: project.id, taskName: 'Tri des issues', error: null, pausedAfter: 20 },
+    { at: now - 230_000, read: now, title: 'An automation was paused', body: 'Tri des issues' })
   // A newer server's facts this client cannot read: the producer's own text shows instead.
   add('future', 'storage', ['system', 'future'], { kind: 'somethingNew', value: 1 },
     { at: now - 300_000, read: now, title: 'Extension publiée', body: 'Sillage est en ligne sur le Chrome Web Store.', projectId: null })
@@ -221,14 +225,14 @@ try {
   assert.equal(await column.locator('[data-notification-row="decision"], [data-notification-row="cliRequest"]').count(), 0, 'Questions stay in Activity')
   await column.getByText('Extension publiée', { exact: true }).waitFor()
   await column.getByText('Sillage est en ligne sur le Chrome Web Store.', { exact: true }).waitFor()
-  const total = 58
+  const total = 59
   await column.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).click()
   await list.nth(total - 1).waitFor()
   assert.equal(await list.count(), total)
   await column.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).waitFor({ state: 'hidden' })
 
   // A failing task: the message leads to the task, and running it again is refused with a reason.
-  const failingRow = column.locator('[data-notification-row="scheduleFailed"]').filter({ hasText: 'Une tâche planifiée échoue' })
+  const failingRow = column.locator('[data-notification-row="scheduleFailed"]').filter({ hasText: 'Une tâche planifiée échoue' }).filter({ hasText: 'Veille du store' })
   assert.equal(await failingRow.getAttribute('data-unread'), 'true')
   await failingRow.click()
   await page.waitForURL(`${base}/notifications/failing`)
@@ -251,6 +255,12 @@ try {
   await bellSays('2 non lues')
   await failingRow.waitFor({ state: 'detached' })
   assert.equal(await list.count(), total - 1)
+
+  // A paused automation says why in the reader's language, not in the server's.
+  await column.locator('[data-notification-row="scheduleFailed"]').filter({ hasText: 'Tri des issues' }).click()
+  await page.waitForURL(`${base}/notifications/paused`)
+  await detail.getByText('Mise en pause après plus de 20 lancements en une heure.', { exact: false }).waitFor()
+  assert.equal(await detail.getByText('An automation was paused').count(), 0, 'the server fallback stays hidden')
 
   // A producer's rich content, in full on its page: Markdown with its card reference as a link, the
   // image opening in the viewer, and the report one click away.

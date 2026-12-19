@@ -3338,7 +3338,8 @@ Under **Configuration**, the automation page has five sections:
   whether the agent may ask you a decision (see below), the **Subject** field,
   the **Delivery ID header** header (to ignore a call a service sends twice), and
   **Runs per hour before pausing** (10 by default). Past that limit the automation pauses itself and
-  notifies you: check that it is not triggering itself, then **Resume** it.
+  notifies you in Notifications, like a failing task (the **Scheduled task failing** switch
+  covers both): check that it is not triggering itself, then **Resume** it.
   Sessions that mark their own GitHub or GitLab publications are recognised and counted against a
   launch-chain limit, to stop loops.
 

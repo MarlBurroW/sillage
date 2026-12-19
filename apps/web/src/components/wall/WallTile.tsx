@@ -139,6 +139,7 @@ export const WallTile = memo(function WallTile({ conversation, facts, projectNam
     conversationId: conversation.id,
     checkpoints,
     canDecide: conversation.isOwner,
+    agentSessionId: stream.state.agentSessionId,
     onFork: opened && conversation.isOwner ? noop : undefined,
     onRestoreCheckpoint: opened && conversation.isOwner && !turnRunning ? noop : undefined,
   }

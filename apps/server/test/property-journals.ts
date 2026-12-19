@@ -1,5 +1,5 @@
 import fc from 'fast-check'
-import { sillageEventSchema, type SillageEvent } from '@sillage/protocol'
+import { AUTO_REVIEW_ALLOWED_NOTICE, AUTO_REVIEW_DENIED_NOTICE, sillageEventSchema, type SillageEvent } from '@sillage/protocol'
 
 /**
  * Journals for the replay properties. Identifiers come from small pools so that the cases the
@@ -22,6 +22,10 @@ const taskId = fc.constantFrom('k1', 'k2')
 const requestId = fc.constantFrom('r1', 'r2')
 const queueId = fc.constantFrom('q1', 'q2')
 const checkpointKey = fc.constantFrom('cp1', 'cp2')
+const reviewId = fc.constantFrom('v1', 'v2')
+/** The CLI's own thread: a fork or a lost thread started anew changes it within one conversation. */
+const agentSession = fc.constantFrom('s', 's', 's2')
+const runId = fc.constantFrom(undefined, 'run-a', 'run-b')
 /** Mostly the main thread; `t1` doubles as a sub-agent's spawning call. */
 const thread = fc.constantFrom(null, null, null, 't1')
 const word = fc.constantFrom('a', 'bc', 'def ', '', 'é', '\n')
@@ -51,9 +55,9 @@ const questionResolved = requestId.map((id) => parsed({ type: 'question.resolved
 const messageQueued = fc.tuple(queueId, word, fc.constantFrom(undefined, 'held', 'uncertain')).map(([id, text, recovery]) =>
   parsed({ type: 'message.queued', queueId: id, text, attachmentCount: 0, ...(recovery ? { recovery, recoveryToken: '00000000-0000-4000-8000-000000000000' } : {}) }))
 const messageDequeued = fc.tuple(queueId, fc.constantFrom('sent', 'cancelled', 'expired')).map(([id, reason]) => parsed({ type: 'message.dequeued', queueId: id, reason }))
-const taskStarted = fc.tuple(taskId, fc.constantFrom(null, 't1', 't2')).map(([id, toolCallId]) => parsed({ type: 'task.started', taskId: id, toolCallId, kind: 'agent', description: `task ${id}` }))
+const taskStarted = fc.tuple(taskId, fc.constantFrom(null, 't1', 't2'), runId).map(([id, toolCallId, run]) => parsed({ type: 'task.started', taskId: id, toolCallId, kind: 'agent', description: `task ${id}`, ...(run ? { runId: run } : {}) }))
 const taskProgress = taskId.map((id) => parsed({ type: 'task.progress', taskId: id, activity: 'working', toolUses: 1, totalTokens: 10, durationMs: 100 }))
-const taskCompleted = fc.tuple(taskId, fc.constantFrom('completed', 'failed', 'stopped'), fc.boolean()).map(([id, status, ambient]) => parsed({ type: 'task.completed', taskId: id, status, summary: 'done', ambient }))
+const taskCompleted = fc.tuple(taskId, fc.constantFrom('completed', 'failed', 'stopped'), fc.boolean(), runId).map(([id, status, ambient, run]) => parsed({ type: 'task.completed', taskId: id, status, summary: 'done', ambient, ...(run ? { runId: run } : {}) }))
 const backgroundUpdated = fc.subarray(['k1', 'k2', 't1']).map((ids) => parsed({ type: 'background.updated', tasks: ids.map((id) => ({ id, kind: 'agent', description: id })) }))
 const fileEdited = fc.tuple(toolId, fc.constantFrom('a.ts', 'b.ts'), fc.constantFrom('created', 'modified', 'deleted')).map(([id, path, action]) => parsed({ type: 'file.edited', toolCallId: id, path, action }))
 const checkpointStarted = fc.tuple(checkpointKey, fc.constantFrom(undefined, undefined, 'u1', 'u2', 'u3')).map(([key, opener]) => parsed({ type: 'checkpoint.started', key, ...(opener ? { messageId: opener } : {}) }))
@@ -66,7 +70,14 @@ const compactionStarted = fc.constant(parsed({ type: 'context.compaction_started
 const compacted = fc.constant(parsed({ type: 'context.compacted', trigger: 'auto', preTokens: 100, postTokens: 10 }))
 const suggestion = word.map((text) => parsed({ type: 'suggestion.updated', text }))
 const injected = fc.constantFrom('loop one', 'loop two').map((text) => parsed({ type: 'prompt.injected', text }))
-const sessionStarted = fc.constantFrom('model-a', 'model-b').map((model) => parsed({ type: 'session.started', agent: 'claude', agentSessionId: 's', model, cwd: '/tmp', tools: [] }))
+const sessionStarted = fc.tuple(fc.constantFrom('model-a', 'model-b'), agentSession).map(([model, agentSessionId]) => parsed({ type: 'session.started', agent: 'claude', agentSessionId, model, cwd: '/tmp', tools: [] }))
+/** An action Codex's automatic review denied, as the runner journals it: the notice is named after the review. */
+const reviewDenial = (id: string, threadId: string) => parsed({ type: 'agent.notice', id: `auto-review-${id}`, code: AUTO_REVIEW_DENIED_NOTICE, message: 'denied', level: 'warning',
+  details: { reviewId: id, threadId, action: { type: 'command', command: 'rm -rf build' } } })
+/** The user allowing it once, as the session manager journals it: no id of its own, only the review's. */
+const reviewAllowance = (id: string) => parsed({ type: 'agent.notice', code: AUTO_REVIEW_ALLOWED_NOTICE, message: 'allowed', level: 'info', details: { reviewId: id } })
+const reviewDenied = fc.tuple(reviewId, agentSession).map(([id, threadId]) => reviewDenial(id, threadId))
+const reviewAllowed = reviewId.map(reviewAllowance)
 
 /** Any event, in any order. */
 export const anyEvent: fc.Arbitrary<SillageEvent> = fc.oneof(
@@ -81,7 +92,7 @@ export const anyEvent: fc.Arbitrary<SillageEvent> = fc.oneof(
   { weight: 1, arbitrary: messageQueued }, { weight: 1, arbitrary: messageDequeued },
   { weight: 1, arbitrary: taskStarted }, { weight: 1, arbitrary: taskProgress }, { weight: 1, arbitrary: taskCompleted }, { weight: 1, arbitrary: backgroundUpdated },
   { weight: 1, arbitrary: fileEdited }, { weight: 1, arbitrary: checkpointStarted }, { weight: 1, arbitrary: checkpointCompleted }, { weight: 1, arbitrary: checkpointRestored },
-  { weight: 1, arbitrary: failure }, { weight: 1, arbitrary: notice }, { weight: 1, arbitrary: usageUpdated },
+  { weight: 1, arbitrary: failure }, { weight: 1, arbitrary: notice }, { weight: 1, arbitrary: reviewDenied }, { weight: 1, arbitrary: reviewAllowed }, { weight: 1, arbitrary: usageUpdated },
   { weight: 1, arbitrary: compactionStarted }, { weight: 1, arbitrary: compacted }, { weight: 1, arbitrary: suggestion }, { weight: 1, arbitrary: injected }, { weight: 1, arbitrary: sessionStarted },
 )
 
@@ -102,7 +113,13 @@ type Step =
   /** A permission or a question; unanswered, the end of the turn expires it. */
   | { kind: 'prompt'; question: boolean; blocking: boolean; answered: boolean }
   /** A sub-agent: its spawning call, its task, its own output, and a report that may come after the turn. `twice` is a report the CLI announces again once resumed, as Claude does for agents a restart cut. */
-  | { kind: 'agent'; text: string[]; background: boolean; reported: 'in-turn' | 'later' | 'never' | 'twice' }
+  | { kind: 'agent'; text: string[]; background: boolean; reported: 'in-turn' | 'later' | 'never' | 'twice'; run: boolean }
+  /**
+   * An action the automatic review denied, allowed by the user right away, in a later turn, or
+   * never. The server refuses an allowance once the session runs another thread, so none is
+   * journaled then.
+   */
+  | { kind: 'review'; allowed: 'now' | 'later' | 'never' }
   /** A message queued during the turn, leaving at its end unless cancelled or still waiting. */
   | { kind: 'queued'; fate: 'sent' | 'cancelled' | 'waiting' }
   | { kind: 'event'; event: SillageEvent }
@@ -112,7 +129,8 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 5, arbitrary: fc.record({ kind: fc.constant('tool' as const), output: fc.array(word, { maxLength: 4 }), completed: fc.boolean(), reuse: fc.boolean(), thread, edits: fc.boolean() }) },
   { weight: 2, arbitrary: fc.record({ kind: fc.constant('diffs' as const), patches: fc.array(word, { minLength: 1, maxLength: 4 }) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('prompt' as const), question: fc.boolean(), blocking: fc.boolean(), answered: fc.boolean() }) },
-  { weight: 2, arbitrary: fc.record({ kind: fc.constant('agent' as const), text: fc.array(word, { maxLength: 3 }), background: fc.boolean(), reported: fc.constantFrom('in-turn' as const, 'later' as const, 'never' as const, 'twice' as const) }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant('agent' as const), text: fc.array(word, { maxLength: 3 }), background: fc.boolean(), reported: fc.constantFrom('in-turn' as const, 'later' as const, 'never' as const, 'twice' as const), run: fc.boolean() }) },
+  { weight: 1, arbitrary: fc.record({ kind: fc.constant('review' as const), allowed: fc.constantFrom('now' as const, 'later' as const, 'never' as const) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant('queued' as const), fate: fc.constantFrom('sent' as const, 'cancelled' as const, 'waiting' as const) }) },
   { weight: 3, arbitrary: fc.oneof(planUpdated, commandsUpdated, skillsUpdated, mcpUpdated, usageUpdated, notice, thinkingProgress, suggestion, injected, sessionStarted,
     fc.constant(parsed({ type: 'error', code: 'send_failed', message: 'failed', recoverable: true }))).map((event) => ({ kind: 'event' as const, event })) },
@@ -153,6 +171,7 @@ const turn: fc.Arbitrary<Turn> = fc.record({
 export const cliThread = (maxTurns = 6): fc.Arbitrary<{ events: SillageEvent[]; openers: Map<string, string> }> => fc.array(turn, { minLength: 1, maxLength: maxTurns }).map((turns) => {
   const events: SillageEvent[] = []
   const openers = new Map<string, string>()
+  type Agent = { task: string; runId?: string }
   const push = (event: unknown) => { events.push(parsed(event)) }
   /** The last message sent, and whether a checkpoint was taken for it. */
   let sent: { id: string; captured: boolean } | null = null
@@ -164,9 +183,19 @@ export const cliThread = (maxTurns = 6): fc.Arbitrary<{ events: SillageEvent[]; 
   /** Whether the call holding the latest id returned: only then does a later call take its id. */
   let returned = false
   /** Sub-agents whose report comes after their turn. */
-  let late: string[] = []
+  let late: Agent[] = []
   /** Sub-agents reported in their turn and announced again in the next. */
-  let again: string[] = []
+  let again: Agent[] = []
+  /** The CLI thread the session runs, as the latest `session.started` names it. */
+  let session = 's'
+  let reviews = 0
+  /** Denials the user allows in a later turn, with the thread they were made in. */
+  let allowLater: { id: string; threadId: string }[] = []
+  /** Journals a generated event, following the thread it may start. */
+  const record = (event: SillageEvent) => {
+    events.push(event)
+    if (event.type === 'session.started') session = event.agentSessionId
+  }
   let waiting: string[] = []
   turns.forEach((entry, index) => {
     // A conversation opens with a request: edits before any user message have nothing to be grouped under.
@@ -196,20 +225,28 @@ export const cliThread = (maxTurns = 6): fc.Arbitrary<{ events: SillageEvent[]; 
       } else {
         if (!resent) push(message)
         push({ type: 'turn.started' })
-        events.push(...entry.start)
+        entry.start.forEach(record)
         if (layout !== 'none') push({ type: 'checkpoint.started', key, ...(layout === 'named' ? { messageId: id } : {}) })
         if (entry.echoed) push({ type: 'turn.started' })
       }
       sent = { id, captured: captured || (resent && sent!.captured) }
     }
-    for (const task of late) push({ type: 'task.completed', taskId: task, status: 'completed', summary: 'reported late' })
+    for (const { task, runId } of late) push({ type: 'task.completed', taskId: task, status: 'completed', summary: 'reported late', runId })
     late = []
-    for (const task of again) push({ type: 'task.completed', taskId: task, status: 'stopped', summary: 'did not finish before the previous session ended' })
+    for (const { task, runId } of again) push({ type: 'task.completed', taskId: task, status: 'stopped', summary: 'did not finish before the previous session ended', runId })
     again = []
+    // The server refuses an allowance once the thread changed: nothing is journaled then.
+    for (const denial of allowLater) if (denial.threadId === session) events.push(reviewAllowance(denial.id))
+    allowLater = []
     const pending: { id: string; question: boolean }[] = []
     for (const part of entry.steps) {
-      if (part.kind === 'event') events.push(part.event)
-      else if (part.kind === 'diffs') for (const patch of part.patches) push({ type: 'diff.updated', patch: `diff ${patch}`, files: [{ path: 'a.ts', added: 1, removed: 0 }] })
+      if (part.kind === 'event') record(part.event)
+      else if (part.kind === 'review') {
+        const id = `review-${reviews += 1}`
+        events.push(reviewDenial(id, session))
+        if (part.allowed === 'now') events.push(reviewAllowance(id))
+        else if (part.allowed === 'later') allowLater.push({ id, threadId: session })
+      } else if (part.kind === 'diffs') for (const patch of part.patches) push({ type: 'diff.updated', patch: `diff ${patch}`, files: [{ path: 'a.ts', added: 1, removed: 0 }] })
       else if (part.kind === 'message') {
         const id = `msg-${messages += 1}`
         for (let piece = 0; piece < part.parts; piece += 1) {
@@ -236,8 +273,10 @@ export const cliThread = (maxTurns = 6): fc.Arbitrary<{ events: SillageEvent[]; 
       } else if (part.kind === 'agent') {
         const call = `agent-${agents += 1}`
         const task = `task-${agents}`
+        // A run id, as CLIs that resume their agents send: each run reports under its own id.
+        const runId = part.run ? `run-${agents}` : undefined
         push({ type: 'tool.started', toolCallId: call, name: 'Agent', input: { description: call }, parentToolCallId: null })
-        push({ type: 'task.started', taskId: task, toolCallId: call, kind: 'agent', description: call })
+        push({ type: 'task.started', taskId: task, toolCallId: call, kind: 'agent', description: call, runId })
         for (const text of part.text) push({ type: 'message.delta', messageId: `${call}-says`, text, parentToolCallId: call })
         push({ type: 'task.progress', taskId: task, activity: 'working', toolUses: 1, totalTokens: 10, durationMs: 100 })
         if (part.background) push({ type: 'background.updated', tasks: [{ id: task, kind: 'agent', description: call }] })
@@ -245,10 +284,10 @@ export const cliThread = (maxTurns = 6): fc.Arbitrary<{ events: SillageEvent[]; 
         const inTurn = part.reported === 'in-turn' || part.reported === 'twice'
         if (part.background || inTurn) push({ type: 'tool.completed', toolCallId: call, output: 'launched', isError: false, durationMs: 5 })
         if (inTurn) {
-          push({ type: 'task.completed', taskId: task, status: 'completed', summary: 'done' })
+          push({ type: 'task.completed', taskId: task, status: 'completed', summary: 'done', runId })
           if (part.background) push({ type: 'background.updated', tasks: [] })
-          if (part.reported === 'twice') again.push(task)
-        } else if (part.reported === 'later') late.push(task)
+          if (part.reported === 'twice') again.push({ task, runId })
+        } else if (part.reported === 'later') late.push({ task, runId })
       } else {
         const id = `queued-${queue += 1}`
         push({ type: 'message.queued', queueId: id, text: 'later', attachmentCount: 0 })

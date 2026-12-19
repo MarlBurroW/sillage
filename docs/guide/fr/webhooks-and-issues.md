@@ -1,5 +1,5 @@
 ---
-source: d8e4a1567b4b
+source: c75bb3aefc97
 title: Démarrer du travail depuis des événements extérieurs
 nav: Webhooks et issues
 summary: Démarre une session quand un service appelle un webhook ou quand une issue GitHub arrive, et laisse les agents sans surveillance te poser une question à laquelle répondre plus tard.
@@ -66,7 +66,9 @@ Sous {{ui:automation.navigation.configuration}}, la page de l’automatisation a
   sujet), si l’agent peut te demander une décision (voir plus bas), le champ
   {{ui:automation.guards.subject}}, l’en-tête {{ui:automation.guards.delivery}} (pour ignorer un
   appel qu’un service envoie deux fois), et {{ui:automation.guards.rate}} (10 par défaut). Au-delà, l’automatisation se met en pause et te
-  prévient : vérifie qu’elle ne se déclenche pas elle-même, puis {{ui:schedule.action.resume}}.
+  prévient dans Notifications, comme une tâche en échec (l’interrupteur
+  {{ui:push.prefs.scheduleFailed}} règle les deux) : vérifie qu’elle ne se déclenche pas elle-même,
+  puis {{ui:schedule.action.resume}}.
   Les sessions qui marquent leurs propres publications GitHub ou GitLab sont reconnues et comptées
   dans une limite de chaîne de lancements, pour empêcher les boucles.
 
