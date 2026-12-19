@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -26,6 +25,7 @@ import { hashPassword } from '../auth/passwords.js'
 import { loadConfig } from '../config.js'
 import { migrationsFolder, runPendingMigrations } from '../migrations.js'
 import { messageExcerpt } from '../conversations/excerpt.js'
+import { runGitSync } from '../platform/git-runner.js'
 
 /**
  * Seeds dedicated site-screenshot instances with one account, three projects, replayable conversations and cards, all in English. Use SILLAGE_DATA_DIR outside production: clears tables before writing. Can run before or after server startup; afterward running/waiting statuses survive until restart, exactly the screenshot window.
@@ -69,11 +69,11 @@ function git(cwd: string, ...args: string[]): void {
     const at = new Date(Date.now() - age * 86400e3).toISOString()
     return { GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at }
   })()
-  execFileSync('git', args, {
-    cwd,
-    stdio: 'ignore',
+  // Small demo repositories: two minutes only stops a git that hangs.
+  const { code, stderr } = runGitSync(cwd, args, {
+    mode: 'write',
+    timeout: 120_000,
     env: {
-      ...process.env,
       GIT_AUTHOR_NAME: 'Alex Demo',
       GIT_AUTHOR_EMAIL: 'alex@example.com',
       GIT_COMMITTER_NAME: 'Alex Demo',
@@ -81,6 +81,11 @@ function git(cwd: string, ...args: string[]): void {
       ...date,
     },
   })
+  // A half-built demo repository must stop the seed loudly.
+  if (code !== 0) {
+    const outcome = code === null ? 'did not start or timed out' : `exited with ${code}`
+    throw new Error(`Command failed: git ${args.join(' ')} ${outcome}\n${stderr}`)
+  }
 }
 
 function writeTree(root: string, files: Record<string, string>): void {

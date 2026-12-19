@@ -1,5 +1,3 @@
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import { and, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { boardLinks, cardIssues, cards, projects, users, writeTransaction, type ProjectRow } from '@sillage/db'
@@ -14,11 +12,10 @@ import { hasLocalWork, parseHidden, type BoardSync } from '../../board/board-syn
 import type { AppContext } from '../context.js'
 import { conflict, forbidden, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
+import { runGit } from '../../platform/git-runner.js'
 
 import { githubRepoFromRemote } from '../../git-credentials/github.js'
 export { githubRepoFromRemote } from '../../git-credentials/github.js'
-
-const execFileAsync = promisify(execFile)
 
 /** Stored session configuration; unreadable rows mean 'project settings'. */
 function readSessionConfig(value: string | null): AgentConfig | null {
@@ -34,8 +31,8 @@ function readSessionConfig(value: string | null): AgentConfig | null {
 /** GitHub repository from the project's `origin`, used to prefill the connection. */
 async function originRepo(workspacePath: string): Promise<string | null> {
   try {
-    const { stdout } = await execFileAsync('git', ['-C', workspacePath, 'remote', 'get-url', 'origin'], { timeout: 3000 })
-    return githubRepoFromRemote(stdout)
+    const { code, stdout } = await runGit(undefined, ['-C', workspacePath, 'remote', 'get-url', 'origin'], { mode: 'read', timeout: 3000 })
+    return code === 0 ? githubRepoFromRemote(stdout) : null
   } catch {
     return null
   }

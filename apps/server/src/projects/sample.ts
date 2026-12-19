@@ -1,13 +1,10 @@
-import { execFile } from 'node:child_process'
 import { mkdir, readdir, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
-import { promisify } from 'node:util'
 import type { AppContext } from '../http/context.js'
 import { badRequest } from '../http/errors.js'
+import { runGit } from '../platform/git-runner.js'
 import { resolveProjectFolderPaths } from './folder-path.js'
 import { insertProject } from './create.js'
-
-const run = promisify(execFile)
 
 /** The sample project, offered at the end of the welcome conversation. A small repository with deliberately failing tests lets agents read, fix and propose commits without touching real projects. Node suffices to run tests because Sillage already needs it. Use a recognizable directory name so users understand it and can confidently remove it. */
 const SAMPLE_DIRECTORY = 'sillage-sample'
@@ -113,12 +110,18 @@ async function freeDirectory(parent: string): Promise<string> {
 
 /** Initialize git immediately so checkpoints and the Git panel have content to show on the first try. Missing git does not prevent project creation: tests can still run. */
 async function initRepository(path: string): Promise<void> {
-  const git = (...args: string[]) =>
-    run('git', ['-c', 'user.name=Sillage', '-c', 'user.email=sillage@localhost', ...args], { cwd: path })
+  const steps = [
+    ['init', '-q', '-b', 'main'],
+    ['add', '-A'],
+    ['commit', '-q', '-m', 'Add the Sillage sample project'],
+  ]
   try {
-    await git('init', '-q', '-b', 'main')
-    await git('add', '-A')
-    await git('commit', '-q', '-m', 'Add the Sillage sample project')
+    for (const step of steps) {
+      // A dozen small files: a minute only stops a git that hangs.
+      const { code } = await runGit(path, ['-c', 'user.name=Sillage', '-c', 'user.email=sillage@localhost', ...step], { mode: 'write', timeout: 60_000 })
+      // Each step builds on the previous one.
+      if (code !== 0) return
+    }
   } catch {
     // Without Git the directory remains a plain project.
   }

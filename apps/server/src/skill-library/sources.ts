@@ -1,7 +1,5 @@
-import { execFile } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, relative, sep } from 'node:path'
-import { promisify } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import { asc, eq } from 'drizzle-orm'
 import { skillSources, type Db, type LibrarySkillRow, type SkillSourceRow } from '@sillage/db'
@@ -15,13 +13,12 @@ import {
   type UpdateSkillSourceBody,
 } from '@sillage/protocol'
 import { badRequest, conflict, notFound } from '../http/errors.js'
+import { runGit, type GitMode, type GitRunResult } from '../platform/git-runner.js'
 import { compatNotes } from './compat.js'
 import { parseSkillMarkdown } from './frontmatter.js'
 import { contentHash, listFiles, readDirectory, type SkillLibrary, type SourceCatalogReader } from './store.js'
 
 /** Skill library sources are git repositories shallow-cloned into the installation cache. Clones are mirrors: refreshing resets them to the tracked ref regardless of local leftovers. Catalogs of `SKILL.md` directories and fingerprints are computed once per commit and stored beside clones because repositories such as anthropics/skills contain expensive large files. */
-
-const execFileAsync = promisify(execFile)
 
 /** Depth-1 clones take seconds; longer durations indicate network or repository trouble. */
 const GIT_TIMEOUT_MS = 120_000
@@ -170,8 +167,8 @@ export class SkillSources implements SourceCatalogReader {
     mkdirSync(join(this.root, '.peek'), { recursive: true })
     const dispose = () => rmSync(dir, { recursive: true, force: true })
     try {
-      await git(['clone', '--depth', '1', '--single-branch', '--', url, dir], { env })
-      const commit = await git(['rev-parse', 'HEAD'], { cwd: dir })
+      await git(['clone', '--depth', '1', '--single-branch', '--', url, dir], { mode: 'write', env })
+      const commit = await git(['rev-parse', 'HEAD'], { mode: 'read', cwd: dir })
       const entries = scanCatalog(dir, null)
       return {
         commit,
@@ -238,16 +235,16 @@ export class SkillSources implements SourceCatalogReader {
     const dir = this.cloneDir(row.id)
     try {
       if (existsSync(join(dir, '.git'))) {
-        await git(['fetch', '--depth', '1', 'origin', row.ref ?? 'HEAD'], { cwd: dir, env })
-        await git(['reset', '--hard', 'FETCH_HEAD'], { cwd: dir })
-        await git(['clean', '-fdx'], { cwd: dir })
+        await git(['fetch', '--depth', '1', 'origin', row.ref ?? 'HEAD'], { mode: 'write', cwd: dir, env })
+        await git(['reset', '--hard', 'FETCH_HEAD'], { mode: 'write', cwd: dir })
+        await git(['clean', '-fdx'], { mode: 'write', cwd: dir })
       } else {
         rmSync(dir, { recursive: true, force: true })
         mkdirSync(this.root, { recursive: true })
         const branch = row.ref ? ['--branch', row.ref] : []
-        await git(['clone', '--depth', '1', '--single-branch', ...branch, '--', row.url, dir], { env })
+        await git(['clone', '--depth', '1', '--single-branch', ...branch, '--', row.url, dir], { mode: 'write', env })
       }
-      const commit = await git(['rev-parse', 'HEAD'], { cwd: dir })
+      const commit = await git(['rev-parse', 'HEAD'], { mode: 'read', cwd: dir })
       const catalog: Catalog = { commit, entries: scanCatalog(dir, row.subpath) }
       writeFileSync(this.catalogFile(row.id), JSON.stringify(catalog))
       this.catalogs.set(row.id, catalog)
@@ -364,33 +361,29 @@ function describe(repo: string, dir: string): CatalogEntry {
   }
 }
 
-async function git(args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv }): Promise<string> {
+/** Trimmed stdout. A failure becomes a `GitFailure`, shown as the source's error: git's last stderr lines on a nonzero exit, the runner's reason when git was stopped or could not start. */
+async function git(args: string[], options: { mode: GitMode; cwd?: string; env?: NodeJS.ProcessEnv }): Promise<string> {
+  let result: GitRunResult
   try {
-    const { stdout } = await execFileAsync('git', args, {
-      cwd: options.cwd,
-      // Without a terminal, git password prompts must fail rather than wait.
-      env: { ...process.env, ...options.env, GIT_TERMINAL_PROMPT: '0' },
-      timeout: GIT_TIMEOUT_MS,
-      maxBuffer: 16 * 1024 * 1024,
-    })
-    return stdout.trim()
+    result = await runGit(options.cwd, args, { mode: options.mode, env: options.env, timeout: GIT_TIMEOUT_MS })
   } catch (err) {
-    const stderr = (err as { stderr?: string }).stderr?.trim()
-    throw new GitFailure(stderr ? stderr.split('\n').slice(-3).join(' ') : err instanceof Error ? err.message : String(err))
+    throw new GitFailure(err instanceof Error ? err.message : String(err))
   }
+  if (result.code !== 0) {
+    const stderr = result.stderr.trim()
+    throw new GitFailure(stderr ? stderr.split('\n').slice(-3).join(' ') : `Command failed: git ${args.join(' ')}`)
+  }
+  return result.stdout.trim()
 }
 
-/** `git diff --no-index` exits 1 for differences; this is not failure. */
+/**
+ * `git diff --no-index` exits 1 for differences; this is not failure. Two copies of one skill
+ * compare in well under a second: the clone timeout only stops a git that hangs.
+ */
 async function diffNoIndex(cwd: string, left: string, right: string): Promise<string> {
-  try {
-    await execFileAsync('git', ['diff', '--no-index', '--no-color', '--no-ext-diff', '--no-renames', '--', left, right], {
-      cwd,
-      maxBuffer: 16 * 1024 * 1024,
-    })
-    return ''
-  } catch (err) {
-    const { code, stdout } = err as { code?: number; stdout?: string }
-    if (code === 1 && typeof stdout === 'string') return stdout
-    throw err
-  }
+  const args = ['diff', '--no-index', '--no-color', '--no-ext-diff', '--no-renames', '--', left, right]
+  const { code, stdout, stderr } = await runGit(cwd, args, { mode: 'read', timeout: GIT_TIMEOUT_MS })
+  if (code === 0) return ''
+  if (code === 1) return stdout
+  throw new Error(`Command failed: git ${args.join(' ')}\n${stderr}`)
 }

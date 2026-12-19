@@ -1,9 +1,9 @@
-import { execFile } from 'node:child_process'
 import { cp, lstat, mkdtemp, rm, rmdir, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { CheckpointFile } from '@sillage/protocol'
 import { toSlashPath } from './agents/paths.js'
+import { GitRunError, runGit, type GitMode, type GitRunResult } from './platform/git-runner.js'
 
 /** Turn checkpoints capture workspace state before and after execution. Each snapshot is a git tree under `refs/sillage/checkpoints/`, never a commit: the user's branch, index and HEAD stay unchanged; `git log --all` sees nothing because tree refs have no history. Objects live in the repository, allowing git to diff snapshots and `checkout-index` to restore files. Capture uses a temporary index (`GIT_INDEX_FILE`) copied from the real one to reuse its stat cache: on large repositories `git add -u` hashes only changed files. Ignored files and untracked files above `MAX_UNTRACKED_BYTES` are excluded so uploaded archives do not enter the object store each turn. Refs are shared across repository worktrees but named by conversation and turn, preventing collisions. */
 
@@ -28,50 +28,26 @@ export class CheckpointError extends Error {
   }
 }
 
-interface RunResult {
-  code: number
-  stdout: string
-  stderr: string
-}
-
-function run(cwd: string, args: string[], env?: NodeJS.ProcessEnv, input?: string): Promise<RunResult> {
-  return new Promise((resolvePromise, reject) => {
-    const child = execFile(
-      'git',
-      args,
-      {
-        cwd,
-        timeout: TIMEOUT_MS,
-        maxBuffer: 64 * 1024 * 1024,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', ...env },
-      },
-      (error, stdout, stderr) => {
-        if (error) {
-          const failure = error as NodeJS.ErrnoException & { killed?: boolean; code?: unknown }
-          if (failure.killed) {
-            reject(new CheckpointError('checkpoint_timeout', `git ${args[0]} took too long and was stopped.`))
-            return
-          }
-          if (typeof failure.code !== 'number') {
-            reject(new CheckpointError('checkpoint_git_failed', `git could not be started: ${failure.message}`))
-            return
-          }
-          resolvePromise({ code: failure.code, stdout, stderr })
-          return
-        }
-        resolvePromise({ code: 0, stdout, stderr })
-      },
-    )
-    if (input !== undefined && child.stdin) {
-      child.stdin.on('error', () => {})
-      child.stdin.end(input)
-    }
-  })
+/**
+ * The mode follows what a command changes, not which index it points at: building a scratch index
+ * through `GIT_INDEX_FILE` still locks that file and writes objects, so it is a `write`. Every look
+ * at the user's real index (`ls-files`, `diff-index`) is a `read` and never locks it under an
+ * agent's commit; only a restore writes that index, on purpose.
+ */
+async function run(cwd: string, mode: GitMode, args: string[], env?: NodeJS.ProcessEnv, input?: string): Promise<GitRunResult> {
+  try {
+    return await runGit(cwd, args, { mode, timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, env, input })
+  } catch (error) {
+    if (!(error instanceof GitRunError)) throw error
+    if (error.reason === 'timeout') throw new CheckpointError('checkpoint_timeout', error.message)
+    // Output past `maxBuffer` is a failure, not a slow run: keep the timeout code for the clock.
+    throw new CheckpointError('checkpoint_git_failed', error.message)
+  }
 }
 
 /** Command whose failure is an error: return output or throw. */
-async function read(cwd: string, args: string[], env?: NodeJS.ProcessEnv, input?: string): Promise<string> {
-  const result = await run(cwd, args, env, input)
+async function checked(cwd: string, mode: GitMode, args: string[], env?: NodeJS.ProcessEnv, input?: string): Promise<string> {
+  const result = await run(cwd, mode, args, env, input)
   if (result.code !== 0) {
     const detail = result.stderr.trim().split('\n').slice(0, 3).join(' ') || `git ${args[0]} exited with ${result.code}`
     throw new CheckpointError('checkpoint_git_failed', detail)
@@ -94,7 +70,7 @@ interface Repo {
 
 /** Repository location and conversation directory within it. Projects may target subdirectories: capture and restore then affect only that subtree and return relative paths like the rest of the panel. Null outside repositories because projects may point anywhere. The index path rides along in the same call: every git process costs tens of milliseconds on Windows, and capture runs before each turn. */
 async function locate(cwd: string): Promise<Repo | null> {
-  const result = await run(cwd, ['rev-parse', '--show-toplevel', '--show-prefix', '--git-path', 'index'])
+  const result = await run(cwd, 'read', ['rev-parse', '--show-toplevel', '--show-prefix', '--git-path', 'index'])
   if (result.code !== 0) return null
   const [top, prefix, index] = result.stdout.split('\n')
   if (!top || !index) return null
@@ -158,15 +134,16 @@ export async function captureSnapshot(cwd: string, ref: string): Promise<Snapsho
     const scope = scopeOf(repo)
     const [tree, indexTree, head] = await Promise.all([
       captureWorkTree(repo, workIndex, scope),
-      run(repo.top, ['write-tree'], { GIT_INDEX_FILE: snapIndex }).then((result) => (result.code === 0 ? result.stdout.trim() : null)),
-      run(repo.top, ['rev-parse', '--verify', '-q', 'HEAD']).then((result) => (result.code === 0 ? result.stdout.trim() : null)),
+      run(repo.top, 'write', ['write-tree'], { GIT_INDEX_FILE: snapIndex }).then((result) => (result.code === 0 ? result.stdout.trim() : null)),
+      run(repo.top, 'read', ['rev-parse', '--verify', '-q', 'HEAD']).then((result) => (result.code === 0 ? result.stdout.trim() : null)),
     ])
 
     const meta: Meta = { head, indexTree, ts: Date.now() }
-    const metaBlob = (await read(repo.top, ['hash-object', '-w', '--stdin'], undefined, JSON.stringify(meta))).trim()
+    const metaBlob = (await checked(repo.top, 'write', ['hash-object', '-w', '--stdin'], undefined, JSON.stringify(meta))).trim()
     const wrapper = (
-      await read(
+      await checked(
         repo.top,
+        'write',
         ['mktree', '-z'],
         undefined,
         [
@@ -176,7 +153,7 @@ export async function captureSnapshot(cwd: string, ref: string): Promise<Snapsho
         ].join('\0') + '\0',
       )
     ).trim()
-    await read(repo.top, ['update-ref', ref, wrapper])
+    await checked(repo.top, 'write', ['update-ref', ref, wrapper])
 
     return { ref, tree, indexTree, head }
   } finally {
@@ -187,9 +164,9 @@ export async function captureSnapshot(cwd: string, ref: string): Promise<Snapsho
 /** Tree of tracked and untracked files as on disk, built in a scratch index so the real one is never touched. */
 async function captureWorkTree(repo: Repo, workIndex: string, scope: string[]): Promise<string> {
   const work = { GIT_INDEX_FILE: workIndex }
-  await read(repo.top, ['add', '-u', '--ignore-errors', '--', repo.prefix || '.'], work)
+  await checked(repo.top, 'write', ['add', '-u', '--ignore-errors', '--', repo.prefix || '.'], work)
 
-  const untracked = splitZ(await read(repo.top, ['ls-files', '-z', '-o', '--exclude-standard', ...scope], work))
+  const untracked = splitZ(await checked(repo.top, 'read', ['ls-files', '-z', '-o', '--exclude-standard', ...scope], work))
   const infos = await Promise.all(untracked.map((path) => lstat(join(repo.top, path)).catch(() => null)))
   const kept = untracked.filter((_, i) => {
     const info = infos[i]
@@ -198,22 +175,22 @@ async function captureWorkTree(repo: Repo, workIndex: string, scope: string[]): 
     return info.isFile() || info.isSymbolicLink()
   })
   if (kept.length > 0) {
-    await read(repo.top, ['update-index', '--add', '-z', '--stdin'], work, `${kept.join('\0')}\0`)
+    await checked(repo.top, 'write', ['update-index', '--add', '-z', '--stdin'], work, `${kept.join('\0')}\0`)
   }
-  return (await read(repo.top, ['write-tree'], work)).trim()
+  return (await checked(repo.top, 'write', ['write-tree'], work)).trim()
 }
 
 /** Rereads a snapshot. Null if its ref is gone (cleaned conversation or recloned repository). */
 export async function readSnapshot(cwd: string, ref: string): Promise<Snapshot | null> {
   const repo = await locate(cwd)
   if (!repo) return null
-  const exists = await run(repo.top, ['rev-parse', '--verify', '-q', `${ref}^{tree}`])
+  const exists = await run(repo.top, 'read', ['rev-parse', '--verify', '-q', `${ref}^{tree}`])
   if (exists.code !== 0) return null
 
-  const tree = (await read(repo.top, ['rev-parse', `${ref}:worktree`])).trim()
+  const tree = (await checked(repo.top, 'read', ['rev-parse', `${ref}:worktree`])).trim()
   let meta: Meta = { head: null, indexTree: null, ts: 0 }
   try {
-    meta = JSON.parse(await read(repo.top, ['cat-file', '-p', `${ref}:meta`])) as Meta
+    meta = JSON.parse(await checked(repo.top, 'read', ['cat-file', '-p', `${ref}:meta`])) as Meta
   } catch {
     // Snapshots without metadata remain usable; only their original HEAD is unknown.
   }
@@ -301,15 +278,15 @@ export async function diffCheckpoint(
 
   const scope = scopeOf(repo)
   const [numstat, nameStatus] = await Promise.all([
-    read(repo.top, ['diff-tree', '-r', '-M', '-z', '--numstat', before.tree, after.tree, ...scope]),
-    read(repo.top, ['diff-tree', '-r', '-M', '-z', '--name-status', before.tree, after.tree, ...scope]),
+    checked(repo.top, 'read', ['diff-tree', '-r', '-M', '-z', '--numstat', before.tree, after.tree, ...scope]),
+    checked(repo.top, 'read', ['diff-tree', '-r', '-M', '-z', '--name-status', before.tree, after.tree, ...scope]),
   ])
   const counts = parseNumstat(numstat)
 
   let broughtByGit = new Set<string>()
   if (before.head && after.head && before.head !== after.head) {
     // Rewritten HEADs may no longer resolve, preventing exclusion.
-    const moved = await run(repo.top, ['diff-tree', '-r', '-z', '--name-only', before.head, after.head, ...scope])
+    const moved = await run(repo.top, 'read', ['diff-tree', '-r', '-z', '--name-only', before.head, after.head, ...scope])
     if (moved.code === 0) broughtByGit = new Set(splitZ(moved.stdout))
   }
   const editedSet = new Set(edited.map((path) => toRepoPath(repo, cwd, path)).filter((path) => path !== null))
@@ -349,7 +326,7 @@ export async function readCheckpointFileDiff(
   }
 
   const paths = [repo.prefix + path, ...(oldPath ? [repo.prefix + oldPath] : [])]
-  const patch = await read(repo.top, ['diff-tree', '-r', '-p', '-M', before.tree, after.tree, '--', ...paths])
+  const patch = await checked(repo.top, 'read', ['diff-tree', '-r', '-p', '-M', before.tree, after.tree, '--', ...paths])
   const truncated = Buffer.byteLength(patch) > MAX_PATCH_BYTES
   return { patch: truncated ? patch.slice(0, MAX_PATCH_BYTES) : patch, truncated }
 }
@@ -375,10 +352,10 @@ export async function readCheckpointFile(
   if (repoPath === null) throw missing
 
   const object = `${after.tree}:${repoPath}`
-  const size = await run(repo.top, ['cat-file', '-s', object])
+  const size = await run(repo.top, 'read', ['cat-file', '-s', object])
   if (size.code !== 0) throw missing
   if (Number(size.stdout.trim()) > MAX_EXCERPT_FILE_BYTES) throw new CheckpointError('checkpoint_file_too_large', 'This file is too large to excerpt.')
-  const content = await read(repo.top, ['cat-file', 'blob', object])
+  const content = await checked(repo.top, 'read', ['cat-file', 'blob', object])
   // Same sniff as the editor: a NUL byte early on means binary.
   if (content.slice(0, 8000).includes('\0')) throw missing
   return { content }
@@ -416,17 +393,17 @@ export async function restoreSnapshot(cwd: string, ref: string): Promise<Restore
   const tmp = await mkdtemp(join(tmpdir(), 'sillage-restore-'))
   try {
     const work = { GIT_INDEX_FILE: join(tmp, 'index') }
-    await read(repo.top, ['read-tree', snapshot.tree], work)
+    await checked(repo.top, 'write', ['read-tree', snapshot.tree], work)
     // Exit 1 means files differ: this is the answer being requested, not an error.
-    await run(repo.top, ['update-index', '--refresh', '-q'], work)
-    const changed = splitZ(await read(repo.top, ['diff-files', '-z', '--name-only', ...scope], work))
+    await run(repo.top, 'write', ['update-index', '--refresh', '-q'], work)
+    const changed = splitZ(await checked(repo.top, 'read', ['diff-files', '-z', '--name-only', ...scope], work))
     if (changed.length > 0) {
-      await read(repo.top, ['checkout-index', '-f', '-q', '-z', '--stdin'], work, `${changed.join('\0')}\0`)
+      await checked(repo.top, 'write', ['checkout-index', '-f', '-q', '-z', '--stdin'], work, `${changed.join('\0')}\0`)
     }
 
-    const captured = new Set(splitZ(await read(repo.top, ['ls-tree', '-r', '-z', '--name-only', snapshot.tree, ...scope])))
-    const tracked = new Set(splitZ(await read(repo.top, ['ls-files', '-z', ...scope])))
-    const untracked = splitZ(await read(repo.top, ['ls-files', '-z', '-o', '--exclude-standard', ...scope]))
+    const captured = new Set(splitZ(await checked(repo.top, 'read', ['ls-tree', '-r', '-z', '--name-only', snapshot.tree, ...scope])))
+    const tracked = new Set(splitZ(await checked(repo.top, 'read', ['ls-files', '-z', ...scope])))
+    const untracked = splitZ(await checked(repo.top, 'read', ['ls-files', '-z', '-o', '--exclude-standard', ...scope]))
 
     const deleted: string[] = []
     let skipped = 0
@@ -449,11 +426,11 @@ export async function restoreSnapshot(cwd: string, ref: string): Promise<Restore
 
     if (snapshot.indexTree) {
       const staged = splitZ(
-        (await run(repo.top, ['diff-index', '--cached', '-z', '--name-only', snapshot.indexTree, ...scope])).stdout,
+        (await run(repo.top, 'read', ['diff-index', '--cached', '-z', '--name-only', snapshot.indexTree, ...scope])).stdout,
       )
       const touched = new Set([...changed, ...deleted, ...staged])
       const entries = new Map<string, string>()
-      for (const line of splitZ(await read(repo.top, ['ls-tree', '-r', '-z', snapshot.indexTree, ...scope]))) {
+      for (const line of splitZ(await checked(repo.top, 'read', ['ls-tree', '-r', '-z', snapshot.indexTree, ...scope]))) {
         const [info, path] = line.split('\t')
         if (!info || !path) continue
         const [mode, , sha] = info.split(' ')
@@ -466,8 +443,8 @@ export async function restoreSnapshot(cwd: string, ref: string): Promise<Restore
         if (entry) keep.push(entry)
         else drop.push(path)
       }
-      if (keep.length > 0) await read(repo.top, ['update-index', '-z', '--index-info'], undefined, `${keep.join('\0')}\0`)
-      if (drop.length > 0) await read(repo.top, ['update-index', '-z', '--force-remove', '--stdin'], undefined, `${drop.join('\0')}\0`)
+      if (keep.length > 0) await checked(repo.top, 'write', ['update-index', '-z', '--index-info'], undefined, `${keep.join('\0')}\0`)
+      if (drop.length > 0) await checked(repo.top, 'write', ['update-index', '-z', '--force-remove', '--stdin'], undefined, `${drop.join('\0')}\0`)
     }
 
     return { written: changed.length, deleted: deleted.length, indexRestored: snapshot.indexTree !== null, skipped }
@@ -480,8 +457,8 @@ export async function restoreSnapshot(cwd: string, ref: string): Promise<Restore
 export async function moveSnapshot(cwd: string, from: string, to: string): Promise<void> {
   const repo = await locate(cwd)
   if (!repo) throw new CheckpointError('checkpoint_not_repository', 'This directory is not inside a git repository.')
-  const object = (await read(repo.top, ['rev-parse', '--verify', from])).trim()
-  await read(repo.top, ['update-ref', '--stdin'], undefined, `update ${to} ${object}\ndelete ${from}\n`)
+  const object = (await checked(repo.top, 'read', ['rev-parse', '--verify', from])).trim()
+  await checked(repo.top, 'write', ['update-ref', '--stdin'], undefined, `update ${to} ${object}\ndelete ${from}\n`)
 }
 
 /** Gives forked conversations their source snapshots. Copied journals use the same keys and would otherwise show markers with no target. Refs point to the same trees without duplicating object-store data; conversations then retain independent refs so cleaning either does not affect the other. */
@@ -489,7 +466,7 @@ export async function copyCheckpoints(cwd: string, fromId: string, toId: string)
   const repo = await locate(cwd)
   if (!repo) return 0
   const base = `${refBase(fromId)}/`
-  const entries = (await read(repo.top, ['for-each-ref', '--format=%(objectname) %(refname)', base]))
+  const entries = (await checked(repo.top, 'read', ['for-each-ref', '--format=%(objectname) %(refname)', base]))
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
@@ -500,7 +477,7 @@ export async function copyCheckpoints(cwd: string, fromId: string, toId: string)
       return `create ${refBase(toId)}/${ref!.slice(base.length)} ${object}\n`
     })
     .join('')
-  await read(repo.top, ['update-ref', '--stdin'], undefined, script)
+  await checked(repo.top, 'write', ['update-ref', '--stdin'], undefined, script)
   return entries.length
 }
 
@@ -508,11 +485,11 @@ export async function copyCheckpoints(cwd: string, fromId: string, toId: string)
 export async function deleteCheckpoints(cwd: string, conversationId: string): Promise<number> {
   const repo = await locate(cwd)
   if (!repo) return 0
-  const refs = (await read(repo.top, ['for-each-ref', '--format=%(refname)', `${refBase(conversationId)}/`]))
+  const refs = (await checked(repo.top, 'read', ['for-each-ref', '--format=%(refname)', `${refBase(conversationId)}/`]))
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
   if (refs.length === 0) return 0
-  await read(repo.top, ['update-ref', '--stdin'], undefined, refs.map((ref) => `delete ${ref}\n`).join(''))
+  await checked(repo.top, 'write', ['update-ref', '--stdin'], undefined, refs.map((ref) => `delete ${ref}\n`).join(''))
   return refs.length
 }
