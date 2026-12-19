@@ -60,6 +60,15 @@ async function settingsLink(page, label) {
   await link.first().click()
 }
 
+/**
+ * Pages come from apps/web/dist, and `vite build` empties that folder before writing it again: a
+ * build started beside this check serves a bare 404, which would otherwise read as a settings page
+ * that lost its CLI list.
+ */
+function assertServed(response) {
+  assert.ok(response?.ok(), `${response?.url()} answered ${response?.status()}: apps/web/dist is missing or being rebuilt`)
+}
+
 try {
   const instances = { desktop: await start('desktop'), server: await start('server') }
   browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
@@ -124,7 +133,7 @@ try {
       page.setDefaultTimeout(15000)
       const errors = []
       page.on('pageerror', (error) => errors.push(error.message))
-      await page.goto(`${base}/settings/cli`)
+      assertServed(await page.goto(`${base}/settings/cli`))
       await page.getByRole('radio', { name: /Codex/ }).click()
       await page.getByRole('combobox', { name: 'Modèle', exact: true }).click()
       await page.getByRole('option', { name: /Ancien modèle/ }).click()
@@ -173,7 +182,7 @@ try {
           return route.fulfill({ response, json: { ...await response.json(), isAdmin: false } })
         })
         codex.version = '0.146.0'
-        await page.reload()
+        assertServed(await page.reload())
         await page.getByText('Seul un administrateur peut installer ou mettre à jour les CLI du serveur.').waitFor()
         assert.equal(await row.getByRole('button').count(), 0, 'Regular users can only read versions')
       }

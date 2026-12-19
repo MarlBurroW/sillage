@@ -75,9 +75,15 @@ await writeFile(join(workspace, 'preview.png'), Buffer.from('iVBORw0KGgoAAAANSUh
 sqlite.close()
 `
 try {
+  // The web is built into this check's folder rather than apps/web/dist, which other checks serve:
+  // a server started while it is being rewritten finds no index.html and serves no web for good.
+  const webDist = process.env.SILLAGE_EXPORT_SKIP_BUILD ? join(root, 'apps/web/dist') : join(data, 'web-dist')
   if (!process.env.SILLAGE_EXPORT_SKIP_BUILD) {
-    for (const name of ['@sillage/server', '@sillage/web']) {
-      const build = run(['--filter', name, 'build'], { ...process.env, NODE_ENV: 'production' }, 'pipe', 'pnpm', root)
+    for (const [executable, args, cwd] of [
+      ['pnpm', ['--filter', '@sillage/server', 'build'], root],
+      [process.execPath, [join(root, 'apps/web/node_modules/vite/bin/vite.js'), 'build', '--outDir', webDist], join(root, 'apps/web')],
+    ]) {
+      const build = run(args, { ...process.env, NODE_ENV: 'production' }, 'pipe', executable, cwd)
       assert.equal((await once(build, 'exit'))[0], 0, build.diagnostics)
     }
   }
@@ -88,7 +94,7 @@ try {
     await writeFile(config, '[server]\npublicUrl = "https://shared.example.test"\n' +
       ['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'].map(agent => '[agents.' + agent + ']\nenabled = false\n').join(''))
     const env = { ...process.env, NODE_ENV: 'development', SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, profile),
-      SILLAGE_PORT: String(port), SILLAGE_HOST: '127.0.0.1', SILLAGE_WEB_ROOT: join(root, 'apps/web/dist') }
+      SILLAGE_PORT: String(port), SILLAGE_HOST: '127.0.0.1', SILLAGE_WEB_ROOT: webDist }
     delete env.SILLAGE_PROFILE
     delete env.SILLAGE_HANDSHAKE_FD
     const seeder = run(['--import', 'tsx', '--input-type=module', '-e', seed], env)

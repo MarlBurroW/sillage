@@ -2,20 +2,21 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:net'
 import { once } from 'node:events'
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { defaultConfigFor, DEFAULT_ONBOARDING } from '../packages/protocol/src/index.ts'
 
-// Exercise the real routes and components on isolated Server and Desktop databases.
+// Exercise the real routes and components on disposable Server and Desktop instances, each with
+// its own database. Both serve apps/web/dist, so build the web first. The Server side used to log
+// into whatever listened on 127.0.0.1:7489, an instance only one machine had.
 const root = fileURLToPath(new URL('../', import.meta.url))
-const serverBase = process.env.SILLAGE_CHECK_URL ?? 'http://127.0.0.1:7489'
 const artifacts = '/var/tmp/sillage-discussions-check'
 await mkdir(artifacts, { recursive: true })
 const browser = await chromium.launch({ chromiumSandbox: true })
-let desktop
+const instances = []
 const errors = []
 const shot = async (page, name) => page.screenshot({ path: join(artifacts, `${name}.png`), fullPage: true })
 const json = async response => { assert.ok(response.ok(), `${response.status()}: ${await response.text()}`); return response.status() === 204 ? null : response.json() }
@@ -55,8 +56,7 @@ async function exercise(profile, base, handshake) {
   await shot(page, `${profile}-memory`)
 
   await page.goto(`${base}/discussions/${session.id}`)
-  await page.locator('header').getByRole('button', { name: 'Actions de la conversation', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Créer un projet', exact: true }).click()
+  await page.locator('header').getByRole('button', { name: 'Créer un projet', exact: true }).click()
   await page.getByLabel('Nom', { exact: true }).fill(`Carnet ${profile}`)
   await page.getByLabel('Résumé pour la nouvelle session').fill('Créer un carnet de lecture simple, avec une liste de livres et des notes personnelles.')
   await page.getByRole('checkbox', { name: 'Démarrer l’agent après la création du projet' }).check()
@@ -99,8 +99,7 @@ async function exercise(profile, base, handshake) {
   // Phone: navigation, context dialog, project transfer and files stay usable at 390 px.
   await page.setViewportSize({ width: 390, height: 844 })
   await shot(page, `${profile}-phone-thread`)
-  await page.locator('header').getByRole('button', { name: 'Actions de la conversation', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Créer un projet', exact: true }).click()
+  await page.locator('header').getByRole('button', { name: 'Créer un projet', exact: true }).click()
   await page.getByRole('dialog').waitFor()
   assert.ok(await page.getByRole('dialog').evaluate(node => node.getBoundingClientRect().width <= innerWidth))
   await shot(page, `${profile}-phone-create-project`)
@@ -125,32 +124,58 @@ async function exercise(profile, base, handshake) {
   console.log(`${profile}: discussion, personal memory, explicit project transfer, retained folder, desktop and phone passed`)
 }
 
-try {
-  await exercise('server', serverBase)
-  const data = await mkdtemp('/var/tmp/sillage-discussion-desktop-')
+/** A disposable instance of one profile: Server is ready when it answers, Desktop when its launcher handshake arrives. */
+async function start(profile) {
+  const data = await mkdtemp(`/var/tmp/sillage-discussion-${profile}-`)
   const config = join(data, 'config.toml')
   await writeFile(config, '[agents.opencode]\nenabled = false\n[agents.grok]\nenabled = false\n[agents.antigravity]\nenabled = false\n')
   const listener = createServer().listen(0, '127.0.0.1')
   await once(listener, 'listening')
-  const desktopPort = listener.address().port
+  const port = listener.address().port
   await new Promise(resolve => listener.close(resolve))
-  desktop = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
+  const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
     cwd: join(root, 'apps/server'),
-    env: { ...process.env, NODE_ENV: 'development', SILLAGE_PROFILE: 'desktop', SILLAGE_HANDSHAKE_FD: '3', SILLAGE_PORT: String(desktopPort), SILLAGE_HOST: '127.0.0.1', SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, 'data'), SILLAGE_WEB_ROOT: join(root, 'apps/web/dist') },
+    env: { ...process.env, NODE_ENV: 'development', SILLAGE_PROFILE: profile, ...(profile === 'desktop' ? { SILLAGE_HANDSHAKE_FD: '3' } : {}), SILLAGE_PORT: String(port), SILLAGE_HOST: '127.0.0.1', SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, 'data'), SILLAGE_WEB_ROOT: join(root, 'apps/web/dist') },
     stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
   })
+  instances.push({ child, data })
   let diagnostics = ''
-  desktop.stderr.on('data', chunk => { diagnostics += chunk.toString() })
-  desktop.stdout.on('data', chunk => { diagnostics += chunk.toString() })
+  child.stderr.on('data', chunk => { diagnostics += chunk.toString() })
+  child.stdout.on('data', chunk => { diagnostics += chunk.toString() })
+  if (profile === 'server') {
+    const base = `http://127.0.0.1:${port}`
+    for (let i = 0; i < 300; i++) {
+      if (child.exitCode !== null) throw new Error(diagnostics)
+      if (await fetch(`${base}/api/health`).then(response => response.ok).catch(() => false)) return { base }
+      await delay(100)
+    }
+    throw new Error(`Server did not start: ${diagnostics}`)
+  }
   const handshake = await new Promise((resolve, reject) => {
     let buffer = ''
     const timer = setTimeout(() => reject(new Error(diagnostics)), 30000)
-    desktop.stdio[3].on('data', chunk => { buffer += chunk.toString(); if (buffer.includes('\n')) { clearTimeout(timer); resolve(JSON.parse(buffer.split('\n')[0])) } })
-    desktop.once('exit', () => { clearTimeout(timer); reject(new Error(diagnostics)) })
+    child.stdio[3].on('data', chunk => { buffer += chunk.toString(); if (buffer.includes('\n')) { clearTimeout(timer); resolve(JSON.parse(buffer.split('\n')[0])) } })
+    child.once('exit', () => { clearTimeout(timer); reject(new Error(diagnostics)) })
   })
-  await exercise('desktop', `http://127.0.0.1:${handshake.port}`, handshake)
+  return { base: `http://127.0.0.1:${handshake.port}`, handshake }
+}
+
+try {
+  const server = await start('server')
+  await exercise('server', server.base)
+  const desktop = await start('desktop')
+  await exercise('desktop', desktop.base, desktop.handshake)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
-  if (desktop) { desktop.stdin.end(); await delay(200); desktop.kill() }
+  for (const { child, data } of instances) {
+    if (child.exitCode === null) {
+      const exited = once(child, 'exit')
+      child.stdin.end()
+      await delay(200)
+      child.kill()
+      await exited
+    }
+    await rm(data, { recursive: true, force: true })
+  }
 }

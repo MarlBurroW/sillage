@@ -45,8 +45,11 @@ async function ready(url, child) {
 }
 
 try {
-  // Desktop serves the build on its own port: origin checks reject Vite.
-  const build = run(['--filter', '@sillage/web', 'build'], root, { ...process.env, NODE_ENV: 'production' }, 'pipe', 'pnpm')
+  const webDist = join(data, 'web-dist')
+  // Desktop serves the build on its own port: origin checks reject Vite. Built into this check's
+  // folder rather than apps/web/dist, which other checks serve: a server started while it is
+  // being rewritten finds no index.html and serves no web for the rest of its life.
+  const build = run([join(webDir, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', webDist], webDir, { ...process.env, NODE_ENV: 'production' })
   const [buildCode] = await once(build, 'exit')
   assert.equal(buildCode, 0, build.diagnostics)
   browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
@@ -57,7 +60,7 @@ try {
     await writeFile(config, '[agents.claude]\nenabled = false\n[agents.codex]\nenabled = false\n[agents.opencode]\nenabled = false\n[agents.grok]\nenabled = false\n')
     const env = { ...process.env, NODE_ENV: 'development', SILLAGE_CONFIG: config,
       SILLAGE_PORT: String(apiPort), SILLAGE_HOST: '127.0.0.1',
-      SILLAGE_DATA_DIR: join(data, profile), SILLAGE_WEB_ROOT: profile === 'desktop' ? join(webDir, 'dist') : join(data, 'web') }
+      SILLAGE_DATA_DIR: join(data, profile), SILLAGE_WEB_ROOT: profile === 'desktop' ? webDist : join(data, 'web') }
     delete env.SILLAGE_PROFILE
     delete env.SILLAGE_HANDSHAKE_FD
     const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)

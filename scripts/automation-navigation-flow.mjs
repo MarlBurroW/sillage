@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 
+/**
+ * Replaces a CodeMirror document. Playwright's fill() selects through the DOM, and CodeMirror
+ * redraws its lines once the grammar loads: on a busy machine that redraw lands between the
+ * selection and the insertion, the selection collapses and the text goes in front of the old one.
+ * The editor's own select-all works on its state, which a redraw does not touch.
+ */
+async function replaceEditorText(page, content, text) {
+  await content.click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.insertText(text)
+  await content.filter({ hasText: text }).waitFor()
+  assert.equal(await content.textContent(), text)
+}
+
 // Navigation must preserve the shared draft and bench on both editions and at narrow widths.
 export async function checkAutomation(page, context, origin, task, width, profile, shots) {
   const views = page.getByRole('navigation', { name: 'Automatisation', exact: true })
@@ -27,7 +41,7 @@ export async function checkAutomation(page, context, origin, task, width, profil
   await bench.getByRole('tab', { name: 'Appel', exact: true }).click()
   await bench.getByRole('tab', { name: 'Modifier', exact: true }).click()
   const payload = '{"action":"labeled","label":{"name":"sillage"},"issue":{"number":27,"title":"Navigation"},"sender":{"login":"alex"}}'
-  await bench.locator('.cm-content').fill(payload)
+  await replaceEditorText(page, bench.locator('.cm-content'), payload)
   await view('Historique')
   await view('Tester')
   assert.equal(await bench.locator('.cm-content').textContent(), payload)
@@ -44,7 +58,7 @@ export async function checkAutomation(page, context, origin, task, width, profil
   assert.equal(await page.getByRole('textbox', { name: 'Champ', exact: true }).last().inputValue(), 'payload.sender.login')
   await page.getByRole('button', { name: 'Ajouter un script', exact: true }).click()
   const script = page.getByRole('region', { name: 'Conditions', exact: true }).locator('.cm-content')
-  await script.fill('export default () => ({ vars: { note: "conservée" } })')
+  await replaceEditorText(page, script, 'export default () => ({ vars: { note: "conservée" } })')
   const conditionPanel = page.getByRole('region', { name: 'Conditions', exact: true })
   const scroll = await conditionPanel.evaluate((el) => { el.scrollTop = el.scrollHeight; return el.scrollTop })
   await section('Agent')

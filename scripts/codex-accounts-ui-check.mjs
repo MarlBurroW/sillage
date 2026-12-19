@@ -92,8 +92,12 @@ try {
   await page.getByRole('button', { name: 'Utiliser une clé API' }).click()
   await page.getByLabel('Clé API').fill('sk-test-bogus-key')
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
-  await page.getByText('Connecté', { exact: true }).waitFor({ timeout: 30000 })
-  await page.getByText('Clé API', { exact: true }).waitFor()
+  // The host CLI's sign-in sits above with its own “Connecté” badge, and the key field is labelled
+  // “Clé API” too: read the account's row, once its sign-in window has closed by itself.
+  const saved = page.getByRole('region', { name: 'Comptes enregistrés' })
+  await saved.getByText('Connecté', { exact: true }).waitFor({ timeout: 30000 })
+  await saved.getByText('Clé API', { exact: true }).waitFor()
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
   assert.ok(!(await page.content()).includes('sk-test-bogus-key'), 'La clé ne revient jamais au navigateur')
   const authFile = join(data, 'data', 'codex-accounts', id, 'auth.json')
   assert.ok((await readFile(authFile, 'utf8')).includes('sk-test-bogus-key'), 'auth.json est dans le home du compte')
