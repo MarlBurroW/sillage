@@ -382,3 +382,30 @@ test('schedule, automation and action changes announce once, from the interface 
   await expectChanges(h, 'schedule_task', () => h.mcp(lead, 'schedule_task', { name: 'Nightly', prompt: 'Sweep.', cron: '0 3 * * *' }), [SCHEDULES])
   await expectChanges(h, 'register_action', () => h.mcp(lead, 'register_action', { label: 'Dev', kind: 'service', command: 'pnpm dev' }), [ACTIONS])
 })
+
+test('a personal task\'s changes reach its creator\'s tabs alone, from the interface or an agent', async (t) => {
+  const h = await harness(t)
+  const inject = (method: 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object, user: Account = 'owner') =>
+    h.app.inject({ method, url, payload, headers: { 'x-user': user } })
+  const MINE: Expected = { reach: 'personal', userId: 'owner', kinds: ['schedules'] }
+  const id = async (response: Promise<{ statusCode: number; body: string }>) => (JSON.parse((await ok(response, 201)).body) as { id: string }).id
+  const task = { name: 'Morning', agent: 'claude', config: DEFAULT_CONFIGS.claude, prompt: 'Read my notes.' }
+
+  let schedule = ''
+  await expectChanges(h, 'create a personal task', async () => {
+    schedule = await id(inject('POST', '/api/schedules', { ...task, cadence: { kind: 'interval', minutes: 60 } }))
+  }, [MINE])
+  await expectChanges(h, 'rename it', () => ok(inject('PATCH', `/api/schedules/${schedule}`, { name: 'Morning notes' })), [MINE])
+  // Its run is a personal discussion, which announces itself to the same account.
+  await expectChanges(h, 'run it now', () => ok(inject('POST', `/api/schedules/${schedule}/run`, {}), 201), [OWNERS, MINE])
+  await expectChanges(h, 'delete it', () => ok(inject('DELETE', `/api/schedules/${schedule}`), 204), [
+    { reach: 'personal', userId: 'owner', kinds: ['schedules', 'conversations'] },
+  ])
+
+  let automation = ''
+  await expectChanges(h, 'create a personal automation', async () => {
+    automation = await id(inject('POST', '/api/schedules', { ...task, cadence: { kind: 'webhook' } }))
+  }, [MINE])
+  await expectChanges(h, 'change its settings', () => ok(inject('PATCH', `/api/schedules/${automation}/webhook`, { deliveryHeader: 'x-delivery' })), [MINE])
+  await expectChanges(h, 'rotate its address', () => ok(inject('POST', `/api/schedules/${automation}/webhook/rotate`)), [MINE])
+})
