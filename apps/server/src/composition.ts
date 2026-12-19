@@ -26,7 +26,7 @@ import { AutomationReceiver } from './automations/receiver.js'
 import { BoardSync } from './board/board-sync.js'
 import { BoardResponder } from './board/responder.js'
 import { AppEvents } from './events/app-events.js'
-import { EventLog } from './events/event-log.js'
+import { discardUnfinishedCopies, EventLog } from './events/event-log.js'
 import { JournalMedia } from './events/journal-media.js'
 import { JournalMediaMaintenance } from './events/journal-media-maintenance.js'
 import { runPendingCompaction } from './storage/compaction.js'
@@ -199,6 +199,9 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   runPendingCompaction(config.paths.database, config.paths.data, (message, details) => bootLog.info(details ?? {}, message))
   const { db, sqlite } = openDatabase(config.paths.database)
   runPendingMigrations(db, migrationsFolder())
+  // Before the backfills and the restart recovery, which read journals across conversations.
+  const discardedCopies = discardUnfinishedCopies(db)
+  if (discardedCopies > 0) bootLog.info({ forks: discardedCopies }, 'unfinished fork copies removed')
   backfillCommandPaths(db)
   migrateCardReferenceSyntax(db)
   await purgeExpiredSessions(db)
@@ -387,7 +390,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
 function registerDaemonLifecycle(services: Services, boot: BootReport): void {
   const {
     lifecycle, logger, db, config, attachments, notifications, previews, terminals, sessions, browsers, accounts, webhooks, scheduler,
-    relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, prices, storage, background,
+    relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, prices, storage, background, log,
   } = services
   lifecycle
     // Last of the daemon's to stop, just before HTTP: previews answer until the sessions behind them have stopped.
@@ -439,6 +442,9 @@ function registerDaemonLifecycle(services: Services, boot: BootReport): void {
       running('storage', storage),
       // What `main.ts` starts once listening; stopped with the rest, between two batches.
       background,
+      // Fork copies in progress, stopped between two slices while the server still answers: their
+      // requests are told, and what they wrote is removed before the database closes.
+      { name: 'journalCopies', stop: () => log.stopCopies() },
     ])
 }
 
