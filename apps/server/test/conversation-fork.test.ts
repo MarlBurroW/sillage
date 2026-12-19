@@ -123,3 +123,29 @@ test('a cut past the end or a refusal by the CLI leaves nothing behind', async (
   )
   assert.equal(h.db.select().from(conversations).all().length, before)
 })
+
+test('a fork takes its list excerpt, unread marker and live counts from the retained prefix, not the source row', async (t) => {
+  const h = await harness(t)
+  // Background work and a loop running in the source, which a fork does not inherit.
+  h.create('source', 'codex', { agentSessionId: 'native', backgroundCount: 2, loopCount: 1 })
+  h.log.append('source', { type: 'message.completed', messageId: 'answer', role: 'assistant', parentToolCallId: null, blocks: [{ type: 'text', text: 'Beige it is' }] })
+  // A sub-agent's message has no place in the session list.
+  h.log.append('source', { type: 'message.completed', messageId: 'side', role: 'assistant', parentToolCallId: 'task-1', blocks: [{ type: 'text', text: 'Sub-agent notes' }] })
+  const cut = h.log.append('source', { type: 'turn.completed', stopReason: 'end_turn', costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 } as never).seq
+  // Past the cut: a later message and a request that marks the source unread.
+  h.log.append('source', { type: 'message.completed', messageId: 'later', role: 'assistant', parentToolCallId: null, blocks: [{ type: 'text', text: 'Painted it green' }] })
+  h.log.append('source', { type: 'permission.requested', requestId: 'p1', toolName: 'Bash', input: { command: 'ls' } } as never)
+  const source = h.row('source')
+  assert.equal(source.lastExcerpt, 'Painted it green')
+  assert.ok(source.lastNotableSeq > cut)
+
+  const fork = await forkConversation(h.db, h.log, h.sessions, source, 'member', { throughSeq: cut })
+
+  const stored = h.row(fork.id)
+  assert.deepEqual(fork, stored, 'the fork returned is the row as stored')
+  assert.equal(stored.lastExcerpt, 'Beige it is')
+  assert.equal(stored.lastExcerptRole, 'assistant')
+  assert.equal(stored.lastNotableSeq, cut, 'the copied turn end, not the source request past the cut')
+  assert.equal(stored.backgroundCount, 0)
+  assert.equal(stored.loopCount, 0)
+})

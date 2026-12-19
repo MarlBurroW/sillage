@@ -22,8 +22,8 @@ import { buildHandoff, clampHandoffTokens, HandoffError, readHandoffItems } from
  * that check. Order matters: fork the native session first, the only step susceptible to external
  * failures, so failure leaves nothing in the database.
  *
- * Returns the new row with its real `lastSeq`: the row is inserted at zero and the journal copy
- * (plus the portable notice) sets the counter in the database.
+ * Returns the new row as stored: it is inserted with empty counters, and the journal copy (plus
+ * the portable notice) sets them, with the excerpt, from the retained prefix.
  */
 export async function forkConversation(
   db: Db,
@@ -81,8 +81,14 @@ export async function forkConversation(
     benchmarkId: null,
     welcome: false,
     status: 'idle',
-    // The journal is copied immediately afterward and sets the real counter.
+    // The source's live work is not the fork's: counted here, it would show the fork busy.
+    backgroundCount: 0,
+    loopCount: 0,
+    // The journal is copied immediately afterward and sets these from the copied prefix.
     lastSeq: 0,
+    lastNotableSeq: 0,
+    lastExcerpt: null,
+    lastExcerptRole: null,
     pinned: false,
     position: (lowest?.min ?? 0) - 1,
     archivedAt: null,
@@ -91,14 +97,14 @@ export async function forkConversation(
   }
   // One transaction: a fork row without its journal shows an empty thread while the agent
   // remembers the whole history (invariant I2), and nothing would ever fill it in.
-  const copied = writeTransaction(db, (tx) => {
+  writeTransaction(db, (tx) => {
     tx.insert(conversations).values(row).run()
 
     for (const move of moves) tx.insert(conversationProjectMoves).values({
       ...move, id: randomUUID(), conversationId: row.id, throughSeq: Math.min(move.throughSeq!, throughSeq),
     }).run()
 
-    const count = log.copyThrough(id, row.id, throughSeq, tx)
+    log.copyThrough(id, row.id, throughSeq, tx)
 
     // Forks of continuations remain continuations: context arrives through the system
     // prompt on every start and would be lost without a dedicated row.
@@ -107,7 +113,6 @@ export async function forkConversation(
     } else if (handoff) {
       tx.insert(conversationHandoffs).values({ ...handoff, conversationId: row.id }).run()
     }
-    return count
   })
   // Copied turn markers must reference the same snapshots.
   await sessions.inheritCheckpoints(id, row.id)
@@ -116,5 +121,6 @@ export async function forkConversation(
     log.append(row.id, { type: 'agent.notice', code: moves.length ? 'project_move_fork' : 'portable_fork', level: 'info', message: 'This fork receives the retained conversation as portable context.', details: { throughSeq, budgetTokens: portable.budgetTokens } })
   }
 
-  return { ...row, lastSeq: copied + (portable ? 1 : 0) }
+  // Read back: the copy and the notice set the counters, the excerpt and the dates in the database.
+  return db.select().from(conversations).where(eq(conversations.id, row.id)).get()!
 }
