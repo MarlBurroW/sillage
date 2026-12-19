@@ -6444,6 +6444,7 @@ export const en = {
   'onboarding.agents.about.opencode': "Open-source CLI · your own model providers",
   'onboarding.agents.about.grok': "xAI's CLI · xAI account or API key",
   'onboarding.agents.about.antigravity': "Google's agent · Google account or API key",
+  'onboarding.agents.about.copilot': "GitHub's CLI · Copilot plan",
 
   // Benchmarks: personal model comparisons measured from their runs' journals.
   'benchmark.title': 'Benchmarks',

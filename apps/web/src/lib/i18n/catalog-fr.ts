@@ -6434,6 +6434,7 @@ export const fr: Catalog = {
   'onboarding.agents.about.opencode': "CLI open source · tes propres fournisseurs de modèles",
   'onboarding.agents.about.grok': "Le CLI de xAI · compte xAI ou clé API",
   'onboarding.agents.about.antigravity': "L’agent de Google · compte Google ou clé API",
+  'onboarding.agents.about.copilot': "Le CLI de GitHub · forfait Copilot",
 
   // Benchmarks : comparaisons personnelles de modèles mesurées dans le journal de leurs runs.
   'benchmark.title': 'Benchmarks',
