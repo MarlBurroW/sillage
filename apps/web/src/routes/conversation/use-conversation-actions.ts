@@ -93,14 +93,18 @@ export function useConversationActions({
    *
    * Errors return to the input, restoring the command verbatim, rather than the page banner:
    * the action starts in the input and is retried there.
+   *
+   * This and the two below are stable for the same reason as `fork`: the composer is memoized,
+   * and a new function on each render would redraw it with every beat of a streamed reply. Each
+   * reads only its dependencies, so the latest conversation and settings writer always answer.
    */
-  const runCommand = async (name: string) => {
+  const runCommand = useCallback(async (name: string) => {
     if (!conversationId) return
     await flushConfig()
     if (name === 'compact') await compactConversation(conversationId)
-  }
+  }, [conversationId, flushConfig])
 
-  const send: Submit = async (text, attachmentIds, mentions, skills, clientMessageId, voice) => {
+  const send = useCallback<Submit>(async (text, attachmentIds, mentions, skills, clientMessageId, voice) => {
     if (!conversationId || projectId === undefined) return
     // Desktop diagnostics split a slow send between settings and delivery: Windows reports of
     // seconds after Enter could not be located without it.
@@ -111,14 +115,14 @@ export function useConversationActions({
     bumpConversationLocally(queryClient, conversationId)
     recordPerformance('send', { configMs, postMs: performance.now() - started - configMs })
     void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.ofProject(projectId) })
-  }
+  }, [conversationId, projectId, flushConfig, queryClient])
 
-  const steer: Submit = async (text, attachmentIds, mentions, skills, clientMessageId, voice) => {
+  const steer = useCallback<Submit>(async (text, attachmentIds, mentions, skills, clientMessageId, voice) => {
     if (!conversationId) return
     await flushConfig()
     await steerConversation(conversationId, clientMessageId, text, attachmentIds, mentions, skills, voice)
     bumpConversationLocally(queryClient, conversationId)
-  }
+  }, [conversationId, flushConfig, queryClient])
 
   return {
     forking,

@@ -15,6 +15,7 @@ import { useState } from 'react'
 import type { GitActionDto, GitBranchDto, GitRemoteBranchDto, GitRepoStatusDto } from '@sillage/protocol'
 import { copyText } from '../../../lib/clipboard'
 import { relativeDate } from '../../../lib/dates'
+import { useNow } from '../../../lib/now'
 import { useGitAction, useGitBranches } from '../../../lib/git'
 import { useTranslate } from '../../../lib/i18n'
 import {
@@ -39,6 +40,9 @@ import { Section, useSectionOpen } from './Section'
  */
 export function BranchesSection({ repo }: { repo: GitRepoStatusDto }) {
   const t = useTranslate()
+  // Ages move with time even when the panel around stays still: the clock only redraws the rows,
+  // which read the time as they draw, since a commit made after its last tick is newer than it.
+  useNow()
   const { scope, notify } = useGitPane()
   const [open, toggle] = useSectionOpen('branches', false)
   const [creating, setCreating] = useState(false)

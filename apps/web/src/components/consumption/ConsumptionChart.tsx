@@ -1,6 +1,7 @@
 import type { AgentKind, ConsumptionReport } from '@sillage/protocol'
 import { useId, useState, type KeyboardEvent } from 'react'
-import { SERIES_AGENTS, formatBucket, formatCount, formatUsd, totalTokens } from '../../lib/consumption'
+import { SERIES_AGENTS, formatBucket, totalTokens } from '../../lib/consumption'
+import { formatCompactCount, formatUsd } from '../../lib/format'
 import { locale, useTranslate } from '../../lib/i18n'
 import { AGENT_LABELS } from '../AgentIcon'
 import { cx } from '../ui'
@@ -26,7 +27,7 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
   const [active, setActive] = useState<number | null>(null)
 
   const valueOf = (amount: ConsumptionReport['series'][number]['agents'][number]) => (metric === 'cost' ? amount.costUsd : totalTokens(amount))
-  const format = (value: number) => (metric === 'cost' ? formatUsd(value, lang) : formatCount(value, lang))
+  const format = (value: number) => (metric === 'cost' ? formatUsd(value, lang) : formatCompactCount(value, lang))
   const buckets = series.map((entry) => {
     const parts = SERIES_AGENTS.flatMap((agent) => {
       const amount = entry.agents.find((candidate) => candidate.agent === agent)

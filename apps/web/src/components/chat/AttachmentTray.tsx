@@ -3,7 +3,7 @@ import { FileText, Loader, TextCursorInput, X } from 'lucide-react'
 import type { AttachmentDto } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
 import { ImageViewer } from './ImageViewer'
-import { formatBytes } from '../../lib/attachments'
+import { formatBytes } from '../../lib/format'
 import { IconButton, cx } from '../ui'
 
 /**

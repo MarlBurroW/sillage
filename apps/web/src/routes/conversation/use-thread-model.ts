@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import type { AgentConfig, ConversationDto } from '@sillage/protocol'
 import { appliedPermissionLabel } from '../../components/chat/agent-settings'
 import { buildBackground, type BackgroundWork } from '../../lib/background'
 import { useClaudeAccounts } from '../../lib/claude-accounts'
 import { useTranslate } from '../../lib/i18n'
 import { buildLoops, type ArmedLoop } from '../../lib/loops'
+import { useNow } from '../../lib/now'
 import { buildSignals } from '../../lib/signals'
+import { useStructuralSharing } from '../../lib/structural-sharing'
 import { buildSubAgents, type SubAgent } from '../../lib/subagents'
 import { buildRows } from '../../lib/tool-rows'
 import { useRunningToolLabel } from '../../lib/tool-style'
@@ -23,18 +25,6 @@ const NO_LOOPS: ArmedLoop[] = []
 /** Infrequent enough for minute-level age display, frequent enough to stay truthful. */
 const TICK_MS = 30_000
 
-function useTicker(active: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    if (!active) return
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS)
-    return () => clearInterval(timer)
-  }, [active])
-
-  return now
-}
-
 /**
  * Everything the screen derives from the folded journal: rows, turns, agents and running work. A
  * plain thread (`usePlainThread`) keeps only what the agent says: no reasoning, no tool calls.
@@ -48,10 +38,12 @@ export function useThreadModel(stream: ChatStream, plain = false) {
     return plain ? all.filter((row) => row.kind !== 'tool' && row.kind !== 'tool-group') : all
   }, [stream.state.items, stream.state.turnRunning, thinkingShown, plain])
   const runningTool = useRunningToolLabel()
-  const subAgents = useMemo(
+  // Rebuilt with each row a reply streams in, shared while equal: the side panel and the status
+  // line under the composer stay as they are until a sub-agent itself moves.
+  const subAgents = useStructuralSharing(useMemo(
     () => buildSubAgents(stream.state.items, stream.state.tasks, runningTool),
     [stream.state.items, stream.state.tasks, runningTool],
-  )
+  ))
   /**
    * Same caveat as background work below: a cold session runs nothing, so a workflow the journal
    * never saw end must not keep claiming running agents.
@@ -69,10 +61,10 @@ export function useThreadModel(stream: ChatStream, plain = false) {
    * cannot write the session-end event. Cold sessions have no process and thus no background
    * work, regardless of the thread.
    */
-  const background = useMemo(
+  const background = useStructuralSharing(useMemo(
     () => (stream.warm === false ? NO_BACKGROUND : buildBackground(stream.state)),
     [stream.warm, stream.state],
-  )
+  ))
   /** Same reason as background work: scheduled tasks run only while the CLI is alive. */
   const loops = useMemo(
     () => (stream.warm === false ? NO_LOOPS : buildLoops(stream.state)),
@@ -82,7 +74,7 @@ export function useThreadModel(stream: ChatStream, plain = false) {
    * Periodic wakeup keeps last-loop-wakeup age current. Without armed loops no signal depends
    * on time, so the timer stays stopped.
    */
-  const now = useTicker(loops.length > 0)
+  const now = useNow(TICK_MS, loops.length > 0)
 
   return { turns, rows, subAgents, workflowTasks, runningSubAgents, background, loops, now }
 }

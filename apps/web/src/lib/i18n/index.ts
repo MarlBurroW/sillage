@@ -61,8 +61,8 @@ function apply(next: Locale): void {
 
 /**
  * Current language, directly usable as an `Intl` locale: both catalog codes are recognized, so
- * numbers use `toLocaleString(locale())` without a mapping table. Dates go through `lib/dates`,
- * which also knows the account's time zone and clock.
+ * no mapping table is needed. Numbers go through `lib/format`, dates through `lib/dates`, which
+ * also knows the account's time zone and clock.
  */
 export function locale(): Locale {
   return current
@@ -75,11 +75,6 @@ export function locale(): Locale {
 export function textsChanged(): void {
   writing = { language: current }
   notify()
-}
-
-/** A count written the active language's way: “1 500” in French, “1,500” in English. */
-export function formatCount(count: number): string {
-  return new Intl.NumberFormat(current).format(count)
 }
 
 /**
@@ -156,7 +151,7 @@ function subscribe(listener: () => void): () => void {
 
 /**
  * Substitution values. Numbers pass through `String` without formatting: format display numbers
- * with `Intl` before passing them here.
+ * with `lib/format` before passing them here.
  */
 export type MessageParams = Record<string, string | number>
 

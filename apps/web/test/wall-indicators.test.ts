@@ -7,12 +7,12 @@ import { translate } from '../src/lib/i18n'
 import { resolveLine } from '../src/lib/status-bar'
 import { DEFAULT_WALL_INDICATORS, WALL_INDICATORS } from '../src/lib/wall-indicators'
 
-const context = { compact: false, t: translate, locale: 'fr' as const }
 const now = Date.now()
+const context = { compact: false, t: translate, locale: 'fr' as const, now }
 const subject = (patch: Partial<QuotaSubject>): QuotaSubject => ({
   agent: 'claude', account: null, label: null, usage: null, source: null, updatedAt: null, readAt: null, readCost: 'free', failedAt: null, ...patch,
 })
-const data = (quotas: QuotaSubject[]): IndicatorData => ({ quotas, today: null, resources: null, now })
+const data = (quotas: QuotaSubject[]): IndicatorData => ({ quotas, today: null, resources: null })
 const [quota] = resolveLine(null, WALL_INDICATORS, DEFAULT_WALL_INDICATORS)
 
 test('the band starts with quotas and today, the machine switched off', () => {

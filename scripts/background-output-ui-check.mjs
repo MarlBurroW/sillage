@@ -120,7 +120,7 @@ try {
     await row('docker compose').click()
     const longOutput = pane.locator('pre').nth(1)
     await longOutput.getByText('GET /api/item/').first().waitFor()
-    assert.match(await pane.innerText(), /Fin de la sortie : \d+([,.]\d+)? ko sur \d+([,.]\d+)? ko/)
+    assert.match(await pane.innerText(), /Fin de la sortie : \d+(,\d+)?\sko sur \d+(,\d+)?\sko/)
     // Follows the end, like a terminal.
     const longScroller = longOutput.locator('xpath=..')
     const atEnd = () => longScroller.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight < 8)

@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { slugifyProjectName } from '@sillage/protocol'
+import { newConversationPath, slugifyProjectName } from '@sillage/protocol'
 import { ApiRequestError } from '../lib/api'
 import { useCreateProject, type CreateProjectInput } from '../lib/projects'
 import { useCapability, useInstance } from '../lib/instance'
@@ -200,7 +200,7 @@ export function NewFolderForm({ initialName = '', onCreate, onUseExisting, simpl
       }
     if (onCreate) return onCreate(input)
     createProject.mutate(input, {
-        onSuccess: (project) => navigate(`/p/${project.id}/c/new`),
+        onSuccess: (project) => navigate(newConversationPath(project.id)),
       },
     )
   }
@@ -332,7 +332,7 @@ function ExistingFolderForm({ initialName = '', initialPath = '' }: { initialNam
     createProject.mutate(
       { name: name.trim(), workspacePath, folderPaths, visibility, ...instructionsModeField(instructionsMode) },
       {
-        onSuccess: (project) => navigate(`/p/${project.id}/c/new`),
+        onSuccess: (project) => navigate(newConversationPath(project.id)),
       },
     )
   }

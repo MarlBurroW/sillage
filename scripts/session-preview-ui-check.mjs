@@ -106,7 +106,7 @@ try {
     await tooltip.locator('.session-preview-gauge').waitFor()
     // The composer's ring at card size, its threshold tick included, counting up to compaction.
     await tooltip.locator('.session-preview-ring line').waitFor()
-    assert.match(await tooltip.locator('.session-preview-gauge').innerText(), /45\s*%[\s\S]*433\.3 k \/ 967\.0 k/)
+    assert.match(await tooltip.locator('.session-preview-gauge').innerText(), /45\s*%[\s\S]*433,3 k \/ 967,0 k/)
     await page.screenshot({ path: join(shots, `desktop-${theme}.png`) })
     await tooltip.screenshot({ path: join(shots, `popover-${theme}.png`) })
     await page.context().close()

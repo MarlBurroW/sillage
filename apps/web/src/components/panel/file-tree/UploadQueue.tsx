@@ -1,5 +1,5 @@
 import { CircleAlert, X } from 'lucide-react'
-import { formatBytes } from '../../../lib/attachments'
+import { formatBytes } from '../../../lib/format'
 import { translate, useTranslate } from '../../../lib/i18n'
 import { dismissUpload, useUploads, type Upload as UploadItem } from '../../../lib/uploads'
 import { cx } from '../../ui'

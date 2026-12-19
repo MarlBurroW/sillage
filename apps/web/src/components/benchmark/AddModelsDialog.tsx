@@ -6,7 +6,7 @@ import { useAgentModels } from '../../lib/agents'
 import { formatListPrice, newRowKey, withCatalogModel, type LineupRow } from '../../lib/benchmark-lineup'
 import { locale, useTranslate } from '../../lib/i18n'
 import { matchesModelQuery } from '../../lib/model-search'
-import { formatContextWindow } from '../../lib/tokens'
+import { formatContextWindow, formatCount } from '../../lib/format'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { Banner, Button, IconButton, Segmented, cx } from '../ui'
 
@@ -111,7 +111,7 @@ export function AddModelsDialog({ rows, availability, remaining, defaults, onAdd
                               <span className="block truncate font-mono text-[0.6875rem] text-ink-faint">{model.hint ?? model.value}</span>
                             </span>
                             {present.has(model.value) ? <span className="shrink-0 rounded-sm bg-surface-high px-1.5 text-[0.6875rem] leading-5 text-ink-soft">{t('benchmark.lineup.addModels.present')}</span> : null}
-                            {model.contextWindow ? <span className="shrink-0 text-xs text-ink-faint tabular-nums" title={t('composer.model.context', { count: model.contextWindow.toLocaleString(locale()) })}>{formatContextWindow(model.contextWindow)}</span> : null}
+                            {model.contextWindow ? <span className="shrink-0 text-xs text-ink-faint tabular-nums" title={t('composer.model.context', { count: formatCount(model.contextWindow) })}>{formatContextWindow(model.contextWindow)}</span> : null}
                             <span className="shrink-0 text-xs text-ink-faint tabular-nums">{model.listPrice ? formatListPrice(model.listPrice, locale()) : t('benchmark.lineup.price.unknown')}</span>
                           </label>
                         </li>

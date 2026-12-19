@@ -38,23 +38,7 @@ export function useReorderConversations(projectId: string | null) {
       await queryClient.cancelQueries({ queryKey: queryKeys.conversations.visible() })
       const previous = queryClient.getQueryData<ConversationDto[]>(queryKeys.conversations.visible())
       if (!previous) return { previous }
-
-      // Leave everything else in place: put the reordered conversations back in the slots they
-      // occupied. Slots must belong to the reordered ids only; using every slot of the project
-      // shifted the active rows into the slots of archived and scheduled ones, which duplicated
-      // ids in the list until the refetch and broke dnd-kit's registrations for later drags.
-      const byId = new Map(previous.map((entry) => [entry.id, entry]))
-      const reordered = ids.map((id) => byId.get(id)).filter((entry) => entry !== undefined)
-      const moved = new Set(ids)
-      const slots = previous.flatMap((entry, index) => (moved.has(entry.id) ? [index] : []))
-
-      const next = [...previous]
-      slots.forEach((slot, index) => {
-        const entry = reordered[index]
-        if (entry) next[slot] = entry
-      })
-      queryClient.setQueryData(queryKeys.conversations.visible(), next)
-
+      queryClient.setQueryData(queryKeys.conversations.visible(), reorderConversations(previous, ids))
       return { previous }
     },
 
@@ -65,6 +49,26 @@ export function useReorderConversations(projectId: string | null) {
 
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() }),
   })
+}
+
+/**
+ * The list with `ids` in this order and everything else in place: the reordered conversations go
+ * back into the slots they occupied. Slots must belong to the reordered ids only; using every slot
+ * of the project shifted the active rows into the slots of archived and scheduled ones, which
+ * duplicated ids in the list until the refetch and broke dnd-kit's registrations for later drags.
+ */
+export function reorderConversations(list: ConversationDto[], ids: string[]): ConversationDto[] {
+  const byId = new Map(list.map((entry) => [entry.id, entry]))
+  const reordered = ids.map((id) => byId.get(id)).filter((entry) => entry !== undefined)
+  const moved = new Set(ids)
+  const slots = list.flatMap((entry, index) => (moved.has(entry.id) ? [index] : []))
+
+  const next = [...list]
+  slots.forEach((slot, index) => {
+    const entry = reordered[index]
+    if (entry) next[slot] = entry
+  })
+  return next
 }
 
 /**

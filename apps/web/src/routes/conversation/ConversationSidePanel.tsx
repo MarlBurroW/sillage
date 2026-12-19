@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { Suspense, useMemo } from 'react'
 import type { ConversationDto, WorktreeDto } from '@sillage/protocol'
 import type { BackgroundWork } from '../../lib/background'
 import { useSetConversationCard } from '../../lib/conversations'
@@ -43,6 +43,16 @@ export function ConversationSidePanel({
   onChangeCard: () => void
 }) {
   const setConversationCard = useSetConversationCard()
+  // The same objects from one render to the next: the panel is memoized, and fresh ones would redraw
+  // it, open tab included, with each beat of a streamed reply.
+  const { hasMore, loadingOlder, loadOlder } = stream
+  const history = useMemo(() => ({ hasMore, loading: loadingOlder, load: loadOlder }), [hasMore, loadingOlder, loadOlder])
+  const { mutate: setCard, isPending: detaching } = setConversationCard
+  const cardActions = useMemo(() => isOwner ? {
+    change: onChangeCard,
+    detach: () => setCard({ id: conversation.id, cardId: null }),
+    detaching,
+  } : undefined, [isOwner, onChangeCard, setCard, conversation.id, detaching])
 
   // Mounted through the exit animation: `panel.open` is the target state; `panel.mounted`
   // controls document presence. No loading overlay: show the panel once its code loads
@@ -56,7 +66,7 @@ export function ConversationSidePanel({
         workspaceName={conversation.worktreeId ? (worktree?.name ?? '…') : undefined}
         agent={conversation.agent}
         editTurns={stream.state.editTurns}
-        history={{ hasMore: stream.hasMore, loading: stream.loadingOlder, load: stream.loadOlder }}
+        history={history}
         checkpoints={stream.state.checkpoints}
         canRestore={isOwner && !stream.state.turnRunning}
         turnRunning={stream.state.turnRunning}
@@ -65,11 +75,7 @@ export function ConversationSidePanel({
         workflows={workflowTasks}
         mcpServers={stream.state.mcp}
         cardId={conversation.card?.id ?? null}
-        cardActions={isOwner ? {
-          change: onChangeCard,
-          detach: () => setConversationCard.mutate({ id: conversation.id, cardId: null }),
-          detaching: setConversationCard.isPending,
-        } : undefined}
+        cardActions={cardActions}
         open={panel.open}
         docked={panelLayout.docked}
         canDock={panelLayout.canDock}

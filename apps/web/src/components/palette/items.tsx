@@ -1,4 +1,4 @@
-import { conversationPath } from '@sillage/protocol'
+import { conversationPath, newConversationPath } from '@sillage/protocol'
 import {
   Archive,
   ArchiveRestore,
@@ -157,7 +157,7 @@ function projectItems(t: Translate, project: ProjectDto, current: boolean, featu
       ],
       target: { type: 'navigate', to: projectViewPath(project.id, projectViewOf(project.id)) },
     },
-    { ...action('new', t('board.newConversation'), `/p/${project.id}/c/new`, <Plus size={ICON} />), shortcut: current ? shortcutKeys('newConversation') : undefined },
+    { ...action('new', t('board.newConversation'), newConversationPath(project.id), <Plus size={ICON} />), shortcut: current ? shortcutKeys('newConversation') : undefined },
     ...(features('board') ? [action('board', t('shell.project.board'), `/p/${project.id}/board`, <SquareKanban size={ICON} />)] : []),
     ...(features('schedules') ? [action('schedules', t('schedule.title'), `/p/${project.id}/schedules`, <CalendarClock size={ICON} />)] : []),
     action('settings', t('shell.project.settings'), `/p/${project.id}`, <SlidersHorizontal size={ICON} />),

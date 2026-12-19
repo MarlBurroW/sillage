@@ -1,5 +1,5 @@
 import type { MessageKey } from './i18n'
-import { useSyncExternalStore } from 'react'
+import { createPreference } from './preference'
 
 /**
  * Syntax palette independent of the UI theme. Overrides only seven `--sg-syn-*` tokens, leaving the
@@ -35,34 +35,17 @@ export const SYNTAX_THEME_LABELS: Record<SyntaxTheme, MessageKey> = {
   encre: 'syntax.theme.encre',
 }
 
-const STORAGE_KEY = 'sillage.syntax'
-const listeners = new Set<() => void>()
-
-export function currentSyntaxTheme(): SyntaxTheme {
-  const value = document.documentElement.dataset.syntax
-  return SYNTAX_THEMES.includes(value as SyntaxTheme) ? (value as SyntaxTheme) : 'sillage'
-}
-
-export function subscribeSyntaxTheme(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-export function applySyntaxTheme(next: SyntaxTheme): void {
-  // The default palette lives in `:root[data-theme=...]`: remove the attribute rather than
-  // duplicate its values.
-  if (next === 'sillage') delete document.documentElement.dataset.syntax
-  else document.documentElement.dataset.syntax = next
-
-  localStorage.setItem(STORAGE_KEY, next)
-  for (const listener of listeners) listener()
-}
-
-export function useSyntaxTheme(): [SyntaxTheme, (theme: SyntaxTheme) => void] {
-  const theme = useSyncExternalStore(
-    subscribeSyntaxTheme,
-    currentSyntaxTheme,
-    () => 'sillage' as SyntaxTheme,
-  )
-  return [theme, applySyntaxTheme]
-}
+export const syntaxTheme = createPreference({
+  key: 'sillage.syntax',
+  values: SYNTAX_THEMES,
+  fallback: 'sillage',
+  synced: 'syntax',
+  // A palette picked stays picked, the default one included, should the default change.
+  storeFallback: true,
+  effect: (next) => {
+    // The default palette lives in `:root[data-theme=...]`: remove the attribute rather than
+    // duplicate its values.
+    if (next === 'sillage') delete document.documentElement.dataset.syntax
+    else document.documentElement.dataset.syntax = next
+  },
+})

@@ -15,7 +15,7 @@ import {
   type BenchmarkRunDto,
   type BenchmarkVariant,
 } from '@sillage/protocol'
-import { formatBytes } from '../../lib/attachments'
+import { formatBytes } from '../../lib/format'
 import { formatMetric, isOpenRun, RUN_STATUS_LABELS, useOutputsLayout, type OutputsLayout } from '../../lib/benchmarks'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
 import { AgentIcon } from '../AgentIcon'

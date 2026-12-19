@@ -1,4 +1,4 @@
-import { conversationPath } from '@sillage/protocol'
+import { conversationPath, newConversationPath } from '@sillage/protocol'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
@@ -125,7 +125,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
     }
     if (target === 'discussions') {
       const recent = conversations?.find((entry) => entry.projectId === null && !entry.benchmarkId && entry.archivedAt === null)
-      return recent ? conversationPath(recent) : '/discussions/new'
+      return recent ? conversationPath(recent) : newConversationPath(null)
     }
     // Beside the page, Activity opens its wall. A drawer covers the page: it keeps what was open.
     if (target === 'activity') return wide ? '/wall' : null

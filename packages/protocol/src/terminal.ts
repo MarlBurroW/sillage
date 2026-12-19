@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { newConversationPath } from './session-references.js'
 
 /**
  * Dedicated terminal socket, separate from the journal socket.
@@ -46,7 +47,7 @@ export interface TerminalDto {
 
 /** The project page with this terminal selected in the panel: where a terminal's notification leads. */
 export function terminalPath(projectId: string, terminalId: string): string {
-  return `/p/${encodeURIComponent(projectId)}/c/new?terminal=${encodeURIComponent(terminalId)}`
+  return newConversationPath(projectId, { terminal: terminalId })
 }
 
 export const renameTerminalBodySchema = z.object({ title: z.string().min(1).max(60) })

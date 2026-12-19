@@ -1,4 +1,4 @@
-import { useTypingIndicator } from '../../lib/typing-indicator'
+import { typingIndicator } from '../../lib/typing-indicator'
 import { TypingIndicator } from './TypingIndicator'
 
 /**
@@ -7,7 +7,7 @@ import { TypingIndicator } from './TypingIndicator'
  * controls visibility.
  */
 export function TurnActivity({ label }: { label: string }) {
-  const [variant] = useTypingIndicator()
+  const variant = typingIndicator.use()
   return (
     <div className="flex items-center gap-2 py-1 text-xs text-ink-faint" aria-live="polite">
       <TypingIndicator variant={variant} />

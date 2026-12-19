@@ -3,6 +3,7 @@ import { TooltipButton } from '../ui/Tooltip'
 import { ArrowUp, AudioLines, FastForward, Loader2, Mic, Paperclip, Square } from 'lucide-react'
 import {
   cloneElement,
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -252,7 +253,12 @@ interface ComposerProps {
   plain?: boolean
 }
 
-export function Composer({
+/**
+ * Memoized: the conversation page renders at each beat of a streamed reply, and hands the composer
+ * the same props then (stable callbacks, a shared history, a memoized status line), so the field,
+ * its toolbar and its settings are not drawn again for text they do not show.
+ */
+export const Composer = memo(function Composer({
   config,
   status,
   disabled,
@@ -394,15 +400,14 @@ export function Composer({
     const free = width - lead.current.offsetWidth - trail.current.offsetWidth - BAR_GAP_PX * 2
     setSplit(width >= NARROW_BAR_PX && natural > free)
   }, [])
+  // The bar's own width (window, sidebar, panel), and the tools on either side, whose boxes do not
+  // shrink and so follow what they hold: an MCP count or a gauge that redraws by itself. Changes
+  // the composer renders are measured before paint further down.
   useLayoutEffect(() => {
-    const node = bar.current
-    if (!node) return
     const observer = new ResizeObserver(measureBar)
-    observer.observe(node)
+    for (const node of [bar.current, lead.current, trail.current]) if (node) observer.observe(node)
     return () => observer.disconnect()
   }, [measureBar])
-  // Pins, longer values, and MCP counts change occupied space.
-  useLayoutEffect(measureBar)
 
   // Grow with content up to a cap: mobile fields pushing conversations offscreen make input unusable.
   useEffect(() => {
@@ -785,6 +790,14 @@ export function Composer({
   // Sending remains possible during turns: the server queues messages beneath activity instead of
   // rejecting input.
   const canSend = (text.trim().length > 0 || attachments.length > 0 || citations.length > 0) && !sending && !disabled
+
+  // Before paint, after a render that changes what the bar holds: pins and their values, MCP,
+  // skills, the gauge, the layout (phone, focus mode, plain, dictation) and the buttons a turn or a
+  // draft brings. Not on every render, which measured the bar again at each keystroke.
+  useLayoutEffect(() => measureBar(), [
+    measureBar, pinned, groups, summary, mcp, skills, commands, context, narrow, quiet, plain, dictating,
+    dictation.state, voiceOn, features, running, onSteer, canSend,
+  ])
 
   /**
    * Send field contents through the supplied action. Clear first for every gesture: messages
@@ -1402,4 +1415,4 @@ export function Composer({
       </div>
     </div>
   )
-}
+})

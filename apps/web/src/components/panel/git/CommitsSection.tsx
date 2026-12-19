@@ -17,6 +17,7 @@ import type { CommitDto, GitActionDto, GitRepoStatusDto, GitResetMode } from '@s
 import { copyText } from '../../../lib/clipboard'
 import { COMMIT_PAGE, useCommitDiff, useCommits } from '../../../lib/commits'
 import { formatDateTime, relativeDate } from '../../../lib/dates'
+import { useNow } from '../../../lib/now'
 import { parseUnifiedDiff } from '../../../lib/diff'
 import { useGitAction } from '../../../lib/git'
 import { useTranslate } from '../../../lib/i18n'
@@ -32,6 +33,9 @@ import { graphColor, layoutGitGraph, type GraphRow } from '../../../lib/git-grap
  */
 export function CommitsSection({ repo }: { repo: GitRepoStatusDto }) {
   const t = useTranslate()
+  // Ages move with time even when the panel around stays still: the clock only redraws the rows,
+  // which read the time as they draw, since a commit made after its last tick is newer than it.
+  useNow()
   const { scope, notify } = useGitPane()
   const [all, setAll] = useState(true)
   const [search, setSearch] = useState('')

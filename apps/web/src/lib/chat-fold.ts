@@ -1,22 +1,13 @@
 export * from '@sillage/protocol/chat-state'
 import { isAwaitingUser, type ChatState, type ChatItem, type NoticeItem, type ToolItem } from '@sillage/protocol/chat-state'
 import { DETACHED_WORK_EVICTED_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE } from '@sillage/protocol'
-import { formatCount, locale, translate, type MessageKey } from './i18n'
+import { formatCount, formatTokens } from './format'
+import { locale, translate, type MessageKey } from './i18n'
 import { describeUsageLimitStop, readUsageLimitDetails } from './usage-limit'
 
-/** Tokens in thousands, below which extra precision adds no useful information. */
+/** Tokens in whole thousands: a size, where extra precision adds no useful information. */
 function thousands(tokens: number): string {
-  return `${Math.round(tokens / 1000)} k`
-}
-
-/**
- * Exact token count, grouped according to locale. Unlike `thousands`, which conveys size at a
- * glance, a moving counter is read repeatedly and its changing value conveys activity. Rounding to
- * thousands leaves it at 0 k before jumping to 1 k: accurate, but motionless and therefore no proof
- * of progress.
- */
-function exactTokens(tokens: number): string {
-  return tokens.toLocaleString(locale())
+  return formatTokens(tokens, locale(), { whole: true })
 }
 
 /**
@@ -53,8 +44,11 @@ export function describeActivity(state: ChatState, runningTool?: (tool: ToolItem
   // The counter takes precedence over the last thread item: it is populated only during active
   // reasoning and says more than a bare Thinking label inferred from a completed tool. It is also
   // the only sign of life when the model hides its text.
+  // Exact, unlike `thousands`: a moving counter is read repeatedly and its changing value conveys
+  // activity. Rounded to thousands it would sit on 12 k for a thousand tokens: accurate, but
+  // motionless and therefore no proof of progress.
   if (state.thinkingTokens !== null) {
-    return translate('activity.thinking.tokens', { tokens: exactTokens(state.thinkingTokens) })
+    return translate('activity.thinking.tokens', { tokens: formatCount(state.thinkingTokens) })
   }
 
   return activityOf(state.items, null, runningTool)

@@ -7,7 +7,8 @@ import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
 import { ConsumptionChart, Swatch, type ChartMetric } from '../components/consumption/ConsumptionChart'
 import { SupervisionHeader } from '../components/supervision/SupervisionHeader'
 import { Banner, Button, Card, EmptyState, Segmented, Select, Tabs } from '../components/ui'
-import { CONSUMPTION_PERIODS, PERIOD_LABELS, formatCount, formatUsd, totalTokens, useConsumption, useRefreshPrices, type ConsumptionPeriod } from '../lib/consumption'
+import { CONSUMPTION_PERIODS, PERIOD_LABELS, totalTokens, useConsumption, useRefreshPrices, type ConsumptionPeriod } from '../lib/consumption'
+import { formatCompactCount, formatCount, formatUsd } from '../lib/format'
 import { formatDate, formatDateTime } from '../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
@@ -68,10 +69,10 @@ export function ConsumptionPage() {
                 <>
                   <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <Tile label={t('consumption.tile.cost')} value={formatUsd(report.total.costUsd, lang)} detail={t('consumption.tile.cost.detail')} hero />
-                    <Tile label={t('consumption.tile.tokens')} value={formatCount(totalTokens(report.total), lang)}
+                    <Tile label={t('consumption.tile.tokens')} value={formatCompactCount(totalTokens(report.total), lang)}
                       detail={t('consumption.tile.tokens.detail', { percent: Math.round((report.total.cacheReadTokens / totalTokens(report.total)) * 100) })} />
-                    <Tile label={t('consumption.tile.output')} value={formatCount(report.total.outputTokens, lang)} detail={t('consumption.tile.output.detail', { input: formatCount(report.total.inputTokens, lang) })} />
-                    <Tile label={t('consumption.tile.sessions')} value={report.sessions.toLocaleString(lang)}
+                    <Tile label={t('consumption.tile.output')} value={formatCompactCount(report.total.outputTokens, lang)} detail={t('consumption.tile.output.detail', { input: formatCompactCount(report.total.inputTokens, lang) })} />
+                    <Tile label={t('consumption.tile.sessions')} value={formatCount(report.sessions, lang)}
                       detail={report.sessions ? t('consumption.tile.sessions.detail', { cost: formatUsd(report.total.costUsd / report.sessions, lang) }) : ''} />
                   </dl>
 
@@ -192,11 +193,11 @@ function BreakdownTable({ report, breakdown }: { report: ConsumptionReport; brea
                 {/* Share of the costliest row: where the money goes, at a glance down the column. */}
                 <div aria-hidden className="mt-1.5 h-1 rounded-full bg-accent/70" style={{ width: top > 0 ? `max(2px, ${(row.costUsd / top) * 100}%)` : 0 }} />
               </th>
-              <td className={detail}>{formatCount(row.inputTokens, lang)}</td>
-              <td className={detail}>{formatCount(row.outputTokens, lang)}</td>
-              <td className={detail}>{formatCount(row.cacheReadTokens, lang)}</td>
-              <td className={detail}>{formatCount(row.cacheWriteTokens, lang)}</td>
-              <td className={`${numeric} text-ink-soft md:hidden`}>{formatCount(totalTokens(row), lang)}</td>
+              <td className={detail}>{formatCompactCount(row.inputTokens, lang)}</td>
+              <td className={detail}>{formatCompactCount(row.outputTokens, lang)}</td>
+              <td className={detail}>{formatCompactCount(row.cacheReadTokens, lang)}</td>
+              <td className={detail}>{formatCompactCount(row.cacheWriteTokens, lang)}</td>
+              <td className={`${numeric} text-ink-soft md:hidden`}>{formatCompactCount(totalTokens(row), lang)}</td>
               <td className={`${numeric} font-medium text-ink`}>{row.unpriced ? <span className="font-normal text-ink-faint">—</span> : formatUsd(row.costUsd, lang)}</td>
             </tr>
           ))}

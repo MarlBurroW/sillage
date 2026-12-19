@@ -3,6 +3,7 @@ import { Plus, Search, Webhook, X } from 'lucide-react'
 import { useRef, useState, type ComponentPropsWithRef } from 'react'
 import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { relativeDate } from '../../lib/dates'
+import { useNow } from '../../lib/now'
 import { useTranslate } from '../../lib/i18n'
 import { useProjects } from '../../lib/projects'
 import { SCHEDULE_STATE_LABELS, SCHEDULE_STATE_TONES, scheduleState, tasksByProject, useSchedules } from '../../lib/schedules'
@@ -33,6 +34,8 @@ export function AutomationsColumn() {
   const { onNavigate } = useNavChrome()
   const { data: schedules } = useSchedules()
   const { data: projects } = useProjects()
+  // The rows' "in 2 hours" age with the clock, not only when the list is refetched with changes.
+  useNow(60_000)
   const [filterOpen, setFilterOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const filterInput = useRef<HTMLInputElement>(null)

@@ -1,7 +1,7 @@
 import { ArrowUpRight, Bell, BellRing, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, Globe, Hourglass, KeyRound, MemoryStick, MessageSquareText, RotateCcw, ShieldQuestion, Zap, type LucideIcon } from 'lucide-react'
 import { NOTIFICATIONS_PATH, conversationPath, notificationPath, terminalPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
 import type { NavigateFunction } from 'react-router-dom'
-import { formatBytes } from '../../lib/attachments'
+import { formatBytes } from '../../lib/format'
 import { browserError, browserProfilePath } from '../../lib/browsers'
 import { openDecision } from '../../lib/decisions'
 import { formatDate } from '../../lib/dates'

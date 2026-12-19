@@ -3300,7 +3300,7 @@ export const fr: Catalog = {
   'tool.summary.list': 'Lister les fichiers dans {path}',
   'tool.summary.search': 'Rechercher {query}',
   'tool.summary.searchIn': 'Rechercher {query} dans {path}',
-  'tool.summary.sleep': 'Attendre {seconds} s',
+  'tool.summary.sleep': 'Attendre {duration}',
   'tool.search.patternLabel': 'Motif',
   'tool.search.queryLabel': 'Recherche',
   'tool.search.results': 'Résultats',
@@ -3892,7 +3892,6 @@ export const fr: Catalog = {
   'usage.overage.disabledHint': "Pas d'usage supplémentaire sur ce compte : la session s'arrêtera quand la fenêtre sera épuisée",
   'usage.quota.resetAt': 'Quota réinitialisé le {date}',
   'usage.billed.perUse': "Facturé à l'usage",
-  'usage.cost.amount': '{amount} $',
 
   // Composer - session status
   'composer.status.warm.title': 'Le process CLI tourne : le prochain message part immédiatement.',
@@ -6045,7 +6044,6 @@ export const fr: Catalog = {
   'notifications.notice.task': 'Ouvrir la tâche',
   "schedule.check.timedOut": "délai dépassé",
   "schedule.check.exitCode": "sortie {code}",
-  "schedule.check.duration": "{seconds} s",
   "schedule.check.stdout": "Sortie, transmise à l’agent",
   "schedule.check.stderr": "Erreurs",
   "schedule.check.emptyOutput": "(rien)",

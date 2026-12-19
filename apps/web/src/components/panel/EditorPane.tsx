@@ -28,16 +28,7 @@ import { fileIconUrl } from '../../lib/file-icons'
 import { languageFromPath } from '../../lib/highlight'
 import { downloadFile, rawFileUrl } from '../../lib/files-io'
 import { useTranslate } from '../../lib/i18n'
-import {
-  isMarkdownPath,
-  isSvgPath,
-  setEditorWrap,
-  setMarkdownView,
-  setSvgView,
-  useEditorWrap,
-  useMarkdownView,
-  useSvgView,
-} from '../../lib/editor-preferences'
+import { editorWrap, isMarkdownPath, isSvgPath, markdownView, svgView } from '../../lib/editor-preferences'
 import { wsClient } from '../../lib/ws-client'
 import { Markdown } from '../chat/Markdown'
 import { FileLinkContext } from '../../lib/file-links'
@@ -282,15 +273,15 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
   const isDocument = extension in VIEWABLE_DOCUMENT_TYPES
   const mediaType = VIEWABLE_MEDIA_TYPES[extension]
   const isModel = OPENABLE_MODEL_EXTENSIONS.has(extension)
-  const markdownView = useMarkdownView()
-  const svgView = useSvgView()
-  const wrap = useEditorWrap()
+  const markdown = markdownView.use()
+  const svg = svgView.use()
+  const wrap = editorWrap.use() === 'on'
   const previewable = isMarkdown || isSvg
   const reveal = useReveal(scope, path)
   /** Source shown for a search result's line without changing the preference for other files. */
   const [sourceForced, setSourceForced] = useState(false)
-  const showingSource = (isMarkdown ? markdownView : isSvg ? svgView : 'source') === 'source' || sourceForced
-  const setView = isMarkdown ? setMarkdownView : setSvgView
+  const showingSource = (isMarkdown ? markdown : isSvg ? svg : 'source') === 'source' || sourceForced
+  const setView = isMarkdown ? markdownView.apply : svgView.apply
   useEffect(() => {
     if (reveal && !showingSource) setSourceForced(true)
   }, [reveal, showingSource])
@@ -447,7 +438,7 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
             onMouseDown={(event) => event.preventDefault()} onClick={cite}><MessageSquareQuote size={14} /></IconButton> : null}
           {showingSource ? <IconButton size="sm" label={t('editor.find')} onClick={() => editor.current?.find()}><Search size={14} /></IconButton> : null}
           {showingSource ? <IconButton size="sm" label={t('editor.wrap')} aria-pressed={wrap}
-            className={wrap ? 'bg-accent-wash text-ink' : undefined} onClick={() => setEditorWrap(!wrap)}><WrapText size={14} /></IconButton> : null}
+            className={wrap ? 'bg-accent-wash text-ink' : undefined} onClick={() => editorWrap.apply(wrap ? 'off' : 'on')}><WrapText size={14} /></IconButton> : null}
           {dirty && !conflict && showingSource ? <IconButton size="sm" label={t(comparing ? 'editor.compare.hide' : 'editor.compare')} aria-pressed={comparing}
             className={comparing ? 'bg-accent-wash text-ink' : undefined} onClick={() => setComparing(!comparing)}><FileDiff size={14} /></IconButton> : null}
           {previewable ? <IconButton size="sm" label={t(showingSource ? 'editor.view.preview' : 'editor.view.source')}

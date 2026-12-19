@@ -1,6 +1,7 @@
 import { ArrowUpRight, Check, Copy, FlaskConical, Loader, RotateCcw } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { conversationPath } from '@sillage/protocol'
 import type {
   AutomationDeliveryDto,
   AutomationEvent,
@@ -454,7 +455,7 @@ export function AutomationJournal({
                 ) : null}
                 {row.conversationId ? (
                   <Link
-                    to={`/p/${projectId}/c/${row.conversationId}`}
+                    to={conversationPath({ projectId, id: row.conversationId })}
                     className="grid size-9 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-surface hover:text-ink"
                     title={t('automation.deliveries.openSession')}
                     aria-label={t('automation.deliveries.openSession')}

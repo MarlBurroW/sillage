@@ -7,7 +7,7 @@ import { showTerminal } from '../../lib/panel'
 import { projectViewOf, projectViewPath } from '../../lib/project-view'
 import { dismissToast, pushToast, type ActionRunNotice } from '../../lib/toasts'
 import { Button, IconButton, cx } from '../ui'
-import { formatDuration } from '../chat/ToolCall'
+import { formatDuration } from '../../lib/format'
 
 /** A service still up after this long started as intended: stop following it. */
 const SERVICE_WATCH_MS = 60_000

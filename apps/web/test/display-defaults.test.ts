@@ -1,44 +1,44 @@
 import { resetStorage } from './helpers/storage'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyThinkingDisplay, chosenThinkingDisplay, currentThinkingDisplay, setThinkingDisplayFallback } from '../src/lib/thinking-display'
-import { applyToolStyle, chosenToolStyle, currentToolStyle, setToolStyleFallback, subscribeToolStyle } from '../src/lib/tool-style'
+import { thinkingDisplay } from '../src/lib/thinking-display'
+import { toolStyle } from '../src/lib/tool-style'
 
 const stored = () => [localStorage.getItem('sillage.thinkingDisplay'), localStorage.getItem('sillage.toolStyle')]
-const current = () => [currentThinkingDisplay(), currentToolStyle()]
+const current = () => [thinkingDisplay.current(), toolStyle.current()]
 
 // Card 285: someone who is not technical starts with hidden reasoning and minimal tool lines. The
 // default thus depends on the profile, and a choice must survive it, even one matching a default.
 test('without a choice the profile decides, and a choice outlives the profile', () => {
   resetStorage()
-  applyThinkingDisplay(null)
-  applyToolStyle(null)
-  setThinkingDisplayFallback('hidden')
-  setToolStyleFallback('sober')
+  thinkingDisplay.apply(null)
+  toolStyle.apply(null)
+  thinkingDisplay.setFallback('hidden')
+  toolStyle.setFallback('sober')
   assert.deepEqual(current(), ['hidden', 'sober'])
-  assert.deepEqual([chosenThinkingDisplay(), chosenToolStyle()], [null, null])
+  assert.deepEqual([thinkingDisplay.choice.current(), toolStyle.choice.current()], [null, null])
 
-  applyThinkingDisplay('folded')
-  applyToolStyle('inline')
+  thinkingDisplay.apply('folded')
+  toolStyle.apply('inline')
   assert.deepEqual(stored(), ['folded', 'inline'])
   assert.deepEqual(current(), ['folded', 'inline'])
 
-  applyThinkingDisplay(null)
-  applyToolStyle(null)
+  thinkingDisplay.apply(null)
+  toolStyle.apply(null)
   assert.deepEqual(stored(), [null, null])
   assert.deepEqual(current(), ['hidden', 'sober'])
 
-  setThinkingDisplayFallback('folded')
-  setToolStyleFallback('inline')
+  thinkingDisplay.setFallback('folded')
+  toolStyle.setFallback('inline')
   assert.deepEqual(current(), ['folded', 'inline'])
 })
 
 test('a new default redraws the threads that follow it, once', () => {
   let calls = 0
-  const stop = subscribeToolStyle(() => { calls += 1 })
-  setToolStyleFallback('sober')
-  setToolStyleFallback('sober')
+  const stop = toolStyle.subscribe(() => { calls += 1 })
+  toolStyle.setFallback('sober')
+  toolStyle.setFallback('sober')
   assert.equal(calls, 1)
   stop()
-  setToolStyleFallback('inline')
+  toolStyle.setFallback('inline')
 })

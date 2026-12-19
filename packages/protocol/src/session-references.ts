@@ -3,6 +3,28 @@ export function conversationPath(session: { id: string; projectId: string | null
   return session.projectId ? `/p/${session.projectId}/c/${session.id}` : `/discussions/${session.id}`
 }
 
+/** What a new session's draft starts from, read back by the draft page. */
+export interface NewConversationOptions {
+  /** Topic the session will join. */
+  topic?: string
+  /** Card the session will work on. */
+  card?: string
+  /** Terminal to select in the panel (`terminalPath`). */
+  terminal?: string
+}
+
+/**
+ * Draft of a new session, in a project or among personal discussions. Parameters keep this order,
+ * each encoded on its own, so a link stays the same wherever it is built.
+ */
+export function newConversationPath(projectId: string | null, { topic, card, terminal }: NewConversationOptions = {}): string {
+  const query = Object.entries({ topic, card, terminal })
+    .filter((entry): entry is [string, string] => entry[1] !== undefined)
+    .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+    .join('&')
+  return `${projectId ? `/p/${projectId}/c/new` : '/discussions/new'}${query ? `?${query}` : ''}`
+}
+
 /** Stable across renames, archives, and Server/Desktop addresses. */
 export function sessionReference(id: string): string {
   return `session:${id}`

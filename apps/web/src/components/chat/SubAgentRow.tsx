@@ -1,29 +1,14 @@
 import { Bot, ChevronRight } from 'lucide-react'
-import { useEffect, useState } from 'react'
 import { useTranslate } from '../../lib/i18n'
 import type { SubAgent } from '../../lib/subagents'
 import { subAgentLabel, subAgentSubtitle } from '../../lib/subagents'
 import { cx } from '../ui'
-import { ToolStatusIcon, formatDuration } from './ToolCall'
+import { formatDuration } from '../../lib/format'
+import { useNow } from '../../lib/now'
+import { ToolStatusIcon } from './ToolCall'
 
 /** One second: slower ticks look frozen, faster ones add no information. */
 const TICK_MS = 1000
-
-/**
- * Elapsed time recalculated while running. Moving timers directly convey liveness; CLI duration
- * arrives only on completion so display must maintain it meanwhile.
- */
-function useElapsed(startedAt: number, running: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    if (!running) return
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS)
-    return () => clearInterval(timer)
-  }, [running])
-
-  return Math.max(now - startedAt, 0)
-}
 
 /**
  * Subagent row shared by thread banners and panel lists. Identical content and destinations need
@@ -31,7 +16,10 @@ function useElapsed(startedAt: number, running: boolean): number {
  */
 export function SubAgentRow({ agent, onSelect }: { agent: SubAgent; onSelect: () => void }) {
   const running = agent.status === 'running'
-  const elapsed = useElapsed(agent.startedAt, running)
+  // Recalculated while running: moving timers directly convey liveness, and the CLI's duration
+  // arrives only on completion, so the row maintains it meanwhile.
+  const now = useNow(TICK_MS, running)
+  const elapsed = Math.max(now - agent.startedAt, 0)
   const t = useTranslate()
   const subtitle = subAgentSubtitle(agent, agent.summary ?? agent.activity)
 

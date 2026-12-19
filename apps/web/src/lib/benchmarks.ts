@@ -30,6 +30,7 @@ import {
 import { api } from './api'
 import { liveStatus, subscribeStatus } from './conversation-status'
 import { toCsv } from './download'
+import { formatDuration, formatUsd } from './format'
 import type { MessageKey } from './i18n'
 import { queryKeys } from './query-keys'
 
@@ -428,19 +429,10 @@ export function formatMetric(key: MetricKey, value: number | null, locale: strin
     case 'toolDurationMs':
       return formatDuration(value, locale)
     case 'costUsd':
-      return value.toLocaleString(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: value < 1 ? 3 : 2 })
+      return formatUsd(value, locale, { trim: true })
     default:
       return value.toLocaleString(locale, { maximumFractionDigits: 0 })
   }
-}
-
-export function formatDuration(ms: number, locale: string): string {
-  if (ms < 1000) return `${Math.round(ms)} ms`
-  const seconds = ms / 1000
-  if (seconds < 60) return `${seconds.toLocaleString(locale, { maximumFractionDigits: 1 })} s`
-  const minutes = Math.floor(seconds / 60)
-  const rest = Math.round(seconds - minutes * 60)
-  return `${minutes} min ${String(rest).padStart(2, '0')} s`
 }
 
 // The pure numbers live in the protocol, shared with the shared pages and the slides.

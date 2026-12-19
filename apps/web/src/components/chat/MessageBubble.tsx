@@ -3,8 +3,8 @@ import { TooltipButton } from '../ui/Tooltip'
 import { MoreHorizontal, ChevronRight, FileText, GitBranch, MessagesSquare } from 'lucide-react'
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { isAudioType, isPlayableMediaType, parseSessionMessage, type ContentBlock, type SessionMessageEnvelope } from '@sillage/protocol'
-import { formatBytes } from '../../lib/attachments'
+import { conversationPath, isAudioType, isPlayableMediaType, parseSessionMessage, type ContentBlock, type SessionMessageEnvelope } from '@sillage/protocol'
+import { formatBytes } from '../../lib/format'
 import { renderableBlocks, type MessageItem } from '../../lib/chat-fold'
 import type { MessageResources } from '../../lib/markdown'
 import { MockupMessageContext } from '../../lib/mockups'
@@ -12,7 +12,7 @@ import { formatDateTime, formatMoment } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { sessionHref, useSessionReferences } from '../../lib/session-references'
 import { usePlainThread } from '../../lib/plain-thread'
-import { thinkingDuration, useThinkingDisplay, type ThinkingDisplay } from '../../lib/thinking-display'
+import { thinkingDisplay as thinkingDisplayPreference, thinkingDuration, type ThinkingDisplay } from '../../lib/thinking-display'
 import { cx } from '../ui'
 import { Hint } from '../ui/InfoHint'
 import { CopyButton } from './CopyButton'
@@ -100,7 +100,7 @@ export const MessageBubble = memo(function MessageBubble({
   reveal?: boolean
 }) {
   const t = useTranslate()
-  const [chosenDisplay] = useThinkingDisplay()
+  const chosenDisplay = thinkingDisplayPreference.use()
   // A plain thread (the welcome conversation) keeps the reasoning out, whatever the setting.
   const thinkingDisplay: ThinkingDisplay = usePlainThread() ? 'hidden' : chosenDisplay
   const blocks = renderableBlocks(message.blocks)
@@ -221,7 +221,7 @@ function PeerMessage({
   // A sender from another project (cross-project sessions) lives under that project's route.
   const { sessions } = useSessionReferences(null)
   const known = sessions.get(envelope.from)
-  const href = known ? sessionHref(known) : projectId && !envelope.project ? `/p/${projectId}/c/${envelope.from}` : null
+  const href = known ? sessionHref(known) : projectId && !envelope.project ? conversationPath({ projectId, id: envelope.from }) : null
   const sender = envelope.title || envelope.from
 
   return (

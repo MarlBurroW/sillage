@@ -27,9 +27,9 @@ export function toneText(utilization: number | null, calm = 'text-accent'): stri
 }
 
 /** Readable remaining duration in days, hours, then minutes. */
-export function untilReset(resetsAt: number | null): string | null {
+export function untilReset(resetsAt: number | null, now = Date.now()): string | null {
   if (resetsAt === null) return null
-  const minutes = Math.round((resetsAt - Date.now()) / 60_000)
+  const minutes = Math.round((resetsAt - now) / 60_000)
   if (minutes <= 0) return translate('usage.reset.imminent')
   if (minutes < 60) return translate('usage.reset.inMinutes', { minutes })
 

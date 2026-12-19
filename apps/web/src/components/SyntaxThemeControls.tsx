@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { HighlightedCode } from './chat/HighlightedCode'
 import { useTranslate } from '../lib/i18n'
-import { SYNTAX_THEMES, SYNTAX_THEME_LABELS, useSyntaxTheme } from '../lib/syntax-theme'
+import { SYNTAX_THEMES, SYNTAX_THEME_LABELS, syntaxTheme } from '../lib/syntax-theme'
 import { useTheme } from '../lib/theme'
 import { cx } from './ui'
 
@@ -28,7 +28,7 @@ const SWATCHES = ['keyword', 'string', 'function', 'number', 'comment'] as const
 
 export function SyntaxThemeControls() {
   const [theme] = useTheme()
-  const [syntax, setSyntax] = useSyntaxTheme()
+  const syntax = syntaxTheme.use()
   const t = useTranslate()
 
   // High-contrast enforces its palette: preview actual rendering rather than an unapplied selection.
@@ -45,7 +45,7 @@ export function SyntaxThemeControls() {
           <button
             key={option}
             type="button"
-            onClick={() => setSyntax(option)}
+            onClick={() => syntaxTheme.apply(option)}
             aria-pressed={syntax === option}
             // Both attributes apply locally so swatches show real palette colors without changing the app.
             data-theme={theme === 'dark-contrast' ? 'dark' : theme}

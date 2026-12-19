@@ -2,8 +2,8 @@ import { ChartColumn, HardDrive, MemoryStick } from 'lucide-react'
 import type { AgentKind, ConsumptionReport, QuotaSubject, ResourcesDto, UsageWindow } from '@sillage/protocol'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { cx } from '../ui'
-import { formatBytes } from '../../lib/attachments'
-import { formatCount, formatUsd, totalTokens, useTodayConsumption } from '../../lib/consumption'
+import { totalTokens, useTodayConsumption } from '../../lib/consumption'
+import { formatBytes, formatCompactCount, formatUsd } from '../../lib/format'
 import { useLocale, useTranslate } from '../../lib/i18n'
 import { useNow } from '../../lib/now'
 import { useQuotas } from '../../lib/quotas'
@@ -24,7 +24,6 @@ export interface IndicatorData {
   quotas: QuotaSubject[] | null
   today: ConsumptionReport | null
   resources: ResourcesDto | null
-  now: number
 }
 
 type Measured = UsageWindow & { utilization: number }
@@ -45,10 +44,10 @@ function subjectTitle(subject: QuotaSubject, t: PieceContext['t']): string {
 }
 
 /** Every line of a quota's hover detail: one per window, then where the figure comes from. */
-function quotaDetail(subject: QuotaSubject, windows: Measured[], { t, now }: PieceContext & { now: number }): string {
+function quotaDetail(subject: QuotaSubject, windows: Measured[], { t, now }: PieceContext): string {
   const lines: string[] = []
   for (const window of windows) {
-    const reset = untilReset(window.resetsAt)
+    const reset = untilReset(window.resetsAt, now)
     const line = [t('statusBar.quota.detail', { window: shortWindowLabel(window), percent: Math.round(window.utilization * 100) }),
       reset ? t('statusBar.quota.reset', { reset }) : null].filter(Boolean).join(' · ')
     lines.push(window.resetsAt !== null && window.resetsAt < now ? `${line} · ${t('wall.quota.resetSince')}` : line)
@@ -86,7 +85,7 @@ function emptyQuota(subject: QuotaSubject, t: PieceContext['t']): StatusPiece<In
   }
 }
 
-function quotaPiece(subject: QuotaSubject, item: WallIndicator, context: PieceContext & { now: number }): StatusPiece<IndicatorPlace> | null {
+function quotaPiece(subject: QuotaSubject, item: WallIndicator, context: PieceContext): StatusPiece<IndicatorPlace> | null {
   const usage = subject.usage
   // A login billed by the token (an API key) has no plan to watch: nothing to say about it.
   if (usage && !usage.limitsAvailable && !usage.limitsUnread) return null
@@ -133,11 +132,11 @@ export function indicatorPieces(item: WallIndicator, data: IndicatorData, contex
 
   switch (item.key) {
     case 'quota':
-      return (data.quotas ?? []).flatMap((subject) => quotaPiece(subject, item, { ...context, now: data.now }) ?? [])
+      return (data.quotas ?? []).flatMap((subject) => quotaPiece(subject, item, context) ?? [])
     case 'today': {
       if (!data.today) return []
       const { total, sessions } = data.today
-      const tokens = t('usage.tokens.total', { count: formatCount(totalTokens(total), locale) })
+      const tokens = t('usage.tokens.total', { count: formatCompactCount(totalTokens(total), locale) })
       const cost = formatUsd(total.costUsd, locale)
       const name = t('wall.indicator.today.name')
       return [{
@@ -211,6 +210,6 @@ export function useIndicatorPieces(items: WallIndicator[]): StatusPiece<Indicato
   const resources = useResourcesGlance(on('memory') || on('disk'))
   // Resets and ages move with time even when no figure does.
   const now = useNow(60_000)
-  const data = { quotas: quotas.data?.subjects ?? null, today: today.data ?? null, resources: resources.data ?? null, now }
-  return items.flatMap((item) => indicatorPieces(item, data, { compact, t, locale }))
+  const data = { quotas: quotas.data?.subjects ?? null, today: today.data ?? null, resources: resources.data ?? null }
+  return items.flatMap((item) => indicatorPieces(item, data, { compact, t, locale, now }))
 }

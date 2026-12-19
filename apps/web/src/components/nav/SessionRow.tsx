@@ -1,4 +1,4 @@
-import { conversationPath, sessionReference } from '@sillage/protocol'
+import { conversationPath, newConversationPath, sessionReference } from '@sillage/protocol'
 import type { ConversationDto, ProjectDto } from '@sillage/protocol'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -29,7 +29,7 @@ import { useSetConversationTopic, useTopics } from '../../lib/topics'
 import { TopicMark } from '../TopicMark'
 import { RenameInput, useContextMenuEnabled } from './shared'
 import { TopicCreationContext } from './topic-creation'
-import { SESSION_ROW_FIELDS, sessionRowFields, sessionRowLines, useSessionRows } from '../../lib/session-rows'
+import { SESSION_ROW_FIELDS, sessionRowFields, sessionRowLines, sessionRows } from '../../lib/session-rows'
 import { SessionRowLines } from './SessionRowLines'
 
 export type FavoriteMutation = ReturnType<typeof useToggleFavorite>
@@ -92,7 +92,7 @@ export function SessionRow({
   const sortable = draggable && !isArchived
   // What the reader chose rows to say (Settings › Appearance): fields on the title's line, and the
   // lines under it when the preset has any.
-  const [preset] = useSessionRows()
+  const preset = sessionRows.use()
   const fields = sessionRowFields(preset)
   const multiLine = sessionRowLines(SESSION_ROW_FIELDS[preset]) > 1
 
@@ -259,7 +259,7 @@ function ConversationMenuItems({
                 // Leave the view only if it is the deleted conversation, falling back to the
                 // project's usual landing view rather than choosing a new home preference.
                 onSuccess: () => {
-                  if (wasOpen) navigate(conversation.projectId ? projectViewPath(conversation.projectId, projectView) : '/discussions/new')
+                  if (wasOpen) navigate(conversation.projectId ? projectViewPath(conversation.projectId, projectView) : newConversationPath(null))
                 },
               })
             }}

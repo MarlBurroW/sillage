@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { AgentIcon } from '../../../apps/web/src/components/AgentIcon'
 import { Badge, Banner, Button, Card, CardBody, CardHeader, IconButton, Segmented, Switch, cx } from '../../../apps/web/src/components/ui'
 import { Tooltip } from '../../../apps/web/src/components/ui/Tooltip'
-import { formatBytes } from '../../../apps/web/src/lib/attachments'
+import { formatBytes } from '../../../apps/web/src/lib/format'
 import type { Edition, Part, Snapshot } from './data'
 
 const GB = 1e9

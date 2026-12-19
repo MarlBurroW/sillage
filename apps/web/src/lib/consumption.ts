@@ -75,17 +75,6 @@ export function totalTokens(amount: ConsumptionAmount): number {
   return amount.inputTokens + amount.outputTokens + amount.cacheReadTokens + amount.cacheWriteTokens
 }
 
-/** Whole dollars once the cents stop mattering, a third decimal below one dollar. */
-export function formatUsd(value: number, locale: Locale): string {
-  const digits = value >= 1000 ? 0 : value >= 1 || value === 0 ? 2 : 3
-  return value.toLocaleString(locale, { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits })
-}
-
-/** Billions of cached tokens are routine here: compact notation in the reader's language. */
-export function formatCount(value: number, locale: Locale): string {
-  return value.toLocaleString(locale, { notation: 'compact', maximumFractionDigits: value < 1000 ? 0 : 1 })
-}
-
 /** A bucket's date as an axis or tooltip label; `date` is `YYYY-MM-DD` or `YYYY-MM`. */
 export function formatBucket(date: string, locale: Locale, long = false): string {
   const [year, month, day] = date.split('-').map(Number)

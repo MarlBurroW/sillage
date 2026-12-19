@@ -17,7 +17,7 @@ import {
   SquareTerminal,
   Zap,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AgentKind, McpServerStatus } from '@sillage/protocol'
 import { useActions } from '../../lib/actions'
 import type { BackgroundWork } from '../../lib/background'
@@ -75,8 +75,12 @@ const NO_WORKFLOWS: ReadonlyMap<string, TaskState> = new Map()
  * must not disappear after a misplaced click. Conversations use their cwd including worktrees,
  * where agents write. Project views (Board, draft) have no conversation: Files, Git, and Terminals
  * use project workspace; omit session-only History, Agents, and MCP tabs.
+ *
+ * Memoized: the conversation page renders at each beat of a streamed reply, and the panel's props
+ * stay the same unless the reply changes what it shows (an edit, a sub-agent, background work, the
+ * turn's end).
  */
-export function SidePanel({
+export const SidePanel = memo(function SidePanel({
   projectId,
   conversationId,
   agent,
@@ -511,7 +515,7 @@ export function SidePanel({
     </aside>
     </PanelFocus>
   )
-}
+})
 
 function Tab({
   icon,

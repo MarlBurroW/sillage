@@ -23,6 +23,7 @@ import {
   useRunAction,
 } from '../../lib/actions'
 import { useTranslate } from '../../lib/i18n'
+import { useNow } from '../../lib/now'
 import { showTerminal } from '../../lib/panel'
 import { Badge, Banner, Button, Card, ConfirmDialog, IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
 import { ActionDialog } from './ActionDialog'
@@ -53,6 +54,10 @@ export function ActionList({
   handlers: ActionHandlers
 }) {
   const run = useRunAction()
+  // Last-run ages move with time even when no action changes and the panel around stays still:
+  // the clock only redraws the rows, which read the time as they draw (a run started after its last
+  // tick is newer than it).
+  useNow()
 
   const primary = (action: ProjectActionDto) => {
     const view = actionView(action)

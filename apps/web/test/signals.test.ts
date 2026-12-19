@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { describeSchedule, formatAgo, type ArmedLoop } from '../src/lib/loops'
+import { describeSchedule, type ArmedLoop } from '../src/lib/loops'
 import { buildSidebarSignals, buildSignals, presentSignal, type SignalInput } from '../src/lib/signals'
 import type { SubAgent } from '../src/lib/subagents'
 
@@ -89,11 +89,4 @@ test('loop cadences are paraphrased only for the shapes /loop writes', () => {
   assert.equal(describeSchedule('*/5 9-17 * * *'), null)
   assert.equal(describeSchedule('0 0 1 * *'), null)
   assert.equal(describeSchedule(''), null)
-})
-
-test('wakeup ages round down to the useful unit', () => {
-  assert.equal(formatAgo(59_999), '< 1 min')
-  assert.equal(formatAgo(60_000), '1 min')
-  assert.equal(formatAgo(59 * 60_000 + 59_999), '59 min')
-  assert.equal(formatAgo(125 * 60_000), '2 h')
 })

@@ -4,9 +4,8 @@ import { useAgentInstalled } from '../../../lib/agents'
 import type { BackgroundWork } from '../../../lib/background'
 import { setPanelOpen, setPanelTab, showAgentList } from '../../../lib/panel'
 import type { StatusItem } from '../../../lib/status-bar'
-import { useStatusData } from '../../../lib/status-data'
+import { useStatusData, type StatusStream } from '../../../lib/status-data'
 import type { SubAgent } from '../../../lib/subagents'
-import type { ChatStream } from '../../../lib/use-chat-stream'
 import { StatusBar } from './StatusBar'
 import { StatusBarSettings } from './StatusBarSettings'
 import type { StatusPlace } from './pieces'
@@ -14,7 +13,8 @@ import type { StatusPlace } from './pieces'
 /** The status line of an open conversation: live values, and where each piece leads. */
 export function ConversationStatusBar({ conversation, stream, config, runningSubAgents, background, items, onOpenUsage, onOpenDetails }: {
   conversation: ConversationDto
-  stream: ChatStream
+  /** `useStatusStream`: the same object while a reply only streams rows. */
+  stream: StatusStream
   config: AgentConfig | null
   runningSubAgents: SubAgent[]
   background: BackgroundWork[]

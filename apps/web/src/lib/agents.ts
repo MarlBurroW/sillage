@@ -14,7 +14,7 @@ import {
   type AgentModelDto,
   type AgentModelsDto,
 } from '@sillage/protocol'
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { translate, translateError, useTranslate, type MessageKey } from './i18n'
 import { api } from './api'
 import { EFFORT_KEYS } from './effort-labels'
@@ -297,13 +297,17 @@ export function agentModelsQuery(agent: AgentKind, enabled = true, account: stri
   }
 }
 
-/** Explicit refetch bypassing the server cache too: a login or plan change does not wait an hour. */
+/**
+ * Explicit refetch bypassing the server cache too: a login or plan change does not wait an hour.
+ * Stable per CLI and account: the composer's settings are built from it, and a new function on
+ * each render rebuilt every category on each keystroke and streamed beat.
+ */
 export function useRefreshAgentModels(agent: AgentKind, account: string | null = null) {
   const queryClient = useQueryClient()
-  return async () => {
+  return useCallback(async () => {
     const fresh = await api.get<AgentModelsDto>(modelsPath(agent, account, true))
     queryClient.setQueryData(queryKeys.agents.models(agent, account), fresh)
-  }
+  }, [queryClient, agent, account])
 }
 
 /**

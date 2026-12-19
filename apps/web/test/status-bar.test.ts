@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { SillageEvent } from '@sillage/protocol'
 import { applyEvent, emptyChatState } from '@sillage/protocol/chat-state'
-import { formatClock, statusPieces } from '../src/components/chat/status-bar/pieces'
+import { statusPieces } from '../src/components/chat/status-bar/pieces'
 import { translate } from '../src/lib/i18n'
 import { DEFAULT_STATUS_BAR, STATUS_ITEMS, resolveStatusBar, storeStatusBar, type StatusItem } from '../src/lib/status-bar'
 import { mergeLiveWindow, type StatusData } from '../src/lib/status-data'
@@ -92,12 +92,20 @@ const data: StatusData = {
 }
 const item = (key: StatusItem['key'], patch: Partial<StatusItem> = {}): StatusItem => ({ ...resolveStatusBar([{ key, on: true }])[0]!, ...patch })
 const ids = (pieces: { id: string }[]) => pieces.map((piece) => piece.id)
-const context = { compact: false, t: translate, locale: 'en' as const }
+const context = { compact: false, t: translate, locale: 'en' as const, now: Date.now() }
 
 test('the quota shows its busiest window, or every window with a figure', () => {
   assert.deepEqual(ids(statusPieces(item('quota'), data, context)), ['quota:seven_day'])
   assert.deepEqual(ids(statusPieces(item('quota', { windows: 'all' }), data, context)), ['quota:five_hour', 'quota:seven_day'])
   assert.deepEqual(ids(statusPieces(item('quota'), { ...data, windows: [] }, context)), [])
+})
+
+test("a quota's reset reads against the line's clock, not the moment its parent last drew", () => {
+  const at = 1_800_000_000_000
+  const windows = [{ id: 'five_hour', label: '5 hours', utilization: 0.42, resetsAt: at + 80 * 60_000 }]
+  const detail = (now: number) => statusPieces(item('quota'), { ...data, windows }, { ...context, now })[0]?.detail
+  assert.match(detail(at) ?? '', /resets in 1 h/)
+  assert.match(detail(at + 31 * 60_000) ?? '', /resets in 49 min/)
 })
 
 test('an item without a value hides instead of showing zero', () => {
@@ -112,11 +120,4 @@ test('the shortcut reminder stays off touch-sized screens and keeps the far righ
   const [piece] = statusPieces(item('shortcuts'), data, context)
   assert.equal(piece?.end, true)
   assert.deepEqual(statusPieces(item('shortcuts'), data, { ...context, compact: true }), [])
-})
-
-test('the turn clock reads like a clock, without decimals that flicker each second', () => {
-  assert.equal(formatClock(0), '0:00')
-  assert.equal(formatClock(134_900), '2:14')
-  assert.equal(formatClock(3_734_000), '1:02:14')
-  assert.equal(formatClock(-5), '0:00')
 })

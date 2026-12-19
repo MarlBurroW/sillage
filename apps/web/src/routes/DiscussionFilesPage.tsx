@@ -1,3 +1,4 @@
+import { conversationPath } from '@sillage/protocol'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, FolderOpen, FolderTree, Trash2 } from 'lucide-react'
@@ -33,7 +34,7 @@ export function DiscussionFilesPage() {
         <div className="min-w-0 flex-1">
           <Button variant="ghost" className="max-w-full justify-start" onClick={() => { setSelected(entry.id); setPanelTree(true, false) }}><span className="truncate">{entry.name}</span></Button>
           <p className="break-all font-mono text-xs text-ink-faint">{entry.path}</p>
-          {entry.conversations.length ? <div className="mt-2 flex flex-wrap gap-3">{entry.conversations.map(session => <Link className="text-xs text-accent hover:underline" key={session.id} to={`/discussions/${session.id}`}>{session.title}</Link>)}</div> : <p className="mt-2 text-xs text-ink-soft">{t('discussions.files.retained')}</p>}
+          {entry.conversations.length ? <div className="mt-2 flex flex-wrap gap-3">{entry.conversations.map(session => <Link className="text-xs text-accent hover:underline" key={session.id} to={conversationPath({ projectId: null, id: session.id })}>{session.title}</Link>)}</div> : <p className="mt-2 text-xs text-ink-soft">{t('discussions.files.retained')}</p>}
         </div>
         {!entry.conversations.length ? <IconButton label={t('discussions.files.delete')} onClick={() => setDeleting(entry.id)}><Trash2 size={16} /></IconButton> : null}
       </li>)}</ul>

@@ -1,4 +1,4 @@
-import type { ProjectDto } from '@sillage/protocol'
+import { newConversationPath, type ProjectDto } from '@sillage/protocol'
 import { Archive, CalendarClock, ChevronRight, Folder, FolderGit2, FolderPlus, Minus, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban, SquareTerminal, Users, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
@@ -118,7 +118,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
       <ColumnHeading label={t('shell.project.sessions')} count={sessions.data ? active.length : undefined}>
         <IconButton label={t('shell.sessions.filter')} size="sm" aria-expanded={filterOpen} onClick={() => { setFilterOpen((value) => !value); setFilter(''); if (!filterOpen) requestAnimationFrame(() => filterInput.current?.focus()) }}><Search size={14} /></IconButton>
         <IconButton label={t('shell.topics.new')} size="sm" onClick={() => setCreatingTopic({ conversationId: null })}><FolderPlus size={14} /></IconButton>
-        <Tooltip label={t('shell.project.newSession')}><NavLink to={`/p/${project.id}/c/new`} onClick={onNavigate} aria-label={t('shell.project.newSession')} className="sidebar-add-session"><Plus size={16} /></NavLink></Tooltip>
+        <Tooltip label={t('shell.project.newSession')}><NavLink to={newConversationPath(project.id)} onClick={onNavigate} aria-label={t('shell.project.newSession')} className="sidebar-add-session"><Plus size={16} /></NavLink></Tooltip>
       </ColumnHeading>
       {filterOpen && <div className="sidebar-session-filter"><Search size={14} /><input ref={filterInput} type="search" value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setFilterOpen(false); setFilter('') } }} aria-label={t('shell.sessions.search')} placeholder={t('shell.sessions.search')} /><IconButton label={t('shell.sessions.clear')} size="sm" onClick={() => { setFilter(''); filterInput.current?.focus() }}><X size={13} /></IconButton></div>}
       <div className="nav-column-scroll" data-sidebar-session-scroll={project.id}>

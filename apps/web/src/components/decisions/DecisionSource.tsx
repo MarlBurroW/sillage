@@ -2,7 +2,7 @@ import { CalendarClock, FolderGit2, KanbanSquare, Webhook } from 'lucide-react'
 import type { DecisionDto, DecisionSourceKind } from '@sillage/protocol'
 import type { translate } from '../../lib/i18n'
 import { useTranslate } from '../../lib/i18n'
-import { formatAgo } from '../../lib/loops'
+import { formatAgo } from '../../lib/format'
 import { cx } from '../ui'
 
 const ICONS: Record<DecisionSourceKind, typeof Webhook> = {

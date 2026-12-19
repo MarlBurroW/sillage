@@ -1,4 +1,4 @@
-import { conversationPath } from '@sillage/protocol'
+import { conversationPath, newConversationPath } from '@sillage/protocol'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
 import { useAllConversations } from './conversations'
@@ -144,7 +144,7 @@ export function useGlobalShortcuts({ wide, panelRoute }: { wide: boolean; panelR
       if (document.querySelector('[role=dialog][data-state=open], [role=alertdialog][data-state=open]')) return
       const { wide, panelRoute, projectId, conversations } = state.current
 
-      if (id === 'newConversation') navigate(projectId ? `/p/${projectId}/c/new` : '/discussions/new')
+      if (id === 'newConversation') navigate(newConversationPath(projectId ?? null))
       else if (id === 'previousSession' || id === 'nextSession') {
         const followed = (conversations ?? [])
           .filter((entry) => (entry.projectId ?? undefined) === projectId && !entry.archivedAt && !entry.scheduleId)

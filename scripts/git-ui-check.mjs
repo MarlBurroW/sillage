@@ -144,7 +144,8 @@ try {
   await panel.getByRole('button', { name: /^Branches/ }).click()
   const currentRow = panel.locator('.group\\/branch').filter({ hasText: 'feat/offline-cache' }).first()
   await currentRow.getByText('courante', { exact: true }).waitFor()
-  const mainRow = panel.locator('.group\\/branch').filter({ hasText: 'main' }).first()
+  // By its exact name: the commit just made can read « maintenant », which also holds « main ».
+  const mainRow = panel.locator('.group\\/branch').filter({ has: page.getByText('main', { exact: true }) }).first()
   await mainRow.getByText('dans un worktree', { exact: true }).waitFor()
   await mainRow.hover()
   assert.equal(await mainRow.getByRole('button', { name: 'Passer sur main', exact: true }).isDisabled(), true, 'Une branche d’un autre worktree ne se change pas ici')

@@ -60,10 +60,12 @@ async function mount(page) {
       const [open, setOpen] = React.useState(false)
       const [running, setRunning] = React.useState(false)
       window.setRunning = setRunning
+      // Fixed once, so the reset only moves with the page's clock.
+      window.__resetAt ??= Date.now() + 80 * 60_000
       const data = {
         agent: 'claude', warm: running,
         windows: [
-          { id: 'five_hour', label: '5 heures', utilization: 0.42, resetsAt: Date.now() + 80 * 60_000 },
+          { id: 'five_hour', label: '5 heures', utilization: 0.42, resetsAt: window.__resetAt },
           { id: 'seven_day', label: '7 jours', utilization: 0.18, resetsAt: Date.now() + 3 * 86_400_000 },
         ],
         context: { usedTokens: 58_000, maxTokens: 200_000, ratio: 0.29 },
@@ -114,6 +116,8 @@ try {
     if (process.env.STATUS_BAR_DEBUG) page.on('pageerror', (error) => console.log('pageerror', error.message.slice(0, 500)))
     const account = { agentDefaults: {}, collapsedProjects: [], hiddenAgents: [], appearance: null, notifications: {}, composerLayout: { claude: [] }, statusBar: null, voice: { language: null } }
     const saved = []
+    // Desktop drives the page's clock to see the line keep its own time.
+    if (!touch) await page.clock.install()
     await page.addInitScript((value) => { window.__config = value }, config)
     await page.route('**/__status_bar_check', (route) => route.fulfill({ contentType: 'text/html', body: '<html lang="fr"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main class="app-layer" style="display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div id="check"></div></main></body></html>' }))
     await page.route('**/api/**', async (route) => {
@@ -167,7 +171,12 @@ try {
       // Hover gives the detail, a click leads where the figure comes from.
       const quota = bar.getByRole('button', { name: /5 h/ })
       await quota.hover()
-      await page.getByRole('tooltip').filter({ hasText: '42 % utilisés' }).first().waitFor()
+      await page.getByRole('tooltip').filter({ hasText: '42 % utilisés' }).filter({ hasText: 'reset dans 1 h' }).first().waitFor()
+      // Nothing around draws the line again: the reset still reads in minutes half an hour later.
+      await page.mouse.move(0, 0)
+      await page.clock.fastForward('31:00')
+      await quota.hover()
+      await page.getByRole('tooltip').filter({ hasText: 'reset dans 49 min' }).first().waitFor()
       await quota.click()
       assert.equal(await page.evaluate(() => window.opened), 'usage')
       await page.mouse.move(0, 0)

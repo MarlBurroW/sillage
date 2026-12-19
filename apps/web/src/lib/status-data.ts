@@ -56,10 +56,43 @@ export function mergeLiveWindow(windows: UsageWindow[], live: ChatState['rateLim
   return [...windows, { id, label: live.type, ...fresh }]
 }
 
+/** What the status line reads of the folded journal: totals and the session, never the rows. */
+export type StatusThread = Pick<ChatState,
+  | 'context' | 'inputTokens' | 'outputTokens' | 'cacheCreationTokens' | 'cacheReadTokens' | 'lastTurnTokens'
+  | 'rateLimit' | 'turnRunning' | 'turnStartedAt' | 'model' | 'cliVersion' | 'editTurns'>
+
+/** The conversation's stream as the status line reads it: its `StatusThread`, and whether a process holds it. */
+export interface StatusStream {
+  state: StatusThread
+  warm: boolean | null
+}
+
+/**
+ * The stream (`useChatStream`) cut down to what the status line reads. A streamed reply only grows
+ * the rows, so the object stays the same from one beat to the next and the line under the memoized
+ * composer is not drawn again. Typed by `StatusThread`: a field the line starts reading has to be
+ * added there, then here.
+ */
+export function useStatusStream({ state, warm }: { state: ChatState; warm: boolean | null }): StatusStream {
+  const {
+    context, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, lastTurnTokens,
+    rateLimit, turnRunning, turnStartedAt, model, cliVersion, editTurns,
+  } = state
+  return useMemo(() => ({
+    warm,
+    state: {
+      context, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, lastTurnTokens,
+      rateLimit, turnRunning, turnStartedAt, model, cliVersion, editTurns,
+    },
+  }), [
+    warm, context, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, lastTurnTokens,
+    rateLimit, turnRunning, turnStartedAt, model, cliVersion, editTurns,
+  ])
+}
+
 export function useStatusData({ conversation, stream, config, runningSubAgents, background, items, agentInstalled }: {
   conversation: ConversationDto
-  /** The conversation's stream (`useChatStream`): its folded state and whether a process holds it. */
-  stream: { state: ChatState; warm: boolean | null }
+  stream: StatusStream
   config: AgentConfig | null
   runningSubAgents: SubAgent[]
   background: BackgroundWork[]

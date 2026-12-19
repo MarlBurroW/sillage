@@ -1,6 +1,7 @@
 import { FlaskConical, ShieldCheck } from 'lucide-react'
 import type { ScheduleCheckResultDto, ScheduleCheckVerdict, ScheduledTaskDto } from '@sillage/protocol'
 import { Badge, Banner, Button, ConfirmDialog } from '../ui'
+import { formatDuration } from '../../lib/format'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useApproveScheduleCheck, useTestScheduleCheck } from '../../lib/schedules'
 
@@ -35,7 +36,7 @@ export function CheckResult({ result }: { result: ScheduleCheckResultDto }) {
             ? t('schedule.check.timedOut')
             : t('schedule.check.exitCode', { code: result.exitCode ?? '—' })}
         </span>
-        <span>· {t('schedule.check.duration', { seconds: (result.durationMs / 1000).toFixed(1) })}</span>
+        <span>· {formatDuration(result.durationMs)}</span>
       </div>
       <Output label={t('schedule.check.stdout')} text={result.stdout} empty={t('schedule.check.emptyOutput')} />
       {result.stderr.trim() ? <Output label={t('schedule.check.stderr')} text={result.stderr} /> : null}

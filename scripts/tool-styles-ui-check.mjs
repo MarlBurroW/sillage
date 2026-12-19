@@ -47,13 +47,14 @@ async function mount(page) {
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const { buildRows } = await import('/src/lib/tool-rows.ts')
     const { toolOrigin, toolLabel } = await import('/src/lib/tool-presentation.ts')
-    const { resolveToolStyle } = await import('/src/lib/tool-style.ts')
+    const { toolStyle } = await import('/src/lib/tool-style.ts')
     const check = (value, message) => { if (!value) throw Error(message) }
     for (const name of ['mcp__sillage__read_memory', 'sillage/read_memory', 'sillage_read_memory']) check(toolLabel(name) === 'Lire la mémoire du projet', name)
     check(toolOrigin('github/issue_read').kind === 'mcp', 'Codex MCP')
     check(toolOrigin('mcp__git_hub__issue_read').server === 'git_hub', 'Claude MCP')
     check(toolOrigin('apply_patch').kind === 'native', 'Native underscores')
-    check(resolveToolStyle('future-style') === 'inline', 'Unknown style fallback')
+    // An unknown style counts as no choice, which leaves the default in effect.
+    check(toolStyle.choice.resolve('future-style') === null, 'Unknown style fallback')
     const tool = (id, name = 'Read', status = 'done', parentToolCallId = null) => ({ kind: 'tool', id, name, ts: 0, input: { file_path: 'src/App.tsx', file: 'project.md', query: '#58' }, output: 'Output of ' + id, outputBytes: null, status, durationMs: status === 'running' ? null : 120, parentToolCallId })
     const message = (id, text, role = 'assistant') => ({ kind: 'message', id, role, ts: 0, seq: Number(id) || 100, blocks: [{ type: 'text', text }], streamingText: '', streamingThinking: '', parentToolCallId: null })
     const pair = [tool('a'), tool('b')]
@@ -210,7 +211,7 @@ try {
       }
       assert.match(await heading('agent-effort').innerText(),/Auditer le module/,'The description stays the summary')
       assert.match(await heading('advisor').innerText(),/Conseiller[\s\S]*claude-opus-5-5/,'The advisor row names the consulted model')
-      assert.equal(await heading('advisor').locator('.sg-tool-qualifier').textContent(),'25.5 k tokens')
+      assert.equal(await heading('advisor').locator('.sg-tool-qualifier').textContent(),'25,5 k tokens')
       assert.equal(await heading('advisor-text').locator('.sg-tool-qualifier').count(),0,'No usage reported, no pill')
       for (const [id,expected] of [['codex-edit','+1−1'],['claude-edit','+2−1'],['opencode-patch','+2−1'],['write','+3']]) {
         assert.equal(await heading(id).locator('.sg-tool-counts').textContent(),expected)

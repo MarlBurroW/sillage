@@ -3,7 +3,7 @@ import type { RateLimitState } from '../../lib/chat-fold'
 import { formatDateTime } from '../../lib/dates'
 import { translate, useTranslate } from '../../lib/i18n'
 import { quotaWindowLabel } from '../../lib/usage'
-import { formatTokens } from '../../lib/tokens'
+import { formatCount, formatTokens, formatUsd } from '../../lib/format'
 import { cx } from '../ui'
 
 function formatCountdown(resetsAt: number): string {
@@ -68,10 +68,10 @@ export function UsageSummary({
       {tokens > 0 ? (
         <span
           title={t('usage.tokens.breakdown', {
-            input: inputTokens,
-            output: outputTokens,
-            cacheWrite: cacheCreationTokens,
-            cacheRead: cacheReadTokens,
+            input: formatCount(inputTokens),
+            output: formatCount(outputTokens),
+            cacheWrite: formatCount(cacheCreationTokens),
+            cacheRead: formatCount(cacheReadTokens),
           })}
         >
           {t('usage.tokens.total', { count: formatTokens(tokens) })}
@@ -113,7 +113,7 @@ export function UsageSummary({
         </span>
       ) : null}
 
-      {showCost ? <span title={t('usage.billed.perUse')}>{t('usage.cost.amount', { amount: costUsd.toFixed(3) })}</span> : null}
+      {showCost ? <span title={t('usage.billed.perUse')}>{formatUsd(costUsd)}</span> : null}
     </>
   )
 }

@@ -1,7 +1,7 @@
 import { Check, ChevronDown, ExternalLink, FolderPlus, GitBranch, Link2, Minus, MoreHorizontal, Pencil, Play, Plus, Trash2, Unlink, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CARD_COLUMNS, type BoardLinkDto, type CardColumn, type CardDto } from '@sillage/protocol'
+import { CARD_COLUMNS, conversationPath, type BoardLinkDto, type CardColumn, type CardDto } from '@sillage/protocol'
 import { useDetachCard, usePublishCard } from '../../lib/board-link'
 import { restoreCardPanelWidth, setCardPanelWidth } from '../../lib/board-panel'
 import { useCardSaving, useDeleteCard, useUpdateCard } from '../../lib/cards'
@@ -252,7 +252,7 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
 
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/50 px-5 py-3">
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{card.title}</span>
-        {latestSession ? <Button size="sm" variant="secondary" icon={<Play size={14} />} onClick={() => navigate(`/p/${projectId}/c/${latestSession.id}`)}>{t('board.card.resume')}</Button> : null}
+        {latestSession ? <Button size="sm" variant="secondary" icon={<Play size={14} />} onClick={() => navigate(conversationPath({ projectId, id: latestSession.id }))}>{t('board.card.resume')}</Button> : null}
         {/* Same quick launch as the tiles: the session starts while the drawer stays open. */}
         <CardLaunch
           projectId={projectId}
@@ -326,7 +326,7 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
                 return (
                   <li key={session.id}>
                     <Link
-                      to={`/p/${projectId}/c/${session.id}`}
+                      to={conversationPath({ projectId, id: session.id })}
                       className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-surface-high"
                     >
                       <AgentIcon agent={session.agent} size={13} />

@@ -1,8 +1,8 @@
 import { isNotFound, PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
-import { conversationPath, type ConversationDto } from '@sillage/protocol'
+import { conversationPath, newConversationPath, type ConversationDto } from '@sillage/protocol'
 import { useConcentration } from '../lib/concentration'
 import { ThreadLoading } from '../components/ThreadLoading'
-import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { AGENT_LABELS } from '../components/AgentIcon'
@@ -43,6 +43,8 @@ import { uuidv4 } from '../lib/uuid'
 import { useVoiceTarget } from '../lib/voice/target'
 import { useWorktrees } from '../lib/worktrees'
 import { useStatusBar } from '../lib/status-bar'
+import { useStatusStream } from '../lib/status-data'
+import { useStructuralSharing } from '../lib/structural-sharing'
 import { useFeatures } from '../lib/features'
 import { useWelcomeProfile } from '../lib/welcome'
 import { ConversationCommands } from './conversation/ConversationCommands'
@@ -111,8 +113,9 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     }
   }, [inForeground, conversation, location.pathname, location.search, location.hash, navigate, queryClient])
   const stream = useChatStream(conversationId, conversation?.status ?? 'idle')
-  // ↑ in the composer: the user's own messages, sent or still queued.
-  const history = useMemo(() => messageHistory(stream.state.items, stream.state.queued), [stream.state.items, stream.state.queued])
+  // ↑ in the composer: the user's own messages, sent or still queued. Rebuilt with each streamed
+  // row, shared while equal: a new list would redraw the memoized composer at every beat.
+  const history = useStructuralSharing(useMemo(() => messageHistory(stream.state.items, stream.state.queued), [stream.state.items, stream.state.queued]))
   // Viewing the page counts as reading: the sidebar need not flag what is already visible.
   //
   // The row's `seq` takes precedence over the folded thread: opening a conversation
@@ -252,6 +255,29 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     turnWasRunning.current = stream.state.turnRunning
   }, [stream.state.turnRunning, queryClient])
 
+  // What the memoized composer and side panel receive, stable across a streamed reply's beats: a
+  // new function or footer element at each render would redraw them with every one.
+  const { setUsageOpen, setMetaOpen, setCardLinkOpen } = dialogs
+  const openUsage = useCallback(() => setUsageOpen(true), [setUsageOpen])
+  const openDetails = useCallback(() => setMetaOpen(true), [setMetaOpen])
+  const changeCard = useCallback(() => setCardLinkOpen(true), [setCardLinkOpen])
+  const interrupt = useCallback(() => {
+    if (conversationId) void interruptConversation(conversationId)
+  }, [conversationId])
+  const statusStream = useStatusStream(stream)
+  const footer = useMemo(() => conversation ? (
+    <ConversationStatusBar
+      conversation={conversation}
+      stream={statusStream}
+      config={config}
+      runningSubAgents={runningSubAgents}
+      background={background}
+      items={statusBar.items}
+      onOpenUsage={openUsage}
+      onOpenDetails={openDetails}
+    />
+  ) : null, [conversation, statusStream, config, runningSubAgents, background, statusBar.items, openUsage, openDetails])
+
   // Prepared continuations must show their context before the first message.
   const emptyThread = !stream.loading && stream.state.items.length === 0
   const handoff = useHandoff(conversationId, (dialogs.metaOpen || emptyThread) && Boolean(conversation?.handoffFromId))
@@ -261,7 +287,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   if (!conversationId) return null
   if (conversationPending) return <PageLoading label={t('conversation.loading')} />
   if (!conversation && isNotFound(conversationError)) {
-    return <PageNotFound title={t('conversation.notFound')} back={{ to: projectId ? `/p/${projectId}/c/new` : '/discussions/new', label: t('draft.title') }} />
+    return <PageNotFound title={t('conversation.notFound')} back={{ to: newConversationPath(projectId ?? null), label: t('draft.title') }} />
   }
   if (!conversation) return <PageLoadError retry={() => void reloadConversation()} />
   if (!config) return null
@@ -497,7 +523,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
               running={turnOpen}
               activity={activity}
               send={speak}
-              onInterrupt={() => void interruptConversation(conversationId)}
+              onInterrupt={interrupt}
             />
           </Suspense>
         ) : null}
@@ -558,7 +584,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             onSend={actions.send}
             agents={mentionable}
             onCommand={actions.runCommand}
-            onInterrupt={() => void interruptConversation(conversationId)}
+            onInterrupt={interrupt}
             onConfigChange={updateConfig}
             configError={configError?.message}
             onConfigRetry={retryConfig}
@@ -569,18 +595,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             projectId={conversation.projectId}
             worktreeId={conversation.worktreeId}
             history={history}
-            footer={
-              <ConversationStatusBar
-                conversation={conversation}
-                stream={stream}
-                config={config}
-                runningSubAgents={runningSubAgents}
-                background={background}
-                items={statusBar.items}
-                onOpenUsage={() => dialogs.setUsageOpen(true)}
-                onOpenDetails={() => dialogs.setMetaOpen(true)}
-              />
-            }
+            footer={footer}
           />
         </div>
       </div>
@@ -596,7 +611,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
         workflowTasks={workflowTasks}
         panel={panel}
         panelLayout={panelLayout}
-        onChangeCard={() => dialogs.setCardLinkOpen(true)}
+        onChangeCard={changeCard}
       />
     </div>
     </CardRefContext.Provider>

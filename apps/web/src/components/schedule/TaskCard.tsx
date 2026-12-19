@@ -1,7 +1,7 @@
 import { ArrowUpRight, ChevronRight, FlaskConical, Pause, Pencil, Play, ShieldAlert, SlidersHorizontal, Trash2, TriangleAlert, Webhook, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { ScheduleRunStatus, ScheduledRunDto, ScheduledTaskDto } from '@sillage/protocol'
+import { conversationPath, type ScheduleRunStatus, type ScheduledRunDto, type ScheduledTaskDto } from '@sillage/protocol'
 import { cronToHuman } from '../../lib/cron'
 import { formatDateTime, formatDayTime, relativeDate } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
@@ -263,7 +263,7 @@ function RunRow({ run, projectId }: { run: ScheduledRunDto; projectId: string })
       ) : null}
       {run.conversationId ? (
         <Link
-          to={`/p/${projectId}/c/${run.conversationId}`}
+          to={conversationPath({ projectId, id: run.conversationId })}
           className={cx(className, 'transition-colors hover:bg-surface-high hover:text-ink')}
         >
           {body}

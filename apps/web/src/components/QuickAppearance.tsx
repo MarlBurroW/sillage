@@ -3,9 +3,9 @@ import type { ReactElement, ReactNode } from 'react'
 import { useAppearance } from '../lib/appearance'
 import { useTranslate } from '../lib/i18n'
 import { THEMES, THEME_LABELS, useTheme, type Theme } from '../lib/theme'
-import { THINKING_DISPLAYS, THINKING_DISPLAY_LABELS, useThinkingDisplay } from '../lib/thinking-display'
-import { TOOL_STYLES, TOOL_STYLE_LABELS, useToolStyle } from '../lib/tool-style'
-import { TYPING_INDICATORS, TYPING_INDICATOR_LABELS, useTypingIndicator } from '../lib/typing-indicator'
+import { THINKING_DISPLAYS, THINKING_DISPLAY_LABELS, thinkingDisplay } from '../lib/thinking-display'
+import { TOOL_STYLES, TOOL_STYLE_LABELS, toolStyle } from '../lib/tool-style'
+import { TYPING_INDICATORS, TYPING_INDICATOR_LABELS, typingIndicator } from '../lib/typing-indicator'
 import { AppearanceControls } from './AppearanceControls'
 import { TypingIndicator } from './chat/TypingIndicator'
 import { QuickPanel } from './QuickPanel'
@@ -44,9 +44,9 @@ function Controls({ wide }: { wide: boolean }) {
   const t = useTranslate()
   const [theme, setTheme] = useTheme()
   const appearance = useAppearance()
-  const [toolStyle, setToolStyle] = useToolStyle()
-  const [thinking, setThinking] = useThinkingDisplay()
-  const [indicator, setIndicator] = useTypingIndicator()
+  const style = toolStyle.use()
+  const thinking = thinkingDisplay.use()
+  const indicator = typingIndicator.use()
 
   return (
     <div data-quick-appearance-panel className="flex min-h-0 flex-1 flex-col divide-y divide-line overflow-y-auto overscroll-contain px-3 [&>*]:py-3">
@@ -70,17 +70,17 @@ function Controls({ wide }: { wide: boolean }) {
       </section>
 
       <section className="flex flex-col gap-3">
-        <Select label={t('toolStyle.title')} value={toolStyle} onChange={setToolStyle}
+        <Select label={t('toolStyle.title')} value={style} onChange={toolStyle.apply}
           options={TOOL_STYLES.map((option) => ({ value: option, label: t(TOOL_STYLE_LABELS[option]) }))} />
         <div className="flex flex-col gap-1.5">
           <Label>{t('thinkingDisplay.title')}</Label>
-          <Segmented fill label={t('thinkingDisplay.title')} value={thinking} onChange={setThinking}
+          <Segmented fill label={t('thinkingDisplay.title')} value={thinking} onChange={thinkingDisplay.apply}
             options={THINKING_DISPLAYS.map((option) => ({ value: option, label: t(THINKING_DISPLAY_LABELS[option]), text: t(THINKING_DISPLAY_LABELS[option]) }))} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label>{t('settings.typingIndicator.title')}</Label>
           {/* Each animation is its own picture: names only in the tooltip. */}
-          <Segmented fill label={t('settings.typingIndicator.title')} value={indicator} onChange={setIndicator}
+          <Segmented fill label={t('settings.typingIndicator.title')} value={indicator} onChange={typingIndicator.apply}
             options={TYPING_INDICATORS.map((option) => ({ value: option, label: t(TYPING_INDICATOR_LABELS[option]), icon: <TypingIndicator variant={option} size={18} /> }))} />
         </div>
       </section>

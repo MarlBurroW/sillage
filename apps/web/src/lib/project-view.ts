@@ -1,3 +1,4 @@
+import { newConversationPath } from '@sillage/protocol'
 import { useEffect, useSyncExternalStore } from 'react'
 
 /**
@@ -75,5 +76,5 @@ export function projectViewOf(projectId: string): ProjectView {
 
 /** Project landing path based on its remembered view. */
 export function projectViewPath(projectId: string, view: ProjectView): string {
-  return view === 'board' ? `/p/${projectId}/board` : `/p/${projectId}/c/new`
+  return view === 'board' ? `/p/${projectId}/board` : newConversationPath(projectId)
 }

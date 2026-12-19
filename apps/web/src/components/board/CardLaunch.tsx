@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CornerDownLeft, GitBranch, Play } from 'lucide-react'
-import type { AgentConfig, AgentKind, CardDto } from '@sillage/protocol'
+import { newConversationPath, type AgentConfig, type AgentKind, type CardDto } from '@sillage/protocol'
 import { availabilityOf, useAgentAvailability, unavailableReason } from '../../lib/agents'
 import { cardTreeName, cardWorktree, startingConfig, useCardLaunch, useLaunchMemory, type LaunchPlace } from '../../lib/card-launch'
 import { useTranslate } from '../../lib/i18n'
@@ -250,7 +250,7 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
         <div className="flex flex-wrap items-center gap-2">
           {single ? (
             // The full draft remains for attachments, mentions and account usage gauges.
-            <Button size="sm" variant="ghost" onClick={() => navigate(`/p/${projectId}/c/new?card=${single.id}`)}>
+            <Button size="sm" variant="ghost" onClick={() => navigate(newConversationPath(projectId, { card: single.id }))}>
               {t('board.launch.more')}
             </Button>
           ) : null}

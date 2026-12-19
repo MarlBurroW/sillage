@@ -2,7 +2,8 @@ import type { ConversationStatus } from '@sillage/protocol'
 import type { BackgroundWork } from './background'
 import type { QueuedMessage } from './chat-fold'
 import { locale, translate } from './i18n'
-import { describeSchedule, formatAgo, type ArmedLoop } from './loops'
+import { formatAgo } from './format'
+import { describeSchedule, type ArmedLoop } from './loops'
 import { subAgentLabel, type SubAgent } from './subagents'
 
 /**

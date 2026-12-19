@@ -3,9 +3,7 @@ import { useRef, useState, type ComponentPropsWithRef, type ReactElement, type R
 import { Link } from 'react-router-dom'
 import { worktreeDisplayState, type CardLinkDto, type ConversationDto, type ConversationMetrics, type ConversationStatsDto, type WorktreeStatusDto } from '@sillage/protocol'
 import { useSessionAccountName } from '../lib/account-name'
-import { formatBytes } from '../lib/attachments'
 import { cardHref } from '../lib/card-refs'
-import { formatCount, formatUsd } from '../lib/consumption'
 import { useConversationStats } from '../lib/conversation-stats'
 import { COLUMN_DOTS, columnLabel } from './board/columns'
 import { formatDateTime, relativeDate } from '../lib/dates'
@@ -15,7 +13,7 @@ import { CRITICAL_RATIO, GaugeRingArcs, WARN_RATIO, contextDetail } from './chat
 import { readContext, type ContextReading } from '../lib/context-usage'
 import { useProjects } from '../lib/projects'
 import type { Signal } from '../lib/signals'
-import { formatTokens } from '../lib/tokens'
+import { formatBytes, formatCompactCount, formatTokens, formatUsd } from '../lib/format'
 import { useConversationWorktree } from '../lib/worktrees'
 import { useMediaQuery } from '../lib/viewport'
 import { AgentIcon, AGENT_LABELS } from './AgentIcon'
@@ -114,9 +112,9 @@ export function SessionDetails({ conversation, metrics, signals }: {
     <dl className="session-preview-tiles">
       <Tile label={t('shell.preview.cost')} title={stats ? costTitle(stats, lang) : undefined}
         value={stats ? (stats.costUsd === null ? '—' : formatUsd(stats.costUsd, lang)) : null} />
-      <Tile label={t('shell.preview.tools')} value={stats ? formatCount(stats.toolCalls, lang) : null}
+      <Tile label={t('shell.preview.tools')} value={stats ? formatCompactCount(stats.toolCalls, lang) : null}
         detail={stats && stats.toolErrors > 0 ? <span className="text-critical">{t('shell.preview.toolErrors', { count: stats.toolErrors })}</span> : undefined} />
-      <Tile label={t('shell.preview.turns')} value={formatCount(metrics.turnCount, lang)} />
+      <Tile label={t('shell.preview.turns')} value={formatCompactCount(metrics.turnCount, lang)} />
     </dl>
 
     {stats && stats.tools.length > 0 && <ToolBreakdown stats={stats} />}
@@ -159,9 +157,9 @@ function Tile({ label, value, detail, title }: { label: string; value: string | 
 /** The cost alone hides what it is made of: cached reads dominate long sessions. */
 function costTitle(stats: ConversationStatsDto, lang: Locale): string {
   const parts = [
-    translate('shell.preview.tokens.input', { count: formatCount(stats.tokens.input, lang) }),
-    translate('shell.preview.tokens.output', { count: formatCount(stats.tokens.output, lang) }),
-    translate('shell.preview.tokens.cache', { count: formatCount(stats.tokens.cacheRead + stats.tokens.cacheWrite, lang) }),
+    translate('shell.preview.tokens.input', { count: formatCompactCount(stats.tokens.input, lang) }),
+    translate('shell.preview.tokens.output', { count: formatCompactCount(stats.tokens.output, lang) }),
+    translate('shell.preview.tokens.cache', { count: formatCompactCount(stats.tokens.cacheRead + stats.tokens.cacheWrite, lang) }),
   ]
   return `${translate('shell.preview.cost.detail')}\n${parts.join(' · ')}`
 }
@@ -217,7 +215,7 @@ function ToolBreakdown({ stats }: { stats: ConversationStatsDto }) {
       {rows.map(row => <li key={row.key}>
         <span aria-hidden className={cx('session-preview-swatch', row.other && 'is-other')} />
         <span className="min-w-0 flex-1 truncate" title={row.key || undefined}>{row.label}</span>
-        <span className="tabular-nums text-ink-faint">{formatCount(row.count, lang)}</span>
+        <span className="tabular-nums text-ink-faint">{formatCompactCount(row.count, lang)}</span>
       </li>)}
     </ul>
   </div>
