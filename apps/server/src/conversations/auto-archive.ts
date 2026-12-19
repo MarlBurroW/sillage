@@ -5,19 +5,22 @@ import type { Config } from '../config.js'
 import { readAppSettings } from '../settings/app-settings.js'
 import { resolveConversationCwd } from '../workspace.js'
 import { detach } from '../detach.js'
+import { conversationChange, type AppEvents } from '../events/app-events.js'
+
+type ListEvents = Pick<AppEvents, 'listsChanged'>
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Complete archival pass shared by scheduled tasks and 'run now'. Returns archived conversation count or `null` when automatic archiving is disabled. Zero delay also disables manual runs: otherwise it would archive everything read and idle immediately, which clicking does not request. */
-export function runArchivePass(db: Db, config: Config): number | null {
+export function runArchivePass(db: Db, events: ListEvents, config: Config): number | null {
   const { autoArchiveDays } = readAppSettings(db, config)
   if (autoArchiveDays === 0) return null
 
-  return archiveStaleConversations(db, autoArchiveDays)
+  return archiveStaleConversations(db, events, autoArchiveDays)
 }
 
 /** Archives conversations already read and no longer reopened. Manual actions were insufficient: sidebars overflow through neglect, and an ignored archive menu would fare no better than deletion. Automatic organization therefore uses strict criteria: never archive pinned conversations (`pinned` explicitly protects them); never `running` or `awaiting_input`, which must remain visible; never background work or loops, since `idle` marks turn completion rather than work completion; never conversations unread by their owner, because hiding unread work loses it. Use the owner's cursor rather than every reader's, or absent shared-project users would preserve all conversations forever. Returns archived conversation count. */
-export function archiveStaleConversations(db: Db, afterDays: number): number {
+export function archiveStaleConversations(db: Db, events: ListEvents, afterDays: number): number {
   const now = Date.now()
 
   const ownerCaughtUp = exists(
@@ -36,7 +39,7 @@ export function archiveStaleConversations(db: Db, afterDays: number): number {
   // Read candidates before archiving: locating their git snapshots requires knowing
   // which rows changed.
   const stale = db
-    .select({ id: conversations.id, projectId: conversations.projectId, worktreeId: conversations.worktreeId })
+    .select({ id: conversations.id, projectId: conversations.projectId, userId: conversations.userId, worktreeId: conversations.worktreeId })
     .from(conversations)
     .where(
       and(
@@ -65,6 +68,15 @@ export function archiveStaleConversations(db: Db, afterDays: number): number {
       ),
     )
     .run()
+  // Other tabs would keep them in their active lists until a refetch: once for the project
+  // sessions, which every reader of a project lists, and once per account whose discussions went.
+  if (result.changes > 0) {
+    const reaches = new Map(stale.map((row) => {
+      const change = conversationChange(row)
+      return [change.reach === 'shared' ? '' : change.userId, change]
+    }))
+    for (const change of reaches.values()) events.listsChanged(change)
+  }
 
   // Archived conversations have no turns left to undo: remove snapshots without
   // delaying the pass; missing or slow repositories must not fail it.

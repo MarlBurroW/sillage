@@ -485,7 +485,7 @@ test('cleaning a worktree and keeping its files belong to the project owner, thr
   // The workspace is no repository: what is checked is who may clean a tree, not the cleaning.
   const status = new WorktreeStatusService(db, log)
   const terminals = { underCwd: () => [], close: () => undefined } as unknown as TerminalManager
-  registerWorktreeRoutes(app, { db, config: {} as Config }, status, new WorktreeCleanup(db, dir, status, terminals, async () => {}))
+  registerWorktreeRoutes(app, { db, config: {} as Config }, status, new WorktreeCleanup(db, new AppEvents(), dir, status, terminals, async () => {}))
   const path = '/nowhere'
   const query = `?path=${encodeURIComponent(path)}`
   const options = { deleteBranch: false, archiveSessions: false, stopServices: false }

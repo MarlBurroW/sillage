@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { eq as sqlEq, sql } from 'drizzle-orm'
 import { cards, conversationPaths, conversations, openDatabase, projects, runMigrations, users, worktreeKeptFiles, worktrees } from '@sillage/db'
 import type { TerminalManager } from '../src/terminals/terminal-manager.js'
+import { AppEvents, type ListsChange } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
 import { touchedPaths } from '../src/events/touched-paths.js'
 import { assessWorktree, defaultBase, listWorktrees, parseWorktreeList, WorktreeListError } from '../src/worktrees/assess.js'
@@ -373,7 +374,7 @@ test('a git failure is not an empty list, and cleanup then deletes nothing', asy
 
   const status = new WorktreeStatusService(db, new EventLog(db))
   const terminals = { underCwd: () => [] as string[], close: () => {} } as unknown as TerminalManager
-  const cleanup = new WorktreeCleanup(db, dir, status, terminals, async () => {})
+  const cleanup = new WorktreeCleanup(db, new AppEvents(), dir, status, terminals, async () => {})
   assert.equal((await status.current(project)).worktrees.find((tree) => tree.path === work)?.state, 'dirty')
 
   // Only `git worktree list` fails, as when it times out under memory pressure: every other
@@ -420,7 +421,7 @@ test('a directory git no longer lists reads as uncommitted work, not as missing'
   assert.ok(tree.files.some((file) => file.path === 'notes.md'))
 
   const terminals = { underCwd: () => [] as string[], close: () => {} } as unknown as TerminalManager
-  const cleanup = new WorktreeCleanup(db, dir, status, terminals, async () => {})
+  const cleanup = new WorktreeCleanup(db, new AppEvents(), dir, status, terminals, async () => {})
   const bulk = await cleanup.runMany(project, { paths: [orphan], deleteBranch: true, archiveSessions: false, stopServices: false })
   assert.deepEqual(bulk.items.map((item) => [item.outcome, item.outcome === 'skipped' ? item.reason : null]), [['skipped', 'changed']])
   assert.ok(existsSync(join(orphan, 'notes.md')))
@@ -618,7 +619,10 @@ test('nettoyer : plan puis exécution, arbre connu et arbre externe, branche et 
   const closed: string[] = []
   const terminals = { underCwd: () => [] as string[], close: (id: string) => closed.push(id) } as unknown as TerminalManager
   const dropped: string[] = []
-  const cleanup = new WorktreeCleanup(db, dir, status, terminals, async (id) => { dropped.push(id) })
+  const events = new AppEvents()
+  const changes: ListsChange[] = []
+  events.on('listsChanged', (change) => changes.push(change))
+  const cleanup = new WorktreeCleanup(db, events, dir, status, terminals, async (id) => { dropped.push(id) })
 
   assert.equal(await cleanup.plan(projectRow, join(trees, 'nowhere')), null, 'un chemin hors du projet est refusé')
   assert.equal(await cleanup.plan(projectRow, repo), null, "l'arbre principal n'est pas un chantier")
@@ -631,6 +635,8 @@ test('nettoyer : plan puis exécution, arbre connu et arbre externe, branche et 
   const result = (await cleanup.run(projectRow, { path: known, deleteBranch: true, archiveSessions: true, stopServices: true }))!
   assert.deepEqual([result.removed, result.branchDeleted, result.archived], [true, true, 1])
   assert.deepEqual(dropped, ['c1', 'c2'])
+  // Other tabs drop the archived session from their active lists.
+  assert.deepEqual(changes, [{ reach: 'shared', kinds: ['conversations'] }])
   assert.ok(!(await listWorktrees(repo)).some((e) => e.path === known))
   assert.ok(!git(repo, 'branch', '--list', 'feat/known'))
   assert.ok(db.select().from(worktrees).where(sqlEq(worktrees.id, 'wt-known')).get()?.removedAt)
@@ -642,6 +648,7 @@ test('nettoyer : plan puis exécution, arbre connu et arbre externe, branche et 
   assert.deepEqual([external2.state, external2.untracked, external2.conversations], ['dirty', 1, []])
   const kept = (await cleanup.run(projectRow, { path: external, deleteBranch: false, archiveSessions: true, stopServices: false }))!
   assert.deepEqual([kept.removed, kept.branchDeleted], [true, false])
+  assert.equal(changes.length, 1, 'no session archived, no announcement')
   assert.equal(git(repo, 'branch', '--list', 'feat/external').trim(), 'feat/external')
   assert.ok(!existsSync(external))
 
@@ -891,7 +898,10 @@ test('nettoyage groupé : fusionnés et introuvables partent, le reste est laiss
 
   const status = new WorktreeStatusService(db, new EventLog(db))
   const terminals = { underCwd: () => [] as string[], close: () => undefined } as unknown as TerminalManager
-  const cleanup = new WorktreeCleanup(db, dir, status, terminals, async () => undefined)
+  const events = new AppEvents()
+  const changes: ListsChange[] = []
+  events.on('listsChanged', (change) => changes.push(change))
+  const cleanup = new WorktreeCleanup(db, events, dir, status, terminals, async () => undefined)
   // A list seen before the user acts: the tree gains work afterwards and must survive.
   await status.get(projectRow)
   const late = tree('feat/late', 'wt-late')
@@ -913,6 +923,8 @@ test('nettoyage groupé : fusionnés et introuvables partent, le reste est laiss
   })
   const removed = items.find((item) => item.name === 'feat/done')
   assert.ok(removed?.outcome === 'removed' && removed.branchDeleted && removed.archived === 1)
+  // The one tree whose session got archived.
+  assert.deepEqual(changes, [{ reach: 'shared', kinds: ['conversations'] }])
 
   assert.ok(!existsSync(done) && existsSync(busy) && existsSync(wip) && existsSync(late))
   assert.equal(git(repo, 'branch', '--list', 'feat/done'), '')

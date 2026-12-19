@@ -304,7 +304,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerNotificationRoutes(app, ctx, notifications, new NotificationActions(ctx, notifications, decisions, tasks, actions))
   registerSearchRoutes(app, ctx)
   registerPaletteRoutes(app, ctx, skillLibrary)
-  registerSettingsRoutes(app, ctx, scheduler)
+  registerSettingsRoutes(app, ctx, scheduler, services.events)
   registerScheduleRoutes(app, ctx, services)
   registerBenchmarkRoutes(app, ctx, benchmarkRunner)
   registerBenchmarkPresetRoutes(app, ctx, prices)

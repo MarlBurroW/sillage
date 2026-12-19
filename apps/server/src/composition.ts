@@ -313,7 +313,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   const usageLimits = new UsageLimitResumeService(db, log, sessions, notifications, child('usage-limits'))
   // Cleaning work closes terminals and archives sessions; detected merges
   // propose cleanup in 'To decide'.
-  const worktreeCleanup = new WorktreeCleanup(db, config.paths.data, worktreeStatus, terminals, (id) => sessions.dropCheckpoints(id))
+  const worktreeCleanup = new WorktreeCleanup(db, events, config.paths.data, worktreeStatus, terminals, (id) => sessions.dropCheckpoints(id))
   watchMergedCards(db, worktreeStatus)
   // GitHub issue-linked board reads repositories, publishes local changes,
   // and opens maintenance sessions triggered by issues or comments.
@@ -389,7 +389,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
  */
 function registerDaemonLifecycle(services: Services, boot: BootReport): void {
   const {
-    lifecycle, logger, db, config, attachments, notifications, previews, terminals, sessions, browsers, accounts, webhooks, scheduler,
+    lifecycle, logger, db, events, config, attachments, notifications, previews, terminals, sessions, browsers, accounts, webhooks, scheduler,
     relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, prices, storage, background, log,
   } = services
   lifecycle
@@ -420,7 +420,7 @@ function registerDaemonLifecycle(services: Services, boot: BootReport): void {
       {
         name: 'scheduler',
         start: () => {
-          registerMaintenanceJobs(scheduler, { db, attachments, log: logger.child({ subsystem: 'maintenance' }), config, storage, notifications })
+          registerMaintenanceJobs(scheduler, { db, events, attachments, log: logger.child({ subsystem: 'maintenance' }), config, storage, notifications })
           scheduler.start()
         },
         stop: () => scheduler.stop(),
