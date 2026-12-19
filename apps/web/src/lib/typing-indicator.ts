@@ -3,7 +3,7 @@ import { createPreference } from './preference'
 
 export const TYPING_INDICATORS = ['sillage', 'wave', 'orbit', 'ink', 'constellation', 'breath'] as const
 export type TypingIndicatorStyle = (typeof TYPING_INDICATORS)[number]
-export const DEFAULT_TYPING_INDICATOR: TypingIndicatorStyle = 'sillage'
+const DEFAULT_TYPING_INDICATOR: TypingIndicatorStyle = 'sillage'
 export const TYPING_INDICATOR_LABELS: Record<TypingIndicatorStyle, MessageKey> = {
   sillage: 'typingIndicator.sillage',
   wave: 'typingIndicator.wave',

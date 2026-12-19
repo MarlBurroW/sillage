@@ -28,6 +28,8 @@ export async function withProbeServer<T>(
   try {
     return await read(server, generation)
   } finally {
-    server.close()
+    // Gone before the read returns: a fork read here is resumed next by another server, on the
+    // same database.
+    await server.close()
   }
 }

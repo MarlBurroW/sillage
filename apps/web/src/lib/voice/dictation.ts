@@ -21,12 +21,12 @@ const TAIL_MS = 200
 /** A correction takes about a second. After this, the words do as they are. */
 const CORRECTION_MS = 30_000
 
-export interface DictationOptions extends ScribeOptions {
+interface DictationOptions extends ScribeOptions {
   /** The instance has a model to correct dictated text. */
   corrected: boolean
 }
 
-export interface DictationEvents {
+interface DictationEvents {
   onState(state: DictationState): void
   /** All the words so far. */
   onWords(words: string): void

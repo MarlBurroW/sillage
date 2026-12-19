@@ -27,7 +27,7 @@ export function useVoiceSettings(setup: VoiceSetup): void {
 }
 
 /** What each part of a thread reads aloud: one entry per text block, so a block that ends never moves the next one. */
-export function textParts(message: MessageItem): { key: string; text: string; complete: boolean }[] {
+function textParts(message: MessageItem): { key: string; text: string; complete: boolean }[] {
   const texts = message.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : []))
   const parts = texts.map((text, index) => ({ key: `${message.id}:${index}`, text, complete: true }))
   if (message.streamingText) parts.push({ key: `${message.id}:${texts.length}`, text: message.streamingText, complete: false })

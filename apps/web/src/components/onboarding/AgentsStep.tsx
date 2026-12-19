@@ -168,7 +168,7 @@ function AgentRow({ entry, plan, checking, opensItself }: { entry: AgentAvailabi
       <span className="min-w-0">
         <span className="block text-sm font-semibold text-ink">{label}</span>
         <span className="block text-xs text-ink-faint">
-          {entry.installed ? t('onboarding.agents.installed', { version: entry.version ?? '' }) : t(`onboarding.agents.about.${entry.agent}` as MessageKey)}
+          {entry.installed ? t('onboarding.agents.installed', { version: entry.version ?? '' }) : t(`onboarding.agents.about.${entry.agent}`)}
         </span>
       </span>
     </span>

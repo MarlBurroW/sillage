@@ -3,6 +3,7 @@ import type { SillageEvent } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { Refusal } from '../errors.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 type OfferedEvent = Extract<SillageEvent, { type: 'user_browser.offered' }>
 
@@ -35,6 +36,7 @@ export class UserBrowserOffers {
   constructor(
     private readonly log: EventLog,
     private readonly sessions: Pick<SessionManager, 'sendMessage' | 'reloadConfig' | 'notifyRequest'>,
+    private readonly logger: Logger = subsystemLogger('user-browser'),
   ) {}
 
   offer(conversation: { id: string; userId: string }, payload: Record<string, unknown>): string {
@@ -88,7 +90,7 @@ export class UserBrowserOffers {
       await this.sessions.sendMessage(conversationId, randomUUID(), lines.join('\n'))
     } catch (err) {
       // The card is already resolved; a message lost to a stopped session is not a failure.
-      process.stderr.write(`[user-browser ${conversationId}] agent not notified: ${err instanceof Error ? err.message : String(err)}\n`)
+      this.logger.info({ err, conversationId }, 'agent not told of the answer to its browser offer')
     }
   }
 }

@@ -428,7 +428,7 @@ export function profileSaveFailure(error: unknown): 'taken' | 'homeUrl' | 'faile
   return error.code === 'validation_failed' && error.message.includes('homeUrl') ? 'homeUrl' : 'failed'
 }
 
-export interface BrowserFrame {
+interface BrowserFrame {
   /** Object URL of the latest JPEG; replaced (and the previous one revoked) at each frame. */
   url: string
   /** Page size in CSS pixels, to map pointer positions back onto the page. */
@@ -436,7 +436,7 @@ export interface BrowserFrame {
   height: number
 }
 
-export interface BrowserLive {
+interface BrowserLive {
   connected: boolean
   browser: BrowserDto | null
   /** With no browser: whether one is on its way; null until the server says. */

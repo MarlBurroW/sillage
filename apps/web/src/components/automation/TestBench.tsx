@@ -31,7 +31,7 @@ export interface BenchCall {
 
 type BadgeTone = 'neutral' | 'accent' | 'positive' | 'caution' | 'critical'
 
-export const VERDICTS: Record<DeliveryVerdict, { label: MessageKey; tone: BadgeTone }> = {
+const VERDICTS: Record<DeliveryVerdict, { label: MessageKey; tone: BadgeTone }> = {
   launched: { label: 'automation.verdict.launched', tone: 'positive' },
   queued: { label: 'automation.verdict.queued', tone: 'accent' },
   coalesced: { label: 'automation.verdict.coalesced', tone: 'neutral' },

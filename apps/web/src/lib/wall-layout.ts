@@ -33,7 +33,7 @@ const PHONE_WIDTH = 600
 /** A conversation reads best in a box about as tall as it is wide; width past that is not worth much. */
 const BEST_RATIO = 1.15
 
-export interface WallLayout {
+interface WallLayout {
   /** Tiles each row holds, top to bottom. */
   rows: number[]
   rowHeight: number

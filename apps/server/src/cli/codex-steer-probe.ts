@@ -84,7 +84,7 @@ async function probeRaw(): Promise<void> {
     console.log(`thread/read turn=${t.id} status=${t.status}`)
     for (const item of t.items ?? []) console.log(`  ${summarize('item', { item })}`)
   }
-  client.close()
+  await client.close()
 }
 
 async function probeRunner(): Promise<void> {

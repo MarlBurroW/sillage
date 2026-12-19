@@ -1,5 +1,4 @@
 import { and, asc, count, desc, eq, gt, isNotNull, isNull } from 'drizzle-orm'
-import type { FastifyBaseLogger } from 'fastify'
 import { randomUUID } from 'node:crypto'
 import {
   conversations,
@@ -14,7 +13,8 @@ import { formatSessionMessage } from '@sillage/protocol'
 import { acceptsDelivery, deliverMessage } from '../conversations/send.js'
 import type { EventLog } from '../events/event-log.js'
 import type { SessionManager } from './session-manager.js'
-import { detach } from '../detach.js'
+import { PeriodicTask } from '../lifecycle/periodic-task.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 /** Delivers inter-session messages. MCP deposits messages in databases because it lacks runners; relay sweeps inject by steering working recipients or ordinary messages waking idle ones. Also handles `notify_when_done` watches, turning session completions into messages. Poll because processes share only SQLite without cross-process notifications. Two seconds are negligible beside agent turns, and queries use indexes. */
 
@@ -43,33 +43,34 @@ const STATUS_WORDS: Record<string, string> = {
 }
 
 export class SessionRelay {
-  private timer: NodeJS.Timeout | null = null
   /** Never start sweeps while previous ones still await CLIs. */
-  private busy = false
-  /** Set by `start`: logger belongs to the subsequently built application. */
-  private logger: FastifyBaseLogger | null = null
+  private readonly loop: PeriodicTask
 
   constructor(
     private readonly db: Db,
     private readonly sessions: SessionManager,
     private readonly log: EventLog,
-  ) {}
-
-  start(logger: FastifyBaseLogger): void {
-    this.logger = logger
-    this.timer = setInterval(() => detach(this.sweep(), 'session message relay pass'), POLL_MS)
-    this.timer.unref()
+    private readonly logger: Logger = subsystemLogger('relay'),
+  ) {
+    this.loop = new PeriodicTask({ name: 'session message relay pass', everyMs: POLL_MS, run: (signal) => this.pass(signal), logger })
   }
 
-  stop(): void {
-    if (this.timer) clearInterval(this.timer)
-    this.timer = null
+  start(): void {
+    this.loop.start()
+  }
+
+  /** Waits for the sweep in progress (bounded, `PeriodicTask`); none starts afterwards. */
+  stop(): Promise<void> {
+    return this.loop.stop()
+  }
+
+  /** One sweep, unless one is running. */
+  sweep(): Promise<void> {
+    return this.loop.tick()
   }
 
   /** Runs from a timer every two seconds: an exception here must be logged, never left to reject, or one bad row stops the daemon at every boot. Each message is isolated so it cannot block the rest of the mailbox. */
-  async sweep(): Promise<void> {
-    if (this.busy) return
-    this.busy = true
+  private async pass(signal: AbortSignal): Promise<void> {
     try {
       this.fireWatches()
 
@@ -82,6 +83,8 @@ export class SessionRelay {
         .all()
 
       for (const message of pending) {
+        // What a stopping daemon has not delivered stays in the mailbox for the next start.
+        if (signal.aborted) break
         try {
           if (message.createdAt < Date.now() - STALE_MS) {
             this.settle(message.id, message.kind === 'broadcast' ? 'skipped' : 'expired')
@@ -89,15 +92,13 @@ export class SessionRelay {
           }
           await this.attempt(message, false)
         } catch (err) {
-          this.logger?.error({ err, message: message.id }, 'inter-session message sweep failed')
+          this.logger.error({ err, message: message.id }, 'inter-session message sweep failed')
         }
       }
 
       this.closeHeld()
     } catch (err) {
-      this.logger?.error({ err }, 'inter-session relay sweep failed')
-    } finally {
-      this.busy = false
+      this.logger.error({ err }, 'inter-session relay sweep failed')
     }
   }
 
@@ -134,7 +135,7 @@ export class SessionRelay {
 
   private async attempt(message: SessionMessageRow, force: boolean): Promise<void> {
     const outcome = await this.deliver(message, force).catch((err: unknown): Outcome => {
-      this.logger?.warn({ err, message: message.id }, 'session message not delivered')
+      this.logger.warn({ err, message: message.id }, 'session message not delivered')
       return { via: 'failed' }
     })
 

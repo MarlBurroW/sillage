@@ -6,7 +6,7 @@
  */
 export class CachedProbe<T extends object> {
   private cache: (T & { fetchedAt: number }) | null = null
-  private inflight: Promise<T> | null = null
+  private inflight: Promise<T & { fetchedAt: number }> | null = null
   private revision = 0
 
   constructor(
@@ -21,12 +21,16 @@ export class CachedProbe<T extends object> {
 
     const revision = this.revision
     if (!this.inflight) {
-      const pending = this.probe().finally(() => {
-        if (this.inflight === pending) this.inflight = null
-      })
+      // Dated once, when the probe answers: readers that share it then hold the same reading. Each
+      // used to date its own copy as it woke, so two simultaneous reads could differ by a millisecond.
+      const pending = this.probe()
+        .then((value) => ({ ...value, fetchedAt: Date.now() }))
+        .finally(() => {
+          if (this.inflight === pending) this.inflight = null
+        })
       this.inflight = pending
     }
-    const result = { ...(await this.inflight), fetchedAt: Date.now() }
+    const result = await this.inflight
     if (revision === this.revision) this.cache = result
     return result
   }

@@ -135,7 +135,7 @@ test('copies leave with their conversation', async (t) => {
   const file = await h.write('private-session', 'a.html', '<p>a</p>')
   h.say('private-session', 'm1', `![A](<${file}>)`)
   await access(join(mockupsRoot(h.data), 'private-session'))
-  const attachments = new AttachmentStore(h.db, join(h.data, 'attachments'), h.root, mockupsRoot(h.data))
+  const attachments = new AttachmentStore(h.db, join(h.data, 'attachments'), { outputs: h.root, mockups: mockupsRoot(h.data) })
   await attachments.removeForConversations(['private-session'])
   await assert.rejects(access(join(mockupsRoot(h.data), 'private-session')))
   await mkdir(join(mockupsRoot(h.data), 'ghost'))

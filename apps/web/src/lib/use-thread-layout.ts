@@ -2,7 +2,7 @@ import { useLayoutEffect, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 
 /** Closer than this, the scroller is at its very end: positions are fractional, heights are not. */
-export const AT_END_PX = 2
+const AT_END_PX = 2
 
 /**
  * Whether the reader scrolled up from a known position. Content that shrinks also lowers

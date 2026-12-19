@@ -3,6 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { ApiTokenRow, UserRow } from '@sillage/db'
+import type { LifecycleRegistry } from '../../lifecycle/registry.js'
 import { resolveEntry } from '../../agents/mcp-builtin.js'
 import type { AppContext } from '../context.js'
 import { DomainError, badRequest, notFound, unauthorized, forbidden } from '../errors.js'
@@ -201,10 +202,10 @@ function sessionHeader(request: FastifyRequest): string | undefined {
   return Array.isArray(value) ? value[0] : value
 }
 
-export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext): McpBridge {
+export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecycle: LifecycleRegistry): McpBridge {
   const bridge = new McpBridge(ctx, app.log)
-  bridge.start()
-  app.addHook('onClose', async () => bridge.stop())
+  // Stopped once the server has closed: no request can open a session past it.
+  lifecycle.add({ name: 'mcpBridge', start: () => bridge.start(), stop: () => bridge.stop() })
 
   const scopesFor = (request: FastifyRequest): string[] => JSON.parse(requireToken(request).token.scopes)
   const listTools = async (request: FastifyRequest, session: McpSession) => {

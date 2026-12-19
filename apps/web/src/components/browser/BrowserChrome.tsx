@@ -93,7 +93,7 @@ function shownAddress(url: string | undefined): string {
  * Typed text to a page: an address as is (the daemon adds its scheme, `http://` for a local host),
  * anything else a search with the account's engine.
  */
-export function destination(text: string, engine: SearchEngine): string {
+function destination(text: string, engine: SearchEngine): string {
   const value = text.trim()
   return looksLikeAddress(value) ? value : engineSearchUrl(engine, value)
 }

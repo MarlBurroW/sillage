@@ -11,7 +11,7 @@ import { useUpdateAgentDefault, useUserSettings } from './user-settings'
  */
 export type { ExtraAccountAgent } from './agent-accounts'
 
-export interface ExtraAccountSummary extends Omit<AccountSummary, 'kind'> {
+interface ExtraAccountSummary extends Omit<AccountSummary, 'kind'> {
   /** Account used by this CLI's new conversations. */
   isDefault: boolean
 }

@@ -5,6 +5,8 @@ import { createServer } from 'node:net'
 import type { Event } from '@sillage/opencode-bindings'
 import { assertSupportedOpencode, type OpencodeGeneration } from './version-guard.js'
 import { detach } from '../../detach.js'
+import { stopProcess, STOP_GRACE_MS } from '../../platform/process-tree.js'
+import { subsystemLogger } from '../../logging/logger.js'
 
 /**
  * opencode serve and HTTP client.
@@ -52,6 +54,8 @@ export interface OpencodeServerOptions<E = Event> {
   onReconnect?: () => void
   /** Unexpected process death or permanently lost stream outside requested close(). */
   onExit?: (code: number | null) => void
+  /** Between SIGTERM and SIGKILL when the server is stopped; tests shorten it. */
+  stopGraceMs?: number
 }
 
 export class OpencodeServer<E = Event> {
@@ -60,6 +64,8 @@ export class OpencodeServer<E = Event> {
   private connection = new AbortController()
   /** reloadInstance-requested reconnect, resolved at first event. */
   private restart: (() => void) | null = null
+  /** The process's end, once asked for: `close` after a failure waits for the same one. */
+  private ending: Promise<void> | null = null
 
   private constructor(
     private readonly child: ChildProcessWithoutNullStreams,
@@ -109,14 +115,17 @@ export class OpencodeServer<E = Event> {
         baseUrl = await listeningUrl(child)
         break
       } catch (err) {
-        child.kill()
+        // Usually gone already (a port clash ends it); one that never announced is ended before
+        // the failure is reported, so no server is left behind it.
+        await endProcess(child, options.stopGraceMs)
         if (attempt >= PORT_ATTEMPTS || !isPortClash(err instanceof StartupError ? err.output : String(err))) throw err
         child = serve(await freePort())
       }
     }
 
     // After announcement output serves diagnostics only.
-    const relay = (chunk: Buffer) => process.stderr.write(`[opencode] ${chunk.toString()}`)
+    const logger = subsystemLogger('opencode')
+    const relay = (chunk: Buffer) => logger.info({ output: chunk.toString().trimEnd() }, 'CLI output')
     child.stdout.on('data', relay)
     child.stderr.on('data', relay)
 
@@ -129,7 +138,7 @@ export class OpencodeServer<E = Event> {
       try {
         await server.openStream()
       } catch (err) {
-        server.close()
+        await server.close()
         throw err
       }
     }
@@ -140,8 +149,15 @@ export class OpencodeServer<E = Event> {
     if (this.closed) return
     this.closed = true
     this.connection.abort()
-    this.child.kill()
+    // Gone already when it exited; ended in the background when only its stream was lost.
+    detach(this.end(), 'stopping opencode serve')
     this.options.onExit?.(code)
+  }
+
+  /** Ends the process once, whoever asks first. */
+  private end(): Promise<void> {
+    this.ending ??= endProcess(this.child, this.options.stopGraceMs)
+    return this.ending
   }
 
   /** Connect stream, return at first server.connected: earlier requests would lose initial events. */
@@ -238,7 +254,7 @@ export class OpencodeServer<E = Event> {
         try {
           event = JSON.parse(data) as E
         } catch {
-          process.stderr.write(`[opencode] ignored unreadable SSE frame: ${data.slice(0, 200)}\n`)
+          subsystemLogger('opencode').warn({ frame: data.slice(0, 200) }, 'ignored unreadable SSE frame')
           continue
         }
         onFrame()
@@ -294,13 +310,26 @@ export class OpencodeServer<E = Event> {
     return this.request<T>('POST', path, body, timeoutMs, abort)
   }
 
-  close(): void {
-    if (this.closed) return
-    this.closed = true
-    this.connection.abort()
-    // Pending reload must not hang on stream that will never arrive.
-    this.restart?.()
-    this.child.kill()
+  /**
+   * Stops the server and resolves once its process has exited, bounded (`stopProcess`): SIGTERM,
+   * then SIGKILL. Never rejects. Callers wait for it where a new server or the daemon's exit
+   * follows; closed again, or after a failure, it waits for the same exit.
+   */
+  close(): Promise<void> {
+    if (!this.closed) {
+      this.closed = true
+      this.connection.abort()
+      // Pending reload must not hang on stream that will never arrive.
+      this.restart?.()
+    }
+    return this.end()
+  }
+}
+
+/** `stopProcess`, saying when even SIGKILL did not end the server: a process left behind. */
+async function endProcess(child: ChildProcessWithoutNullStreams, graceMs = STOP_GRACE_MS): Promise<void> {
+  if (!await stopProcess(child, { graceMs })) {
+    subsystemLogger('opencode').warn({ pid: child.pid }, 'serve still running after SIGKILL, left behind')
   }
 }
 

@@ -252,7 +252,7 @@ test('HTTP synchronization is single-flight and still enforces conversation owne
   const app = Fastify()
   app.addHook('onRequest', async (request) => { request.user = { id: String(request.headers['x-user'] ?? 'u'), username: 'u', displayName: 'u', passwordHash: '', isAdmin: false, createdAt: 1 } })
   let releases = 0
-  registerClaudeSessionRoutes(app, { db: f.db, config: {} as Config }, f.log, { releaseRunner: async () => { releases++; await new Promise((resolve) => setTimeout(resolve, 20)); return true } } as unknown as SessionManager, {} as AgentRegistry)
+  registerClaudeSessionRoutes(app, { db: f.db, config: {} as Config }, { log: f.log, sessions: { releaseRunner: async () => { releases++; await new Promise((resolve) => setTimeout(resolve, 20)); return true } } as unknown as SessionManager, registry: {} as AgentRegistry })
   t.after(() => app.close())
   const [one, two] = await Promise.all([app.inject({ method: 'POST', url: '/api/conversations/c/claude-sync' }), app.inject({ method: 'POST', url: '/api/conversations/c/claude-sync' })])
   assert.equal(one.statusCode, 200)
@@ -271,7 +271,7 @@ test('HTTP initial import preserves the title and removes a failed partial conve
   for (const id of [native, failed]) await writeFile(transcriptPath(f.dir, id), jsonl(entries))
   const app = Fastify()
   app.addHook('onRequest', async (request) => { request.user = f.db.select().from(users).get() })
-  registerClaudeSessionRoutes(app, { db: f.db, config: {} as Config }, f.log, {} as SessionManager, { adapter: () => ({ resolveDefaults: async (config: unknown) => config }) } as unknown as AgentRegistry)
+  registerClaudeSessionRoutes(app, { db: f.db, config: {} as Config }, { log: f.log, sessions: {} as SessionManager, registry: { adapter: () => ({ resolveDefaults: async (config: unknown) => config }) } as unknown as AgentRegistry })
   t.after(() => app.close())
   const created = await app.inject({ method: 'POST', url: `/api/projects/p/claude-sessions/${native}/import` })
   assert.equal(created.statusCode, 201, created.body)

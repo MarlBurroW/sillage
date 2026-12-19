@@ -5,12 +5,13 @@ import { conversations } from '@sillage/db'
 import { agentKindSchema, compareCliVersions, parseAgentConfig, PREFERRED_CLI_RELEASES, type AgentAvailabilityDto, type AgentAvailabilityListDto, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
 import type { CliDescription } from '../../agents/cli-binary.js'
 import type { CliInstaller } from '../../agents/cli-install.js'
-import type { AgentAdapter, AgentRegistry } from '../../agents/registry.js'
+import type { AgentAdapter } from '../../agents/registry.js'
 import type { PriceCatalog } from '../../pricing/catalog.js'
 import type { QuotaBoard } from '../../quotas/board.js'
 import type { AccountProviders } from '../../agents/accounts.js'
 import { assertWorkingDirectory, projectCwd } from '../../workspace.js'
 import { bringForwardUsageLimitResumes } from '../../usage-limits/resume-service.js'
+import type { Services } from '../../composition.js'
 import type { AppContext } from '../context.js'
 import { DomainError, notFound, conflict } from '../errors.js'
 import { parseQuery, queryFlag } from '../query.js'
@@ -41,17 +42,25 @@ function cliUnavailable(
   })
 }
 
+type AgentRouteServices = Pick<Services, 'registry'> & {
+  /** Any providers: the routes ask `get`, and tests register only the agent type they exercise. */
+  accounts: AccountProviders
+  /** Built with the application, which closes it. */
+  installer: CliInstaller
+  /** Absent in tests that do not look at prices: models are then listed as the CLI reports them. */
+  prices?: PriceCatalog | null
+  /** Told every read, so the wall's quotas need not read again. Absent in tests that do not look. */
+  quotas?: QuotaBoard | null
+}
+
 export function registerAgentRoutes(
   app: FastifyInstance,
   ctx: AppContext,
-  registry: AgentRegistry,
-  installer: CliInstaller,
-  accounts: AccountProviders,
-  /** Absent in tests that do not look at prices: models are then listed as the CLI reports them. */
-  prices: PriceCatalog | null = null,
-  /** Told every read, so the wall's quotas need not read again. Absent in tests that do not look. */
-  quotas: QuotaBoard | null = null,
+  services: AgentRouteServices,
 ): void {
+  const { registry, installer, accounts } = services
+  const prices = services.prices ?? null
+  const quotas = services.quotas ?? null
   /** CLI names come from requests: unknown names return 404 rather than silently defaulting. */
   /** Resolves additional account references with their owner: browser-provided IDs belonging to someone else must reveal neither tokens nor usage. Null for unknown accounts or CLIs without accounts. */
   const accountCredential = (agent: AgentKind, userId: string, accountId: string): string | null =>

@@ -10,6 +10,7 @@ import { defaultConfigFor, type SillageEvent } from '@sillage/protocol'
 import type { RunnerContext } from '../src/agents/types.js'
 import { loadConfig } from '../src/config.js'
 import { EventLog } from '../src/events/event-log.js'
+import { captureProcessLogs } from './log-support.js'
 import { foldJournal } from './property-support.js'
 import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.js'
 
@@ -75,7 +76,8 @@ function harness(t: TestContext) {
   const log = new EventLog(db)
   log.thread.stop()
   const sessions = makeSessionManager({ db, log, config, adapters: [adapter] })
-  t.mock.method(console, 'warn', () => {})
+  // The checkpoint warnings the failures below cause, kept out of the test output.
+  captureProcessLogs(t)
   t.after(async () => {
     await sessions.stopAll()
     sqlite.close()

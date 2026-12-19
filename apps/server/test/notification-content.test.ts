@@ -31,12 +31,14 @@ async function harness(t: TestContext) {
   const store = new AttachmentStore(db, join(dir, 'attachments'))
   const pushed: PushPayload[] = []
   const records: NotificationRecordRef[] = []
-  const notifications = new Notifications(db, { notify: async (_user: string, payload: PushPayload) => { pushed.push(payload); return [] } } as unknown as PushService, store)
-  notifications.setPresence({
-    visibleEndpoints: () => new Set(),
-    watchesVisibly: () => false,
-    toast: (_userId, _notification, record) => { if (record) records.push(record) },
-    decisionsChanged: () => {},
+  const notifications = new Notifications(db, { notify: async (_user: string, payload: PushPayload) => { pushed.push(payload); return [] } } as unknown as PushService, {
+    attachments: store,
+    presence: {
+      visibleEndpoints: () => new Set(),
+      watchesVisibly: () => false,
+      toast: (_userId, _notification, record) => { if (record) records.push(record) },
+      decisionsChanged: () => {},
+    },
   })
   const app = Fastify()
   await app.register(multipart)

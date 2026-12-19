@@ -5,7 +5,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import type { AppContext } from '../context.js'
 import { notFound, conflict } from '../errors.js'
 import { requireAdmin, requireUser } from '../http/require-user.js'
-import { INSTANCE_PROFILE } from '../instance/profile.js'
+import { INSTANCE_PROFILE, instanceCapabilities } from '../instance/profile.js'
 import { parseStopId, previewTargets, recordSeen, seenPreviews } from './targets.js'
 import { canReadConversation } from '../conversations/access.js'
 import { serviceView, type CliTaskStopper } from '../services/visible.js'
@@ -17,7 +17,8 @@ const STOP_WAIT_MS = 5000
 
 /** `stopTask` stops servers that are an agent's background tasks through their CLI, as Services does. */
 export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, previews: PreviewService | null, stopTask?: CliTaskStopper): void {
-  const desktop = INSTANCE_PROFILE === 'desktop'
+  // Without the proxy (Desktop: one account, on loopback), a preview is the port itself.
+  const direct = !instanceCapabilities(INSTANCE_PROFILE).previewProxy
 
   const targets = (userId: string, isAdmin: boolean, fresh = false) => previewTargets(ctx, [ctx.config.server.port, ...(previews ? [previews.listenerPort] : [])], userId, isAdmin, fresh)
 
@@ -27,11 +28,11 @@ export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, pre
     const listed = await targets(user.id, user.isAdmin)
     recordSeen(ctx, listed)
     return {
-      mode: desktop ? 'direct' : domain ? 'proxy' : 'unconfigured',
+      mode: direct ? 'direct' : domain ? 'proxy' : 'unconfigured',
       domain,
       listenerPort: previews?.listenerPort ?? null,
       targets: listed.map((target) => {
-        const root = desktop ? `http://127.0.0.1:${target.port}/` : domain && previews ? previews.address(user.id, target.port, request.protocol === 'https') : null
+        const root = direct ? `http://127.0.0.1:${target.port}/` : domain && previews ? previews.address(user.id, target.port, request.protocol === 'https') : null
         return { ...target, address: root && target.path ? `${root}${target.path.slice(1)}` : root }
       }),
     }
@@ -80,7 +81,7 @@ export function registerPreviewRoutes(app: FastifyInstance, ctx: AppContext, pre
     const { port, path } = openPreviewBodySchema.parse(request.body)
     // Desktop's single account owns the machine, and discovery is Linux-only: any local port goes,
     // straight to loopback, which is already another origin than Sillage.
-    if (desktop) {
+    if (direct) {
       const address = `http://127.0.0.1:${port}/`
       return { url: path ? `${address}${path.slice(1)}` : address, address }
     }

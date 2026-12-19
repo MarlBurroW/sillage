@@ -12,6 +12,7 @@ import type {
 import { CachedProbeMap } from '../cached-probe.js'
 import { withControlSession } from './control-session.js'
 import { claudeAuthEnv } from './credential.js'
+import { subsystemLogger } from '../../logging/logger.js'
 
 /**
  * Claude catalog: models, account, output styles, subagents, Fast availability read from installed
@@ -170,7 +171,7 @@ export class ClaudeModelCatalog {
       writeFileSync(pending, JSON.stringify(Object.fromEntries(this.fullest)), { mode: 0o600 })
       renameSync(pending, this.storePath)
     } catch (err) {
-      console.warn('Could not store the Claude model catalog', err)
+      subsystemLogger('claude').warn({ err }, 'could not store the Claude model catalog')
     }
   }
 

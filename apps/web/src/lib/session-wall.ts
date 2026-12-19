@@ -18,13 +18,13 @@ export const MAX_WALL_TILES = 16
  * the Activity list (`useActivity`): a session stopped on an error does not wait on the user, so
  * it has a state of its own instead of joining « needs input ».
  */
-export function sessionState(status: ConversationStatus, background: boolean): SessionState {
+function sessionState(status: ConversationStatus, background: boolean): SessionState {
   if (status === 'awaiting_input') return 'attention'
   if (status === 'running' || background) return 'running'
   return status === 'error' ? 'error' : 'idle'
 }
 
-export interface WallSources {
+interface WallSources {
   facts: SessionFacts[]
   conversations: Map<string, ConversationDto>
   projects: Map<string, ProjectDto>

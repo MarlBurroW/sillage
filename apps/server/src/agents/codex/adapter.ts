@@ -140,7 +140,8 @@ export class CodexAdapter implements AgentAdapter {
         `Codex could not fork the thread: ${err instanceof Error ? err.message : String(err)}`,
       )
     } finally {
-      client.close()
+      // Gone before the fork returns: the conversation's runner resumes the new thread next.
+      await client.close()
     }
   }
 

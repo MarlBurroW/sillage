@@ -111,7 +111,7 @@ test('/api/agents serves each CLI capabilities for the version it shows', async 
   const app = Fastify()
   app.addHook('preHandler', async (request) => { request.user = { id: 'user', isAdmin: false } as never })
   registerErrorHandler(app)
-  registerAgentRoutes(app, {} as never, all, installer, {} as never)
+  registerAgentRoutes(app, {} as never, { registry: all, installer, accounts: {} as never })
   t.after(async () => { installer.close(); await app.close() })
 
   const response = await app.inject({ method: 'GET', url: '/api/agents' })

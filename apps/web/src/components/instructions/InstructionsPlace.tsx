@@ -18,7 +18,7 @@ import { ChoiceList, ConfirmDialog, IconButton, type Choice } from '../ui'
  * Where instructions live, recognisable before reading: the Sillage mark for database rows, a code
  * file for the repository's own file. Same shape everywhere it appears, so the mode is learnt once.
  */
-export function InstructionsPlaceIcon({ mode, size = 14, className }: { mode: InstructionsMode; size?: number; className?: string }) {
+function InstructionsPlaceIcon({ mode, size = 14, className }: { mode: InstructionsMode; size?: number; className?: string }) {
   return mode === 'sillage' ? <Logo size={size} className={className} /> : <FileCode size={size} className={className} />
 }
 
@@ -40,7 +40,7 @@ export function InstructionsButton({ projectId, onOpen }: { projectId: string; o
 }
 
 /** Names the repository file: the mode is only clear once one knows which file the agents read. */
-export function instructionsPlaceLabel(t: (key: MessageKey, params?: MessageParams) => string, place: InstructionsPlace) {
+function instructionsPlaceLabel(t: (key: MessageKey, params?: MessageParams) => string, place: InstructionsPlace) {
   return place.mode === 'sillage' ? t('instructions.place.sillage') : t('instructions.place.repo', { file: place.file })
 }
 

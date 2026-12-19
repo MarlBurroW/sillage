@@ -1,13 +1,14 @@
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { checkMigrations, runMigrations, type Db, type MigrationCheck } from '@sillage/db'
+import { operationalEnv } from './config.js'
 
 /** Valid Drizzle migration directories always contain this file. */
 const JOURNAL = join('meta', '_journal.json')
 
 /** Migrations live in packages/db and are copied to dist/ during builds. Walk upward from the current module instead of hardcoding relative depth, which differs between dist/main.js and dist/cli/*.js. */
 export function migrationsFolder(): string {
-  const fromEnv = process.env.SILLAGE_MIGRATIONS
+  const fromEnv = operationalEnv().migrations
   if (fromEnv) return fromEnv
 
   const suffixes = ['migrations', join('packages', 'db', 'migrations')]

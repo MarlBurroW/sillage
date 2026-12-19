@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -30,7 +31,7 @@ import type { AgentRegistry } from '../src/agents/registry.js'
 import type { Config } from '../src/config.js'
 import { EventLog } from '../src/events/event-log.js'
 import { TaskScheduler, buildRunPrompt } from '../src/scheduler/task-scheduler.js'
-import { runCheck, verdictOf } from '../src/scheduler/check.js'
+import { runCheck, runScript, signalCheckTree, verdictOf } from '../src/scheduler/check.js'
 import { parseCheckNotice } from '../src/scheduler/check-notice.js'
 import { approveScheduleCheck, createScheduledTask, deleteScheduledTask, updateScheduledTask } from '../src/scheduler/tasks.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
@@ -39,6 +40,7 @@ import { ScheduleRequests } from '../src/sessions/agent-requests-schedules.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { Notifications, OutgoingNotification } from '../src/notifications/dispatcher.js'
 import { writeDateFormat } from '../src/settings/user-settings.js'
+import { goneWithin, killAfter, running, writtenPids } from './process-support.js'
 
 const MINUTE = 60_000
 
@@ -408,8 +410,7 @@ test('schedule_task creates a task from a session, within the agent guard rails'
     id: 'scheduled', projectId: 'project', userId: 'owner', title: 'Tir', agent: 'claude', config: '{}', status: 'running',
     scheduleId: 'some-task', createdAt: 1, updatedAt: Date.now(),
   }).run()
-  const requests = new AgentRequests({ db, config }, sessions, registry)
-  requests.setTaskScheduler(scheduler)
+  const requests = new AgentRequests({ db, config }, { sessions, registry, tasks: scheduler })
 
   const mcp = async (from: string, args: object, tool = 'schedule_task') => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
@@ -627,6 +628,76 @@ test('runCheck keeps its state between runs, but an essay works on a copy', asyn
   assert.equal((await runCheck(script, context)).verdict, 'skip')
 })
 
+/** A check that starts a child of its own, then waits: what an abort has to end, as a group. */
+const LINGERING_CHECK = 'sleep 30 & echo $! > sleep.pid; echo $$ > shell.pid; wait'
+
+test('an aborted script ends with what it started, SIGKILLed when it ignores SIGTERM', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'sillage-check-abort-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const abort = new AbortController()
+  // Ignored signals are inherited: the sleep ignores SIGTERM too.
+  const pending = runScript(`trap '' TERM; ${LINGERING_CHECK}`, { cwd: dir, env: {}, timeoutMs: 60_000, description: 'test', signal: abort.signal })
+  const [shell, sleep] = await writtenPids(dir, ['shell.pid', 'sleep.pid'])
+  killAfter(t, shell!, sleep!)
+  assert.ok(running(shell!) && running(sleep!))
+
+  const aborted = Date.now()
+  abort.abort()
+  const result = await pending
+  assert.ok(Date.now() - aborted >= 900, 'SIGTERM was ignored: SIGKILL ended the group after the grace')
+  assert.ok(await goneWithin(shell!))
+  assert.ok(await goneWithin(sleep!))
+  assert.equal(result.exitCode, null)
+  assert.equal(result.timedOut, false)
+  assert.match(result.stderr, /Interrupted: Sillage stopped/)
+
+  // Aborted before it starts, a script starts nothing.
+  const late = await runScript('touch started', { cwd: dir, env: {}, timeoutMs: 60_000, description: 'test', signal: abort.signal })
+  assert.equal(existsSync(join(dir, 'started')), false)
+  assert.equal(late.exitCode, null)
+})
+
+test('a check is signalled through its group, and on Windows never through the ID of a root already gone', () => {
+  const calls: unknown[] = []
+  const kill = (pid: number, signal: NodeJS.Signals, platform?: NodeJS.Platform) => { calls.push([pid, signal, platform]) }
+  const alive = { pid: 42, exitCode: null, signalCode: null }
+  const exited = { pid: 42, exitCode: 1, signalCode: null }
+  const killed = { pid: 42, exitCode: null, signalCode: 'SIGTERM' as const }
+  signalCheckTree(alive, 'SIGTERM', { platform: 'win32', kill })
+  // `taskkill` ended the tree at once; Windows may since have given its root's ID to another process.
+  signalCheckTree(exited, 'SIGKILL', { platform: 'win32', kill })
+  signalCheckTree(killed, 'SIGKILL', { platform: 'win32', kill })
+  // A process group outlives its leader while what the script started still runs.
+  signalCheckTree(exited, 'SIGKILL', { platform: 'linux', kill })
+  signalCheckTree({ pid: undefined, exitCode: null, signalCode: null }, 'SIGTERM', { platform: 'linux', kill })
+  assert.deepEqual(calls, [[42, 'SIGTERM', 'win32'], [42, 'SIGKILL', 'linux']])
+})
+
+test('stopping the scheduler ends a check still running; its run stays checking for the next start', async (t) => {
+  const { dir, scheduler, checkedTask, runs, sent, notified } = await harness(t)
+  const task = checkedTask(LINGERING_CHECK)
+  assert.equal((await scheduler.runNow(task.id)).status, 'checking')
+  const [shell, sleep] = await writtenPids(dir, ['shell.pid', 'sleep.pid'])
+  killAfter(t, shell!, sleep!)
+
+  await scheduler.stop()
+  // Its own process group, and under systemd its own scope: nothing but the stop ended them.
+  assert.ok(await goneWithin(shell!), 'the check outlived the scheduler')
+  assert.ok(await goneWithin(sleep!), 'what the check started outlived the scheduler')
+  // Ended, not failed: no verdict, no failure announced, no session.
+  assert.deepEqual(runs().map((run) => run.status), ['checking'])
+  assert.deepEqual(notified, [])
+  assert.deepEqual(sent, [])
+
+  // A form's trial during shutdown starts nothing either.
+  const trial = await scheduler.testCheck('touch tried', {
+    taskId: task.id, taskName: task.name, projectId: 'project', cwd: dir, stateDir: join(dir, 'state'),
+    firedAt: Date.now(), trigger: 'test', previous: null, timeoutMs: 20_000,
+  })
+  assert.equal(trial.verdict, 'error')
+  assert.equal(existsSync(join(dir, 'tried')), false)
+})
+
 test('a checked task only wakes the LLM when its script says so', async (t) => {
   const { db, scheduler, checkedTask, settled, runs, sent, reload } = await harness(t)
 
@@ -766,7 +837,7 @@ test('run now can skip the check, and a restart closes a check left in flight', 
   assert.equal(sent.length, 1)
 
   db.update(scheduledRuns).set({ status: 'checking' }).where(eq(scheduledRuns.id, forced.id)).run()
-  scheduler.start({ warn: () => undefined, error: () => undefined, info: () => undefined } as never)
+  scheduler.start()
   scheduler.stop()
   const [closed] = runs()
   assert.equal(closed?.status, 'failed')
@@ -779,7 +850,7 @@ test('schedule_task can propose a check, which waits for the user', async (t) =>
     id: 'parent', projectId: 'project', userId: 'owner', title: 'Session', agent: 'claude', config: '{}', status: 'running',
     createdAt: 1, updatedAt: Date.now(),
   }).run()
-  const requests = new AgentRequests({ db, config }, sessions, registry)
+  const requests = new AgentRequests({ db, config }, { sessions, registry })
   const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
     env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: 'project', SILLAGE_MCP_CONVERSATION: 'parent' },
   })
@@ -867,8 +938,7 @@ test('from a personal discussion, the schedule tools act on the account’s pers
   }
   // A project task of the same account: a personal discussion naming no project does not reach it.
   createScheduledTask(db, { projectId: 'project', userId: 'owner' }, { name: 'Projet', agent: 'claude', config: DEFAULT_CLAUDE_CONFIG, prompt: 'x', cadence: { kind: 'interval', minutes: 60 }, overlapPolicy: 'skip', maxDurationMinutes: 30, enabled: true })
-  const requests = new AgentRequests({ db, config }, sessions, registry)
-  requests.setTaskScheduler(scheduler)
+  const requests = new AgentRequests({ db, config }, { sessions, registry, tasks: scheduler })
 
   const mcp = async (from: string, user: string, tool: string, args: object) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {

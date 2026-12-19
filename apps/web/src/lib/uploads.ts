@@ -27,7 +27,7 @@ export interface Upload {
 }
 
 /** File from a drop, with its position in the dropped tree. */
-export interface DroppedFile {
+interface DroppedFile {
   file: File
   /** Path relative to the target directory: a simple name or `folder/sub/file`. */
   relativePath: string
@@ -105,14 +105,6 @@ export function dismissUpload(id: string): void {
   inFlight.get(id)?.abort()
   inFlight.delete(id)
   uploads = uploads.filter((upload) => upload.id !== id)
-  emit()
-}
-
-/** Remove finished uploads from a scope, both successful and failed. */
-export function clearSettledUploads(scope: WorkspaceScope): void {
-  uploads = uploads.filter(
-    (upload) => upload.scope !== scope || (upload.status !== 'done' && upload.status !== 'error'),
-  )
   emit()
 }
 

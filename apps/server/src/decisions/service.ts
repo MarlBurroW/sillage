@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, isNotNull, isNull, lte, or } from 'drizzle-orm'
-import type { FastifyBaseLogger } from 'fastify'
 import {
   boardLinks,
   cardIssues,
@@ -28,7 +27,8 @@ import type { AppContext } from '../context.js'
 import { badRequest, notFound, conflict, Refusal } from '../errors.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { SessionManager } from '../sessions/session-manager.js'
-import { detach } from '../detach.js'
+import { PeriodicTask } from '../lifecycle/periodic-task.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 /** Minute precision suffices for deadlines and delayed deliveries. */
 const TICK_MS = 30_000
@@ -63,26 +63,24 @@ function stamp(ms: number): string {
 
 /** Decisions requested by autonomous sessions. Human-opened sessions ask in conversations with someone reading; scheduled tasks, automations and board maintenance have nobody present. They deposit requests without blocking and finish or continue turns; answers return as messages, surviving restarts unlike native CLI requests that die with processes. */
 export class DecisionService {
-  private timer: NodeJS.Timeout | null = null
-  private logger: FastifyBaseLogger | null = null
-  private ticking = false
+  private readonly loop: PeriodicTask
 
   constructor(
     private readonly ctx: AppContext,
     private readonly sessions: Pick<SessionManager, 'sendMessage'>,
     private readonly notifications: Pick<Notifications, 'dispatch' | 'decisionsChanged' | 'resolve'>,
-  ) {}
-
-  start(logger: FastifyBaseLogger): void {
-    this.logger = logger
-    this.timer = setInterval(() => detach(this.tick(), 'decision expiry pass'), TICK_MS)
-    this.timer.unref()
-    detach(this.tick(), 'decision expiry pass')
+    private readonly logger: Logger = subsystemLogger('decisions'),
+  ) {
+    this.loop = new PeriodicTask({ name: 'decision expiry pass', everyMs: TICK_MS, first: 'start', run: (signal) => this.pass(signal), logger })
   }
 
-  stop(): void {
-    if (this.timer) clearInterval(this.timer)
-    this.timer = null
+  start(): void {
+    this.loop.start()
+  }
+
+  /** Waits for the pass in progress (bounded, `PeriodicTask`); none starts afterwards. */
+  stop(): Promise<void> {
+    return this.loop.stop()
   }
 
   /** Autonomous conversation source, or null for human-opened sessions. Read task association from conversations or maintenance association from tracked issues; agents cannot self-declare it. */
@@ -286,9 +284,11 @@ export class DecisionService {
   // --- Processing passes ---------------------------------------------------------------------
 
   /** Handles deadlines, obsolete requests (archived/deleted sessions) and pending deliveries, such as daemon restarts between answering and delivery. */
-  async tick(): Promise<void> {
-    if (this.ticking) return
-    this.ticking = true
+  tick(): Promise<void> {
+    return this.loop.tick()
+  }
+
+  private async pass(signal: AbortSignal): Promise<void> {
     try {
       const now = Date.now()
       const pending = this.ctx.db.select().from(decisions).where(eq(decisions.status, 'pending')).all()
@@ -304,6 +304,8 @@ export class DecisionService {
               .map((row) => [row.id, row.archivedAt]),
       )
       for (const row of pending) {
+        // A stopping daemon leaves the rest to the next start, whose first pass comes at once.
+        if (signal.aborted) return
         // Older versions deposited cleanup proposals here: remove them at startup
         // without touching trees or agent requests.
         if (row.sourceKind === 'worktree') {
@@ -323,11 +325,12 @@ export class DecisionService {
         .from(decisions)
         .where(and(or(eq(decisions.status, 'answered'), eq(decisions.status, 'expired')), isNull(decisions.deliveredAt), isNotNull(decisions.resolvedAt), lte(decisions.resolvedAt, now - TICK_MS)))
         .all()
-      for (const row of late) await this.deliver(row)
+      for (const row of late) {
+        if (signal.aborted) return
+        await this.deliver(row)
+      }
     } catch (err) {
-      this.logger?.warn({ err }, 'decision sweep failed')
-    } finally {
-      this.ticking = false
+      this.logger.warn({ err }, 'decision sweep failed')
     }
   }
 
@@ -352,7 +355,7 @@ export class DecisionService {
         await this.sessions.sendMessage(row.conversationId, randomUUID(), this.message(row))
       } catch (err) {
         // Retry delivery next pass; decisions themselves are already resolved.
-        this.logger?.warn({ err, decision: row.id }, 'decision answer not delivered')
+        this.logger.warn({ err, decision: row.id }, 'decision answer not delivered')
         return
       }
     }
@@ -432,7 +435,7 @@ export class DecisionService {
           projectName: project?.name ?? '',
         },
       })
-      .catch((err: unknown) => this.logger?.warn({ err, decision: row.id }, 'decision notification not sent'))
+      .catch((err: unknown) => this.logger.warn({ err, decision: row.id }, 'decision notification not sent'))
   }
 
   private toDtos(rows: DecisionRow[]): DecisionDto[] {

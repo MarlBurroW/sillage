@@ -398,7 +398,7 @@ function DiscussionLayers({ selected, onSelect }: { selected: InstructionsLayer;
 }
 
 /** Creation-time choice; auto lets the server inspect the directory. */
-export type InstructionsModeChoice = InstructionsMode | 'auto'
+type InstructionsModeChoice = InstructionsMode | 'auto'
 
 /**
  * Creation form choice follows account defaults until explicitly changed. Settings arrive after

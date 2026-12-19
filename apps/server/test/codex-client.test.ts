@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
+import { join } from 'node:path'
 import { CodexAppServerClient, CodexRpcError } from '../src/agents/codex/app-server-client.js'
 import { fixture } from './codex-support.js'
+import { killAfter, running, writtenPids } from './process-support.js'
 
 test('handshake complet et erreurs RPC structurées', async (t) => {
   const files = await fixture(t)
@@ -51,4 +53,33 @@ test('binaire absent : rejet immédiat et une seule notification de mort', async
   await setTimeout(0)
   assert.equal(exits, 1)
   client.close()
+})
+
+test('close resolves once the app-server is gone, SIGKILLed after the grace when it ignores SIGTERM', async (t) => {
+  const files = await fixture(t)
+  const polite = new CodexAppServerClient({ ...files, env: { ...process.env, FIXTURE_PID_FILE: join(files.cwd, 'polite.pid') } })
+  await polite.initialize({ name: 'test', version: '1', title: null })
+  const [first] = await writtenPids(files.cwd, ['polite.pid'])
+  killAfter(t, first!)
+  const asked = Date.now()
+  await polite.close()
+  assert.equal(running(first!), false)
+  assert.ok(Date.now() - asked < 1000, 'an app-server that honours SIGTERM is not waited for longer')
+
+  const stubborn = new CodexAppServerClient({
+    ...files, stopGraceMs: 300,
+    env: { ...process.env, FIXTURE_PID_FILE: join(files.cwd, 'stubborn.pid'), FIXTURE_IGNORE_SIGTERM: '1' },
+  })
+  await stubborn.initialize({ name: 'test', version: '1', title: null })
+  const [pid] = await writtenPids(files.cwd, ['stubborn.pid'])
+  killAfter(t, pid!)
+  let refusedAt = 0
+  const refused = assert.rejects(stubborn.call('thread/start', {}).finally(() => { refusedAt = Date.now() }), /fermé/)
+  const closing = Date.now()
+  await stubborn.close()
+  assert.ok(Date.now() - closing >= 300, 'SIGKILL came only after the grace')
+  assert.equal(running(pid!), false, 'the app-server outlived its close')
+  // Calls in flight are refused at once, as before, not after the wait.
+  await refused
+  assert.ok(refusedAt - closing < 300)
 })

@@ -7,7 +7,7 @@ import { useLineSetting, type LineItem, type LineItemSpec } from './status-bar'
  * describe the account and the machine, not one session. Pieces live in `components/wall`.
  */
 
-export const WALL_INDICATOR_KEYS = ['quota', 'today', 'memory', 'disk'] as const
+const WALL_INDICATOR_KEYS = ['quota', 'today', 'memory', 'disk'] as const
 export type WallIndicatorKey = (typeof WALL_INDICATOR_KEYS)[number]
 export type WallIndicator = LineItem<WallIndicatorKey>
 

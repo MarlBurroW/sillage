@@ -1,5 +1,6 @@
 import type { Socket } from 'node:net'
 import type { FastifyInstance } from 'fastify'
+import type { WebsocketPluginOptions } from '@fastify/websocket'
 import type { WebSocket } from 'ws'
 import {
   CATCHUP_THRESHOLD,
@@ -11,8 +12,8 @@ import {
 } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER } from './backpressure.js'
-import type { Notifications } from '../notifications/dispatcher.js'
 import type { SessionManager, StatusBroadcast } from '../sessions/session-manager.js'
+import type { Services } from '../composition.js'
 import type { AppContext } from '../context.js'
 import { canReadConversation, readConversationState } from '../conversations/access.js'
 import { watchDirectory } from '../tree-watch.js'
@@ -383,15 +384,25 @@ class Connection {
   }
 }
 
+/**
+ * How long a socket the server closes waits for the client's own closing frame before it is
+ * dropped; `ws` waits 30 s. A tab on a laptop gone to sleep, or a phone that lost its network,
+ * never answers, the heartbeat drops it 50 to 100 s later, and a stopping server waits for
+ * every connection: the shutdown ran into its 12 s deadline and exited with the database still
+ * open. A client that is there answers within a round trip.
+ */
+export const CLOSE_HANDSHAKE_MS = 1_000
+
 export async function registerWebSocketHub(
   app: FastifyInstance,
   ctx: AppContext,
-  log: EventLog,
-  sessions: SessionManager,
-  notifications: Notifications,
+  { log, sessions, presence }: Pick<Services, 'log' | 'sessions' | 'presence'>,
 ): Promise<void> {
   const { default: websocket } = await import('@fastify/websocket')
-  await app.register(websocket)
+  // Read by the `ws` server (8.21) for every socket it upgrades: this hub's, the terminals',
+  // dictation's, the browsers' screencasts and the extension's. @types/ws 8.18 lacks it.
+  const options: NonNullable<WebsocketPluginOptions['options']> & { closeTimeout: number } = { closeTimeout: CLOSE_HANDSHAKE_MS }
+  await app.register(websocket, { options })
 
   // The plugin closes the connection of an upgrade answered in plain HTTP, but only for a
   // request its own `onRequest` hook has seen. One refused by a hook declared before it
@@ -405,8 +416,9 @@ export async function registerWebSocketHub(
   const connections = new Set<Connection>()
 
   // Only the hub knows visible tabs and their viewed conversations:
-  // this determines whether to toast, push a system notification or do nothing.
-  notifications.setPresence({
+  // this determines whether to toast, push a system notification or do nothing. The
+  // notifications and the sessions routing to them were built with the port, before the hub.
+  presence.fill({
     visibleEndpoints: (userId) =>
       new Set([...connections].map((connection) => connection.visibleEndpoint(userId)).filter((endpoint): endpoint is string => endpoint !== null)),
     watchesVisibly: (conversationId, userId) =>
@@ -448,7 +460,6 @@ export async function registerWebSocketHub(
       return shown
     },
   })
-  sessions.setNotifier(notifications)
 
   sessions.statusBus.on('status', (update: StatusBroadcast) => {
     for (const connection of connections) connection.notifyStatus(update)

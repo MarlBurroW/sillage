@@ -24,7 +24,7 @@ interface Document {
  * (sessionStorage) survives only a reload, for drafts too large for the device budget below.
  * `memory` lasts as long as the page.
  */
-export type Persistence = 'device' | 'tab' | 'memory'
+type Persistence = 'device' | 'tab' | 'memory'
 
 const EMPTY: Document = { file: null, content: '', loading: false, saving: false, conflict: false, disk: null, error: null, persisted: 'device', revision: 0 }
 const PREFIX = 'sillage.fileDraft:'

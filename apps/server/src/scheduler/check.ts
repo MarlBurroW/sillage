@@ -1,7 +1,8 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { chmod, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Logger } from '../logging/logger.js'
 import {
   CHECK_NOTIFY_EXIT_CODE,
   CHECK_SKIP_EXIT_CODE,
@@ -10,6 +11,7 @@ import {
   type ScheduleCheckVerdict,
 } from '@sillage/protocol'
 import { agentProcessEnv } from '../agents/process-env.js'
+import { settlesWithin, STOP_WAIT_MS } from '../lifecycle/registry.js'
 import { gitBash } from '../platform/shells.js'
 import { killTree } from '../platform/process-tree.js'
 import { serviceAppsAvailable } from '../services/apps.js'
@@ -21,6 +23,16 @@ const MAX_STDERR_CHARS = 4000
 
 /** Grace period for scripts to exit cleanly after timeout. */
 const KILL_GRACE_MS = 3000
+
+/**
+ * The same grace when the script's owner stops. Shorter: the shutdown still has the sessions and
+ * browsers to stop within its deadline, and `ScriptRuns.stop` waits `STOP_WAIT_MS` at most, which
+ * leaves room for the SIGKILL and the pipes closing after it.
+ */
+const ABORT_GRACE_MS = 1000
+
+/** What an aborted script's result says in its stderr. Its owner, which aborted it, normally drops the result. */
+const ABORTED = 'Interrupted: Sillage stopped during the check.'
 
 export interface CheckContext {
   taskId: string
@@ -48,8 +60,8 @@ export function verdictOf(exitCode: number | null, timedOut: boolean): ScheduleC
   return exitCode === CHECK_SKIP_EXIT_CODE ? 'skip' : 'error'
 }
 
-/** Runs checks and returns verdicts without throwing: missing scripts, timeouts and absent shells become historical `error` verdicts. Trials (`trigger: 'test'`) use copied state directories so recording latest versions cannot suppress subsequent real runs. */
-export async function runCheck(script: string, context: CheckContext): Promise<ScheduleCheckResultDto> {
+/** Runs checks and returns verdicts without throwing: missing scripts, timeouts and absent shells become historical `error` verdicts. Trials (`trigger: 'test'`) use copied state directories so recording latest versions cannot suppress subsequent real runs. `signal` ends the script as `runScript` says. */
+export async function runCheck(script: string, context: CheckContext, { signal }: { signal?: AbortSignal } = {}): Promise<ScheduleCheckResultDto> {
   await mkdir(context.stateDir, { recursive: true })
   let trialState: string | null = null
   try {
@@ -74,6 +86,7 @@ export async function runCheck(script: string, context: CheckContext): Promise<S
         SILLAGE_PREVIOUS_RUN_AT: context.previous ? new Date(context.previous.startedAt).toISOString() : '',
         SILLAGE_PREVIOUS_RUN_STATUS: context.previous?.status ?? '',
       },
+      signal,
     })
     return { verdict: verdictOf(result.exitCode, result.timedOut), ...result }
   } finally {
@@ -87,10 +100,14 @@ export type ScriptResult = Omit<ScheduleCheckResultDto, 'verdict'>
  * Runs a stored script with a timeout, outside the daemon's cgroup when possible. Shared by
  * scheduled checks and benchmark checks, which differ only in their environment and in how they
  * read the exit code. Never throws: a missing shell becomes a result without exit code.
+ *
+ * `signal` ends the script's process group like a timeout does, with a shorter grace, and the
+ * promise resolves once the processes have closed their output. Its result has no exit code and
+ * is not a timeout; one aborted before the script started never starts it.
  */
 export async function runScript(
   script: string,
-  options: { cwd: string; env: Record<string, string>; timeoutMs: number; description: string },
+  options: { cwd: string; env: Record<string, string>; timeoutMs: number; description: string; signal?: AbortSignal },
 ): Promise<ScriptResult> {
   const started = Date.now()
   const workdir = await mkdtemp(join(tmpdir(), 'sillage-check-'))
@@ -113,10 +130,75 @@ export async function runScript(
       ? ['systemd-run', '--user', '--scope', '--quiet', '--collect', `--description=Sillage check: ${options.description}`, '--', ...command]
       : command
 
-    return await execute(argv, options.cwd, agentProcessEnv(options.env), options.timeoutMs, started)
+    // Aborted while the script was being written: nothing to end.
+    if (options.signal?.aborted) return { exitCode: null, timedOut: false, stdout: '', stderr: ABORTED, durationMs: Date.now() - started }
+    return await execute(argv, options.cwd, agentProcessEnv(options.env), options.timeoutMs, started, options.signal)
   } finally {
     await rm(workdir, { recursive: true, force: true })
   }
+}
+
+/**
+ * The scripts one service has running, so that its stop ends them. A script runs in a process
+ * group of its own, and under a user systemd in a scope of its own, outside the daemon's cgroup:
+ * nothing else ends it with the daemon, on any platform, and one running at shutdown used to
+ * finish (or run on) alone, its run left `checking` until the next start called it interrupted.
+ */
+export class ScriptRuns {
+  private readonly aborts = new AbortController()
+  private readonly running = new Set<Promise<unknown>>()
+
+  /** The owner's: scripts the stop gave up waiting for are logged there. */
+  constructor(private readonly logger: Logger) {}
+
+  /** Whether the owner has stopped: a script still being awaited was ended for it, not by itself. */
+  get stopped(): boolean {
+    return this.aborts.signal.aborted
+  }
+
+  /**
+   * Calls `start` with the signal `stop` aborts and returns what it returns; the caller handles
+   * its outcome. Once stopped, `start` gets an aborted signal, which `runScript` starts nothing with.
+   */
+  run<T>(start: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const running = start(this.aborts.signal)
+    // Only waited for: the caller has the result and the rejection.
+    const tracked: Promise<void> = running.then(() => undefined, () => undefined).finally(() => { this.running.delete(tracked) })
+    this.running.add(tracked)
+    return running
+  }
+
+  /**
+   * Ends every script (SIGTERM to its group, SIGKILL `ABORT_GRACE_MS` later) and waits until each
+   * has closed its output, `STOP_WAIT_MS` at most: a process that left the group keeps the pipes
+   * open, and the shutdown does not wait for it. Final.
+   */
+  async stop(): Promise<void> {
+    this.aborts.abort()
+    if (this.running.size === 0) return
+    if (!await settlesWithin(Promise.allSettled([...this.running]), STOP_WAIT_MS)) {
+      this.logger.warn({ scripts: this.running.size }, 'check scripts still running at shutdown, not waited for')
+    }
+  }
+}
+
+/**
+ * Sends `signal` to a check's processes. Elsewhere than Windows they are the script's process
+ * group, which outlives its leader while what it started runs: the group gets the signal whatever
+ * the leader did. Windows has no groups: `taskkill /T` walks the tree from the root's ID, which the
+ * system may give another process once the root has exited. Past that point a call would end a
+ * stranger's tree and could no longer reach this one (an orphan has no parent left to be found
+ * through), so none is made: the second of a timeout's or a stop's two signals, or a timeout after
+ * the script exited with something still holding its output.
+ */
+export function signalCheckTree(
+  child: Pick<ChildProcess, 'pid' | 'exitCode' | 'signalCode'>,
+  signal: NodeJS.Signals,
+  { platform = process.platform, kill = killTree }: { platform?: NodeJS.Platform; kill?: typeof killTree } = {},
+): void {
+  if (child.pid === undefined) return
+  if (platform === 'win32' && (child.exitCode !== null || child.signalCode !== null)) return
+  kill(child.pid, signal, platform)
 }
 
 function execute(
@@ -125,20 +207,23 @@ function execute(
   env: NodeJS.ProcessEnv,
   timeoutMs: number,
   started: number,
+  abortSignal: AbortSignal | undefined,
 ): Promise<ScriptResult> {
   return new Promise((resolve) => {
     let stdout = ''
     let stderr = ''
     let timedOut = false
+    let aborted = false
     let settled = false
     const finish = (exitCode: number | null, extraError = '') => {
       if (settled) return
       settled = true
       clearTimeout(timer)
       clearTimeout(killer)
-      const errorText = `${stderr}${extraError}`
+      abortSignal?.removeEventListener('abort', abort)
+      const errorText = `${stderr}${extraError}${aborted ? `${stderr || extraError ? '\n' : ''}${ABORTED}` : ''}`
       resolve({
-        exitCode: timedOut ? null : exitCode,
+        exitCode: timedOut || aborted ? null : exitCode,
         timedOut,
         stdout: clip(stdout, MAX_CHECK_OUTPUT_CHARS),
         stderr: clip(errorText, MAX_STDERR_CHARS),
@@ -155,15 +240,25 @@ function execute(
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     })
-    const kill = (signal: NodeJS.Signals) => {
-      if (child.pid) killTree(child.pid, signal)
-    }
+    const kill = (signal: NodeJS.Signals) => signalCheckTree(child, signal)
     let killer: NodeJS.Timeout | undefined
+    const terminate = (graceMs: number) => {
+      kill('SIGTERM')
+      clearTimeout(killer)
+      killer = setTimeout(() => kill('SIGKILL'), graceMs)
+    }
     const timer = setTimeout(() => {
       timedOut = true
-      kill('SIGTERM')
-      killer = setTimeout(() => kill('SIGKILL'), KILL_GRACE_MS)
+      terminate(KILL_GRACE_MS)
     }, timeoutMs)
+    // Its owner stopping ends it like a timeout, with a shorter grace, even one already ending
+    // for its timeout.
+    const abort = () => {
+      aborted = true
+      clearTimeout(timer)
+      terminate(ABORT_GRACE_MS)
+    }
+    abortSignal?.addEventListener('abort', abort, { once: true })
 
     // Retain slightly beyond the cap to detect overflow.
     child.stdout.on('data', (chunk: Buffer) => {

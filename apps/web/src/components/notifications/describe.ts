@@ -16,7 +16,7 @@ export type NotificationTarget = { to: string } | { decisionId: string }
  * What a notification says, in the reader's language. One composition shared by the toast, the
  * Notifications list and a message's page, each laying it out its own way.
  */
-export interface NotificationView {
+interface NotificationView {
   icon: LucideIcon
   /** What happened, as a short label: “A scheduled task is failing”. */
   title: string

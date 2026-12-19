@@ -93,7 +93,7 @@ export function useFollowedActivity(openId: string | undefined) {
   return useMemo(() => ({ ...activity, favorites, decisions: decisions ?? NO_DECISIONS }), [activity, favorites, decisions])
 }
 
-export type FollowedActivity = ReturnType<typeof useFollowedActivity>
+type FollowedActivity = ReturnType<typeof useFollowedActivity>
 
 /** Sessions of one section in list order; without a section, what is live: waiting, then working. */
 export function activitySectionIds(followed: FollowedActivity, section: ActivitySection | null): string[] {

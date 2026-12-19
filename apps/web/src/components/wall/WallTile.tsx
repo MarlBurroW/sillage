@@ -81,7 +81,7 @@ function ThreadScope({ conversation, workflowTasks, children }: {
   )
 }
 
-export interface WallTileProps {
+interface WallTileProps {
   conversation: ConversationDto
   facts: SessionFacts
   projectName: string | null

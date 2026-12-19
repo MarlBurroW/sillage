@@ -1,4 +1,5 @@
 import type { ApiTokenRow, UserRow } from '@sillage/db'
+import type { LifecycleRegistry } from '../lifecycle/registry.js'
 import type { RemoteAccessService } from '../remote-access/service.js'
 
 // Routes still import it from here; services import `../context.js` directly.
@@ -8,6 +9,8 @@ declare module 'fastify' {
   interface FastifyInstance {
     /** Desktop remote access through Tailscale Serve; null on the server profile. */
     remoteAccess: RemoteAccessService | null
+    /** What only the HTTP application uses, the server last: started after the daemon's services, stopped after them (`buildApp`). */
+    lifecycle: LifecycleRegistry
   }
   interface FastifyRequest {
     /** Set by the authentication hook; absent on public routes. */

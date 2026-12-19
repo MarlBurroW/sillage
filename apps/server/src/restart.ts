@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { detach } from './detach.js'
+import { subsystemLogger } from './logging/logger.js'
 import { requestShutdown } from './instance/shutdown.js'
 
 const UNIT = 'sillage.service'
@@ -52,7 +53,7 @@ export function canRestartService(): boolean {
  * bare hosts) the daemon goes through its ordered shutdown with code 1 rather than `process.exit`,
  * which under tini killed every CLI before it wrote its history.
  */
-export function restartService(log: (message: string) => void = console.warn, mode: RestartMode = restartMode()): boolean {
+export function restartService(log: (message: string) => void = (message) => subsystemLogger('daemon').warn(message), mode: RestartMode = restartMode()): boolean {
   if (mode === 'refuse') {
     log(`sillage: restart skipped, this process (pid ${process.pid}) is not the main process of ${UNIT}`)
     return false

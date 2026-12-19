@@ -42,7 +42,7 @@ let open = localStorage.getItem(OPEN_KEY) === '1'
  * Where the panel passes over the thread, closed at first, whatever layout the reader keeps: in
  * focus mode, and in a session brought to the foreground of the wall. Neither may overwrite it.
  */
-export type PanelOverlayOwner = 'concentration' | 'wall'
+type PanelOverlayOwner = 'concentration' | 'wall'
 const overlayOwners = new Set<PanelOverlayOwner>()
 /** Open state of that overlay, or null where the saved layout applies. */
 let overlayOpen: boolean | null = null
@@ -321,7 +321,7 @@ export function showWorkflowAgent(agentId: string): void {
   showSubAgent(WORKFLOW_AGENT_PREFIX + agentId)
 }
 
-export type AgentsSelection =
+type AgentsSelection =
   | { kind: 'subagent'; id: string }
   | { kind: 'workflow'; taskId: string }
   | { kind: 'workflow-agent'; agentId: string }

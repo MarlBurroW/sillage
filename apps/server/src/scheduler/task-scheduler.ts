@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, notInArray } from 'drizzle-orm'
-import type { FastifyBaseLogger } from 'fastify'
 import {
   agentRequests,
   automationDeliveries,
@@ -12,7 +11,7 @@ import {
   type ScheduledRunRow,
   type ScheduledTaskRow,
 } from '@sillage/db'
-import { NOTIFICATIONS_PATH, conversationPath, nextScheduleRun, parseAgentConfig, schedulePath, type ScheduleRunTrigger } from '@sillage/protocol'
+import { NOTIFICATIONS_PATH, conversationPath, nextScheduleRun, parseAgentConfig, schedulePath, type ScheduleCheckResultDto, type ScheduleRunTrigger } from '@sillage/protocol'
 import type { AgentRegistry } from '../agents/registry.js'
 import { createConversation } from '../conversations/create.js'
 import type { EventLog } from '../events/event-log.js'
@@ -22,9 +21,11 @@ import type { SessionManager } from '../sessions/session-manager.js'
 import { buildWebhookPrompt } from '../automations/prompt.js'
 import { eventOf, setDeliveryOutcome } from '../automations/webhooks.js'
 import { launchRefusal } from '../sessions/agent-requests.js'
-import { checkStateDir, firstLine, runCheck } from './check.js'
+import { checkStateDir, firstLine, runCheck, ScriptRuns, type CheckContext } from './check.js'
 import { readCadence, taskDirectory } from './tasks.js'
 import { detach } from '../detach.js'
+import { PeriodicTask } from '../lifecycle/periodic-task.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 import { NotificationContentError, type Notifications } from '../notifications/dispatcher.js'
 import { NoticeContentError, noticeLinks, noticeRunButtons, readNoticeFiles } from '../notifications/notice-content.js'
 import { parseCheckNotice } from './check-notice.js'
@@ -38,13 +39,12 @@ const TICK_MS = 5000
 const SUMMARY_MAX_CHARS = 2000
 
 export class TaskScheduler {
-  private timer: NodeJS.Timeout | null = null
-  private busy = false
-  private logger: FastifyBaseLogger | null = null
   /** Tasks currently launching runs. CLI startup takes seconds, during which 'run now' must not create duplicates. */
   private readonly firing = new Set<string>()
-  /** Wake requested during a sweep: run another immediately afterward. */
-  private again = false
+  /** One sweep at a time; a wake requested during one runs another right after it. */
+  private readonly loop: PeriodicTask
+  /** Check scripts, which run outside the sweeps and end with the scheduler. */
+  private readonly scripts: ScriptRuns
 
   constructor(
     private readonly ctx: AppContext,
@@ -53,53 +53,60 @@ export class TaskScheduler {
     private readonly log: EventLog,
     /** Announces a task that starts failing; absent in tests that do not care. */
     private readonly notifications?: Notifications,
-  ) {}
+    private readonly logger: Logger = subsystemLogger('tasks'),
+  ) {
+    this.loop = new PeriodicTask({ name: 'scheduled task pass', everyMs: TICK_MS, run: (signal) => this.sweep(Date.now(), signal), logger })
+    this.scripts = new ScriptRuns(logger)
+  }
 
-  start(logger: FastifyBaseLogger): void {
-    this.logger = logger
-    // Restart-interrupted checks can never finish because their scripts died with
-    // the previous process. Leaving them running would block tasks forever.
+  start(): void {
+    // Restart-interrupted checks can never finish: the previous process ended their scripts as it
+    // stopped (or died with them). Leaving them running would block tasks forever.
     this.ctx.db
       .update(scheduledRuns)
       .set({ status: 'failed', finishedAt: Date.now(), error: 'Interrupted by a Sillage restart during the check.' })
       .where(eq(scheduledRuns.status, 'checking'))
       .run()
-    this.timer = setInterval(() => detach(this.tick(), 'scheduled task pass'), TICK_MS)
-    this.timer.unref()
+    this.loop.start()
   }
 
-  stop(): void {
-    if (this.timer) clearInterval(this.timer)
-    this.timer = null
+  /**
+   * Waits for the sweep in progress and ends the check scripts running, both bounded
+   * (`PeriodicTask`, `ScriptRuns`); none starts afterwards. Their runs stay `checking`, which the
+   * next start marks interrupted.
+   */
+  async stop(): Promise<void> {
+    await Promise.all([this.loop.stop(), this.scripts.stop()])
   }
 
-  async tick(now = Date.now()): Promise<void> {
-    if (this.busy) return
-    this.busy = true
+  /** One sweep at `now`, unless one is running. */
+  tick(now = Date.now()): Promise<void> {
+    return this.loop.tick((signal) => this.sweep(now, signal))
+  }
+
+  private async sweep(now: number, signal: AbortSignal): Promise<void> {
     try {
       // Handle active runs first: completed runs release capacity for waiting work
       // within the same sweep.
       await this.settleRuns(now)
-      await this.fireDue(now)
+      // A stopping daemon launches no run: the next start finds them due.
+      if (signal.aborted) return
+      await this.fireDue(now, signal)
+      if (signal.aborted) return
       await this.drainWebhooks()
     } catch (err) {
-      this.logger?.error({ err }, 'scheduled task sweep failed')
-    } finally {
-      this.busy = false
-    }
-    if (this.again) {
-      this.again = false
-      setImmediate(() => detach(this.tick(), 'scheduled task pass'))
+      this.logger.error({ err }, 'scheduled task sweep failed')
     }
   }
 
   /** Immediate sweep so accepted webhooks need not wait five seconds. During a sweep, request another immediately afterward. */
   kick(): void {
-    if (this.busy) {
-      this.again = true
-      return
-    }
-    detach(this.tick(), 'scheduled task pass')
+    this.loop.kick()
+  }
+
+  /** A form's check script tried without launching anything (`trigger: 'test'`); like the real ones, the scheduler's stop ends it. */
+  testCheck(script: string, context: CheckContext): Promise<ScheduleCheckResultDto> {
+    return this.scripts.run((signal) => runCheck(script, context, { signal }))
   }
 
   /** Whether sessions run, launch or already have queued calls. */
@@ -129,7 +136,7 @@ export class TaskScheduler {
 
   // --- Scheduled runs ------------------------------------------------------------
 
-  private async fireDue(now: number): Promise<void> {
+  private async fireDue(now: number, signal: AbortSignal): Promise<void> {
     const due = this.ctx.db
       .select({ task: scheduledTasks })
       .from(scheduledTasks)
@@ -147,6 +154,8 @@ export class TaskScheduler {
       .all()
 
     for (const { task } of due) {
+      // Launching one can take seconds: a stop meanwhile leaves the rest due for the next start.
+      if (signal.aborted) return
       if (this.firing.has(task.id)) continue
       const scheduledFor = task.nextRunAt ?? now
 
@@ -233,7 +242,7 @@ export class TaskScheduler {
     try {
       const directory = taskDirectory(this.ctx.db, task)
       const previous = this.previousRun(task.id)
-      const result = await runCheck(task.checkScript ?? '', {
+      const result = await this.scripts.run((signal) => runCheck(task.checkScript ?? '', {
         taskId: task.id,
         taskName: task.name,
         projectId: task.projectId ?? '',
@@ -243,7 +252,10 @@ export class TaskScheduler {
         trigger: run.trigger === 'manual' ? 'manual' : 'schedule',
         previous: previous && { startedAt: previous.startedAt, status: previous.status },
         timeoutMs: task.checkTimeoutSeconds * 1000,
-      })
+      }, { signal }))
+      // Ended by the scheduler's stop, not by itself: no verdict, no failure announced. The run
+      // stays `checking` for the next start to mark interrupted.
+      if (this.scripts.stopped) return
       const now = Date.now()
       update({
         checkExitCode: result.exitCode,
@@ -292,7 +304,7 @@ export class TaskScheduler {
       const error = `Lancement impossible : ${err instanceof Error ? err.message : String(err)}`
       update({ status: 'failed', finishedAt: Date.now(), error })
       this.announceFailure(task.id, run.id, error)
-      this.logger?.warn({ err, task: task.id }, 'scheduled run failed at its check')
+      this.logger.warn({ err, task: task.id }, 'scheduled run failed at its check')
     } finally {
       this.firing.delete(task.id)
     }
@@ -391,7 +403,7 @@ export class TaskScheduler {
       run.status = 'failed'
       run.finishedAt = Date.now()
       run.error = `Lancement impossible : ${err instanceof Error ? err.message : String(err)}`
-      this.logger?.warn({ err, task: task.id }, 'scheduled run failed to launch')
+      this.logger.warn({ err, task: task.id }, 'scheduled run failed to launch')
     } finally {
       this.firing.delete(task.id)
     }
@@ -624,7 +636,7 @@ export class TaskScheduler {
         toast: { kind: 'scheduleFailed', taskId: task.id, projectId: task.projectId, taskName: task.name, error },
       }), 'scheduled task failure notification')
     } catch (err) {
-      this.logger?.warn({ err, task: taskId }, 'scheduled task failure notification failed')
+      this.logger.warn({ err, task: taskId }, 'scheduled task failure notification failed')
     }
   }
 }

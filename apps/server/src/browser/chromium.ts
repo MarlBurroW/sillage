@@ -10,6 +10,7 @@ import { promisify } from 'node:util'
 import type { BrowserLaunchCode, BrowserSandboxSetup } from '@sillage/protocol'
 import { resolveBinary } from '../agents/cli-binary.js'
 import { DomainError } from '../errors.js'
+import { stopProcess } from '../platform/process-tree.js'
 import { containerSetup } from '../update/channel.js'
 import { CdpConnection } from './cdp.js'
 
@@ -284,10 +285,7 @@ export async function stopChromium(child: ChildProcess, graceMs = 5000): Promise
   // It quits on this alone, even when its DevTools port no longer answers.
   for (const stream of child.stdio.slice(3)) stream?.destroy()
   if (await within(exited, graceMs)) return
-  child.kill()
-  if (await within(exited, Math.max(graceMs, 2000))) return
-  child.kill('SIGKILL')
-  await within(exited, 2000)
+  await stopProcess(child, { graceMs: Math.max(graceMs, 2000), killWaitMs: 2000 })
 }
 
 /**

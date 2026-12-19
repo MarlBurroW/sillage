@@ -105,8 +105,7 @@ test('a site that signs the profile out notifies its owner once, and signing in 
     dispatch: async (userId: string, notification: OutgoingNotification) => { sent.push({ userId, notification }) },
     resolve: (source: { id: string }) => { resolved.push(source.id) },
   } as unknown as Notifications
-  const keeper = new BrowserSiteKeeper(db, browsers)
-  keeper.setNotifications(notifications)
+  const keeper = new BrowserSiteKeeper(db, browsers, notifications)
 
   // A site followed before anyone signed in to it is not a sign-out: nobody is told.
   jar = []

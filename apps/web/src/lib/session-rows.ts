@@ -8,8 +8,8 @@ import { createPreference } from './preference'
  * message. Display only, per account like the tool style.
  */
 export const SESSION_ROW_PRESETS = ['minimal', 'standard', 'status', 'model', 'git', 'usage', 'organisation', 'message', 'complete'] as const
-export type SessionRowPreset = (typeof SESSION_ROW_PRESETS)[number]
-export const DEFAULT_SESSION_ROWS: SessionRowPreset = 'standard'
+type SessionRowPreset = (typeof SESSION_ROW_PRESETS)[number]
+const DEFAULT_SESSION_ROWS: SessionRowPreset = 'standard'
 
 export type SessionRowField =
   | 'age' | 'card' | 'star'
@@ -19,7 +19,7 @@ export type SessionRowField =
   | 'excerpt'
 
 /** Which line a field fills: the title's (1), one under it, or the excerpt's two. */
-export const FIELD_LINE: Record<SessionRowField, 1 | 'A' | 'B' | 'C' | 'excerpt'> = {
+const FIELD_LINE: Record<SessionRowField, 1 | 'A' | 'B' | 'C' | 'excerpt'> = {
   age: 1, card: 1, star: 1,
   state: 'A', since: 'A', branch: 'A', gitStats: 'A', pr: 'A',
   cardTitle: 'B', origin: 'B', owner: 'B', created: 'B',

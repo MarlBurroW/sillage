@@ -11,7 +11,7 @@ import { createPreference } from './preference'
 
 export type FontSlot = 'sans' | 'mono'
 
-export interface FontOption {
+interface FontOption {
   id: string
   /** Name declared by the Fontsource `@font-face` rules. */
   family: string
@@ -51,7 +51,7 @@ export const FONT_OPTIONS: Record<FontSlot, readonly FontOption[]> = {
  * The system stacks of index.css, for previews only: the page itself renders in the chosen family,
  * so the "System" card must name the stack explicitly. Keep in sync with `@theme` in index.css.
  */
-export const SYSTEM_STACKS: Record<FontSlot, string> = {
+const SYSTEM_STACKS: Record<FontSlot, string> = {
   sans: "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
   mono: "ui-monospace, 'JetBrains Mono', 'SF Mono', Menlo, monospace",
 }

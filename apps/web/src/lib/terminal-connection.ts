@@ -8,7 +8,7 @@ import type { TerminalClientMessage, TerminalColorsDto, TerminalServerMessage } 
  * closes it sooner, and the page coming back into view checks at once.
  */
 
-export type ConnectionState =
+type ConnectionState =
   /** First connection, not answered yet. */
   | 'connecting'
   | 'open'
@@ -17,7 +17,7 @@ export type ConnectionState =
   /** Over for good: the terminal is gone, or the sign-in expired. */
   | 'closed'
 
-export interface ConnectionHandlers {
+interface ConnectionHandlers {
   /**
    * The screen to redraw from: on each connection and whenever the server says start over.
    * `serverAnswers` says the server answers the program's queries, so this view must not.

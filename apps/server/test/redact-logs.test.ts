@@ -11,12 +11,21 @@ import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { openDatabase, runMigrations, users } from '@sillage/db'
 import { createClaudeAccountBodySchema, createMcpServerBodySchema, putGitCredentialBodySchema } from '@sillage/protocol'
-import type { Config } from '../src/config.js'
+import { effectiveSettings, readEnv, type Config } from '../src/config.js'
 import { registerErrorHandler } from '../src/http/errors.js'
-import { REDACTED, redactIssues, redactSensitive, redactUrl, serializeRequest } from '../src/http/redact.js'
+import { REDACTED, redactIssues, redactSensitive, redactUrl } from '../src/http/redact.js'
 import { registerAuthRoutes } from '../src/http/routes/auth.js'
 import { registerSecretRoutes } from '../src/http/routes/secrets.js'
+import { createRootLogger } from '../src/logging/logger.js'
 import { SecretStore } from '../src/secrets/store.js'
+
+/** The daemon's root logger, as `main.ts` builds it, writing into an array. */
+function capturedRoot() {
+  const lines: string[] = []
+  const stream = new Writable({ write(chunk, _encoding, done) { lines.push(String(chunk)); done() } })
+  const logger = createRootLogger({ level: 'info', pretty: false, destination: stream })
+  return { logger, written: () => lines.join(''), entries: () => lines.join('').split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>) }
+}
 
 /** The real error handler and logger configuration, with every log line captured. */
 async function harness(t: TestContext) {
@@ -33,9 +42,9 @@ async function harness(t: TestContext) {
   } as unknown as Config
   const ctx = { db, config }
 
-  const lines: string[] = []
-  const stream = new Writable({ write(chunk, _encoding, done) { lines.push(String(chunk)); done() } })
-  const app = Fastify({ logger: { level: 'info', stream, serializers: { req: serializeRequest } } })
+  // The redaction lives in the root logger's serializers; Fastify gets a child of it, as in `buildApp`.
+  const root = capturedRoot()
+  const app = Fastify({ loggerInstance: root.logger.child({ subsystem: 'http' }) })
   await app.register(cookie)
   app.addHook('preHandler', async (request) => {
     const id = request.headers['x-user']
@@ -50,7 +59,7 @@ async function harness(t: TestContext) {
   app.post('/probe/mcp', async (request) => createMcpServerBodySchema.parse(request.body))
   app.get('/probe/cdp', async () => ({}))
   t.after(() => app.close())
-  return { app, log: () => lines.join('') }
+  return { app, root, log: root.written }
 }
 
 test('a refused request logs the route and failing field, never the secret values', async (t) => {
@@ -95,6 +104,80 @@ test('a refused request logs the route and failing field, never the secret value
   assert.ok(written.includes('"url":"/api/auth/setup"'))
   assert.ok(written.includes('"name":"bad name!"'))
   assert.ok(written.includes('/probe/cdp?token=%5Bredacted%5D&view=1'))
+  // Every line names the part of the daemon that wrote it.
+  assert.ok(written.split('\n').filter(Boolean).every((line) => (JSON.parse(line) as { subsystem?: string }).subsystem === 'http'))
+})
+
+test('a request or a reply logged by another subsystem goes through the same serializers', async (t) => {
+  const { app, root } = await harness(t)
+  const elsewhere = root.logger.child({ subsystem: 'webhooks' })
+  app.get('/probe/elsewhere', async (request, reply) => {
+    void reply.header('set-cookie', 'sillage_session=cookie-secret-7788')
+    elsewhere.warn({ req: request, res: reply, err: new Error('upstream refused') }, 'delivery failed')
+    return {}
+  })
+  await app.inject({
+    method: 'GET',
+    url: '/probe/elsewhere?token=query-secret-3344',
+    headers: { authorization: 'Bearer header-secret-1122', cookie: 'sillage_session=cookie-secret-5566' },
+  })
+  const written = root.written()
+  for (const value of ['query-secret-3344', 'header-secret-1122', 'cookie-secret-5566', 'cookie-secret-7788']) {
+    assert.ok(!written.includes(value), `${value} must not reach the log`)
+  }
+  const line = root.entries().find((entry) => entry.msg === 'delivery failed') as { subsystem: string; req: { url: string; headers?: unknown }; res: Record<string, unknown>; err: { message: string; stack: string } }
+  assert.equal(line.subsystem, 'webhooks')
+  assert.equal(line.req.url, '/probe/elsewhere?token=%5Bredacted%5D')
+  assert.equal(line.req.headers, undefined)
+  // A reply gives its status only: its headers carry the session cookie.
+  assert.deepEqual(Object.keys(line.res), ['statusCode'])
+  assert.equal(line.err.message, 'upstream refused')
+  assert.ok(line.err.stack)
+})
+
+test('the settings logged at startup mask credentials and say which values were not taken', () => {
+  const { env, issues } = readEnv({
+    SILLAGE_LOG_LEVEL: 'WARN',
+    SILLAGE_PROFILE: 'laptop',
+    SILLAGE_HANDSHAKE_FD: '1',
+    SILLAGE_HEAP_MB: '1.5',
+    SILLAGE_UPDATE_CHANNEL: 'nightly',
+    SILLAGE_GITHUB_API_URL: 'https://user:ghp_abcdefghijklmnopqrstuvwxyz0123@ghe.example.test/api/v3/',
+  })
+  // A level in capitals is the same level; the others fall back to what an unset variable gives.
+  assert.equal(env.logLevel, 'warn')
+  assert.equal(env.profile, 'server')
+  assert.equal(env.handshakeFd, null)
+  assert.equal(env.heapMb, null)
+  assert.equal(env.updateChannel, null)
+  // Kept, as before: GitHub Enterprise sits behind such an address, credentials and all.
+  assert.equal(env.githubApiUrl, 'https://user:ghp_abcdefghijklmnopqrstuvwxyz0123@ghe.example.test/api/v3')
+  assert.deepEqual(issues.map((issue) => [issue.variable, issue.fatal ?? false]), [
+    ['SILLAGE_PROFILE', false], ['SILLAGE_HANDSHAKE_FD', false], ['SILLAGE_HEAP_MB', false], ['SILLAGE_UPDATE_CHANNEL', false],
+  ])
+
+  const config = { server: { host: '0.0.0.0', port: 7317 }, previews: { port: 0 }, paths: { config: '/c.toml', data: '/d', webRoot: '/w' }, env } as unknown as Config
+  const { logger, written } = capturedRoot()
+  logger.child({ subsystem: 'daemon' }).info(effectiveSettings(config), 'starting')
+  assert.ok(!written().includes('ghp_abcdefghijklmnopqrstuvwxyz0123'), 'the token in the address never reaches the log')
+  assert.ok(!written().includes('user:'))
+  const line = JSON.parse(written()) as { githubApiUrl: string; logLevel: string; previewPort: number; subsystem: string }
+  assert.equal(line.githubApiUrl, 'https://[redacted]@ghe.example.test/api/v3')
+  assert.equal(line.subsystem, 'daemon')
+  assert.equal(line.logLevel, 'warn')
+  // The port the preview listener takes, not the setting's 0.
+  assert.equal(line.previewPort, 7318)
+
+  // An unknown level crashed pino before; it still stops the daemon, now with the variable named.
+  const refused = readEnv({ SILLAGE_LOG_LEVEL: 'verbose' }).issues
+  assert.deepEqual(refused.map((issue) => [issue.variable, issue.fatal]), [['SILLAGE_LOG_LEVEL', true]])
+  // Empty is unset, everywhere.
+  const empty = readEnv({ SILLAGE_LOG_LEVEL: '', SILLAGE_PROFILE: '', SILLAGE_HANDSHAKE_FD: '', SILLAGE_GITHUB_API_URL: '' })
+  assert.deepEqual(empty.issues, [])
+  assert.equal(empty.env.logLevel, 'info')
+  assert.equal(empty.env.githubApiUrl, 'https://api.github.com')
+  assert.equal(readEnv({ SILLAGE_HANDSHAKE_FD: '3', SILLAGE_HEAP_MB: '2048' }).env.handshakeFd, 3)
+  assert.equal(readEnv({ SILLAGE_HEAP_MB: '2048' }).env.heapMb, 2048)
 })
 
 test('redaction keeps the shape and cuts what only weighs', () => {

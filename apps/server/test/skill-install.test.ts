@@ -73,7 +73,7 @@ async function harness(t: TestContext) {
   const log = new EventLog(db)
   const paths = { data: dir, database: dbPath }
   const config = { paths, skills: { library: true } } as unknown as Config
-  const requests = new AgentRequests({ db, config }, sessions, {} as AgentRegistry, undefined, undefined, undefined, undefined, log, undefined, undefined, undefined, undefined, { library, sources })
+  const requests = new AgentRequests({ db, config }, { sessions, registry: {} as AgentRegistry, log, skills: { library, sources } })
 
   const mcp = async (name: string, args: object) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {

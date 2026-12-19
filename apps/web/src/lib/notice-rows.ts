@@ -1,7 +1,7 @@
 import type { NoticeItem } from './chat-fold'
 import type { ChatRow } from './tool-rows'
 
-export interface NoticeEntry {
+interface NoticeEntry {
   item: NoticeItem
   occurrences: number
 }

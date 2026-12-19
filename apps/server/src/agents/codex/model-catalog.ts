@@ -85,7 +85,7 @@ export class CodexModelCatalog {
 
       return { models, modes }
     } finally {
-      client.close()
+      await client.close()
     }
   }
 }

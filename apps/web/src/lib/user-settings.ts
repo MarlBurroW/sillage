@@ -232,36 +232,6 @@ export function useUpdateAgentDefault() {
   })
 }
 
-/**
- * Collapsed sidebar projects. Apply locally before the reply: waiting a round trip to rotate a
- * frequently used chevron makes the sidebar feel sluggish. The server reply is authoritative as
- * with every mutation.
- */
-export function useUpdateCollapsedProjects() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (collapsedProjects: string[]) =>
-      api.patch<UserSettingsDto>('/api/me/settings', { collapsedProjects }),
-
-    onMutate: async (collapsedProjects) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
-      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
-      if (previous) {
-        queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, collapsedProjects })
-      }
-      return { previous }
-    },
-
-    onError: (_error, _ids, context) => {
-      // Server rejected the collapse: restore known state or the project would be closed now and reopen on reload.
-      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
-    },
-
-    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
-  })
-}
-
 /** Replace requested notification types atomically and apply immediately. */
 /** Replace the resume-after-limit preferences atomically: one form, three fields. */
 export function useUpdateUsageLimitResume() {

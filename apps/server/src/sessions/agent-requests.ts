@@ -1,5 +1,6 @@
 import type { UserBrowserOffers } from '../user-browser/offers.js'
 import type { BrowserManager } from '../browser/manager.js'
+import type { BrowserSigninRequests } from '../browser/signin-requests.js'
 import { browserMissingNote, listBrowserProfiles, useBrowserProfile } from '../browser/profile-agents.js'
 import { browserToolsAvailability } from '../browser/agent-access.js'
 import type { GitAccessRequests } from '../git-credentials/access-requests.js'
@@ -18,7 +19,6 @@ import { searchTree } from '../search/search-files.js'
 import type { AttachmentStore } from '../attachments/store.js'
 import type { TerminalManager } from '../terminals/terminal-manager.js'
 import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm'
-import type { FastifyBaseLogger } from 'fastify'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
 import {
   agentRequests,
@@ -55,6 +55,7 @@ import type { WorktreeCleanup } from '../worktrees/cleanup.js'
 import type { WorktreeStatusService } from '../worktrees/status-service.js'
 import type { SessionManager } from './session-manager.js'
 import { detach } from '../detach.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 import { ActionRequests } from './agent-requests-actions.js'
 import { TerminalRequests } from './agent-requests-terminals.js'
 import { NoticeRequests } from './agent-requests-notices.js'
@@ -83,23 +84,72 @@ const STALE_MS = 5 * 60 * 1000
 /** Concurrent requests per daemon. Enough that sessions never queue behind one another in practice, low enough that a burst cannot launch dozens of CLIs at once. */
 const MAX_IN_FLIGHT = 8
 
+/**
+ * What the agent requests reach, by name. Past the sessions and the registry each one is optional,
+ * for tests that do not look at it: without it, the tools needing it are refused, as each says.
+ */
+export interface AgentRequestServices {
+  sessions: SessionManager
+  registry: AgentRegistry
+  /** Absent means `run_action` is rejected. */
+  actions?: ActionRunner
+  /** Webhook signing-secret key; absent means `create_automation` is rejected. */
+  encryptionKey?: Buffer
+  /** GitHub board connection; absent keeps `create_card` local. */
+  board?: BoardSync
+  /** Autonomous-session decisions; absent means `request_decision` is rejected. */
+  decisions?: DecisionService
+  /** Journal for finding open requests resolved by `reply_session`. */
+  log?: EventLog
+  /** Worktree progress; absent means `list_worktrees` is rejected. */
+  worktreeStatus?: WorktreeStatusService
+  /** With the terminals, `delete_project` of a personal discussion; absent means it is rejected. */
+  attachments?: AttachmentStore
+  terminals?: TerminalManager
+  /** Worktree cleanup; absent means `remove_worktree` is rejected. */
+  worktreeCleanup?: WorktreeCleanup
+  /** Skill library and sources; absent means `search_skills` and `install_skill` are rejected. */
+  skills?: Omit<AgentSkillDeps, 'log' | 'paths' | 'enabled'>
+  /** Notification routing; with decisions, it carries `notify_user`. Also reaches the account's open tabs: settings changed, a part of the interface to highlight. */
+  notifications?: Notifications
+  /** Offers to set up the user's browser; absent means `offer_user_browser` is rejected. */
+  userBrowserOffers?: UserBrowserOffers
+  /** Offers to turn a feature on; absent means `propose_feature` is rejected. */
+  featureProposals?: FeatureProposals
+  /** Agent browsers; absent means `use_browser_profile` and `list_browser_profiles` are rejected. */
+  browsers?: BrowserManager
+  /** Agents asking the user to sign in to a site; absent, or without the browsers, means `request_browser_signin` is rejected. */
+  browserSignins?: BrowserSigninRequests
+  /** Requests for a forge token; absent means `request_git_access` is rejected. */
+  gitAccess?: GitAccessRequests
+  /** The welcome conversation's cards; absent means its tools are rejected. */
+  welcome?: WelcomeConversations
+  /** Linked browsers follow the account's look, as when the interface changes it. */
+  appearanceChanged?: (userId: string) => void
+  /** Fires scheduled runs; absent means `run_schedule` is rejected. */
+  tasks?: Pick<TaskScheduler, 'runNow'>
+  /** Where failed sweeps and requests are logged; the process logger's `agent-requests` child otherwise. */
+  logger?: Logger
+}
+
 export class AgentRequests {
   private timer: NodeJS.Timeout | null = null
-  /** Offers to set up the user's browser; absent means `offer_user_browser` is rejected. */
-  private userBrowserOffers: UserBrowserOffers | null = null
-  /** Offers to turn a feature on; absent means `propose_feature` is rejected. */
-  private featureProposals: FeatureProposals | null = null
-  private browsers: BrowserManager | null = null
-  /** Requests for a forge token; absent means `request_git_access` is rejected. */
-  private gitAccess: GitAccessRequests | null = null
-  /** The welcome conversation's cards; absent means its tools are rejected. */
-  private welcome: WelcomeConversations | null = null
-  /** Linked browsers follow the account's look, as when the interface changes it. */
-  private appearanceChanged: ((userId: string) => void) | null = null
-  /** Reaches the account's open tabs: settings changed, a part of the interface to highlight. */
+  private readonly sessions: SessionManager
+  private readonly decisions?: DecisionService
+  private readonly log?: EventLog
+  private readonly attachments?: AttachmentStore
+  private readonly terminals?: TerminalManager
+  private readonly skills?: Omit<AgentSkillDeps, 'log' | 'paths' | 'enabled'>
+  private readonly userBrowserOffers: UserBrowserOffers | null
+  private readonly featureProposals: FeatureProposals | null
+  private readonly browsers: BrowserManager | null
+  private readonly browserSignins: BrowserSigninRequests | null
+  private readonly gitAccess: GitAccessRequests | null
+  private readonly welcome: WelcomeConversations | null
+  private readonly appearanceChanged: ((userId: string) => void) | null
   private readonly notifications: Notifications | null
   private readonly inFlight = new Set<string>()
-  private logger: FastifyBaseLogger | null = null
+  private readonly logger: Logger
   private readonly configs: LaunchConfigs
   private readonly launches: SessionLaunches
   private readonly worktreeRequests: WorktreeRequests
@@ -110,72 +160,35 @@ export class AgentRequests {
   private readonly sessionOps: SessionOperations
   private readonly notices: NoticeRequests | null
 
-  constructor(
-    private readonly ctx: AppContext,
-    private readonly sessions: SessionManager,
-    registry: AgentRegistry,
-    /** Optional in unrelated tests; absent means `run_action` is rejected. */
-    actions?: ActionRunner,
-    /** Webhook signing-secret key; absent means `create_automation` is rejected. */
-    encryptionKey?: Buffer,
-    /** GitHub board connection; absent keeps `create_card` local. */
-    board?: BoardSync,
-    /** Autonomous-session decisions; absent means `request_decision` is rejected. */
-    private readonly decisions?: DecisionService,
-    /** Journal for finding open requests resolved by `reply_session`. */
-    private readonly log?: EventLog,
-    /** Worktree progress; absent means `list_worktrees` is rejected. */
-    worktreeStatus?: WorktreeStatusService,
-    private readonly attachments?: AttachmentStore,
-    private readonly terminals?: TerminalManager,
-    /** Worktree cleanup; absent means `remove_worktree` is rejected. */
-    worktreeCleanup?: WorktreeCleanup,
-    /** Skill library and sources; absent means `search_skills` and `install_skill` are rejected. */
-    private readonly skills?: Omit<AgentSkillDeps, 'log' | 'paths' | 'enabled'>,
-    /** Notification routing; with decisions, it carries `notify_user`. */
-    notifications?: Notifications,
-  ) {
+  constructor(private readonly ctx: AppContext, services: AgentRequestServices) {
+    const { sessions, registry, decisions, log, worktreeStatus, notifications } = services
+    this.sessions = sessions
+    this.decisions = decisions
+    this.log = log
+    this.attachments = services.attachments
+    this.terminals = services.terminals
+    this.skills = services.skills
+    this.userBrowserOffers = services.userBrowserOffers ?? null
+    this.featureProposals = services.featureProposals ?? null
+    this.browsers = services.browsers ?? null
+    this.browserSignins = services.browserSignins ?? null
+    this.gitAccess = services.gitAccess ?? null
+    this.welcome = services.welcome ?? null
+    this.appearanceChanged = services.appearanceChanged ?? null
+    this.notifications = notifications ?? null
+    this.logger = services.logger ?? subsystemLogger('agent-requests')
     this.configs = new LaunchConfigs(ctx, registry, sessions)
     this.launches = new SessionLaunches(ctx, sessions, this.configs, worktreeStatus)
-    this.worktreeRequests = new WorktreeRequests(ctx, worktreeStatus, worktreeCleanup)
-    this.schedules = new ScheduleRequests(ctx, this.configs, encryptionKey)
-    this.cards = new CardRequests(ctx, sessions, board)
-    this.actionRequests = new ActionRequests(ctx, actions)
-    this.terminalRequests = new TerminalRequests(terminals)
+    this.worktreeRequests = new WorktreeRequests(ctx, worktreeStatus, services.worktreeCleanup)
+    this.schedules = new ScheduleRequests(ctx, this.configs, services.encryptionKey, services.tasks)
+    this.cards = new CardRequests(ctx, sessions, services.board)
+    this.actionRequests = new ActionRequests(ctx, services.actions)
+    this.terminalRequests = new TerminalRequests(services.terminals)
     this.sessionOps = new SessionOperations(ctx, sessions, log)
     this.notices = decisions && notifications ? new NoticeRequests(ctx, decisions, notifications) : null
-    this.notifications = notifications ?? null
   }
 
-  setUserBrowserOffers(offers: UserBrowserOffers): void {
-    this.userBrowserOffers = offers
-  }
-
-  setFeatureProposals(proposals: FeatureProposals): void {
-    this.featureProposals = proposals
-  }
-
-  /** The task scheduler, built after the agent requests; absent means `run_schedule` is rejected. */
-  setTaskScheduler(scheduler: Pick<TaskScheduler, 'runNow'>): void {
-    this.schedules.setScheduler(scheduler)
-  }
-
-  /** Agent browsers; absent means `use_browser_profile` and `list_browser_profiles` are rejected. */
-  setBrowsers(browsers: BrowserManager): void {
-    this.browsers = browsers
-  }
-
-  setGitAccess(requests: GitAccessRequests): void {
-    this.gitAccess = requests
-  }
-
-  setWelcome(welcome: WelcomeConversations, appearanceChanged?: (userId: string) => void): void {
-    this.welcome = welcome
-    this.appearanceChanged = appearanceChanged ?? null
-  }
-
-  start(logger: FastifyBaseLogger): void {
-    this.logger = logger
+  start(): void {
     this.closeInterrupted()
     this.timer = setInterval(() => detach(this.sweep(), 'agent request pass'), POLL_MS)
     this.timer.unref()
@@ -199,7 +212,7 @@ export class AgentRequests {
     try {
       await this.sweepOnce()
     } catch (err) {
-      this.logger?.error({ err }, 'agent request sweep failed')
+      this.logger.error({ err }, 'agent request sweep failed')
     }
   }
 
@@ -254,7 +267,7 @@ export class AgentRequests {
       })
       .where(and(isNull(agentRequests.settledAt), isNotNull(agentRequests.claimedAt)))
       .run().changes
-    if (closed > 0) this.logger?.warn({ closed }, 'agent requests interrupted by the previous shutdown')
+    if (closed > 0) this.logger.warn({ closed }, 'agent requests interrupted by the previous shutdown')
   }
 
   private async handle(request: AgentRequestRow): Promise<void> {
@@ -371,12 +384,12 @@ export class AgentRequests {
         return
       }
       if (request.kind === 'request_browser_signin') {
-        if (!conversation || !this.browsers?.signins) throw new Refusal('This tool is only available from a Sillage session with the browser tools.')
+        if (!conversation || !this.browsers || !this.browserSignins) throw new Refusal('This tool is only available from a Sillage session with the browser tools.')
         if (this.browsers.agentToolsGiven(conversation.id) === false) {
           const availability = browserToolsAvailability(this.ctx.db, this.ctx.config, this.browsers, conversation)
           throw new Refusal(availability.available ? browserMissingNote('stale') : browserMissingNote(availability.reason, availability.error))
         }
-        this.settle(request.id, await this.browsers.signins.request(conversation, payload), false)
+        this.settle(request.id, await this.browserSignins.request(conversation, payload), false)
         return
       }
       if (request.kind === 'request_git_access') {
@@ -551,7 +564,7 @@ export class AgentRequests {
       // A refusal, or a service's own error (a card not found, a worktree that exists): an answer
       // the agent can act on. Anything else is a fault worth a log line.
       if (!(err instanceof DomainError)) {
-        this.logger?.warn({ err, request: request.id, kind: request.kind }, 'agent request failed')
+        this.logger.warn({ err, request: request.id, kind: request.kind }, 'agent request failed')
       }
       this.settle(request.id, describeError(err), true)
     }

@@ -7,7 +7,6 @@ import { useSyncExternalStore } from 'react'
 
 const HIDDEN_KEY = 'sillage.sidebarHidden'
 const WIDTH_KEY = 'sillage.sidebarWidth'
-const DETAILED_KEY = 'sillage.sidebarDetailed'
 
 /**
  * Below this width conversation titles lack useful line space; above it navigation occupies more
@@ -16,10 +15,9 @@ const DETAILED_KEY = 'sillage.sidebarDetailed'
 const MIN_WIDTH = 200
 const MAX_WIDTH = 480
 
-// Written out rather than through `createPreference`, which stores `String(value)`: these flags
-// have always been stored as '1' and '0'.
+// Written out rather than through `createPreference`, which stores `String(value)`: this flag has
+// always been stored as '1' and '0'.
 let hidden = localStorage.getItem(HIDDEN_KEY) === '1'
-let detailed = localStorage.getItem(DETAILED_KEY) === '1'
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void): () => void {
@@ -45,26 +43,6 @@ export function setNavColumnFolded(next: boolean): void {
   if (next === hidden) return
   hidden = next
   localStorage.setItem(HIDDEN_KEY, next ? '1' : '0')
-  for (const listener of listeners) listener()
-}
-
-/**
- * Detailed conversation rows: counts, usage, context, and model beneath the title. One switch for
- * the whole list allows comparison, unlike per-row expansion. Stored here because shell and mobile
- * drawer render the list from separate branches.
- */
-export function useSidebarDetailed(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => detailed,
-    () => false,
-  )
-}
-
-export function setSidebarDetailed(next: boolean): void {
-  if (next === detailed) return
-  detailed = next
-  localStorage.setItem(DETAILED_KEY, next ? '1' : '0')
   for (const listener of listeners) listener()
 }
 

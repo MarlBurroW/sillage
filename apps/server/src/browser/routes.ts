@@ -10,12 +10,22 @@ import { cookiesForDomain, signedInHosts } from './sites.js'
 import { requireAdmin, requireUser } from '../http/require-user.js'
 import { canReadConversation } from '../conversations/access.js'
 import { BROWSER_CDP_PREFIX, type BrowserManager } from './manager.js'
+import type { BrowserSigninRequests } from './signin-requests.js'
 import { profilesForSession, setSessionProfile } from './profile-agents.js'
 import { browserProfileAccess, registerBrowserProfileRoutes } from './profile-routes.js'
 import { browserProfiles, conversations, type BrowserProfileRow, type UserRow } from '@sillage/db'
 import { eq } from 'drizzle-orm'
 
-export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, browsers: BrowserManager, sessions: Pick<SessionManager, 'isWarm' | 'reloadConfig'>): void {
+export function registerBrowserRoutes(
+  app: FastifyInstance,
+  ctx: AppContext,
+  { browsers, browserSignins, sessions }: {
+    browsers: BrowserManager
+    /** Agents' sign-in requests; absent in tests, where every answer finds the request closed. */
+    browserSignins?: Pick<BrowserSigninRequests, 'resolve'>
+    sessions: Pick<SessionManager, 'isWarm' | 'reloadConfig'>
+  },
+): void {
   app.get('/api/browser/status', async (request): Promise<BrowserStatusDto> => {
     requireUser(request)
     return browsers.install.status()
@@ -107,7 +117,7 @@ export function registerBrowserRoutes(app: FastifyInstance, ctx: AppContext, bro
     if (!canReadConversation(ctx.db, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
     const conversation = ctx.db.select({ userId: conversations.userId }).from(conversations).where(eq(conversations.id, request.params.id)).get()
     if (conversation?.userId !== user.id) throw forbidden('conversation_write_forbidden', 'Only the conversation owner can write to it.')
-    if (!(await browsers.signins?.resolve(request.params.id, request.params.requestId, body.outcome))) throw notFound('browser_signin_not_found', 'This request is no longer open.')
+    if (!(await browserSignins?.resolve(request.params.id, request.params.requestId, body.outcome))) throw notFound('browser_signin_not_found', 'This request is no longer open.')
     return reply.status(204).send()
   })
 

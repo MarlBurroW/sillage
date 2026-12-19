@@ -51,7 +51,7 @@ export function windowRows(rows: ChatRow[], size: number): ThreadWindow {
 }
 
 /** Item position in the thread, or -1 if absent. */
-export function rowIndexOfItem(rows: ChatRow[], itemId: string): number {
+function rowIndexOfItem(rows: ChatRow[], itemId: string): number {
   return rows.findIndex((row) => {
     if (row.kind === 'item') return row.item.id === itemId
     if (row.kind === 'tool') return row.tool.id === itemId

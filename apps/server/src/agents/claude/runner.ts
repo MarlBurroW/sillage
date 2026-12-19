@@ -67,6 +67,7 @@ import { describeConfigDamage } from './signals.js'
 import { ConfigDamageWatch } from './config-damage.js'
 import { detach } from '../../detach.js'
 import { claudeCredentialOfEnv } from './credential.js'
+import { subsystemLogger, type Logger } from '../../logging/logger.js'
 
 /**
  * Plan-approval continuations. IDs are Claude permission modes proposed/revalidated by this
@@ -148,6 +149,11 @@ interface SideQuestionAsker {
 }
 
 export class ClaudeRunner implements AgentRunner {
+
+  /** This conversation's CLI diagnostics, under its agent's subsystem. */
+  private get logger(): Logger {
+    return subsystemLogger('claude', { conversationId: this.conversationId })
+  }
   /** Time allowed for CLI to close turns suspected of producing no `result`; tests shorten it. See `ClaudeStreamTranslator.armTurnWatchdog`. */
   static turnCloseGraceMs = 15_000
   readonly conversationId: string
@@ -365,7 +371,7 @@ export class ClaudeRunner implements AgentRunner {
         hooks: { Stop: [{ hooks: [this.handleStop] }] },
         stderr: (data) => {
           // CLI stderr is not conversation content, but losing it makes diagnosis impossible.
-          process.stderr.write(`[claude ${this.conversationId}] ${data}`)
+          this.logger.info({ stderr: data.trimEnd() }, 'CLI stderr')
           this.configDamage.feed(data)
         },
       },
@@ -481,9 +487,7 @@ export class ClaudeRunner implements AgentRunner {
   ): Promise<PermissionResult> {
     // Omit tool arguments: diagnostic logs must not copy commands potentially containing secrets.
     if (this.config.permissionMode === 'bypassPermissions') {
-      process.stderr.write(
-        `[claude ${this.conversationId}] unexpected permission request: tool=${toolName} mode=bypassPermissions\n`,
-      )
+      this.logger.warn({ tool: toolName, mode: 'bypassPermissions' }, 'unexpected permission request')
     }
     // Some calls cannot acquire rules at all, or would change the whole permission mode. A tool
     // approval must neither switch modes nor persist in .claude/settings.local.json.
@@ -640,9 +644,7 @@ export class ClaudeRunner implements AgentRunner {
       this.ctx.emit({ type: 'mcp.updated', servers: [...this.mcpFailures, ...servers] })
     } catch (err) {
       // Missing inventory must not kill session: conversation works, only status screen lags.
-      process.stderr.write(
-        `[claude ${this.conversationId}] inventaire MCP indisponible : ${err instanceof Error ? err.message : String(err)}\n`,
-      )
+      this.logger.warn({ err }, 'MCP inventory unavailable')
     }
   }
 
@@ -663,9 +665,7 @@ export class ClaudeRunner implements AgentRunner {
   /** Warns, in the log and the conversation, when the CLI runs another permission mode than asked. */
   private reportPermissionMode(requested: PermissionMode, actual: PermissionMode, version?: string): void {
     if (actual === requested) return
-    process.stderr.write(
-      `[claude ${this.conversationId}] permission mode mismatch: requested=${requested} actual=${actual}${version ? ` version=${version}` : ''}\n`,
-    )
+    this.logger.warn({ requested, actual, ...(version ? { version } : {}) }, 'permission mode mismatch')
     this.ctx.emit({
       type: 'agent.notice', id: 'claude-permission-mode', code: 'claude_permission_mode_adjusted',
       level: 'warning',
@@ -684,7 +684,7 @@ export class ClaudeRunner implements AgentRunner {
     if (this.mcpDelivery !== 'initialize' || this.launchMcpNames.size === 0 || !this.session) return
     const result = await this.session.initializationResult()
     if (result.mcp_servers_applied === true) return
-    process.stderr.write(`[claude ${this.conversationId}] MCP servers sent at initialize were not applied\n`)
+    this.logger.warn({ servers: [...this.launchMcpNames] }, 'MCP servers sent at initialize were not applied')
     this.ctx.emit({
       type: 'agent.notice', id: 'claude-mcp-delivery', code: 'claude_mcp_servers_not_applied',
       level: 'warning',
@@ -702,9 +702,7 @@ export class ClaudeRunner implements AgentRunner {
     } catch (err) {
       // Missing list only costs completion: fully typed commands still send. No reason to fail
       // session.
-      process.stderr.write(
-        `[claude ${this.conversationId}] commandes indisponibles : ${err instanceof Error ? err.message : String(err)}\n`,
-      )
+      this.logger.warn({ err }, 'slash commands unavailable')
     }
   }
 

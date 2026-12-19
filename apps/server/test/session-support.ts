@@ -9,7 +9,7 @@ import { AgentRegistry, type AgentAdapter } from '../src/agents/registry.js'
 import type { AgentRunner, RunnerContext } from '../src/agents/types.js'
 import type { Config } from '../src/config.js'
 import type { EventLog } from '../src/events/event-log.js'
-import { SessionManager } from '../src/sessions/session-manager.js'
+import { SessionManager, type SessionManagerOptions } from '../src/sessions/session-manager.js'
 
 /**
  * A runner that does nothing, with the methods a test cares about overridden. Typed against
@@ -59,7 +59,7 @@ export function fakeAdapter(
 }
 
 /**
- * A real SessionManager. Dependencies are named: the constructor takes eight positional ones, and
+ * A real SessionManager. Dependencies are named: the constructor takes six positional ones, and
  * tests passing a row of `{} as never` silently shifted when one was inserted. Absent secrets are
  * left empty, as tests without them never reach them. Absent accounts are every agent type's real
  * providers on the test database, with no account in them and homes under the test's data
@@ -72,7 +72,7 @@ export function makeSessionManager(deps: {
 } & ({ adapters: AgentAdapter[] } | { registry: AgentRegistry }) & Partial<SessionManagerDeps>): SessionManager {
   return new SessionManager(
     deps.db, deps.log, deps.config, 'registry' in deps ? deps.registry : new AgentRegistry(deps.adapters),
-    deps.secrets ?? ({} as never), deps.accounts ?? testAccounts(deps.db, deps.config), deps.usage ?? null,
+    deps.secrets ?? ({} as never), deps.accounts ?? testAccounts(deps.db, deps.config), { usage: deps.usage ?? null, notifier: deps.notifier ?? null },
   )
 }
 
@@ -97,5 +97,6 @@ type Params = ConstructorParameters<typeof SessionManager>
 interface SessionManagerDeps {
   secrets: Params[4]
   accounts: Params[5]
-  usage: Params[6]
+  usage: SessionManagerOptions['usage']
+  notifier: SessionManagerOptions['notifier']
 }

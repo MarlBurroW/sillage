@@ -6,6 +6,7 @@ import type { SessionManager } from '../sessions/session-manager.js'
 import { GITHUB_HOST } from './github.js'
 import type { GitCredentialStore } from './store.js'
 import { Refusal } from '../errors.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 type Requested = Extract<SillageEvent, { type: 'git.access_requested' }>
 
@@ -59,6 +60,7 @@ export class GitAccessRequests {
     private readonly credentials: Pick<GitCredentialStore, 'resolve'>,
     /** Whether a session's `gh` takes its token from Git access; depends on the machine, so tests set it. */
     private readonly ghGetsToken: (agent: AgentKind) => boolean = (agent) => ghReceivesSillageToken(agent),
+    private readonly logger: Logger = subsystemLogger('git-access'),
   ) {}
 
   /** `conversation.userId` is the account whose Git access the session's git reads (`sessionGitEnv`). */
@@ -119,7 +121,7 @@ export class GitAccessRequests {
       await this.sessions.sendMessage(conversation.id, randomUUID(), lines.join('\n'))
     } catch (err) {
       // The card is resolved and the token stored; a message lost to a stopped session is not a failure.
-      process.stderr.write(`[git-access ${conversation.id}] agent not told of the answer: ${err instanceof Error ? err.message : String(err)}\n`)
+      this.logger.info({ err, conversationId: conversation.id }, 'agent not told of the answer')
     }
     return true
   }

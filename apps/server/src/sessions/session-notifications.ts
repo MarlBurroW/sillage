@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { conversations, type Db } from '@sillage/db'
 import { conversationPath, type CliRequestKind, type SillageEvent } from '@sillage/protocol'
 import type { OutgoingNotification } from '../notifications/dispatcher.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 /** Notifiable events and their meanings. Explicit allowlist rather than implicit rules: notifying every event would make notifications unread. Retain only agent decision requests and turn completions users cannot infer remotely. */
 const NOTIFIABLE: Partial<Record<SillageEvent['type'], string>> = {
@@ -111,10 +112,6 @@ export async function notifyIfAway(
   } catch (err) {
     // Lost notifications are not conversation failures, but swallowing them
     // silently would prevent diagnosis.
-    process.stderr.write(
-      `[push] notification not sent for ${conversationId}: ${
-        err instanceof Error ? err.message : String(err)
-      }\n`,
-    )
+    subsystemLogger('notifications', { conversationId }).warn({ err }, 'session notification not sent')
   }
 }

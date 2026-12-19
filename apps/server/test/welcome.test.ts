@@ -87,9 +87,7 @@ async function harness(t: TestContext, { profile = 'server' as InstanceProfile, 
     },
   } as unknown as Notifications
   const appearancePushed: string[] = []
-  const requests = new AgentRequests(ctx, sessions, registry, undefined, undefined, undefined, undefined, log,
-    undefined, undefined, undefined, undefined, undefined, notifications)
-  requests.setWelcome(welcome, (userId) => appearancePushed.push(userId))
+  const requests = new AgentRequests(ctx, { sessions, registry, log, notifications, welcome, appearanceChanged: (userId) => appearancePushed.push(userId) })
 
   const app = Fastify()
   app.addHook('preHandler', async (request) => {

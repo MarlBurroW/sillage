@@ -141,7 +141,7 @@ export function useCliUpdateNotice(): boolean {
 }
 
 /** The accepted state enables polling even when installation finishes before the first GET. */
-export function useInstallAgent() {
+function useInstallAgent() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (agent: AgentKind) => api.post<CliInstallStateDto>(`/api/agents/${agent}/install`, {}),

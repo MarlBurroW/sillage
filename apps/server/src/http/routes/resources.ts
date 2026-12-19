@@ -2,6 +2,7 @@ import { inArray } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
 import type { AgentKind, DiskUsageDto, ResourcesDto } from '@sillage/protocol'
 import type { FastifyInstance } from 'fastify'
+import type { LifecycleRegistry } from '../../lifecycle/registry.js'
 import { DiskUsage } from '../../resources/disk-usage.js'
 import { ServerHeap } from '../../instance/heap.js'
 import { ResourceSampler, SAMPLE_INTERVAL_MS } from '../../resources/sampler.js'
@@ -12,12 +13,13 @@ import type { AppContext } from '../context.js'
 import { conflict } from '../errors.js'
 import { requireAdmin, requireUser } from '../require-user.js'
 
-export function registerResourceRoutes(app: FastifyInstance, ctx: AppContext): void {
+export function registerResourceRoutes(app: FastifyInstance, ctx: AppContext, lifecycle: LifecycleRegistry): void {
   const view = serviceView(ctx)
   const sampler = new ResourceSampler(view, ctx.config.paths.data)
   const heap = new ServerHeap(ctx.db, detectChannel())
   const disk = new DiskUsage(ctx.config.paths.data)
-  app.addHook('onClose', async () => { sampler.stop() })
+  // The sampler runs while someone reads it (`read` starts it); stopped once the server answers no more reads.
+  lifecycle.add({ name: 'resources', stop: () => sampler.stop() })
 
   app.get('/api/resources', async (request): Promise<ResourcesDto> => {
     const user = requireUser(request)

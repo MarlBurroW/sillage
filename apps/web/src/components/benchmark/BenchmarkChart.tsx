@@ -4,7 +4,7 @@ import { METRIC_LABELS, formatMetric, metricValue, type MetricKey } from '../../
 import { locale, useTranslate } from '../../lib/i18n'
 import { Select, cx } from '../ui'
 
-export interface ChartRow {
+interface ChartRow {
   id: string
   /** Name or letter, already chosen by the page (blind review hides names). */
   label: ReactNode

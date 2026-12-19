@@ -14,6 +14,7 @@ import { canonicalMainFolder } from '../projects/folder-path.js'
 import { resolveConversationCwd } from '../workspace.js'
 import type { RunnerLease } from './runner-context.js'
 import { clearActivity, closeDetachedWork } from './session-journal.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 export interface ManagedRunner {
   /** The CLI keeps its launch directory even if the project changes its main folder. */
@@ -261,7 +262,7 @@ export class RunnerPool {
         throw err
       }
       // The rest still has to run: background work closed in the journal, cold status announced.
-      console.error(`sillage: stopping the runner of ${conversationId} failed`, err)
+      subsystemLogger('sessions', { conversationId }).error({ err }, 'stopping the runner failed')
     }
     if (waitForExit) this.runners.delete(conversationId)
     // After shutdown, CLIs can no longer overwrite our final list;

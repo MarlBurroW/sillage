@@ -19,14 +19,15 @@ import { loopbackAuthority } from '../http/loopback.js'
 import type { Config } from '../config.js'
 import { processOrigins } from '../services/origins.js'
 import { AgentTabFilter } from './agent-filter.js'
-import { CdpConnection, CdpTimeout } from './cdp.js'
+import { CdpClosed, CdpConnection, CdpTimeout } from './cdp.js'
 import { BrowserLaunchError, describeExit, directoriesInUse, lastWords, launchFailure, preparationFailure, reclaimProfile, shuttingDown, startChromium, stopChromium, within, type Chromium } from './chromium.js'
 import { BrowserInstall, TRIAL_PREFIX } from './engine.js'
 import { FaviconStore } from './favicons.js'
 import { BrowserHistory } from './history.js'
 import { profileReachable } from './profile-agents.js'
 import { BrowserSiteKeeper, signedInHosts } from './sites.js'
-import type { BrowserSigninRequests } from './signin-requests.js'
+import type { Notifications } from '../notifications/dispatcher.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 /** Each browser costs a few hundred MB; past this, one nobody uses any more makes room, or the new one is refused with an explanation. */
 const MAX_BROWSERS = 6
@@ -377,7 +378,7 @@ export interface CdpCookieParam {
  */
 export class BrowserManager {
   readonly install: BrowserInstall
-  /** Sites followed in profiles: their scheduled visits and checks. Started by `main.ts`. */
+  /** Sites followed in profiles: their scheduled visits and checks. Started by `createServices`. */
   readonly sites: BrowserSiteKeeper
   /** Pages people opened in profiles, for the address bar's suggestions. */
   readonly history: BrowserHistory
@@ -415,20 +416,40 @@ export class BrowserManager {
   private readonly toolsReadyListeners = new Set<() => void>()
   /** When Sillage's own installation of the MCP server last failed: retried hourly, not each minute. */
   private autoInstallFailedAt = 0
-  /** Whether some project or the instance has the family on; set by `main.ts`, absent in tests. */
-  familyWanted: (() => boolean) | null = null
-  /** Agents' requests that the user sign in to a site; set by `main.ts`, absent in tests. */
-  signins: BrowserSigninRequests | null = null
+  /** Whether some project or the instance has the family on; absent in tests, which never install it by themselves. */
+  private readonly familyWanted: (() => boolean) | null
+  /** Launches, closes and what the previous daemon left: their failures used to leave no trace. */
+  private readonly logger: Logger
 
-  constructor(private readonly db: Db, private readonly config: Config) {
+  constructor(
+    private readonly db: Db,
+    private readonly config: Config,
+    options: {
+      familyWanted?: () => boolean
+      /** Where followed sites' changes are announced; absent in tests, where statuses still update. */
+      notifications?: Pick<Notifications, 'dispatch' | 'resolve'>
+      logger?: Logger
+    } = {},
+  ) {
+    this.familyWanted = options.familyWanted ?? null
+    this.logger = options.logger ?? subsystemLogger('browser')
     const root = join(config.paths.data, 'browser')
     this.install = new BrowserInstall(root, () => {
       for (const listener of this.toolsReadyListeners) listener()
     })
-    this.sites = new BrowserSiteKeeper(db, this)
+    this.sites = new BrowserSiteKeeper(db, this, options.notifications ?? null, this.logger)
     this.history = new BrowserHistory(db)
     this.favicons = new FaviconStore(join(root, 'favicons'))
     this.key = loadKey(join(root, 'key'))
+  }
+
+  /**
+   * The idle sweep (idle browsers closed, silent ones given up on, deleted profiles cleared), the
+   * titles of watched browsers' tabs, and the followed sites' scheduled visits. Browsers open on
+   * demand without it; `shutdown` stops all three.
+   */
+  startUpkeep(): void {
+    if (this.sweeper) return
     this.sweeper = setInterval(() => this.sweep(), 60_000)
     this.sweeper.unref()
     // Watched browsers get their titles refreshed for the tab list.
@@ -438,6 +459,8 @@ export class BrowserManager {
       }
     }, 2000)
     this.titles.unref()
+    // Followed sites of browser profiles: scheduled visits, and a notification when one signs out.
+    this.sites.start()
   }
 
   private get root(): string {
@@ -975,7 +998,7 @@ export class BrowserManager {
       this.idleTimers.delete(timerKey)
     }
     const ending = this.finish(browser)
-      .catch((err: unknown) => log(`${labelOf(browser.owner)} not closed cleanly: ${messageOf(err)}`))
+      .catch((err: unknown) => this.logger.warn({ err, browser: labelOf(browser.owner) }, 'browser not closed cleanly'))
       .finally(() => this.closing.delete(key))
     this.closing.set(key, ending)
     return ending
@@ -993,14 +1016,24 @@ export class BrowserManager {
     const hung = browser.silences >= MAX_SILENCES
     if (!hung) {
       // The sites signed in to during this run are followed from the cookies it leaves.
-      const cookies = owner.kind === 'profile' ? await readCookies(browser, 3000).catch(() => null) : null
-      if (cookies && owner.kind === 'profile') await this.sites.discover(owner.profileId, cookies).catch(ignore)
-      await cdp.send('Browser.close', {}, null, 3000).catch(ignore)
+      const cookies = owner.kind === 'profile' ? await readCookies(browser, 3000).catch((err: unknown) => this.closeStepFailed(browser, err, 'cookies not read before closing, followed sites not updated')) : null
+      if (cookies && owner.kind === 'profile') await this.sites.discover(owner.profileId, cookies).catch((err: unknown) => this.closeStepFailed(browser, err, 'signed-in sites not recorded before closing'))
+      // Refused or unanswered, the signals below end it instead, possibly with its last cookies unwritten.
+      await cdp.send('Browser.close', {}, null, 3000).catch((err: unknown) => this.closeStepFailed(browser, err, 'browser did not take the request to quit, ending its process'))
     }
     cdp.close()
     // Wait for Chromium to exit before removing a profile: it writes there until the end.
     await stopChromium(browser.process, hung ? 1000 : 5000)
-    if (owner.kind === 'conversation') await rm(browser.profile, { recursive: true, force: true, maxRetries: 3 }).catch(ignore)
+    if (owner.kind === 'conversation') await rm(browser.profile, { recursive: true, force: true, maxRetries: 3 }).catch((err: unknown) => this.closeStepFailed(browser, err, 'throwaway browser profile not removed'))
+  }
+
+  /**
+   * A step of closing that failed: logged, and the close goes on with the next one. Not when the
+   * connection had closed: the browser quit as asked, or was already gone, which `lost` logs.
+   */
+  private closeStepFailed(browser: RunningBrowser, err: unknown, what: string): null {
+    if (!(err instanceof CdpClosed)) this.logger.warn({ err, browser: labelOf(browser.owner) }, what)
+    return null
   }
 
   /**
@@ -1014,7 +1047,7 @@ export class BrowserManager {
     this.end(browser).then(() => {
       const { exitCode: code, signalCode: signal } = browser.process
       const words = lastWords(browser.output())
-      log(`${labelOf(browser.owner)} stopped by itself: ${reason}, ${describeExit({ code, signal })}${words ? `. It said: ${words}` : ''}`)
+      this.logger.warn({ browser: labelOf(browser.owner), reason, exit: describeExit({ code, signal }), ...(words ? { said: words } : {}) }, 'browser stopped by itself')
     }).catch(ignore)
   }
 
@@ -1200,11 +1233,14 @@ export class BrowserManager {
    */
   async shutdown(): Promise<void> {
     this.stopping.abort()
-    this.sites.stop()
+    // Not awaited first: its visit in progress ends as its browser closes below.
+    const sites = this.sites.stop()
     if (this.sweeper) clearInterval(this.sweeper)
     if (this.titles) clearInterval(this.titles)
+    this.sweeper = null
+    this.titles = null
     for (const browser of [...this.running.values()]) this.end(browser).catch(ignore)
-    await within(Promise.allSettled([...this.launching.values(), ...this.closing.values()]), SHUTDOWN_MS)
+    await within(Promise.allSettled([...this.launching.values(), ...this.closing.values(), sites]), SHUTDOWN_MS)
   }
 
   /**
@@ -1213,7 +1249,7 @@ export class BrowserManager {
    * instance lock, when no browser of this data directory can be in use; launches wait for it.
    */
   recover(): Promise<void> {
-    this.recovered = this.clearLeftovers().catch((err: unknown) => log(`leftovers of the previous run not cleared: ${messageOf(err)}`))
+    this.recovered = this.clearLeftovers().catch((err: unknown) => this.logger.warn({ err }, 'browsers left by the previous run not cleared'))
     return this.recovered
   }
 
@@ -1222,22 +1258,27 @@ export class BrowserManager {
     const throwaway = [...await inside(join(this.root, 'profiles')), ...(await inside(this.root)).filter((dir) => basename(dir).startsWith(TRIAL_PREFIX))]
     // Windows tells from each directory itself; elsewhere the processes do, at once for all.
     const left = process.platform === 'win32' ? [...throwaway, ...await inside(join(this.root, 'persistent'))] : await directoriesInUse(this.root)
-    await Promise.all(left.map((dir) => this.reclaim(dir).catch((err: unknown) => log(`${dir}: ${messageOf(err)}`))))
-    for (const dir of throwaway) await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(ignore)
+    await Promise.all(left.map((dir) => this.reclaim(dir).catch((err: unknown) => this.logger.warn({ err, dir }, 'browser left by the previous run not closed'))))
+    for (const dir of throwaway) {
+      await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch((err: unknown) => this.logger.warn({ err, dir }, 'throwaway browser profile of the previous run not removed'))
+    }
     await this.install.removeSuperseded(this.stopping.signal)
   }
 
   private async reclaim(dir: string): Promise<void> {
-    if (await reclaimProfile(dir)) log(`closed a browser an earlier run had left on ${dir}`)
+    if (await reclaimProfile(dir)) this.logger.info({ dir }, 'closed a browser an earlier run had left')
   }
 
   private sweep(): void {
     const now = Date.now()
     for (const browser of this.running.values()) {
-      if (browser.agents === 0 && browser.viewers.size === 0 && now - browser.lastActivity > IDLE_MS) this.close(browser.owner).catch(ignore)
-      else this.checkHealth(browser).catch(ignore)
+      if (browser.agents === 0 && browser.viewers.size === 0 && now - browser.lastActivity > IDLE_MS) {
+        this.close(browser.owner).catch((err: unknown) => this.logger.warn({ err, browser: labelOf(browser.owner) }, 'idle browser not closed'))
+      } else {
+        this.checkHealth(browser).catch((err: unknown) => this.logger.warn({ err, browser: labelOf(browser.owner) }, 'browser health check failed'))
+      }
     }
-    this.sweepProfiles().catch(ignore)
+    this.sweepProfiles().catch((err: unknown) => this.logger.warn({ err }, 'browsers of deleted profiles not cleared'))
     // A family switched on in settings gets its MCP server within a minute, before any session asks.
     if (!this.install.mcpEntry() && this.install.engine() && this.familyWanted?.()) this.ensureTools()
   }
@@ -1265,7 +1306,7 @@ export class BrowserManager {
       if (known.has(profileId)) continue
       this.sites.settled(profileId)
       await this.close({ kind: 'profile', profileId })
-      await rm(join(dir, profileId), { recursive: true, force: true, maxRetries: 3 }).catch(ignore)
+      await rm(join(dir, profileId), { recursive: true, force: true, maxRetries: 3 }).catch((err: unknown) => this.logger.warn({ err, profileId }, 'directory of a deleted browser profile not removed'))
     }
   }
 
@@ -1286,6 +1327,10 @@ export class BrowserManager {
     }, (err: unknown) => {
       this.launching.delete(key)
       for (const view of this.waiting.get(key) ?? []) view.failed(err)
+      // Its callers each have the error (an agent's tool call, a view's message); the log is the one
+      // place it shows when the launch came from a view or a visit. Refusing to start one while the
+      // daemon stops is no failure.
+      if (!this.stopping.signal.aborted) this.logger.warn({ err, browser: labelOf(owner) }, 'browser launch failed')
       throw err
     })
     this.launching.set(key, launch)
@@ -1422,7 +1467,7 @@ export class BrowserManager {
       try {
         this.onEvent(browser, method, params, sessionId)
       } catch (err) {
-        log(`${labelOf(owner)}: ${method} not followed: ${messageOf(err)}`)
+        this.logger.warn({ err, browser: labelOf(owner), method }, 'browser event not followed')
       }
     })
     cdp.on('close', () => this.lost(browser, 'its connection closed'))
@@ -2078,10 +2123,6 @@ export class BrowserManager {
  * stop the daemon. A failed switch only leaves the view on its previous frame.
  */
 function ignore(): void {}
-
-function log(message: string): void {
-  process.stderr.write(`[browser] ${message}\n`)
-}
 
 function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err)

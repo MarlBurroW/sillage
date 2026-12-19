@@ -18,7 +18,7 @@ import { ClaudeAdapter } from './claude/adapter.js'
 import type { CliBinary } from './cli-binary.js'
 import { CodexAdapter } from './codex/adapter.js'
 import { GrokAdapter } from './grok/adapter.js'
-import { OpencodeAdapter } from './opencode/adapter.js'
+import { OpencodeAdapter, type OpencodeStores } from './opencode/adapter.js'
 import type { AgentRunner, RunnerContext } from './types.js'
 
 export class ForkError extends Error {}
@@ -144,11 +144,11 @@ export class AgentRegistry {
   }
 }
 
-export function createAgentRegistry(config: Config): AgentRegistry {
+export function createAgentRegistry(config: Config, stores: { opencode?: OpencodeStores } = {}): AgentRegistry {
   return new AgentRegistry([
     new ClaudeAdapter(config),
     new CodexAdapter(config),
-    new OpencodeAdapter(config),
+    new OpencodeAdapter(config, stores.opencode),
     new GrokAdapter(config),
     new AntigravityAdapter(config),
     new CopilotAdapter(config),

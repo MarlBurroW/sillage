@@ -13,6 +13,7 @@ import {
 import type { AgentRegistry } from '../agents/registry.js'
 import { createConversation } from '../conversations/create.js'
 import type { EventLog } from '../events/event-log.js'
+import { instanceCapabilities } from '../instance/profile.js'
 import type { AppContext } from '../context.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { readUserSettings, writeOnboarding } from '../settings/user-settings.js'
@@ -99,7 +100,7 @@ export class WelcomeConversations {
     if (card === 'address' && this.profile !== 'server') {
       throw new WelcomeRefusal('The address card exists in hosted Sillage only: skip that step.')
     }
-    if (card === 'remote' && (this.profile !== 'desktop' || !isAdmin)) {
+    if (card === 'remote' && (!instanceCapabilities(this.profile).remoteAccess || !isAdmin)) {
       throw new WelcomeRefusal('The remote access card exists in Sillage Desktop only: skip that step.')
     }
     let content: string | null = null

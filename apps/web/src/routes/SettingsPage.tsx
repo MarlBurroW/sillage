@@ -12,7 +12,6 @@ import { UpdateDot } from '../components/UpdateDot'
 import { AgentIcon } from '../components/AgentIcon'
 import { useMediaQuery } from '../lib/viewport'
 import { Field, IconButton, cx } from '../components/ui'
-import { SettingsHeader } from '../components/settings/SettingsKit'
 
 /**
  * Settings grouped by category.
@@ -446,6 +445,3 @@ export function SettingsLayout() {
     </div>
   )
 }
-
-/** Kept for sections not yet moved to the settings kit: same header, same place. */
-export const SectionHeader = SettingsHeader

@@ -46,8 +46,7 @@ async function harness(t: TestContext, { ghGetsToken = false } = {}) {
   const log = new EventLog(db)
   const credentials = new GitCredentialStore(db, randomBytes(32))
   const access = new GitAccessRequests(log, sessions, credentials, () => ghGetsToken)
-  const requests = new AgentRequests({ db, config: {} as Config }, sessions, {} as AgentRegistry, undefined, undefined, undefined, undefined, log)
-  requests.setGitAccess(access)
+  const requests = new AgentRequests({ db, config: {} as Config }, { sessions, registry: {} as AgentRegistry, log, gitAccess: access })
 
   // Through the real MCP server, as an agent calls it.
   const mcp = async (args: object) => {

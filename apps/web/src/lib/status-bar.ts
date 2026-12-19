@@ -10,7 +10,7 @@ import { queryKeys } from './query-keys'
  * choice. Presentation lives in `components/chat/status-bar`; live values in `status-data.ts`.
  */
 
-export const STATUS_ITEM_KEYS = [
+const STATUS_ITEM_KEYS = [
   'cli', 'quota', 'context', 'tokens', 'lastTurn', 'cost', 'agents', 'clock',
   'model', 'version', 'worktree', 'files', 'tools', 'previews', 'shortcuts',
 ] as const
@@ -35,7 +35,7 @@ export interface LineItem<K extends string> {
   windows: StatusBarWindows
 }
 
-export interface StatusItemSpec extends LineItemSpec<StatusItemKey> {
+interface StatusItemSpec extends LineItemSpec<StatusItemKey> {
   /**
    * CLIs whose sessions report it, null for every CLI. Read from the adapters
    * (`apps/server/src/agents`) for Claude Code 2.1.332, Codex 0.172.0 and the other targets of
@@ -116,7 +116,7 @@ export function resolveStatusBar(stored: StatusBarItem[] | null | undefined): St
 }
 
 /** The stored form: no nulls, and only the fields an item uses. */
-export function storeLine<K extends string>(items: LineItem<K>[]): StatusBarItem[] {
+function storeLine<K extends string>(items: LineItem<K>[]): StatusBarItem[] {
   return items.map((item) => ({
     key: item.key,
     on: item.on,

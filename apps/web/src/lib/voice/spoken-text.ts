@@ -7,7 +7,7 @@ import type { Phrases } from './phrases'
  */
 
 /** Names for the references Sillage turns into links, in the language spoken. */
-export type SpokenWords = Pick<Phrases, 'session' | 'card'>
+type SpokenWords = Pick<Phrases, 'session' | 'card'>
 
 /** Long enough for the voice to find its tone, short enough for the next passage to be ready. */
 const MIN_PASSAGE = 60

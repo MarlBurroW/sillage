@@ -32,7 +32,7 @@ function stageOf(voice: VoiceSnapshot, running: boolean, asking: 'voice' | 'scre
 
 const MOODS: Partial<Record<Stage, MarkMood>> = { failed: 'off', muted: 'off', working: 'work', transcribing: 'work', offline: 'work' }
 
-export interface VoiceModeProps {
+interface VoiceModeProps {
   target: VoiceTarget
   /** Null for a draft. */
   conversationId: string | null

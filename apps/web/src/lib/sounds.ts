@@ -13,23 +13,23 @@ export const SOUND_EVENTS = ['done', 'attention', 'problem'] as const
 export type SoundEvent = (typeof SOUND_EVENTS)[number]
 
 export const SOUND_PRESETS = ['chime', 'bell', 'pop', 'twoTone', 'descend'] as const
-export type SoundPreset = (typeof SOUND_PRESETS)[number]
+type SoundPreset = (typeof SOUND_PRESETS)[number]
 export type SoundChoice = 'off' | 'custom' | SoundPreset
 
-export interface SoundPrefs {
+interface SoundPrefs {
   enabled: boolean
   /** 0 to 1. */
   volume: number
   choices: Record<SoundEvent, SoundChoice>
 }
 
-export interface CustomSound {
+interface CustomSound {
   name: string
   dataUrl: string
 }
 
 /** Stored as a data URL in localStorage, whose quota is a few megabytes for the whole origin. */
-export const MAX_CUSTOM_SOUND_BYTES = 512 * 1024
+const MAX_CUSTOM_SOUND_BYTES = 512 * 1024
 
 const PREFS_KEY = 'sillage.sounds'
 const customKey = (event: SoundEvent) => `sillage.sounds.custom.${event}`
@@ -102,7 +102,7 @@ export function useSoundPrefs(): SoundPrefs {
   return useSyncExternalStore(subscribe, () => prefs, () => prefs)
 }
 
-export function readCustomSound(event: SoundEvent): CustomSound | null {
+function readCustomSound(event: SoundEvent): CustomSound | null {
   if (!(event in customs)) customs[event] = readJson<CustomSound>(customKey(event))
   return customs[event] ?? null
 }

@@ -1,5 +1,6 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import type { FastifyInstance } from 'fastify'
+import type { LifecycleRegistry } from '../../lifecycle/registry.js'
 import { migrationState } from '../../migrations.js'
 import { CURRENT_VERSION } from '../../update/version.js'
 
@@ -16,20 +17,27 @@ const LOOP_STALL_MS = 1000
  * every session, so a synchronous query or a large parse stalls them all) and whether the database
  * was migrated by a newer release.
  */
-export function registerHealthRoutes(app: FastifyInstance): void {
+export function registerHealthRoutes(app: FastifyInstance, lifecycle: LifecycleRegistry): void {
   const histogram = monitorEventLoopDelay({ resolution: 20 })
-  histogram.enable()
   let loop = { p99Ms: 0, maxMs: 0 }
-  const timer = setInterval(() => {
-    loop = { p99Ms: Math.round(histogram.percentile(99) / 1e6), maxMs: Math.round(histogram.max / 1e6) }
-    histogram.reset()
-    // After the fact, a stuck session is otherwise unexplained: say when the daemon stopped answering.
-    if (loop.maxMs >= LOOP_STALL_MS) app.log.warn({ loopMaxMs: loop.maxMs, loopP99Ms: loop.p99Ms }, 'event loop stalled')
-  }, LOOP_WINDOW_MS)
-  timer.unref()
-  app.addHook('onClose', async () => {
-    clearInterval(timer)
-    histogram.disable()
+  let timer: NodeJS.Timeout | null = null
+  // Measured from the start of the services, as soon as anything can stall the loop.
+  lifecycle.add({
+    name: 'loopDelay',
+    start: () => {
+      histogram.enable()
+      timer = setInterval(() => {
+        loop = { p99Ms: Math.round(histogram.percentile(99) / 1e6), maxMs: Math.round(histogram.max / 1e6) }
+        histogram.reset()
+        // After the fact, a stuck session is otherwise unexplained: say when the daemon stopped answering.
+        if (loop.maxMs >= LOOP_STALL_MS) app.log.warn({ loopMaxMs: loop.maxMs, loopP99Ms: loop.p99Ms }, 'event loop stalled')
+      }, LOOP_WINDOW_MS)
+      timer.unref()
+    },
+    stop: () => {
+      if (timer) clearInterval(timer)
+      histogram.disable()
+    },
   })
 
   app.get('/api/health', async () => {

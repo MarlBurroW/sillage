@@ -16,6 +16,7 @@ import {
   restoreSnapshot,
 } from '../checkpoints.js'
 import { serialized } from '../git-workflow.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 /** Open checkpoint for the current turn: before snapshot captured, after snapshot awaiting completion. Retain tool-touched files to distinguish turn work from files introduced by pulls. */
 interface ActiveCheckpoint {
@@ -73,7 +74,7 @@ export class TurnCheckpoints {
       this.fail(conversationId, active.key, 'The message did not reach the CLI.')
     } catch (err) {
       // The delivery may have failed on the journal itself, or on a conversation deleted meanwhile.
-      console.warn(`[checkpoints] abandoned checkpoint not journaled (${conversationId}):`, err)
+      subsystemLogger('checkpoints', { conversationId }).warn({ err }, 'abandoned checkpoint not journaled')
     }
   }
 
@@ -93,7 +94,7 @@ export class TurnCheckpoints {
       () => true,
       (err: unknown) => {
         if (!(err instanceof CheckpointError && err.code === 'checkpoint_not_repository')) {
-          console.warn(`[checkpoints] could not capture before the turn (${conversation.id}):`, err)
+          subsystemLogger('checkpoints', { conversationId: conversation.id }).warn({ err }, 'could not capture before the turn')
         }
         return false
       },
@@ -168,7 +169,7 @@ export class TurnCheckpoints {
       }
     })().catch((err: unknown) => {
       // Conversations may disappear during capture, leaving no journal to write.
-      console.warn(`[checkpoints] capture after the turn lost (${conversationId}):`, err)
+      subsystemLogger('checkpoints', { conversationId }).warn({ err }, 'capture after the turn lost')
     })
   }
 
@@ -207,7 +208,7 @@ export class TurnCheckpoints {
     try {
       await copyCheckpoints(this.workingDirectory(toId), fromId, toId)
     } catch (err) {
-      console.warn(`[checkpoints] could not copy on fork (${fromId} -> ${toId}):`, err)
+      subsystemLogger('checkpoints', { conversationId: toId }).warn({ err, from: fromId }, 'could not copy on fork')
     }
   }
 
@@ -218,7 +219,7 @@ export class TurnCheckpoints {
     try {
       await deleteCheckpoints(this.workingDirectory(conversationId), conversationId)
     } catch (err) {
-      console.warn(`[checkpoints] could not clean up (${conversationId}):`, err)
+      subsystemLogger('checkpoints', { conversationId }).warn({ err }, 'could not clean up')
     }
   }
 }

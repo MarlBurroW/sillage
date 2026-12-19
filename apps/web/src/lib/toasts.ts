@@ -38,9 +38,9 @@ export interface AppUpdatedNotice {
   range: WhatsNewRange
 }
 
-export type ToastNotice = InAppNotification | ActionRunNotice | CardLaunchNotice | AppUpdatedNotice
+type ToastNotice = InAppNotification | ActionRunNotice | CardLaunchNotice | AppUpdatedNotice
 
-export interface Toast {
+interface Toast {
   id: string
   notification: ToastNotice
   /** The kept notification behind a server toast, whose buttons act on it. */

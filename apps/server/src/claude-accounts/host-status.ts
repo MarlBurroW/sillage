@@ -3,7 +3,7 @@ import { promisify } from 'node:util'
 import { eq } from 'drizzle-orm'
 import { appSettings, users, type Db } from '@sillage/db'
 import { claudeLoginExpiry, type ClaudeHostLoginDto, type NotificationSource } from '@sillage/protocol'
-import type { FastifyBaseLogger } from 'fastify'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 import { CachedProbe } from '../agents/cached-probe.js'
 import { launchOf } from '../agents/launch.js'
 import { agentProcessEnv } from '../agents/process-env.js'
@@ -61,6 +61,7 @@ export class ClaudeHostStatus {
     private readonly notifications: Pick<Notifications, 'dispatch' | 'resolve'>,
     probe: (binary: string) => Promise<string> = readStatus,
     private readonly enabled = true,
+    private readonly logger: Logger = subsystemLogger('claude-host'),
   ) {
     this.cache = new CachedProbe(CACHE_MS, async () => {
       if (!this.enabled) return UNKNOWN
@@ -73,10 +74,10 @@ export class ClaudeHostStatus {
     return { ...state, checkedAt: fetchedAt }
   }
 
-  start(logger: FastifyBaseLogger): void {
+  start(): void {
     if (this.timer || !this.enabled) return
     this.stopped = false
-    const tick = () => { this.check().catch(() => logger.warn('Could not deliver the Claude host sign-in warning.')) }
+    const tick = () => { this.check().catch(() => this.logger.warn('Could not deliver the Claude host sign-in warning.')) }
     this.timer = setInterval(tick, CHECK_MS)
     this.timer.unref()
     tick()

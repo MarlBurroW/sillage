@@ -3,6 +3,8 @@ import { and, asc, eq, inArray } from 'drizzle-orm'
 import { browserProfiles, browserProfileSites, projects, type BrowserProfileRow, type BrowserProfileSiteRow, type Db } from '@sillage/db'
 import { BROWSER_SITE_DEFAULT_INTERVAL, type BrowserLaunchCode, type BrowserProfileSiteDto, type BrowserSiteStatus, type NotificationSource } from '@sillage/protocol'
 import type { Notifications } from '../notifications/dispatcher.js'
+import { PeriodicTask } from '../lifecycle/periodic-task.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 import { BrowserLaunchError } from './chromium.js'
 import type { BrowserCookie, BrowserManager, SiteVisit } from './manager.js'
 
@@ -223,36 +225,38 @@ export class BrowserSiteRefusal extends Error {
  * hundred MB), and on demand from the interface. Visits of one profile run one after another.
  */
 export class BrowserSiteKeeper {
-  private timer: NodeJS.Timeout | null = null
-  private notifications: Notifications | null = null
+  /** A failed pass is as silent as a failed visit: each visit records its own outcome on its site. */
+  private readonly loop: PeriodicTask
   private readonly chains = new Map<string, Promise<unknown>>()
   private readonly refreshing = new Set<string>()
   /** Failed visits in a row, per site. */
   private readonly failures = new Map<string, number>()
   /** Profiles whose owner was told that they do not open. */
   private readonly unopenedProfiles = new Set<string>()
-  private ticking = false
   private stopped = false
 
-  constructor(private readonly db: Db, private readonly browsers: BrowserManager) {}
-
-  /** Where change notifications go; without it (tests), statuses still update. */
-  setNotifications(notifications: Notifications): void {
-    this.notifications = notifications
+  constructor(
+    private readonly db: Db,
+    private readonly browsers: BrowserManager,
+    /** Where change notifications go; without it (tests), statuses still update. */
+    private readonly notifications: Pick<Notifications, 'dispatch' | 'resolve'> | null = null,
+    /** The browsers': a site is one of their profiles' and logs as such. */
+    private readonly logger: Logger = subsystemLogger('browser'),
+  ) {
+    this.loop = new PeriodicTask({ name: 'browser site pass', everyMs: 60_000, run: (signal) => this.pass(Date.now(), signal).catch(() => {}), logger })
   }
 
   start(): void {
-    if (this.timer) return
-    this.stopped = false
-    this.timer = setInterval(() => { this.tick().catch(() => {}) }, 60_000)
-    this.timer.unref()
+    this.loop.start()
   }
 
-  /** A visit under way loses its browser as the daemon stops, which says nothing of its site. */
-  stop(): void {
-    if (this.timer) clearInterval(this.timer)
-    this.timer = null
+  /**
+   * A visit under way loses its browser as the daemon stops, which says nothing of its site.
+   * Waits for the pass in progress (bounded, `PeriodicTask`), whose visits then end at once.
+   */
+  stop(): Promise<void> {
     this.stopped = true
+    return this.loop.stop()
   }
 
   toDto(row: BrowserProfileSiteRow): BrowserProfileSiteDto {
@@ -403,19 +407,21 @@ export class BrowserSiteKeeper {
    * Each pass first follows what open profile browsers signed in to (someone may be signing in
    * right now), then visits due sites, grouped by profile, one profile after another.
    */
-  async tick(now = Date.now()): Promise<void> {
-    if (this.ticking) return
-    this.ticking = true
-    try {
-      for (const profileId of this.browsers.runningProfileIds()) await this.discover(profileId).catch(() => [])
-      const due = this.db.select().from(browserProfileSites).all().filter((site) => !this.refreshing.has(site.id) && this.isDue(site, now))
-      const byProfile = new Map<string, string[]>()
-      for (const site of due) byProfile.set(site.profileId, [...(byProfile.get(site.profileId) ?? []), site.id])
-      for (const ids of byProfile.values()) {
-        for (const id of ids) await this.refresh(id).catch(() => {})
+  tick(now = Date.now()): Promise<void> {
+    return this.loop.tick((signal) => this.pass(now, signal))
+  }
+
+  private async pass(now: number, signal: AbortSignal): Promise<void> {
+    for (const profileId of this.browsers.runningProfileIds()) await this.discover(profileId).catch(() => [])
+    const due = this.db.select().from(browserProfileSites).all().filter((site) => !this.refreshing.has(site.id) && this.isDue(site, now))
+    const byProfile = new Map<string, string[]>()
+    for (const site of due) byProfile.set(site.profileId, [...(byProfile.get(site.profileId) ?? []), site.id])
+    for (const ids of byProfile.values()) {
+      for (const id of ids) {
+        // Still due at the next start.
+        if (signal.aborted) return
+        await this.refresh(id).catch(() => {})
       }
-    } finally {
-      this.ticking = false
     }
   }
 
@@ -454,7 +460,7 @@ export class BrowserSiteKeeper {
         siteState: 'unopened',
       },
       toast: { kind: 'browserSite', profileId: profile.id, profileName: profile.name, domain: null, state: 'unopened', reason: err.code },
-    }).catch((dispatchErr: unknown) => process.stderr.write(`[browser-sites] notification failed: ${String(dispatchErr)}\n`))
+    }).catch((err: unknown) => this.logger.warn({ err, profileId: profile.id }, 'followed site notification failed'))
   }
 
   /** Nothing left to tell of it: it opened, or it is deleted. */
@@ -497,7 +503,7 @@ export class BrowserSiteKeeper {
       updatedAt: now,
     }).where(eq(browserProfileSites.id, siteId)).run().changes
     if (changed === 0) return null
-    await this.announce(site, outcome.status).catch((err: unknown) => process.stderr.write(`[browser-sites] notification failed: ${String(err)}\n`))
+    await this.announce(site, outcome.status).catch((err: unknown) => this.logger.warn({ err, siteId }, 'followed site notification failed'))
     return this.db.select().from(browserProfileSites).where(eq(browserProfileSites.id, siteId)).get() ?? null
   }
 

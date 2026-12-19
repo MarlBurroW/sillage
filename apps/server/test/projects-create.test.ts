@@ -34,7 +34,7 @@ async function harness(t: TestContext, cloneJobs = {} as CloneJobs) {
   registerErrorHandler(app)
   const ctx = { db, config: { paths: { data: dir, database: join(dir, 'test.sqlite') } } as Config }
   // Exercise project creation only; other collaborators are never invoked.
-  registerProjectRoutes(app, ctx, {} as AttachmentStore, cloneJobs, { aliveCount: () => 0 } as unknown as TerminalManager)
+  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs, terminals: { aliveCount: () => 0 } as unknown as TerminalManager })
   registerUserSettingsRoutes(app, ctx)
   registerFsRoutes(app, ctx as never)
   t.after(() => app.close())

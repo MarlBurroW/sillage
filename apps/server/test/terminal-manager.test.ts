@@ -12,10 +12,10 @@ import { TerminalManager, type TerminalBell, type TerminalSubscriber } from '../
 // POSIX commands; Windows runs terminals through the desktop launch check.
 const posix = { skip: process.platform === 'win32' }
 
-async function setup(t: { after: (fn: () => Promise<void>) => void }) {
+async function setup(t: { after: (fn: () => Promise<void>) => void }, options: ConstructorParameters<typeof TerminalManager>[1] = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-terminals-'))
   const config = { paths: { data: join(dir, 'data') }, limits: { ptyIdleTimeoutMin: 5 } } as unknown as Config
-  const terminals = new TerminalManager(config)
+  const terminals = new TerminalManager(config, options)
   t.after(async () => {
     await terminals.shutdown()
     await rm(dir, { recursive: true, force: true })
@@ -94,9 +94,8 @@ test('every viewer hears the final size, so a claim that lost a race learns it',
 })
 
 test('a bell notifies only when nobody is watching, at most once per interval', posix, async (t) => {
-  const { dir, terminals } = await setup(t)
   const bells: TerminalBell[] = []
-  terminals.onBell((bell) => bells.push(bell))
+  const { dir, terminals } = await setup(t, { bell: (bell) => bells.push(bell) })
   let watching = true
   const opened = terminals.open('project', dir, { command: 'printf "\\a"; sleep 0.3; printf "\\a"; sleep 0.3; printf "\\a"; sleep 0.3', title: 'bell', actionId: null }, 'user-1')
   const view = viewer()

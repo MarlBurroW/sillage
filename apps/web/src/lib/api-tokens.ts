@@ -16,7 +16,7 @@ export function useApiTokens() {
   })
 }
 
-export interface CreateApiTokenInput {
+interface CreateApiTokenInput {
   label: string
   scopes: ApiScope[]
   projectIds: string[]

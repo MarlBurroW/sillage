@@ -24,7 +24,7 @@ function foldChar(character: string): string {
     .toLowerCase()
 }
 
-export function fold(text: string): string {
+function fold(text: string): string {
   let folded = ''
   for (const character of text) folded += foldChar(character)
   return folded

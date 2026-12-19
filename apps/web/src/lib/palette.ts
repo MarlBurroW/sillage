@@ -66,7 +66,7 @@ const KIND_ORDER: Record<PaletteKind, number> = {
   message: 10,
 }
 
-export interface PaletteField extends FuzzyField {
+interface PaletteField extends FuzzyField {
   /**
    * Display field to highlight: title, detail line, or neither for filtering-only fields such as
    * project name or result kind.
@@ -116,7 +116,7 @@ export type PaletteStep =
       submit: (text: string) => void
     }
 
-export type PaletteTarget =
+type PaletteTarget =
   | { type: 'navigate'; to: string }
   | { type: 'file'; projectId: string; path: string }
   | { type: 'run'; run: () => void }
@@ -372,13 +372,13 @@ export function scopePalette(groups: readonly PaletteGroup[], scopeId: string): 
  * Kind names typed as words keep working; the prefix is the short form that never collides with
  * a title containing the word.
  */
-export const PALETTE_PREFIXES = {
+const PALETTE_PREFIXES = {
   '>': ['command', 'action', 'setting'],
   '#': ['card'],
   '/': ['file'],
 } as const satisfies Record<string, readonly PaletteKind[]>
 
-export type PalettePrefix = keyof typeof PALETTE_PREFIXES
+type PalettePrefix = keyof typeof PALETTE_PREFIXES
 
 export function parsePaletteQuery(raw: string): { prefix: PalettePrefix | null; text: string } {
   const trimmed = raw.trimStart()

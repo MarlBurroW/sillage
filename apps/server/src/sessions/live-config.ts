@@ -4,6 +4,7 @@ import { parseAgentConfig, type ConversationStatus } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import { DomainError, conflict } from '../errors.js'
 import type { RunnerPool } from './runner-pool.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 /** What live reconfiguration needs from the session manager. */
 export interface LiveConfigHooks {
@@ -90,9 +91,7 @@ export class LiveConfig {
         if (row?.projectId !== projectId) continue
       }
       managed.runner.reloadSkillLibrary().catch((err: unknown) => {
-        process.stderr.write(
-          `[skills ${conversationId}] reload failed: ${err instanceof Error ? err.message : String(err)}\n`,
-        )
+        subsystemLogger('sessions', { conversationId }).warn({ err }, 'skill library not reloaded')
       })
     }
   }
@@ -111,9 +110,7 @@ export class LiveConfig {
         || (row.projectId !== null && (row.projectId === scopedProject || row.projectId === formerProjectId))
       if (!concerned) continue
       this.reload(conversationId).catch((err: unknown) => {
-        process.stderr.write(
-          `[mcp ${conversationId}] reconfiguration failed: ${err instanceof Error ? err.message : String(err)}\n`,
-        )
+        subsystemLogger('sessions', { conversationId }).warn({ err }, 'MCP reconfiguration failed')
       })
     }
   }

@@ -1,11 +1,16 @@
+import { subsystemLogger } from './logging/logger.js'
+
 /**
  * Background work started without `await`: timers, sweeps, the delivery that follows an
  * accepted message. One daemon hosts every session, so a rejection nobody observes must cost a
  * log line, not the process. Prefer this to a bare `void` whenever the callee can reject, which
  * includes any path that writes to SQLite (a deleted conversation, a busy database).
+ *
+ * The line goes through the process logger (`main.ts` installs the root one), under `daemon`,
+ * with the label as `task`: callers have no logger of their own to hand over.
  */
 export function detach(promise: Promise<unknown>, label: string): void {
-  promise.catch((err: unknown) => console.error(`sillage: ${label} failed`, err))
+  promise.catch((err: unknown) => subsystemLogger('daemon').error({ err, task: label }, `${label} failed`))
 }
 
 type FaultHandlers = {
@@ -38,16 +43,16 @@ export function faultHandlers({ onFatal, deadlineMs = 10_000, exit = (code) => p
   let fatal = false
   return {
     onRejection(reason: unknown): void {
-      console.error('sillage: unhandled rejection, daemon kept running', reason)
+      subsystemLogger('daemon').error({ err: reason }, 'unhandled rejection, daemon kept running')
     },
     onException(err: unknown): void {
-      console.error('sillage: uncaught exception, shutting down', err)
+      subsystemLogger('daemon').fatal({ err }, 'uncaught exception, shutting down')
       if (fatal) return
       fatal = true
       // The shutdown itself may hang or throw; the deadline still ends the process.
       setTimeout(() => exit(1), deadlineMs).unref()
       onFatal(err)
-        .catch((shutdownErr: unknown) => console.error('sillage: shutdown after a fatal error failed', shutdownErr))
+        .catch((shutdownErr: unknown) => subsystemLogger('daemon').error({ err: shutdownErr }, 'shutdown after a fatal error failed'))
         .finally(() => exit(1))
     },
   }

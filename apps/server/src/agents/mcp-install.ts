@@ -19,6 +19,7 @@ import { badRequest, conflict, forbidden, Refusal } from '../errors.js'
 import type { SecretStore } from '../secrets/store.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { rowToMcpServer } from './mcp-registry.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 /**
  * Agent-proposed MCP servers.
@@ -291,6 +292,6 @@ async function notify(sessions: McpInstallDeps['sessions'], conversationId: stri
     await sessions.sendMessage(conversationId, randomUUID(), lines.join('\n'))
   } catch (err) {
     // The registry write already succeeded; a message lost to a stopped session is not a failure.
-    process.stderr.write(`[mcp-install ${conversationId}] agent not notified: ${err instanceof Error ? err.message : String(err)}\n`)
+    subsystemLogger('mcp', { conversationId }).info({ err }, 'agent not told of the MCP install answer')
   }
 }

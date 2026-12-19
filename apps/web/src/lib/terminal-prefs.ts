@@ -5,7 +5,7 @@ import { createPreference } from './preference'
  * this browser rather than following the account. Every open terminal follows a change at once.
  */
 
-export const TERMINAL_FONT_SIZE = { min: 9, max: 24, default: 13 } as const
+const TERMINAL_FONT_SIZE = { min: 9, max: 24, default: 13 } as const
 
 export const terminalFontSize = createPreference<number>({
   key: 'sillage.terminal.fontSize',

@@ -56,7 +56,7 @@ export function outputText(output: unknown, maxChars = Infinity): string | null 
   return null
 }
 
-export interface ImageBlock {
+interface ImageBlock {
   mediaType: string
   data: string
 }
@@ -74,10 +74,6 @@ export function imageBlocks(output: unknown): ImageBlock[] {
     return typeof mediaType === 'string' && /^image\//.test(mediaType) && typeof data === 'string' && data.length > 0
       ? [{ mediaType, data }] : []
   })
-}
-
-export function imageBlock(output: unknown): ImageBlock | null {
-  return imageBlocks(output)[0] ?? null
 }
 
 /** Nonempty output lines for tools returning one result per line. */

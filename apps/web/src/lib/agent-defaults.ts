@@ -64,7 +64,7 @@ function useSaveAgentDefault() {
   })
 }
 
-export interface AgentDefaultState {
+interface AgentDefaultState {
   /** Settings loaded: before that, nothing can tell whether the session differs. */
   ready: boolean
   /** The session's settings are already this CLI's account defaults. */
@@ -127,7 +127,7 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener) }
 }
 
-export interface AgentDefaultOffer {
+interface AgentDefaultOffer {
   agent: AgentKind
   saving: boolean
   accept: () => void

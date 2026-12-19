@@ -31,6 +31,7 @@ import { registerProjectRoutes } from '../src/http/routes/projects.js'
 import { registerScheduleRoutes } from '../src/http/routes/schedules.js'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import type { AutomationReceiver } from '../src/automations/receiver.js'
+import { runCheck, type CheckContext } from '../src/scheduler/check.js'
 import type { TaskScheduler } from '../src/scheduler/task-scheduler.js'
 import { registerCardRoutes } from '../src/http/routes/cards.js'
 import { registerWorktreeRoutes } from '../src/http/routes/worktrees.js'
@@ -108,7 +109,7 @@ async function harness(t: TestContext) {
   registerTopicRoutes(app, ctx)
   registerMemoryRoutes(app, ctx)
   registerFileRoutes(app, ctx)
-  registerProjectRoutes(app, ctx, {} as AttachmentStore, {} as CloneJobs, { aliveCount: () => 0 } as unknown as TerminalManager)
+  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: { aliveCount: () => 0 } as unknown as TerminalManager })
   registerSecretRoutes(app, ctx, secrets)
   // The host sign-in never starts a CLI here: what is checked is who may renew it.
   const hostLogin = { startHost: async () => ({ loginId: 'l', kind: 'host', state: 'waiting_code', authUrl: null, errorCode: null, error: null, account: null }) }
@@ -142,7 +143,7 @@ async function harness(t: TestContext) {
   // No CLI runs: handing the browser tools to a session is checked for who may ask. The live view
   // is a WebSocket route: the plugin goes first.
   await app.register((await import('@fastify/websocket')).default)
-  registerBrowserRoutes(app, ctx, browsers, { isWarm: () => false, reloadConfig: async () => {} })
+  registerBrowserRoutes(app, ctx, { browsers, sessions: { isWarm: () => false, reloadConfig: async () => {} } })
   t.after(() => browsers.shutdown())
   t.after(() => app.close())
 
@@ -920,7 +921,9 @@ test('scheduled tasks: viewers read a project’s, its creator or owner changes 
   })
   registerErrorHandler(app)
   const registry = { adapter: () => ({ resolveDefaults: async (config: unknown) => config }) } as unknown as AgentRegistry
-  registerScheduleRoutes(app, ctx, {} as SessionManager, registry, {} as TaskScheduler, { key: randomBytes(32) } as unknown as AutomationReceiver)
+  // Check trials run for real: the scheduler's own wrapper only adds stopping on shutdown.
+  const tasks = { testCheck: (script: string, context: CheckContext) => runCheck(script, context) } as unknown as TaskScheduler
+  registerScheduleRoutes(app, ctx, { sessions: {} as SessionManager, registry, tasks, automations: { key: randomBytes(32) } as unknown as AutomationReceiver })
   t.after(() => app.close())
   const call = async (user: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => {
     const response = await app.inject({ method, url, headers: { 'x-user': user }, ...(payload ? { payload } : {}) })

@@ -13,7 +13,7 @@ import { conversations, openDatabase, projects, runMigrations, users } from '@si
 import type { ServerMessage } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import type { EventLog } from '../src/events/event-log.js'
-import type { Notifications } from '../src/notifications/dispatcher.js'
+import { PresencePort } from '../src/notifications/presence.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import type { AttachmentStore } from '../src/attachments/store.js'
@@ -30,7 +30,8 @@ import { registerActionRoutes } from '../src/http/routes/actions.js'
 import type { ActionRunner } from '../src/actions/actions.js'
 import type { TaskScheduler } from '../src/scheduler/task-scheduler.js'
 import { registerV1Routes } from '../src/http/v1/index.js'
-import { LIST_ROUTES, registerWebSocketHub } from '../src/ws/hub.js'
+import { LifecycleRegistry } from '../src/lifecycle/registry.js'
+import { CLOSE_HANDSHAKE_MS, LIST_ROUTES, registerWebSocketHub } from '../src/ws/hub.js'
 
 async function database(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-ws-hub-'))
@@ -62,7 +63,7 @@ function authenticate(app: FastifyInstance, db: Awaited<ReturnType<typeof databa
 function stubSessions(warm: string[] = []) {
   return {
     statusBus: new EventEmitter(),
-    setNotifier: () => {},
+   
     warmConversationIds: () => warm,
     isWarm: (id: string) => warm.includes(id),
     backgroundCount: () => 2,
@@ -83,10 +84,10 @@ async function hub(t: TestContext, warm: string[] = []) {
   app.put('/api/conversations/:id/favorite', async () => ({ favorite: true }))
   app.post('/api/conversations/:id/read', async () => ({ lastReadSeq: 1 }))
 
-  await registerWebSocketHub(app, ctx, {} as EventLog, sessions, { setPresence: () => {} } as unknown as Notifications)
+  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions, presence: new PresencePort() })
   await app.ready()
   // Terminate both ends abruptly: graceful closure awaits peer replies that
-  // `injectWS` simulated streams do not forward, making `ws` wait 30 s.
+  // `injectWS` simulated streams do not forward, making `ws` wait `CLOSE_HANDSHAKE_MS`.
   t.after(async () => {
     for (const client of app.websocketServer.clients) client.terminate()
     await app.close()
@@ -186,7 +187,7 @@ test('une montée en WebSocket refusée avant le hub voit sa connexion fermée p
   app.addHook('onRequest', async () => {
     throw Object.assign(new Error('forbidden'), { statusCode: 403 })
   })
-  await registerWebSocketHub(app, ctx, {} as EventLog, stubSessions(), { setPresence: () => {} } as unknown as Notifications)
+  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions: stubSessions(), presence: new PresencePort() })
   await app.listen({ port: 0, host: '127.0.0.1' })
   const { port } = app.server.address() as AddressInfo
   const socket = connect(port, '127.0.0.1')
@@ -208,16 +209,49 @@ test('une montée en WebSocket refusée avant le hub voit sa connexion fermée p
   assert.ok(closed, 'le serveur a gardé la connexion de la montée qu’il a refusée')
 })
 
+test('un serveur qui s’arrête n’attend pas le client qui ne répond plus à sa fermeture', async (t) => {
+  const { db, ctx } = await database(t)
+  const app = Fastify()
+  authenticate(app, db)
+  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions: stubSessions(), presence: new PresencePort() })
+  await app.listen({ port: 0, host: '127.0.0.1' })
+  const { port } = app.server.address() as AddressInfo
+  // A tab on a laptop gone to sleep, as the server sees it: the connection stays up, the
+  // server's frames arrive, nothing ever answers them.
+  const socket = connect(port, '127.0.0.1')
+  let answer = ''
+  socket.on('data', (chunk) => (answer += chunk))
+  const gone = once(socket, 'close').then(() => true)
+  // After the assertions, so a regression still lets the server finish stopping.
+  t.after(async () => {
+    socket.destroy()
+    await app.close()
+  })
+  socket.write([
+    'GET /api/ws HTTP/1.1', `Host: 127.0.0.1:${port}`, 'Connection: Upgrade', 'Upgrade: websocket',
+    'Sec-WebSocket-Version: 13', 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==', 'x-user: owner', '', '',
+  ].join('\r\n'))
+  for (let i = 0; i < 100 && !answer.startsWith('HTTP/1.1 101'); i++) await delay(20)
+  assert.match(answer, /^HTTP\/1\.1 101 /)
+
+  // `ws` waited 30 s for the client's closing frame, past the shutdown's 12 s deadline.
+  const started = Date.now()
+  const closed = await Promise.race([app.close().then(() => true), delay(CLOSE_HANDSHAKE_MS + 2000, false)])
+  assert.ok(closed, 'la fermeture du serveur attend encore le client muet')
+  assert.ok(Date.now() - started >= CLOSE_HANDSHAKE_MS - 50, 'le client a eu le temps de répondre')
+  assert.ok(await Promise.race([gone, delay(500, false)]), 'le serveur a lâché la connexion')
+})
+
 test('chaque route de LIST_ROUTES existe', async (t) => {
   const { ctx } = await database(t)
   const app = Fastify()
   // Collaborators are never invoked; only route registration matters.
   const sessions = stubSessions()
-  registerProjectRoutes(app, ctx, {} as AttachmentStore, {} as CloneJobs, {} as TerminalManager)
-  registerConversationRoutes(app, ctx, {} as EventLog, sessions, {} as AgentRegistry, {} as AttachmentStore, {} as WebhookService)
-  registerClaudeSessionRoutes(app, ctx, {} as EventLog, sessions, {} as AgentRegistry)
-  registerV1Routes(app, ctx, {} as EventLog, sessions, {} as AgentRegistry, {} as WebhookService)
-  registerScheduleRoutes(app, ctx, sessions, {} as AgentRegistry, {} as TaskScheduler, {} as AutomationReceiver)
+  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: {} as TerminalManager })
+  registerConversationRoutes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry, attachments: {} as AttachmentStore, webhooks: {} as WebhookService })
+  registerClaudeSessionRoutes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry })
+  registerV1Routes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry, webhooks: {} as WebhookService }, new LifecycleRegistry(app.log))
+  registerScheduleRoutes(app, ctx, { sessions, registry: {} as AgentRegistry, tasks: {} as TaskScheduler, automations: {} as AutomationReceiver })
   registerAutomationRoutes(app, ctx, {} as AutomationReceiver)
   registerActionRoutes(app, ctx, sessions, {} as ActionRunner)
   await app.ready()

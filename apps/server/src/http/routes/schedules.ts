@@ -15,11 +15,8 @@ import {
   type ScheduleCheckResultDto,
   type ScheduledTaskDto,
 } from '@sillage/protocol'
-import type { AgentRegistry } from '../../agents/registry.js'
-import type { AutomationReceiver } from '../../automations/receiver.js'
 import { createWebhook } from '../../automations/webhooks.js'
-import { checkStateDir, runCheck } from '../../scheduler/check.js'
-import type { TaskScheduler } from '../../scheduler/task-scheduler.js'
+import { checkStateDir } from '../../scheduler/check.js'
 import {
   approveScheduleCheck,
   createScheduledTask,
@@ -33,7 +30,7 @@ import {
   type TaskOwner,
 } from '../../scheduler/tasks.js'
 import { readableProjectsFilter, requireReadableProject } from '../../projects/access.js'
-import type { SessionManager } from '../../sessions/session-manager.js'
+import type { Services } from '../../composition.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
@@ -42,10 +39,7 @@ import { requireUser } from '../require-user.js'
 export function registerScheduleRoutes(
   app: FastifyInstance,
   ctx: AppContext,
-  sessions: SessionManager,
-  registry: AgentRegistry,
-  tasks: TaskScheduler,
-  automations: AutomationReceiver,
+  { sessions, registry, tasks, automations }: Pick<Services, 'sessions' | 'registry' | 'tasks' | 'automations'>,
 ): void {
   // Read on every call: configuration may be missing at registration time.
   const publicUrl = () => publicUrlOf(ctx.db, ctx.config)
@@ -168,7 +162,7 @@ export function registerScheduleRoutes(
     // A personal draft has no directory yet: an empty one stands in, removed after the trial.
     const scratch = !project && !task ? await mkdtemp(join(tmpdir(), 'sillage-check-cwd-')) : null
     try {
-      return await runCheck(body.script, {
+      return await tasks.testCheck(body.script, {
         taskId: task?.id ?? '',
         taskName: task?.name ?? '',
         projectId: project?.id ?? '',

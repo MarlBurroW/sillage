@@ -66,7 +66,7 @@ import { queryKeys } from '../lib/query-keys'
 const VoiceMode = lazyWithReload(() => import('../components/voice/VoiceMode'))
 
 /** The conversation shown in a window over another page, whose address is not the conversation's. */
-export interface ConversationForeground {
+interface ConversationForeground {
   /** As the page listed it, to show at once. */
   conversation: ConversationDto
   close: () => void

@@ -11,7 +11,7 @@ import { cx } from '../ui'
 const CAUTION_AT = 0.75
 const CRITICAL_AT = 0.9
 
-export function toneFor(utilization: number | null): string {
+function toneFor(utilization: number | null): string {
   if (utilization === null) return 'bg-line-strong'
   if (utilization >= CRITICAL_AT) return 'bg-critical'
   if (utilization >= CAUTION_AT) return 'bg-caution'

@@ -74,14 +74,18 @@ export class TurnUsageRecorder {
       && this.setting(ANTIGRAVITY_REPAIR_KEY) >= 1 && this.setting(CLAUDE_TOKENS_KEY) >= 1 && this.setting(ANTIGRAVITY_SUB_AGENT_KEY) >= 1
   }
 
-  /** Reads the journals once, in the background. Safe to call at every start. */
-  importHistory(): Promise<void> {
+  /**
+   * Reads the journals once, in the background. Safe to call at every start. An aborted `signal`
+   * ends it between two conversations, nothing marked done: the next start reads them again, and
+   * the rows already written are kept (the same turn is never written twice).
+   */
+  importHistory(signal?: AbortSignal): Promise<void> {
     if (this.historyReady()) return Promise.resolve()
-    this.history ??= this.readHistory().finally(() => { this.history = null })
+    this.history ??= this.readHistory(signal).finally(() => { this.history = null })
     return this.history
   }
 
-  private async readHistory(): Promise<void> {
+  private async readHistory(signal?: AbortSignal): Promise<void> {
     // Sub-agents are recorded live from now on: only what their rollouts hold before this start.
     const cutoff = Date.now()
     // First, so that journals read for the first time already give the corrected counters.
@@ -89,7 +93,8 @@ export class TurnUsageRecorder {
       repairAntigravityUsage(this.db)
       this.saveSetting(ANTIGRAVITY_REPAIR_KEY, 1)
     }
-    if (this.readHistoryVersion() < HISTORY_VERSION) await this.readJournals()
+    if (this.readHistoryVersion() < HISTORY_VERSION) await this.readJournals(signal)
+    if (signal?.aborted) return
     if (this.setting(SUB_AGENT_HISTORY_KEY) < 1) {
       await importCodexSubAgentUsage(this.db, this.codexHome, cutoff)
       this.saveSetting(SUB_AGENT_HISTORY_KEY, 1)
@@ -105,6 +110,7 @@ export class TurnUsageRecorder {
         where agent = 'claude'`)
       this.saveSetting(CLAUDE_TOKENS_KEY, 1)
     }
+    if (signal?.aborted) return
     if (this.setting(ANTIGRAVITY_SUB_AGENT_KEY) < 1) {
       await importAntigravitySubAgentUsage(this.db, this.antigravityHomes, cutoff)
       this.saveSetting(ANTIGRAVITY_SUB_AGENT_KEY, 1)
@@ -120,7 +126,7 @@ export class TurnUsageRecorder {
       .run()
   }
 
-  private async readJournals(): Promise<void> {
+  private async readJournals(signal?: AbortSignal): Promise<void> {
     const owners = this.db
       .select({ id: conversations.id, userId: conversations.userId, projectId: conversations.projectId, agent: conversations.agent, model: conversations.model })
       .from(conversations).orderBy(asc(conversations.createdAt)).all()
@@ -130,6 +136,7 @@ export class TurnUsageRecorder {
      */
     const seen = new Set<string>()
     for (const owner of owners) {
+      if (signal?.aborted) return
       const state: Running = { model: null, claude: null }
       // Only the fields read here leave SQLite: a result's `raw` also carries the whole answer.
       const entries = this.db.all<{ seq: number; ts: number; type: string; payload: string; model: string | null; turn: string | null; cumulative: string | null; written: string | null }>(sql`

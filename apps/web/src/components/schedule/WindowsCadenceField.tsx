@@ -22,7 +22,7 @@ import { weekdayName } from '../../lib/schedules'
  * assembled cadence with the protocol schema, as for the other kinds.
  */
 
-export interface WindowRuleDraft {
+interface WindowRuleDraft {
   /** React key only. */
   key: string
   days: number[]
@@ -78,7 +78,7 @@ export function windowsDraftFrom(cadence: ScheduleWindowsCadence | null): Window
 }
 
 /** Unvalidated candidate: the schema decides, so a rule never passes here and fails on the server. */
-export function ruleFromDraft(draft: WindowRuleDraft): unknown {
+function ruleFromDraft(draft: WindowRuleDraft): unknown {
   const base = { days: draft.days, from: draft.allDay ? '00:00' : draft.from, to: draft.allDay ? '00:00' : draft.to }
   return draft.mode === 'random'
     ? { ...base, mode: 'random', count: Number(draft.count), per: draft.per, ...(draft.minGap.trim() ? { minGapMinutes: Number(draft.minGap) } : {}) }

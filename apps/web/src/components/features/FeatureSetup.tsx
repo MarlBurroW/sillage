@@ -77,7 +77,7 @@ export function useFeaturesToSetUp(ids: readonly FeatureId[]): FeatureId[] {
  * that opens when the feature is switched on without it, from Settings › Features or from an
  * agent's offer. Voice has a window of its own (`FeatureSetupDialog`).
  */
-export function FeatureSetupBody({ setup }: { setup: Exclude<FeatureSetup, 'voice'> }) {
+function FeatureSetupBody({ setup }: { setup: Exclude<FeatureSetup, 'voice'> }) {
   switch (setup) {
     case 'git': return <GitSetup />
     case 'push': return <PushEnrol />

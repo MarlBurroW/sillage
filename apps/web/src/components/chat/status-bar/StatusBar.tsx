@@ -17,7 +17,7 @@ const MORE_WIDTH = 32
 const CONFIGURE_WIDTH = 32
 
 /** Words a line needs for its own buttons and sheet. */
-export interface StatusLineLabels {
+interface StatusLineLabels {
   /** The whole line, for the touch button and the "+N" popover. */
   line: string
   configure: string

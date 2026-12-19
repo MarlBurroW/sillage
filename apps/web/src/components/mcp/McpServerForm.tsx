@@ -21,7 +21,7 @@ import { Banner, Button, Field, IconButton, InfoHint, Select, cx, inputClass } f
  *
  * Index keys would shift focus and subsequent field state when deleting a middle row.
  */
-export interface Row {
+interface Row {
   id: string
   key: string
   value: string

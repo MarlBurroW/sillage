@@ -4,6 +4,7 @@ import type { EventLog } from '../events/event-log.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import type { BrowserManager } from './manager.js'
 import { Refusal } from '../errors.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 type Requested = Extract<SillageEvent, { type: 'browser.signin_requested' }>
 
@@ -36,6 +37,7 @@ export class BrowserSigninRequests {
     private readonly log: EventLog,
     private readonly sessions: Pick<SessionManager, 'sendMessage' | 'notifyRequest'>,
     private readonly browsers: BrowserManager,
+    private readonly logger: Logger = subsystemLogger('browser'),
   ) {}
 
   async request(conversation: { id: string }, payload: Record<string, unknown>): Promise<string> {
@@ -85,7 +87,7 @@ export class BrowserSigninRequests {
       await this.sessions.sendMessage(conversationId, randomUUID(), lines.join('\n'))
     } catch (err) {
       // The card is resolved; a message lost to a stopped session is not a failure.
-      process.stderr.write(`[browser ${conversationId}] agent not told of the sign-in: ${err instanceof Error ? err.message : String(err)}\n`)
+      this.logger.info({ err, conversationId }, 'agent not told of the sign-in')
     }
     return true
   }

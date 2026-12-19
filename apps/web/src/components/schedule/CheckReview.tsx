@@ -56,7 +56,7 @@ function Output({ label, text, empty }: { label: string; text: string; empty?: s
 }
 
 /** Agent-proposed script to review and test before approval. */
-export function CheckReview({
+function CheckReview({
   projectId,
   taskId,
   script,

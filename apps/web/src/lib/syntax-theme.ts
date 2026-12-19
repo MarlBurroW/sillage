@@ -20,7 +20,7 @@ export const SYNTAX_THEMES = [
   'sobre',
   'encre',
 ] as const
-export type SyntaxTheme = (typeof SYNTAX_THEMES)[number]
+type SyntaxTheme = (typeof SYNTAX_THEMES)[number]
 
 export const SYNTAX_THEME_LABELS: Record<SyntaxTheme, MessageKey> = {
   sillage: 'syntax.theme.sillage',

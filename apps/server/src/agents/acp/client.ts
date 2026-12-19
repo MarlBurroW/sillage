@@ -5,6 +5,7 @@ import { Socket } from 'node:net'
 import type { InitializeRequest, InitializeResponse } from '@agentclientprotocol/sdk'
 import { RunnerExitTimeout } from '../session-close.js'
 import { detach } from '../../detach.js'
+import { subsystemLogger, type Logger } from '../../logging/logger.js'
 
 /** Newline-delimited stdio JSON-RPC Agent Client Protocol used by editors such as Zed and Grok's `grok agent stdio`. Handwritten transport with official SDK types rather than `ClientSideConnection`, whose zod validation would reject agent-specific session/update variants (`_x.ai/…`) instead of showing unknown notices once. Like Codex app-server: minimal transport without business logic; runners decide translations. */
 
@@ -65,8 +66,11 @@ export class AcpClient {
   private closed = false
   private waitingForExit: Promise<void> | null = null
   private stderrTail = ''
+  /** Under the client's label (`grok`, `antigravity-catalog`…): its stderr and protocol oddities. */
+  private readonly logger: Logger
 
   constructor(private readonly options: AcpClientOptions) {
+    this.logger = subsystemLogger(options.label)
     const launch = launchOf(options.binary)
     this.child = spawn(launch.command, [...launch.args, ...options.args], {
       cwd: options.cwd,
@@ -79,7 +83,7 @@ export class AcpClient {
       const text = chunk.toString()
       this.stderrTail = (this.stderrTail + text).slice(-STDERR_TAIL_CHARS)
       if (options.onStderr) options.onStderr(text)
-      else process.stderr.write(`[${options.label}] ${text}`)
+      else this.logger.info({ stderr: text.trimEnd() }, 'CLI stderr')
     })
 
     this.reader = createInterface({ input: this.child.stdout, crlfDelay: Infinity })
@@ -128,7 +132,7 @@ export class AcpClient {
       message = parsed as typeof message
       if (message.method !== undefined && typeof message.method !== 'string') throw new Error('Invalid RPC method')
     } catch {
-      process.stderr.write(`[${this.options.label}] ligne non JSON ignorée : ${line.slice(0, 200)}\n`)
+      this.logger.warn({ line: line.slice(0, 200) }, 'ignored non-JSON line')
       return
     }
 

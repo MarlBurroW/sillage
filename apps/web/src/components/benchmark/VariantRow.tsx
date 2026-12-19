@@ -76,7 +76,7 @@ function SortableShell({ rowKey, index, sortable, expanded, removed, children }:
  * "$2 / $10" with the public-price explanation on hover, or "no price" when the lists do not know
  * the model. Not focusable: it sits inside the row's toggle button, and its text already reads.
  */
-export function PriceTag({ price }: { price: ModelListPrice | null }) {
+function PriceTag({ price }: { price: ModelListPrice | null }) {
   const t = useTranslate()
   return (
     <Tooltip label={price ? t('benchmark.lineup.price.hint') : t('benchmark.lineup.price.none')}>
@@ -104,7 +104,7 @@ function Marker({ tone, label, children }: { tone: 'critical' | 'caution'; label
  * own tooltip never opens and the wrapper carries it. Keyboards and touch screens reach neither,
  * so every reason shown this way is also written out in the row's open panel.
  */
-export function Reason({ reason, children }: { reason: string | null; children: ReactNode }) {
+function Reason({ reason, children }: { reason: string | null; children: ReactNode }) {
   return (
     <Tooltip label={reason ?? ''} disabled={!reason}>
       <span className="inline-flex">{children}</span>
@@ -421,5 +421,3 @@ function RowFooter({ shell, onDuplicate, duplicateLimit, onRemove, removeReason,
     </div>
   )
 }
-
-export type { RowShell }

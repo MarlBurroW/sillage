@@ -31,7 +31,8 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext, chec
     const [tally] = ctx.db.select({ total: count() }).from(users).all()
     return {
       ...info,
-      needsSetup: info.profile === 'server' && (tally?.total ?? 0) === 0,
+      // The tour's account step: what `/api/auth/setup` creates, where it exists.
+      needsSetup: info.capabilities.passwordAuth && (tally?.total ?? 0) === 0,
       hostname: hostname(),
       ...(request.user ? { homeDir: homedir() } : {}),
     }

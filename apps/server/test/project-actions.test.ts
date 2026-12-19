@@ -37,7 +37,7 @@ async function harness(t: TestContext) {
   const terminals = new TerminalManager(config)
   t.after(() => terminals.shutdown())
   const runner = new ActionRunner(db, config, terminals)
-  const requests = new AgentRequests({ db, config }, {} as SessionManager, {} as AgentRegistry, runner, undefined, undefined, undefined, undefined, undefined, undefined, terminals)
+  const requests = new AgentRequests({ db, config }, { sessions: {} as SessionManager, registry: {} as AgentRegistry, actions: runner, terminals })
 
   const mcp = async (name: string, args: object) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {

@@ -67,7 +67,7 @@ export function HostLoginGroup({ agent }: { agent: HostLoginAgent }) {
  * "Sign in again": starts the CLI's device-code login and follows it in a window. Closing the
  * window before the code is confirmed stops the CLI, which leaves the current sign-in untouched.
  */
-export function HostLoginButton({ agent, variant = 'secondary' }: { agent: HostLoginAgent; variant?: 'primary' | 'secondary' }) {
+function HostLoginButton({ agent, variant = 'secondary' }: { agent: HostLoginAgent; variant?: 'primary' | 'secondary' }) {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const start = useStartHostLogin(agent)

@@ -11,7 +11,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 
 const KEY = 'sillage.projectView'
 
-export type ProjectView = 'board' | 'draft'
+type ProjectView = 'board' | 'draft'
 
 function read(): Record<string, ProjectView> {
   try {
@@ -47,7 +47,7 @@ export function useProjectView(projectId: string): ProjectView {
   )
 }
 
-export function setProjectView(projectId: string, view: ProjectView): void {
+function setProjectView(projectId: string, view: ProjectView): void {
   if (views[projectId] === view) return
   views = { ...views, [projectId]: view }
   localStorage.setItem(KEY, JSON.stringify(views))

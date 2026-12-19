@@ -13,7 +13,7 @@ const MOD = mac ? '⌘' : 'Ctrl'
 const SHIFT = mac ? '⇧' : 'Shift'
 const ALT = mac ? '⌥' : 'Alt'
 
-export type ShortcutId =
+type ShortcutId =
   | 'palette'
   | 'find'
   | 'newConversation'

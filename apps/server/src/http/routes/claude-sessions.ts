@@ -9,18 +9,17 @@ import {
   type ClaudeSessionsDto,
   type ClaudeSyncDto,
 } from '@sillage/protocol'
-import type { AgentRegistry } from '../../agents/registry.js'
 import { type TranslatedEvent } from '../../agents/claude/transcript.js'
 import { importPreparedTranscript, prepareTranscript, savedTranscript } from '../../agents/claude/transcript-sync.js'
 import { TranscriptChanged } from '../../agents/claude/transcript-reader.js'
 import type { EventLog } from '../../events/event-log.js'
-import type { SessionManager } from '../../sessions/session-manager.js'
 import { readUserSettings } from '../../settings/user-settings.js'
 import { resolveConversationCwd } from '../../workspace.js'
 import { samePath } from '../../agents/paths.js'
 import { badRequest, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { requireReadableProject } from '../../projects/access.js'
+import type { Services } from '../../composition.js'
 import type { AppContext } from '../context.js'
 import { conversationToDto } from './conversations.js'
 
@@ -42,9 +41,7 @@ function importTitle(info: { customTitle?: string; summary?: string } | null, fi
 export function registerClaudeSessionRoutes(
   app: FastifyInstance,
   ctx: AppContext,
-  log: EventLog,
-  sessions: SessionManager,
-  registry: AgentRegistry,
+  { log, sessions, registry }: Pick<Services, 'log' | 'sessions' | 'registry'>,
 ): void {
   const syncing = new Map<string, Promise<ClaudeSyncDto>>()
   const loadProject = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })

@@ -11,7 +11,7 @@ import { Banner, Button, InfoHint } from '../ui'
  */
 
 /** What stands between the agent and this browser; null when nothing does. */
-export type AgentAccessProblem = 'apply' | 'installing' | 'no_engine' | 'install_failed' | 'strict_mcp' | 'family_off'
+type AgentAccessProblem = 'apply' | 'installing' | 'no_engine' | 'install_failed' | 'strict_mcp' | 'family_off'
 
 export function accessProblem(access: BrowserAgentAccessDto | undefined): AgentAccessProblem | null {
   if (!access) return null

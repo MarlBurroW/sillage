@@ -14,10 +14,11 @@ import { registerBenchmarkRoutes } from '../src/http/routes/benchmarks.js'
 import { runScript } from '../src/scheduler/check.js'
 import { fileURLToPath } from 'node:url'
 import { existsSync, readFileSync } from 'node:fs'
-import { benchmarkRuns, benchmarks as benchmarkTable, conversations, events, openDatabase, runMigrations, users } from '@sillage/db'
+import { benchmarkRuns, benchmarks as benchmarkTable, conversations, events, openDatabase, personalWorkspaces, runMigrations, users } from '@sillage/db'
 import { BenchmarkRunner, benchmarkInputDir } from '../src/benchmarks/runner.js'
 import { eq } from 'drizzle-orm'
 import type { AppContext } from '../src/http/context.js'
+import { goneWithin, killAfter, writtenPids } from './process-support.js'
 
 /** Journal entries at the given millisecond offsets, in order. */
 function journal(steps: [number, SillageEvent][]): JournalEntry[] {
@@ -627,6 +628,38 @@ test('benchmark verdict: a run whose turn failed is failed, not succeeded', asyn
   const row = db.select().from(benchmarkRuns).where(eq(benchmarkRuns.id, 'run')).get()!
   assert.equal(row.status, 'failed')
   assert.equal(row.error, 'stream disconnected before completion')
+})
+
+test('benchmark check: stopping the runner ends a script still running; its run stays checking for the next start', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sillage-bench-stop-'))
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  t.after(() => { sqlite.close(); rmSync(dir, { recursive: true, force: true }) })
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', createdAt: 1 }).run()
+  const folder = join(dir, 'run-folder')
+  mkdirSync(folder)
+  db.insert(personalWorkspaces).values({ id: 'w', userId: 'owner', name: 'run', path: folder, createdAt: 1 }).run()
+  db.insert(benchmarkTable).values({ id: 'bench', userId: 'owner', name: 'test', prompt: 'test',
+    variants: JSON.stringify([{ id: 'v', label: 'Opus', config: { agent: 'claude', model: 'opus', effort: 'medium', permissionMode: 'bypassPermissions' } }]),
+    checkScript: 'sleep 30 & echo $! > ../sleep.pid; echo $$ > ../shell.pid; wait', checkTimeoutSeconds: 60,
+    maxDurationMinutes: 10, createdAt: 1, updatedAt: 1 }).run()
+  db.insert(conversations).values({ id: 'c', userId: 'owner', workspaceId: 'w', title: 'run', agent: 'claude', status: 'idle', config: '{}', createdAt: 1, updatedAt: 1 }).run()
+  db.insert(benchmarkRuns).values({ id: 'run', benchmarkId: 'bench', variantId: 'v', conversationId: 'c', repetition: 1, status: 'running', startedAt: 1_000_000 }).run()
+  db.insert(events).values({ conversationId: 'c', seq: 1, ts: 1_000_001, type: 'turn.completed', payload: JSON.stringify(completed(10, 2)) }).run()
+  db.update(conversations).set({ lastSeq: 1 }).where(eq(conversations.id, 'c')).run()
+
+  const runner = new BenchmarkRunner({ db, config: { paths: { data: dir } } } as unknown as AppContext, {} as never, {} as never, new EventLog(db), {} as never)
+  await runner.tick(1_060_000)
+  const status = () => db.select().from(benchmarkRuns).where(eq(benchmarkRuns.id, 'run')).get()!.status
+  assert.equal(status(), 'checking')
+  const [shell, sleep] = await writtenPids(dir, ['shell.pid', 'sleep.pid'])
+  killAfter(t, shell!, sleep!)
+
+  await runner.stop()
+  assert.ok(await goneWithin(shell!), 'the check outlived the runner')
+  assert.ok(await goneWithin(sleep!), 'what the check started outlived the runner')
+  // No verdict from a script cut short: the next start reruns it.
+  assert.equal(status(), 'checking')
 })
 
 test('benchmark follow-up: the run reopens in its session, measures add up, each attempt gets the whole duration', async (t) => {

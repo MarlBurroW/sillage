@@ -12,6 +12,7 @@ import { DEFAULT_CONFIGS, apiExecutionPolicySchema, type AgentConfig, type Agent
 import { bearerSecret, createApiToken, resolveApiToken } from '../src/auth/api-tokens.js'
 import { TOOL_OPERATIONS } from '../src/http/v1/tool-operations.js'
 import { registerV1Routes } from '../src/http/v1/index.js'
+import { LifecycleRegistry } from '../src/lifecycle/registry.js'
 import { registerApiTokenRoutes } from '../src/http/routes/api-tokens.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { EventLog } from '../src/events/event-log.js'
@@ -66,11 +67,13 @@ async function harness(t: TestContext, options: { policy?: ApiExecutionPolicy | 
   const routes: string[] = []
   app.addHook('onRoute', (route) => { if (route.method === 'GET' || route.method === 'POST') routes.push(`${route.method} ${route.url}`) })
   const log = new EventLog(db)
-  registerV1Routes(app, ctx, log, sessions, registry, { trackMessage() {}, taskStopped() {} } as unknown as WebhookService)
+  // The MCP bridge's children end with it, as the daemon stops it once the server has closed.
+  const lifecycle = new LifecycleRegistry(app.log)
+  registerV1Routes(app, ctx, { log, sessions, registry, webhooks: { trackMessage() {}, taskStopped() {} } as unknown as WebhookService }, lifecycle)
   registerApiTokenRoutes(app, ctx, registry)
-  const requests = new AgentRequests(ctx, sessions, registry, undefined, Buffer.alloc(32, 1), undefined, undefined, log)
-  requests.start(app.log)
-  t.after(async () => { requests.stop(); await app.close(); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
+  const requests = new AgentRequests(ctx, { sessions, registry, encryptionKey: Buffer.alloc(32, 1), log })
+  requests.start()
+  t.after(async () => { requests.stop(); await app.close(); await lifecycle.stop(); sqlite.close(); await rm(dir, { recursive: true, force: true }) })
   const headers = { authorization: `Bearer ${secret}` }
   const post = (url: string, payload: object) => app.inject({ method: 'POST', url, headers, payload })
   const initialize = async () => {

@@ -28,7 +28,7 @@ export async function fixture2(t: TestContext) {
   return {
     cwd, binary, onClose: (close: () => void | Promise<void>) => finalizers.push(close),
     records: () => lines('http.jsonl') as Promise<{ method: string; path: string; body: any }[]>,
-    launch: async () => JSON.parse(await readFile(join(cwd, 'launch.json'), 'utf8')) as { config: any; disableProjectConfig: string | null },
+    launch: async () => JSON.parse(await readFile(join(cwd, 'launch.json'), 'utf8')) as { config: any; disableProjectConfig: string | null; pid: number },
   }
 }
 

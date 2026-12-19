@@ -5,13 +5,14 @@ import type { AppContext } from '../context.js'
 import { findReadableProject } from '../projects/access.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import type { TerminalBell } from './terminal-manager.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 /**
  * A bell from a terminal nobody watches becomes a notification: a long build that ends with
  * `printf '\a'`, a program that rings for attention. It goes to whoever opened the terminal, or to
  * the project's owner for runs nobody in particular started, and repeats of one terminal merge.
  */
-export function notifyTerminalBells(ctx: AppContext, notifications: Notifications): (bell: TerminalBell) => void {
+export function notifyTerminalBells(ctx: AppContext, notifications: Notifications, logger: Logger = subsystemLogger('terminals')): (bell: TerminalBell) => void {
   return (bell) => {
     const project = ctx.db
       .select({ name: projects.name, ownerId: projects.ownerId })
@@ -42,6 +43,6 @@ export function notifyTerminalBells(ctx: AppContext, notifications: Notification
           terminalTitle: terminal.title,
         },
       })
-      .catch((err: unknown) => process.stderr.write(`[terminals] bell notification failed: ${String(err)}\n`))
+      .catch((err: unknown) => logger.warn({ err, terminalId: terminal.id }, 'terminal bell notification failed'))
   }
 }

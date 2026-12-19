@@ -8,7 +8,7 @@ import type { useTranslate } from './i18n'
  */
 
 /** What the page's picker sends back. */
-export interface PickedElement {
+interface PickedElement {
   selector: string
   tag: string
   text: string

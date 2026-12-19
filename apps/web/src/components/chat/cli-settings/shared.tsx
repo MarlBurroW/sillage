@@ -170,7 +170,7 @@ export function appliedLabel(applied: string | undefined, chosen: string, option
 }
 
 /** Setting-row annotation, absent when nothing is pending. */
-export function notice(applied: string | null, t: Translate): string | undefined {
+function notice(applied: string | null, t: Translate): string | undefined {
   return applied === null ? undefined : t('composer.setting.pending', { value: applied })
 }
 

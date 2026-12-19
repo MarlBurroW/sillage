@@ -144,7 +144,7 @@ function DecisionBody({ decision }: { decision: DecisionDto }) {
 }
 
 /** Closed-decision outcome: answer, expiry, or withdrawal. */
-export function DecisionOutcome({ decision }: { decision: DecisionDto }) {
+function DecisionOutcome({ decision }: { decision: DecisionDto }) {
   const t = useTranslate()
   if (decision.status === 'withdrawn') {
     return <Banner tone="info">{decision.withdrawnReason ? t('decision.outcome.withdrawnBecause', { reason: decision.withdrawnReason }) : t('decision.outcome.withdrawn')}</Banner>

@@ -36,7 +36,7 @@ export interface KnownEntities {
   origin?: string
 }
 
-export function entityReference(entity: EntityReference): string {
+function entityReference(entity: EntityReference): string {
   return entity.kind === 'card' ? cardReference(entity.number) : sessionReference(entity.id)
 }
 

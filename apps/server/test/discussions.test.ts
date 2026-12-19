@@ -59,11 +59,11 @@ async function harness(t: TestContext) {
   const attachments = new AttachmentStore(db, join(dir, 'uploads'))
   const terminals = { async closeForProject() {} } as unknown as TerminalManager
   const log = new EventLog(db)
-  const requests = new AgentRequests(ctx, sessions, registry, undefined, undefined, undefined, undefined, log, undefined, attachments, terminals)
+  const requests = new AgentRequests(ctx, { sessions, registry, log, attachments, terminals })
   const app = Fastify()
   app.addHook('preHandler', async request => { request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get() })
   registerErrorHandler(app)
-  registerConversationRoutes(app, ctx, log, sessions, registry, attachments, {} as WebhookService)
+  registerConversationRoutes(app, ctx, { log, sessions, registry, attachments, webhooks: {} as WebhookService })
   registerDiscussionRoutes(app, ctx)
   registerTreeRoutes(app, ctx)
   registerInstructionRoutes(app, ctx)

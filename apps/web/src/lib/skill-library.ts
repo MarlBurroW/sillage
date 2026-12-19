@@ -114,7 +114,7 @@ export const useUploadSkillFile = () =>
     postFile<void>(`/api/skill-library/${id}/upload?path=${encodeURIComponent(path)}`, file, path),
   )
 
-export interface ImportTarget {
+interface ImportTarget {
   scope: LibrarySkillScope
   projectId: string | null
   /** Replace the frontmatter name when importing a skill whose name is taken. */

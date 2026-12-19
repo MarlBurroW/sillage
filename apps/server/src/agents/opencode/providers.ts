@@ -73,6 +73,8 @@ export class OpencodeProvidersUnsupported extends Error {
 
 export class OpencodeProviders {
   private server: Promise<OpencodeServer> | null = null
+  /** The kept server once it is up: what `close` waits for. */
+  private up: OpencodeServer | null = null
   private users = 0
   private idle: NodeJS.Timeout | null = null
   private readonly attempts = new Map<string, Attempt>()
@@ -199,12 +201,20 @@ export class OpencodeProviders {
     this.attempts.clear()
     const server = this.server
     this.server = null
+    this.up = null
     // A server that failed to start has nothing to close.
     if (server) server.then((started) => started.close()).catch(() => undefined)
   }
 
-  close(): void {
+  /**
+   * Stops for good, at shutdown. Waits for a server that is up until its process is gone, which
+   * `OpencodeServer.close` bounds; one still starting is closed once up, without the shutdown
+   * waiting for its start.
+   */
+  async close(): Promise<void> {
+    const up = this.up
     this.reset()
+    await up?.close()
   }
 
   private finish(attemptId: string, status: OpencodeAttemptStatusDto): OpencodeAttemptStatusDto {
@@ -238,11 +248,15 @@ export class OpencodeProviders {
       onExit: () => {
         if (this.server !== starting) return
         this.server = null
+        this.up = null
         this.attempts.clear()
       },
     })
     this.server = starting
-    starting.catch(() => { if (this.server === starting) this.server = null })
+    starting.then(
+      (server) => { if (this.server === starting) this.up = server },
+      () => { if (this.server === starting) this.server = null },
+    )
     return starting
   }
 

@@ -7,6 +7,7 @@ import { assessWorktree, defaultBase, listWorktrees, missingFromRemote, remoteBa
 import { hasOwnWork } from './own-work.js'
 import type { WorktreeRemoteStatus } from './remote-status.js'
 import { isUnder } from '../agents/paths.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 /** Recalculate lists older than this limit and reuse fresher ones. Keep short because sessions modify trees, but sidebar reads on every turn end would otherwise launch dozens of git processes. */
 /** How long a new database entry may wait for `git worktree add` (its own timeout) before a missing directory means anything. */
@@ -39,6 +40,7 @@ export class WorktreeStatusService {
     private readonly db: Db,
     log: EventLog,
     private readonly remote?: Pick<WorktreeRemoteStatus, 'get' | 'onRefreshed'>,
+    private readonly logger: Logger = subsystemLogger('worktrees'),
   ) {
     if (remote) remote.onRefreshed = (projectId) => {
       this.invalidate(projectId)
@@ -130,7 +132,7 @@ export class WorktreeStatusService {
           for (const listener of this.listeners) {
             void Promise.resolve()
               .then(() => listener(project, value))
-              .catch((err: unknown) => console.warn('[worktrees] subscriber failed:', err))
+              .catch((err: unknown) => this.logger.warn({ err, projectId: project.id }, 'worktree status subscriber failed'))
           }
           return value
         })
@@ -140,7 +142,7 @@ export class WorktreeStatusService {
       // Served stale below, nobody awaits this computation: a git failure (a tree being removed,
       // a timeout) must leave the previous list in place, not reject unobserved. Callers that
       // do await it still receive the rejection.
-      entry.pending.catch((err: unknown) => console.warn('[worktrees] status refresh failed:', err))
+      entry.pending.catch((err: unknown) => this.logger.warn({ err, projectId: project.id }, 'worktree status refresh failed'))
     }
     // Return known stale lists immediately with their stale marker;
     // the new calculation serves the next read.

@@ -50,6 +50,7 @@ import { WELCOME_TOOLS_OFF, welcomeToolDecision } from '../welcome/policy.js'
 import { linkedWorktreePaths } from '../worktrees/linked.js'
 import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import type { SessionAccounts } from './session-accounts.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 /**
  * Ties a runner's context to that runner rather than to its conversation. A stopped runner keeps
@@ -79,16 +80,27 @@ export interface RunnerContextHooks {
   stopAntigravityAccount(accountId: string, exceptId?: string): Promise<void>
 }
 
+/**
+ * What a session's CLI may reach besides its own tools, each built before the session manager.
+ * Every one is optional: tests leave out what they do not look at, and the CLI then goes without.
+ */
+export interface RunnerTools {
+  /** Agent browsers (tool family `browser`). */
+  browsers?: BrowserManager | null
+  /** The user's own browsers through the Sillage extension. */
+  userBrowsers?: UserBrowserHub | null
+  /** OAuth sign-ins to MCP servers; without it such servers are excluded. */
+  mcpOAuth?: McpOAuthService | null
+  /** Forge tokens for the agent's git and gh commands; without it, only Sillage's clones reach them. */
+  gitCredentials?: Pick<GitCredentialStore, 'resolve'> | null
+}
+
 /** Builds the `RunnerContext` each CLI runner starts with: environment, instructions, MCP servers, and the callbacks through which its events reach the journal and the conversation row. */
 export class RunnerContextFactory {
-  /** Agent browsers, wired after construction like other optional services; absent in tests. */
-  browsers: BrowserManager | null = null
-  /** The user's own browsers through the Sillage extension, wired the same way. */
-  userBrowsers: UserBrowserHub | null = null
-  /** OAuth sign-ins to MCP servers, wired the same way; without it such servers are excluded. */
-  mcpOAuth: McpOAuthService | null = null
-  /** Forge tokens for the agent's git and gh commands, wired the same way; without it, only Sillage's clones reach them. */
-  gitCredentials: Pick<GitCredentialStore, 'resolve'> | null = null
+  private readonly browsers: BrowserManager | null
+  private readonly userBrowsers: UserBrowserHub | null
+  private readonly mcpOAuth: McpOAuthService | null
+  private readonly gitCredentials: Pick<GitCredentialStore, 'resolve'> | null
 
   constructor(
     private readonly db: Db,
@@ -100,7 +112,13 @@ export class RunnerContextFactory {
     /** Absent in tests that do not look at consumption. */
     private readonly usage: TurnUsageRecorder | null,
     private readonly hooks: RunnerContextHooks,
-  ) {}
+    tools: RunnerTools = {},
+  ) {
+    this.browsers = tools.browsers ?? null
+    this.userBrowsers = tools.userBrowsers ?? null
+    this.mcpOAuth = tools.mcpOAuth ?? null
+    this.gitCredentials = tools.gitCredentials ?? null
+  }
 
   /** Maximum duration of a scheduled task, or null once the task is gone. */
   private scheduleDuration(scheduleId: string): number | null {
@@ -405,7 +423,8 @@ export class RunnerContextFactory {
         const entry = this.log.append(conversationId, event, raw, rawFormat ?? adapter.rawFormat)
         this.usage?.observe(conversationId, entry, raw)
         if (event.type === 'turn.completed' && conversation.projectId === null && !conversation.benchmarkId) {
-          void readPersonalMemory(this.db, personalMemoryDir(this.config.paths.memory, conversation.userId), conversation.userId, conversationId).catch(err => console.warn('Personal memory refresh failed', err))
+          void readPersonalMemory(this.db, personalMemoryDir(this.config.paths.memory, conversation.userId), conversation.userId, conversationId)
+            .catch((err: unknown) => subsystemLogger('memory', { conversationId }).warn({ err }, 'personal memory refresh failed'))
         }
         detach(this.hooks.notify(conversationId, event), 'notification of an absent user')
         // Journals suffice for open conversations folding events; conversation lists and

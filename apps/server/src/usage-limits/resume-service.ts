@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, isNull, lte } from 'drizzle-orm'
-import type { FastifyBaseLogger } from 'fastify'
 import { conversations, usageLimitResumes, type Db, type UsageLimitResumeRow } from '@sillage/db'
 import {
   conversationPath,
@@ -19,7 +18,8 @@ import type { EventLog } from '../events/event-log.js'
 import type { Notifications } from '../notifications/dispatcher.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import type { SessionManager } from '../sessions/session-manager.js'
-import { detach } from '../detach.js'
+import { PeriodicTask } from '../lifecycle/periodic-task.js'
+import { subsystemLogger, type Logger } from '../logging/logger.js'
 
 /** Minute precision suffices: the CLI's reset time is itself rounded. */
 const TICK_MS = 30_000
@@ -56,30 +56,28 @@ export class UsageLimitResumeService {
   /** Conversations whose resume message is being sent: their user message must not count as a person writing. */
   private readonly resuming = new Set<string>()
   private unsubscribe: (() => void) | null = null
-  private timer: NodeJS.Timeout | null = null
-  private logger: FastifyBaseLogger | null = null
-  private ticking = false
+  private readonly loop: PeriodicTask
 
   constructor(
     private readonly db: Db,
     private readonly log: EventLog,
     private readonly sessions: Pick<SessionManager, 'sendMessage'>,
     private readonly notifications: Pick<Notifications, 'dispatch'>,
-  ) {}
-
-  start(logger: FastifyBaseLogger): void {
-    this.logger = logger
-    this.unsubscribe = this.log.subscribeAll((entry) => this.observe(entry))
-    this.timer = setInterval(() => detach(this.tick(), 'usage-limit resume pass'), TICK_MS)
-    this.timer.unref()
-    detach(this.tick(), 'usage-limit resume pass')
+    private readonly logger: Logger = subsystemLogger('usage-limits'),
+  ) {
+    this.loop = new PeriodicTask({ name: 'usage-limit resume pass', everyMs: TICK_MS, first: 'start', run: (signal) => this.pass(signal), logger })
   }
 
-  stop(): void {
+  start(): void {
+    this.unsubscribe = this.log.subscribeAll((entry) => this.observe(entry))
+    this.loop.start()
+  }
+
+  /** Waits for the pass in progress (bounded, `PeriodicTask`); none starts afterwards. */
+  stop(): Promise<void> {
     this.unsubscribe?.()
     this.unsubscribe = null
-    if (this.timer) clearInterval(this.timer)
-    this.timer = null
+    return this.loop.stop()
   }
 
   /** Follows one conversation's turn through its journal; synchronous so the resolution never races the next event. */
@@ -123,7 +121,7 @@ export class UsageLimitResumeService {
           return
       }
     } catch (err) {
-      this.logger?.warn({ err, conversation: conversationId }, 'usage limit watch failed')
+      this.logger.warn({ err, conversation: conversationId }, 'usage limit watch failed')
     }
   }
 
@@ -215,7 +213,7 @@ export class UsageLimitResumeService {
           reason,
         },
       })
-      .catch((err) => this.logger?.warn({ err, conversation: conversationId }, 'usage limit notification failed'))
+      .catch((err) => this.logger.warn({ err, conversation: conversationId }, 'usage limit notification failed'))
   }
 
   /** Someone wrote in the session: a pending resume is off, and a past resume may happen again. */
@@ -253,9 +251,11 @@ export class UsageLimitResumeService {
   }
 
   /** Sends due resumes. Each one is checked against the session's current state: the journal may have missed a change while the daemon was down. */
-  async tick(): Promise<void> {
-    if (this.ticking) return
-    this.ticking = true
+  tick(): Promise<void> {
+    return this.loop.tick()
+  }
+
+  private async pass(signal: AbortSignal): Promise<void> {
     try {
       const now = Date.now()
       const due = this.db
@@ -263,11 +263,13 @@ export class UsageLimitResumeService {
         .from(usageLimitResumes)
         .where(and(eq(usageLimitResumes.status, 'scheduled'), isNull(usageLimitResumes.resolvedAt), lte(usageLimitResumes.resumeAt, now)))
         .all()
-      for (const row of due) await this.resume(row)
+      for (const row of due) {
+        // Still due at the next start, whose first pass comes at once.
+        if (signal.aborted) return
+        await this.resume(row)
+      }
     } catch (err) {
-      this.logger?.warn({ err }, 'usage limit resume pass failed')
-    } finally {
-      this.ticking = false
+      this.logger.warn({ err }, 'usage limit resume pass failed')
     }
   }
 
@@ -305,7 +307,7 @@ export class UsageLimitResumeService {
     } catch (err) {
       // The next pass retries: the row goes back to scheduled.
       this.db.update(usageLimitResumes).set({ status: 'scheduled', resolvedAt: null }).where(eq(usageLimitResumes.id, row.id)).run()
-      this.logger?.warn({ err, conversation: row.conversationId }, 'usage limit resume not delivered')
+      this.logger.warn({ err, conversation: row.conversationId }, 'usage limit resume not delivered')
     } finally {
       this.resuming.delete(row.conversationId)
     }

@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { parse as parseToml } from 'smol-toml'
 import { z } from 'zod'
-import { cronScheduleSchema } from '@sillage/protocol'
+import { cronScheduleSchema, type InstanceProfile } from '@sillage/protocol'
+
+/** The levels `SILLAGE_LOG_LEVEL` accepts: pino's, which refuses any other when the logger is built. */
+export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const
+export type LogLevel = (typeof LOG_LEVELS)[number]
 
 const configSchema = z.object({
   server: z
@@ -73,16 +77,23 @@ const configSchema = z.object({
     .default({}),
 })
 
-export type Config = z.infer<typeof configSchema> & { paths: Paths }
+export type Config = z.infer<typeof configSchema> & {
+  paths: Paths
+  /** The environment's operational settings as they were when the configuration was read, before Desktop scrubs the launcher's. */
+  env: OperationalEnv
+  /** What `env` refused or found doubtful, logged once at startup. */
+  envIssues: EnvIssue[]
+}
 
 export interface Paths {
+  /** The TOML file read, `SILLAGE_CONFIG` or the XDG default; absent is normal. */
+  config: string
   data: string
   database: string
   attachments: string
   /** Managed CLI npm prefix under the data directory. Docker already mounts this volume, so CLIs survive container replacement without a second mount, and the directory already belongs to the service user. */
   agents: string
   worktrees: string
-  logs: string
   /** Skill library; see `skill-library/layout.ts`. */
   skillLibrary: string
   /** Agent memory, one directory per project; see `memory/store.ts`. */
@@ -141,15 +152,15 @@ function xdg(envVar: string, fallback: string): string {
   return fromEnv && fromEnv.length > 0 ? fromEnv : join(homedir(), fallback)
 }
 
-function resolvePaths(): Paths {
+function resolvePaths(config: string): Paths {
   const data = process.env.SILLAGE_DATA_DIR ?? join(xdg('XDG_DATA_HOME', '.local/share'), 'sillage')
   return {
+    config,
     data,
     database: join(data, 'sillage.db'),
     attachments: join(data, 'attachments'),
     agents: join(data, 'agents'),
     worktrees: join(data, 'worktrees'),
-    logs: join(data, 'logs'),
     skillLibrary: join(data, 'skill-library'),
     memory: join(data, 'memory'),
     codexAccounts: join(data, 'codex-accounts'),
@@ -221,5 +232,152 @@ export function loadConfig(): Config {
     config.previews.port = port
   }
 
-  return { ...config, paths: resolvePaths() }
+  const { env, issues } = readEnv()
+  return { ...config, paths: resolvePaths(configPath), env, envIssues: issues }
+}
+
+/**
+ * Operational settings: how this process runs rather than what the instance does, set by the
+ * service templates, the image, the Desktop launcher or by hand, and read outside this file. Each
+ * keeps the variable and the default it always had. The modules that read theirs when they need
+ * it (the browser engine at each launch, the update channel at each look) call `operationalEnv()`,
+ * as they read `process.env` before, so a variable set by a test or a script still applies; the
+ * startup log shows what they were when the daemon started (`Config.env`).
+ *
+ * A value that does not validate keeps what it did before this section existed: ignored for most,
+ * used as given where ignoring it would send a request elsewhere (the GitHub API address), and
+ * fatal only for the log level, which stopped the daemon before too.
+ */
+export interface OperationalEnv {
+  /** `SILLAGE_LOG_LEVEL`, `info` by default; pino's levels, in any case. */
+  logLevel: LogLevel
+  /** `NODE_ENV=production`: JSON log lines; anything else gives pino-pretty's (a devDependency). */
+  production: boolean
+  /** `SILLAGE_PROFILE=desktop`, set by the Desktop launcher; anything else is Server. */
+  profile: InstanceProfile
+  /** `SILLAGE_HANDSHAKE_FD`: the Desktop launcher's inherited descriptor, 3 or above. */
+  handshakeFd: number | null
+  /** `SILLAGE_HEAP_MB`: the JavaScript memory the unit or the image gives `node`; the flag on the command line is what applies. */
+  heapMb: number | null
+  /** `SILLAGE_INSTALL_DIR`: the installer's layout, which enables built-in updates when this code runs from it. */
+  installDir: string | null
+  /** `SILLAGE_UPDATE_CHANNEL=docker`, set by the image: updates come from `docker pull`. */
+  updateChannel: 'docker' | null
+  /** `SILLAGE_BROWSER_EXECUTABLE`: the only Chromium the agents' browsers use, when the file exists. */
+  browserExecutable: string | null
+  /** `SILLAGE_GITHUB_API_URL`, `https://api.github.com` by default: UI checks point the board at a fake GitHub. */
+  githubApiUrl: string
+  /** `SILLAGE_MIGRATIONS`: the migrations folder, found next to the code otherwise. */
+  migrations: string | null
+}
+
+export interface EnvIssue {
+  variable: string
+  value: string
+  problem: string
+  /** Stops the daemon, as it already did before this check (an unknown log level). */
+  fatal?: boolean
+}
+
+const GITHUB_API = 'https://api.github.com'
+
+/** Every operational setting from `source`, with what was refused or doubtful. No I/O: called at each use by some modules. */
+export function readEnv(source: NodeJS.ProcessEnv = process.env): { env: OperationalEnv; issues: EnvIssue[] } {
+  const issues: EnvIssue[] = []
+  /** Unset and empty alike: every one of these treated an empty value as unset. */
+  const read = (variable: string) => {
+    const value = source[variable]
+    return value === undefined || value === '' ? null : value
+  }
+  const refuse = (variable: string, value: string, problem: string, fatal = false) => {
+    issues.push({ variable, value, problem, ...(fatal ? { fatal } : {}) })
+  }
+
+  let logLevel: LogLevel = 'info'
+  const level = read('SILLAGE_LOG_LEVEL')
+  if (level !== null) {
+    // pino lowercases the level itself; anything else it refused when the server started.
+    const lower = level.toLowerCase()
+    if ((LOG_LEVELS as readonly string[]).includes(lower)) logLevel = lower as LogLevel
+    else refuse('SILLAGE_LOG_LEVEL', level, `not a log level (${LOG_LEVELS.join(', ')})`, true)
+  }
+
+  const profileValue = read('SILLAGE_PROFILE')
+  if (profileValue !== null && profileValue !== 'desktop' && profileValue !== 'server') {
+    refuse('SILLAGE_PROFILE', profileValue, 'neither desktop nor server: running as Server')
+  }
+
+  const fd = read('SILLAGE_HANDSHAKE_FD')
+  const fdNumber = fd === null ? Number.NaN : Number(fd)
+  // Descriptors 0 to 2 are the process's own: the launcher's channel is the one after them.
+  const handshakeFd = Number.isInteger(fdNumber) && fdNumber >= 3 ? fdNumber : null
+  if (fd !== null && handshakeFd === null) refuse('SILLAGE_HANDSHAKE_FD', fd, 'not a descriptor of 3 or above')
+
+  const heap = read('SILLAGE_HEAP_MB')
+  // Written as the unit writes it: the update notice compares it with the `--max-old-space-size` flag.
+  const heapMb = heap !== null && /^[1-9]\d*$/.test(heap) ? Number(heap) : null
+  if (heap !== null && heapMb === null) refuse('SILLAGE_HEAP_MB', heap, 'not a whole number of megabytes')
+
+  const installDir = read('SILLAGE_INSTALL_DIR')
+  if (installDir !== null && !isAbsolute(installDir)) refuse('SILLAGE_INSTALL_DIR', installDir, 'not an absolute path: read from the working directory')
+
+  const channel = read('SILLAGE_UPDATE_CHANNEL')
+  if (channel !== null && channel !== 'docker') refuse('SILLAGE_UPDATE_CHANNEL', channel, 'only docker means anything: ignored')
+
+  const github = read('SILLAGE_GITHUB_API_URL')?.replace(/\/+$/, '') || null
+  // Used as given all the same: falling back to github.com would send a token meant for another forge there.
+  if (github !== null && !/^https?:\/\/[^/]/.test(github)) refuse('SILLAGE_GITHUB_API_URL', maskCredentials(github), 'not an http(s) address: GitHub requests will fail')
+
+  return {
+    env: {
+      logLevel,
+      production: source.NODE_ENV === 'production',
+      profile: profileValue === 'desktop' ? 'desktop' : 'server',
+      handshakeFd,
+      heapMb,
+      installDir,
+      updateChannel: channel === 'docker' ? 'docker' : null,
+      browserExecutable: read('SILLAGE_BROWSER_EXECUTABLE'),
+      githubApiUrl: github ?? GITHUB_API,
+      migrations: read('SILLAGE_MIGRATIONS'),
+    },
+    issues,
+  }
+}
+
+/** The operational settings now, for the modules that read their variable at each use. */
+export function operationalEnv(source: NodeJS.ProcessEnv = process.env): OperationalEnv {
+  return readEnv(source).env
+}
+
+/**
+ * The effective settings the startup log shows once: where the daemon listens and keeps its data,
+ * and every operational setting. None of them is a secret; an address could carry credentials
+ * (`https://user:token@forge/api`), so those are masked.
+ */
+export function effectiveSettings(config: Config): Record<string, unknown> {
+  const { env, server, previews, paths } = config
+  return {
+    profile: env.profile,
+    host: server.host,
+    port: server.port,
+    // As `PreviewService` resolves it; Desktop opens no preview listener.
+    previewPort: previews.port || server.port + 1,
+    configFile: paths.config,
+    dataDir: paths.data,
+    webRoot: paths.webRoot,
+    logLevel: env.logLevel,
+    production: env.production,
+    heapMb: env.heapMb,
+    installDir: env.installDir,
+    updateChannel: env.updateChannel,
+    browserExecutable: env.browserExecutable,
+    githubApiUrl: maskCredentials(env.githubApiUrl),
+    migrations: env.migrations,
+  }
+}
+
+/** `https://user:token@host/…` → `https://[redacted]@host/…`; anything else unchanged. */
+export function maskCredentials(address: string): string {
+  return address.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, '$1[redacted]@')
 }

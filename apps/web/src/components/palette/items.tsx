@@ -100,7 +100,7 @@ function sentence(text: string) {
 }
 
 /** Settings category as declared by the settings page. */
-export interface SettingsEntry {
+interface SettingsEntry {
   to: string
   labelKey: MessageKey
   descriptionKey: MessageKey
@@ -108,7 +108,7 @@ export interface SettingsEntry {
   icon: ReactNode
 }
 
-export interface PaletteSources {
+interface PaletteSources {
   t: Translate
   projects: readonly ProjectDto[]
   currentProjectId: string | null
@@ -483,7 +483,7 @@ export function buildMessageItems(
 }
 
 /** What the open session's commands need from the shell: they act on it without leaving the palette's caller. */
-export interface SessionSources {
+interface SessionSources {
   t: Translate
   conversation: ConversationDto
   /** Actions that need the conversation page, published by it. */

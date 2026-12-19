@@ -113,7 +113,10 @@ actually answers before reporting success. Open Sillage in your browser: the
 first-run tour creates the first account and sets the instance up. Later
 updates happen from the web UI (Settings > About) or by re-running the script.
 
-Logs go to the journal: `journalctl --user -u sillage -f`.
+Logs go to the journal: `journalctl --user -u sillage -f`. Each line is JSON and names
+the part of the server that wrote it (`subsystem`); the first, `starting`, lists the
+settings in effect. `SILLAGE_LOG_LEVEL=debug` in a drop-in gives more. Every variable the
+server reads is listed in [the specification](SPEC.md#15-deployment).
 
 The service, agents and the dev servers they start included, may use up to 75% of
 the RAM before systemd slows it down. To change that, run `systemctl --user edit

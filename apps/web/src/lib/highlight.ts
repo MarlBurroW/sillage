@@ -17,7 +17,7 @@ let loading: Promise<void> | null = null
  */
 const MAX_HIGHLIGHT_BYTES = 100_000
 
-export function isHighlighterReady(): boolean {
+function isHighlighterReady(): boolean {
   return highlighter !== null
 }
 
@@ -59,7 +59,7 @@ export function languageFromPath(path: string): string {
  * Load highlighting on demand. The library and grammars form a large bundle share: excluding them
  * from initial load avoids paying for login screens or conversations without code blocks.
  */
-export function loadHighlighter(): Promise<void> {
+function loadHighlighter(): Promise<void> {
   if (highlighter) return Promise.resolve()
   loading ??= import('highlight.js/lib/common').then((module) => {
     highlighter = module.default

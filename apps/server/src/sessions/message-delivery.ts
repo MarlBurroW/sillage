@@ -9,6 +9,7 @@ import type { RunnerPool } from './runner-pool.js'
 import { closeOpenTurn } from './session-journal.js'
 import type { TurnCheckpoints } from './turn-checkpoints.js'
 import { Deadline, DeliveryTimeout, type DeliveryDeadlines } from './deadline.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 /** A message announced by `announce`, until `deliver` has handed it over or given up. */
 export interface Delivery {
@@ -107,7 +108,7 @@ export class MessageDelivery {
       // Only slow hand-overs are worth a log line: the Desktop keeps stderr, and this is what
       // the user waits for after Enter.
       if (Date.now() - started > SLOW_SEND_MS) {
-        console.warn(`[sessions] slow send ${conversationId}: ${prepared - started} ms to start and snapshot, ${Date.now() - prepared} ms to hand over`)
+        subsystemLogger('sessions', { conversationId }).warn({ startMs: prepared - started, handOverMs: Date.now() - prepared }, 'slow send')
       }
       this.pool.touch(conversationId)
       return true
@@ -145,7 +146,7 @@ export class MessageDelivery {
               recoverable: true,
             })
       } catch (journalErr) {
-        console.error('sillage: send failure not journaled', journalErr)
+        subsystemLogger('sessions', { conversationId }).error({ err: journalErr }, 'send failure not journaled')
       }
       // `announce` opened a turn no CLI will close: the recoverable error above does not end it in
       // the thread, which kept its activity indicator and Stop button forever. This layer journaled

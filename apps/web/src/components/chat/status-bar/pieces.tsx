@@ -47,13 +47,13 @@ export interface PieceContext {
   now: number
 }
 
-export type Tone = 'accent' | 'caution' | 'critical'
-export const TONE_TEXT: Record<Tone, string> = { accent: 'text-ink-soft', caution: 'text-caution', critical: 'text-critical' }
+type Tone = 'accent' | 'caution' | 'critical'
+const TONE_TEXT: Record<Tone, string> = { accent: 'text-ink-soft', caution: 'text-caution', critical: 'text-critical' }
 const TONE_BG: Record<Tone, string> = { accent: 'bg-accent', caution: 'bg-caution', critical: 'bg-critical' }
 const TONE_RING: Record<Tone, string> = { accent: 'text-accent', caution: 'text-caution', critical: 'text-critical' }
 
 /** The context gauge's thresholds, which the usage panel's bars share. */
-export function toneOf(ratio: number): Tone {
+function toneOf(ratio: number): Tone {
   return ratio >= CRITICAL_RATIO ? 'critical' : ratio >= WARN_RATIO ? 'caution' : 'accent'
 }
 
@@ -61,7 +61,7 @@ export function toneOf(ratio: number): Tone {
  * `fill` defaults to `ratio`; they differ only on a context gauge with a compaction threshold,
  * where the bar keeps the window and `mark` places the threshold on it.
  */
-export function StatusBarGauge({ ratio, fill = ratio, mark = null, width = 'w-12' }: { ratio: number; fill?: number; mark?: number | null; width?: string }) {
+function StatusBarGauge({ ratio, fill = ratio, mark = null, width = 'w-12' }: { ratio: number; fill?: number; mark?: number | null; width?: string }) {
   return (
     <span aria-hidden className={cx('relative inline-block h-1.5 shrink-0', width)}>
       <span className="absolute inset-0 overflow-hidden rounded-full bg-surface-high">
@@ -74,7 +74,7 @@ export function StatusBarGauge({ ratio, fill = ratio, mark = null, width = 'w-12
   )
 }
 
-export function StatusBarRing({ ratio, fill = ratio, mark = null }: { ratio: number; fill?: number; mark?: number | null }) {
+function StatusBarRing({ ratio, fill = ratio, mark = null }: { ratio: number; fill?: number; mark?: number | null }) {
   return (
     <svg aria-hidden width={13} height={13} viewBox="0 0 14 14" className={cx('shrink-0', TONE_RING[toneOf(ratio)])}>
       <GaugeRingArcs center={7} radius={5} fill={Math.min(Math.max(fill, 0), 1)} mark={mark} />

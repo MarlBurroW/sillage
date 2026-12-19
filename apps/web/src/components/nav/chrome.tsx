@@ -5,7 +5,7 @@ import { useTranslate } from '../../lib/i18n'
 import { IconButton } from '../ui'
 
 /** What every column needs from the shell, without threading it through each list. */
-export type NavChrome = {
+type NavChrome = {
   /** Persistent navigation beside the page; false for the phone drawer. */
   wide: boolean
   /** A destination was chosen: the phone drawer closes. */

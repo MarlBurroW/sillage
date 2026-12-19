@@ -5,6 +5,7 @@ import { agentToolsFor } from '../agents/agent-tools.js'
 import { declaredMcpOnly } from '../agents/mcp-builtin.js'
 import type { Config } from '../config.js'
 import type { BrowserManager } from './manager.js'
+import { subsystemLogger } from '../logging/logger.js'
 
 /**
  * Whether a session's agent can reach the browser its panel shows (card #234). The conditions
@@ -43,7 +44,7 @@ export function handToolsToWarmSessions(
     const row = db.select({ projectId: conversations.projectId, config: conversations.config }).from(conversations).where(eq(conversations.id, conversationId)).get()
     if (!row || !browserToolsAvailability(db, config, browsers, row).available) continue
     sessions.reloadConfig(conversationId).catch((err: unknown) => {
-      process.stderr.write(`[browser ${conversationId}] handing the tools over failed: ${err instanceof Error ? err.message : String(err)}\n`)
+      subsystemLogger('browser', { conversationId }).warn({ err }, 'browser tools not handed over')
     })
   }
 }

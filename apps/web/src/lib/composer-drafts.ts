@@ -3,7 +3,7 @@ import type { AttachmentDto } from '@sillage/protocol'
 import type { CodeCitation } from './code-citations'
 import type { EntitySpan } from './composer-references'
 
-export interface MessageAttempt {
+interface MessageAttempt {
   id: string
   payload: string
 }
@@ -21,7 +21,7 @@ export function messageAttempt(previous: MessageAttempt | undefined, payload: un
  * uploaded files the server eventually collects as orphans, so restored drafts after restart could
  * reference missing files and fail to send.
  */
-export interface ComposerDraft {
+interface ComposerDraft {
   text: string
   failedAttempt?: MessageAttempt
   attachments: AttachmentDto[]

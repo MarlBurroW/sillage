@@ -14,7 +14,7 @@ import { RefreshButton, SettingOptions, SettingsHeading, SettingsPanel } from '.
  * Mark values removing a safeguard. Absent otherwise: an explicit neutral tone would merely name
  * absence of a signal.
  */
-export type SettingTone = 'caution'
+type SettingTone = 'caution'
 
 export interface SettingOption {
   value: string
@@ -92,7 +92,7 @@ export interface SummarySegment {
 /** Two categories combined into one chip always present beneath text. */
 export const MODEL_EFFORT_KEYS: readonly string[] = ['model', 'effort']
 
-export interface ComposerSettingsProps {
+interface ComposerSettingsProps {
   concentration?: boolean
   groups: SettingGroup[]
   summary: SummarySegment[]

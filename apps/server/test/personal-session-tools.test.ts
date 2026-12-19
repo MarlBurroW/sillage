@@ -44,10 +44,12 @@ async function harness(t: TestContext) {
     notifyRequest() {},
   } as unknown as SessionManager
   const log = new EventLog(db)
-  const requests = new AgentRequests({ db, config: { server: { publicUrl: 'http://sillage.test' } } as Config }, sessions, {} as AgentRegistry, undefined, undefined, undefined, undefined, log)
-  // Only what the profile tools touch: the session has its browser tools, and switching drops its connection.
-  requests.setBrowsers({ agentToolsGiven: () => true, resetConversation() {}, close: async () => {} } as unknown as BrowserManager)
-  requests.setGitAccess(new GitAccessRequests(log, sessions, new GitCredentialStore(db, randomBytes(32)), () => false))
+  const requests = new AgentRequests({ db, config: { server: { publicUrl: 'http://sillage.test' } } as Config }, {
+    sessions, registry: {} as AgentRegistry, log,
+    // Only what the profile tools touch: the session has its browser tools, and switching drops its connection.
+    browsers: { agentToolsGiven: () => true, resetConversation() {}, close: async () => {} } as unknown as BrowserManager,
+    gitAccess: new GitAccessRequests(log, sessions, new GitCredentialStore(db, randomBytes(32)), () => false),
+  })
 
   // Through the real MCP server, started as a personal discussion's.
   const mcp = async (name: string, args: object) => {

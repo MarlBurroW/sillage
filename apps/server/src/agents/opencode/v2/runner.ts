@@ -63,6 +63,7 @@ import {
 } from './tools.js'
 import { detach } from '../../../detach.js'
 import { sideQuestionPrompt } from '../../side-question.js'
+import { subsystemLogger, type Logger } from '../../../logging/logger.js'
 
 /**
  * OpenCode 2 adapter: translates the 2.x `opencode serve` stream (`/api/...`, `GET /api/event`)
@@ -173,6 +174,11 @@ function boundedAdd(set: Set<string>, value: string, max = 4096): void {
 }
 
 export class Opencode2Runner implements AgentRunner {
+
+  /** This conversation's CLI diagnostics, under its agent's subsystem. */
+  private get logger(): Logger {
+    return subsystemLogger('opencode', { conversationId: this.conversationId })
+  }
   readonly conversationId: string
 
   private server: OpencodeServer<Event> | null = null
@@ -386,7 +392,7 @@ export class Opencode2Runner implements AgentRunner {
         ? `${fallback.data.providerID}/${fallback.data.id}`
         : first ? `${first.providerID}/${first.id}` : null
     } catch (err) {
-      process.stderr.write(`[opencode ${this.conversationId}] catalogue indisponible : ${err instanceof Error ? err.message : String(err)}\n`)
+      this.logger.warn({ err }, 'model catalog unavailable')
     }
   }
 
@@ -401,7 +407,7 @@ export class Opencode2Runner implements AgentRunner {
       this.lastMcpPayload = payload
       this.ctx.emit({ type: 'mcp.updated', servers })
     } catch (err) {
-      process.stderr.write(`[opencode ${this.conversationId}] inventaire MCP indisponible : ${err instanceof Error ? err.message : String(err)}\n`)
+      this.logger.warn({ err }, 'MCP inventory unavailable')
     }
   }
 
@@ -423,7 +429,7 @@ export class Opencode2Runner implements AgentRunner {
       this.skillIds = new Set(published.map((skill) => skill.name))
       this.ctx.emit({ type: 'skills.updated', skills: published })
     } catch (err) {
-      process.stderr.write(`[opencode ${this.conversationId}] commandes indisponibles : ${err instanceof Error ? err.message : String(err)}\n`)
+      this.logger.warn({ err }, 'slash commands unavailable')
     }
   }
 
@@ -941,7 +947,7 @@ export class Opencode2Runner implements AgentRunner {
     const server = this.server
     if (!server) return
     server.request(method, path, body).catch((err: unknown) => {
-      process.stderr.write(`[opencode ${this.conversationId}] réponse refusée sur ${path} : ${err instanceof Error ? err.message : String(err)}\n`)
+      this.logger.warn({ err, path }, 'answer refused')
     })
   }
 
@@ -1260,7 +1266,7 @@ export class Opencode2Runner implements AgentRunner {
         return this.publishCommands()
       })
       .catch((err: unknown) => {
-        process.stderr.write(`[opencode ${this.conversationId}] relecture des skills impossible : ${err instanceof Error ? err.message : String(err)}\n`)
+        this.logger.warn({ err }, 'skills not reloaded')
       })
       .finally(() => { this.reloading = null })
     return this.reloading
@@ -1310,7 +1316,8 @@ export class Opencode2Runner implements AgentRunner {
     const server = this.server
     this.server = null
     this.interactions.expireAll()
-    server?.close()
+    // Until its process is gone: a restart's next server, or the daemon's exit, follows.
+    await server?.close()
   }
 }
 
