@@ -6,6 +6,7 @@ import { TurnLifecycle } from '../src/agents/turn-lifecycle.js'
 import { closeOpenTurn } from '../src/sessions/session-journal.js'
 import { anyJournal } from './property-journals.js'
 import { foldJournal, journalDatabase, runs } from './property-support.js'
+import { assertTurnsBracketed, type TurnMarker } from './turn-invariants.js'
 
 /**
  * Turn rules, searched rather than hand-picked:
@@ -55,7 +56,7 @@ test('property: TurnLifecycle matches a one-token model under any order of begin
       const model = { current: null as number | null, counter: 0, clock: 0, watchdog: null as { token: number; at: number } | null }
       const fired: number[] = []
       let expected: string[] = []
-      const journal: string[] = []
+      const journal: TurnMarker[] = []
 
       for (const step of actions) {
         seen.length = 0
@@ -105,16 +106,10 @@ test('property: TurnLifecycle matches a one-token model under any order of begin
         assert.deepEqual(seen, expected, JSON.stringify(step))
         assert.equal(turn.open, model.current !== null)
         assert.equal(turn.token, model.current)
-        journal.push(...seen.filter((entry) => entry.startsWith('turn.')).map((entry) => entry.split(':')[0]!), ...(step.do === 'abandon' ? ['death'] : []))
+        journal.push(...seen.filter((entry) => entry.startsWith('turn.')).map((entry) => entry.split(':')[0] as TurnMarker), ...(step.do === 'abandon' ? ['death' as const] : []))
       }
 
-      // Bracketing: no two starts without an end or a death between them, no end without a start.
-      let open = false
-      for (const entry of journal) {
-        if (entry === 'turn.started') { assert.equal(open, false, 'a turn started over an open one'); open = true }
-        else if (entry === 'turn.completed') { assert.equal(open, true, 'a turn completed twice'); open = false }
-        else open = false
-      }
+      assertTurnsBracketed(journal)
     }), runs(400))
   } finally {
     mock.timers.reset()

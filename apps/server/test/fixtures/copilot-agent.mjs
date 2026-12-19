@@ -59,6 +59,7 @@ let effort = 'medium'
 let mode = MODE + 'agent'
 let allowAll = 'off'
 let active = null
+let ignoreCancel = false
 // Text steered into the running prompt, played as its scenario's `steered` steps once `steps` end.
 let steered = []
 const steering = !process.env.COPILOT_FIXTURE_NO_STEERING
@@ -132,6 +133,8 @@ async function play(steps, alive = () => true) {
     if (step.prompt) void ask('session/request_permission', step.prompt).then((answer) => record({ answer }))
     if (step.elicit) record({ elicited: await ask('elicitation/create', { mode: 'form', ...step.elicit }) })
     if (step.wait) await new Promise((resolve) => setTimeout(resolve, step.wait))
+    // The process dies mid-turn with this code (runner contract).
+    if (step.exit !== undefined) { process.stdout.write('', () => process.exit(step.exit)); await new Promise(() => {}) }
   }
 }
 
@@ -149,6 +152,8 @@ async function prompt(id, params) {
   // Copilot cancels the pending request, without stopping the shell it waits for (1.0.117).
   if (active !== null) write({ id: active, result: { stopReason: 'cancelled', usage: { ...spent } } })
   active = id
+  // A CLI that never honours `session/cancel`: the runner's watchdog must close the turn.
+  ignoreCancel = scenario.ignoreCancel === true
   steered = []
   event('assistant.turn_start', { turnId: '0', agentMode: 'interactive' })
   await play(scenario.steps, () => active === id)
@@ -246,7 +251,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       event('pending_messages.modified', {})
       return reply({ outcome: 'injected' })
     case 'session/cancel':
-      if (active !== null) {
+      if (active !== null && !ignoreCancel) {
         event('session.info', { infoType: 'cancellation', message: 'Operation cancelled by user' })
         update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Info: Operation cancelled by user' } })
         write({ id: active, result: { stopReason: 'cancelled', usage: { ...spent } } })

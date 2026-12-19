@@ -93,11 +93,19 @@ let usageReads = 0
 const totals = Object.fromEntries(USAGE_KEYS.map((key) => [key, 0]))
 const spend = (usage) => { for (const key of USAGE_KEYS) totals[key] += usage?.[key] ?? 0 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+// A scenario's `ignoreCancel` plays a CLI that never honours `session/cancel` (the runner's
+// watchdog must close the turn); otherwise a cancel also cuts a `wait` short.
+let ignoreCancel = false
+const sleep = async (ms) => {
+  const end = Date.now() + ms
+  while (Date.now() < end && !cancelled) await new Promise((resolve) => setTimeout(resolve, Math.min(10, end - Date.now())))
+}
 
 async function playSteps(steps) {
   for (const step of steps) {
     if (cancelled) break
+    // The process dies mid-turn with this code (runner contract).
+    if (step.exit !== undefined) { process.stdout.write('', () => process.exit(step.exit)); await new Promise(() => {}) }
     if (step.wait) await sleep(step.wait)
     else if (step.consume) spend(step.consume)
     else if (step.wake) await wake(step.wake)
@@ -110,6 +118,8 @@ async function playSteps(steps) {
       send({ jsonrpc: '2.0', id: requestId, method, params: { sessionId, ...(step.permission ?? step.request.params) } })
       record({ answer: { method, result: await answer } })
     }
+    // Asked without waiting for the answer: the process may die before it comes (runner contract).
+    else if (step.prompt) send({ jsonrpc: '2.0', id: nextRequest++, method: 'session/request_permission', params: { sessionId, ...step.prompt } })
   }
 }
 
@@ -123,6 +133,7 @@ async function wake({ promptId, steps = [], usage = {} }) {
 }
 
 async function play(id, scenario) {
+  ignoreCancel = scenario.ignoreCancel === true
   await playSteps(scenario.steps ?? [])
   const stopReason = cancelled ? 'cancelled' : (scenario.stopReason ?? 'end_turn')
   cancelled = null
@@ -175,7 +186,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       return
     }
     case 'session/cancel':
-      cancelled = true
+      if (!ignoreCancel) cancelled = true
       return
     case 'session/set_mode':
       notify('session/update', { sessionId, update: { sessionUpdate: 'current_mode_update', currentModeId: message.params.modeId } })

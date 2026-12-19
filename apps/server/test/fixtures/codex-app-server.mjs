@@ -14,8 +14,16 @@ const notify = (method, params) => {
   if (method === 'turn/completed' && params.threadId === 'root') { lastTurnId = params.turn.id; turn = null }
   send({ method, params })
 }
+// For the runner contract, per turn: `answered` plays once one of the scenario's requests is
+// answered, `onInterrupt` before the interrupted turn's completion, `interrupt` overrides
+// FIXTURE_INTERRUPT, `later: {delay, notifications}` plays after the response, and `exit` ends
+// the process mid-turn with that code once the response is sent.
+let answered = null
+let interruptMode = null
+let onInterrupt = []
 const emit = (scenario) => {
   for (const entry of scenario.notifications ?? []) notify(entry.method, entry.params)
+  if (scenario.answered) answered = { ids: new Set((scenario.requests ?? []).map((entry) => entry.id)), notifications: scenario.answered }
   for (const entry of scenario.requests ?? []) send(entry)
   for (const line of scenario.lines ?? []) process.stdout.write(`${line}\n`)
 }
@@ -24,7 +32,14 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   const message = JSON.parse(line)
   appendFileSync('rpc.jsonl', `${line}\n`)
   const { method, id, params } = message
-  if (!method) return
+  if (!method) {
+    if (answered?.ids.has(id)) {
+      const { notifications } = answered
+      answered = null
+      emit({ notifications })
+    }
+    return
+  }
   if (method === 'initialize') {
     send({ id, result: { userAgent: 'fixture' } })
     return
@@ -87,15 +102,21 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     case 'mcpServerStatus/list': send({ id, result: { data: [], nextCursor: null } }); break
     case 'turn/start': {
       const text = params.input.find((input) => input.type === 'text')?.text ?? ''
-      const scenario = text.startsWith('fixture:') ? JSON.parse(text.slice(8)) : {}
+      const opening = text.startsWith('fixture:') ? JSON.parse(text.slice(8)) : {}
       if (!turn) {
         turn = { id: `turn-${nextTurn++}`, status: 'inProgress', items: [], error: null }
-        if (!scenario.silentStart) notify('turn/started', { threadId: 'root', turn })
+        if (!opening.silentStart) notify('turn/started', { threadId: 'root', turn })
       }
+      // `$TURN` stands for the turn's id, which scenarios cannot know in advance.
+      const scenario = text.startsWith('fixture:') ? JSON.parse(text.slice(8).replaceAll('$TURN', turn.id)) : {}
       const response = { id, result: { turn } }
+      interruptMode = scenario.interrupt ?? null
+      onInterrupt = scenario.onInterrupt ?? []
       emit(scenario)
       // CLIs may complete turns BEFORE acknowledging turn/start.
       send(response)
+      if (scenario.later) setTimeout(() => emit(scenario.later), scenario.later.delay ?? 0)
+      if (scenario.exit !== undefined) process.stdout.write('', () => process.exit(scenario.exit))
       break
     }
     case 'turn/steer': {
@@ -113,13 +134,17 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       if (text.startsWith('fixture:')) emit(JSON.parse(text.slice(8)))
       break
     }
-    case 'turn/interrupt':
+    case 'turn/interrupt': {
       // `silent`: a wedged app-server that never answers; `ack`: answers but never closes the turn.
-      if (process.env.FIXTURE_INTERRUPT === 'silent') break
-      if (process.env.FIXTURE_INTERRUPT === 'ack') { send({ id, result: {} }); break }
+      const mode = interruptMode ?? process.env.FIXTURE_INTERRUPT
+      if (mode === 'silent') break
+      // A scenario's `ack` also forgets the turn, as a CLI past it would start a new one next.
+      if (mode === 'ack') { if (interruptMode) turn = null; send({ id, result: {} }); break }
+      if (turn) emit({ notifications: onInterrupt })
       if (turn) notify('turn/completed', { threadId: 'root', turn: { ...turn, status: 'interrupted' } })
       send({ id, result: {} })
       break
+    }
     // Side questions, as probed on 0.177.3: the latest turn, then a sample of it.
     case 'thread/turns/list': {
       const latest = turn ? { id: turn.id, status: 'inProgress' } : lastTurnId ? { id: lastTurnId, status: 'completed' } : null

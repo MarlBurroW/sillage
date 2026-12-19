@@ -84,6 +84,10 @@ let shells = {}
 
 /** `window` of the experimental context route, set by scenarios; the route is refused until then. */
 let contextWindow = null
+// For the runner contract, set by the latest prompt: `interrupt: 'silent'` accepts an interrupt
+// without ending the execution, `replied` plays once a permission is answered.
+let interruptMode = null
+let afterReply = null
 
 /** Messages returned by `GET /api/session/:id/message`, newest first like the real server. */
 let messages = ['msg_4', 'msg_3', 'msg_2', 'msg_1'].map((id) => ({ id, type: 'assistant', time: { created: 1 } }))
@@ -323,6 +327,7 @@ const server = createServer((request, response) => {
         return json(response, 200, { data: { text: `answer to ${body.prompt.split('\n').at(-2)}`, tokens: { input: 100, output: 9, reasoning: 0, cache: { read: 0, write: 0 } }, cost: 0 } })
       }
       if (action === 'interrupt') {
+        if (interruptMode === 'silent') return json(response, 200, { interrupted: true })
         emit({ type: 'session.execution.interrupted', data: { sessionID: id, reason: 'user' } })
         return json(response, 200, { interrupted: true })
       }
@@ -335,8 +340,20 @@ const server = createServer((request, response) => {
         if (scenario.shells) shells = { ...shells, ...scenario.shells }
         if (scenario.context) contextWindow = scenario.context
         if (scenario.fail) return json(response, 400, { _tag: 'InvalidRequestError', message: scenario.fail })
+        interruptMode = scenario.interrupt ?? null
+        afterReply = scenario.replied ?? null
         json(response, 200, { data: { id: 'msg_user', sessionID: id, type: 'user' } })
         for (const event of scenario.events ?? []) emit(event)
+        // `later: {delay, events}` plays after a pause, `exit` ends the server mid-turn.
+        if (scenario.later) setTimeout(() => { for (const event of scenario.later.events) emit(event) }, scenario.later.delay ?? 0)
+        if (scenario.exit !== undefined) setTimeout(() => process.exit(scenario.exit), 20)
+        return
+      }
+      if (request.method === 'POST' && /^permission\/[^/]+\/reply$/.test(action ?? '') && afterReply) {
+        response.writeHead(204).end()
+        const events = afterReply
+        afterReply = null
+        for (const event of events) emit(event)
         return
       }
     }

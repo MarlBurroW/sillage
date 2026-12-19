@@ -34,6 +34,11 @@ const session = (id) => ({
   version: '1.19.0', time: { created: 1, updated: 1 },
 })
 
+// For the runner contract, set by the latest prompt: `abort: 'silent'` answers an abort without
+// ending the turn, `replied` plays once a permission is answered.
+let abortMode = null
+let afterReply = null
+
 /** Messages returned by `GET /session/:id/message`, replaceable by fork tests. */
 let messages = ['msg_1', 'msg_2', 'msg_3', 'msg_4'].map((id) => ({ info: { id }, parts: [] }))
 
@@ -99,6 +104,7 @@ const server = createServer((request, response) => {
       if (request.method === 'GET' && action === 'message') return json(response, 200, messages)
       if (action === 'fork') return json(response, 200, session('ses_fork'))
       if (action === 'abort') {
+        if (abortMode === 'silent') return json(response, 200, true)
         emit({ type: 'session.error', properties: { sessionID: id, error: { name: 'MessageAbortedError', data: { message: 'Aborted' } } } })
         emit({ type: 'session.idle', properties: { sessionID: id } })
         return json(response, 200, true)
@@ -109,10 +115,22 @@ const server = createServer((request, response) => {
         const scenario = text.startsWith('fixture:') ? JSON.parse(text.slice(8)) : {}
         if (scenario.messages) messages = scenario.messages
         if (scenario.fail) return json(response, 400, { name: 'BadRequestError', data: { message: scenario.fail } })
+        abortMode = scenario.abort ?? null
+        afterReply = scenario.replied ?? null
         response.writeHead(204).end()
         for (const event of scenario.events ?? []) emit(event)
+        // `later: {delay, events}` plays after a pause, `exit` ends the server mid-turn.
+        if (scenario.later) setTimeout(() => { for (const event of scenario.later.events) emit(event) }, scenario.later.delay ?? 0)
+        if (scenario.exit !== undefined) setTimeout(() => process.exit(scenario.exit), 20)
         return
       }
+    }
+    if (request.method === 'POST' && /^\/permission\/[^/]+\/reply$/.test(pathname) && afterReply) {
+      json(response, 200, true)
+      const events = afterReply
+      afterReply = null
+      for (const event of events) emit(event)
+      return
     }
 
     // Accept permission/question responses and all other requests.

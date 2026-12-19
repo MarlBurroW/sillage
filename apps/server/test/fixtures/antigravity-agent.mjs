@@ -15,6 +15,7 @@ let model = 'gemini-test'
 let effort = 'high'
 let mode = 'default'
 let active = null
+let ignoreCancel = false
 const options = () => [
   { id: 'model', category: 'model', name: 'Model', type: 'select', currentValue: model, options: [{ value: 'gemini-test', name: 'Gemini Test' }, { value: 'gemini-fast', name: 'Gemini Fast' }] },
   { id: 'thinking_level', category: 'thought_level', name: 'Thinking Level', type: 'select', currentValue: effort, options: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }] },
@@ -32,10 +33,16 @@ async function prompt(id, params) {
   // message of each launch.
   const scenario = text.startsWith('fixture:') ? JSON.parse(text.slice(8).split('\n')[0]) : { steps: [] }
   active = id
+  // A CLI that never honours `session/cancel`: the runner's watchdog must close the turn.
+  ignoreCancel = scenario.ignoreCancel === true
   for (const step of scenario.steps ?? []) {
     if (active !== id) return
     if (step.update) update(step.update)
+    // Asked without waiting for the answer: the process may die before it comes (runner contract).
+    if (step.prompt) write({ id: next++, method: 'session/request_permission', params: { sessionId, ...step.prompt } })
     if (step.wait) await new Promise((resolve) => setTimeout(resolve, step.wait))
+    // The process dies mid-turn with this code (runner contract).
+    if (step.exit !== undefined) { process.stdout.write('', () => process.exit(step.exit)); await new Promise(() => {}) }
     if (step.permission) {
       const request = next++
       const answer = new Promise((resolve) => pending.set(request, resolve))
@@ -95,6 +102,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       return reply({ configOptions: options() })
     case 'session/prompt': void prompt(message.id, message.params); return
     case 'session/cancel': {
+      if (ignoreCancel) return
       const id = active; active = null
       for (const resolve of pending.values()) resolve({ outcome: { outcome: 'cancelled' } })
       pending.clear()
