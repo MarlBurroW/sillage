@@ -139,7 +139,7 @@ test('public task events page in bytes, filter in SQL and never loop on a filter
   registerErrorHandler(app)
   const ctx = { db, config: { server: { port: 7317, publicUrl: 'https://example.test' }, paths: {}, limits: { maxConcurrentSessions: 4 } } as unknown as Config }
   const sessions = { statusBus: new EventEmitter() } as unknown as SessionManager
-  registerV1Routes(app, ctx, log, sessions, { all: () => [] } as unknown as AgentRegistry, {} as unknown as WebhookService)
+  registerV1Routes(app, ctx, { log, sessions, registry: { all: () => [] } as unknown as AgentRegistry, webhooks: {} as unknown as WebhookService })
   t.after(() => app.close())
   const page = async (query: string) => {
     const response = await app.inject({ url: `/api/v1/tasks/task/events?${query}`, headers: { authorization: `Bearer ${secret}` } })

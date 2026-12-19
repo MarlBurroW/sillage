@@ -83,7 +83,7 @@ async function hub(t: TestContext, warm: string[] = []) {
   app.put('/api/conversations/:id/favorite', async () => ({ favorite: true }))
   app.post('/api/conversations/:id/read', async () => ({ lastReadSeq: 1 }))
 
-  await registerWebSocketHub(app, ctx, {} as EventLog, sessions, { setPresence: () => {} } as unknown as Notifications)
+  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions, notifications: { setPresence: () => {} } as unknown as Notifications })
   await app.ready()
   // Terminate both ends abruptly: graceful closure awaits peer replies that
   // `injectWS` simulated streams do not forward, making `ws` wait 30 s.
@@ -186,7 +186,7 @@ test('une montée en WebSocket refusée avant le hub voit sa connexion fermée p
   app.addHook('onRequest', async () => {
     throw Object.assign(new Error('forbidden'), { statusCode: 403 })
   })
-  await registerWebSocketHub(app, ctx, {} as EventLog, stubSessions(), { setPresence: () => {} } as unknown as Notifications)
+  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions: stubSessions(), notifications: { setPresence: () => {} } as unknown as Notifications })
   await app.listen({ port: 0, host: '127.0.0.1' })
   const { port } = app.server.address() as AddressInfo
   const socket = connect(port, '127.0.0.1')
@@ -213,11 +213,11 @@ test('chaque route de LIST_ROUTES existe', async (t) => {
   const app = Fastify()
   // Collaborators are never invoked; only route registration matters.
   const sessions = stubSessions()
-  registerProjectRoutes(app, ctx, {} as AttachmentStore, {} as CloneJobs, {} as TerminalManager)
-  registerConversationRoutes(app, ctx, {} as EventLog, sessions, {} as AgentRegistry, {} as AttachmentStore, {} as WebhookService)
-  registerClaudeSessionRoutes(app, ctx, {} as EventLog, sessions, {} as AgentRegistry)
-  registerV1Routes(app, ctx, {} as EventLog, sessions, {} as AgentRegistry, {} as WebhookService)
-  registerScheduleRoutes(app, ctx, sessions, {} as AgentRegistry, {} as TaskScheduler, {} as AutomationReceiver)
+  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: {} as TerminalManager })
+  registerConversationRoutes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry, attachments: {} as AttachmentStore, webhooks: {} as WebhookService })
+  registerClaudeSessionRoutes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry })
+  registerV1Routes(app, ctx, { log: {} as EventLog, sessions, registry: {} as AgentRegistry, webhooks: {} as WebhookService })
+  registerScheduleRoutes(app, ctx, { sessions, registry: {} as AgentRegistry, tasks: {} as TaskScheduler, automations: {} as AutomationReceiver })
   registerAutomationRoutes(app, ctx, {} as AutomationReceiver)
   registerActionRoutes(app, ctx, sessions, {} as ActionRunner)
   await app.ready()

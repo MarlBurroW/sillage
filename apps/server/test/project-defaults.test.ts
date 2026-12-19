@@ -33,7 +33,7 @@ async function harness(t: TestContext) {
   })
   registerErrorHandler(app)
   const ctx = { db, config: { paths: { data: dir, memory: join(dir, 'memory') } } as Config }
-  registerProjectRoutes(app, ctx, {} as AttachmentStore, {} as CloneJobs, { aliveCount: () => 0 } as unknown as TerminalManager)
+  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: { aliveCount: () => 0 } as unknown as TerminalManager })
   registerUserSettingsRoutes(app, ctx)
   registerMemoryRoutes(app, ctx)
   t.after(() => app.close())

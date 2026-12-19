@@ -377,7 +377,7 @@ export interface CdpCookieParam {
  */
 export class BrowserManager {
   readonly install: BrowserInstall
-  /** Sites followed in profiles: their scheduled visits and checks. Started by `main.ts`. */
+  /** Sites followed in profiles: their scheduled visits and checks. Started by `createServices`. */
   readonly sites: BrowserSiteKeeper
   /** Pages people opened in profiles, for the address bar's suggestions. */
   readonly history: BrowserHistory
@@ -415,9 +415,9 @@ export class BrowserManager {
   private readonly toolsReadyListeners = new Set<() => void>()
   /** When Sillage's own installation of the MCP server last failed: retried hourly, not each minute. */
   private autoInstallFailedAt = 0
-  /** Whether some project or the instance has the family on; set by `main.ts`, absent in tests. */
+  /** Whether some project or the instance has the family on; set by `createServices`, absent in tests. */
   familyWanted: (() => boolean) | null = null
-  /** Agents' requests that the user sign in to a site; set by `main.ts`, absent in tests. */
+  /** Agents' requests that the user sign in to a site; set by `createServices`, absent in tests. */
   signins: BrowserSigninRequests | null = null
 
   constructor(private readonly db: Db, private readonly config: Config) {

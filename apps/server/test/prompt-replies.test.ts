@@ -58,7 +58,7 @@ async function harness(t: TestContext) {
     request.user = db.select().from(users).where(eq(users.id, 'owner')).get()
   })
   registerErrorHandler(app)
-  registerConversationRoutes(app, ctx, log, sessions, {} as AgentRegistry, new AttachmentStore(db, join(dir, 'uploads')), {} as WebhookService)
+  registerConversationRoutes(app, ctx, { log, sessions, registry: {} as AgentRegistry, attachments: new AttachmentStore(db, join(dir, 'uploads')), webhooks: {} as WebhookService })
   t.after(() => app.close())
 
   const open = {

@@ -1,5 +1,4 @@
 import { deleteProject } from '../../projects/delete.js'
-import type { SessionManager } from '../../sessions/session-manager.js'
 import { and, asc, count, eq, isNull, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -21,9 +20,8 @@ import {
   type CloneJobDto,
   type ProjectDto,
 } from '@sillage/protocol'
-import type { AttachmentStore } from '../../attachments/store.js'
-import type { TerminalManager } from '../../terminals/terminal-manager.js'
 import type { CloneJobs } from '../../clone-jobs.js'
+import type { Services } from '../../composition.js'
 import { MENTION_RESULTS, searchWorkspaceEntries } from '../../search/search-files.js'
 import { credentialEnv, credentialHelperCommand } from '../../git-credential/helper.js'
 import { listBranches, readGitStatus } from '../../git.js'
@@ -53,13 +51,16 @@ const listQuerySchema = z.object({ archived: queryFlag })
 /** Text typed after `@`, and the worktree whose directory it searches instead of the project's. */
 const filesQuerySchema = z.object({ q: z.string().optional(), worktreeId: z.string().optional() })
 
+/** `sessions` stops a deleted project's conversations; tests that delete none leave it out. */
+type ProjectRouteServices = Pick<Services, 'attachments' | 'terminals'> & Partial<Pick<Services, 'sessions'>> & {
+  /** Clones in progress, which the creation dialog polls. */
+  cloneJobs: CloneJobs
+}
+
 export function registerProjectRoutes(
   app: FastifyInstance,
   ctx: AppContext,
-  attachments: AttachmentStore,
-  cloneJobs: CloneJobs,
-  terminals: TerminalManager,
-  sessions?: SessionManager,
+  { attachments, cloneJobs, terminals, sessions }: ProjectRouteServices,
 ): void {
   // Users see projects they own or that are shared; only owners edit or delete them. An archived
   // project stays reachable here: unarchiving it goes through PATCH.

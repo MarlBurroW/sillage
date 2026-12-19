@@ -104,7 +104,7 @@ async function harness(t: TestContext) {
   registerTopicRoutes(app, ctx)
   registerMemoryRoutes(app, ctx)
   registerFileRoutes(app, ctx)
-  registerProjectRoutes(app, ctx, {} as AttachmentStore, {} as CloneJobs, { aliveCount: () => 0 } as unknown as TerminalManager)
+  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: { aliveCount: () => 0 } as unknown as TerminalManager })
   registerSecretRoutes(app, ctx, secrets)
   // The host sign-in never starts a CLI here: what is checked is who may renew it.
   const hostLogin = { startHost: async () => ({ loginId: 'l', kind: 'host', state: 'waiting_code', authUrl: null, errorCode: null, error: null, account: null }) }

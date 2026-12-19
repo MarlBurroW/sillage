@@ -21,15 +21,12 @@ import {
   taskSteerBodySchema,
   type TaskEventsPageDto,
 } from '@sillage/protocol'
-import type { WebhookService } from '../../webhooks/service.js'
-import type { AgentRegistry } from '../../agents/registry.js'
 import { createConversation } from '../../conversations/create.js'
 import { deliverMessage } from '../../conversations/send.js'
-import type { EventLog } from '../../events/event-log.js'
 import { readableProjectsFilter } from '../../projects/access.js'
-import type { SessionManager } from '../../sessions/session-manager.js'
 import { replyToPrompt, type PromptReply } from '../../sessions/prompt-replies.js'
 import { readUserSettings } from '../../settings/user-settings.js'
+import type { Services } from '../../composition.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, notFound } from '../errors.js'
 import { parseQuery } from '../query.js'
@@ -53,10 +50,7 @@ const V1_PAGE_BYTES = 16 * 1024 * 1024
 export function registerTaskRoutes(
   app: FastifyInstance,
   ctx: AppContext,
-  log: EventLog,
-  sessions: SessionManager,
-  registry: AgentRegistry,
-  webhooks: WebhookService,
+  { log, sessions, registry, webhooks }: Pick<Services, 'log' | 'sessions' | 'registry' | 'webhooks'>,
 ): void {
   const view = (request: FastifyRequest, row: ConversationRow) =>
     taskToDto(log, row, publicBaseUrl(ctx, request))

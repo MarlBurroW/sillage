@@ -73,7 +73,7 @@ async function harness(t: TestContext) {
     request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'admin'))).get()
   })
   registerErrorHandler(app)
-  registerAgentRoutes(app, { db } as AppContext, registry, {} as never, new AccountProviders({ codex: new HomeAccountProvider(CODEX_ACCOUNT_RULES, { store: accounts, homes, login: null }) }))
+  registerAgentRoutes(app, { db } as AppContext, { registry, installer: {} as never, accounts: new AccountProviders({ codex: new HomeAccountProvider(CODEX_ACCOUNT_RULES, { store: accounts, homes, login: null }) }) })
   t.after(() => app.close())
   const reset = (user: string, account: string | null) =>
     app.inject({ method: 'POST', url: '/api/agents/codex/usage/reset', payload: { account }, headers: { 'x-user': user } })

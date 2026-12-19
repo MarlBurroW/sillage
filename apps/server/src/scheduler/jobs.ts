@@ -13,7 +13,7 @@ import type { Scheduler } from './scheduler.js'
 /** Named so settings routes can identify and reschedule it. */
 export const ARCHIVE_JOB = 'archive-stale-conversations'
 
-/** Housekeeping also performed by `main` at startup, registered here for repetition. Offset schedules: simultaneous deletions would serialize behind SQLite's sole writer precisely when active turns need it. */
+/** Housekeeping also performed by `createServices` at startup, registered here for repetition. Offset schedules: simultaneous deletions would serialize behind SQLite's sole writer precisely when active turns need it. */
 export function registerMaintenanceJobs(
   scheduler: Scheduler,
   deps: { db: Db; attachments: AttachmentStore; log: FastifyBaseLogger; config: Config; storage: StorageService; notifications: Notifications },

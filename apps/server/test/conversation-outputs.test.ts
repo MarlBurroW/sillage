@@ -134,7 +134,7 @@ test('outputs folders leave with their conversation', async (t) => {
   await h.shot('shared-session')
   const saved = browserOutputRoot(h.data)
   for (const id of ['private-session', 'shared-session']) ensureConversationOutputsDir(saved, id)
-  const attachments = new AttachmentStore(h.db, join(h.data, 'attachments'), h.root, undefined, saved)
+  const attachments = new AttachmentStore(h.db, join(h.data, 'attachments'), { outputs: h.root, browserOutput: saved })
   await attachments.removeForConversations(['private-session'])
   await assert.rejects(access(join(h.root, 'private-session')))
   await assert.rejects(access(join(saved, 'private-session')), 'what its agent\'s browser saved too')

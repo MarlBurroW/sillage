@@ -62,21 +62,38 @@ export function toAttachmentDto(row: AttachmentRow): AttachmentDto {
   }
 }
 
+/**
+ * Roots holding one folder per conversation, removed with it. Named rather than positional: three
+ * optional strings in a row swapped without a compiler error, and a test skipping one passed
+ * `undefined` in its place.
+ */
+export interface ConversationRoots {
+  /**
+   * Conversation outputs folders (`conversations/outputs.ts`). Held here because every deletion
+   * path already hands this store the conversations it removes: their outputs go with their
+   * uploads. Absent in tests that never touch it.
+   */
+  outputs?: string
+  /** HTML mockups copied with their messages (`mockups/store.ts`), one folder per conversation too. */
+  mockups?: string
+  /** What agents' browsers saved (`browser/manager.ts`), likewise. */
+  browserOutput?: string
+}
+
 export class AttachmentStore {
+  readonly outputsRoot?: string
+  readonly mockupsRoot?: string
+  readonly browserOutputRoot?: string
+
   constructor(
     private readonly db: Db,
     readonly root: string,
-    /**
-     * Conversation outputs folders (`conversations/outputs.ts`). Held here because every deletion
-     * path already hands this store the conversations it removes: their outputs go with their
-     * uploads. Optional for tests that never touch it.
-     */
-    readonly outputsRoot?: string,
-    /** HTML mockups copied with their messages (`mockups/store.ts`), one folder per conversation too. */
-    readonly mockupsRoot?: string,
-    /** What agents' browsers saved (`browser/manager.ts`), likewise. */
-    readonly browserOutputRoot?: string,
-  ) {}
+    roots: ConversationRoots = {},
+  ) {
+    this.outputsRoot = roots.outputs
+    this.mockupsRoot = roots.mockups
+    this.browserOutputRoot = roots.browserOutput
+  }
 
   /** Writes files then records metadata. Contents never enter the database: SQLite is not blob storage, and journals must remain cheap to replay. */
   async save(input: { userId: string; filename: string; content: Buffer; cardId?: string; notificationId?: string }): Promise<AttachmentDto> {

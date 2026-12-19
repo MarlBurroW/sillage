@@ -11,8 +11,8 @@ import {
 } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER } from './backpressure.js'
-import type { Notifications } from '../notifications/dispatcher.js'
 import type { SessionManager, StatusBroadcast } from '../sessions/session-manager.js'
+import type { Services } from '../composition.js'
 import type { AppContext } from '../context.js'
 import { canReadConversation, readConversationState } from '../conversations/access.js'
 import { watchDirectory } from '../tree-watch.js'
@@ -385,9 +385,7 @@ class Connection {
 export async function registerWebSocketHub(
   app: FastifyInstance,
   ctx: AppContext,
-  log: EventLog,
-  sessions: SessionManager,
-  notifications: Notifications,
+  { log, sessions, notifications }: Pick<Services, 'log' | 'sessions' | 'notifications'>,
 ): Promise<void> {
   const { default: websocket } = await import('@fastify/websocket')
   await app.register(websocket)

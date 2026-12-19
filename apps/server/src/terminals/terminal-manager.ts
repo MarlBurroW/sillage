@@ -165,7 +165,7 @@ export class TerminalManager {
     this.flushTimer.unref()
   }
 
-  /** Who hears a bell from a terminal nobody is watching (notifications, wired in `app.ts`). */
+  /** Who hears a bell from a terminal nobody is watching (notifications, wired in `createServices`). */
   onBell(listener: (bell: TerminalBell) => void): void {
     this.bellListener = listener
   }

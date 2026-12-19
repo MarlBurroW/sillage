@@ -88,8 +88,8 @@ async function harness(t: TestContext) {
   })
   registerErrorHandler(app)
   const webhooks = { trackMessage() {}, taskStopped() {} } as unknown as WebhookService
-  registerConversationRoutes(app, ctx, log, sessions, registry, new AttachmentStore(db, join(dir, 'uploads')), webhooks)
-  registerV1Routes(app, ctx, log, sessions, registry, webhooks)
+  registerConversationRoutes(app, ctx, { log, sessions, registry, attachments: new AttachmentStore(db, join(dir, 'uploads')), webhooks })
+  registerV1Routes(app, ctx, { log, sessions, registry, webhooks })
   t.after(() => app.close())
 
   const api = (url: string, payload: object) =>

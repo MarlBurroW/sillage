@@ -73,7 +73,7 @@ async function harness(t: TestContext) {
   const app = Fastify()
   app.addHook('preHandler', async request => { request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get() })
   registerErrorHandler(app)
-  registerConversationRoutes(app, ctx, log, sessions, registry, {} as never, {} as never)
+  registerConversationRoutes(app, ctx, { log, sessions, registry, attachments: {} as never, webhooks: {} as never })
   registerFileRoutes(app, ctx)
   const requests = new AgentRequests(ctx, sessions, registry, undefined, undefined, undefined, undefined, log)
   const row = (id = 'session') => db.select().from(conversations).where(eq(conversations.id, id)).get()!

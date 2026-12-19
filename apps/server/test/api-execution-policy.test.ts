@@ -66,7 +66,7 @@ async function harness(t: TestContext, options: { policy?: ApiExecutionPolicy | 
   const routes: string[] = []
   app.addHook('onRoute', (route) => { if (route.method === 'GET' || route.method === 'POST') routes.push(`${route.method} ${route.url}`) })
   const log = new EventLog(db)
-  registerV1Routes(app, ctx, log, sessions, registry, { trackMessage() {}, taskStopped() {} } as unknown as WebhookService)
+  registerV1Routes(app, ctx, { log, sessions, registry, webhooks: { trackMessage() {}, taskStopped() {} } as unknown as WebhookService })
   registerApiTokenRoutes(app, ctx, registry)
   const requests = new AgentRequests(ctx, sessions, registry, undefined, Buffer.alloc(32, 1), undefined, undefined, log)
   requests.start(app.log)

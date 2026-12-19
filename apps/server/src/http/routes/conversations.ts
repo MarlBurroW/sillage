@@ -44,10 +44,9 @@ import {
   type JournalPageDto,
   type ToolOutputDto,
 } from '@sillage/protocol'
-import type { AgentRegistry } from '../../agents/registry.js'
 import { hasMessageReceipt } from '../../sessions/message-queue.js'
 import type { OutgoingAttachment } from '../../agents/types.js'
-import { isInlineImage, type AttachmentStore } from '../../attachments/store.js'
+import { isInlineImage } from '../../attachments/store.js'
 import { createConversation } from '../../conversations/create.js'
 import { deleteConversation } from '../../conversations/delete.js'
 import { forkConversation } from '../../conversations/fork.js'
@@ -58,16 +57,13 @@ import {
   readHandoffItems,
 } from '../../conversations/handoff.js'
 import { conversationMetrics, type UsageSummary } from '../../conversations/metrics.js'
-import type { PriceCatalog } from '../../pricing/catalog.js'
 import { conversationsUsage, usageSummary } from '../../pricing/conversation-usage.js'
-import type { WebhookService } from '../../webhooks/service.js'
 import { assertWorktreeBelongs } from '../v1/access.js'
 import { advanceCardOnLaunch, assertCardInProject, readCardLink } from '../../board/cards.js'
 import { coalesceDeltas } from '../../events/coalesce.js'
 import { readWorkflowAgentThread } from '../../agents/claude/workflow-threads.js'
 import { resolveConversationCwd } from '../../workspace.js'
-import type { EventLog } from '../../events/event-log.js'
-import type { SessionManager } from '../../sessions/session-manager.js'
+import type { Services } from '../../composition.js'
 import { replyToPrompt, type PromptReply } from '../../sessions/prompt-replies.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
@@ -150,17 +146,16 @@ export function conversationToDto(
   }
 }
 
+/** `prices` lists rows' usage; tests leave it out, and their rows carry none. */
+type ConversationRouteServices = Pick<Services, 'log' | 'sessions' | 'registry' | 'attachments' | 'webhooks'> & Partial<Pick<Services, 'prices'>>
+
 export function registerConversationRoutes(
   app: FastifyInstance,
   ctx: AppContext,
-  log: EventLog,
-  sessions: SessionManager,
-  registry: AgentRegistry,
-  attachments: AttachmentStore,
-  webhooks: WebhookService,
-  /** Prices list rows' usage; absent in tests, where rows carry none. */
-  prices: PriceCatalog | null = null,
+  services: ConversationRouteServices,
 ): void {
+  const { log, sessions, registry, attachments, webhooks } = services
+  const prices = services.prices ?? null
   /** Resolves outgoing attachments in client-selected order. Unknown IDs, other users' files and already-sent files reject the whole request: silently omitting files would be worse, since users would assume the agent received everything. */
   const resolveAttachments = (userId: string, ids: string[]): OutgoingAttachment[] => {
     if (ids.length === 0) return []

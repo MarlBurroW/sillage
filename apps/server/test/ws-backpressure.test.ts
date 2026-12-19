@@ -41,7 +41,7 @@ async function server(t: TestContext, options: { mockHeartbeat?: boolean } = {})
     if (typeof id === 'string') request.user = db.select().from(users).where(eq(users.id, id)).get()
   })
   const sessions = { statusBus: new EventEmitter(), setNotifier() {}, warmConversationIds: () => [], isWarm: () => false, backgroundCount: () => 0, loopCount: () => 0, appliedConfig: () => null } as unknown as SessionManager
-  await registerWebSocketHub(app, ctx, log, sessions, { setPresence() {} } as unknown as Notifications)
+  await registerWebSocketHub(app, ctx, { log, sessions, notifications: { setPresence() {} } as unknown as Notifications })
   await app.ready()
   t.after(async () => { for (const socket of app.websocketServer.clients) socket.terminate(); await app.close() })
 

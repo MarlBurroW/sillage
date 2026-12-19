@@ -47,7 +47,7 @@ async function harness(t: TestContext) {
   registerErrorHandler(app)
   const ctx = { db, config: { server: { port: 7317, publicUrl: 'https://example.test' }, paths: { data: dir, database, memory: join(dir, 'memory'), worktrees: join(dir, 'worktrees') } } as Config } as AppContext
   const sessions = { statusBus: new EventEmitter() } as unknown as SessionManager
-  registerConversationRoutes(app, ctx, log, sessions, {} as AgentRegistry, new AttachmentStore(db, join(dir, 'uploads')), {} as WebhookService, prices)
+  registerConversationRoutes(app, ctx, { log, sessions, registry: {} as AgentRegistry, attachments: new AttachmentStore(db, join(dir, 'uploads')), webhooks: {} as WebhookService, prices })
   t.after(() => app.close())
   return { app, priced: usageSummary(db, prices, 'c')!.costUsd }
 }

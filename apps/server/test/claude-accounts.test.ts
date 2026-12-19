@@ -65,7 +65,7 @@ async function harness(t: TestContext) {
     grok: new HomeAccountProvider(GROK_ACCOUNT_RULES, { store: new GrokAccountStore(db), homes: new GrokAccountHomes(join(dir, 'grok')), login: null }),
     antigravity: new HomeAccountProvider(ANTIGRAVITY_ACCOUNT_RULES, { store: new AntigravityAccountStore(db), homes: new AntigravityAccountHomes(join(dir, 'antigravity')), login: null }),
   })
-  registerAgentRoutes(app, { db } as AppContext, registry, {} as CliInstaller, accounts)
+  registerAgentRoutes(app, { db } as AppContext, { registry, installer: {} as CliInstaller, accounts })
   t.after(() => app.close())
   return { db, store, app, seen }
 }

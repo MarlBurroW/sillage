@@ -69,7 +69,7 @@ async function harness(t: TestContext, profile: 'server' | 'desktop' = 'server')
   })
   app.get('/api/health', () => ({ ok: true }))
   app.get('/api/benchmark-previews/run/index.html', () => 'preview')
-  await registerWebSocketHub(app, ctx, {} as EventLog, sessions, { setPresence: () => {} } as unknown as Notifications)
+  await registerWebSocketHub(app, ctx, { log: {} as EventLog, sessions, notifications: { setPresence: () => {} } as unknown as Notifications })
   registerTerminalHub(app, ctx, terminals)
   await app.listen({ host: '127.0.0.1', port: 0 })
   const { port } = app.server.address() as AddressInfo

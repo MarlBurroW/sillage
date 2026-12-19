@@ -42,7 +42,7 @@ async function harness(t: TestContext) {
   })
   registerErrorHandler(app)
   const ctx = { db, config: { paths: { data: dir } } as Config }
-  registerProjectRoutes(app, ctx, {} as AttachmentStore, {} as CloneJobs, { aliveCount: () => 0 } as unknown as TerminalManager)
+  registerProjectRoutes(app, ctx, { attachments: {} as AttachmentStore, cloneJobs: {} as CloneJobs, terminals: { aliveCount: () => 0 } as unknown as TerminalManager })
   t.after(() => app.close())
 
   const upload = (content: Buffer | string) => {

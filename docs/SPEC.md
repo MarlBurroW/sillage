@@ -2115,8 +2115,10 @@ sillage/
   apps/
     server/
       src/
-        main.ts
-        http/            Fastify routes
+        main.ts          process: configuration, services, HTTP, signals, shutdown
+        composition.ts   every service built once in dependency order (createServices),
+                         started once the logger exists, stopped in order (stopServices)
+        http/            Fastify routes; buildApp(services) registers them
         ws/              WebSocket hub, subscriptions, fan-out
         agents/
           types.ts       AgentRunner interface

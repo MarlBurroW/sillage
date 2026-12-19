@@ -1,9 +1,7 @@
 import { compareCliVersions, PREFERRED_CLI_RELEASES, USER_BROWSER_AGENT_PREFIX, USER_BROWSER_CDP_PREFIX, USER_BROWSER_EXTENSION_PATH } from '@sillage/protocol'
 import { registerDiscussionRoutes } from './routes/discussions.js'
 import { registerNewsRoutes } from './routes/news.js'
-import type { NewsService } from '../news/service.js'
 import { registerRadioRoutes } from './routes/radio.js'
-import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import compress from '@fastify/compress'
@@ -11,19 +9,13 @@ import cookie from '@fastify/cookie'
 import multipart from '@fastify/multipart'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
-import type { SessionRelay } from '../sessions/session-relay.js'
-import type { AgentRegistry } from '../agents/registry.js'
 import type { OpencodeAdapter } from '../agents/opencode/adapter.js'
 import { CliInstaller } from '../agents/cli-install.js'
-import type { AttachmentStore } from '../attachments/store.js'
-import type { EventLog } from '../events/event-log.js'
-import type { PushService } from '../push/push-service.js'
-import type { SessionManager } from '../sessions/session-manager.js'
-import type { TerminalManager } from '../terminals/terminal-manager.js'
 import { registerListenHub } from '../ws/listen-hub.js'
 import { registerTerminalHub } from '../ws/terminal-hub.js'
 import { registerWebSocketHub } from '../ws/hub.js'
 import { BENCHMARK_PREVIEW_PREFIX, MAX_ATTACHMENT_BYTES } from '@sillage/protocol'
+import type { Services } from '../composition.js'
 import type { AppContext } from './context.js'
 import { DomainError, errorBody, registerErrorHandler, unauthorized, forbidden, conflict } from './errors.js'
 import { serializeRequest } from './redact.js'
@@ -38,35 +30,24 @@ import { SystemTailscaleCli } from '../remote-access/tailscale.js'
 import { registerRemoteAccessRoutes } from './routes/remote-access.js'
 import { registerApiTokenRoutes } from './routes/api-tokens.js'
 import { registerV1Routes } from './v1/index.js'
-import type { Scheduler } from '../scheduler/scheduler.js'
-import type { TaskScheduler } from '../scheduler/task-scheduler.js'
-import type { BenchmarkRunner } from '../benchmarks/runner.js'
 import { registerBenchmarkRoutes } from './routes/benchmarks.js'
 import { registerBenchmarkPresetRoutes } from './routes/benchmark-presets.js'
 import { registerConsumptionRoutes } from './routes/consumption.js'
 import { registerQuotaRoutes } from './routes/quotas.js'
 import { QuotaBoard } from '../quotas/board.js'
-import type { TurnUsageRecorder } from '../consumption/recorder.js'
-import type { PriceCatalog } from '../pricing/catalog.js'
 import { registerScheduleRoutes } from './routes/schedules.js'
 import { registerActionRoutes } from './routes/actions.js'
 import { HOOKS_PREFIX, registerAutomationRoutes } from './routes/automations.js'
-import type { AutomationReceiver } from '../automations/receiver.js'
-import type { ActionRunner } from '../actions/actions.js'
-import type { WebhookService } from '../webhooks/service.js'
 import { registerAgentRoutes } from './routes/agents.js'
 import { registerMcpRoutes } from './routes/mcp.js'
 import { MCP_PROXY_PREFIX, registerMcpOAuthRoutes } from '../mcp-oauth/routes.js'
-import { MCP_OAUTH_CALLBACK_PATH, McpOAuthService } from '../mcp-oauth/service.js'
+import { MCP_OAUTH_CALLBACK_PATH } from '../mcp-oauth/service.js'
 import { registerInstructionRoutes } from './routes/instructions.js'
 import { registerMemoryRoutes } from './routes/memory.js'
 import { registerSkillLibraryRoutes } from './routes/skill-library.js'
 import { registerSkillSourceRoutes } from './routes/skill-sources.js'
 import { registerSkillInstallRoutes } from './routes/skill-installs.js'
-import { SkillSources } from '../skill-library/sources.js'
-import { SkillLibrary } from '../skill-library/store.js'
 import { registerSecretRoutes } from './routes/secrets.js'
-import type { SecretStore } from '../secrets/store.js'
 import { registerGitAccessRoutes, registerGitCredentialRoutes } from './routes/git-credentials.js'
 import { registerWelcomeRoutes } from './routes/welcome.js'
 import { registerFeatureProposalRoutes } from './routes/feature-proposals.js'
@@ -80,10 +61,7 @@ import { registerAllHomeAccountRoutes } from './routes/home-accounts.js'
 import { CloneJobs } from '../clone-jobs.js'
 import { detach } from '../detach.js'
 import { GitHubRepoCatalog } from '../git-credentials/github.js'
-import type { GitCredentialStore } from '../git-credentials/store.js'
 import { ClaudeHostStatus } from '../claude-accounts/host-status.js'
-import type { AccountProviders } from '../agents/accounts.js'
-import type { AccountKits } from '../agents/account-kits.js'
 import { registerHostLoginRoutes } from './routes/host-logins.js'
 import { HostLogins } from '../host-logins.js'
 import { registerOpencodeProviderRoutes } from './routes/opencode-providers.js'
@@ -96,7 +74,6 @@ import { registerClaudeSessionRoutes } from './routes/claude-sessions.js'
 import { registerCardRoutes } from './routes/cards.js'
 import { registerTopicRoutes } from './routes/topics.js'
 import { registerBoardLinkRoutes } from './routes/board-link.js'
-import type { BoardSync } from '../board/board-sync.js'
 import { registerConversationRoutes } from './routes/conversations.js'
 import { registerExportRoutes } from './routes/exports.js'
 import { registerSessionMessageRoutes } from './routes/session-messages.js'
@@ -111,9 +88,7 @@ import { registerProjectRoutes } from './routes/projects.js'
 import { registerPushRoutes } from './routes/push.js'
 import { registerDecisionRoutes } from './routes/decisions.js'
 import { registerNotificationRoutes } from './routes/notifications.js'
-import type { DecisionService } from '../decisions/service.js'
 import { NotificationActions } from '../notifications/actions.js'
-import type { Notifications } from '../notifications/dispatcher.js'
 import { registerSearchRoutes } from './routes/search.js'
 import { registerSettingsRoutes } from './routes/settings.js'
 import { registerSttRoutes } from './routes/stt.js'
@@ -125,14 +100,11 @@ import { ReleaseChecker } from '../update/release-checker.js'
 import { registerServiceRoutes } from './routes/services.js'
 import { registerResourceRoutes } from './routes/resources.js'
 import { registerStorageRoutes } from './routes/storage.js'
-import type { StorageService } from '../storage/service.js'
 import { registerTerminalRoutes } from './routes/terminals.js'
 import { registerTreeRoutes } from './routes/tree.js'
 import { registerUserSettingsRoutes } from './routes/user-settings.js'
 import { registerUserRoutes } from './routes/users.js'
 import { registerWorktreeRoutes } from './routes/worktrees.js'
-import type { WorktreeCleanup } from '../worktrees/cleanup.js'
-import type { WorktreeStatusService } from '../worktrees/status-service.js'
 
 /**
  * Routes accessible without a session. Everything else requires a user.
@@ -151,54 +123,23 @@ const PUBLIC_ROUTES = new Set(['/api/auth/login', '/api/auth/setup', '/api/healt
  */
 const API_V1_PREFIX = '/api/v1/'
 
-import { BROWSER_CDP_PREFIX, type BrowserManager } from '../browser/manager.js'
+import { BROWSER_CDP_PREFIX } from '../browser/manager.js'
 import { registerBrowserRoutes } from '../browser/routes.js'
-import type { UserBrowserHub } from '../user-browser/hub.js'
-import type { UserBrowserOffers } from '../user-browser/offers.js'
 import { registerUserBrowserRoutes, registerUserBrowserSettingsRoutes } from '../user-browser/routes.js'
-import type { PreviewService } from '../previews/service.js'
 import { registerPreviewRoutes } from '../previews/routes.js'
-export async function buildApp(
-  ctx: AppContext,
-  log: EventLog,
-  sessions: SessionManager,
-  registry: AgentRegistry,
-  attachments: AttachmentStore,
-  terminals: TerminalManager,
-  push: PushService,
-  secrets: SecretStore,
-  gitCredentials: GitCredentialStore,
-  /** Every agent type's extra accounts, with the stores and logins their own routes need. */
-  accounts: AccountProviders<AccountKits>,
-  webhooks: WebhookService,
-  scheduler: Scheduler,
-  relay: SessionRelay,
-  tasks: TaskScheduler,
-  actions: ActionRunner,
-  automations: AutomationReceiver,
-  board: BoardSync,
-  notifications: Notifications,
-  decisions: DecisionService,
-  worktreeStatus: WorktreeStatusService,
-  worktreeCleanup: WorktreeCleanup,
-  benchmarkRunner: BenchmarkRunner,
-  prices: PriceCatalog,
-  turnUsage: TurnUsageRecorder,
-  /** Absent in tests that do not exercise agent browsers. */
-  browsers: BrowserManager | null = null,
-  previews: PreviewService | null = null,
-  /** Shared with `AgentRequests` for agents' skill proposals; built here when absent (tests). */
-  skills: { library: SkillLibrary; sources: SkillSources } | null = null,
-  /** Settings › Storage; absent in tests that do not exercise it. */
-  storage: StorageService | null = null,
-  /** OAuth sign-ins to MCP servers; built here with a throwaway key when absent (tests). */
-  mcpOAuth: McpOAuthService | null = null,
-  /** The user's own browsers through the Sillage extension, and agents' offers to set one up; absent in tests that do not exercise them. */
-  userBrowsers: { hub: UserBrowserHub; offers: UserBrowserOffers } | null = null,
-  /** Shared with agents turning the news on at the person's request; built here when absent (tests). */
-  newsService: NewsService | null = null,
-): Promise<FastifyInstance> {
-  const oauth = mcpOAuth ?? new McpOAuthService(ctx.db, randomBytes(32), secrets)
+
+/**
+ * The HTTP application over the daemon's services (`composition.ts`). Each registration takes what
+ * it uses from `services` by name; what only HTTP needs (installers, quotas, release checks) is
+ * built here, with its `onReady` / `onClose` hooks.
+ */
+export async function buildApp(services: Services): Promise<FastifyInstance> {
+  const {
+    log, sessions, registry, attachments, terminals, push, secrets, gitCredentials, accounts, scheduler, relay, tasks,
+    actions, automations, board, notifications, decisions, worktreeStatus, worktreeCleanup, benchmarkRunner, prices,
+    turnUsage, browsers, previews, storage, mcpOAuth: oauth, userBrowsers, userBrowserOffers,
+  } = services
+  const ctx: AppContext = { db: services.db, config: services.config }
   const app = Fastify({
     logger: {
       level: process.env.SILLAGE_LOG_LEVEL ?? 'info',
@@ -276,12 +217,12 @@ export async function buildApp(
 
   registerHealthRoutes(app)
   registerAuthRoutes(app, ctx)
-  registerProjectRoutes(app, ctx, attachments, new CloneJobs(), terminals, sessions)
-  registerConversationRoutes(app, ctx, log, sessions, registry, attachments, webhooks, prices)
+  registerProjectRoutes(app, ctx, { attachments, cloneJobs: new CloneJobs(), terminals, sessions })
+  registerConversationRoutes(app, ctx, services)
   registerExportRoutes(app, ctx, log)
   registerCheckpointRoutes(app, ctx, sessions)
   registerSessionMessageRoutes(app, ctx, relay)
-  registerClaudeSessionRoutes(app, ctx, log, sessions, registry)
+  registerClaudeSessionRoutes(app, ctx, services)
   registerNativeSessionImportRoutes(app, ctx, sessions, registry)
   registerFsRoutes(app, ctx)
   const cliInstaller = new CliInstaller(ctx.config.paths.agents, {
@@ -316,21 +257,12 @@ export async function buildApp(
   const quotas = new QuotaBoard(ctx.db, log)
   app.addHook('onReady', async () => { quotas.start() })
   app.addHook('onClose', async () => { quotas.stop() })
-  registerAgentRoutes(
-    app,
-    ctx,
-    registry,
-    cliInstaller,
-    accounts,
-    prices,
-    quotas,
-  )
+  registerAgentRoutes(app, ctx, { registry, installer: cliInstaller, accounts, prices, quotas })
   registerQuotaRoutes(app, ctx, quotas, accounts)
   registerMcpRoutes(app, ctx, (serverId, formerProjectId) => sessions.reloadMcpServer(serverId, formerProjectId), { log, secrets, sessions }, oauth)
   await registerMcpOAuthRoutes(app, ctx, oauth, secrets, (serverId) => sessions.reloadMcpServer(serverId))
-  // Sources read the library to install skills; the library reads source catalogs
-  // to detect updates, so initialize sources first.
-  const { library: skillLibrary, sources: skillSources } = skills ?? createSkillLibrary(ctx, sessions)
+  // Built with the sessions (`createSkillLibrary`): agents' skill proposals share them.
+  const { library: skillLibrary, sources: skillSources } = services.skills
   registerSkillLibraryRoutes(app, ctx, skillLibrary)
   registerInstructionRoutes(app, ctx)
   registerMemoryRoutes(app, ctx)
@@ -340,7 +272,7 @@ export async function buildApp(
   registerSecretRoutes(app, ctx, secrets)
   const repoCatalog = new GitHubRepoCatalog()
   registerGitCredentialRoutes(app, gitCredentials, repoCatalog)
-  // Stateless beside the agent-side instance in main.ts: the open request lives in the journal.
+  // Stateless beside the agent-side instance in createServices: the open request lives in the journal.
   registerGitAccessRoutes(app, ctx, { log, requests: new GitAccessRequests(log, sessions, gitCredentials), credentials: gitCredentials, catalog: repoCatalog })
   // Stateless too: a welcome conversation's open cards live in its journal.
   registerWelcomeRoutes(app, ctx, new WelcomeConversations(ctx, log, sessions, registry, INSTANCE_PROFILE))
@@ -376,7 +308,7 @@ export async function buildApp(
   registerBoardLinkRoutes(app, ctx, board)
   registerUserRoutes(app, ctx)
   registerApiTokenRoutes(app, ctx, registry)
-  registerV1Routes(app, ctx, log, sessions, registry, webhooks)
+  registerV1Routes(app, ctx, services)
   registerAttachmentRoutes(app, attachments, ctx)
   registerPushRoutes(app, push)
   registerDecisionRoutes(app, decisions)
@@ -384,7 +316,7 @@ export async function buildApp(
   registerSearchRoutes(app, ctx)
   registerPaletteRoutes(app, ctx, skillLibrary)
   registerSettingsRoutes(app, ctx, scheduler)
-  registerScheduleRoutes(app, ctx, sessions, registry, tasks, automations)
+  registerScheduleRoutes(app, ctx, services)
   registerBenchmarkRoutes(app, ctx, benchmarkRunner)
   registerBenchmarkPresetRoutes(app, ctx, prices)
   registerConsumptionRoutes(app, ctx, prices, turnUsage)
@@ -392,11 +324,11 @@ export async function buildApp(
   registerActionRoutes(app, ctx, sessions, actions)
   registerSttRoutes(app, ctx, secrets)
   registerVoiceRoutes(app, ctx, secrets)
-  const news = registerNewsRoutes(app, ctx, newsService ?? undefined)
+  const news = registerNewsRoutes(app, ctx, services.news)
   registerUserSettingsRoutes(app, ctx, {
-    appearanceChanged: (userId) => userBrowsers?.hub.themeChanged(userId),
+    appearanceChanged: (userId) => userBrowsers.themeChanged(userId),
     newsEnabled: () => detach(news.refreshSubscribed(), 'news refresh'),
-    userBrowserOff: (userId) => userBrowsers?.hub.switchedOff(userId),
+    userBrowserOff: (userId) => userBrowsers.switchedOff(userId),
   })
   registerRadioRoutes(app, ctx)
   // One release check shared by About and the update notice: GitHub allows 60 unauthenticated requests an hour.
@@ -410,22 +342,20 @@ export async function buildApp(
   const stopCliTask = (conversationId: string, taskId: string) => sessions.stopBackgroundTask(conversationId, taskId)
   registerServiceRoutes(app, ctx, stopCliTask)
   registerResourceRoutes(app, ctx)
-  if (storage) registerStorageRoutes(app, storage)
+  registerStorageRoutes(app, storage)
   registerPreviewRoutes(app, ctx, previews, stopCliTask)
   registerTreeRoutes(app, ctx)
   registerFileRoutes(app, ctx)
   registerGitViewRoutes(app, ctx)
   registerGitActionRoutes(app, ctx, worktreeStatus)
   registerTerminalRoutes(app, ctx, sessions, terminals)
-  await registerWebSocketHub(app, ctx, log, sessions, notifications)
+  await registerWebSocketHub(app, ctx, services)
   // After the hub, which registers the websocket plugin required by terminals.
   registerTerminalHub(app, ctx, terminals)
   registerListenHub(app, ctx, secrets)
-  if (browsers) registerBrowserRoutes(app, ctx, browsers, sessions)
-  if (userBrowsers) {
-    registerUserBrowserRoutes(app, userBrowsers.hub)
-    registerUserBrowserSettingsRoutes(app, ctx, userBrowsers.hub, userBrowsers.offers)
-  }
+  registerBrowserRoutes(app, ctx, browsers, sessions)
+  registerUserBrowserRoutes(app, userBrowsers)
+  registerUserBrowserSettingsRoutes(app, ctx, userBrowsers, userBrowserOffers)
 
   await registerWebClient(app, ctx)
 
@@ -477,14 +407,4 @@ export async function registerWebClient(app: FastifyInstance, ctx: Pick<AppConte
     // SPA fallback: react-router handles client-side routes.
     return reply.sendFile('index.html')
   })
-}
-
-/**
- * Sources read the library to install skills; the library reads source catalogs to detect
- * updates, so sources come first. Writes reload the skills of open sessions.
- */
-export function createSkillLibrary(ctx: AppContext, sessions: Pick<SessionManager, 'reloadSkillLibrary'>): { library: SkillLibrary; sources: SkillSources } {
-  const sources = new SkillSources(ctx.db, ctx.config.paths.skillSourcesCache)
-  const library = new SkillLibrary(ctx.db, ctx.config.paths.skillLibrary, (projectId) => sessions.reloadSkillLibrary(projectId), sources)
-  return { library, sources }
 }
