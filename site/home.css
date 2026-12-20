@@ -1240,11 +1240,14 @@
 }
 .tile-art:is(.branches, .survey) { --frame: 640; }
 .tile-art.branches { --plate: 0%; }
-.tile-art.inspect { --plate: 20%; }
-.tile-art.remote { --plate: 40%; color: var(--wake); }
-.tile-art.context { --plate: 60%; }
-.tile-art.timer { --plate: 80%; }
-.tile-art.survey { --plate: 100%; }
+.tile-art.inspect { --plate: 12.5%; }
+.tile-art.remote { --plate: 25%; color: var(--wake); }
+.tile-art.context { --plate: 37.5%; }
+.tile-art.timer { --plate: 50%; }
+.tile-art.survey { --plate: 62.5%; }
+.tile-art.welcome { --plate: 75%; }
+.tile-art.aside { --plate: 87.5%; }
+.tile-art.mast { --plate: 100%; }
 .tile-art:not(.tile-figure)::after {
   content: "";
   position: absolute;
@@ -1253,9 +1256,9 @@
   transform: translate(-50%, -50%);
   height: min(100%, 100cqw * 224 / var(--frame));
   aspect-ratio: 640 / 224;
-  background: var(--art-work) 50% var(--plate) / 100% 600% no-repeat;
+  background: var(--art-work) 50% var(--plate) / 100% 900% no-repeat;
 }
-.tile-art.branches::after, .tile-art.inspect::after {
+.tile-art.branches::after, .tile-art.inspect::after, .tile-art.welcome::after {
   mask-image: linear-gradient(90deg, transparent, #000 9% 91%, transparent),
     linear-gradient(transparent, #000 12% 88%, transparent);
   mask-composite: intersect;
@@ -1283,7 +1286,7 @@
 .tile-art .arc { stroke-dasharray: 4 5; }
 .tile-art :is(.alert, .tick) { fill: var(--signal); stroke: var(--surface); stroke-width: 1.5; }
 .tile-art .hand { transform: rotate(65deg); }
-.tile-art :is(.wave, .commit, .alert, .seal) { transform-box: fill-box; transform-origin: center; }
+.tile-art :is(.wave, .commit, .alert, .seal, .pop) { transform-box: fill-box; transform-origin: center; }
 .tile-art .wave { stroke: var(--signal); stroke-width: 1.8; opacity: 0; }
 .tile-art .trace {
   stroke: var(--signal);
@@ -1302,7 +1305,8 @@
   .tile-art[data-running] .commit { animation: log-commit .46s var(--at) both; }
   .tile-art[data-running] .trace { animation: plot-route 1.55s var(--at, 0s) ease-in-out both; }
   .tile-art[data-running] .wave { animation: ping-mark .92s var(--at) ease-out both; }
-  .tile-art[data-running] .alert { animation: log-commit .55s 1.28s both; }
+  .tile-art[data-running] .alert { animation: log-commit .55s var(--at, 1.28s) both; }
+  .tile-art[data-running] .pop { animation: log-commit .5s var(--at) both; }
   .tile-art.context[data-running] .seal { animation: shared-context .65s calc(1.2s + var(--at)) both; }
   .tile-art[data-running] .hand { animation: lap 2.7s linear both; }
   .tile-art.survey[data-running] .trace { animation-duration: 2.1s; }
@@ -1333,8 +1337,8 @@
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .tile { animation: tile-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
-    .tile:nth-child(4) { animation-range: entry 12% entry 82%; }
-    .tile:nth-child(2), .tile:nth-child(5), .tile:nth-child(7) { animation-range: entry 24% entry 94%; }
+    .tile:nth-child(2), .tile:nth-child(4), .tile:nth-child(7) { animation-range: entry 12% entry 82%; }
+    .tile:nth-child(5), .tile:nth-child(8), .tile:nth-child(10) { animation-range: entry 24% entry 94%; }
   }
 }
 
@@ -1343,8 +1347,11 @@
 
 @media (max-width: 1000px) {
   .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The opening tile widens here so the narrow ones keep pairing up. Its plate
+     spans the whole sheet, so the extra width shows more of the scene. */
+  .tile-lead { grid-column: span 2; }
   /* Alone on its line, a wide tile's drawing sets its own height. */
-  .tile-wide .tile-art { aspect-ratio: 560 / 220; min-height: 0; }
+  :is(.tile-wide, .tile-lead) .tile-art { aspect-ratio: 560 / 220; min-height: 0; }
   /* The closing tile lies down across the two columns: its figure beside its text. */
   .tile-catalog { grid-column: span 2; grid-row: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto; }
   .tile-catalog .tile-art { aspect-ratio: auto; min-height: 11rem; border-bottom: 0; border-right: 1px solid var(--line); }

@@ -3,7 +3,7 @@
 // The four narrow drawings have extra water on each side for wide phones.
 export function capabilityDrawings(
   { bg, blue, indigo, ink, warm, shade, edge, ice, bright },
-  { many, round, group, line, seg, shape, box, dot, symbol, mountain, pineAt },
+  { many, round, group, line, seg, shape, box, dot, symbol, mountain, pineAt, steady },
 ) {
   const sail = 'url(#sail)'
   const dash = 'stroke-dasharray="2 5"'
@@ -121,17 +121,24 @@ export function capabilityDrawings(
     shape('M188 28l4 63 6 -7 8 4 -5 -64Q193 24 188 28Z', sail, warm, 1) +
     dot(160, 105, 5, warm, bg, 1.5)
 
-  // A pair of escapement wheels behind an analogue timer.
-  const wheel = (x, y, size) => group(
-    many(10, (i) => group(box(-4.4, -34, 8.8, 15, 2, shade, indigo, 1.7), `rotate(${i * 36 + 9})`)) +
-    dot(0, 0, 27, shade, indigo, 1.7) + dot(0, 0, 24, shade) +
-    dot(0, 0, 12, bg, indigo, 1.5) + dot(0, 0, 5, blue),
-    `translate(${x} ${y}) scale(${size})`)
+  // Every project's automations meet in one timer, and a cabin with its own
+  // small clock stands for those that belong to no project.
+  const project = (y, mark) => box(27, y - 13, 26, 26, 6, bg, indigo, 1.5) + mark
   const clock =
-    sun(76, 80, 24) + line('M6 80H135M93 50H260M-23 169H329M160 27V205', edge, 1, .75, dash) +
-    cross(48, 80, 4) + cross(283, 139, 4) + cross(255, 50) +
-    ellipse(160, 188, 100, 8, edge, .18) + ripples(35, 161, 17) + ripples(263, 170, 21) +
-    wheel(227, 143, 1.3) + wheel(85, 143, .91) +
+    sun(262, 54, 18) + line('M6 113H120M210 113H329M165 20V205', edge, 1, .75, dash) +
+    cross(96, 40, 4) + cross(296, 96, 4) + cross(122, 196) +
+    ellipse(165, 182, 82, 7, edge, .18) + ripples(30, 196, 17) + ripples(250, 194, 21) +
+    line('M53 62C86 62 90 92 113 98M53 113H107M53 164C86 164 90 134 113 128', blue, 1.4, .9) +
+    line('M252 152C238 152 232 136 219 129', blue, 1.4, .9) +
+    project(62, dot(40, 62, 5, blue)) +
+    project(113, box(34, 107, 12, 12, 2, warm)) +
+    project(164, shape('M40 157L46.5 169H33.5Z', blue)) +
+    group(
+      shape('M0 38V16L18 1L36 16V38Z', bg, indigo, 1.5) +
+      box(12, 24, 12, 14, 2, shade, indigo, 1.2) +
+      dot(18, 12, 6, ice, indigo, 1.2) + line('M18 12V8.5M18 12H21', indigo, 1.1) +
+      line('M-4 18L18 -1.5L40 18', indigo, 2.2) + line('M-10 38H46', blue, 1.2, .8),
+      'translate(252 130)') +
     group(
       dot(4, 6, 70, blue, indigo, 1.5) +
       box(-10, -85, 20, 21, 3, shade, indigo, 1.7) +
@@ -144,7 +151,7 @@ export function capabilityDrawings(
       dot(0, 0, 40, 'none', edge, .8, .75) +
       line('M0 -43A43 43 0 0 1 43 0', warm, 3) +
       shape('M-5 5L-28 -19L4 -5Z', indigo),
-      'translate(160 113)')
+      'translate(165 113) scale(.82)')
 
   // A plotted series, deliberately without agent names or numbers. The
   // illustration makes no claims about relative cost or performance.
@@ -175,8 +182,83 @@ export function capabilityDrawings(
     line('M112 129L164 115L216 123L268 80L320 107L372 88L424 52L476 70L528 32', warm, 2.8) +
     heights.map((y, i) => knot(x(i), y, i === 8 ? 8 : 5, warm)).join('')
 
-  return [channel, graph, devices, book, clock, plot].map((drawing, i) => {
-    const inset = i > 0 && i < 5 ? 160 : 0
+  // A lighthouse hails a newcomer and lights the buoys on the way in. The
+  // scene spans the whole sheet: the tile is wide in the two-column layout.
+  const buoy = (x, y) => group(
+    ellipse(0, 9, 13, 2.4, edge, .45) +
+    shape('M-7 6Q0 10 7 6L4 -3H-4Z', bg, indigo, 1.4) + shape('M-5.3 2H5.3L4.6 -1H-4.6Z', warm) +
+    line('M0 -3V-15', indigo, 1.5) + dot(0, -16, 2.6, bg, indigo, 1.2),
+    `translate(${x} ${y})`)
+  const welcome =
+    shore('translate(-44 -14) scale(.82 .62)') +
+    line('M-4 70H200M455 70H644M240 14V204', edge, 1, .6, dash) +
+    cross(198, 34, 4) + cross(560, 40, 4) + cross(92, 120, 3) + cross(612, 196, 3) +
+    group(steady(() => mountain([-20, 160, 30, 128, 66, 140, 120, 112, 168, 136, 214, 124, 262, 150, 520, 152, 560, 118, 596, 132, 628, 104, 660, 160],
+      'welcome', 7, blue, .5, 160)), '', .7) +
+    box(-20, 160, 680, 64, 0, 'url(#lake)') + line('M-20 160H660', blue, 1, .55) +
+    group(many(5, (i) => pineAt(588 + i * 8, 160, 22 + (i * 37) % 20)), '', .8) +
+    ripples(40, 186, 44) + ripples(150, 200, 30) + ripples(470, 192, 36) + ripples(566, 180, 22) +
+    line('M150 179C228 192 296 194 360 172', edge, 1.1, .8, 'stroke-dasharray="3 6"') +
+    buoy(296, 186) + buoy(338, 180) +
+    shape('M392 46L262 30V68L392 54Z', warm, 'none', 1, .07) +
+    shape('M392 48L300 42V58L392 52Z', warm, 'none', 1, .1) +
+    glow(400, 50, 34) +
+    shape('M351 164Q356 146 374 150Q386 134 404 142Q424 136 438 152Q452 156 458 164Z', shade, indigo, 1.5) +
+    line('M362 158q8 -6 15 -2m24 -8q12 -2 18 6', indigo, 1, .6) +
+    shape('M382 146L388 66H412L418 146Z', bg, indigo, 1.7) +
+    shape('M385.2 104L386 92H414L414.8 104Z', sail) + shape('M383.2 130L384.1 118H415.9L416.8 130Z', sail) +
+    line('M408 70L412 140', bright, 2.4, .7) +
+    shape('M396 146V137a4 4 0 0 1 8 0V146Z', indigo) +
+    group(shape(symbol, blue), 'translate(391 70) scale(.18)') +
+    box(381, 60, 38, 6, 2, bg, indigo, 1.5) + line('M384 60V56H416V60M392 56V60M400 56V60M408 56V60', indigo, 1) +
+    box(390, 38, 20, 18, 3, ice, indigo, 1.5) + line('M400 38V56', indigo, 1, .6) +
+    dot(400, 47, 5, warm) +
+    shape('M385 39L400 25L415 39Z', indigo) + dot(400, 23, 2.2, warm) +
+    line('M372 40Q365 49 372 58M362 33Q351 49 362 65', blue, 1.6, .85) +
+    line('M438 158H520V164M446 158V174M470 158V176M494 158V174M518 158V176', indigo, 1.4) +
+    box(436, 154, 86, 5, 1.5, shade, indigo, 1.2)
+
+  // A question goes out to a session that keeps sailing on its own line,
+  // and the answer comes back without joining that line.
+  const aside =
+    shore('translate(-200 -34) scale(1.1 .66)') +
+    line('M-10 186H330M58 18V204M266 18V204', edge, 1, .6, dash) +
+    cross(266, 40) + cross(58, 196) + cross(300, 118, 3) +
+    ripples(30, 116, 24) + ripples(250, 186, 30) + ripples(96, 200, 18) +
+    line('M-40 150H360', blue, 1.65) +
+    line('M140 144H186M146 156H186', edge, 1, .7) +
+    knot(28, 150, 5.5) + knot(92, 150, 5.5) +
+    line('M152 110C170 132 190 138 206 140', indigo, 1.3, .7, 'stroke-dasharray="3 5"') +
+    group(
+      shape('M-38 -24Q-38 -32 -30 -32H34Q42 -32 42 -24V16Q42 24 34 24H24L36 42L8 24H-30Q-38 24 -38 16Z', blue, indigo, 1.6) +
+      shape('M-42 -28Q-42 -36 -34 -36H30Q38 -36 38 -28V12Q38 20 30 20H20L32 38L4 20H-34Q-42 20 -42 12Z', bg, indigo, 1.8) +
+      shape('M-34 -28H28Q31 -28 31 -25V10Q31 13 28 13H-34Q-35 13 -35 10V-25Q-35 -28 -34 -28Z', ice) +
+      line('M-30 -22Q-14 -27 6 -24', bright, 3, .8) +
+      line('M-12 -12A9 9 0 1 1 1 -4Q-3 -2 -3 4', warm, 5) + dot(-3, 12, 3.3, warm),
+      'translate(118 72)')
+
+  // Signal flags pinned on a mast, the others folded in a chest beside it.
+  const flag = (y, fill, mark) => box(127, y, 32, 20, 1.5, fill, indigo, 1.4) + mark
+  const mast =
+    line('M-10 40H330M58 18V176M262 18V176', edge, 1, .6, dash) +
+    cross(262, 92) + cross(40, 70, 3) + cross(300, 30) +
+    box(-180, 184, 680, 40, 0, 'url(#lake)') +
+    ripples(28, 204, 30) + ripples(150, 212, 24) + ripples(270, 202, 34) +
+    line('M40 184V210M96 184V214M176 184V212M244 184V210M292 184V214', indigo, 1.4, .8) +
+    box(16, 176, 292, 8, 2, shade, indigo, 1.4) +
+    line('M120 34L86 176M120 34L154 176', edge, 1.1, .8) +
+    line('M120 176V30', indigo, 2.6) + line('M100 52H140', indigo, 2) + dot(120, 28, 3.2, warm) +
+    line('M126 38V170', blue, 1, .8) +
+    flag(76, blue, line('M143 76V96M127 86H159', bg, 4)) +
+    flag(106, shade, dot(143, 116, 5, warm)) +
+    shape('M198 146L192 122H258L266 146Z', bg, indigo, 1.5) +
+    box(214, 132, 14, 14, 1, warm) + box(232, 136, 14, 10, 1, blue) + box(248, 133, 12, 13, 1, ice, indigo, 1) +
+    box(196, 144, 74, 32, 4, shade, indigo, 1.6) +
+    line('M196 158H270', indigo, 1.2, .7) + line('M202 148H264', bright, 2, .7) +
+    box(229, 152, 10, 11, 2, warm, indigo, 1.1)
+
+  return [channel, graph, devices, book, clock, plot, welcome, aside, mast].map((drawing, i) => {
+    const inset = [1, 2, 3, 4, 7, 8].includes(i) ? 160 : 0
     return group(`<g clip-path="url(#plate)">${group(drawing, `translate(${inset} 0)`)}</g>`,
       `translate(0 ${i * 224})`)
   }).join('')

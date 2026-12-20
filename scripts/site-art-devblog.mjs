@@ -108,3 +108,90 @@ export function voiceCover(
 
   return sky + water + sound + float + support + body
 }
+
+// v0.62.0 opens with the welcome conversation: a lighthouse hails a newcomer
+// and lights the buoys that lead in, as its agent points out the interface.
+export function welcomeCover(
+  { dark, paper, blue, indigo, warm, edge, bright, border },
+  { many, round, group, line, seg, shape, box, dot, symbol, cross },
+  { sun, constellation, ranges, lake, forest, markers, boat },
+) {
+  const navy = dark ? '#172f6d' : '#1a3589'
+  const steel = dark ? '#769ae8' : '#e5eeff'
+  const gold = '#ffcb82'
+  const orange = 'url(#sail)'
+  const sky =
+    box(0, 0, 1000, 600, 0, paper) +
+    box(0, 0, 1000, 380, 0, 'url(#glow)') +
+    group(box(0, 0, 1000, 380, 0, 'url(#grid)'), '', 0.17) +
+    group(sun, 'translate(150 170) scale(.7) translate(-364 -206)') +
+    group(constellation, 'translate(21 -20) scale(.77)') +
+    line('M-3 222H97m-46 -10h45m14 0h36m-66 16h101M868 131h53m-77 9h43m9 0h104', edge, 2, 0.8) +
+    many(5, (i) => cross(100 + i * 200, 39, 5, blue, 0.48)) +
+    line('M29 193H971M240 112V379', edge, 1, 0.52, 'stroke-dasharray="3 7"') +
+    group(ranges + markers, 'translate(0 76) scale(1 .8)', 0.67) +
+    lake +
+    forest
+
+  // The beam reaches over the water toward the boat; the hails echo the voice cover's arcs.
+  const beam =
+    '<linearGradient id="beam" x1="1" x2="0">' +
+    `<stop stop-color="${warm}" stop-opacity="${dark ? 0.3 : 0.24}"/><stop offset="1" stop-color="${warm}" stop-opacity="0"/>` +
+    '</linearGradient>' +
+    shape('M600 140L170 70V230L600 160Z', 'url(#beam)') +
+    shape('M600 146L330 118V186L600 156Z', 'url(#beam)') +
+    dot(600, 143, 70, 'url(#sunlight)')
+  const hails = ['M548 126Q536 152 548 178', 'M526 106Q506 152 526 198', 'M502 86Q474 152 502 218']
+    .map((d, i) => line(d, paper, 10, 0.77) + line(d, blue, 6 - i, 1 - i * 0.12))
+    .join('')
+
+  const buoy = (x, y, s) => group(
+    shape('M-10 9Q0 15 10 9L6 -4H-6Z', navy, border, 2) +
+    shape('M-8 3H8L7 -1H-7Z', orange) +
+    line('M0 -4V-22', border, 2.4) + dot(0, -24, 4.5, gold, border, 2) +
+    line('M-22 14h44m-38 6h30', blue, 1.6, 0.5),
+    `translate(${x} ${y}) scale(${s})`)
+  const route =
+    line('M296 436C318 486 420 516 520 484', blue, 2.2, 0.7, 'stroke-dasharray="4 9"') +
+    buoy(352, 496, 1.25) + buoy(438, 500, 1.35) +
+    dot(352, 466, 11, 'none', warm, 2, 0.6) + dot(438, 467, 12, 'none', warm, 2, 0.6)
+
+  const water =
+    many(4, (i) => {
+      const rx = 120 + i * 52
+      const ry = 16 + i * 10
+      return line(`M${600 - rx} 470a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0`, blue, 2 - i * 0.3, 0.6 - i * 0.12)
+    }) +
+    many(34, (i) => {
+      const x = 600 + Math.sin(i * 7) * (40 - i * 0.8)
+      const width = (100 - 2 * i) * (1 + Math.cos(i * 17) * 0.6)
+      const y = round(478 + i * 3)
+      return seg(round(x - width / 2), y, round(x + width / 2), y, i % 4 ? warm : blue, i % 4 ? 2 : 3, 0.7 - i * 0.018)
+    }) +
+    group(boat, 'translate(250 420) scale(.3) translate(-515 -492)')
+
+  // A tapered tower: x at height y on each side, for the bands to follow its edges.
+  const left = (y) => round(548 + (452 - y) * 0.072)
+  const right = (y) => round(652 - (452 - y) * 0.072)
+  const band = (top, bottom) =>
+    shape(`M${left(bottom)} ${bottom}L${left(top)} ${top}H${right(top)}L${right(bottom)} ${bottom}Z`, orange, border, 2.4)
+  const tower =
+    shape('M470 476Q478 440 520 446Q540 420 580 432Q620 418 660 436Q706 430 730 476Z', navy, border, 3) +
+    line('M494 466q16 -12 32 -6m80 -22q24 -6 40 10m22 8q14 -2 24 10', steel, 2.4, 0.7) +
+    shape(`M548 452L${left(196)} 196H${right(196)}L652 452Z`, steel, border, 3.2) +
+    band(232, 278) + band(330, 376) +
+    line(`M${left(220)} 220V440`, bright, 3.4, 0.6) +
+    line(`M${right(240) - 8} 244V440`, navy, 6, 0.18) +
+    shape('M582 452V418a18 18 0 0 1 36 0V452Z', navy, border, 2.6) +
+    group(shape(symbol, navy), `translate(572 288) scale(.56)`) +
+    box(546, 182, 108, 16, 5, navy, border, 3) +
+    line('M552 182V166H648V182M570 166V182M590 166V182M610 166V182M630 166V182', border, 2.6) +
+    box(568, 118, 64, 50, 8, gold, border, 3) +
+    box(578, 126, 44, 34, 5, '#fff3d6', border, 2) +
+    dot(600, 143, 12, warm) + dot(600, 143, 5, bright) +
+    line('M600 126V160', border, 2, 0.5) +
+    shape('M556 120L600 80L644 120Z', orange, border, 3) +
+    line('M600 80V70', border, 3) + dot(600, 66, 6, gold, border, 2.4)
+
+  return sky + beam + water + route + hails + tower
+}
