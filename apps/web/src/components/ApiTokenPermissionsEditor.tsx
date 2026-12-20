@@ -4,6 +4,7 @@ import { ApiExecutionPolicyEditor, unrestrictedAgent } from './ApiExecutionPolic
 import { AGENT_LABELS } from './AgentIcon'
 import { Banner, Button, InfoHint, Select } from './ui'
 import { useAgentModels, effortLabel, effortsFor } from '../lib/agents'
+import { useCatalogAccount } from '../lib/agent-accounts'
 import { useUpdateApiTokenPermissions } from '../lib/api-tokens'
 import { useTranslate } from '../lib/i18n'
 
@@ -13,7 +14,7 @@ export function ApiTokenPermissionsEditor({ token, onDone }: { token: ApiTokenDt
   const update = useUpdateApiTokenPermissions()
   const [policy, setPolicy] = useState<ApiExecutionPolicy>(token.executionPolicy ?? { agents: (Object.keys(AGENT_LABELS) as AgentKind[]).map(unrestrictedAgent) })
   const [config, setConfig] = useState(() => agentConfigSchema.parse(token.config))
-  const { data: catalog } = useAgentModels(config.agent, true, configAccount(config))
+  const { data: catalog } = useAgentModels(config.agent, true, useCatalogAccount(config.agent, configAccount(config)))
   const rule = policy.agents.find((entry) => entry.agent === config.agent)
   const models = catalog?.models ?? []
   const modelValues = rule?.models ?? models.map((entry) => entry.value)

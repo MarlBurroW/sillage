@@ -221,6 +221,18 @@ export function useAgentAccounts<A extends ExtraAccountAgent>(agent: A | null, e
   return { accounts, summaries }
 }
 
+/**
+ * The account whose model catalog a configuration reads. A deleted account still named by a
+ * configuration runs on the CLI login (the server falls back for turns), so its catalog is that
+ * login's: the server no longer knows the deleted one and would answer 404. Kept as saved until the
+ * list is known, so a loading list does not probe the CLI login for nothing.
+ */
+export function useCatalogAccount(agent: AgentKind | null, account: string | null): string | null {
+  const { accounts } = useAgentAccounts(account && isExtraAccountAgent(agent) ? agent : null)
+  if (!account || !accounts) return account
+  return accounts.some((entry) => entry.id === account) ? account : null
+}
+
 /** What a sign-in or sign-out changes beyond the login itself: the list, usage, maybe models. */
 function refreshAfterSignIn(queryClient: QueryClient, agent: HomeAccountAgent) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.agentAccounts.ofAgent(agent) })

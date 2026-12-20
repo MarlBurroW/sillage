@@ -232,8 +232,10 @@ function seed(scenario: Scenario): QueryClient {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const { agent } = scenario.config
   if (scenario.catalog !== false) {
-    const account = 'account' in scenario.config ? scenario.config.account : null
-    client.setQueryData(['agents', agent, 'models', account], CATALOGS[agent])
+    // A deleted account's configuration reads the CLI login's catalog, as its turns run there.
+    const saved = 'account' in scenario.config ? scenario.config.account : null
+    const listed = scenario.accounts && agent !== 'opencode' && (ACCOUNTS[agent] as { id: string }[]).some((entry) => entry.id === saved)
+    client.setQueryData(['agents', agent, 'models', listed ? saved : null], CATALOGS[agent])
   }
   client.setQueryData(['mcp', 'servers'], { servers: MCP_SERVERS, sillageServer: true, connections: {} })
   client.setQueryData(['skill-library', 'list', null], { skills: [], enabled: scenario.library !== false })
