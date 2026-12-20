@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * Model providers connected to OpenCode 2, managed from Sillage (Settings › OpenCode providers).
+ * Model providers connected to OpenCode 2, managed from Sillage (Settings › OpenCode › Providers).
  *
  * OpenCode keeps the credentials itself, in its database for the machine's user: Sillage relays
  * a typed key, or drives a sign-in, on an OpenCode server of its own and never stores or returns

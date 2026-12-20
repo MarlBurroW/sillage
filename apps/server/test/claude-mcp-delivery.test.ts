@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test, type TestContext } from 'node:test'
-import { DEFAULT_CLAUDE_CONFIG, type ClaudeConfig, type McpServer, type SillageEvent } from '@sillage/protocol'
+import { DEFAULT_CLAUDE_CONFIG, type ClaudeConfig, type CliOptions, type McpServer, type SillageEvent } from '@sillage/protocol'
 import { INITIALIZE_DELIVERY_MIN_VERSION, SETTINGS_INITIALIZE_MIN_VERSION, mcpServersDelivery, settingsDelivery } from '../src/agents/claude/mcp-delivery.js'
 import { ClaudeRunner } from '../src/agents/claude/runner.js'
 import type { RunnerContext } from '../src/agents/types.js'
@@ -29,7 +29,7 @@ const server: McpServer = {
 }
 const init = { type: 'system', subtype: 'init', uuid: 'u-init', session_id: 'fixture-session', permissionMode: 'default', cwd: '/', tools: [], model: 'x', mcp_servers: [], slash_commands: [] }
 
-async function setup(t: TestContext, options: { cliVersion?: string | null; env?: Record<string, string>; idle?: unknown[]; config?: Partial<ClaudeConfig>; outputsDir?: string } = {}) {
+async function setup(t: TestContext, options: { cliVersion?: string | null; env?: Record<string, string>; idle?: unknown[]; config?: Partial<ClaudeConfig>; outputsDir?: string; cliOptions?: CliOptions } = {}) {
   const cwd = await mkdtemp(join(tmpdir(), 'sillage-claude-delivery-'))
   const traceFile = join(cwd, 'trace.jsonl')
   const events: SillageEvent[] = []
@@ -37,6 +37,7 @@ async function setup(t: TestContext, options: { cliVersion?: string | null; env?
   const ctx: RunnerContext = {
     conversationId: 'test', cwd, config, resumeSessionId: null, attachmentsRoot: cwd,
     ...(options.outputsDir ? { outputsDir: options.outputsDir } : {}),
+    ...(options.cliOptions ? { cliOptions: options.cliOptions } : {}),
     binary: fileURLToPath(new URL('./fixtures/claude-agent.mjs', import.meta.url)),
     processEnv: { CLAUDE_FIXTURE_TRACE: traceFile, CLAUDE_FIXTURE_IDLE_EVENTS: JSON.stringify(options.idle ?? []), ...options.env },
     projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null,
@@ -82,6 +83,16 @@ test('a recent CLI receives its settings, sandbox included, over stdin and not o
   assert.equal(launch?.args.includes('--settings'), false)
   const initialize = messages.find((message) => message.request?.subtype === 'initialize')
   assert.deepEqual(initialize?.request.settings?.sandbox, { enabled: true, autoAllowBashIfSandboxed: true, failIfUnavailable: true })
+})
+
+test('the owner turning off Claude’s signature reaches the CLI with the launch settings', async (t) => {
+  const off = await setup(t, { cliVersion: '9.0.0', env: { CLAUDE_FIXTURE_MCP_APPLIED: 'true' }, cliOptions: { claude: { attribution: false } } })
+  const initialize = (await off.trace()).find((message) => message.request?.subtype === 'initialize')
+  assert.deepEqual(initialize?.request.settings?.attribution, { commit: '', pr: '' })
+  // Left on, nothing is sent: the CLI and the repository's own settings decide.
+  const on = await setup(t, { cliVersion: '9.0.0', env: { CLAUDE_FIXTURE_MCP_APPLIED: 'true' }, cliOptions: { claude: { attribution: true } } })
+  const settings = (await on.trace()).find((message) => message.request?.subtype === 'initialize')?.request.settings
+  assert.equal('attribution' in (settings ?? {}), false)
 })
 
 test('a recent CLI receives MCP servers over stdin, never on its command line', async (t) => {

@@ -1,18 +1,17 @@
 import { Plug, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
-import { agentKindSchema, defaultConfigFor, type AgentConfig, type AgentKind } from '@sillage/protocol'
-import { AGENT_LABELS, AGENT_META, AgentIcon } from '../components/AgentIcon'
-import { useAgentSettings } from '../components/chat/agent-settings'
-import type { SettingGroup } from '../components/chat/ComposerSettings'
-import { isSearchableModels } from '../components/chat/SettingsPanel'
-import { ModelField } from '../components/schedule/GroupField'
-import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
-import { Banner, ChoiceList, Select } from '../components/ui'
-import { useTranslate } from '../lib/i18n'
-import { useUpdateAgentDefault, useUserSettings } from '../lib/user-settings'
+import { defaultConfigFor, type AgentConfig, type AgentKind } from '@sillage/protocol'
+import { useAgentSettings } from '../chat/agent-settings'
+import type { SettingGroup } from '../chat/ComposerSettings'
+import { isSearchableModels } from '../chat/SettingsPanel'
+import { ModelField } from '../schedule/GroupField'
+import { SettingsGroup, SettingsRow } from '../settings/SettingsKit'
+import { Banner, Select } from '../ui'
+import { useTranslate } from '../../lib/i18n'
+import { useUpdateAgentDefault, useUserSettings } from '../../lib/user-settings'
 
 /**
- * Defaults for future conversations.
+ * Defaults for this CLI's future conversations.
  *
  * Account-level rather than instance-level: permission mode concerns the reader, and two people
  * in one project need not share safeguards. Existing conversations retain their own
@@ -21,16 +20,14 @@ import { useUpdateAgentDefault, useUserSettings } from '../lib/user-settings'
  * Same categories and source as the composer panel: these settings are exactly what users find
  * there, expanded rather than hidden behind a single-line trigger.
  */
-export function CliDefaultsSettingsPage() {
+export function DefaultsTab({ agent }: { agent: AgentKind }) {
   const t = useTranslate()
   const { data: settings } = useUserSettings()
   const update = useUpdateAgentDefault()
 
-  const [agent, setAgent] = useState<AgentKind>('claude')
   /**
    * Pending choice until the route confirms. Otherwise every selected option would revert
-   * during the round trip. Discarded when switching CLIs: Claude configurations are meaningless
-   * for Codex.
+   * during the round trip. The page is keyed by CLI, so a choice never outlives its CLI.
    */
   const [edited, setEdited] = useState<AgentConfig | null>(null)
   const stored = settings?.agentDefaults[agent]
@@ -43,29 +40,8 @@ export function CliDefaultsSettingsPage() {
 
   const { groups, mcp, catalogError } = useAgentSettings({ config, onConfigChange: save })
 
-  const agents = agentKindSchema.options.map((value) => ({
-    value,
-    label: AGENT_LABELS[value],
-    hint: AGENT_META[value].vendor,
-    icon: <AgentIcon agent={value} size={16} />,
-  }))
-
   return (
     <div className="flex flex-col gap-4">
-      <SettingsHeader
-        title={t('cliDefaults.section.title')}
-        description={t('cliDefaults.section.description')}
-      />
-
-      <SettingsGroup plain title={t('cliDefaults.agent.title')} hint={t('cliDefaults.agent.description')}>
-        <ChoiceList
-          label={t('draft.cli.legend')}
-          value={agent}
-          options={agents}
-          onChange={setAgent}
-        />
-      </SettingsGroup>
-
       {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
       {update.isError ? <Banner>{t('cliDefaults.save.error')}</Banner> : null}
 
@@ -74,7 +50,7 @@ export function CliDefaultsSettingsPage() {
        * not the user's, and clicking would save them permanently.
        */}
       {settings ? (
-        <SettingsGroup title={AGENT_LABELS[agent]}>
+        <SettingsGroup title={t('cliDefaults.group.title')} hint={t('cliDefaults.group.hint')}>
           {groups.map((group) => (
             <GroupRow key={group.key} group={group} />
           ))}
@@ -120,4 +96,3 @@ function GroupRow({ group }: { group: SettingGroup }) {
     </SettingsRow>
   )
 }
-

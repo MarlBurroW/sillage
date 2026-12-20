@@ -9,8 +9,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// Extra Claude accounts: settings screen, then account selector in CLI defaults.
-// Real components and API, temporary database, no CLI launched.
+// Extra Claude accounts: the Accounts tab of Settings › Claude Code, then the account selector
+// in its Defaults tab. Real components and API, temporary database, no CLI launched.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -78,7 +78,8 @@ try {
   page.on('pageerror', (error) => errors.push(error.message))
 
   // Screen: empty, then an added account, never a token displayed.
-  await page.goto(`${base}/settings/comptes-claude`)
+  await page.goto(`${base}/settings/claude?section=accounts`)
+  await page.getByRole('tab', { name: 'Comptes', exact: true, selected: true }).waitFor()
   await page.getByText('Aucun compte supplémentaire').waitFor()
   await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
   await page.getByLabel('Nom').fill('Boulot')
@@ -128,8 +129,11 @@ try {
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
   await page.getByText('Travail', { exact: true }).waitFor()
 
-  // CLI-default account selector and its persistence.
+  // CLI-default account selector and its persistence. The former CLI defaults address still
+  // lands on Claude Code's Defaults tab.
   await page.goto(`${base}/settings/cli`)
+  await page.waitForURL(`${base}/settings/claude?section=defaults`)
+  await page.getByRole('tab', { name: 'Par défaut', exact: true, selected: true }).waitFor()
   const account = page.getByRole('combobox', { name: 'Compte' })
   await account.waitFor()
   await account.click()
@@ -164,7 +168,7 @@ try {
   await mobile.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
   await mobile.request.post(`${base}/api/claude-accounts`, { data: { label: 'Perso', token: TOKEN } })
   const phone = await mobile.newPage()
-  await phone.goto(`${base}/settings/comptes-claude`)
+  await phone.goto(`${base}/settings/claude?section=accounts`)
   await phone.getByText('Perso', { exact: true }).waitFor()
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await phone.screenshot({ path: '/var/tmp/sillage-claude-accounts-mobile.png' })

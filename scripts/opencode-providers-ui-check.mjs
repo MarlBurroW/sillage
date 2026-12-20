@@ -10,12 +10,12 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// Settings › OpenCode providers, through the real routes and a fake OpenCode 2 server (the tests'
-// fixture): a provider connected by key, with the details its method asks, by device code and by
-// a browser sign-in whose landing address is pasted back; several accounts of one provider; then
-// a custom endpoint whose models are detected, which OpenCode receives in its launch
-// configuration; last, which models of a provider the pickers offer. Disposable database and
-// servers; no real provider is contacted.
+// Settings › OpenCode, its Providers, Endpoints and Models tabs, through the real routes and a fake
+// OpenCode 2 server (the tests' fixture): a provider connected by key, with the details its method
+// asks, by device code and by a browser sign-in whose landing address is pasted back; several
+// accounts of one provider; then a custom endpoint whose models are detected, which OpenCode
+// receives in its launch configuration; last, which models of a provider the pickers offer.
+// Disposable database and servers; no real provider is contacted.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -96,8 +96,20 @@ try {
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
+    // The former providers page is OpenCode's settings page now, opened on its Providers tab.
     await page.goto(`${base}/settings/fournisseurs-opencode`)
-    await page.getByRole('heading', { name: 'Fournisseurs OpenCode' }).first().waitFor()
+    await page.waitForURL((address) => address.pathname === '/settings/opencode' && address.search === '?section=accounts')
+    await page.getByRole('heading', { name: 'OpenCode', exact: true }).waitFor()
+    // An administrator manages the providers on three tabs of the page: accounts, declared endpoints, models offered.
+    const tabs = page.getByRole('tablist', { name: 'OpenCode', exact: true })
+    await tabs.getByRole('tab', { name: 'Fournisseurs', exact: true, selected: true }).waitFor()
+    assert.deepEqual(await tabs.getByRole('tab').allInnerTexts(), ['Général', 'Par défaut', 'Fournisseurs', 'Adresses', 'Modèles'])
+    /** Tabs live in the address, so a link or a reload opens the same one. */
+    const openTab = async (name, section) => {
+      await tabs.getByRole('tab', { name, exact: true }).click()
+      await tabs.getByRole('tab', { name, exact: true, selected: true }).waitFor()
+      assert.equal(new URL(page.url()).searchParams.get('section'), section)
+    }
     // The environment variable counts as a connection, without a disconnect button.
     await page.getByText('GOOGLE_CLOUD_PROJECT').waitFor()
     assert.equal(await page.getByRole('button', { name: 'Déconnecter' }).count(), 0)
@@ -182,7 +194,7 @@ try {
     await shot('connected', { fullPage: true })
 
     // 6. A custom endpoint: its models are read from it, then OpenCode receives it at launch.
-    await page.getByRole('tab', { name: 'Personnalisés' }).click()
+    await openTab('Adresses', 'endpoints')
     await page.getByText('Aucune adresse personnalisée').waitFor()
     await page.getByRole('button', { name: 'Ajouter une adresse' }).first().click()
     await dialog.waitFor()
@@ -201,7 +213,7 @@ try {
     await row('Acme Local').getByText('2 modèles').waitFor()
     await shot('custom', { fullPage: true })
     // Declared, and connected with its key like any provider.
-    await page.getByRole('tab', { name: 'Connectés' }).click()
+    await openTab('Fournisseurs', 'accounts')
     await row('Acme Local').getByText('Clé API').waitFor()
     assert.deepEqual((await launched()).providers['acme-local'], {
       name: 'Acme Local', package: '@opencode/ai/providers/openai-compatible', settings: { baseURL: endpointUrl }, models: { 'qwen3-coder': {}, tiny: {} },
@@ -209,7 +221,7 @@ try {
     assert.deepEqual((await sentToOpencode()).findLast((request) => request.path === '/api/integration/acme-local/connect/key').body, { key: 'sk-acme' })
 
     // 7. A runtime on another machine takes an address only; removing an endpoint drops its key.
-    await page.getByRole('tab', { name: 'Personnalisés' }).click()
+    await openTab('Adresses', 'endpoints')
     await page.getByRole('button', { name: 'Ajouter une adresse' }).first().click()
     await dialog.getByRole('combobox', { name: 'Type' }).click()
     await page.getByRole('option', { name: /Ollama/ }).click()
@@ -230,7 +242,7 @@ try {
     // 8. Which models of a provider are offered: a search narrows the list, the boxes act on it,
     // and the pickers follow at once. Everything checked again offers all of them.
     const offered = async () => (await (await context.request.get(`${base}/api/agents/opencode/models`)).json()).models.map((model) => model.value)
-    await page.getByRole('tab', { name: 'Modèles' }).click()
+    await openTab('Modèles', 'models')
     await row('Fixture Cloud').getByText('Tous proposés (1)').waitFor()
     await row('GitHub Copilot').getByText('Tous proposés (2)').waitFor()
     await row('GitHub Copilot').getByRole('button', { name: 'Choisir les modèles' }).click()
@@ -266,7 +278,7 @@ try {
     assert.deepEqual(await offered(), ['fixture/small', 'github-copilot/auto', 'github-copilot/claude'])
 
     // 9. Everything disconnected again, after confirmation: the next viewport starts clean.
-    await page.getByRole('tab', { name: 'Connectés' }).click()
+    await openTab('Fournisseurs', 'accounts')
     await page.getByText('GOOGLE_CLOUD_PROJECT').waitFor()
     // The list is read again from an OpenCode started without the endpoint: its row leaves then.
     await row('Acme Local').waitFor({ state: 'detached' })

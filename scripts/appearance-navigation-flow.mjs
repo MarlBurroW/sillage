@@ -107,8 +107,12 @@ export async function checkAppearance(context, origin, width, profile, shots) {
     await page.getByRole('heading', { name: 'À propos', exact: true }).waitFor()
     assert.equal((await menu.boundingBox()).x, menuLeft, 'The menu must not shift between settings categories')
   }
+  // CLI defaults live on each CLI's page now: their former address opens Claude Code's Defaults tab.
   await page.goto(`${origin}/settings/cli`)
+  await page.waitForURL((address) => address.pathname === '/settings/claude' && address.search === '?section=defaults')
   await page.getByRole('heading', { name: 'Claude Code', exact: true }).waitFor()
+  await page.getByRole('tab', { name: 'Par défaut', exact: true, selected: true }).waitFor()
+  await page.getByRole('region', { name: 'Nouvelles conversations', exact: true }).waitFor()
   const main = await page.locator('main').evaluate((el) => ({ height: el.clientHeight, scroll: el.scrollHeight }))
   assert.ok(main.scroll <= main.height + 1)
   if (width < 768) {

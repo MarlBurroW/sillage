@@ -51,7 +51,8 @@ Un serveur global n’atteint une conversation que là où il est coché :
   sous **Serveurs MCP**.
 - **Dans chaque nouvelle conversation d’un projet** :
   **Réglages du projet › Agents › Défauts du projet**.
-- **Dans chaque nouvelle conversation que tu ouvres** : **Réglages › Défauts des CLI**.
+- **Dans chaque nouvelle conversation que tu ouvres avec un CLI** : **Serveurs MCP**,
+  dans l’onglet **Par défaut** de la page de ce CLI dans **Réglages**.
 
 Les conversations déjà ouvertes gardent leur propre choix.
 

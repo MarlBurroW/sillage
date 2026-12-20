@@ -1,12 +1,14 @@
 # Installer et connecter tes agents
 
-> Installe les six CLI d’agents depuis les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.
+> Installe les six CLI d’agents depuis leurs pages dans les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.
 
-- Où : **Réglages › Versions des CLI** (adresse dans Sillage `/settings/cli-versions`)
-- Où : **Réglages › Comptes Claude** (adresse dans Sillage `/settings/comptes-claude`)
-- Où : **Réglages › Comptes Codex** (adresse dans Sillage `/settings/comptes-codex`)
-- Où : **Réglages › Fournisseurs OpenCode** (adresse dans Sillage `/settings/fournisseurs-opencode`)
-- Qui : Installer, mettre à jour et renouveler la connexion propre d’un CLI, un administrateur. Chacun ajoute ses propres comptes supplémentaires (voir agent-accounts). Activer ou désactiver un CLI, qui peut modifier le fichier de configuration de Sillage sur l’hôte.
+- Où : **Réglages › Claude Code** (adresse dans Sillage `/settings/claude`)
+- Où : **Réglages › Codex** (adresse dans Sillage `/settings/codex`)
+- Où : **Réglages › OpenCode** (adresse dans Sillage `/settings/opencode`)
+- Où : **Réglages › Grok Build** (adresse dans Sillage `/settings/grok`)
+- Où : **Réglages › Google Antigravity** (adresse dans Sillage `/settings/antigravity`)
+- Où : **Réglages › GitHub Copilot** (adresse dans Sillage `/settings/copilot`)
+- Qui : Installer, mettre à jour et renouveler la connexion propre d’un CLI, un administrateur. Chacun ajoute ses propres comptes supplémentaires (voir agent-accounts) et règle ses propres défauts et la signature des commits de Claude Code. Activer ou désactiver un CLI, qui peut modifier le fichier de configuration de Sillage sur l’hôte.
 - Éditions : Desktop et Server
 
 Sillage ne réimplémente pas les agents : il lance les outils en ligne de commande (CLI) des éditeurs, sur la machine qui l’héberge. Les six CLI sont Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI. Cette page explique comment installer chacun, garder sa version alignée sur celle que Sillage attend et le connecter.
@@ -17,26 +19,37 @@ Un CLI doit être présent sur la machine et connecté à un compte chez son fou
 
 Un CLI garde une seule connexion par machine : la **connexion de l’hôte**. Toute conversation qui ne nomme pas un autre compte l’utilise. Si le CLI est déjà connecté sur la machine, il n’y a rien à faire dans Sillage. Pour utiliser un autre abonnement ou une clé d’API dans une conversation donnée, ajoute un compte : voir [agent-accounts](agent-accounts.md).
 
+## Trouver les réglages d’un CLI
+
+Chaque CLI a sa page dans **Réglages**, listée sous son nom dans **Agents**. Son adresse est `/settings/` suivi du CLI : `claude`, `codex`, `opencode`, `grok`, `antigravity` ou `copilot`. L’en-tête donne l’éditeur et la version installée, avec un badge quand le CLI manque, est désactivé ou a une mise à jour. Pour les administrateurs, un point sur l’entrée d’un CLI dans la liste signale une mise à jour.
+
+| Onglet | Ce qu’il contient |
+| --- | --- |
+| **Général** | La version installée face à la version recommandée, avec le bouton d’installation ou de mise à jour pour les administrateurs ; les autres comptes lisent **Réservé aux administrateurs** à sa place. Tant que le CLI manque, les administrateurs ont aussi un interrupteur qui affiche ou masque la proposition de l’installer sur la page de nouvelle conversation. Pour Claude Code, la [signature des commits](#retirer-la-signature-des-commits-de-claude-code). |
+| **Par défaut** | Ce avec quoi démarrent tes nouvelles conversations avec ce CLI : les réglages du composeur, comme le modèle, l’effort, les permissions et le compte, et les serveurs MCP. Ils ne valent que pour ton compte : voir [composer-and-status-line](composer-and-status-line.md). |
+| **Comptes** | La connexion de l’hôte, pour les administrateurs (Claude Code, Codex, Grok Build et Copilot), puis tes comptes supplémentaires : voir [agent-accounts](agent-accounts.md). |
+
+La page s’ouvre sur **Général** ; les autres onglets ont leur propre adresse, comme `/settings/claude?section=accounts`. Pour OpenCode, le troisième onglet est **Fournisseurs**, ses fournisseurs de modèles. Les administrateurs ont en plus **Adresses** et **Modèles** ; pour les autres comptes, **Fournisseurs** indique seulement qu’un administrateur les gère. Voir [agent-accounts](agent-accounts.md#connecter-un-fournisseur-opencode).
+
 ## Installer un CLI depuis les réglages
 
-1. Ouvre **Réglages › Versions des CLI**.
-2. Repère le CLI. Son badge indique **Non installé** quand il n’est pas installé.
-3. Clique sur **Installer** suivi de la version recommandée par Sillage. Une ligne de progression montre ce qui est téléchargé. Le paquet pèse plusieurs centaines de mégaoctets : compte quelques minutes. Tu peux continuer à utiliser Sillage pendant ce temps.
-4. Si l’installation échoue, clique sur **Réessayer**.
+1. Ouvre la page du CLI dans **Réglages**. Son onglet **Général** indique **Non installé** quand le CLI n’est pas installé.
+2. Clique sur **Installer** suivi de la version recommandée par Sillage. Une ligne de progression montre ce qui est téléchargé. Le paquet pèse plusieurs centaines de mégaoctets : compte quelques minutes. Tu peux continuer à utiliser Sillage pendant ce temps.
+3. Si l’installation échoue, clique sur **Réessayer**.
 
-Quand un CLI manque, la page de nouvelle conversation montre aussi aux administrateurs le même bouton d’installation à côté de lui, ainsi qu’un bouton pour ne plus le suggérer. L’installation demande un administrateur. Sur Desktop, l’application embarque l’environnement nécessaire pour installer les CLI : Node.js n’a pas besoin d’être présent sur l’ordinateur.
+Quand un CLI manque, la page de nouvelle conversation montre aussi aux administrateurs le même bouton d’installation à côté de lui, et un bouton **Ne plus proposer** qui arrête de le suggérer. Tant que le CLI manque, l’interrupteur **Proposer de l'installer** de son onglet **Général** rétablit cette suggestion, ou la retire. L’installation demande un administrateur : les autres comptes n’ont ni le bouton ni l’interrupteur. Sur Desktop, l’application embarque l’environnement nécessaire pour installer les CLI : Node.js n’a pas besoin d’être présent sur l’ordinateur.
 
 > [!NOTE]
 > Sillage n’installe ni ne met à jour un CLI configuré avec un exécutable personnalisé. Sa ligne indique : **Cet exécutable est configuré séparément. Mets-le à jour avec son installateur d’origine.**
 
 ## Garder les versions à jour
 
-Sillage garde une version recommandée pour chaque CLI et la compare à la version installée quand tu ouvres l’application. Chaque ligne montre la **Version installée** et la **Version recommandée**, avec un état :
+Sillage garde une version recommandée pour chaque CLI et la compare à la version installée quand tu ouvres l’application. Le groupe **Version** de l’onglet **Général** du CLI montre la version installée, la **Version recommandée** et un état :
 
 | État | Sens |
 | --- | --- |
 | **À jour** | La version installée est la version recommandée. |
-| **Mise à jour disponible** | Une version plus ancienne est installée. Un point signale **Réglages** et l’entrée **Versions des CLI**, pour les administrateurs. |
+| **Mise à jour disponible** | Une version plus ancienne est installée. Pour les administrateurs, un point signale **Réglages** et l’entrée du CLI dans sa liste. |
 | **Version plus récente** | Plus récente que la version recommandée : Sillage ne la signale jamais comme périmée. |
 | **Version non vérifiée** | La version n’a pas pu être lue. |
 | **Non installé** | Pas installé. |
@@ -44,13 +57,13 @@ Sillage garde une version recommandée pour chaque CLI et la compare à la versi
 
 Pour mettre à jour :
 
-1. Ouvre **Réglages › Versions des CLI**. Clique sur **Vérifier les versions** pour relire les versions.
-2. Clique sur **Mettre à jour vers** la version recommandée, sur la ligne du CLI.
+1. Ouvre la page du CLI dans **Réglages**. Le bouton d’actualisation du groupe **Version**, **Vérifier les versions**, relit les versions.
+2. Clique sur **Mettre à jour vers** la version recommandée.
 3. Si des sessions de ce CLI tournent, la mise à jour attend la fin de ses sessions, de ses questions et de ses tâches d’arrière-plan. **Annuler l’attente** la retire.
 
-Le détail sous chaque ligne indique si le CLI est géré par Sillage ou s’il s’agit d’une installation du système. Installer par-dessus une installation du système ajoute une copie gérée par Sillage, que Sillage utilise ensuite ; celle du système n’est pas touchée. Passer OpenCode à une nouvelle version majeure migre l’historique OpenCode de la machine à son premier démarrage : la ligne te prévient avant.
+Le détail sous la ligne de version indique si le CLI est géré par Sillage ou s’il s’agit d’une installation du système. Installer par-dessus une installation du système ajoute une copie gérée par Sillage, que Sillage utilise ensuite ; celle du système n’est pas touchée. Passer OpenCode à une nouvelle version majeure migre l’historique OpenCode de la machine à son premier démarrage : la ligne te prévient avant.
 
-Seul un administrateur peut installer ou mettre à jour. Les autres comptes voient les versions et un avis qui le leur dit.
+Seul un administrateur peut installer ou mettre à jour. Les autres comptes voient les versions, sans les boutons.
 
 ## Se connecter
 
@@ -62,7 +75,7 @@ Si tu utilises déjà un CLI dans un terminal sur la même machine, il est déj�
 
 Un administrateur peut connecter le CLI de l’hôte sans terminal :
 
-1. Ouvre la section de réglages de l’agent : **Réglages › Comptes Claude**, **Réglages › Comptes Codex**, **Réglages › Comptes Grok** ou **Réglages › Comptes Copilot**.
+1. Ouvre l’onglet **Comptes** du CLI : **Réglages › Claude Code › Comptes**, ou le même onglet de Codex, Grok Build ou GitHub Copilot.
 2. Dans le groupe **CLI de l’hôte**, regarde l’état : **Connecté**, **Déconnecté** ou **État indisponible**. Le bouton d’actualisation à côté le relit.
 3. Clique sur **Se reconnecter**.
 4. Ouvre la page que Sillage affiche, connecté au compte que l’instance doit utiliser.
@@ -78,9 +91,18 @@ Antigravity et OpenCode n’ont pas de connexion d’hôte à renouveler ici. An
 
 ## Renouveler une connexion expirée
 
-Quand la connexion de l’hôte de Claude Code, Codex, Grok Build ou Copilot expire, les tours échouent et le tour en échec affiche un bouton de connexion pour les administrateurs ; les autres comptes sont invités à demander à un administrateur. Le même bouton se trouve dans la section de réglages de l’agent. Utilise-le comme décrit plus haut : les conversations au repos reprennent la nouvelle connexion à leur prochain tour.
+Quand la connexion de l’hôte de Claude Code, Codex, Grok Build ou Copilot expire, les tours échouent et le tour en échec affiche un bouton de connexion pour les administrateurs ; les autres comptes sont invités à demander à un administrateur. Le même bouton se trouve dans l’onglet **Comptes** du CLI. Utilise-le comme décrit plus haut : les conversations au repos reprennent la nouvelle connexion à leur prochain tour.
 
-Pour Claude, la ligne **Connexion du CLI hôte** montre aussi la date d’expiration estimée et te prévient avant : la date peut être une estimation, et la connexion peut cesser de fonctionner jusqu’à trois jours plus tôt. Les anciennes versions du CLI, les clés d’API et les jetons d’environnement ne donnent aucune date.
+Pour Claude, la ligne **Connexion du CLI hôte** montre aussi la date d’expiration estimée et te prévient avant : la date peut être une estimation, et la connexion peut cesser de fonctionner jusqu’à trois jours plus tôt. Les anciennes versions du CLI, les clés d’API et les jetons d’environnement ne donnent aucune date. Les administrateurs reçoivent aussi une notification à l’approche de cette date ; son bouton **Se reconnecter** ouvre l’onglet et lance la connexion.
+
+## Retirer la signature des commits de Claude Code
+
+Claude Code termine les commits qu’il écrit par une ligne `Co-Authored-By: Claude`, et ses pull requests par une ligne « Generated with Claude Code ». Pour retirer les deux :
+
+1. Ouvre **Réglages › Claude Code › Général**.
+2. Sous **Git**, désactive **Signature des commits**.
+
+L’interrupteur est à toi : il s’applique aux sessions que tu lances ensuite, pas aux autres comptes, et une session déjà lancée garde sa signature jusqu’à son redémarrage. Activé, par défaut, Sillage ne change rien : les réglages de Claude Code, sur l’hôte ou dans le dépôt, décident. Les autres CLI n’ont pas cet interrupteur : la signature de Codex est un réglage du compte ChatGPT, celle de Copilot ne se règle que dans son propre fichier de réglages, et Grok Build, OpenCode et Antigravity n’en ajoutent aucune.
 
 ## Quand Claude Code ne peut pas lire sa configuration
 
@@ -88,4 +110,4 @@ Si le `.claude.json` du CLI est abîmé, toutes les conversations Claude échoue
 
 ## Activer ou désactiver un CLI
 
-Activer ou désactiver un CLI relève de la configuration du serveur, pas d’un interrupteur de l’interface. Chaque CLI a un réglage `enabled` (actif par défaut) et l’exécutable à lancer, dans les tables `[agents.<nom>]` du fichier de configuration : `~/.config/sillage/config.toml` sur Server (ou le chemin donné par `SILLAGE_CONFIG`), `config.toml` dans le dossier de données de l’app sur Desktop (voir [install-desktop](install-desktop.md)). Par exemple, `enabled = false` sous `[agents.copilot]`. Un CLI désactivé n’est pas sondé, n’est pas proposé à l’installation, affiche **Désactivé** dans **Versions des CLI** et refuse de démarrer une conversation. Redémarre Sillage après avoir modifié le fichier.
+Activer ou désactiver un CLI relève de la configuration du serveur, pas d’un interrupteur de l’interface. Chaque CLI a un réglage `enabled` (actif par défaut) et l’exécutable à lancer, dans les tables `[agents.<nom>]` du fichier de configuration : `~/.config/sillage/config.toml` sur Server (ou le chemin donné par `SILLAGE_CONFIG`), `config.toml` dans le dossier de données de l’app sur Desktop (voir [install-desktop](install-desktop.md)). Par exemple, `enabled = false` sous `[agents.copilot]`. Un CLI désactivé n’est pas sondé, n’est pas proposé à l’installation, affiche **Désactivé** sur sa page dans **Réglages** et refuse de démarrer une conversation. Redémarre Sillage après avoir modifié le fichier.

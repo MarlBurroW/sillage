@@ -80,6 +80,7 @@ export const CHECKS = {
   'test:board-launch-ui': { tier: 'local' },
   'test:board-worktrees-ui': { tier: 'local' },
   'test:cli-updates-ui': { tier: 'local' },
+  'test:cli-settings-ui': { tier: 'local' },
   'test:concentration-ui': { tier: 'local' },
   'test:toolbars-ui': { tier: 'local' },
   'test:composer-ui': { tier: 'ci' },

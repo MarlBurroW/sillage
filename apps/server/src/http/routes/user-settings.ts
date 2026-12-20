@@ -4,6 +4,7 @@ import {
   readUserSettings,
   writeAppearance,
   writeCollapsedProjects,
+  writeCliOptions,
   writeCollapsedTopics,
   writeComposerLayout,
   writeDateFormat,
@@ -58,6 +59,7 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
     if (body.collapsedProjects) writeCollapsedProjects(ctx.db, user.id, body.collapsedProjects)
     if (body.collapsedTopics) writeCollapsedTopics(ctx.db, user.id, body.collapsedTopics)
     if (body.hiddenAgents) writeHiddenAgents(ctx.db, user.id, body.hiddenAgents)
+    if (body.cliOptions) writeCliOptions(ctx.db, user.id, body.cliOptions)
     if (body.agentDefaultsOffered) writeAgentDefaultsOffered(ctx.db, user.id, body.agentDefaultsOffered)
     if (body.boardOrder) writeBoardOrder(ctx.db, user.id, body.boardOrder.projectId, body.boardOrder.order)
     if (body.projectsDir !== undefined) writeProjectsDir(ctx.db, user.id, body.projectsDir)

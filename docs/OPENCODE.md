@@ -21,7 +21,7 @@ Catalog, command and fork probes follow the same detection.
 
 Sillage installs and recommends OpenCode 2 (`PREFERRED_CLI_RELEASES`:
 `@opencode/cli` 2.6.5). 1.x stays supported (`alsoSupported`: no version
-warning), and Settings › CLI versions offers the update, with a note on the
+warning), and Settings › OpenCode › General offers the update, with a note on the
 history migration below. Both packages claim the `opencode` command, so npm
 refuses to install one over the other (EEXIST): the installer first removes the
 packages listed in `replaces` (`opencode-ai`) from Sillage's prefix. Removing an
@@ -57,8 +57,8 @@ the last 1.x release is 1.19.6 (November 17, 2026), still the `latest` tag of th
 npm `opencode-ai` package; with it, OpenCode 1 Desktop offers the upgrade to
 2.0. Fifteen 2.x releases followed in the next month (2.3.1 to 2.6.5) and no 1.x
 one. Upstream has announced no end date for 1.x. Most OpenCode features Sillage
-added since supporting 2.x (November 24) work on 2.x only: the providers page,
-side questions, background tasks, native session import, MCP elicitations.
+added since supporting 2.x (November 24) work on 2.x only: provider management in
+Settings, side questions, background tasks, native session import, MCP elicitations.
 
 **What keeping 1.x costs.** A second runner (`runner.ts`, about 1,000 lines) with
 its configuration, catalog (`catalog.ts`) and tool translation, the 1.x bindings,
@@ -78,9 +78,9 @@ hold:
    a 1.x user in the last 60 days. Sillage sends no telemetry, so other instances
    can only show up through issues and through step 3.
 3. **1.x users warned one release ahead**: a release removes `1.19.5` from
-   `alsoSupported`, so Settings › CLI versions flags 1.x as off target and offers
-   the update with its migration note, and its release notes say the next release
-   drops 1.x.
+   `alsoSupported`, so Settings › OpenCode › General flags 1.x as off target and
+   offers the update with its migration note, and its release notes say the next
+   release drops 1.x.
 
 A 1.x break that would need new work in the 1.x runner (a changed route or event,
 a fix only shipped in 2.x) brings the decision forward without waiting for step 1.
@@ -271,9 +271,10 @@ Probed on 2.4.1, data directories isolated.
 
 ## Providers
 
-On 2.x, Settings › OpenCode providers (administrators: a connection serves the
-whole machine) drives OpenCode's own integration API, so every provider of its
-catalog (339 on 2.5.1) connects from Sillage by any method OpenCode offers:
+On 2.x, the Providers tab of Settings › OpenCode (administrators: a connection serves
+the whole machine; other accounts see a notice there instead) drives OpenCode's own
+integration API, so every provider of its catalog (339 on 2.5.1) connects from Sillage
+by any method OpenCode offers:
 
 - **API key** (`POST /api/integration/{id}/connect/key`), with the form fields a
   method declares (an Azure resource name, a Cloudflare account) rendered from their
@@ -305,7 +306,7 @@ server knows no integration until its list has loaded ("Integration not found"):
 the list is read first, and until it stops growing, since it fills in passes (333,
 339, then 340 entries within a second on 2.5.1).
 
-**Custom endpoints** (the Custom tab) live in Sillage's database (`app_settings`,
+**Custom endpoints** (the Endpoints tab) live in Sillage's database (`app_settings`,
 `opencodeCustomProviders`) and reach every OpenCode server Sillage starts (catalog
 probes, the providers server, conversations) as `providers` in
 `OPENCODE_CONFIG_CONTENT`, never in `~/.config/opencode`: an OpenAI- or
@@ -475,11 +476,11 @@ token reporting), a runner probe of skills, live shell output, interruption,
 manual compaction and MCP reconnection, and two disposable end-to-end runs on a
 fresh Sillage server driven from the interface: a background subagent whose report
 woke the parent with an edit approved in the thread; and a managed 1.19.5 updated
-to 2.4.1 from Settings › CLI versions, then a session begun with `opencode run`
-adopted from the draft page and continued. The manual probe passed again on the
-installed 1.19.3. Server and Desktop share this adapter and the versions page
-(`pnpm test:cli-updates-ui` covers both profiles); Windows and macOS runtime were
-not tested in this pass.
+to 2.4.1 from the CLI versions page of the time (now Settings › OpenCode › General),
+then a session begun with `opencode run` adopted from the draft page and continued.
+The manual probe passed again on the installed 1.19.3. Server and Desktop share this
+adapter and the version settings (`pnpm test:cli-updates-ui` covers both profiles);
+Windows and macOS runtime were not tested in this pass.
 
 On November 14, 2026, the downloaded **1.19.5** Linux executable passed the
 OpenAPI comparison and a real `opencode/big-pickle` turn. `/session`, `/config`

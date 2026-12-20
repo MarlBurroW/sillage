@@ -13,7 +13,12 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, pinned = 
 }) {
   const id = useId()
   return <div className="flex min-w-0 flex-col gap-4">
-    <div role="tablist" aria-label={label} className={cx('grid auto-cols-fr grid-flow-col border-b border-line bg-surface', pinned && 'sticky top-0 z-10')}>
+    {/*
+     * Each tab is as wide as its label, then all share what is left: equal columns ran a long label
+     * into its neighbour on a phone (OpenCode's five tabs at 390 px). A label with spaces still wraps
+     * before the bar outgrows the screen.
+     */}
+    <div role="tablist" aria-label={label} className={cx('grid auto-cols-auto grid-flow-col border-b border-line bg-surface', pinned && 'sticky top-0 z-10')}>
       {tabs.map((tab, index) => <button key={tab.value} type="button" role="tab"
         id={`${id}-${tab.value}`} aria-controls={`${id}-panel`} aria-selected={value === tab.value}
         tabIndex={value === tab.value ? 0 : -1}

@@ -2,12 +2,12 @@
 
 > Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.
 
-- Où : **Réglages › Comptes Claude** (adresse dans Sillage `/settings/comptes-claude`)
-- Où : **Réglages › Comptes Codex** (adresse dans Sillage `/settings/comptes-codex`)
-- Où : **Réglages › Comptes Grok** (adresse dans Sillage `/settings/comptes-grok`)
-- Où : **Réglages › Comptes Copilot** (adresse dans Sillage `/settings/comptes-copilot`)
-- Où : **Réglages › Comptes Antigravity** (adresse dans Sillage `/settings/comptes-antigravity`)
-- Où : **Réglages › Fournisseurs OpenCode** (adresse dans Sillage `/settings/fournisseurs-opencode`)
+- Où : **Réglages › Claude Code › Comptes** (adresse dans Sillage `/settings/claude?section=accounts`)
+- Où : **Réglages › Codex › Comptes** (adresse dans Sillage `/settings/codex?section=accounts`)
+- Où : **Réglages › Grok Build › Comptes** (adresse dans Sillage `/settings/grok?section=accounts`)
+- Où : **Réglages › GitHub Copilot › Comptes** (adresse dans Sillage `/settings/copilot?section=accounts`)
+- Où : **Réglages › Google Antigravity › Comptes** (adresse dans Sillage `/settings/antigravity?section=accounts`)
+- Où : **Réglages › OpenCode › Fournisseurs** (adresse dans Sillage `/settings/opencode?section=accounts`)
 - Où : **Réglages de la conversation › Compte**
 - Qui : Chaque compte ajoute, renomme et supprime ses propres comptes d’agents, administrateurs compris. Les fournisseurs OpenCode sont globaux : un administrateur les connecte.
 - Éditions : Desktop et Server
@@ -18,20 +18,22 @@ Les comptes appartiennent au compte Sillage qui les a enregistrés. Personne d�
 
 ## Ce que propose chaque agent
 
+Chaque CLI a sa page dans **Réglages**, sous **Agents**. Ses comptes sont dans l’un de ses onglets :
+
 | Agent | Comptes supplémentaires | Connexion |
 | --- | --- | --- |
-| Claude Code | **Comptes Claude** | Un abonnement par connexion guidée, ou un jeton ou une clé d’API collé |
-| Codex | **Comptes Codex** | Un abonnement ChatGPT par code d’appareil, ou une clé d’API OpenAI |
-| Grok Build | **Comptes Grok** | Un abonnement Grok par code d’appareil, ou une clé d’API xAI |
-| GitHub Copilot CLI | **Comptes Copilot** | Un compte GitHub par code d’appareil |
-| Google Antigravity | **Comptes Antigravity** | Un compte Google, une clé d’API Gemini ou des identifiants Google Cloud |
-| OpenCode | **Fournisseurs OpenCode** | Par fournisseur, une clé d’API, une connexion ou des identifiants déjà sur la machine, et tes propres adresses ; connectés par un administrateur |
+| Claude Code | **Claude Code › Comptes** | Un abonnement par connexion guidée, ou un jeton ou une clé d’API collé |
+| Codex | **Codex › Comptes** | Un abonnement ChatGPT par code d’appareil, ou une clé d’API OpenAI |
+| Grok Build | **Grok Build › Comptes** | Un abonnement Grok par code d’appareil, ou une clé d’API xAI |
+| GitHub Copilot CLI | **GitHub Copilot › Comptes** | Un compte GitHub par code d’appareil |
+| Google Antigravity | **Google Antigravity › Comptes** | Un compte Google, une clé d’API Gemini ou des identifiants Google Cloud |
+| OpenCode | **OpenCode › Fournisseurs** | Par fournisseur, une clé d’API, une connexion ou des identifiants déjà sur la machine, et tes propres adresses ; connectés par un administrateur |
 
 Les conversations qui ne choisissent pas de compte utilisent la connexion propre du CLI sur la machine : voir [connect-agents](connect-agents.md).
 
 ## Ajouter un compte Claude
 
-1. Ouvre **Réglages › Comptes Claude** et clique sur **Ajouter un compte**.
+1. Ouvre **Réglages › Claude Code › Comptes** et clique sur **Ajouter un compte**, à côté de **Comptes enregistrés**.
 2. Donne-lui un **Nom**, comme Travail ou Perso. C’est le nom affiché dans le composeur.
 3. Sous **Comment l'ajouter**, choisis :
    - **Se connecter avec un abonnement** : clique sur **Lancer la connexion**, ouvre la page d’autorisation connecté au compte Claude voulu, autorise Claude Code, colle le code que la page affiche et clique sur **Valider le code**. Le compte arrive avec sa jauge d’usage.
@@ -41,7 +43,7 @@ Les secrets sont stockés chiffrés et ne sont plus jamais affichés. Un jeton d
 
 ## Ajouter un compte Codex, Grok ou Copilot
 
-1. Ouvre la section de l’agent dans **Réglages** et clique sur **Ajouter un compte** (le bouton porte le même nom partout).
+1. Ouvre l’onglet **Comptes** de la page du CLI dans **Réglages** et clique sur **Ajouter un compte**, à côté de **Comptes enregistrés** (le bouton porte le même nom pour chaque CLI).
 2. Saisis un nom et clique sur **Créer le compte**. La connexion s’ouvre aussitôt : un compte non connecté ne sert encore à rien.
 3. Choisis comment te connecter :
    - **Se connecter par code d'appareil** : ouvre la page affichée, connecté au compte voulu, saisis le code et attends. Le code reste valable quinze minutes.
@@ -53,7 +55,7 @@ Chaque ligne de compte indique **Connecté** ou **Non connecté**. Utilise **Se 
 
 ## Ajouter un compte Antigravity
 
-1. Ouvre **Réglages › Comptes Antigravity** et clique sur **Ajouter un compte**.
+1. Ouvre **Réglages › Google Antigravity › Comptes** et clique sur **Ajouter un compte**.
 2. Saisis un nom et crée le compte. La connexion s’ouvre aussitôt ; plus tard, **Se connecter** sur sa ligne la rouvre.
 3. Choisis le **Mode de connexion** et remplis ce qu’il demande :
    - **Compte Google (Free, Pro, Ultra)** : rien de plus.
@@ -67,9 +69,9 @@ Supprimer un compte Antigravity arrête ses sessions en cours et retire sa conne
 
 ## Connecter un fournisseur OpenCode
 
-OpenCode fonctionne avec des fournisseurs plutôt qu’avec des comptes, et un fournisseur sert toutes les conversations de la machine. Seul un administrateur voit cette page. Elle demande OpenCode 2 : avec OpenCode 1, lance `opencode auth login` dans un terminal.
+OpenCode fonctionne avec des fournisseurs plutôt qu’avec des comptes, et un fournisseur sert toutes les conversations de la machine. Seul un administrateur les gère : les autres comptes voient un avis à la place, dans l’onglet. Les connecter depuis Sillage demande OpenCode 2 : avec OpenCode 1, lance `opencode auth login` dans un terminal.
 
-1. Ouvre **Réglages › Fournisseurs OpenCode** et clique sur **Connecter un fournisseur**.
+1. Ouvre **Réglages › OpenCode › Fournisseurs** et clique sur **Connecter un fournisseur**.
 2. Cherche le **Fournisseur**. La liste est le catalogue d’OpenCode, plus de 300 fournisseurs : Anthropic, OpenAI, OpenRouter, NanoGPT, GitHub Copilot, Amazon Bedrock, Google Vertex et ainsi de suite.
 3. Quand le fournisseur en propose plusieurs, choisis la **Méthode** :
    - **Clé API** : colle la clé. Quelques fournisseurs demandent un détail en plus, comme le nom d’une ressource Azure.
@@ -83,7 +85,7 @@ OpenCode garde chaque identifiant sur la machine, pour toutes les conversations 
 
 ## Ajouter ta propre adresse à OpenCode
 
-L’onglet **Personnalisés** de la même page déclare des serveurs de modèles absents du catalogue d’OpenCode : une passerelle que tu héberges, un fournisseur dont l’API est compatible avec celle d’OpenAI ou d’Anthropic, ou bien Ollama, LM Studio ou vLLM sur une autre machine. Lancés sur la machine de Sillage à leur port habituel, ces trois-là n’ont besoin d’aucune entrée : OpenCode les trouve tout seul.
+L’onglet **Adresses** de la page d’OpenCode déclare des serveurs de modèles absents du catalogue d’OpenCode : une passerelle que tu héberges, un fournisseur dont l’API est compatible avec celle d’OpenAI ou d’Anthropic, ou bien Ollama, LM Studio ou vLLM sur une autre machine. Lancés sur la machine de Sillage à leur port habituel, ces trois-là n’ont besoin d’aucune entrée : OpenCode les trouve tout seul.
 
 1. Ouvre l’onglet et clique sur **Ajouter une adresse**.
 2. Choisis le **Type** : une API compatible, ou l’un des trois moteurs locaux.
@@ -91,11 +93,11 @@ L’onglet **Personnalisés** de la même page déclare des serveurs de modèles
 4. Clique sur **Détecter** pour lire les modèles sur le serveur, ou saisis un identifiant de modèle par ligne. Un moteur local n’a pas besoin de liste : OpenCode lit ses modèles lui-même.
 5. Clique sur **Ajouter**.
 
-L’adresse apparaît alors dans l’onglet **Connectés** comme n’importe quel fournisseur, et ses modèles dans le choix de modèle des conversations OpenCode. Une conversation déjà lancée voit un changement à son prochain démarrage. Sillage garde l’adresse et la liste des modèles et les donne à OpenCode chaque fois qu’il en démarre un : rien n’est écrit dans le fichier de configuration d’OpenCode, donc son interface de terminal ne voit pas ces adresses. La clé va à OpenCode, qui la garde comme les autres. **Supprimer** retire les modèles de l’adresse et fait oublier sa clé à OpenCode.
+L’adresse apparaît alors dans l’onglet **Fournisseurs** comme n’importe quel fournisseur, et ses modèles dans le choix de modèle des conversations OpenCode. Une conversation déjà lancée voit un changement à son prochain démarrage. Sillage garde l’adresse et la liste des modèles et les donne à OpenCode chaque fois qu’il en démarre un : rien n’est écrit dans le fichier de configuration d’OpenCode, donc son interface de terminal ne voit pas ces adresses. La clé va à OpenCode, qui la garde comme les autres. **Supprimer** retire les modèles de l’adresse et fait oublier sa clé à OpenCode.
 
 ## Choisir les modèles proposés d’un fournisseur OpenCode
 
-Certains fournisseurs apportent des centaines de modèles d’un coup (OpenRouter, NanoGPT) : ils arriveraient tous dans le choix de modèle des conversations OpenCode. L’onglet **Modèles** de la même page liste chaque fournisseur qui apporte des modèles, connecté ou non (les modèles gratuits d’OpenCode, un runtime sur cette machine), avec le nombre de modèles proposés.
+Certains fournisseurs apportent des centaines de modèles d’un coup (OpenRouter, NanoGPT) : ils arriveraient tous dans le choix de modèle des conversations OpenCode. L’onglet **Modèles** de la page d’OpenCode liste chaque fournisseur qui apporte des modèles, connecté ou non (les modèles gratuits d’OpenCode, un runtime sur cette machine), avec le nombre de modèles proposés.
 
 1. Ouvre l’onglet et clique sur **Choisir les modèles** sur la ligne du fournisseur.
 2. Pour n’en garder que quelques-uns, décoche **Tous les modèles**, puis cherche chaque modèle voulu et coche-le. La case au-dessus de la liste agit sur ce que la recherche affiche. Pour vérifier la sélection, bascule la liste de tous les modèles aux seuls modèles cochés.
@@ -113,7 +115,7 @@ OpenCode n’a pas de choix de compte : ses modèles viennent des fournisseurs c
 
 ## Définir un compte par défaut
 
-Choisis l’agent dans **Réglages › Défauts des CLI** et règle son **Compte** : chaque nouvelle conversation que tu démarres avec cet agent commence dessus. Le réglage suit ton compte Sillage : deux personnes d’un même projet peuvent démarrer sur des comptes différents. Les conversations déjà ouvertes gardent leur propre choix.
+Ouvre l’onglet **Par défaut** de la page du CLI dans **Réglages**, comme **Réglages › Codex › Par défaut**, et règle son **Compte** : chaque nouvelle conversation que tu démarres avec cet agent commence dessus. Le réglage suit ton compte Sillage : deux personnes d’un même projet peuvent démarrer sur des comptes différents. Les conversations déjà ouvertes gardent leur propre choix.
 
 ## Comparer l’usage entre comptes
 

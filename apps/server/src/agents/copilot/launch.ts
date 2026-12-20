@@ -7,7 +7,7 @@ import { AgentSignInError } from '../sign-in-error.js'
 /** How Sillage launches `copilot --acp` and its environment. All claims probed on GitHub Copilot CLI 1.0.116. */
 
 /**
- * Sillage chooses CLI versions itself (Settings › CLI versions), so the CLI must neither download
+ * Sillage chooses CLI versions itself (Settings › <CLI> › General), so the CLI must neither download
  * a newer build nor run one it cached earlier; `--no-auto-update` alone still lets plugin updates
  * run. Plugins come only from `--plugin-dir`: a user's installed plugins would bring MCP servers
  * and hooks Sillage does not show.
@@ -120,8 +120,8 @@ export const COPILOT_CLIENT_CAPABILITIES: Record<string, unknown> = {
 export function explainSignIn(error: unknown, account = false): unknown {
   if (!(error instanceof Error && /authentication required/i.test(error.message))) return error
   return account
-    ? new Error('The GitHub Copilot account chosen for this conversation is no longer signed in. Sign it in again in Settings › Copilot accounts.')
-    : new AgentSignInError(hostAuthFailureCode('copilot'), 'GitHub Copilot is not signed in on this machine. Sign it in again in Settings › Copilot accounts, or run `copilot login` there.')
+    ? new Error('The GitHub Copilot account chosen for this conversation is no longer signed in. Sign it in again in Settings › GitHub Copilot › Accounts.')
+    : new AgentSignInError(hostAuthFailureCode('copilot'), 'GitHub Copilot is not signed in on this machine. Sign it in again in Settings › GitHub Copilot › Accounts, or run `copilot login` there.')
 }
 
 /** Model ID Copilot uses for its router: `--model auto`, stored as `auto`. */

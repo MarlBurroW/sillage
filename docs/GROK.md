@@ -153,12 +153,13 @@ Live permissions use the `_x.ai/yolo_mode_changed` notification (`yolo_mode`,
 CLI sign-in: `grok login --device-auth` on the machine running Sillage (SuperGrok
 or X Premium subscription), or `XAI_API_KEY`. Credentials go in `~/.grok/auth.json`.
 
-Extra accounts are registered in **Settings › Grok accounts**, following the Codex
-account design: one `GROK_HOME` per account under `<data>/grok-accounts/<id>`, linked
-to the user's home except `auth.json`, `models_cache.json`, and `settings_cache.json`.
-Sign-in uses `grok login --device-auth` in that home (Sillage reads the URL and code
-from its output), or the ACP `xai.api_key` method, which Grok stores in the home's
-`auth.json`. Sign-out runs `grok logout`, then removes that `auth.json`.
+Extra accounts are registered in **Settings › Grok Build › Accounts**, following the
+Codex account design: one `GROK_HOME` per account under `<data>/grok-accounts/<id>`,
+linked to the user's home except `auth.json`, `models_cache.json`, and
+`settings_cache.json`. Sign-in uses `grok login --device-auth` in that home (Sillage
+reads the URL and code from its output), or the ACP `xai.api_key` method, which Grok
+stores in the home's `auth.json`. Sign-out runs `grok logout`, then removes that
+`auth.json`.
 
 The gauge comes from the `_x.ai/billing` extension (`creditUsagePercent`,
 `currentPeriod`, `onDemandCap`/`onDemandUsed`, `prepaidBalance`, `subscription_tier`),

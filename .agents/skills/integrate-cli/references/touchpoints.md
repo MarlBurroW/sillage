@@ -54,9 +54,12 @@ First add the kind to `agentKindSchema` in `packages/protocol/src/events.ts`. Th
 | `apps/server/src/sessions/agent-requests-models.ts` | `ASKS_BEFORE` | The sentence a launching agent reads when the session will ask (`asks` posture). |
 | `apps/server/src/agents/account-kits.ts` | `createAccountKits` (`satisfies Record<AgentKind, AccountProvider>`) | The CLI's account provider, even without accounts (`NoAccountProvider`); a home per account is in `platform.md` § Accounts. `AccountProviders.get` throws for a kind without one rather than lending it another CLI's accounts. |
 | `packages/protocol/src/agent-marks.ts` | `AGENT_MARKS` | The SVG mark, shared with the server-rendered shared pages. |
-| `apps/web/src/components/AgentIcon.tsx` | `AGENT_META` | Label, short label, vendor, brand colour and blurb key. Put new entries after an entry's doc comment, not inside it. |
+| `apps/web/src/components/AgentIcon.tsx` | `AGENT_META` | Label, short label, vendor, brand colour and blurb key. The label also names the CLI's entry in Settings and heads its settings page, above the vendor. Put new entries after an entry's doc comment, not inside it. |
 | `packages/protocol/src/permission-choice.ts` | `withPermissionChoice` | The onboarding permission choice in the CLI's vocabulary, for the first-run screens and the welcome conversation. An exhaustive `switch`: its return type asks for the case. |
 | `apps/web/src/components/onboarding/AgentsStep.tsx` | `CLI_LOGIN` | Login hint. Its `EXTRA_LABEL` follows once the kind has accounts (§3). |
+| `apps/web/src/lib/cli-settings.ts` | `CLI_PAGE_LAYOUT` | What sets the CLI's settings page apart: the tabs only an administrator gets, the Accounts tab's label, the line under the CLI's entry in Settings, and `keywords`, the words that find the page in the settings search and the palette beyond its name and vendor (the plans and services its accounts come from, a `settings.section.cliPage.keywords.<kind>` key). A row is `{ ...ACCOUNTS, keywords }` for a CLI whose Accounts tab holds accounts; OpenCode's, `{ ...PROVIDERS, keywords }`, renames the tab and adds Endpoints and Models. |
+| `apps/web/src/routes/CliSettingsPage.tsx` | `ACCOUNTS_TABS` | The Accounts tab of the CLI's settings page. Claude and OpenCode have their own; a kind with a home per account gets `HomeAccountsTab`, whose `agent` must be a `HomeAccountAgent` of `lib/agent-accounts.ts`, so the error goes once the kind joins it (§3, Accounts). A CLI without accounts gets a tab of its own that says how it signs in. |
+| `apps/web/src/components/cli-settings/GeneralTab.tsx` | `OPTION_GROUPS` | The CLI's group of options in its General tab, `null` until it has one (§3, CLI options). |
 
 **Silent: no type error.** Each item below compiles even if you forget it.
 
@@ -136,8 +139,6 @@ Web:
 - `routes/ApiTokensSettingsPage.tsx`, `components/ApiTokenPermissionsEditor.tsx`,
   `ApiExecutionPolicyEditor.tsx`: the permission select for each CLI. The `tasks:autonomous`
   auto-scope follows `isPermissiveConfig`.
-- `routes/SettingsPage.tsx` sections and `App.tsx` routes (`comptes-<kind>`), for the
-  accounts page (§3).
 - `lib/chat-fold.ts` `noticeText`: notice codes that need a translation.
 - `lib/consumption.ts` `SERIES_AGENTS` **and** `styles/consumption.css`: one
   `--series-<kind>` variable per CLI, light and dark, taken in order from the reference
@@ -178,6 +179,9 @@ Tests and scripts that count CLIs:
 - `scripts/windows-feedback-ui-check.mjs` counts the `draft-agent` options.
 - `scripts/onboarding-ui-check.mjs` reads the sentence that names the offered CLIs.
 - `scripts/disabled-cli-ui-check.mjs`.
+- `scripts/cli-settings-ui-check.mjs` `CLIS` (the CLI's name, vendor and version state on its
+  settings page) and `scripts/settings-menu-flow.mjs` `CLI_ENTRIES` (its entry under Agents in
+  Settings, run by `test:project-settings-ui`).
 - Checks that switch every CLI off list the kinds by hand, and a new kind is enabled
   by default: `git grep -n "'grok', 'antigravity'" -- scripts`.
 
@@ -241,7 +245,17 @@ model if the CLI can refuse servers it was not given. The MCP control is built b
 
 **Generic, nothing to add:**
 - draft agent cards (`agentKindSchema.options`);
-- CLI defaults and project default pages;
+- the CLI's settings page, `/settings/<kind>` (`routes/CliSettingsPage.tsx`): `App.tsx` routes
+  and the settings list (`SECTIONS` in `routes/SettingsPage.tsx`) map over
+  `agentKindSchema.options`, with the name and icon of `AGENT_META`, and `cliSettingsTabs`
+  (`lib/cli-settings.ts`) gives it General, Defaults and Accounts, selected by `?section=`,
+  then the administrator's tabs of its `CLI_PAGE_LAYOUT` row (§1).
+  General (`components/cli-settings/GeneralTab.tsx`) holds the version row of `CliVersion.tsx`
+  (an outdated version also puts a dot on the CLI's entry for administrators) and, while the
+  CLI is missing, the switch that offers to install it. Defaults (`DefaultsTab`) lays out the
+  CLI's `CLI_SETTINGS` row through `useAgentSettings`, as the composer does. The Accounts tab
+  and CLI options are below;
+- project default pages;
 - the handoff dialog;
 - schedule, automation and board pickers, which start from `startingConfig`
   (`lib/card-launch.ts`) like drafts and card launches;
@@ -270,21 +284,47 @@ source per CLI drives them all, and each screen keeps its own presentation. Add 
   `LoginControls`, shared by settings and onboarding, offers what `signIn` lists. A sign-in
   that is neither a device code nor an API key needs its own form there, as Antigravity's
   Google one.
-- `routes/AgentAccountsSettingsPage.tsx` `PAGES`: the page's texts and the identity line of
-  a signed-in account. The `comptes-<kind>` route and its settings section are not forced:
-  they are in the Web list of §1.
+- `components/cli-settings/HomeAccountsTab.tsx` `PAGES`: the Accounts tab's texts and the
+  identity line of a signed-in account. The kind's `ACCOUNTS_TABS` entry in
+  `routes/CliSettingsPage.tsx` gives it this tab once the kind is in `HomeAccountAgent` (until
+  then, the typecheck error of §1), with the host sign-in group on top for a kind in
+  `HOST_LOGIN_AGENTS`.
 - `AgentsStep.tsx` `EXTRA_LABEL`, the name of an account added during onboarding.
 - i18n: the shared `accounts.*` texts take `{cli}`. Only what differs gets a
   `<kind>Accounts.*` key: section, banner, empty state, delete warning, identity, device-code
   instructions and hint, the API key's hint.
 
-Claude stays apart: its form (`routes/ClaudeAccountsSettingsPage.tsx`,
+Claude stays apart: its Accounts tab (`components/cli-settings/ClaudeAccountsTab.tsx`,
 `lib/claude-accounts.ts`) creates an account from a token already in hand, and only its list
-goes through `useAgentAccounts`.
+goes through `useAgentAccounts`. OpenCode has no accounts: its Accounts tab, labelled
+Providers, and the Endpoints and Models tabs its `CLI_PAGE_LAYOUT` row adds for
+administrators come from `components/cli-settings/OpencodeProvidersTabs.tsx`.
+
+**CLI options**, for a native setting a person sets once for all their sessions rather than
+per conversation, like Claude's commit signature. A CLI without one adds nothing: `CliOptions`
+(`packages/protocol/src/cli-settings.ts`) only lists the CLIs that have options. To add some:
+- `cli-settings.ts`: the CLI's interface in `CliOptions`, its `DEFAULT_CLI_OPTIONS` entry,
+  `cliOptionsSchema` (tolerant, `.default().catch()`, like every stored setting) and
+  `cliOptionsPatchSchema` (strict: an unknown CLI or option answers 400);
+- the merges, which spread each CLI by name: `writeCliOptions` (server
+  `settings/user-settings.ts`) and the optimistic update of `useUpdateCliOptions` (web
+  `lib/user-settings.ts`). Without the new CLI's line, the server drops its changes and the
+  switch waits for the server's answer;
+- `components/cli-settings/GeneralTab.tsx`: the CLI's group, as its `OPTION_GROUPS` entry;
+- the runner: read `ctx.cliOptions?.<kind>` at launch (`RunnerContext.cliOptions`, the
+  conversation owner's, absent in probes and tests) and pass only a value the person changed,
+  through inline settings, flags or environment, never the CLI's own files, which every
+  account of the machine shares. A running session keeps what it started with until it
+  restarts, which the option's hint says;
+- tests: `cli-options-settings.test.ts` (storage and route), and a launch test like
+  `claude-flag-settings.test.ts` and `claude-mcp-delivery.test.ts` for Claude's signature.
 
 **i18n**, in `apps/web/src/lib/i18n`. `catalog-en.ts` is the reference for types, and
 `catalog-fr.ts` needs the same keys. Antigravity added about 52 keys:
 - `agent.blurb.<kind>` and `onboarding.agents.<kind>Label`;
+- `settings.section.cliPage.keywords.<kind>`, the search words of its settings page (§1,
+  `CLI_PAGE_LAYOUT`). Search matches what is typed as a substring: a word written only in the
+  singular is not found by its plural;
 - permission labels, account flows, notices;
 - `error.<code>` for every error code the runner emits.
 

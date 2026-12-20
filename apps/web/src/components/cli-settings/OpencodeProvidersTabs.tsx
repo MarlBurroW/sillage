@@ -1,13 +1,14 @@
 import { Boxes, CircleCheck, ListChecks, Pencil, Plug, Plus, Server, ShieldCheck, Trash2, Unplug } from 'lucide-react'
 import { useState } from 'react'
 import type { OpencodeConnectionDto, OpencodeCustomProviderDto, OpencodeProviderDto, OpencodeProviderModelsDto } from '@sillage/protocol'
-import { ConnectProviderDialog } from '../components/opencode/ConnectProviderDialog'
-import { CUSTOM_KIND_NAMES, CustomProviderDialog } from '../components/opencode/CustomProviderDialog'
-import { ProviderModelsDialog } from '../components/opencode/ProviderModelsDialog'
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, Tabs } from '../components/ui'
-import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
-import { ApiRequestError } from '../lib/api'
-import { useTranslate } from '../lib/i18n'
+import { ConnectProviderDialog } from '../opencode/ConnectProviderDialog'
+import { CUSTOM_KIND_NAMES, CustomProviderDialog } from '../opencode/CustomProviderDialog'
+import { ProviderModelsDialog } from '../opencode/ProviderModelsDialog'
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../ui'
+import { FormDialog, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
+import { LoadError } from '../ui/Loading'
+import { ApiRequestError } from '../../lib/api'
+import { useTranslate } from '../../lib/i18n'
 import {
   useActivateOpencodeCredential,
   useDisconnectOpencodeCredential,
@@ -16,117 +17,106 @@ import {
   useOpencodeProviders,
   useRemoveOpencodeCustomProvider,
   useRenameOpencodeCredential,
-} from '../lib/opencode-providers'
-import { useCurrentUser } from '../lib/session'
+} from '../../lib/opencode-providers'
 
 /**
  * Model providers OpenCode 2 can use, managed from Sillage instead of `opencode auth login` and
- * its configuration file: accounts connected by any method OpenCode offers, and endpoints of the
- * user's own (a compatible server, a runtime on another machine).
+ * its configuration file: accounts connected by any method OpenCode offers (Providers tab),
+ * endpoints of the user's own, a compatible server or a runtime on another machine (Endpoints
+ * tab), and the models each of them brings to the pickers (Models tab).
  *
  * OpenCode keeps the credentials for the machine's user: every conversation uses them. That makes
- * all of it global configuration, for administrators (scope rule).
+ * all of it global configuration, for administrators (scope rule). Other accounts get the Providers
+ * tab alone, saying so; the CLI page leaves out the two others.
  */
 
 const errorOf = (error: unknown): string | null =>
   error instanceof ApiRequestError ? error.message : null
 
-type Tab = 'connected' | 'custom' | 'models'
-
-export function OpencodeProvidersSettingsPage() {
+/** What other accounts see in place of the providers: who manages them, and why. */
+export function OpencodeAdminOnly() {
   const t = useTranslate()
-  const { data: me } = useCurrentUser()
-  const isAdmin = me?.isAdmin === true
-  const { data, error, isPending } = useOpencodeProviders(isAdmin)
-  const custom = useOpencodeCustomProviders(isAdmin)
-  const [tab, setTab] = useState<Tab>('connected')
-  // Read when its tab opens: the catalog may start OpenCode and wait for its lists to fill.
-  const offered = useOpencodeProviderModels(isAdmin && tab === 'models')
+  return (
+    <EmptyState
+      icon={<ShieldCheck size={22} />}
+      title={t('opencodeProviders.adminOnly.title')}
+      description={t('opencodeProviders.adminOnly.description')}
+    />
+  )
+}
+
+/** Connected accounts and keys. Administrators only: the CLI page shows `OpencodeAdminOnly` to others. */
+export function OpencodeProvidersTab() {
+  const t = useTranslate()
+  const { data, error, isPending } = useOpencodeProviders(true)
   const [connecting, setConnecting] = useState(false)
-  /** The declared endpoint being edited, `'new'` to add one. */
-  const [declaring, setDeclaring] = useState<OpencodeCustomProviderDto | 'new' | null>(null)
-
-  if (!isAdmin) {
-    return (
-      <div className="flex flex-col gap-4">
-        <SettingsHeader title={t('opencodeProviders.section.title')} description={t('opencodeProviders.section.description')} />
-        <EmptyState
-          icon={<ShieldCheck size={22} />}
-          title={t('opencodeProviders.adminOnly.title')}
-          description={t('opencodeProviders.adminOnly.description')}
-        />
-      </div>
-    )
-  }
-
   const providers = data?.providers ?? []
-  const declared = custom.data?.providers ?? []
   const connections = providers.flatMap((provider) => provider.connections.map((connection) => ({ provider, connection })))
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsHeader
-        title={t('opencodeProviders.section.title')}
-        description={t('opencodeProviders.section.description')}
-        hint={t('opencodeProviders.banner')}
-        action={tab === 'connected' ? (
-          <Button size="sm" icon={<Plus size={15} />} disabled={!data} onClick={() => setConnecting(true)}>
-            {t('opencodeProviders.connect.open')}
-          </Button>
-        ) : tab === 'custom' ? (
+      {/* A failed read (often an OpenCode too old to list providers) stays above the list, not instead of the page. */}
+      {error ? <Banner>{errorOf(error) ?? t('opencodeProviders.loadFailed')}</Banner> : null}
+      {error ? null : (
+        <SettingsGroup
+          title={t('opencodeProviders.connected.title')}
+          count={connections.length}
+          hint={<>{t('opencodeProviders.section.description')}<br /><br />{t('opencodeProviders.banner')}</>}
+          action={(
+            <Button size="sm" icon={<Plus size={15} />} disabled={!data} onClick={() => setConnecting(true)}>
+              {t('opencodeProviders.connect.open')}
+            </Button>
+          )}
+        >
+          {isPending ? (
+            <li className="px-5 py-3 text-sm text-ink-faint">{t('opencodeProviders.loading')}</li>
+          ) : connections.length === 0 ? (
+            <li><EmptyState icon={<Plug size={22} />} title={t('opencodeProviders.empty.title')} description={t('opencodeProviders.empty.description')} /></li>
+          ) : connections.map(({ provider, connection }) => (
+            <ConnectionRow key={`${provider.id}:${connection.type === 'env' ? `env:${connection.name}` : connection.id}`} provider={provider} connection={connection} />
+          ))}
+        </SettingsGroup>
+      )}
+      <ConnectProviderDialog open={connecting} onClose={() => setConnecting(false)} providers={providers} />
+    </div>
+  )
+}
+
+/** Endpoints declared in Sillage, which Sillage hands to OpenCode. Administrators only. */
+export function OpencodeEndpointsTab() {
+  const t = useTranslate()
+  const custom = useOpencodeCustomProviders(true)
+  /** The declared endpoint being edited, `'new'` to add one. */
+  const [declaring, setDeclaring] = useState<OpencodeCustomProviderDto | 'new' | null>(null)
+  const declared = custom.data?.providers ?? []
+
+  return (
+    <div className="flex flex-col gap-4">
+      <SettingsGroup
+        title={t('opencodeProviders.custom.title')}
+        count={declared.length}
+        hint={t('opencodeProviders.custom.hint')}
+        action={(
           <Button size="sm" icon={<Plus size={15} />} disabled={!custom.data} onClick={() => setDeclaring('new')}>
             {t('opencodeProviders.custom.add.open')}
           </Button>
-        ) : undefined}
-      />
-
-      <Tabs
-        label={t('opencodeProviders.section.title')}
-        value={tab}
-        onChange={setTab}
-        pinned={false}
-        tabs={[
-          { value: 'connected', label: t('opencodeProviders.tab.connected') },
-          { value: 'custom', label: t('opencodeProviders.tab.custom') },
-          { value: 'models', label: t('opencodeProviders.tab.models') },
-        ]}
-      >
-        {tab === 'connected' ? (
-          <div className="flex flex-col gap-4">
-            {/* A failed read (often an OpenCode too old to list providers) stays above the list, not instead of the page. */}
-            {error ? <Banner>{errorOf(error) ?? t('opencodeProviders.loadFailed')}</Banner> : null}
-            {error ? null : isPending ? (
-              <p className="px-1 text-sm text-ink-faint">{t('opencodeProviders.loading')}</p>
-            ) : connections.length === 0 ? (
-              <EmptyState
-                icon={<Plug size={22} />}
-                title={t('opencodeProviders.empty.title')}
-                description={t('opencodeProviders.empty.description')}
-              />
-            ) : (
-              <SettingsGroup title={t('opencodeProviders.connected.title')} count={connections.length}>
-                {connections.map(({ provider, connection }) => (
-                  <ConnectionRow key={`${provider.id}:${connection.type === 'env' ? `env:${connection.name}` : connection.id}`} provider={provider} connection={connection} />
-                ))}
-              </SettingsGroup>
-            )}
-          </div>
-        ) : tab === 'models' ? (
-          <OfferedModels query={offered} />
-        ) : declared.length === 0 ? (
-          <EmptyState
-            icon={<Server size={22} />}
-            title={t('opencodeProviders.custom.empty.title')}
-            description={t('opencodeProviders.custom.empty.description')}
-          />
-        ) : (
-          <SettingsGroup title={t('opencodeProviders.custom.title')} count={declared.length} hint={t('opencodeProviders.custom.hint')}>
-            {declared.map((provider) => <CustomRow key={provider.id} provider={provider} onEdit={() => setDeclaring(provider)} />)}
-          </SettingsGroup>
         )}
-      </Tabs>
-
-      <ConnectProviderDialog open={connecting} onClose={() => setConnecting(false)} providers={providers} />
+      >
+        {/* Neither a failed read nor one still on its way may pass for an empty list: the next step would be declaring an endpoint again. */}
+        {custom.error ? (
+          <li><LoadError retry={() => custom.refetch()} /></li>
+        ) : custom.isPending ? (
+          <li className="px-5 py-3 text-sm text-ink-faint">{t('opencodeProviders.custom.loading')}</li>
+        ) : declared.length === 0 ? (
+          <li>
+            <EmptyState
+              icon={<Server size={22} />}
+              title={t('opencodeProviders.custom.empty.title')}
+              description={t('opencodeProviders.custom.empty.description')}
+            />
+          </li>
+        ) : declared.map((provider) => <CustomRow key={provider.id} provider={provider} onEdit={() => setDeclaring(provider)} />)}
+      </SettingsGroup>
       {/* Mounted per opening: the form starts from the entry it edits. */}
       {declaring ? (
         <CustomProviderDialog
@@ -138,6 +128,12 @@ export function OpencodeProvidersSettingsPage() {
       ) : null}
     </div>
   )
+}
+
+/** Read when the tab opens: the catalog may start OpenCode and wait for its lists to fill. */
+export function OpencodeModelsTab() {
+  const offered = useOpencodeProviderModels(true)
+  return <OfferedModels query={offered} />
 }
 
 /** One account, or one environment variable, of a provider. */

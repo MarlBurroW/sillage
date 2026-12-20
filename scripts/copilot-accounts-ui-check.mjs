@@ -57,6 +57,13 @@ try {
   await writeFile(config, ['claude', 'codex', 'opencode', 'grok', 'antigravity'].map((agent) => `[agents.${agent}]\nenabled = false\n`).join('') + `[agents.copilot]\nbinary = "${binary}"\n`)
   browser = await chromium.launch({ chromiumSandbox: true })
   const errors = []
+  // Desktop serves its web itself, and its origin guard turns away what Vite relays: it gets a
+  // build of its own, in this check's folder rather than apps/web/dist, which other checks serve.
+  // It builds while the Server edition runs behind the Vite dev server.
+  const webDist = join(data, 'web-dist')
+  const build = run([join(webDir, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', webDist], webDir, { ...process.env, NODE_ENV: 'production' })
+  const built = once(build, 'exit')
+  built.catch(() => {})
 
   for (const profile of ['server', 'desktop']) {
     const port = await freePort()
@@ -66,7 +73,7 @@ try {
     await writeFile(join(userHome, 'settings.json'), '{"model":"auto"}')
     const env = {
       ...process.env, NODE_ENV: 'development', SILLAGE_PORT: String(port), SILLAGE_HOST: '127.0.0.1', SILLAGE_PROFILE: profile,
-      SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, profile), SILLAGE_WEB_ROOT: join(webDir, 'dist'),
+      SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, profile), SILLAGE_WEB_ROOT: profile === 'desktop' ? webDist : join(data, 'web'),
       COPILOT_HOME: userHome,
       // Tokens the server holds for the GitHub CLI: an account's session must not see them.
       GH_TOKEN: 'gh-cli-token-for-check', COPILOT_GITHUB_TOKEN: 'machine-token-for-check',
@@ -74,14 +81,29 @@ try {
       FIXTURE_LOGIN_DELAY: '4000',
       ...(profile === 'desktop' ? { SILLAGE_HANDSHAKE_FD: '3' } : {}),
     }
+    // Inherited from the daemon in an agent's shell, they would let this scratch server act on the
+    // production install.
+    delete env.SILLAGE_INSTALL_DIR
+    delete env.SILLAGE_UPDATE_CHANNEL
+    if (profile === 'desktop') {
+      const [code] = await built
+      assert.equal(code, 0, build.diagnostics)
+    }
     const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env, profile === 'desktop' ? ['pipe', 'pipe', 'pipe', 'pipe'] : 'pipe')
     const handshake = profile === 'desktop' ? new Promise((resolve, reject) => {
       let buffer = ''
       server.stdio[3].on('data', (chunk) => { buffer += chunk; if (buffer.includes('\n')) resolve(JSON.parse(buffer.split('\n')[0])) })
       server.once('exit', () => reject(new Error(server.diagnostics)))
     }) : null
-    const base = `http://127.0.0.1:${port}`
-    await ready(base + '/api/health', server)
+    let base = `http://127.0.0.1:${port}`
+    const waits = [ready(base + '/api/health', server)]
+    if (profile === 'server') {
+      const webPort = await freePort()
+      const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
+      base = `http://127.0.0.1:${webPort}`
+      waits.push(ready(base, vite))
+    }
+    await Promise.all(waits)
     const signIn = async (context) => {
       await context.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
       if (handshake) {
@@ -104,10 +126,13 @@ try {
     page.on('pageerror', (error) => errors.push(error.message))
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
 
-    // 1. The settings entry leads to the page; the account is named in a dialog.
+    // 1. Copilot's settings entry leads to its page, whose Accounts tab holds the extra accounts;
+    // the account is named in a dialog.
     await page.goto(base + '/settings')
-    await page.getByRole('link', { name: /Comptes Copilot/ }).first().click()
-    await page.waitForURL(/\/settings\/comptes-copilot$/)
+    await page.getByRole('link', { name: 'GitHub Copilot', exact: true }).first().click()
+    await page.waitForURL(/\/settings\/copilot$/)
+    await page.getByRole('tab', { name: 'Comptes', exact: true }).click()
+    await page.waitForURL(/\/settings\/copilot\?section=accounts$/)
     await page.getByText('Aucun compte supplémentaire').waitFor()
     await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
     const dialog = page.getByRole('dialog')
@@ -135,9 +160,8 @@ try {
     assert.ok(await fits())
     await page.screenshot({ path: `/var/tmp/sillage-copilot-accounts-${profile}-ready.png` })
 
-    // 3. The account choice appears in Copilot's defaults.
-    await page.goto(base + '/settings/cli')
-    await page.getByRole('radio', { name: /GitHub Copilot/ }).click()
+    // 3. The account choice appears in the Defaults tab of Copilot's page.
+    await page.goto(base + '/settings/copilot?section=defaults')
     const account = page.getByRole('combobox', { name: 'Compte', exact: true })
     await account.click()
     await page.getByRole('option', { name: 'Boulot' }).click()
@@ -171,7 +195,7 @@ try {
     assert.deepEqual(launch.tokens, [], "the server's GitHub tokens are withheld")
 
     // 6. Signing out forgets the home's sign-in.
-    await page.goto(base + '/settings/comptes-copilot')
+    await page.goto(base + '/settings/copilot?section=accounts')
     await page.getByRole('button', { name: 'Déconnecter ce compte' }).click()
     await page.getByText('Non connecté').waitFor()
     assert.equal(await readFile(join(accountHome, 'config.json'), 'utf8').catch(() => null), null)
@@ -181,7 +205,7 @@ try {
     await signIn(mobile)
     const phone = await mobile.newPage()
     phone.on('pageerror', (error) => errors.push(error.message))
-    await phone.goto(base + '/settings/comptes-copilot')
+    await phone.goto(base + '/settings/copilot?section=accounts')
     await phone.getByText('Boulot', { exact: true }).waitFor()
     assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await phone.screenshot({ path: `/var/tmp/sillage-copilot-accounts-${profile}-mobile.png` })

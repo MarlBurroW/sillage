@@ -2,12 +2,12 @@
 
 > Add extra subscriptions or API keys for an agent, then choose which one each conversation runs on.
 
-- Where: **Settings › Claude accounts** (address in Sillage `/settings/comptes-claude`)
-- Where: **Settings › Codex accounts** (address in Sillage `/settings/comptes-codex`)
-- Where: **Settings › Grok accounts** (address in Sillage `/settings/comptes-grok`)
-- Where: **Settings › Copilot accounts** (address in Sillage `/settings/comptes-copilot`)
-- Where: **Settings › Antigravity accounts** (address in Sillage `/settings/comptes-antigravity`)
-- Where: **Settings › OpenCode providers** (address in Sillage `/settings/fournisseurs-opencode`)
+- Where: **Settings › Claude Code › Accounts** (address in Sillage `/settings/claude?section=accounts`)
+- Where: **Settings › Codex › Accounts** (address in Sillage `/settings/codex?section=accounts`)
+- Where: **Settings › Grok Build › Accounts** (address in Sillage `/settings/grok?section=accounts`)
+- Where: **Settings › GitHub Copilot › Accounts** (address in Sillage `/settings/copilot?section=accounts`)
+- Where: **Settings › Google Antigravity › Accounts** (address in Sillage `/settings/antigravity?section=accounts`)
+- Where: **Settings › OpenCode › Providers** (address in Sillage `/settings/opencode?section=accounts`)
 - Where: **Conversation settings › Account**
 - Who: Each account adds, renames and deletes its own agent accounts, administrators included. OpenCode providers are global, so an administrator connects them.
 - Editions: Desktop and Server
@@ -18,20 +18,22 @@ Accounts belong to the Sillage account that registered them. Nobody else sees th
 
 ## What each agent offers
 
+Each CLI has a page in **Settings**, under **Agents**. Its accounts are in one of its tabs:
+
 | Agent | Extra accounts | How you sign in |
 | --- | --- | --- |
-| Claude Code | **Claude accounts** | A subscription through a guided sign-in, or a pasted token or API key |
-| Codex | **Codex accounts** | A ChatGPT subscription through a device code, or an OpenAI API key |
-| Grok Build | **Grok accounts** | A Grok subscription through a device code, or an xAI API key |
-| GitHub Copilot CLI | **Copilot accounts** | A GitHub account through a device code |
-| Google Antigravity | **Antigravity accounts** | A Google account, a Gemini API key, or Google Cloud credentials |
-| OpenCode | **OpenCode providers** | Per provider, an API key, a sign-in or credentials already on the machine, and endpoints of your own; connected by an administrator |
+| Claude Code | **Claude Code › Accounts** | A subscription through a guided sign-in, or a pasted token or API key |
+| Codex | **Codex › Accounts** | A ChatGPT subscription through a device code, or an OpenAI API key |
+| Grok Build | **Grok Build › Accounts** | A Grok subscription through a device code, or an xAI API key |
+| GitHub Copilot CLI | **GitHub Copilot › Accounts** | A GitHub account through a device code |
+| Google Antigravity | **Google Antigravity › Accounts** | A Google account, a Gemini API key, or Google Cloud credentials |
+| OpenCode | **OpenCode › Providers** | Per provider, an API key, a sign-in or credentials already on the machine, and endpoints of your own; connected by an administrator |
 
 Conversations that do not pick an account use the CLI's own sign-in on the machine: see [connect-agents](connect-agents.md).
 
 ## Add a Claude account
 
-1. Open **Settings › Claude accounts** and click **Add an account**.
+1. Open **Settings › Claude Code › Accounts** and click **Add an account**, beside **Saved accounts**.
 2. Give it a **Name**, such as Work or Personal. It is the name shown in the composer.
 3. Under **How to add it**, choose:
    - **Sign in with a subscription**: click **Start sign-in**, open the authorization page signed in to the Claude account you want, authorize Claude Code, paste the code the page shows and click **Validate the code**. The account comes with its usage gauge.
@@ -41,7 +43,7 @@ Secrets are stored encrypted and never shown again. A subscription token expires
 
 ## Add a Codex, Grok or Copilot account
 
-1. Open the agent's section in **Settings** and click **Add an account** (the button is called the same way in each).
+1. Open the **Accounts** tab of the CLI's page in **Settings** and click **Add an account**, beside **Saved accounts** (the button is called the same way for each CLI).
 2. Enter a name and click **Create account**. The sign-in opens straight away: an account that is not signed in is of no use yet.
 3. Choose how to sign in:
    - **Sign in with a device code**: open the page shown, signed in to the account you want, enter the code, and wait. The code stays valid for fifteen minutes.
@@ -53,7 +55,7 @@ Each account row shows **Signed in** or **Not signed in**. Use **Sign in** on a 
 
 ## Add an Antigravity account
 
-1. Open **Settings › Antigravity accounts** and click **Add an account**.
+1. Open **Settings › Google Antigravity › Accounts** and click **Add an account**.
 2. Enter a name and create the account. The sign-in opens straight away; later, **Sign in** on its row reopens it.
 3. Pick the **Sign-in method** and fill in what it asks:
    - **Google account (Free, Pro, Ultra)**: nothing more.
@@ -67,9 +69,9 @@ Deleting an Antigravity account stops its running sessions and removes its sign-
 
 ## Connect an OpenCode provider
 
-OpenCode works with providers rather than accounts, and a provider serves every conversation on the machine. Only an administrator sees this page. It needs OpenCode 2: with OpenCode 1, run `opencode auth login` in a terminal.
+OpenCode works with providers rather than accounts, and a provider serves every conversation on the machine. Only an administrator manages them: other accounts see a notice in the tab instead. Connecting them from Sillage needs OpenCode 2: with OpenCode 1, run `opencode auth login` in a terminal.
 
-1. Open **Settings › OpenCode providers** and click **Connect a provider**.
+1. Open **Settings › OpenCode › Providers** and click **Connect a provider**.
 2. Search for the **Provider**. The list is OpenCode's own catalog, more than 300 providers: Anthropic, OpenAI, OpenRouter, NanoGPT, GitHub Copilot, Amazon Bedrock, Google Vertex and so on.
 3. When the provider offers several, choose the **Method**:
    - **API key**: paste the key. A few providers ask for a detail besides, such as an Azure resource name.
@@ -83,7 +85,7 @@ OpenCode keeps each credential on the machine, for every conversation and for it
 
 ## Add your own endpoint to OpenCode
 
-The **Custom** tab of the same page declares model servers that are not in OpenCode's catalog: a gateway you host, a provider whose API is compatible with OpenAI's or Anthropic's, or Ollama, LM Studio or vLLM on another machine. Running on the Sillage machine at their usual port, those three need no entry: OpenCode finds them by itself.
+The **Endpoints** tab of OpenCode's page declares model servers that are not in OpenCode's catalog: a gateway you host, a provider whose API is compatible with OpenAI's or Anthropic's, or Ollama, LM Studio or vLLM on another machine. Running on the Sillage machine at their usual port, those three need no entry: OpenCode finds them by itself.
 
 1. Open the tab and click **Add an endpoint**.
 2. Choose the **Type**: a compatible API, or one of the three local runtimes.
@@ -91,11 +93,11 @@ The **Custom** tab of the same page declares model servers that are not in OpenC
 4. Click **Detect** to read the models from the server, or type one model ID per line. A runtime needs no list: OpenCode reads its models itself.
 5. Click **Add**.
 
-The endpoint then shows in the **Connected** tab like any provider, and its models in the model choice of OpenCode conversations. A conversation that is already running sees a change when it next starts. Sillage keeps the address and the model list and gives them to OpenCode each time it starts one: nothing is written to OpenCode's own configuration file, so its terminal interface does not see these endpoints. The key goes to OpenCode, which keeps it like any other. **Remove** takes the endpoint's models away and makes OpenCode forget its key.
+The endpoint then shows in the **Providers** tab like any provider, and its models in the model choice of OpenCode conversations. A conversation that is already running sees a change when it next starts. Sillage keeps the address and the model list and gives them to OpenCode each time it starts one: nothing is written to OpenCode's own configuration file, so its terminal interface does not see these endpoints. The key goes to OpenCode, which keeps it like any other. **Remove** takes the endpoint's models away and makes OpenCode forget its key.
 
 ## Choose which models of an OpenCode provider are offered
 
-Some providers bring hundreds of models at once (OpenRouter, NanoGPT): all of them would land in the model choice of OpenCode conversations. The **Models** tab of the same page lists every provider that brings models, connected or not (OpenCode's free models, a runtime on this machine), with how many are offered.
+Some providers bring hundreds of models at once (OpenRouter, NanoGPT): all of them would land in the model choice of OpenCode conversations. The **Models** tab of OpenCode's page lists every provider that brings models, connected or not (OpenCode's free models, a runtime on this machine), with how many are offered.
 
 1. Open the tab and click **Choose the models** on the provider's row.
 2. To keep only a few, untick **All models**, then search for each model you want and tick it. The box above the list acts on what the search shows. To review the selection, switch the list from all models to the checked ones.
@@ -113,7 +115,7 @@ OpenCode has no account choice: its models come from the connected providers.
 
 ## Set a default account
 
-Choose the agent in **Settings › CLI defaults** and set its **Account**: every new conversation you start with that agent begins on it. The setting follows your Sillage account, so two people in one project can start on different accounts. Conversations already open keep their own choice.
+Open the **Defaults** tab of the CLI's page in **Settings**, such as **Settings › Codex › Defaults**, and set its **Account**: every new conversation you start with that agent begins on it. The setting follows your Sillage account, so two people in one project can start on different accounts. Conversations already open keep their own choice.
 
 ## Compare usage across accounts
 

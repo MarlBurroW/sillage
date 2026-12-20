@@ -14,6 +14,7 @@ import {
   type InterfaceLanguage,
   type SearchEngine,
   type BoardOrder,
+  type CliOptionsPatch,
   type ComposerLayout,
   type NotificationPrefs,
   type OnboardingState,
@@ -227,6 +228,23 @@ export function writeNotificationPrefs(db: Db, userId: string, notifications: No
 export function writeToastPrefs(db: Db, userId: string, toasts: NotificationPrefs): void {
   const current = readUserSettings(db, userId)
   const data = JSON.stringify({ ...current, toasts })
+
+  db.insert(userSettings)
+    .values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } })
+    .run()
+}
+
+/**
+ * Merges a change to some CLI options into the stored ones, option by option: two tabs flipping
+ * different switches must both stick, which a wholesale write would not allow.
+ */
+export function writeCliOptions(db: Db, userId: string, patch: CliOptionsPatch): void {
+  const current = readUserSettings(db, userId)
+  const data = JSON.stringify({
+    ...current,
+    cliOptions: { ...current.cliOptions, claude: { ...current.cliOptions.claude, ...patch.claude } },
+  })
 
   db.insert(userSettings)
     .values({ userId, data })

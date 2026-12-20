@@ -20,12 +20,15 @@ import { Button, Card, IconButton, InfoHint, cx } from '../ui'
  */
 
 export function SettingsHeader({
+  icon,
   title,
   description,
   hint,
   badge,
   action,
 }: {
+  /** Before the title, for a section about one thing with a mark of its own (a CLI). */
+  icon?: ReactNode
   title: string
   /** One line: what the section is for. Anything longer belongs in `hint`. */
   description?: string
@@ -47,6 +50,7 @@ export function SettingsHeader({
       {/* The action shares the title's line and wraps under it on a phone; the description keeps the full width. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 items-center gap-x-2">
+          {icon ? <span aria-hidden className="flex shrink-0 items-center">{icon}</span> : null}
           <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
           {hint ? <InfoHint label={title}>{hint}</InfoHint> : null}
           {badge}
@@ -83,13 +87,17 @@ export function SettingsGroup({
   return (
     <section className="flex flex-col gap-2" aria-label={title}>
       {title ? (
-        <div className="flex min-h-7 items-center gap-1 px-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">{title}</h3>
-          {count ? (
-            <span className="ml-1 rounded-full bg-surface-high px-1.5 text-xs font-medium text-ink-faint tabular-nums">{count}</span>
-          ) : null}
-          {hint ? <InfoHint label={title} size={13}>{hint}</InfoHint> : null}
-          {aside ? <div className="ml-1 flex min-w-0 items-center gap-1">{aside}</div> : null}
+        // The action shares the heading's line and wraps under it on a phone, like the page header's:
+        // squeezed beside it, a two-word heading broke over two lines.
+        <div className="flex min-h-7 flex-wrap items-center gap-x-1 gap-y-2 px-1">
+          <div className="flex min-w-0 items-center gap-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">{title}</h3>
+            {count ? (
+              <span className="ml-1 rounded-full bg-surface-high px-1.5 text-xs font-medium text-ink-faint tabular-nums">{count}</span>
+            ) : null}
+            {hint ? <InfoHint label={title} size={13}>{hint}</InfoHint> : null}
+            {aside ? <div className="ml-1 flex min-w-0 items-center gap-1">{aside}</div> : null}
+          </div>
           {action ? <div className="ml-auto flex items-center gap-1">{action}</div> : null}
         </div>
       ) : null}

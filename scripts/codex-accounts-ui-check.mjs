@@ -60,6 +60,10 @@ try {
     SILLAGE_DATA_DIR: join(data, 'data'),
     SILLAGE_WEB_ROOT: join(data, 'web'),
   }
+  // Inherited from the daemon in an agent's shell, they would let this scratch server act on the
+  // production install.
+  delete env.SILLAGE_INSTALL_DIR
+  delete env.SILLAGE_UPDATE_CHANNEL
   const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
   const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
   const base = `http://127.0.0.1:${webPort}`
@@ -77,8 +81,10 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
 
-  // Create account: initially signed out with both sign-in methods.
-  await page.goto(`${base}/settings/comptes-codex`)
+  // Create account: initially signed out with both sign-in methods. Extra accounts live in the
+  // Accounts tab of Codex's settings page.
+  await page.goto(`${base}/settings/codex?section=accounts`)
+  assert.equal(await page.getByRole('tab', { name: 'Comptes', exact: true }).getAttribute('aria-selected'), 'true')
   await page.getByText('Aucun compte supplémentaire').waitFor()
   await page.getByRole('button', { name: 'Ajouter un compte' }).click()
   await page.getByLabel('Nom').fill('Boulot')
@@ -104,9 +110,8 @@ try {
   assert.ok((await lstat(join(data, 'data', 'codex-accounts', id, 'config.toml')).catch(() => null))?.isSymbolicLink() ?? true, 'config.toml lié au home de l’utilisateur quand il existe')
   await page.screenshot({ path: '/tmp/sillage-codex-accounts-desktop.png' })
 
-  // Account selector in Codex defaults.
-  await page.goto(`${base}/settings/cli`)
-  await page.getByRole('radio', { name: /Codex/ }).click()
+  // Account selector in the Defaults tab of Codex's page.
+  await page.goto(`${base}/settings/codex?section=defaults`)
   const account = page.getByRole('combobox', { name: 'Compte' })
   await account.waitFor()
   await account.click()
@@ -116,8 +121,10 @@ try {
   assert.equal(settings.agentDefaults.codex.account, id)
   assert.equal(settings.agentDefaults.claude.account, null)
 
-  // Sign-out returns account to pending and removes it from selector.
+  // Sign-out returns account to pending and removes it from selector. The former accounts
+  // address, still linked from older notifications and bookmarks, leads to the Accounts tab.
   await page.goto(`${base}/settings/comptes-codex`)
+  await page.waitForURL(/\/settings\/codex\?section=accounts$/)
   // Use the card button, not navigation sign-out, which closes the Sillage session.
   await page.getByRole('button', { name: 'Déconnecter ce compte' }).click()
   await page.getByText('Non connecté').waitFor({ timeout: 30000 }).catch(async (err) => {
@@ -147,7 +154,7 @@ try {
   await mobile.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
   await mobile.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
   const phone = await mobile.newPage()
-  await phone.goto(`${base}/settings/comptes-codex`)
+  await phone.goto(`${base}/settings/codex?section=accounts`)
   await phone.getByText('Boulot', { exact: true }).waitFor()
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await phone.screenshot({ path: '/tmp/sillage-codex-accounts-mobile.png' })

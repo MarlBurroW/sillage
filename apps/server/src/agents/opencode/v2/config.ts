@@ -17,7 +17,7 @@ export interface Opencode2Config {
   permissions: PermissionRule[]
   mcp: { servers: Record<string, Record<string, unknown>> }
   skills?: string[]
-  /** Providers declared in Sillage (Settings › OpenCode providers), in OpenCode's own shape. */
+  /** Providers declared in Sillage (Settings › OpenCode › Endpoints), in OpenCode's own shape. */
   providers?: Record<string, unknown>
 }
 

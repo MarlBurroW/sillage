@@ -106,7 +106,7 @@ export interface Services {
    */
   events: AppEvents
   journalMedia: JournalMediaMaintenance
-  /** Providers declared in Settings › OpenCode providers, which the OpenCode adapter reads. */
+  /** Providers declared in Settings › OpenCode › Endpoints, which the OpenCode adapter reads. */
   opencodeProviders: OpencodeCustomProviders
   /** Models offered per OpenCode provider (its Models tab), which the adapter reads too. */
   opencodeModels: OpencodeModelFilter
@@ -215,7 +215,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   const log = new EventLog(db, journalMediaStore)
   const events = new AppEvents()
   const journalMedia = new JournalMediaMaintenance(db, journalMediaStore, undefined, child('journal-media'))
-  // Settings › OpenCode providers, read by the OpenCode adapter at every launch and listing. A
+  // Settings › OpenCode (providers, endpoints, models), read by the OpenCode adapter at every launch and listing. A
   // change restarts what runs without it, through the adapter built just below.
   const opencodeProviders = new OpencodeCustomProviders(db, () => {
     const opencode = registry.adapter('opencode') as OpencodeAdapter

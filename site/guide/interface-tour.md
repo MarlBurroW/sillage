@@ -126,6 +126,8 @@ Press <kbd>?</kbd> outside a text field for the list of keyboard shortcuts (**Ke
 
 **Settings** is a page of its own with a list of sections on the left (a list you drill into on a phone), grouped under **Personal**, **Agents**, **Projects and tools** and **Administration**, plus a search field. Administrators see more sections than other accounts, and some depend on the edition: Desktop has no **Account**, **Notifications** or **Accounts** section, and only Desktop has **Remote access**. Each section's address is `/settings/<section>`.
 
+**Agents** starts with one page per CLI, listed by its name. Each has three tabs: **General** for its version, **Defaults** for what your new conversations with it start with, and **Accounts** for its sign-ins (on OpenCode, **Providers**, with two more tabs for administrators). The other tabs add `?section=` to the address, such as `/settings/claude?section=accounts`. See [connect-agents](connect-agents.md#find-a-cli-s-settings).
+
 A project's settings are separate: open the project's **Settings** view, or **Project settings** from its menu.
 
 ## On a phone

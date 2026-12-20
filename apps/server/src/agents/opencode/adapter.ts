@@ -71,7 +71,7 @@ function configuredBinary(binary: string, managedDir: string): string {
 }
 
 /**
- * What Settings › OpenCode providers keeps in Sillage's database, which adapters are not built on:
+ * What Settings › OpenCode keeps in Sillage's database, which adapters are not built on:
  * read through these at every use. Absent in tests: no declared provider, every model offered.
  */
 export interface OpencodeStores {
@@ -105,7 +105,7 @@ export class OpencodeAdapter implements AgentAdapter {
 
   private readonly catalog: OpencodeCatalog
   readonly cli: CliBinary
-  /** Model providers connected to OpenCode 2 (Settings › OpenCode providers). */
+  /** Model providers connected to OpenCode 2 (Settings › OpenCode › Providers). */
   readonly providers: OpencodeProviders
   private readonly declared: () => Record<string, unknown>
   private readonly shown: () => OpencodeShownModels

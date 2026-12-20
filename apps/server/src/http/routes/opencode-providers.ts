@@ -45,7 +45,7 @@ export function registerOpencodeProviderRoutes(app: FastifyInstance, providers: 
     // A body that does not validate is the caller's mistake, not OpenCode's.
     if (err instanceof DomainError || err instanceof ZodError) return err
     if (err instanceof OpencodeProvidersUnsupported) {
-      return conflict('opencode_providers_v1', 'Connecting providers from Sillage needs OpenCode 2: update it in Settings › CLI versions, or run `opencode auth login`.')
+      return conflict('opencode_providers_v1', 'Connecting providers from Sillage needs OpenCode 2: update it in Settings › OpenCode › General, or run `opencode auth login`.')
     }
     return new DomainError('opencode_providers_failed', 'OpenCode could not do it: {error}.', { status: 502, params: { error: err instanceof Error ? err.message : String(err) } })
   }

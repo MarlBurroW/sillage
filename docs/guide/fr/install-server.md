@@ -1,5 +1,5 @@
 ---
-source: c4a5726353c1
+source: 738003a24c18
 title: Installer Sillage Server
 nav: Installer Server
 summary: Mets Sillage sur un hôte que tu maîtrises avec le script en une ligne, Docker, Kubernetes ou WSL2, crée le premier administrateur et garde le service en marche.
@@ -106,7 +106,7 @@ Les agents et le terminal tournent sous l’utilisateur système de l’hôte : 
 
 ## Installer les agents
 
-Les CLI sont facultatifs à l’installation. Installe et connecte ceux que tu veux depuis l’étape {{ui:onboarding.step.agents}} du premier lancement, ou plus tard depuis {{ui:settings.title > cliUpdates.title}}. Sur Server, installer des CLI revient aux administrateurs. Voir [connect-agents](connect-agents.md).
+Les CLI sont facultatifs à l’installation. Installe et connecte ceux que tu veux depuis l’étape {{ui:onboarding.step.agents}} du premier lancement, ou plus tard depuis la page de chaque CLI dans {{ui:settings.title}}. Sur Server, installer des CLI revient aux administrateurs. Voir [connect-agents](connect-agents.md).
 
 ## Mettre à jour
 

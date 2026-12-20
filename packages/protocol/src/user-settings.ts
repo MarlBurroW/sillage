@@ -11,6 +11,7 @@ import { DEFAULT_USAGE_LIMIT_RESUME, usageLimitResumePrefsSchema, type UsageLimi
 import { MAX_SESSION_VIEWS, sessionViewSchema, type SessionView } from './session-query.js'
 import { isTimeZone } from './time-zone.js'
 import { featureIdSchema, storedFeatureSwitchesSchema, type FeatureSwitches } from './features.js'
+import { DEFAULT_CLI_OPTIONS, cliOptionsPatchSchema, cliOptionsSchema, type CliOptions } from './cli-settings.js'
 import { WELCOME_PROFILES, type WelcomeProfile } from './welcome-cards.js'
 import {
   agentConfigSchema,
@@ -75,6 +76,12 @@ export interface UserSettingsDto {
    * list. Account-level, like collapsed projects, so the choice applies across devices.
    */
   hiddenAgents: AgentKind[]
+  /**
+   * Options set once per CLI and applied to each of this account's sessions at launch (Settings ›
+   * <CLI> › General). Account-level like the defaults: one person dropping Claude's signature from
+   * commits does not drop it from a colleague's.
+   */
+  cliOptions: CliOptions
   /**
    * CLIs whose composer already offered to keep a session's settings as defaults, accepted or
    * declined. Asked once per CLI and account: the offer exists for the first session, when a user
@@ -474,6 +481,7 @@ export const storedUserSettingsSchema = z
     collapsedProjects: z.array(z.string()).default([]).catch([]),
     collapsedTopics: z.array(z.string()).default([]).catch([]),
     hiddenAgents: z.array(agentKindSchema).default([]).catch([]),
+    cliOptions: cliOptionsSchema.default(DEFAULT_CLI_OPTIONS).catch(DEFAULT_CLI_OPTIONS),
     agentDefaultsOffered: z.array(agentKindSchema).default([]).catch([]),
     boardOrder: z.record(z.string(), boardOrderSchema).default({}).catch({}),
     projectsDir: z.string().nullable().default(null).catch(null),
@@ -504,6 +512,7 @@ export const storedUserSettingsSchema = z
     collapsedProjects: [],
     collapsedTopics: [],
     hiddenAgents: [],
+    cliOptions: DEFAULT_CLI_OPTIONS,
     agentDefaultsOffered: [],
     boardOrder: {},
     projectsDir: null,
@@ -542,6 +551,8 @@ export const updateUserSettingsBodySchema = z.object({
   collapsedTopics: z.array(z.string().uuid()).optional(),
   /** Whole list, for the same reason. */
   hiddenAgents: z.array(agentKindSchema).optional(),
+  /** Merged per option: the General tab sends the one switch it flipped. */
+  cliOptions: cliOptionsPatchSchema.optional(),
   /** Whole list, like hidden CLIs. */
   agentDefaultsOffered: z.array(agentKindSchema).optional(),
   /** Order for one board; other projects keep theirs. */

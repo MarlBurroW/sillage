@@ -10,7 +10,7 @@
 
 The composer is the field where you write to the agent. Under the text it carries the settings of this conversation; under it, a status line shows quota, context and what the agent is doing. Each agent keeps its own settings, because each CLI exposes different ones.
 
-If you told the welcome conversation you are not technical, the composer keeps the field, attachments and voice only: conversations start from your defaults in **Settings › CLI defaults**. To get the whole composer back, change your profile in **Settings › Features**.
+If you told the welcome conversation you are not technical, the composer keeps the field, attachments and voice only: conversations start from your defaults, in the **Defaults** tab of each CLI's page in **Settings**. To get the whole composer back, change your profile in **Settings › Features**.
 
 ## Choose the model and effort
 
@@ -22,7 +22,7 @@ The chip below the text shows the model and, when the CLI has one, the thinking 
 
 **Each choice applies immediately.** Some changes need the session to restart; they take effect when the turn ends and the line **Setting not in force yet** appears until then. When the CLI cannot list its models, **Model list unavailable, the saved setting is kept.**.
 
-In a new conversation, the defaults come from the project's **Project settings › Agents** when it sets some for that agent, otherwise from your **Settings › CLI defaults**.
+In a new conversation, the defaults come from the project's **Project settings › Agents** when it sets some for that agent, otherwise from yours, in the **Defaults** tab of the CLI's page in **Settings**.
 
 ## Open all the conversation settings
 
@@ -40,7 +40,7 @@ On a phone, the model chip opens the whole panel. Where an option list depends o
 
 The footer of **Conversation settings** saves what the composer shows as your defaults for this agent: click the button that names it (for Claude Code, "Set as Claude Code default"). New sessions with that agent then start with these settings; the other agents keep theirs. When the settings already are your defaults, the footer says so instead. Extra folders and the project's own MCP servers are left out, since they belong to one project. If the project has its own defaults for that agent (**Project settings › Agents**), they still apply in that project.
 
-The first time you send a message with an agent after changing its settings, the new conversation asks above the composer whether to keep them: **Set as default** saves them, the cross dismisses the question. It is asked once per agent. Your defaults stay editable in **Settings › CLI defaults**.
+The first time you send a message with an agent after changing its settings, the new conversation asks above the composer whether to keep them: **Set as default** saves them, the cross dismisses the question. It is asked once per agent. Your defaults stay editable in the **Defaults** tab of the CLI's page in **Settings**, such as **Settings › Claude Code › Defaults**.
 
 ## Pin the controls you use most
 

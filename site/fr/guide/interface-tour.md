@@ -126,6 +126,8 @@ Appuie sur <kbd>?</kbd> hors d’un champ de texte pour la liste des raccourcis 
 
 **Paramètres** est une page à part avec la liste des sections à gauche (une liste dans laquelle on entre, sur téléphone), regroupées sous **Personnel**, **Agents**, **Projets et outils** et **Administration**, plus un champ de recherche. Les administrateurs voient plus de sections que les autres comptes, et certaines dépendent de l’édition : Desktop n’a pas de section **Compte**, **Notifications** ni **Comptes**, et seul Desktop a **Accès distant**. L’adresse de chaque section est `/settings/<section>`.
 
+**Agents** commence par une page par CLI, listée sous son nom. Chacune a trois onglets : **Général** pour sa version, **Par défaut** pour ce avec quoi démarrent tes nouvelles conversations avec lui, et **Comptes** pour ses connexions (pour OpenCode, **Fournisseurs**, avec deux onglets de plus pour les administrateurs). Les autres onglets ajoutent `?section=` à l’adresse, comme `/settings/claude?section=accounts`. Voir [connect-agents](connect-agents.md#trouver-les-reglages-d-un-cli).
+
 Les réglages d’un projet sont à part : ouvre la vue **Réglages** du projet, ou **Réglages du projet** depuis son menu.
 
 ## Sur téléphone

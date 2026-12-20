@@ -160,6 +160,15 @@ export function useCancelAgentInstall() {
 }
 
 /**
+ * Whether installing `entry` can be offered: to an administrator, the only one who changes what the
+ * machine runs, while the CLI is missing, not disabled and installable by Sillage. The new
+ * conversation page's install row and the CLI page's « offer to install » switch go by the same rule.
+ */
+export function installOffered(entry: AgentAvailabilityDto | undefined, isAdmin: boolean): boolean {
+  return isAdmin && entry !== undefined && !entry.installed && entry.reason !== 'disabled' && entry.installable !== false
+}
+
+/**
  * CLI installation model for screens: availability, progress, display text, and action. Shared by
  * the draft page and onboarding; each places its button and text independently. `label` is the CLI
  * display name already known by the screen.
@@ -176,7 +185,7 @@ export function useAgentInstall(entry: AgentAvailabilityDto | undefined, label: 
   const failed = state?.status === 'failed' || requestFailed
   return {
     /** True when installation can be offered: the CLI is missing and has not been disabled. */
-    offered: user?.isAdmin === true && entry !== undefined && !entry.installed && entry.reason !== 'disabled' && entry.installable !== false,
+    offered: installOffered(entry, user?.isAdmin === true),
     running,
     queued,
     failed,
@@ -219,7 +228,9 @@ export function useHiddenAgents() {
   return {
     hidden,
     hide: (agent: AgentKind) => update.mutate([...hidden, agent]),
+    show: (agent: AgentKind) => update.mutate(hidden.filter((entry) => entry !== agent)),
     reveal: () => update.mutate([]),
+    pending: update.isPending,
   }
 }
 

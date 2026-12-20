@@ -53,9 +53,9 @@ The agent uses Sillage's tools only: no shell, no file reads or edits, and no pe
 
 One signed-in agent is enough to begin. At the first run's **Your agents** step, each CLI shows whether it is installed and signed in. Signed-in CLIs come first and the others stay folded, unless none is signed in: each then opens onto how to sign it in. A missing CLI has an install button on its line, for administrators. If none is installed, the step suggests starting with Claude Code; other accounts are asked to turn to an administrator.
 
-Sillage reuses the sign-in a CLI already keeps on the machine. To use another subscription or an API key, add an account from the same step or from **Settings**. On Server, installing a CLI is the administrator's job.
+Sillage reuses the sign-in a CLI already keeps on the machine. To use another subscription or an API key, add an account from the same step or from the **Accounts** tab of the CLI's page in **Settings**. On Server, installing a CLI is the administrator's job.
 
-Later, install and update CLIs from **Settings › CLI versions**. See [connect-agents](connect-agents.md) and [agent-accounts](agent-accounts.md).
+Later, install and update each CLI from its page in **Settings**, under **Agents**. See [connect-agents](connect-agents.md) and [agent-accounts](agent-accounts.md).
 
 ## 5. Open or create a project
 

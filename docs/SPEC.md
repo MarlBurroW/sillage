@@ -649,6 +649,7 @@ Options passed:
 | Fast mode | `settings: { fastMode }` then live `applyFlagSettings` | boolean; only offered on `supportsFastMode` models and eligible accounts |
 | Output style | `settings: { outputStyle }` then `applyFlagSettings` | one of init's `available_output_styles`, empty for default |
 | Advisor | `settings: { advisorModel }` then `applyFlagSettings` | catalog model, empty for none |
+| Commit signature | `settings: { attribution: { commit: '', pr: '' } }`, launch only | account option (§12.8 CLI options), on by default; sent only when off, so host and repository `attribution` apply otherwise. Empty texts remove the instruction (probed on 2.1.341) |
 | Caps | `maxBudgetUsd`, `maxTurns` | launch options, task API only; changes restart runner |
 | Suggestions | `promptSuggestions: true` | fixed; machine `promptSuggestionEnabled: false` disables them |
 | Resume | `--resume <uuid>` | through `agent_session_id` |
@@ -1665,9 +1666,21 @@ not remove hue chosen elsewhere.
 Preview is a fake conversation reusing real thread components, including bubble,
 not a diverging imitation. No props needed: settings on `<html>` apply naturally.
 
-**CLI defaults.** New-conversation settings: Claude model/effort/permission mode,
-Codex collaboration/approval/sandbox, active MCP servers. Complete set per CLI,
-never shared settings: safeguards are different concepts, not two names for one.
+**CLI pages.** One entry per CLI under Agents (`/settings/<cli>`, one route per
+`agentKindSchema` kind) gathers what concerns that CLI in tabs (`?section=`, none for
+General): General (version against the recommended one, install and update for
+admins, CLI options below), Defaults, Accounts. OpenCode's Accounts tab holds its
+model providers, with Endpoints and Models tabs for admins. Entries by kind of setting
+had put one CLI's settings three entries apart, each with a CLI picker or a row per
+CLI. Former addresses (`/settings/cli`, `/settings/cli-versions`,
+`/settings/comptes-<cli>`, `/settings/fournisseurs-opencode`) redirect with their
+query string (`LegacyCliSettingsRedirect`): notifications, guides and bookmarks still
+lead there.
+
+**CLI defaults** (Defaults tab). New-conversation settings: Claude
+model/effort/permission mode, Codex collaboration/approval/sandbox, active MCP
+servers. Complete set per CLI, never shared settings: safeguards are different
+concepts, not two names for one.
 
 Account setting, not instance setting unlike archiving: permission modes concern
 who reads replies, and project teammates need not share safeguards. Stored in
@@ -1675,13 +1688,22 @@ who reads replies, and project teammates need not share safeguards. Stored in
 No changes to existing conversations, each retaining configuration: changing defaults
 must not alter open threads under users' hands.
 
-Screen uses composer's categories and source (`useAgentSettings`): settings exactly
+Tab uses composer's categories and source (`useAgentSettings`): settings exactly
 match what appears there, expanded as dropdowns instead of behind a single-line
 trigger. Additional directories excluded because project-specific.
 
 Server uses defaults wherever conversations lack explicit configuration: Claude
 CLI session import, final `/api/v1` cascade tier (request, token, project preset,
 then owning account defaults).
+
+**CLI options** (General tab). Set once per CLI rather than per conversation; so far
+Claude Code's commit signature (`cliOptions.claude.attribution`, on by default).
+Account setting like defaults: one person dropping the signature does not drop a
+colleague's. Merged option by option through `PATCH /api/me/settings`, read from the
+conversation owner's settings when a session starts (`RunnerContext.cliOptions`): a
+running session keeps its options until it restarts. Only a changed value reaches the
+CLI, so host and repository settings keep deciding otherwise, and the CLI's own files,
+shared by every account of the machine, are never written.
 
 **Skills.** Global library (`/settings/skills`) delivered as native skills to all
 conversations in both CLIs. Visible to all so users know what agents receive;

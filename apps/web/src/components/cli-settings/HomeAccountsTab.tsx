@@ -1,13 +1,13 @@
 import { IdCard, LogOut, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { isHostLoginAgent } from '@sillage/protocol'
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
-import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
-import { HostLoginGroup } from '../components/HostCliLogin'
-import { ANTIGRAVITY_METHODS, LoginControls } from '../components/AccountLogin'
-import { ApiRequestError } from '../lib/api'
-import { formatDateTime } from '../lib/dates'
-import { useTranslate, type MessageKey } from '../lib/i18n'
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../ui'
+import { FormDialog, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
+import { HostLoginGroup } from '../HostCliLogin'
+import { ANTIGRAVITY_METHODS, LoginControls } from '../AccountLogin'
+import { ApiRequestError } from '../../lib/api'
+import { formatDateTime } from '../../lib/dates'
+import { useTranslate, type MessageKey } from '../../lib/i18n'
 import {
   useAgentAccounts,
   useCreateAgentAccount,
@@ -16,7 +16,7 @@ import {
   useStopAccountLogin,
   type AgentAccount,
   type HomeAccountAgent,
-} from '../lib/agent-accounts'
+} from '../../lib/agent-accounts'
 
 /**
  * Additional accounts of Codex, Grok, Copilot and Antigravity for the Sillage account.
@@ -33,7 +33,6 @@ const errorOf = (error: unknown): string | null =>
 type Translate = ReturnType<typeof useTranslate>
 
 interface PageText<A extends HomeAccountAgent> {
-  title: MessageKey
   description: MessageKey
   banner: MessageKey
   empty: MessageKey
@@ -46,7 +45,6 @@ interface PageText<A extends HomeAccountAgent> {
 
 const PAGES: { [A in HomeAccountAgent]: PageText<A> } = {
   codex: {
-    title: 'codexAccounts.section.title',
     description: 'codexAccounts.section.description',
     banner: 'codexAccounts.banner',
     empty: 'codexAccounts.empty.description',
@@ -56,7 +54,6 @@ const PAGES: { [A in HomeAccountAgent]: PageText<A> } = {
       : t('codexAccounts.identity.chatgpt', { email: account.email ?? '?', plan: account.planType ?? '?' }),
   },
   grok: {
-    title: 'grokAccounts.section.title',
     description: 'grokAccounts.section.description',
     banner: 'grokAccounts.banner',
     empty: 'grokAccounts.empty.description',
@@ -66,7 +63,6 @@ const PAGES: { [A in HomeAccountAgent]: PageText<A> } = {
       : t('grokAccounts.identity.grok', { email: account.email ?? '?', plan: account.plan ?? '?' }),
   },
   copilot: {
-    title: 'copilotAccounts.section.title',
     description: 'copilotAccounts.section.description',
     banner: 'copilotAccounts.banner',
     empty: 'copilotAccounts.empty.description',
@@ -78,7 +74,6 @@ const PAGES: { [A in HomeAccountAgent]: PageText<A> } = {
         : t('copilotAccounts.identity', { login: account.login }),
   },
   antigravity: {
-    title: 'antigravityAccounts.section.title',
     description: 'antigravityAccounts.section.description',
     banner: 'antigravityAccounts.banner',
     empty: 'antigravityAccounts.empty.description',
@@ -90,14 +85,10 @@ const PAGES: { [A in HomeAccountAgent]: PageText<A> } = {
 }
 
 /**
- * One page per CLI, at the same settings addresses as before. Keyed by the CLI so moving from one
- * CLI's page to another's starts afresh, with no dialog left open.
+ * The Accounts tab of one CLI's settings. The CLI page is keyed by the CLI, so moving from one
+ * CLI's tab to another's starts afresh, with no dialog left open.
  */
-export function AgentAccountsSettingsPage({ agent }: { agent: HomeAccountAgent }) {
-  return <AccountsPage key={agent} agent={agent} />
-}
-
-function AccountsPage<A extends HomeAccountAgent>({ agent }: { agent: A }) {
+export function HomeAccountsTab<A extends HomeAccountAgent>({ agent }: { agent: A }) {
   const t = useTranslate()
   const page: PageText<A> = PAGES[agent]
   const { accounts = [] } = useAgentAccounts(agent)
@@ -117,22 +108,19 @@ function AccountsPage<A extends HomeAccountAgent>({ agent }: { agent: A }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsHeader
-        title={t(page.title)}
-        description={t(page.description)}
-        hint={t(page.banner)}
-        action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('accounts.create.open')}</Button>}
-      />
-
       {isHostLoginAgent(agent) ? <HostLoginGroup agent={agent} /> : null}
 
-      {accounts.length === 0 ? (
-        <EmptyState icon={<IdCard size={22} />} title={t('accounts.empty.title')} description={t(page.empty)} />
-      ) : (
-        <SettingsGroup title={t('accounts.existing.title')} count={accounts.length}>
-          {accounts.map((account) => <AccountRow key={account.id} agent={agent} account={account} onSignIn={() => setSigningIn(account.id)} />)}
-        </SettingsGroup>
-      )}
+      {/* The heading stays when the list is empty: its hint and Add button are the way in. */}
+      <SettingsGroup
+        title={t('accounts.existing.title')}
+        count={accounts.length}
+        hint={<>{t(page.description)}<br /><br />{t(page.banner)}</>}
+        action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('accounts.create.open')}</Button>}
+      >
+        {accounts.length === 0 ? (
+          <li><EmptyState icon={<IdCard size={22} />} title={t('accounts.empty.title')} description={t(page.empty)} /></li>
+        ) : accounts.map((account) => <AccountRow key={account.id} agent={agent} account={account} onSignIn={() => setSigningIn(account.id)} />)}
+      </SettingsGroup>
 
       <FormDialog
         open={adding}

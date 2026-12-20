@@ -16,13 +16,13 @@ Une conversation est une session d'un agent : Claude Code, Codex, OpenCode, Grok
 ## Démarrer une conversation
 
 1. Ouvre un projet, puis clique sur **Nouvelle conversation** dans sa colonne (ou appuie sur <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Maj</kbd> <kbd>O</kbd> sur Mac). Pour une conversation hors de tout projet, vois les [discussions personnelles](personal-discussions.md).
-2. Sous **Agent**, choisis l'agent. Une tuile indique quand tu l'as utilisé pour la dernière fois dans ce projet. Si le CLI d'un agent manque, un bouton propose de l'installer ; **Ne plus proposer** le masque.
+2. Sous **Agent**, choisis l'agent. Une tuile indique quand tu l'as utilisé pour la dernière fois dans ce projet. Pour un administrateur, si le CLI d'un agent manque, un bouton propose de l'installer ; **Ne plus proposer** le masque.
 3. Sous **Compte**, choisis le compte avec lequel la session démarre, si tu en as plusieurs. Vois les [comptes des agents](agent-accounts.md).
 4. Sous **Répertoire de travail**, choisis où l'agent travaille (voir plus bas). Cette liste n'apparaît que si le projet est un dépôt Git.
 5. Facultatif : choisis un topic, ou détache la carte affichée quand tu viens du board.
 6. Règle le modèle, l'effort et les permissions depuis la pastille et les réglages du composeur, puis écris ta demande et envoie-la.
 
-Rien n'existe tant que tu n'as pas envoyé le premier message : quitter la page ne laisse aucune conversation vide. Le premier tour donne son titre à la conversation, ou le titre de la carte quand elle part d'une carte. La nouvelle conversation reprend le modèle et les permissions des valeurs par défaut du projet (**Réglages du projet › Agents**) quand il en a pour cet agent, sinon des tiennes (**Réglages › Défauts des CLI**).
+Rien n'existe tant que tu n'as pas envoyé le premier message : quitter la page ne laisse aucune conversation vide. Le premier tour donne son titre à la conversation, ou le titre de la carte quand elle part d'une carte. La nouvelle conversation reprend le modèle et les permissions des valeurs par défaut du projet (**Réglages du projet › Agents**) quand il en a pour cet agent, sinon des tiennes (l'onglet **Par défaut** de la page du CLI dans **Réglages**).
 
 ### Choisir où l'agent travaille
 

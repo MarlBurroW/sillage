@@ -195,10 +195,11 @@ establish Google's access grant for a particular subscription.
   `apps/server/src/http/routes/native-sessions.ts`: history import.
 - `packages/protocol/src/antigravity-accounts.ts`, shared config/capabilities and
   migration `0054_perpetual_black_panther.sql`: contracts/storage.
-- `apps/web/src/lib/agent-accounts.ts` (`ACCOUNT_SOURCES`), the accounts page
-  shared with the other CLIs (`routes/AgentAccountsSettingsPage.tsx`), its Google
-  form in `components/AccountLogin.tsx` and shared composer: account flow and
-  native options, in English/French.
+- `apps/web/src/lib/agent-accounts.ts` (`ACCOUNT_SOURCES`), the Accounts tab of its
+  settings page, shared with Codex, Grok and Copilot
+  (`components/cli-settings/HomeAccountsTab.tsx`), its Google form in
+  `components/AccountLogin.tsx` and shared composer: account flow and native options,
+  in English/French.
 - `apps/server/test/antigravity*.test.ts` and
   `scripts/antigravity-ui-check.mjs`: checks without Google credentials.
 

@@ -63,7 +63,8 @@ Two pitfalls from earlier checks:
 - **Wait for the fork's native session** after the optimistic send (`bf12bac85`).
 
 Also update and run the checks that count CLIs: `test:windows-feedback-ui`,
-`test:onboarding-ui` and `test:disabled-cli-ui`. Run `test:cli-updates-ui`,
+`test:onboarding-ui`, `test:disabled-cli-ui`, `test:cli-settings-ui` and
+`test:project-settings-ui` (its settings menu lists every CLI's entry). Run `test:cli-updates-ui`,
 `test:composer-ui`, `test:tool-styles-ui` and `test:mcp-auth-ui` when the change touches
 those areas. `test:composer-ui` can fail once on a cold Vite cache; run it again before
 investigating.

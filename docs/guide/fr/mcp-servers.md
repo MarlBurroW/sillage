@@ -1,5 +1,5 @@
 ---
-source: bd287b0ef631
+source: 7e2e7ae48d6b
 title: Brancher des serveurs MCP
 nav: Serveurs MCP
 summary: Déclare une intégration une seule fois, pour toute l’instance ou pour un projet, et chaque agent qui doit s’en servir la reçoit.
@@ -53,7 +53,8 @@ Un serveur global n’atteint une conversation que là où il est coché :
   sous {{ui:cliDefaults.mcp.label}}.
 - **Dans chaque nouvelle conversation d’un projet** :
   {{ui:project.settings.title > project.section.agents > project.defaults.title}}.
-- **Dans chaque nouvelle conversation que tu ouvres** : {{ui:settings.title > settings.section.cli}}.
+- **Dans chaque nouvelle conversation que tu ouvres avec un CLI** : {{ui:cliDefaults.mcp.label}},
+  dans l’onglet {{ui:cliSettings.tab.defaults}} de la page de ce CLI dans {{ui:settings.title}}.
 
 Les conversations déjà ouvertes gardent leur propre choix.
 

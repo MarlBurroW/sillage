@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
 // Real HTTP, cookies, notification WebSocket, providers and hooks; only the CLI is a fixture.
-// Desktop needs apps/web/dist, Server runs Vite to exercise its origin-preserving proxy.
+// Server runs Vite to exercise its origin-preserving proxy. Desktop, whose origin guard answers
+// its own address only, serves a production build made first in the scratch folder.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -43,7 +44,19 @@ async function ready(url, child) {
   throw new Error(`Fixture did not start: ${child.diagnostics}`)
 }
 
-async function check(profile) {
+/**
+ * The current sources built for the desktop profile, in the scratch folder: never apps/web/dist,
+ * which may predate them and which other checks may be serving.
+ */
+async function buildWeb() {
+  const outDir = join(scratch, 'web-dist')
+  const build = run([join(webDir, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', outDir], webDir, { ...process.env, NODE_ENV: 'production' })
+  const [code] = await once(build, 'exit')
+  assert.equal(code, 0, build.diagnostics)
+  return outDir
+}
+
+async function check(profile, webRoot) {
   const desktop = profile === 'desktop'
   const dir = join(scratch, profile)
   await mkdir(dir)
@@ -67,7 +80,7 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   const env = {
     ...process.env, NODE_ENV: 'development', SILLAGE_PORT: String(apiPort), SILLAGE_HOST: '127.0.0.1',
     SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(dir, 'data'), SILLAGE_PROFILE: profile,
-    SILLAGE_WEB_ROOT: desktop ? join(webDir, 'dist') : join(dir, 'web'),
+    SILLAGE_WEB_ROOT: webRoot ?? join(dir, 'web'),
     CLAUDE_CONFIG_DIR: join(dir, 'empty-claude-home'), SILLAGE_FIXTURE_AUTH_STATUS: statusFile,
     ...(desktop ? { SILLAGE_HANDSHAKE_FD: '3' } : {}),
   }
@@ -98,7 +111,7 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(`${base}/settings/comptes-claude`)
+  await page.goto(`${base}/settings/claude?section=accounts`)
   await page.getByText('Connexion du CLI hôte', { exact: true }).first().waitFor()
   await page.getByText('Renouvelle la connexion avant que', { exact: false }).waitFor()
   // The host card names the account it is signed into.
@@ -112,7 +125,8 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   const message = page.locator('main [data-notification-detail="credentialExpiry"]')
   await page.getByRole('heading', { name: 'Connexion Claude à renouveler', exact: true }).waitFor()
   await bellSays('Rien de nouveau')
-  await message.getByRole('link', { name: 'Voir les comptes Claude' }).click()
+  await message.getByRole('link', { name: 'Voir les comptes de Claude Code', exact: true }).click()
+  await page.waitForURL(`${base}/settings/claude?section=accounts`)
   await page.getByRole('button', { name: 'Ajouter un compte', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Nouveau compte', exact: true })
   await dialog.waitFor()
@@ -122,7 +136,7 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
 
   // Read on the server: a reload keeps the bell quiet…
   const reloaded = page.waitForResponse((response) => response.url().includes('/api/notifications/inbox'))
-  await page.goto(`${base}/settings/comptes-claude`)
+  await page.goto(`${base}/settings/claude?section=accounts`)
   await reloaded
   await bellSays('Rien de nouveau')
   // …and the message stays in the list, its button landing on the accounts page with the sign-in
@@ -132,10 +146,17 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await message.getByRole('button', { name: 'Se reconnecter', exact: true }).click()
   const signIn = page.getByRole('dialog', { name: 'Reconnecter le CLI Claude' })
   await signIn.waitFor()
-  assert.equal(new URL(page.url()).pathname, '/settings/comptes-claude')
+  assert.equal(new URL(page.url()).pathname, '/settings/claude')
+  assert.equal(new URL(page.url()).searchParams.get('section'), 'accounts')
   assert.equal(new URL(page.url()).searchParams.get('reconnect'), null, 'Started once: a reload starts nothing')
   await signIn.getByRole('button', { name: /^(Annuler|Fermer)$/ }).first().click()
   await signIn.waitFor({ state: 'hidden' })
+  // Outside the dialog, which hides the page from assistive technology while it is open.
+  await page.getByRole('tab', { name: 'Comptes', exact: true, selected: true }).waitFor()
+  // The address from before each CLI had its page (/settings/comptes-claude?reconnect=1) is checked
+  // by cli-settings-ui-check, whose route refuses the sign-in. Not here: this fixture's sign-in
+  // succeeds at once, refreshing the host status and releasing its runners, and a second one raced
+  // the session preview below.
 
   // With an extra account, a session preview says which account it runs on, the CLI sign-in by its address.
   await context.route('**/api/claude-accounts', (route) => route.fulfill({ json: { accounts: [{ id: 'acc-pro', label: 'pro', kind: 'oauth', createdAt: 1, updatedAt: 1 }] } }))
@@ -157,24 +178,24 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await settings.waitFor({ state: 'hidden' })
   await context.unroute('**/api/claude-accounts')
 
-  await page.goto(`${base}/settings/comptes-claude`)
+  await page.goto(`${base}/settings/claude?section=accounts`)
   await page.getByText('Connexion du CLI hôte', { exact: true }).first().waitFor()
 
   // A new native expiry causes a real server notification, delivered over /api/ws.
   await setDate(2)
   await page.getByRole('button', { name: 'Revérifier la connexion de l’hôte', exact: true }).click()
   await page.getByText('Renouvelle la connexion maintenant', { exact: false }).waitFor()
-  await page.getByRole('button', { name: 'Voir les comptes Claude', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Voir les comptes de Claude Code', exact: true }).waitFor()
   // The toast carries the notification's own button beside the page link.
   await page.getByRole('status').getByRole('button', { name: 'Se reconnecter', exact: true }).waitFor()
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${profile}-expiry-toast.png`), animations: 'disabled' })
-  await page.getByRole('button', { name: 'Voir les comptes Claude', exact: true }).click()
+  await page.getByRole('button', { name: 'Voir les comptes de Claude Code', exact: true }).click()
   // …and comes back unread once the expiry gets closer, a new message beside the read one.
   await bellSays('1 non lues')
   await bell.click()
   await page.getByRole('heading', { name: 'Connexion Claude à renouveler', exact: true }).waitFor()
   assert.equal(await page.locator('[data-nav-notifications] [data-notification-row="credentialExpiry"]').count(), 2)
-  await message.getByRole('link', { name: 'Voir les comptes Claude' }).click()
+  await message.getByRole('link', { name: 'Voir les comptes de Claude Code', exact: true }).click()
   await page.getByText('Connexion du CLI hôte', { exact: true }).first().waitFor()
   if (process.env.SHOTS) {
     await mkdir(process.env.SHOTS, { recursive: true })
@@ -216,7 +237,7 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
 try {
   browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
   await check('server')
-  await check('desktop')
+  await check('desktop', await buildWeb())
 } finally {
   await browser?.close()
   await Promise.all(children.map(async (child) => {

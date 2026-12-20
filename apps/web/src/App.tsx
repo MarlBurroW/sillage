@@ -14,7 +14,7 @@ import { DraftConversationPage } from './routes/DraftConversationPage'
 import { HomePage } from './routes/HomePage'
 import { LoginPage } from './routes/LoginPage'
 import { LinkBrowserPage } from './routes/LinkBrowserPage'
-import { newConversationPath, USER_BROWSER_LINK_BROWSER_PATH } from '@sillage/protocol'
+import { agentKindSchema, newConversationPath, USER_BROWSER_LINK_BROWSER_PATH, type AgentKind } from '@sillage/protocol'
 import { BoardPage } from './routes/BoardPage'
 import { ProjectPage } from './routes/ProjectPage'
 import { NewProjectPage } from './routes/NewProjectPage'
@@ -55,8 +55,7 @@ const ArchivingSettingsPage = lazyWithReload(() => import('./routes/ArchivingSet
 const RemoteAccessSettingsPage = lazyWithReload(() => import('./routes/RemoteAccessSettingsPage').then((module) => ({ default: module.RemoteAccessSettingsPage })))
 const GeneralSection = lazyWithReload(() => import('./routes/GeneralSection').then((module) => ({ default: module.GeneralSection })))
 const AppearanceSection = lazyWithReload(() => import('./routes/AppearanceSection').then((module) => ({ default: module.AppearanceSection })))
-const CliVersionsSettingsPage = lazyWithReload(() => import('./routes/CliVersionsSettingsPage').then((module) => ({ default: module.CliVersionsSettingsPage })))
-const CliDefaultsSettingsPage = lazyWithReload(() => import('./routes/CliDefaultsSettingsPage').then((module) => ({ default: module.CliDefaultsSettingsPage })))
+const CliSettingsPage = lazyWithReload(() => import('./routes/CliSettingsPage').then((module) => ({ default: module.CliSettingsPage })))
 const VoiceSettingsPage = lazyWithReload(() => import('./routes/VoiceSettingsPage').then((module) => ({ default: module.VoiceSettingsPage })))
 const McpSettingsPage = lazyWithReload(() => import('./routes/McpSettingsPage').then((module) => ({ default: module.McpSettingsPage })))
 const InstructionsSettingsPage = lazyWithReload(() => import('./routes/InstructionsSettingsPage').then((module) => ({ default: module.InstructionsSettingsPage })))
@@ -64,9 +63,6 @@ const SkillLibrarySettingsPage = lazyWithReload(() => import('./routes/SkillLibr
 const NotificationsSection = lazyWithReload(() => import('./routes/NotificationsSection').then((module) => ({ default: module.NotificationsSection })))
 const ApiTokensSettingsPage = lazyWithReload(() => import('./routes/ApiTokensSettingsPage').then((module) => ({ default: module.ApiTokensSettingsPage })))
 const GitCredentialsSettingsPage = lazyWithReload(() => import('./routes/GitCredentialsSettingsPage').then((module) => ({ default: module.GitCredentialsSettingsPage })))
-const ClaudeAccountsSettingsPage = lazyWithReload(() => import('./routes/ClaudeAccountsSettingsPage').then((module) => ({ default: module.ClaudeAccountsSettingsPage })))
-const AgentAccountsSettingsPage = lazyWithReload(() => import('./routes/AgentAccountsSettingsPage').then((module) => ({ default: module.AgentAccountsSettingsPage })))
-const OpencodeProvidersSettingsPage = lazyWithReload(() => import('./routes/OpencodeProvidersSettingsPage').then((module) => ({ default: module.OpencodeProvidersSettingsPage })))
 const SecretsSettingsPage = lazyWithReload(() => import('./routes/SecretsSettingsPage').then((module) => ({ default: module.SecretsSettingsPage })))
 const FilesSettingsPage = lazyWithReload(() => import('./routes/FilesSettingsPage').then((module) => ({ default: module.FilesSettingsPage })))
 const SessionsSettingsPage = lazyWithReload(() => import('./routes/SessionsSettingsPage').then((module) => ({ default: module.SessionsSettingsPage })))
@@ -80,7 +76,17 @@ const UserBrowserSettingsPage = lazyWithReload(() => import('./routes/UserBrowse
 const FeaturesSettingsPage = lazyWithReload(() => import('./routes/FeaturesSettingsPage').then((module) => ({ default: module.FeaturesSettingsPage })))
 const BrowserProfilesSettingsPage = lazyWithReload(() => import('./routes/BrowserProfilesSettingsPage').then((module) => ({ default: module.BrowserProfilesSettingsPage })))
 import { AgentToolsSettingsPage } from './components/agent-tools/AgentTools'
-import { SettingsLayout } from './routes/SettingsPage'
+import { LegacyCliSettingsRedirect, SettingsLayout } from './routes/SettingsPage'
+
+/** Where each CLI's accounts lived before it had a page of its own; a CLI added since never had one. */
+const LEGACY_ACCOUNT_PAGES: readonly (readonly [path: string, agent: AgentKind])[] = [
+  ['comptes-claude', 'claude'],
+  ['comptes-codex', 'codex'],
+  ['comptes-grok', 'grok'],
+  ['comptes-copilot', 'copilot'],
+  ['fournisseurs-opencode', 'opencode'],
+  ['comptes-antigravity', 'antigravity'],
+]
 
 /**
  * After a first run that opened no welcome conversation, no CLI being installed yet: create the
@@ -222,8 +228,13 @@ export function App() {
             <Route path="navigateur" element={<Suspense fallback={null}><UserBrowserSettingsPage /></Suspense>} />
             <Route path="navigateurs-sillage" element={<Suspense fallback={null}><BrowserProfilesSettingsPage /></Suspense>} />
             <Route path="notifications" element={<Suspense fallback={null}><NotificationsSection /></Suspense>} />
-            <Route path="cli" element={<Suspense fallback={null}><CliDefaultsSettingsPage /></Suspense>} />
-            <Route path="cli-versions" element={<Suspense fallback={null}><CliVersionsSettingsPage /></Suspense>} />
+            {/* One page per CLI, keyed so a dialog or a pending choice never carries over to another CLI. */}
+            {agentKindSchema.options.map((agent) => (
+              <Route key={agent} path={agent} element={<Suspense fallback={null}><CliSettingsPage key={agent} agent={agent} /></Suspense>} />
+            ))}
+            {/* Where CLI settings lived before each CLI had its page: links in notifications, guides and bookmarks. */}
+            <Route path="cli" element={<LegacyCliSettingsRedirect tab="defaults" />} />
+            <Route path="cli-versions" element={<LegacyCliSettingsRedirect tab="general" />} />
             <Route path="limites" element={<Suspense fallback={null}><UsageLimitsSettingsPage /></Suspense>} />
             <Route path="projets" element={<Navigate to="/projects/new" replace />} />
             <Route path="mcp" element={<Suspense fallback={null}><McpSettingsPage /></Suspense>} />
@@ -231,12 +242,9 @@ export function App() {
             <Route path="skills" element={<Suspense fallback={null}><SkillLibrarySettingsPage /></Suspense>} />
             <Route path="api" element={<Suspense fallback={null}><ApiTokensSettingsPage /></Suspense>} />
             <Route path="git" element={<Suspense fallback={null}><GitCredentialsSettingsPage /></Suspense>} />
-            <Route path="comptes-claude" element={<Suspense fallback={null}><ClaudeAccountsSettingsPage /></Suspense>} />
-            <Route path="comptes-codex" element={<Suspense fallback={null}><AgentAccountsSettingsPage agent="codex" /></Suspense>} />
-            <Route path="comptes-grok" element={<Suspense fallback={null}><AgentAccountsSettingsPage agent="grok" /></Suspense>} />
-            <Route path="comptes-copilot" element={<Suspense fallback={null}><AgentAccountsSettingsPage agent="copilot" /></Suspense>} />
-            <Route path="fournisseurs-opencode" element={<Suspense fallback={null}><OpencodeProvidersSettingsPage /></Suspense>} />
-            <Route path="comptes-antigravity" element={<Suspense fallback={null}><AgentAccountsSettingsPage agent="antigravity" /></Suspense>} />
+            {LEGACY_ACCOUNT_PAGES.map(([path, agent]) => (
+              <Route key={path} path={path} element={<LegacyCliSettingsRedirect agent={agent} tab="accounts" />} />
+            ))}
             <Route path="secrets" element={<Suspense fallback={null}><SecretsSettingsPage /></Suspense>} />
             <Route path="voix" element={<Suspense fallback={null}><VoiceSettingsPage /></Suspense>} />
             {/* Where dictation lived before voice had a page of its own. */}

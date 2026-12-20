@@ -99,8 +99,8 @@ The coverage doc gives every line one status, and silence is not a status:
 **A. Distribution**
 - Install from Sillage into the managed prefix, with progress, on every OS and architecture.
 - Version pinned in `PREFERRED_CLI_RELEASES`.
-- Update through Settings › CLI versions: it waits for sessions, re-verifies the version and
-  invalidates catalogs.
+- Update from the General tab of the CLI's settings page (`/settings/<kind>`): it waits for
+  sessions, re-verifies the version and invalidates catalogs.
 - A guard for incompatible major versions.
 - The CLI's own auto-updater disabled.
 - `enabled=false` and hidden CLIs respected.
@@ -112,6 +112,9 @@ The coverage doc gives every line one status, and silence is not a status:
 - CLI-specific options (web search, sandbox, variants, primary agent…).
 - For each setting, applied live or by restart (`applyConfig`), with the applied config shown.
 - User, project and preset defaults.
+- A native setting a person sets once rather than per conversation (Claude's commit
+  signature) as a CLI option on the settings page's General tab (`cliOptions`, see
+  [touchpoints](references/touchpoints.md) §3).
 - API token execution policy and v1 fields.
 
 **C. Conversation**
@@ -222,7 +225,8 @@ The coverage doc gives every line one status, and silence is not a status:
   `apps/server/test/runner-contract.test.ts` with every step its fixture can play.
 - A fixture agent and `test:<kind>-ui` cover the Server and Desktop profiles at 1440×900 and
   390×844.
-- The UI checks that count CLIs are updated.
+- The UI checks that count CLIs are updated (listed under "Tests and scripts that count CLIs"
+  in [touchpoints](references/touchpoints.md#1-declare-the-kind)).
 - A real-binary trial ran on a disposable server, with the version written down.
 - `docs/<CLI>.md` holds the coverage table. It states plainly what was **not** verified, for
   example real OAuth, a paid model turn, or Windows and macOS.

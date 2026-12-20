@@ -379,7 +379,8 @@ Get the latest apps, server archives and release notes on
 [GitHub Releases](https://github.com/MarlBurroW/sillage/releases/latest). The
 [changelog](https://usesillage.dev/changelog.html) on the website lists
 every release since the first one.
-Settings > CLI versions shows installed and recommended agent versions. You can
+Each agent CLI has its own page in Settings (Settings > Claude Code, Settings > Codex
+and so on), whose General tab shows the installed and recommended versions. You can
 install or update managed CLIs there; Sillage waits for active sessions before
 replacing a binary and refreshes the available models afterward.
 

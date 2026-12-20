@@ -1,5 +1,5 @@
 import type { Query, Settings } from '@anthropic-ai/claude-agent-sdk'
-import type { ClaudeConfig } from '@sillage/protocol'
+import type { ClaudeConfig, ClaudeOptions } from '@sillage/protocol'
 
 /** CLI flag settings from startup `--settings` and live `applyFlagSettings`, overriding host files. Always write fast mode even false so conversations decide rather than settings.json; SDK opt-in is required (`sdk_opt_in_required`, probed). Write Ultracode only when enabled; omit other unspecified keys to retain CLI defaults. Library deny rules, repository instruction masks and memory directories are launch-only. Live `applyFlagSettings` removes only explicitly null keys, so omit `permissions`, `claudeMdExcludes` and `autoMemoryDirectory` to preserve them. */
 export function flagSettings(
@@ -7,6 +7,7 @@ export function flagSettings(
   deny: string[] = [],
   excludes: string[] = [],
   memoryDir: string | null = null,
+  options?: ClaudeOptions,
 ): Settings {
   return {
     fastMode: config.fastMode,
@@ -18,6 +19,10 @@ export function flagSettings(
     // Claude automatic memory stored by Sillage for Codex sharing and interface display;
     // Claude writes normally without permission prompts.
     ...(memoryDir ? { autoMemoryDirectory: memoryDir } : {}),
+    // Settings › Claude Code › General. Only a signature turned off is written: left on, the host's
+    // or the repository's own `attribution` still applies. Empty texts rather than `false`, which
+    // needs 2.1.281; both remove the instruction (probed on 2.1.341).
+    ...(options?.attribution === false ? { attribution: { commit: '', pr: '' } } : {}),
   }
 }
 

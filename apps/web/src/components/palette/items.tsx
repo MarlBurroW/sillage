@@ -100,10 +100,11 @@ function sentence(text: string) {
   return field(text, 'title', WEIGHT.title, { mode: 'words' })
 }
 
-/** Settings category as declared by the settings page. */
+/** Settings category as declared by the settings page: a translated label, or a CLI's name. */
 interface SettingsEntry {
   to: string
-  labelKey: MessageKey
+  labelKey?: MessageKey
+  label?: string
   descriptionKey: MessageKey
   keywords?: (t: Translate) => string
   icon: ReactNode
@@ -321,7 +322,7 @@ function generalItems(sources: PaletteSources): PaletteItem[] {
   const settingsContext = [kindField(t('settings.title')), kindField(t('shell.settings.label'))]
 
   const settings = sources.settings.map((section): PaletteItem => {
-    const title = t(section.labelKey)
+    const title = section.label ?? (section.labelKey ? t(section.labelKey) : section.to)
     const detail = t(section.descriptionKey)
     return {
       key: `setting:${section.to}`,

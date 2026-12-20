@@ -2,16 +2,17 @@
 
 Each CLI keeps a single sign-in: Claude Code in its configuration directory, Codex in
 the `auth.json` of its home. Sillage lets a user register **extra accounts** for each
-of them, then pick one per conversation. Accounts belong to the Sillage user who
-created them, like git access tokens: another member of a shared project cannot run
-a session on your subscription.
+of them, on the **Accounts** tab of the CLI's page in Settings, then pick one per
+conversation. Accounts belong to the Sillage user who created them, like git access
+tokens: another member of a shared project cannot run a session on your subscription.
 
 The choice lives in the conversation's configuration, under **Account** in the
-composer, in **Settings › CLI defaults**, and in a project's presets. Changing it on a
-running conversation restarts the session, as the permission mode does. When the
-chosen account no longer exists, the session starts on the CLI's own sign-in and says
-so in the thread. Antigravity requires choosing another connected account explicitly,
-so an unavailable Google account never silently changes who pays for the request.
+composer, on the CLI's **Defaults** tab in Settings (Settings › Codex › Defaults, for
+instance), and in a project's presets. Changing it on a running conversation restarts
+the session, as the permission mode does. When the chosen account no longer exists,
+the session starts on the CLI's own sign-in and says so in the thread. Antigravity
+requires choosing another connected account explicitly, so an unavailable Google
+account never silently changes who pays for the request.
 
 OpenCode has no extra accounts: it signs in to each provider itself.
 
@@ -24,7 +25,7 @@ sets the same field as the composer's **Account** setting.
 
 ## Claude Code
 
-Settings › **Claude accounts**. An account is one of two things:
+Settings › Claude Code › **Accounts**. An account is one of two things:
 
 - **A subscription** (Pro, Max, Team), reached through the long-lived token that
   `claude setup-token` prints. Sillage hands it to the session in
@@ -86,25 +87,28 @@ a token obtained through the callback still creates the account.
 
 ### Host sign-in expiry
 
-Administrators see the host CLI's sign-in state and estimated expiry in **Claude
-accounts**. Sillage reads `claude auth status` in the existing home, without copying
-credentials or spending a model turn (probed on 2.1.318). It caches the result for
-five minutes and checks hourly even with no conversation running. The refresh action
-reads it immediately.
+Administrators see the host CLI's sign-in state and estimated expiry in the **Host
+CLI** group of Settings › Claude Code › **Accounts**. Sillage reads `claude auth
+status` in the existing home, without copying credentials or spending a model turn
+(probed on 2.1.318). It caches the result for five minutes and checks hourly even
+with no conversation running. The refresh action reads it immediately.
 
 At ten days before expiry, then three days, then the reported expiry, administrators
-receive a notification once per threshold. Activity retains a link to the account
-settings while attention is needed. Server can deliver push notifications; Desktop
-keeps the in-app warning. Notification preferences include CLI sign-in expiry. The
-date can be an estimate, with actual expiry up to three days earlier; it does not
-prove the current token is still accepted by Anthropic.
+receive a notification once per threshold. Its **Sign in again** action opens that tab
+with the host sign-in already started (`/settings/claude?section=accounts&reconnect=1`,
+built by `cliSettingsPath` in `packages/protocol/src/cli-settings.ts`), and Activity
+retains a link to the tab while attention is needed. Server can deliver push
+notifications; Desktop keeps the in-app warning. Notification preferences include CLI
+sign-in expiry. The date can be an estimate, with actual expiry up to three days
+earlier; it does not prove the current token is still accepted by Anthropic.
 
 The warning links to the existing guided personal-account flow. Selecting that
 account in conversations and schedules avoids relying on the host login; adding it
-alone does not change their account. Renewing the shared host login itself still
-requires `claude auth login` on the machine running Sillage, described in the
-settings details. API keys, environment tokens, and extra accounts do not report
-this date. Older CLIs and failed status reads show that the date is unavailable.
+alone does not change their account. Renewing the shared host login itself runs
+`claude auth login` on the machine running Sillage: **Sign in again** in the Host CLI
+group starts it and follows it in a dialog, or run it from a terminal there, as the
+settings details describe. API keys, environment tokens, and extra accounts do not
+report this date. Older CLIs and failed status reads show that the date is unavailable.
 
 ### Limits
 
@@ -115,7 +119,7 @@ this date. Older CLIs and failed status reads show that the date is unavailable.
 
 ## Codex
 
-Settings › **Codex accounts**. Codex keeps its sign-in in `$CODEX_HOME/auth.json`, so
+Settings › Codex › **Accounts**. Codex keeps its sign-in in `$CODEX_HOME/auth.json`, so
 each extra account gets its own home under Sillage's data directory
 (`codex-accounts/<id>`), where only `auth.json` is real: every other entry is a
 symbolic link to the user's `~/.codex` (or `$CODEX_HOME`). Settings, skills, memories
@@ -157,14 +161,16 @@ without `auth.json` would refuse the turn.
 
 Not covered: OpenCode has no account notion in Sillage. It signs in per model provider
 (API keys, OAuth) in its single auth store, which an administrator manages for the whole
-instance on the providers page, so nothing there belongs to one person. The server still
+instance on the **Providers** tab of Settings › OpenCode (where other CLIs have
+**Accounts**), so nothing there belongs to one person. The server still
 registers an account provider for it, one with no accounts (`NoAccountProvider` in
 `apps/server/src/agents/accounts.ts`): its configuration has no `account` field, and a usage,
 catalog or command read naming an account answers 404.
 
 ## Grok Build
 
-Same design as Codex: Grok Build keeps one sign-in per `GROK_HOME`, in its `auth.json`.
+Settings › Grok Build › **Accounts**. Same design as Codex: Grok Build keeps one
+sign-in per `GROK_HOME`, in its `auth.json`.
 
 - Each extra account gets its own home under `<data>/grok-accounts/<id>`. Every entry
   of the user's `~/.grok` is linked into it except `auth.json`, `models_cache.json` and
@@ -182,9 +188,9 @@ Same design as Codex: Grok Build keeps one sign-in per `GROK_HOME`, in its `auth
 
 ## Google Antigravity
 
-Settings › **Google accounts** supports personal Google OAuth, enterprise OAuth
-(with a Google Cloud project), a Gemini API key, and Agent Platform (API key or
-project/location with Application Default Credentials on the host).
+Settings › Google Antigravity › **Accounts** supports personal Google OAuth,
+enterprise OAuth (with a Google Cloud project), a Gemini API key, and Agent Platform
+(API key or project/location with Application Default Credentials on the host).
 
 Open the Google authorization link from the account card. On a remote Server, the
 browser's final loopback callback cannot reach the CLI: copy that failed page's
@@ -213,9 +219,9 @@ See [the integration inventory and validation limits](antigravity-integration.md
 
 ## GitHub Copilot CLI
 
-Settings › **Copilot accounts**. Same design as Grok: Copilot keeps one sign-in per
-`COPILOT_HOME`, in its `config.json` (or the system keychain, under the login
-`config.json` names).
+Settings › GitHub Copilot › **Accounts**. Same design as Grok: Copilot keeps one
+sign-in per `COPILOT_HOME`, in its `config.json` (or the system keychain, under the
+login `config.json` names).
 
 - Each extra account gets its own home under `<data>/copilot-accounts/<id>`. Every
   entry of the user's `~/.copilot` is linked into it except `config.json`,

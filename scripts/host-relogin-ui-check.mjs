@@ -11,12 +11,13 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
 // Renewing the host sign-in of Codex, Grok and Copilot from Sillage, on Server and Desktop: each
-// account page shows a "Host CLI" group with its state and "Sign in again", which runs the CLI's
-// device-code login in its own home and shows the code; a turn refused for the host sign-in
+// CLI's Accounts tab shows a "Host CLI" group with its state and "Sign in again", which runs the
+// CLI's device-code login in its own home and shows the code; a turn refused for the host sign-in
 // offers the same button. The CLIs are fixtures that print a code as the real ones do (Codex
 // 0.172.0 app-server, Grok 1.0.62, Copilot 1.0.120) and write their sign-in once the check
 // "confirms" it: the real host sign-ins are never touched. Screenshots go to SHOTS when set.
-// Desktop needs apps/web/dist.
+// Desktop, whose origin guard refuses Vite, serves a production build made first in the scratch
+// folder.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -123,10 +124,22 @@ if (args[0] === '--version') {
 }
 `
 
-const PAGES = { codex: 'comptes-codex', grok: 'comptes-grok', copilot: 'comptes-copilot' }
+const PAGES = { codex: 'codex?section=accounts', grok: 'grok?section=accounts', copilot: 'copilot?section=accounts' }
 const LABELS = { codex: 'Codex', grok: 'Grok Build', copilot: 'GitHub Copilot' }
 
-async function check(profile) {
+/**
+ * The current sources built for the desktop profile, in the scratch folder: never apps/web/dist,
+ * which may predate them and which other checks may be serving.
+ */
+async function buildWeb() {
+  const outDir = join(scratch, 'web-dist')
+  const build = run([join(webDir, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', outDir], webDir, { ...process.env, NODE_ENV: 'production' })
+  const [code] = await once(build, 'exit')
+  assert.equal(code, 0, build.diagnostics)
+  return outDir
+}
+
+async function check(profile, webRoot) {
   const desktop = profile === 'desktop'
   const dir = join(scratch, profile)
   await mkdir(dir)
@@ -146,7 +159,7 @@ async function check(profile) {
   const env = {
     ...process.env, NODE_ENV: 'development', SILLAGE_PORT: String(apiPort), SILLAGE_HOST: '127.0.0.1',
     SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(dir, 'data'), SILLAGE_PROFILE: profile,
-    SILLAGE_WEB_ROOT: desktop ? join(webDir, 'dist') : join(dir, 'web'),
+    SILLAGE_WEB_ROOT: webRoot ?? join(dir, 'web'),
     CODEX_HOME: homes.codex, GROK_HOME: homes.grok, COPILOT_HOME: homes.copilot, SILLAGE_FIXTURE_DIR: dir,
     ...(desktop ? { SILLAGE_HANDSHAKE_FD: '3' } : {}),
   }
@@ -207,7 +220,11 @@ async function check(profile) {
 
   for (const cli of ['codex', 'grok', 'copilot']) {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto(`${base}/settings/${PAGES[cli]}`)
+    // Grok goes through its accounts' address from before each CLI had its page, which must
+    // still land on its Accounts tab.
+    await page.goto(`${base}/settings/${cli === 'grok' ? 'comptes-grok' : PAGES[cli]}`)
+    await page.waitForURL(`${base}/settings/${PAGES[cli]}`)
+    await page.getByRole('tab', { name: 'Comptes', exact: true, selected: true }).waitFor()
     await page.getByRole('heading', { name: 'CLI de l’hôte', exact: true }).waitFor()
     const row = page.getByRole('listitem').filter({ hasText: 'Connexion du CLI hôte' })
     if (cli === 'codex') {
@@ -261,7 +278,7 @@ async function check(profile) {
 try {
   browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
   await check('server')
-  await check('desktop')
+  await check('desktop', await buildWeb())
 } finally {
   await browser?.close()
   await Promise.all(children.map(async (child) => {

@@ -53,9 +53,9 @@ L’agent n’utilise que les outils de Sillage : pas de terminal, ni lecture ni
 
 Un seul agent connecté suffit pour commencer. À l’étape **Tes agents** du premier lancement, chaque CLI indique s’il est installé et connecté. Les CLI connectés passent en premier et les autres restent repliés, sauf si aucun n’est connecté : chacun s’ouvre alors sur la façon de le connecter. Un CLI absent a un bouton d’installation sur sa ligne, pour les administrateurs. Si aucun n’est installé, l’étape propose de commencer par Claude Code ; les autres comptes sont invités à s’adresser à un administrateur.
 
-Sillage réutilise la connexion qu’un CLI garde déjà sur la machine. Pour utiliser un autre abonnement ou une clé d’API, ajoute un compte depuis la même étape ou depuis **Réglages**. Sur Server, installer un CLI est le travail de l’administrateur.
+Sillage réutilise la connexion qu’un CLI garde déjà sur la machine. Pour utiliser un autre abonnement ou une clé d’API, ajoute un compte depuis la même étape ou depuis l’onglet **Comptes** de la page du CLI dans **Réglages**. Sur Server, installer un CLI est le travail de l’administrateur.
 
-Plus tard, installe et mets à jour les CLI depuis **Réglages › Versions des CLI**. Voir [connect-agents](connect-agents.md) et [agent-accounts](agent-accounts.md).
+Plus tard, installe et mets à jour chaque CLI depuis sa page dans **Réglages**, sous **Agents**. Voir [connect-agents](connect-agents.md) et [agent-accounts](agent-accounts.md).
 
 ## 5. Ouvrir ou créer un projet
 

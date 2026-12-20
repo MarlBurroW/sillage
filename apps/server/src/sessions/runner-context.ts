@@ -260,6 +260,8 @@ export class RunnerContextFactory {
       binary: resolveBinary(adapter.binary, adapter.cli.managedDir) ?? adapter.binary,
       attachmentsRoot: this.config.paths.attachments,
       outputsDir: outputsDir ?? undefined,
+      // The owner's, not the viewer's: a member's session in a shared project follows the member.
+      cliOptions: userSettings.cliOptions,
       accountSignedOut: async () => {
         if (config.agent !== 'antigravity') return
         if (config.account) await this.hooks.stopAntigravityAccount(config.account, conversationId)

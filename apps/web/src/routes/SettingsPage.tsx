@@ -1,15 +1,16 @@
-import { AppWindow, Archive, AudioLines, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, SlidersHorizontal, Terminal, TimerReset, ToggleRight, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
+import { AppWindow, Archive, AudioLines, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, Terminal, TimerReset, ToggleRight, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate, type MessageKey } from '../lib/i18n'
-import { foldForMatch, VOICE_PROVIDER_IDS, VOICE_PROVIDERS, type InstanceCapabilities } from '@sillage/protocol'
+import { agentKindSchema, cliSettingsPath, foldForMatch, VOICE_PROVIDER_IDS, VOICE_PROVIDERS, type AgentKind, type CliSettingsTab, type InstanceCapabilities } from '@sillage/protocol'
 import { useInstance } from '../lib/instance'
 import { useCurrentUser } from '../lib/session'
-import { useCliUpdateNotice } from '../lib/agents'
+import { availabilityOf, cliNeedsUpdate, useAgentAvailability } from '../lib/agents'
+import { CLI_PAGE_LAYOUT } from '../lib/cli-settings'
 import { useVersionInfo } from '../lib/system'
 import { UpdateDot } from '../components/UpdateDot'
-import { AgentIcon } from '../components/AgentIcon'
+import { AGENT_LABELS, AGENT_META, AgentIcon } from '../components/AgentIcon'
 import { useMediaQuery } from '../lib/viewport'
 import { Field, IconButton, cx } from '../components/ui'
 
@@ -27,16 +28,24 @@ import { Field, IconButton, cx } from '../components/ui'
  * Groups are headings, not disclosure buttons: the list is short enough to scroll, and folding
  * hid where a category lived behind a click, which is what the user came to find out.
  */
-interface Section {
+type Section = SectionName & {
   to: string
   group: 'personal' | 'agents' | 'workspace' | 'administration' | 'about'
-  labelKey: MessageKey
+  /** The CLI a per-CLI page belongs to: its entry carries that CLI's update dot. */
+  agent?: AgentKind
   descriptionKey: MessageKey
   keywords?: (t: ReturnType<typeof useTranslate>) => string
   icon: ReactNode
   adminOnly?: boolean
   /** Instance capability required for this category to make sense. */
   requires?: keyof InstanceCapabilities
+}
+
+/** A category's name: a translated label, or a proper name that is not translated (a CLI's). */
+type SectionName = { labelKey: MessageKey; label?: never } | { label: string; labelKey?: never }
+
+export function sectionLabel(section: SectionName, t: ReturnType<typeof useTranslate>): string {
+  return section.label ?? t(section.labelKey)
 }
 
 /**
@@ -132,17 +141,19 @@ const SECTIONS: Section[] = [
     descriptionKey: 'browserProfiles.settings.nav',
     icon: <Globe size={16} />,
   },
-  {
-    to: 'cli',
+  /*
+   * One entry per CLI, with everything that belongs to it in tabs (version, defaults, accounts):
+   * entries by kind of setting made the same CLI's settings three entries apart.
+   */
+  ...agentKindSchema.options.map((agent): Section => ({
+    to: agent,
     group: 'agents',
-    labelKey: 'settings.section.cli',
-    descriptionKey: 'settings.section.cli.description',
-    icon: <SlidersHorizontal size={16} />,
-  },
-  {
-    to: 'cli-versions', group: 'agents', labelKey: 'cliUpdates.title',
-    descriptionKey: 'cliUpdates.navDescription', icon: <Terminal size={16} />,
-  },
+    label: AGENT_LABELS[agent],
+    descriptionKey: CLI_PAGE_LAYOUT[agent].description,
+    keywords: (t) => [AGENT_META[agent].vendor, t('settings.section.cliPage.keywords'), t(CLI_PAGE_LAYOUT[agent].keywords)].join(' '),
+    icon: <AgentIcon agent={agent} size={16} />,
+    agent,
+  })),
   {
     to: 'limites',
     group: 'agents',
@@ -184,49 +195,6 @@ const SECTIONS: Section[] = [
     labelKey: 'settings.section.git',
     descriptionKey: 'settings.section.git.description',
     icon: <GitBranch size={16} />,
-  },
-  {
-    to: 'comptes-claude',
-    group: 'agents',
-    labelKey: 'settings.section.claudeAccounts',
-    descriptionKey: 'settings.section.claudeAccounts.description',
-    icon: <AgentIcon agent="claude" size={16} />,
-  },
-  {
-    to: 'comptes-codex',
-    group: 'agents',
-    labelKey: 'settings.section.codexAccounts',
-    descriptionKey: 'settings.section.codexAccounts.description',
-    icon: <AgentIcon agent="codex" size={16} />,
-  },
-  {
-    to: 'comptes-grok',
-    group: 'agents',
-    labelKey: 'settings.section.grokAccounts',
-    descriptionKey: 'settings.section.grokAccounts.description',
-    icon: <AgentIcon agent="grok" size={16} />,
-  },
-  {
-    to: 'comptes-copilot',
-    group: 'agents',
-    labelKey: 'settings.section.copilotAccounts',
-    descriptionKey: 'settings.section.copilotAccounts.description',
-    icon: <AgentIcon agent="copilot" size={16} />,
-  },
-  {
-    to: 'fournisseurs-opencode',
-    group: 'agents',
-    labelKey: 'settings.section.opencodeProviders',
-    descriptionKey: 'settings.section.opencodeProviders.description',
-    icon: <AgentIcon agent="opencode" size={16} />,
-    adminOnly: true,
-  },
-  {
-    to: 'comptes-antigravity',
-    group: 'agents',
-    labelKey: 'settings.section.antigravityAccounts',
-    descriptionKey: 'settings.section.antigravityAccounts.description',
-    icon: <AgentIcon agent="antigravity" size={16} />,
   },
   {
     to: 'outils-agents',
@@ -332,14 +300,19 @@ export function SettingsLayout() {
   const t = useTranslate()
   const { data: user } = useCurrentUser()
   const { data: versionInfo } = useVersionInfo()
-  const cliUpdateNotice = useCliUpdateNotice()
+  // Same rule as the rail's notice (`useCliUpdateNotice`), per CLI: the dot sits on the CLI to update.
+  const { data: availability } = useAgentAvailability(user?.isAdmin === true)
+  const cliToUpdate = (agent: AgentKind | undefined) => {
+    const entry = user?.isAdmin === true ? availabilityOf(availability?.agents, agent) : undefined
+    return entry !== undefined && cliNeedsUpdate(entry)
+  }
   const { pathname } = useLocation()
   const { data: instance } = useInstance()
   const sections = visibleSections(Boolean(user?.isAdmin), instance?.capabilities)
   const [query, setQuery] = useState('')
   const terms = foldForMatch(query).trim().split(/\s+/).filter(Boolean)
   const filtered = sections.filter((entry) => {
-    const text = foldForMatch([t(entry.labelKey), t(entry.descriptionKey), entry.keywords?.(t), entry.group === 'about' ? '' : t(`settings.group.${entry.group}`)].join(' '))
+    const text = foldForMatch([sectionLabel(entry, t), t(entry.descriptionKey), entry.keywords?.(t), entry.group === 'about' ? '' : t(`settings.group.${entry.group}`)].join(' '))
     return terms.every((term) => text.includes(term))
   })
   const onIndex = pathname === '/settings' || pathname === '/settings/'
@@ -395,10 +368,10 @@ export function SettingsLayout() {
                     >
                       <span aria-hidden className="relative shrink-0 text-ink-faint">
                         {section.icon}
-                        {(section.to === 'a-propos' && versionInfo?.updateAvailable) || (section.to === 'cli-versions' && cliUpdateNotice) ? <UpdateDot /> : null}
+                        {(section.to === 'a-propos' && versionInfo?.updateAvailable) || cliToUpdate(section.agent) ? <UpdateDot /> : null}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate">{t(section.labelKey)}</span>
+                        <span className="block truncate">{sectionLabel(section, t)}</span>
                         {/*
                          * Descriptions help only on touch screens, where the list fills the
                          * page and nothing else explains category contents.
@@ -444,4 +417,24 @@ export function SettingsLayout() {
       </div>
     </div>
   )
+}
+
+/**
+ * The addresses CLI settings had before each CLI got its page: one accounts page per CLI, the
+ * defaults with their CLI picker, the versions of every CLI. Notifications, the guide, older
+ * builds' links and bookmarks still lead there. The query string carries over (`?reconnect=1`
+ * starts the Claude sign-in).
+ *
+ * The versions page listed every CLI: an administrator lands on the first one to update, anyone
+ * else on the first CLI, like the defaults page's picker did.
+ */
+export function LegacyCliSettingsRedirect({ agent, tab }: { agent?: AgentKind; tab: CliSettingsTab }) {
+  const { search } = useLocation()
+  const { data: user } = useCurrentUser()
+  const pickOutdated = agent === undefined && tab === 'general' && user?.isAdmin === true
+  const { data: availability, isPending } = useAgentAvailability(pickOutdated)
+  if (pickOutdated && isPending) return null
+  const outdated = pickOutdated ? availability?.agents.find(cliNeedsUpdate)?.agent : undefined
+  const target = agent ?? outdated ?? agentKindSchema.options[0]
+  return <Navigate to={cliSettingsPath(target, tab, Object.fromEntries(new URLSearchParams(search)))} replace />
 }

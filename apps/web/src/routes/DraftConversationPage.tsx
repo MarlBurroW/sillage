@@ -1,5 +1,5 @@
 import { PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
-import { configAccount, conversationPath } from '@sillage/protocol'
+import { cliSettingsPath, configAccount, conversationPath } from '@sillage/protocol'
 import { EyeOff, History, SquareKanban, X } from 'lucide-react'
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { lazyWithReload } from '../lib/lazy-reload'
@@ -420,7 +420,7 @@ export function DraftConversationPage() {
               lastUsed={lastUsed}
             />
             {selectedVersionNotice ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{selectedVersionNotice}{' '}
-              <Link className="underline hover:text-ink" to="/settings/cli-versions">{t('cliUpdates.manage')}</Link>
+              <Link className="underline hover:text-ink" to={cliSettingsPath(agent)}>{t('cliUpdates.manage')}</Link>
             </p> : null}
             {/*
              * No installed CLI, or `?agent=` naming a missing one: options alone would not

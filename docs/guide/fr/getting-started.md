@@ -1,5 +1,5 @@
 ---
-source: b1f02becca30
+source: da1ee6fedb84
 title: Démarrer avec Sillage
 nav: Premiers pas avec Sillage
 summary: De zéro à une première conversation avec un agent, puis la reprendre depuis un autre appareil.
@@ -57,9 +57,9 @@ L’agent n’utilise que les outils de Sillage : pas de terminal, ni lecture ni
 
 Un seul agent connecté suffit pour commencer. À l’étape {{ui:onboarding.step.agents}} du premier lancement, chaque CLI indique s’il est installé et connecté. Les CLI connectés passent en premier et les autres restent repliés, sauf si aucun n’est connecté : chacun s’ouvre alors sur la façon de le connecter. Un CLI absent a un bouton d’installation sur sa ligne, pour les administrateurs. Si aucun n’est installé, l’étape propose de commencer par Claude Code ; les autres comptes sont invités à s’adresser à un administrateur.
 
-Sillage réutilise la connexion qu’un CLI garde déjà sur la machine. Pour utiliser un autre abonnement ou une clé d’API, ajoute un compte depuis la même étape ou depuis {{ui:settings.title}}. Sur Server, installer un CLI est le travail de l’administrateur.
+Sillage réutilise la connexion qu’un CLI garde déjà sur la machine. Pour utiliser un autre abonnement ou une clé d’API, ajoute un compte depuis la même étape ou depuis l’onglet {{ui:cliSettings.tab.accounts}} de la page du CLI dans {{ui:settings.title}}. Sur Server, installer un CLI est le travail de l’administrateur.
 
-Plus tard, installe et mets à jour les CLI depuis {{ui:settings.title > cliUpdates.title}}. Voir [connect-agents](connect-agents.md) et [agent-accounts](agent-accounts.md).
+Plus tard, installe et mets à jour chaque CLI depuis sa page dans {{ui:settings.title}}, sous {{ui:settings.group.agents}}. Voir [connect-agents](connect-agents.md) et [agent-accounts](agent-accounts.md).
 
 ## 5. Ouvrir ou créer un projet
 

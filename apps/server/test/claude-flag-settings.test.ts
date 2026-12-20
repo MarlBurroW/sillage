@@ -10,6 +10,13 @@ test('au lancement, Ultracode n’est écrit qu’allumé et le mode rapide touj
   assert.deepEqual(flagSettings(config({ ultracode: true, fastMode: true })), { fastMode: true, ultracode: true })
 })
 
+test('the signature turned off in General empties both texts; left on, the key stays out', () => {
+  assert.deepEqual(flagSettings(config({}), [], [], null, { attribution: false }), { fastMode: false, attribution: { commit: '', pr: '' } })
+  // On is the CLI's default: writing it would override a repository that turned it off itself.
+  assert.deepEqual(flagSettings(config({}), [], [], null, { attribution: true }), { fastMode: false })
+  assert.deepEqual(flagSettings(config({})), { fastMode: false })
+})
+
 test('à chaud, Ultracode n’est renvoyé que s’il bascule', () => {
   const on = config({ ultracode: true, effort: 'high' })
   assert.equal('ultracode' in liveFlagSettings(on, { ...on, outputStyle: 'Concise' }), false)

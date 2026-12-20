@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { eq } from 'drizzle-orm'
 import { appSettings, users, type Db } from '@sillage/db'
-import { claudeLoginExpiry, type ClaudeHostLoginDto, type NotificationSource } from '@sillage/protocol'
+import { claudeLoginExpiry, cliSettingsPath, type ClaudeHostLoginDto, type NotificationSource } from '@sillage/protocol'
 import { subsystemLogger, type Logger } from '../logging/logger.js'
 import { CachedProbe } from '../agents/cached-probe.js'
 import { launchOf } from '../agents/launch.js'
@@ -116,11 +116,11 @@ export class ClaudeHostStatus {
         kind: 'credentialExpiry',
         source: HOST_LOGIN_SOURCE,
         // Opens the accounts page with its sign-in already started; the row itself just opens the page.
-        actions: [{ id: 'reconnect', kind: 'open', label: 'reconnect', to: '/settings/comptes-claude?reconnect=1' }],
+        actions: [{ id: 'reconnect', kind: 'open', label: 'reconnect', to: cliSettingsPath('claude', 'accounts', { reconnect: '1' }) }],
         push: {
           kind: 'credentialExpiry', title: 'Claude sign-in needs attention',
-          body: `The host sign-in expires around ${status.loginExpiresAt}. Review Claude accounts in Sillage.`,
-          loginExpiresAt: status.loginExpiresAt, url: '/settings/comptes-claude', tag: 'claude-host-login',
+          body: `The host sign-in expires around ${status.loginExpiresAt}. Review Claude's accounts in Sillage.`,
+          loginExpiresAt: status.loginExpiresAt, url: cliSettingsPath('claude', 'accounts'), tag: 'claude-host-login',
         },
         toast: { kind: 'credentialExpiry', agent: 'claude', loginExpiresAt: status.loginExpiresAt },
       })

@@ -12,7 +12,7 @@ related: [voice, conversations, usage-limits, agent-accounts, consumption, secre
 
 The composer is the field where you write to the agent. Under the text it carries the settings of this conversation; under it, a status line shows quota, context and what the agent is doing. Each agent keeps its own settings, because each CLI exposes different ones.
 
-If you told the welcome conversation you are not technical, the composer keeps the field, attachments and voice only: conversations start from your defaults in {{ui:settings.title > settings.section.cli}}. To get the whole composer back, change your profile in {{ui:settings.title > features.title}}.
+If you told the welcome conversation you are not technical, the composer keeps the field, attachments and voice only: conversations start from your defaults, in the {{ui:cliSettings.tab.defaults}} tab of each CLI's page in {{ui:settings.title}}. To get the whole composer back, change your profile in {{ui:settings.title > features.title}}.
 
 ## Choose the model and effort
 
@@ -24,7 +24,7 @@ The chip below the text shows the model and, when the CLI has one, the thinking 
 
 {{ui:composer.settings.immediate}} Some changes need the session to restart; they take effect when the turn ends and the line {{ui:signal.pending}} appears until then. When the CLI cannot list its models, {{ui:composer.catalog.unavailable}}.
 
-In a new conversation, the defaults come from the project's {{ui:project.settings.title > project.section.agents}} when it sets some for that agent, otherwise from your {{ui:settings.title > settings.section.cli}}.
+In a new conversation, the defaults come from the project's {{ui:project.settings.title > project.section.agents}} when it sets some for that agent, otherwise from yours, in the {{ui:cliSettings.tab.defaults}} tab of the CLI's page in {{ui:settings.title}}.
 
 ## Open all the conversation settings
 
@@ -42,7 +42,7 @@ On a phone, the model chip opens the whole panel. Where an option list depends o
 
 The footer of {{ui:composer.settings.title}} saves what the composer shows as your defaults for this agent: click the button that names it (for Claude Code, "Set as Claude Code default"). New sessions with that agent then start with these settings; the other agents keep theirs. When the settings already are your defaults, the footer says so instead. Extra folders and the project's own MCP servers are left out, since they belong to one project. If the project has its own defaults for that agent ({{ui:project.settings.title > project.section.agents}}), they still apply in that project.
 
-The first time you send a message with an agent after changing its settings, the new conversation asks above the composer whether to keep them: {{ui:composer.defaults.offer.accept}} saves them, the cross dismisses the question. It is asked once per agent. Your defaults stay editable in {{ui:settings.title > settings.section.cli}}.
+The first time you send a message with an agent after changing its settings, the new conversation asks above the composer whether to keep them: {{ui:composer.defaults.offer.accept}} saves them, the cross dismisses the question. It is asked once per agent. Your defaults stay editable in the {{ui:cliSettings.tab.defaults}} tab of the CLI's page in {{ui:settings.title}}, such as {{ui:settings.title > "Claude Code" > cliSettings.tab.defaults}}.
 
 ## Pin the controls you use most
 

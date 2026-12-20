@@ -783,8 +783,8 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
   private explainSignIn(error: unknown): unknown {
     if (!(error instanceof Error && /authentication required/i.test(error.message))) return error
     return this.onHostSignIn()
-      ? new AgentSignInError(hostAuthFailureCode('grok'), 'Grok is not signed in on this machine. Sign it in again in Settings › Grok accounts, or run `grok login` there.')
-      : new Error('The Grok account chosen for this conversation is no longer signed in. Sign it in again in Settings › Grok accounts.')
+      ? new AgentSignInError(hostAuthFailureCode('grok'), 'Grok is not signed in on this machine. Sign it in again in Settings › Grok Build › Accounts, or run `grok login` there.')
+      : new Error('The Grok account chosen for this conversation is no longer signed in. Sign it in again in Settings › Grok Build › Accounts.')
   }
 
   private async runPrompt(prompt: AcpContentBlock[], token: number): Promise<void> {

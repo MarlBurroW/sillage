@@ -1,5 +1,5 @@
 ---
-source: 058f6daea78b
+source: 3bfff339a940
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -13,7 +13,7 @@ related: [voice, conversations, usage-limits, agent-accounts, consumption, secre
 
 Le composeur est le champ où tu écris à l'agent. Sous le texte, il porte les réglages de cette conversation ; en dessous, une barre d'état montre le quota, le contexte et ce que fait l'agent. Chaque agent garde ses propres réglages, car chaque CLI en expose de différents.
 
-Si tu as dit à la discussion de bienvenue que tu n'es pas technique, le composeur ne garde que le champ, les pièces jointes et la voix : les conversations partent de tes réglages par défaut dans {{ui:settings.title > settings.section.cli}}. Pour retrouver le composeur complet, change de profil dans {{ui:settings.title > features.title}}.
+Si tu as dit à la discussion de bienvenue que tu n'es pas technique, le composeur ne garde que le champ, les pièces jointes et la voix : les conversations partent de tes réglages par défaut, dans l'onglet {{ui:cliSettings.tab.defaults}} de la page de chaque CLI dans {{ui:settings.title}}. Pour retrouver le composeur complet, change de profil dans {{ui:settings.title > features.title}}.
 
 ## Choisir le modèle et l'effort
 
@@ -25,7 +25,7 @@ La pastille sous le texte affiche le modèle et, quand le CLI en a un, l'effort 
 
 {{ui:composer.settings.immediate}} Certains changements demandent un redémarrage de la session ; ils prennent effet à la fin du tour, et la ligne {{ui:signal.pending}} s'affiche d'ici là. Quand le CLI ne peut pas lister ses modèles, {{ui:composer.catalog.unavailable}}
 
-Dans une nouvelle conversation, les valeurs par défaut viennent de {{ui:project.settings.title > project.section.agents}} quand le projet en fixe pour cet agent, sinon de tes {{ui:settings.title > settings.section.cli}}.
+Dans une nouvelle conversation, les valeurs par défaut viennent de {{ui:project.settings.title > project.section.agents}} quand le projet en fixe pour cet agent, sinon des tiennes, dans l'onglet {{ui:cliSettings.tab.defaults}} de la page du CLI dans {{ui:settings.title}}.
 
 ## Ouvrir tous les réglages de la conversation
 
@@ -43,7 +43,7 @@ Sur téléphone, la pastille du modèle ouvre tout le panneau. Quand une liste d
 
 Le pied de {{ui:composer.settings.title}} enregistre ce que montre le composeur comme tes défauts pour cet agent : clique sur le bouton qui le nomme (pour Claude Code, « Définir par défaut pour Claude Code »). Les nouvelles sessions avec cet agent démarrent alors avec ces réglages ; les autres agents gardent les leurs. Quand les réglages sont déjà tes défauts, le pied l'indique à la place. Les dossiers supplémentaires et les serveurs MCP propres au projet sont laissés de côté, car ils appartiennent à un seul projet. Si le projet a ses propres défauts pour cet agent ({{ui:project.settings.title > project.section.agents}}), ce sont eux qui s'appliquent dans ce projet.
 
-La première fois que tu envoies un message avec un agent après avoir changé ses réglages, la nouvelle conversation demande au-dessus du composeur s'il faut les garder : {{ui:composer.defaults.offer.accept}} les enregistre, la croix écarte la question. Elle n'est posée qu'une fois par agent. Tes défauts restent modifiables dans {{ui:settings.title > settings.section.cli}}.
+La première fois que tu envoies un message avec un agent après avoir changé ses réglages, la nouvelle conversation demande au-dessus du composeur s'il faut les garder : {{ui:composer.defaults.offer.accept}} les enregistre, la croix écarte la question. Elle n'est posée qu'une fois par agent. Tes défauts restent modifiables dans l'onglet {{ui:cliSettings.tab.defaults}} de la page du CLI dans {{ui:settings.title}}, comme {{ui:settings.title > "Claude Code" > cliSettings.tab.defaults}}.
 
 ## Épingler les contrôles les plus utiles
 

@@ -51,7 +51,8 @@ A global server reaches a conversation only where it is ticked:
   under **MCP servers**.
 - **In every new conversation of a project**:
   **Project settings › Agents › Project defaults**.
-- **In every new conversation you start**: **Settings › CLI defaults**.
+- **In every new conversation you start with a CLI**: **MCP servers** in the
+  **Defaults** tab of that CLI's page in **Settings**.
 
 Conversations already open keep their own choice.
 

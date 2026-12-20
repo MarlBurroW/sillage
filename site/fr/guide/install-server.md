@@ -102,7 +102,7 @@ Les agents et le terminal tournent sous l’utilisateur système de l’hôte : 
 
 ## Installer les agents
 
-Les CLI sont facultatifs à l’installation. Installe et connecte ceux que tu veux depuis l’étape **Tes agents** du premier lancement, ou plus tard depuis **Réglages › Versions des CLI**. Sur Server, installer des CLI revient aux administrateurs. Voir [connect-agents](connect-agents.md).
+Les CLI sont facultatifs à l’installation. Installe et connecte ceux que tu veux depuis l’étape **Tes agents** du premier lancement, ou plus tard depuis la page de chaque CLI dans **Réglages**. Sur Server, installer des CLI revient aux administrateurs. Voir [connect-agents](connect-agents.md).
 
 ## Mettre à jour
 

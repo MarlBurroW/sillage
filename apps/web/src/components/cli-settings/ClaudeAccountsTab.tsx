@@ -15,12 +15,12 @@ import {
   EmptyState,
   Field,
   IconButton,
-} from '../components/ui'
-import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
-import { GuidedLogin, HostSignInButton } from '../components/ClaudeGuidedLogin'
-import { ApiRequestError } from '../lib/api'
-import { formatDateTime } from '../lib/dates'
-import { useTranslate } from '../lib/i18n'
+} from '../ui'
+import { FormDialog, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
+import { GuidedLogin, HostSignInButton } from '../ClaudeGuidedLogin'
+import { ApiRequestError } from '../../lib/api'
+import { formatDateTime } from '../../lib/dates'
+import { useTranslate } from '../../lib/i18n'
 import {
   useClaudeAccounts,
   useClaudeHostLogin,
@@ -29,9 +29,9 @@ import {
   useStartClaudeLogin,
   useUpdateClaudeAccount,
   useRefreshClaudeHostLogin,
-} from '../lib/claude-accounts'
-import { busiestWindows, useAgentUsage } from '../lib/usage'
-import { useCurrentUser } from '../lib/session'
+} from '../../lib/claude-accounts'
+import { busiestWindows, useAgentUsage } from '../../lib/usage'
+import { useCurrentUser } from '../../lib/session'
 
 /**
  * Additional Claude accounts for the Sillage account.
@@ -51,7 +51,7 @@ const errorOf = (error: unknown): string | null =>
 
 type AddMode = 'guided' | 'paste'
 
-export function ClaudeAccountsSettingsPage() {
+export function ClaudeAccountsTab() {
   const t = useTranslate()
   const { data } = useClaudeAccounts()
   const [adding, setAdding] = useState(false)
@@ -62,22 +62,19 @@ export function ClaudeAccountsSettingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsHeader
-        title={t('claudeAccounts.section.title')}
-        description={t('claudeAccounts.section.description')}
-        hint={t('claudeAccounts.banner')}
-        action={<Button size="sm" icon={<Plus size={15} />} onClick={() => setAdding(true)}>{t('claudeAccounts.create.open')}</Button>}
-      />
-
       <HostLoginGroup />
 
-      {accounts.length === 0 ? (
-        <EmptyState icon={<IdCard size={22} />} title={t('claudeAccounts.empty.title')} description={t('claudeAccounts.empty.description')} />
-      ) : (
-        <SettingsGroup title={t('claudeAccounts.existing.title')} count={accounts.length}>
-          {accounts.map((account) => <AccountRow key={account.id} account={account} />)}
-        </SettingsGroup>
-      )}
+      {/* The heading stays when the list is empty: its hint and Add button are the way in. */}
+      <SettingsGroup
+        title={t('claudeAccounts.existing.title')}
+        count={accounts.length}
+        hint={<>{t('claudeAccounts.section.description')}<br /><br />{t('claudeAccounts.banner')}</>}
+        action={<Button size="sm" icon={<Plus size={15} />} onClick={() => setAdding(true)}>{t('claudeAccounts.create.open')}</Button>}
+      >
+        {accounts.length === 0 ? (
+          <li><EmptyState icon={<IdCard size={22} />} title={t('claudeAccounts.empty.title')} description={t('claudeAccounts.empty.description')} /></li>
+        ) : accounts.map((account) => <AccountRow key={account.id} account={account} />)}
+      </SettingsGroup>
 
       {adding ? (
         <AddAccountDialog onClose={() => setAdding(false)} onGuided={(started) => { setAdding(false); setLogin(started) }} />

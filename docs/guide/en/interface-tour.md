@@ -127,6 +127,8 @@ Press <kbd>?</kbd> outside a text field for the list of keyboard shortcuts ({{ui
 
 {{ui:shell.settings.label}} is a page of its own with a list of sections on the left (a list you drill into on a phone), grouped under {{ui:settings.group.personal}}, {{ui:settings.group.agents}}, {{ui:settings.group.workspace}} and {{ui:settings.group.administration}}, plus a search field. Administrators see more sections than other accounts, and some depend on the edition: Desktop has no {{ui:settings.section.account}}, {{ui:settings.section.notifications}} or {{ui:settings.section.accounts}} section, and only Desktop has {{ui:settings.section.remoteAccess}}. Each section's address is `/settings/<section>`.
 
+{{ui:settings.group.agents}} starts with one page per CLI, listed by its name. Each has three tabs: {{ui:cliSettings.tab.general}} for its version, {{ui:cliSettings.tab.defaults}} for what your new conversations with it start with, and {{ui:cliSettings.tab.accounts}} for its sign-ins (on OpenCode, {{ui:cliSettings.tab.providers}}, with two more tabs for administrators). The other tabs add `?section=` to the address, such as `/settings/claude?section=accounts`. See [connect-agents](connect-agents.md#find-a-cli-s-settings).
+
 A project's settings are separate: open the project's {{ui:shell.project.settingsLine}} view, or {{ui:shell.project.settings}} from its menu.
 
 ## On a phone

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect } from 'react'
-import { DEFAULT_PROJECT_DEFAULTS, DEFAULT_VOICE_PREFS, type AgentConfig, type AgentKind, type BoardOrder, type ComposerLayout, type NotificationPrefs, type OnboardingState, type ProjectDefaults, type SearchEngine, type SpokenLanguage, type UsageLimitResumePrefs, type UserSettingsDto, type VoicePrefs, type WhatsNewState } from '@sillage/protocol'
+import { DEFAULT_PROJECT_DEFAULTS, DEFAULT_VOICE_PREFS, type AgentConfig, type AgentKind, type BoardOrder, type CliOptionsPatch, type ComposerLayout, type NotificationPrefs, type OnboardingState, type ProjectDefaults, type SearchEngine, type SpokenLanguage, type UsageLimitResumePrefs, type UserSettingsDto, type VoicePrefs, type WhatsNewState } from '@sillage/protocol'
 import { api } from './api'
 import { setDateFormat } from './dates'
 import { useLocale } from './i18n'
@@ -271,6 +271,30 @@ export function useUpdateToastPrefs() {
       return { previous }
     },
     onError: (_error, _prefs, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
+    },
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),
+  })
+}
+
+/**
+ * Change some of a CLI's options (Settings › <CLI> › General). The switch moves at once and
+ * comes back if the server refuses; the server merges, so another tab's change survives.
+ */
+export function useUpdateCliOptions() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (cliOptions: CliOptionsPatch) => api.patch<UserSettingsDto>('/api/me/settings', { cliOptions }),
+    onMutate: async (patch) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
+      const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())
+      if (previous) {
+        const cliOptions = { ...previous.cliOptions, claude: { ...previous.cliOptions.claude, ...patch.claude } }
+        queryClient.setQueryData(queryKeys.userSettings.root(), { ...previous, cliOptions })
+      }
+      return { previous }
+    },
+    onError: (_error, _patch, context) => {
       if (context?.previous) queryClient.setQueryData(queryKeys.userSettings.root(), context.previous)
     },
     onSuccess: (settings) => queryClient.setQueryData(queryKeys.userSettings.root(), settings),

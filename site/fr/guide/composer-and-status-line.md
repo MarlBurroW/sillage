@@ -10,7 +10,7 @@
 
 Le composeur est le champ où tu écris à l'agent. Sous le texte, il porte les réglages de cette conversation ; en dessous, une barre d'état montre le quota, le contexte et ce que fait l'agent. Chaque agent garde ses propres réglages, car chaque CLI en expose de différents.
 
-Si tu as dit à la discussion de bienvenue que tu n'es pas technique, le composeur ne garde que le champ, les pièces jointes et la voix : les conversations partent de tes réglages par défaut dans **Réglages › Défauts des CLI**. Pour retrouver le composeur complet, change de profil dans **Réglages › Fonctionnalités**.
+Si tu as dit à la discussion de bienvenue que tu n'es pas technique, le composeur ne garde que le champ, les pièces jointes et la voix : les conversations partent de tes réglages par défaut, dans l'onglet **Par défaut** de la page de chaque CLI dans **Réglages**. Pour retrouver le composeur complet, change de profil dans **Réglages › Fonctionnalités**.
 
 ## Choisir le modèle et l'effort
 
@@ -22,7 +22,7 @@ La pastille sous le texte affiche le modèle et, quand le CLI en a un, l'effort 
 
 **Les choix s’appliquent au fur et à mesure.** Certains changements demandent un redémarrage de la session ; ils prennent effet à la fin du tour, et la ligne **Réglage en attente** s'affiche d'ici là. Quand le CLI ne peut pas lister ses modèles, **Liste des modèles indisponible, le réglage enregistré est conservé.**
 
-Dans une nouvelle conversation, les valeurs par défaut viennent de **Réglages du projet › Agents** quand le projet en fixe pour cet agent, sinon de tes **Réglages › Défauts des CLI**.
+Dans une nouvelle conversation, les valeurs par défaut viennent de **Réglages du projet › Agents** quand le projet en fixe pour cet agent, sinon des tiennes, dans l'onglet **Par défaut** de la page du CLI dans **Réglages**.
 
 ## Ouvrir tous les réglages de la conversation
 
@@ -40,7 +40,7 @@ Sur téléphone, la pastille du modèle ouvre tout le panneau. Quand une liste d
 
 Le pied de **Réglages de la conversation** enregistre ce que montre le composeur comme tes défauts pour cet agent : clique sur le bouton qui le nomme (pour Claude Code, « Définir par défaut pour Claude Code »). Les nouvelles sessions avec cet agent démarrent alors avec ces réglages ; les autres agents gardent les leurs. Quand les réglages sont déjà tes défauts, le pied l'indique à la place. Les dossiers supplémentaires et les serveurs MCP propres au projet sont laissés de côté, car ils appartiennent à un seul projet. Si le projet a ses propres défauts pour cet agent (**Réglages du projet › Agents**), ce sont eux qui s'appliquent dans ce projet.
 
-La première fois que tu envoies un message avec un agent après avoir changé ses réglages, la nouvelle conversation demande au-dessus du composeur s'il faut les garder : **Définir par défaut** les enregistre, la croix écarte la question. Elle n'est posée qu'une fois par agent. Tes défauts restent modifiables dans **Réglages › Défauts des CLI**.
+La première fois que tu envoies un message avec un agent après avoir changé ses réglages, la nouvelle conversation demande au-dessus du composeur s'il faut les garder : **Définir par défaut** les enregistre, la croix écarte la question. Elle n'est posée qu'une fois par agent. Tes défauts restent modifiables dans l'onglet **Par défaut** de la page du CLI dans **Réglages**, comme **Réglages › Claude Code › Par défaut**.
 
 ## Épingler les contrôles les plus utiles
 

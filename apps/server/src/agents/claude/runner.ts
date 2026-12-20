@@ -316,6 +316,7 @@ export class ClaudeRunner implements AgentRunner {
           library.deny,
           claudeMdExcludes(this.ctx.maskedInstructionRoots()),
           this.ctx.memoryDir(),
+          this.ctx.cliOptions?.claude,
         ),
         // Over stdin when the CLI reads it there (2.1.327), with the `sandbox` option merged in; see
         // mcp-delivery.ts. Every later request waits for the CLI to confirm them.

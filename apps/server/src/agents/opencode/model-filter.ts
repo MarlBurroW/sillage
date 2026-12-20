@@ -4,7 +4,7 @@ import { readOpencodeShownModels, writeOpencodeShownModels } from '../../setting
 import type { CatalogModel } from './model-catalog.js'
 
 /**
- * Which models of each provider Sillage offers (Settings › OpenCode providers › Models). A
+ * Which models of each provider Sillage offers (Settings › OpenCode › Models). A
  * provider such as NanoGPT or OpenRouter brings hundreds of models at once, and they would all
  * land in the model picker.
  *

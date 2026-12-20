@@ -11,19 +11,29 @@ import { chromium } from 'playwright'
 
 // Exercise both profiles with isolated databases and deterministic CLI installation states.
 // Queue safety and access control are covered by cli-updates.test.ts; no host CLI is installed here.
+// Each CLI has a settings page of its own (/settings/<cli>): its version sits on the General tab,
+// and the settings list puts a dot on the entry of a CLI an administrator has to update.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const scratch = await mkdtemp(join(tmpdir(), 'sillage-cli-updates-ui-'))
 const children = []
 const shots = join(scratch, 'screenshots')
 await mkdir(shots, { recursive: true })
 let browser
+
+const AGENTS = ['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot']
+const LABELS = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', grok: 'Grok Build', antigravity: 'Google Antigravity', copilot: 'GitHub Copilot' }
+/** Every state a version row or a CLI page's header can name. */
+const STATES = ['À jour', 'Mise à jour disponible', 'Version plus récente', 'Version non vérifiée', 'Non installé', 'Désactivé']
+/** The update dot (`UpdateDot`) at the corner of a settings entry's icon. */
+const DOT = '.rounded-full.bg-accent'
+
 async function start(profile) {
   const socket = createServer().listen(0, '127.0.0.1')
   await once(socket, 'listening')
   const port = socket.address().port
   await new Promise((resolve) => socket.close(resolve))
   const config = join(scratch, `${profile}.toml`)
-  await writeFile(config, ['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'].map((agent) => `[agents.${agent}]\nenabled = false`).join('\n'))
+  await writeFile(config, AGENTS.map((agent) => `[agents.${agent}]\nenabled = false`).join('\n'))
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
     cwd: join(root, 'apps/server'),
     env: { ...process.env, SILLAGE_PROFILE: profile, SILLAGE_HANDSHAKE_FD: '3', SILLAGE_PORT: String(port),
@@ -48,18 +58,6 @@ async function start(profile) {
   throw new Error(`Startup timed out: ${diagnostics}`)
 }
 
-async function settingsLink(page, label) {
-  let link = page.getByRole('link', { name: label, exact: false })
-  if (!await link.first().isVisible()) {
-    await page.getByRole('link', { name: 'Réglages', exact: true }).click()
-    // The settings navigation is flat now; older layouts folded the section under a button.
-    const agents = page.getByRole('button', { name: /^Agents/ })
-    if (await agents.count() && await agents.getAttribute('aria-expanded') !== 'true') await agents.click()
-    link = page.getByRole('link', { name: label, exact: false })
-  }
-  await link.first().click()
-}
-
 /**
  * Pages come from apps/web/dist, and `vite build` empties that folder before writing it again: a
  * build started beside this check serves a bare 404, which would otherwise read as a settings page
@@ -69,13 +67,103 @@ function assertServed(response) {
   assert.ok(response?.ok(), `${response?.url()} answered ${response?.status()}: apps/web/dist is missing or being rebuilt`)
 }
 
+/** The settings list: beside the page on a wide screen; on a phone, the page its back link opens. */
+async function settingsList(page) {
+  const menu = page.getByRole('navigation', { name: 'Réglages', exact: true })
+  if (!await menu.isVisible()) await page.locator('main').getByRole('link', { name: 'Réglages', exact: true }).click()
+  await menu.waitFor()
+  return menu
+}
+
+/** A CLI's page, opened from its entry in the settings list: it opens on its General tab. */
+async function openCli(page, agent) {
+  const menu = await settingsList(page)
+  await menu.getByRole('link', { name: new RegExp(`^${LABELS[agent]}`) }).click()
+  await page.waitForURL((url) => url.pathname === `/settings/${agent}`)
+  await page.getByRole('heading', { name: LABELS[agent], exact: true }).waitFor()
+  await page.getByRole('tab', { name: 'Général', exact: true, selected: true }).waitFor()
+}
+
+/** Another tab of the CLI's page, kept in the address so a link or a reload opens it again. */
+/** Opens a tab of the CLI page; General is the page's own address, without `?section=`. */
+async function cliTab(page, name, section) {
+  await page.getByRole('tab', { name, exact: true }).click()
+  await page.getByRole('tab', { name, exact: true, selected: true }).waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('section'), section === 'general' ? null : section)
+}
+
+const versionGroup = (page) => page.locator('main').getByRole('region', { name: 'Version', exact: true })
+/** The version row no longer names its CLI (the page's header does): it is the row giving the recommended version. */
+const versionRow = (page) => versionGroup(page).getByRole('listitem').filter({ hasText: 'Version recommandée' })
+const pageHeader = (page, agent) => page.getByRole('heading', { name: LABELS[agent], exact: true }).locator('xpath=ancestor::header[1]')
+
+/**
+ * What a CLI's General tab says of its version. `title` is what the row leads with (the installed
+ * version, or why there is none) and `badge` its state; `header` the line under the CLI's name and
+ * `attention` the header's badge, only for a CLI to install, enable or update; `actions` the
+ * buttons the row offers. The header line is waited for first: it changes with the version.
+ */
+async function checkVersion(page, agent, { title, badge = null, recommended, header, attention = null, actions = [], member = false }) {
+  const head = pageHeader(page, agent)
+  await head.getByText(header, { exact: true }).waitFor()
+  for (const state of STATES) assert.equal(await head.getByText(state, { exact: true }).count(), state === attention ? 1 : 0, `${agent} header: ${state}`)
+  const row = versionRow(page)
+  await row.getByText(`Version recommandée ${recommended}`, { exact: true }).waitFor()
+  // The recommended version repeats the title when the installed one is current.
+  assert.equal(await row.getByText(title, { exact: true }).count(), title === recommended ? 2 : 1, `${agent} title`)
+  for (const state of STATES.filter((state) => state !== title)) {
+    assert.equal(await row.getByText(state, { exact: true }).count(), state === badge ? 1 : 0, `${agent} badge: ${state}`)
+  }
+  assert.equal(await row.getByText(LABELS[agent], { exact: true }).count(), 0, 'The header names the CLI, not its version row')
+  assert.deepEqual(await row.getByRole('button').allInnerTexts(), actions, `${agent} actions`)
+  // Claude Code alone has a Git group; the offer to install shows while a CLI is missing, to an
+  // administrator, the only one it is offered to. Anyone else reads why the row has no button.
+  assert.equal(await page.locator('main').getByRole('region', { name: 'Git', exact: true }).count(), agent === 'claude' ? 1 : 0)
+  assert.equal(await page.getByRole('switch', { name: /^Proposer d'installer/ }).count(), agent === 'grok' && !member ? 1 : 0)
+  assert.equal(await row.getByText('Réservé aux administrateurs', { exact: true }).count(), member && ['Mise à jour disponible', 'Non installé'].includes(attention) ? 1 : 0, `${agent}: administrators only`)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${agent} page overflows`)
+}
+
+/** Waits until exactly these CLIs' entries carry the update dot in the settings list. */
+async function checkDots(page, expected) {
+  const menu = await settingsList(page)
+  for (const agent of AGENTS) {
+    await menu.getByRole('link', { name: new RegExp(`^${LABELS[agent]}`) }).locator(DOT).waitFor({ state: expected.includes(agent) ? 'visible' : 'detached' })
+  }
+  assert.equal(await menu.locator(DOT).count(), expected.length, 'No other entry carries a dot')
+}
+
+/** The version group's explanation: a tooltip under a mouse, a panel opened by a tap on a touch screen. */
+async function readVersionHint(page, touch, text) {
+  const info = versionGroup(page).getByRole('button', { name: 'Version', exact: true })
+  await (touch ? info.click() : info.hover())
+  const hint = page.getByText(text).first()
+  await hint.waitFor()
+  await page.keyboard.press('Escape')
+  await hint.waitFor({ state: 'hidden' })
+}
+
+/** Flips a switch of the General tab, which saves the change to the account at once: the saved settings. */
+async function flip(page, name, patch) {
+  const control = (checked) => page.getByRole('switch', { name, exact: true, checked })
+  const was = await control(true).count() === 1
+  const saved = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/me/settings' && response.request().method() === 'PATCH')
+  await control(was).click()
+  const response = await saved
+  assert.ok(response.ok(), await response.text())
+  assert.deepEqual(response.request().postDataJSON(), patch)
+  await control(!was).waitFor()
+  return response.json()
+}
+
 try {
   const instances = { desktop: await start('desktop'), server: await start('server') }
   browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
   for (const profile of ['desktop', 'server']) {
     const { base, session } = instances[profile]
     for (const width of [1440, 390]) {
-      const context = await browser.newContext({ viewport: { width, height: 950 }, isMobile: width === 390, hasTouch: width === 390,
+      const touch = width === 390
+      const context = await browser.newContext({ viewport: { width, height: 950 }, isMobile: touch, hasTouch: touch,
         serviceWorkers: 'block', locale: 'fr-FR' })
       await context.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
       if (session) await context.addCookies([{ name: 'sillage_session', value: session, url: base }])
@@ -87,13 +175,18 @@ try {
       }
       const settings = await context.request.patch(`${base}/api/me/settings`, { data: { onboarding: { pending: false } } })
       assert.ok(settings.ok(), await settings.text())
-      const entries = ['claude', 'codex', 'opencode', 'grok', 'antigravity'].map((agent, i) => ({
-        agent, binary: agent, enabled: i !== 4, installed: i < 3, installable: i !== 4, managed: i === 0,
-        path: i < 3 ? `C:\\Users\\Tester\\AppData\\Roaming\\npm\\${agent}.cmd` : null,
-        version: ['2.1.312', '0.146.0', '1.99.0', null, null][i],
-        preferredVersion: ['2.1.312', '0.163.0', '1.19.3', '1.0.62', '1.4.3'][i],
-        reason: i === 4 ? 'disabled' : i === 3 ? 'not_on_path' : null, install: { status: 'idle' },
-      }))
+      // Every CLI, as the server lists them: Claude Code current, Codex behind and OpenCode ahead of
+      // the recommended version, Grok Build missing, Antigravity disabled, Copilot's version unread.
+      const cli = (agent, state) => ({ agent, binary: agent, enabled: true, installed: true, installable: true, managed: false,
+        path: `C:\\Users\\Tester\\AppData\\Roaming\\npm\\${agent}.cmd`, reason: null, install: { status: 'idle' }, ...state })
+      const entries = [
+        cli('claude', { managed: true, version: '2.1.312', preferredVersion: '2.1.312' }),
+        cli('codex', { version: '0.146.0', preferredVersion: '0.163.0' }),
+        cli('opencode', { version: '1.99.0', preferredVersion: '1.19.3' }),
+        cli('grok', { installed: false, path: null, version: null, preferredVersion: '1.0.62', reason: 'not_on_path' }),
+        cli('antigravity', { enabled: false, installed: false, installable: false, path: null, version: null, preferredVersion: '1.4.3', reason: 'disabled' }),
+        cli('copilot', { version: null, preferredVersion: '1.0.129' }),
+      ]
       const codex = entries[1]
       let installs = 0, refreshes = 0, catalogs = 0
       let rejectInstall = true
@@ -133,20 +226,56 @@ try {
       page.setDefaultTimeout(15000)
       const errors = []
       page.on('pageerror', (error) => errors.push(error.message))
-      assertServed(await page.goto(`${base}/settings/cli`))
-      await page.getByRole('radio', { name: /Codex/ }).click()
+
+      // The former versions page opens the first CLI an administrator has to update, on its General tab.
+      assertServed(await page.goto(`${base}/settings/cli-versions`))
+      await page.waitForURL((url) => url.pathname === '/settings/codex' && url.search === '')
+      await page.getByRole('heading', { name: 'Codex', exact: true }).waitFor()
+      await page.getByRole('tab', { name: 'Général', exact: true, selected: true }).waitFor()
+      if (!touch) assert.equal(await (await settingsList(page)).getByRole('link', { name: /^Codex/ }).getAttribute('aria-current'), 'page')
+      // A default model, read from the catalog of the Codex installed now.
+      await cliTab(page, 'Par défaut', 'defaults')
       await page.getByRole('combobox', { name: 'Modèle', exact: true }).click()
       await page.getByRole('option', { name: /Ancien modèle/ }).click()
       const before = catalogs
       assert.ok(before > 0)
-      await settingsLink(page, 'Versions des CLI')
-      await page.getByRole('heading', { name: 'Versions des CLI', exact: true }).waitFor()
-      assert.equal(await page.locator('a[href="/settings/cli-versions"]').getAttribute('aria-current'), 'page')
-      const row = page.getByRole('listitem', { name: 'Codex', exact: true })
-      await row.getByText('0.146.0', { exact: true }).waitFor()
-      assert.equal(await page.getByRole('listitem', { name: 'OpenCode', exact: true }).getByRole('button').count(), 0, 'Never downgrade a newer version')
-      await page.getByRole('listitem', { name: 'Claude Code', exact: true }).getByText('À jour', { exact: true }).waitFor()
-      await page.screenshot({ path: join(shots, `${profile}-${width}.png`), fullPage: true })
+      await cliTab(page, 'Général', 'general')
+      await checkVersion(page, 'codex', { title: '0.146.0', badge: 'Mise à jour disponible', recommended: '0.163.0',
+        header: 'OpenAI · version 0.146.0', attention: 'Mise à jour disponible', actions: ['Mettre à jour vers 0.163.0'] })
+      // What the version group is for, said for this edition.
+      await readVersionHint(page, touch, profile === 'desktop' ? 'Gère les CLI utilisés par Sillage sur ton ordinateur.' : 'Gère les CLI partagés par les utilisateurs de ce serveur.')
+      await page.screenshot({ path: join(shots, `${profile}-${width}-codex.png`), fullPage: true, animations: 'disabled' })
+      // Only the CLI to update carries a dot in the settings list.
+      await checkDots(page, ['codex'])
+
+      // Every other CLI's General tab, from its entry in the list.
+      await openCli(page, 'claude')
+      await checkVersion(page, 'claude', { title: '2.1.312', badge: 'À jour', recommended: '2.1.312', header: 'Anthropic · version 2.1.312' })
+      // Claude Code's signature on commits and pull requests: on by default, personal, saved at once.
+      const signature = 'Signer les commits et les pull requests'
+      await page.getByRole('switch', { name: signature, exact: true, checked: true }).waitFor()
+      assert.equal((await flip(page, signature, { cliOptions: { claude: { attribution: false } } })).cliOptions.claude.attribution, false)
+      assert.equal((await (await context.request.get(`${base}/api/me/settings`)).json()).cliOptions.claude.attribution, false)
+      await page.screenshot({ path: join(shots, `${profile}-${width}-claude.png`), fullPage: true, animations: 'disabled' })
+      assert.equal((await flip(page, signature, { cliOptions: { claude: { attribution: true } } })).cliOptions.claude.attribution, true)
+      await openCli(page, 'opencode')
+      // Never downgrade a newer version.
+      await checkVersion(page, 'opencode', { title: '1.99.0', badge: 'Version plus récente', recommended: '1.19.3', header: 'Anomaly · version 1.99.0' })
+      await openCli(page, 'grok')
+      await checkVersion(page, 'grok', { title: 'Non installé', recommended: '1.0.62', header: 'xAI', attention: 'Non installé', actions: ['Installer 1.0.62'] })
+      // The new-conversation page's offer to install a missing CLI, withdrawn and offered again from here.
+      const offer = "Proposer d'installer Grok Build"
+      await page.getByRole('switch', { name: offer, exact: true, checked: true }).waitFor()
+      assert.deepEqual((await flip(page, offer, { hiddenAgents: ['grok'] })).hiddenAgents, ['grok'])
+      assert.deepEqual((await flip(page, offer, { hiddenAgents: [] })).hiddenAgents, [])
+      await openCli(page, 'antigravity')
+      await checkVersion(page, 'antigravity', { title: 'Non installé', badge: 'Désactivé', recommended: '1.4.3', header: 'Google', attention: 'Désactivé' })
+      await openCli(page, 'copilot')
+      await checkVersion(page, 'copilot', { title: 'Version non vérifiée', recommended: '1.0.129', header: 'GitHub', actions: ['Installer 1.0.129'] })
+
+      // The update itself, from Codex's General tab.
+      await openCli(page, 'codex')
+      const row = versionRow(page)
       const update = row.getByRole('button', { name: 'Mettre à jour vers 0.163.0' })
       await update.click()
       await row.getByText('Test network unavailable').waitFor()
@@ -165,26 +294,40 @@ try {
       codex.version = '0.163.0'
       codex.managed = true
       codex.install = { status: 'idle' }
-      await row.getByText('À jour', { exact: true }).waitFor()
+      await checkVersion(page, 'codex', { title: '0.163.0', badge: 'À jour', recommended: '0.163.0', header: 'OpenAI · version 0.163.0' })
       assert.equal(installs, 3)
-      await page.getByRole('button', { name: 'Vérifier les versions' }).click()
-      await page.getByRole('button', { name: 'Vérifier les versions' }).waitFor()
+      const check = versionGroup(page).getByRole('button', { name: 'Vérifier les versions', exact: true })
+      const reread = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/agents' && new URL(response.url()).searchParams.has('refresh'))
+      await check.click()
+      await reread
+      await check.waitFor()
       assert.equal(refreshes, 1)
-      await settingsLink(page, 'Défauts des CLI')
-      await page.getByRole('radio', { name: /Codex/ }).click()
+      await checkDots(page, [])
+      await openCli(page, 'codex')
+      await cliTab(page, 'Par défaut', 'defaults')
       await page.getByRole('combobox', { name: 'Modèle', exact: true }).filter({ hasText: 'Nouveau modèle' }).waitFor()
       assert.ok(catalogs > before, 'Update invalidates the cached models without reloading the app')
-      await settingsLink(page, 'Versions des CLI')
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${profile} overflows at ${width}px`)
+      // Nothing left to update: the former versions page opens the first CLI.
+      assertServed(await page.goto(`${base}/settings/cli-versions`))
+      await page.waitForURL((url) => url.pathname === '/settings/claude' && url.search === '')
+      await page.getByRole('heading', { name: 'Claude Code', exact: true }).waitFor()
       if (profile === 'server') {
         await context.route('**/api/auth/me', async (route) => {
           const response = await route.fetch()
           return route.fulfill({ response, json: { ...await response.json(), isAdmin: false } })
         })
         codex.version = '0.146.0'
-        assertServed(await page.reload())
-        await page.getByText('Seul un administrateur peut installer ou mettre à jour les CLI du serveur.').waitFor()
-        assert.equal(await row.getByRole('button').count(), 0, 'Regular users can only read versions')
+        codex.managed = false
+        // Nobody else is steered to an update: the former versions page opens the first CLI for them.
+        assertServed(await page.goto(`${base}/settings/cli-versions`))
+        await page.waitForURL((url) => url.pathname === '/settings/claude' && url.search === '')
+        await page.getByRole('heading', { name: 'Claude Code', exact: true }).waitFor()
+        await openCli(page, 'codex')
+        // Regular users can only read versions; the version group says who changes them.
+        await checkVersion(page, 'codex', { title: '0.146.0', badge: 'Mise à jour disponible', recommended: '0.163.0',
+          header: 'OpenAI · version 0.146.0', attention: 'Mise à jour disponible', member: true })
+        await readVersionHint(page, touch, 'Seul un administrateur peut installer ou mettre à jour les CLI du serveur.')
+        await checkDots(page, [])
       }
       assert.deepEqual(errors, [])
       await context.close()

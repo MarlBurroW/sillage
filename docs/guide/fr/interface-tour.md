@@ -1,5 +1,5 @@
 ---
-source: 71756da09a1e
+source: 94b413c863e3
 title: S’orienter dans l’interface
 nav: L’interface
 summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
@@ -127,6 +127,8 @@ Appuie sur <kbd>?</kbd> hors d’un champ de texte pour la liste des raccourcis 
 ## Les réglages
 
 {{ui:shell.settings.label}} est une page à part avec la liste des sections à gauche (une liste dans laquelle on entre, sur téléphone), regroupées sous {{ui:settings.group.personal}}, {{ui:settings.group.agents}}, {{ui:settings.group.workspace}} et {{ui:settings.group.administration}}, plus un champ de recherche. Les administrateurs voient plus de sections que les autres comptes, et certaines dépendent de l’édition : Desktop n’a pas de section {{ui:settings.section.account}}, {{ui:settings.section.notifications}} ni {{ui:settings.section.accounts}}, et seul Desktop a {{ui:settings.section.remoteAccess}}. L’adresse de chaque section est `/settings/<section>`.
+
+{{ui:settings.group.agents}} commence par une page par CLI, listée sous son nom. Chacune a trois onglets : {{ui:cliSettings.tab.general}} pour sa version, {{ui:cliSettings.tab.defaults}} pour ce avec quoi démarrent tes nouvelles conversations avec lui, et {{ui:cliSettings.tab.accounts}} pour ses connexions (pour OpenCode, {{ui:cliSettings.tab.providers}}, avec deux onglets de plus pour les administrateurs). Les autres onglets ajoutent `?section=` à l’adresse, comme `/settings/claude?section=accounts`. Voir [connect-agents](connect-agents.md#trouver-les-reglages-d-un-cli).
 
 Les réglages d’un projet sont à part : ouvre la vue {{ui:shell.project.settingsLine}} du projet, ou {{ui:shell.project.settings}} depuis son menu.
 

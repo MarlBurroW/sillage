@@ -1,11 +1,11 @@
 ---
 title: Install and sign in your agents
 nav: Agent CLIs
-summary: Install the six agent CLIs from Settings, keep their versions in line, and sign them in with the machine's existing sign-ins or from the interface.
-who: Installing, updating and renewing a CLI's own sign-in, an administrator. Anyone adds their own extra accounts (see agent-accounts). Enabling or disabling a CLI, whoever can edit Sillage's configuration file on the host.
+summary: Install the six agent CLIs from their pages in Settings, keep their versions in line, and sign them in with the machine's existing sign-ins or from the interface.
+who: Installing, updating and renewing a CLI's own sign-in, an administrator. Anyone adds their own extra accounts (see agent-accounts) and sets their own defaults and Claude Code's commit signature. Enabling or disabling a CLI, whoever can edit Sillage's configuration file on the host.
 editions: [desktop, server]
-where: ["{{ui:settings.title > cliUpdates.title}} | /settings/cli-versions", "{{ui:settings.title > settings.section.claudeAccounts}} | /settings/comptes-claude", "{{ui:settings.title > settings.section.codexAccounts}} | /settings/comptes-codex", "{{ui:settings.title > settings.section.opencodeProviders}} | /settings/fournisseurs-opencode"]
-keywords: [connect Claude Code, claude code, codex, opencode, grok build, antigravity, copilot, cli, install, update, version, login, sign in, expired, token, npm]
+where: ['{{ui:settings.title > "Claude Code"}} | /settings/claude', '{{ui:settings.title > "Codex"}} | /settings/codex', '{{ui:settings.title > "OpenCode"}} | /settings/opencode', '{{ui:settings.title > "Grok Build"}} | /settings/grok', '{{ui:settings.title > "Google Antigravity"}} | /settings/antigravity', '{{ui:settings.title > "GitHub Copilot"}} | /settings/copilot']
+keywords: [connect Claude Code, claude code, codex, opencode, grok build, antigravity, copilot, cli, install, update, version, login, sign in, expired, token, npm, co-authored-by, generated with claude code, attribution, commit signature]
 features: [native-agents, cli-updates, sign-in-renewal]
 related: [agent-accounts, usage-limits, switch-agents, desktop-or-server, users-and-permissions]
 ---
@@ -18,26 +18,37 @@ A CLI must be present on the machine and signed in to a provider account before 
 
 A CLI keeps one sign-in per machine: the **host sign-in**. Every conversation that does not name another account uses it. If the CLI is already signed in on the machine, there is nothing to do in Sillage. To use another subscription or an API key for a given conversation, add an account: see [agent-accounts](agent-accounts.md).
 
+## Find a CLI's settings
+
+Each CLI has a page in {{ui:settings.title}}, listed by its name under {{ui:settings.group.agents}}. Its address is `/settings/` followed by the CLI: `claude`, `codex`, `opencode`, `grok`, `antigravity` or `copilot`. The header gives the vendor and the installed version, with a badge when the CLI is missing, disabled or has an update. For administrators, a dot on a CLI's entry in the list marks an update.
+
+| Tab | What it holds |
+| --- | --- |
+| {{ui:cliSettings.tab.general}} | The installed version against the recommended one, with the install or update button for administrators; other accounts read {{ui:cliUpdates.adminOnly.short}} in its place. While the CLI is missing, administrators also get a switch that shows or hides its install offer on the new-conversation page. For Claude Code, the [commit signature](#turn-off-claude-code-s-commit-signature). |
+| {{ui:cliSettings.tab.defaults}} | What your new conversations with this CLI start with: the composer's settings, such as model, effort, permissions and account, and the MCP servers. They apply to your account only: see [composer-and-status-line](composer-and-status-line.md). |
+| {{ui:cliSettings.tab.accounts}} | The host sign-in, for administrators (Claude Code, Codex, Grok Build and Copilot), then your extra accounts: see [agent-accounts](agent-accounts.md). |
+
+The page opens on {{ui:cliSettings.tab.general}}; the other tabs have an address of their own, such as `/settings/claude?section=accounts`. For OpenCode, the third tab is {{ui:cliSettings.tab.providers}}, its model providers. Administrators also get {{ui:cliSettings.tab.endpoints}} and {{ui:cliSettings.tab.models}}; for other accounts, {{ui:cliSettings.tab.providers}} only says that an administrator manages them. See [agent-accounts](agent-accounts.md#connect-an-opencode-provider).
+
 ## Install a CLI from Settings
 
-1. Open {{ui:settings.title > cliUpdates.title}}.
-2. Find the CLI. Its badge reads {{ui:cliUpdates.missing}} when it is not installed.
-3. Click **Install**, followed by the version Sillage recommends. A progress line shows what is downloaded. The package weighs several hundred megabytes, so it can take a few minutes. You can keep using Sillage meanwhile.
-4. If the install fails, click {{ui:agent.install.retry}}.
+1. Open the CLI's page in {{ui:settings.title}}. Its {{ui:cliSettings.tab.general}} tab reads {{ui:cliUpdates.missing}} when the CLI is not installed.
+2. Click **Install**, followed by the version Sillage recommends. A progress line shows what is downloaded. The package weighs several hundred megabytes, so it can take a few minutes. You can keep using Sillage meanwhile.
+3. If the install fails, click {{ui:agent.install.retry}}.
 
-When a CLI is missing, the new-conversation page also shows administrators the same install button next to it, and a button to stop suggesting that CLI. Installing needs an administrator. On Desktop, the app brings the runtime it needs to install CLIs, so you do not need Node.js on the computer.
+When a CLI is missing, the new-conversation page also shows administrators the same install button next to it, and a {{ui:agent.install.dismiss}} button that stops suggesting that CLI. While the CLI is missing, the {{ui:cliSettings.offerInstall.title}} switch of its {{ui:cliSettings.tab.general}} tab turns that suggestion back on, or off. Installing needs an administrator: other accounts get neither the button nor the switch. On Desktop, the app brings the runtime it needs to install CLIs, so you do not need Node.js on the computer.
 
 > [!NOTE]
 > Sillage does not install or update a CLI configured with a custom executable. Its row says: {{ui:cliUpdates.custom}}
 
 ## Keep versions in line
 
-Sillage keeps a recommended version for each CLI and compares it with the installed one when you open the app. Each row shows the {{ui:cliUpdates.installed}} and the {{ui:cliUpdates.recommended}}, with a status:
+Sillage keeps a recommended version for each CLI and compares it with the installed one when you open the app. The {{ui:cliSettings.version.title}} group of the CLI's {{ui:cliSettings.tab.general}} tab shows the installed version, the {{ui:cliUpdates.recommended}} and a status:
 
 | Status | Meaning |
 | --- | --- |
 | {{ui:cliUpdates.current}} | The installed version is the recommended one. |
-| {{ui:cliUpdates.available}} | An older version is installed. A dot marks {{ui:settings.title}} and the {{ui:cliUpdates.title}} entry, for administrators. |
+| {{ui:cliUpdates.available}} | An older version is installed. For administrators, a dot marks {{ui:settings.title}} and the CLI's entry in its list. |
 | {{ui:cliUpdates.newer}} | A newer version than recommended: Sillage never flags it as out of date. |
 | {{ui:cliUpdates.unknown}} | The version could not be read. |
 | {{ui:cliUpdates.missing}} | Not installed. |
@@ -45,13 +56,13 @@ Sillage keeps a recommended version for each CLI and compares it with the instal
 
 To update:
 
-1. Open {{ui:settings.title > cliUpdates.title}}. Click {{ui:cliUpdates.check}} to read the versions again.
-2. Click **Update to** the recommended version on the CLI's row.
+1. Open the CLI's page in {{ui:settings.title}}. The refresh button of the {{ui:cliSettings.version.title}} group, {{ui:cliUpdates.check}}, reads the versions again.
+2. Click **Update to** the recommended version.
 3. If sessions of that CLI are running, the update waits for its sessions, questions and background tasks to finish. {{ui:cliUpdates.cancel}} withdraws it.
 
-The details under each row say whether the CLI is managed by Sillage or a system installation. Installing over a system installation adds a Sillage-managed copy, which Sillage uses from then on; the system one is left alone. Updating OpenCode to a new major version migrates the machine's OpenCode history on its first start: the row warns you beforehand.
+The details under the version row say whether the CLI is managed by Sillage or a system installation. Installing over a system installation adds a Sillage-managed copy, which Sillage uses from then on; the system one is left alone. Updating OpenCode to a new major version migrates the machine's OpenCode history on its first start: the row warns you beforehand.
 
-Only an administrator can install or update. Other accounts see the versions and a notice saying so.
+Only an administrator can install or update. Other accounts see the versions without the buttons.
 
 ## Sign in
 
@@ -63,7 +74,7 @@ If you already use a CLI in a terminal on the same machine, it is signed in alre
 
 An administrator can sign the host CLI in without a terminal:
 
-1. Open the settings section of the agent: {{ui:settings.title > settings.section.claudeAccounts}}, {{ui:settings.title > settings.section.codexAccounts}}, {{ui:settings.title > settings.section.grokAccounts}} or {{ui:settings.title > settings.section.copilotAccounts}}.
+1. Open the CLI's {{ui:cliSettings.tab.accounts}} tab: {{ui:settings.title > "Claude Code" > cliSettings.tab.accounts}}, or the same tab of Codex, Grok Build or GitHub Copilot.
 2. In the {{ui:hostLogin.group}} group, check the state: {{ui:hostLogin.state.connected}}, {{ui:hostLogin.state.disconnected}} or {{ui:hostLogin.state.unavailable}}. The refresh button next to it reads it again.
 3. Click {{ui:hostLogin.open}}.
 4. Open the page Sillage shows, signed in to the account the instance should use.
@@ -79,9 +90,18 @@ Antigravity and OpenCode have no host sign-in to renew from here. Antigravity si
 
 ## Renew an expired sign-in
 
-When the host sign-in of Claude Code, Codex, Grok Build or Copilot expires, turns fail and the failed turn shows a sign-in button for administrators; other accounts are told to ask an administrator. The same button sits in the agent's settings section. Use it as described above: idle conversations pick up the new sign-in at their next turn.
+When the host sign-in of Claude Code, Codex, Grok Build or Copilot expires, turns fail and the failed turn shows a sign-in button for administrators; other accounts are told to ask an administrator. The same button sits in the CLI's {{ui:cliSettings.tab.accounts}} tab. Use it as described above: idle conversations pick up the new sign-in at their next turn.
 
-For Claude, the {{ui:claudeAccounts.host.title}} row also shows the estimated expiry date, and warns before it: the date can be an estimate, and the sign-in may stop working up to three days earlier. Older CLI versions, API keys and environment tokens report no date.
+For Claude, the {{ui:claudeAccounts.host.title}} row also shows the estimated expiry date, and warns before it: the date can be an estimate, and the sign-in may stop working up to three days earlier. Older CLI versions, API keys and environment tokens report no date. Administrators also get a notification as the date nears; its {{ui:claudeAccounts.hostLogin.open}} button opens the tab and starts the sign-in.
+
+## Turn off Claude Code's commit signature
+
+Claude Code ends the commits it writes with a `Co-Authored-By: Claude` trailer, and its pull requests with a "Generated with Claude Code" line. To leave both out:
+
+1. Open {{ui:settings.title > "Claude Code" > cliSettings.tab.general}}.
+2. Under {{ui:cliSettings.git.title}}, turn off {{ui:cliSettings.attribution.title}}.
+
+The switch is yours: it applies to the sessions you start afterwards, not to other accounts, and a session already running keeps its signature until it restarts. On, the default, Sillage changes nothing: Claude Code's own settings, on the host or in the repository, decide. The other CLIs have no such switch: Codex's signature is a setting of the ChatGPT account, Copilot's lives only in its own settings file, and Grok Build, OpenCode and Antigravity add none.
 
 ## When Claude Code cannot read its configuration
 
@@ -89,4 +109,4 @@ If the CLI's `.claude.json` is damaged, every Claude conversation fails at once.
 
 ## Enable or disable a CLI
 
-Enabling or disabling a CLI is part of the server configuration, not a switch in the interface. Each CLI has an `enabled` setting (on by default) and the executable to run, in the `[agents.<name>]` tables of the configuration file: `~/.config/sillage/config.toml` on Server (or the path in `SILLAGE_CONFIG`), `config.toml` in the app's data folder on Desktop (see [install-desktop](install-desktop.md)). For example, `enabled = false` under `[agents.copilot]`. A disabled CLI is not probed, not offered for install, shows {{ui:cliUpdates.disabled}} in {{ui:cliUpdates.title}}, and refuses to start a conversation. Restart Sillage after editing the file.
+Enabling or disabling a CLI is part of the server configuration, not a switch in the interface. Each CLI has an `enabled` setting (on by default) and the executable to run, in the `[agents.<name>]` tables of the configuration file: `~/.config/sillage/config.toml` on Server (or the path in `SILLAGE_CONFIG`), `config.toml` in the app's data folder on Desktop (see [install-desktop](install-desktop.md)). For example, `enabled = false` under `[agents.copilot]`. A disabled CLI is not probed, not offered for install, shows {{ui:cliUpdates.disabled}} on its page in {{ui:settings.title}}, and refuses to start a conversation. Restart Sillage after editing the file.

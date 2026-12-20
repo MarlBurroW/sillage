@@ -114,7 +114,7 @@ try {
   /** Rereads in the last second: a handful, never dozens. */
   const recentPolls = () => polls.filter((at) => at > Date.now() - 1000).length
 
-  await page.goto(`${base}/settings/comptes-claude`)
+  await page.goto(`${base}/settings/claude?section=accounts`)
   await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
   await page.getByLabel('Nom').fill('Perso')
   await page.getByRole('button', { name: 'Lancer la connexion' }).click()

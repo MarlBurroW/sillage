@@ -44,7 +44,10 @@
   `GROK_DISABLE_AUTOUPDATER=1`. Sillage chooses the version.
 - **Web:**
   - `apps/web/src/lib/agents.ts` invalidates queries when the version or path changes;
-  - `routes/CliVersionsSettingsPage.tsx`;
+  - the General tab of the CLI's settings page, `components/cli-settings/CliVersion.tsx`:
+    installed against recommended version, install and update for administrators, the
+    binary's path. Nothing to add, unless a major upgrade changes more than the CLI: then a
+    `MAJOR_UPGRADE_NOTES` entry says what (OpenCode's history migration);
   - onboarding `AgentInstallProgress`.
 
 ## Launch, environment, isolation
@@ -124,13 +127,16 @@ The model is Codex, Grok and Antigravity: one private home per account. Read
   owner checks, and secrets never returned.
 
 **Web side.** An `ACCOUNT_SOURCES` row in `lib/agent-accounts.ts` says how the CLI's
-accounts sign in and what they pay with. The settings page, `LoginControls` in onboarding,
-the composer and the draft's account choice all read it, so there is no page or hook to
-write: the texts and tables to fill are in [touchpoints](touchpoints.md) §3.
+accounts sign in and what they pay with. The Accounts tab of the CLI's settings page
+(`HomeAccountsTab`), `LoginControls` in onboarding, the composer and the draft's account
+choice all read it, so there is no page or hook to write: the texts and tables to fill are in
+[touchpoints](touchpoints.md) §3.
 
 **No accounts at all.** OpenCode delegates authentication to its providers. Write that down
 in the coverage doc, register a `NoAccountProvider` in `agents/account-kits.ts`, and keep the
-kind out of `ExtraAccountAgent`.
+kind out of `ExtraAccountAgent`. Its settings page then needs an Accounts tab of its own in
+`ACCOUNTS_TABS` (`routes/CliSettingsPage.tsx`; OpenCode's shows its providers, a name its
+`CLI_PAGE_LAYOUT` row gives the tab), which typecheck asks for.
 
 ## Usage, quotas, cost
 
@@ -152,7 +158,7 @@ kind out of `ExtraAccountAgent`.
 - **Per turn.** Tokens and cost go on `turn.completed`. Never invent a cost, a balance or a
   reset time.
 - **Where gauges show** (web): `UsagePanel.tsx`, `AccountChoice.tsx`, the draft page,
-  onboarding, the account pages. `lib/usage.ts` `usageAccountOf` picks the account.
+  onboarding, Claude's Accounts tab. `lib/usage.ts` `usageAccountOf` picks the account.
 
 ## Models, efforts, options
 

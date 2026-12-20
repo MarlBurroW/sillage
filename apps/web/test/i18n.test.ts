@@ -119,7 +119,7 @@ const FAMILIES: readonly Family[] = [
   { keys: 'agentTools.browser.engine.*', file: `${WEB}components/agent-tools/AgentTools.tsx`, source: '`agentTools.browser.engine.${engine.source}`', reason: 'where the browser engine comes from' },
   { keys: 'agentTools.family.*.description', file: `${WEB}components/agent-tools/AgentTools.tsx`, source: '`agentTools.family.${family}.description`', reason: 'one line per tool family' },
   { keys: 'agentTools.group.*', file: `${WEB}components/agent-tools/AgentTools.tsx`, source: '`agentTools.group.${group}`', reason: 'tool group headings' },
-  { keys: 'claudeAccounts.host.*', file: `${WEB}routes/ClaudeAccountsSettingsPage.tsx`, source: '`claudeAccounts.host.${state}`', reason: 'host sign-in state and expiry', values: { in: ['packages/protocol/src/claude-accounts.ts'] } },
+  { keys: 'claudeAccounts.host.*', file: `${WEB}components/cli-settings/ClaudeAccountsTab.tsx`, source: '`claudeAccounts.host.${state}`', reason: 'host sign-in state and expiry', values: { in: ['packages/protocol/src/claude-accounts.ts'] } },
   { keys: 'claudeAccounts.loginError.*', file: `${WEB}components/ClaudeGuidedLogin.tsx`, source: '`claudeAccounts.loginError.${status.errorCode}`', reason: 'the sign-in failure code the server reports' },
   { keys: 'export.bench.blocked.*', file: `${SERVER}benchmarks/share-page.ts`, source: '`export.bench.blocked.${item.reason}`', reason: 'why a production cannot be shared' },
   { keys: 'export.bench.status.*', file: `${SERVER}benchmarks/share-page.ts`, source: '`export.bench.status.${run.status', reason: 'how a run ended' },

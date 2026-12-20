@@ -13,7 +13,8 @@ import { chromium } from 'playwright'
 // thread error both open the guided dialog, a refused code brings a new link, a good one updates
 // the card. The CLI is a fixture answering `auth status` and `auth login` as 2.1.334 does: the
 // real host sign-in is never touched. The thread error is journaled directly, as a refused turn
-// would leave it. Screenshots go to SHOTS when set. Desktop needs apps/web/dist.
+// would leave it. Screenshots go to SHOTS when set. Desktop, whose origin guard refuses Vite,
+// serves a production build made first in the scratch folder.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -94,7 +95,19 @@ else if (args === 'auth login --claudeai') {
 }
 `
 
-async function check(profile) {
+/**
+ * The current sources built for the desktop profile, in the scratch folder: never apps/web/dist,
+ * which may predate them and which other checks may be serving.
+ */
+async function buildWeb() {
+  const outDir = join(scratch, 'web-dist')
+  const build = run([join(webDir, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', outDir], webDir, { ...process.env, NODE_ENV: 'production' })
+  const [code] = await once(build, 'exit')
+  assert.equal(code, 0, build.diagnostics)
+  return outDir
+}
+
+async function check(profile, webRoot) {
   const desktop = profile === 'desktop'
   const dir = join(scratch, profile)
   await mkdir(dir)
@@ -112,7 +125,7 @@ async function check(profile) {
   const env = {
     ...process.env, NODE_ENV: 'development', SILLAGE_PORT: String(apiPort), SILLAGE_HOST: '127.0.0.1',
     SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(dir, 'data'), SILLAGE_PROFILE: profile,
-    SILLAGE_WEB_ROOT: desktop ? join(webDir, 'dist') : join(dir, 'web'),
+    SILLAGE_WEB_ROOT: webRoot ?? join(dir, 'web'),
     CLAUDE_CONFIG_DIR: join(dir, 'empty-claude-home'), SILLAGE_FIXTURE_AUTH_STATUS: statusFile, SILLAGE_FIXTURE_LOGIN_LOG: loginLog,
     ...(desktop ? { SILLAGE_HANDSHAKE_FD: '3' } : {}),
   }
@@ -183,7 +196,7 @@ async function check(profile) {
   for (const login of logins) assert.equal(login.configDir, env.CLAUDE_CONFIG_DIR)
 
   // The settings card reads the new sign-in at once, not after the five-minute cache.
-  await page.goto(`${base}/settings/comptes-claude`)
+  await page.goto(`${base}/settings/claude?section=accounts`)
   await page.getByRole('heading', { name: 'CLI de l’hôte', exact: true }).waitFor()
   await page.getByText('Connexion du CLI hôte', { exact: true }).waitFor()
   await page.getByText('renewed@example.test', { exact: true }).waitFor()
@@ -210,7 +223,7 @@ async function check(profile) {
 try {
   browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
   await check('server')
-  await check('desktop')
+  await check('desktop', await buildWeb())
 } finally {
   await browser?.close()
   await Promise.all(children.map(async (child) => {

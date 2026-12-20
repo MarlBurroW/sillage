@@ -1,11 +1,11 @@
 ---
-source: 923064c21bd6
+source: 85e18d11b6b7
 title: Utiliser plusieurs comptes par agent
 nav: Comptes par agent
 summary: Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.
 who: Chaque compte ajoute, renomme et supprime ses propres comptes d’agents, administrateurs compris. Les fournisseurs OpenCode sont globaux : un administrateur les connecte.
 editions: [desktop, server]
-where: ["{{ui:settings.title > settings.section.claudeAccounts}} | /settings/comptes-claude", "{{ui:settings.title > settings.section.codexAccounts}} | /settings/comptes-codex", "{{ui:settings.title > settings.section.grokAccounts}} | /settings/comptes-grok", "{{ui:settings.title > settings.section.copilotAccounts}} | /settings/comptes-copilot", "{{ui:settings.title > settings.section.antigravityAccounts}} | /settings/comptes-antigravity", "{{ui:settings.title > settings.section.opencodeProviders}} | /settings/fournisseurs-opencode", "{{ui:composer.settings.title > composer.setting.account}}"]
+where: ['{{ui:settings.title > "Claude Code" > cliSettings.tab.accounts}} | /settings/claude?section=accounts', '{{ui:settings.title > "Codex" > cliSettings.tab.accounts}} | /settings/codex?section=accounts', '{{ui:settings.title > "Grok Build" > cliSettings.tab.accounts}} | /settings/grok?section=accounts', '{{ui:settings.title > "GitHub Copilot" > cliSettings.tab.accounts}} | /settings/copilot?section=accounts', '{{ui:settings.title > "Google Antigravity" > cliSettings.tab.accounts}} | /settings/antigravity?section=accounts', '{{ui:settings.title > "OpenCode" > cliSettings.tab.providers}} | /settings/opencode?section=accounts', "{{ui:composer.settings.title > composer.setting.account}}"]
 keywords: [deuxième compte, multicompte, abonnement, clé d’api, facturation, travail, perso, jeton, code d’appareil, fournisseur, chatgpt, supergrok, gemini, github, quota, modèles, masquer des modèles, openrouter, nanogpt]
 features: [accounts]
 related: [connect-agents, usage-limits, composer-and-status-line, consumption, users-and-permissions]
@@ -17,20 +17,22 @@ Les comptes appartiennent au compte Sillage qui les a enregistrés. Personne d�
 
 ## Ce que propose chaque agent
 
+Chaque CLI a sa page dans {{ui:settings.title}}, sous {{ui:settings.group.agents}}. Ses comptes sont dans l’un de ses onglets :
+
 | Agent | Comptes supplémentaires | Connexion |
 | --- | --- | --- |
-| Claude Code | {{ui:settings.section.claudeAccounts}} | Un abonnement par connexion guidée, ou un jeton ou une clé d’API collé |
-| Codex | {{ui:settings.section.codexAccounts}} | Un abonnement ChatGPT par code d’appareil, ou une clé d’API OpenAI |
-| Grok Build | {{ui:settings.section.grokAccounts}} | Un abonnement Grok par code d’appareil, ou une clé d’API xAI |
-| GitHub Copilot CLI | {{ui:settings.section.copilotAccounts}} | Un compte GitHub par code d’appareil |
-| Google Antigravity | {{ui:settings.section.antigravityAccounts}} | Un compte Google, une clé d’API Gemini ou des identifiants Google Cloud |
-| OpenCode | {{ui:settings.section.opencodeProviders}} | Par fournisseur, une clé d’API, une connexion ou des identifiants déjà sur la machine, et tes propres adresses ; connectés par un administrateur |
+| Claude Code | {{ui:"Claude Code" > cliSettings.tab.accounts}} | Un abonnement par connexion guidée, ou un jeton ou une clé d’API collé |
+| Codex | {{ui:"Codex" > cliSettings.tab.accounts}} | Un abonnement ChatGPT par code d’appareil, ou une clé d’API OpenAI |
+| Grok Build | {{ui:"Grok Build" > cliSettings.tab.accounts}} | Un abonnement Grok par code d’appareil, ou une clé d’API xAI |
+| GitHub Copilot CLI | {{ui:"GitHub Copilot" > cliSettings.tab.accounts}} | Un compte GitHub par code d’appareil |
+| Google Antigravity | {{ui:"Google Antigravity" > cliSettings.tab.accounts}} | Un compte Google, une clé d’API Gemini ou des identifiants Google Cloud |
+| OpenCode | {{ui:"OpenCode" > cliSettings.tab.providers}} | Par fournisseur, une clé d’API, une connexion ou des identifiants déjà sur la machine, et tes propres adresses ; connectés par un administrateur |
 
 Les conversations qui ne choisissent pas de compte utilisent la connexion propre du CLI sur la machine : voir [connect-agents](connect-agents.md).
 
 ## Ajouter un compte Claude
 
-1. Ouvre {{ui:settings.title > settings.section.claudeAccounts}} et clique sur {{ui:claudeAccounts.create.open}}.
+1. Ouvre {{ui:settings.title > "Claude Code" > cliSettings.tab.accounts}} et clique sur {{ui:claudeAccounts.create.open}}, à côté de {{ui:claudeAccounts.existing.title}}.
 2. Donne-lui un {{ui:claudeAccounts.label.label}}, comme Travail ou Perso. C’est le nom affiché dans le composeur.
 3. Sous {{ui:claudeAccounts.mode.label}}, choisis :
    - {{ui:claudeAccounts.mode.guided}} : clique sur {{ui:claudeAccounts.guided.start}}, ouvre la page d’autorisation connecté au compte Claude voulu, autorise Claude Code, colle le code que la page affiche et clique sur {{ui:claudeAccounts.guided.submit}}. Le compte arrive avec sa jauge d’usage.
@@ -40,7 +42,7 @@ Les secrets sont stockés chiffrés et ne sont plus jamais affichés. Un jeton d
 
 ## Ajouter un compte Codex, Grok ou Copilot
 
-1. Ouvre la section de l’agent dans {{ui:settings.title}} et clique sur {{ui:accounts.create.open}} (le bouton porte le même nom partout).
+1. Ouvre l’onglet {{ui:cliSettings.tab.accounts}} de la page du CLI dans {{ui:settings.title}} et clique sur {{ui:accounts.create.open}}, à côté de {{ui:accounts.existing.title}} (le bouton porte le même nom pour chaque CLI).
 2. Saisis un nom et clique sur {{ui:accounts.create.action}}. La connexion s’ouvre aussitôt : un compte non connecté ne sert encore à rien.
 3. Choisis comment te connecter :
    - {{ui:accounts.device.action}} : ouvre la page affichée, connecté au compte voulu, saisis le code et attends. Le code reste valable quinze minutes.
@@ -52,7 +54,7 @@ Chaque ligne de compte indique {{ui:accounts.status.ready}} ou {{ui:accounts.sta
 
 ## Ajouter un compte Antigravity
 
-1. Ouvre {{ui:settings.title > settings.section.antigravityAccounts}} et clique sur {{ui:accounts.create.open}}.
+1. Ouvre {{ui:settings.title > "Google Antigravity" > cliSettings.tab.accounts}} et clique sur {{ui:accounts.create.open}}.
 2. Saisis un nom et crée le compte. La connexion s’ouvre aussitôt ; plus tard, {{ui:accounts.login.open}} sur sa ligne la rouvre.
 3. Choisis le {{ui:antigravityAccounts.method}} et remplis ce qu’il demande :
    - {{ui:antigravityAccounts.method.personal}} : rien de plus.
@@ -66,9 +68,9 @@ Supprimer un compte Antigravity arrête ses sessions en cours et retire sa conne
 
 ## Connecter un fournisseur OpenCode
 
-OpenCode fonctionne avec des fournisseurs plutôt qu’avec des comptes, et un fournisseur sert toutes les conversations de la machine. Seul un administrateur voit cette page. Elle demande OpenCode 2 : avec OpenCode 1, lance `opencode auth login` dans un terminal.
+OpenCode fonctionne avec des fournisseurs plutôt qu’avec des comptes, et un fournisseur sert toutes les conversations de la machine. Seul un administrateur les gère : les autres comptes voient un avis à la place, dans l’onglet. Les connecter depuis Sillage demande OpenCode 2 : avec OpenCode 1, lance `opencode auth login` dans un terminal.
 
-1. Ouvre {{ui:settings.title > settings.section.opencodeProviders}} et clique sur {{ui:opencodeProviders.connect.open}}.
+1. Ouvre {{ui:settings.title > "OpenCode" > cliSettings.tab.providers}} et clique sur {{ui:opencodeProviders.connect.open}}.
 2. Cherche le {{ui:opencodeProviders.provider.label}}. La liste est le catalogue d’OpenCode, plus de 300 fournisseurs : Anthropic, OpenAI, OpenRouter, NanoGPT, GitHub Copilot, Amazon Bedrock, Google Vertex et ainsi de suite.
 3. Quand le fournisseur en propose plusieurs, choisis la {{ui:opencodeProviders.method.label}} :
    - {{ui:opencodeProviders.method.key}} : colle la clé. Quelques fournisseurs demandent un détail en plus, comme le nom d’une ressource Azure.
@@ -82,7 +84,7 @@ OpenCode garde chaque identifiant sur la machine, pour toutes les conversations 
 
 ## Ajouter ta propre adresse à OpenCode
 
-L’onglet {{ui:opencodeProviders.tab.custom}} de la même page déclare des serveurs de modèles absents du catalogue d’OpenCode : une passerelle que tu héberges, un fournisseur dont l’API est compatible avec celle d’OpenAI ou d’Anthropic, ou bien Ollama, LM Studio ou vLLM sur une autre machine. Lancés sur la machine de Sillage à leur port habituel, ces trois-là n’ont besoin d’aucune entrée : OpenCode les trouve tout seul.
+L’onglet {{ui:cliSettings.tab.endpoints}} de la page d’OpenCode déclare des serveurs de modèles absents du catalogue d’OpenCode : une passerelle que tu héberges, un fournisseur dont l’API est compatible avec celle d’OpenAI ou d’Anthropic, ou bien Ollama, LM Studio ou vLLM sur une autre machine. Lancés sur la machine de Sillage à leur port habituel, ces trois-là n’ont besoin d’aucune entrée : OpenCode les trouve tout seul.
 
 1. Ouvre l’onglet et clique sur {{ui:opencodeProviders.custom.add.open}}.
 2. Choisis le {{ui:opencodeProviders.custom.kind.label}} : une API compatible, ou l’un des trois moteurs locaux.
@@ -90,11 +92,11 @@ L’onglet {{ui:opencodeProviders.tab.custom}} de la même page déclare des ser
 4. Clique sur {{ui:opencodeProviders.custom.models.detect}} pour lire les modèles sur le serveur, ou saisis un identifiant de modèle par ligne. Un moteur local n’a pas besoin de liste : OpenCode lit ses modèles lui-même.
 5. Clique sur {{ui:opencodeProviders.custom.add.action}}.
 
-L’adresse apparaît alors dans l’onglet {{ui:opencodeProviders.tab.connected}} comme n’importe quel fournisseur, et ses modèles dans le choix de modèle des conversations OpenCode. Une conversation déjà lancée voit un changement à son prochain démarrage. Sillage garde l’adresse et la liste des modèles et les donne à OpenCode chaque fois qu’il en démarre un : rien n’est écrit dans le fichier de configuration d’OpenCode, donc son interface de terminal ne voit pas ces adresses. La clé va à OpenCode, qui la garde comme les autres. {{ui:opencodeProviders.custom.remove.action}} retire les modèles de l’adresse et fait oublier sa clé à OpenCode.
+L’adresse apparaît alors dans l’onglet {{ui:cliSettings.tab.providers}} comme n’importe quel fournisseur, et ses modèles dans le choix de modèle des conversations OpenCode. Une conversation déjà lancée voit un changement à son prochain démarrage. Sillage garde l’adresse et la liste des modèles et les donne à OpenCode chaque fois qu’il en démarre un : rien n’est écrit dans le fichier de configuration d’OpenCode, donc son interface de terminal ne voit pas ces adresses. La clé va à OpenCode, qui la garde comme les autres. {{ui:opencodeProviders.custom.remove.action}} retire les modèles de l’adresse et fait oublier sa clé à OpenCode.
 
 ## Choisir les modèles proposés d’un fournisseur OpenCode
 
-Certains fournisseurs apportent des centaines de modèles d’un coup (OpenRouter, NanoGPT) : ils arriveraient tous dans le choix de modèle des conversations OpenCode. L’onglet {{ui:opencodeProviders.tab.models}} de la même page liste chaque fournisseur qui apporte des modèles, connecté ou non (les modèles gratuits d’OpenCode, un runtime sur cette machine), avec le nombre de modèles proposés.
+Certains fournisseurs apportent des centaines de modèles d’un coup (OpenRouter, NanoGPT) : ils arriveraient tous dans le choix de modèle des conversations OpenCode. L’onglet {{ui:cliSettings.tab.models}} de la page d’OpenCode liste chaque fournisseur qui apporte des modèles, connecté ou non (les modèles gratuits d’OpenCode, un runtime sur cette machine), avec le nombre de modèles proposés.
 
 1. Ouvre l’onglet et clique sur {{ui:opencodeProviders.models.choose}} sur la ligne du fournisseur.
 2. Pour n’en garder que quelques-uns, décoche {{ui:opencodeProviders.models.everyModel}}, puis cherche chaque modèle voulu et coche-le. La case au-dessus de la liste agit sur ce que la recherche affiche. Pour vérifier la sélection, bascule la liste de tous les modèles aux seuls modèles cochés.
@@ -112,7 +114,7 @@ OpenCode n’a pas de choix de compte : ses modèles viennent des fournisseurs c
 
 ## Définir un compte par défaut
 
-Choisis l’agent dans {{ui:settings.title > settings.section.cli}} et règle son {{ui:composer.setting.account}} : chaque nouvelle conversation que tu démarres avec cet agent commence dessus. Le réglage suit ton compte Sillage : deux personnes d’un même projet peuvent démarrer sur des comptes différents. Les conversations déjà ouvertes gardent leur propre choix.
+Ouvre l’onglet {{ui:cliSettings.tab.defaults}} de la page du CLI dans {{ui:settings.title}}, comme {{ui:settings.title > "Codex" > cliSettings.tab.defaults}}, et règle son {{ui:composer.setting.account}} : chaque nouvelle conversation que tu démarres avec cet agent commence dessus. Le réglage suit ton compte Sillage : deux personnes d’un même projet peuvent démarrer sur des comptes différents. Les conversations déjà ouvertes gardent leur propre choix.
 
 ## Comparer l’usage entre comptes
 

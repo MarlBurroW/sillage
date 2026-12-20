@@ -769,7 +769,7 @@ test('Copilot says how to sign in when the machine has no Copilot login', async 
     // The code is what the thread turns into "Sign in again".
     assert.ok(error instanceof AgentSignInError)
     assert.equal(error.code, 'copilot_host_auth_failed')
-    assert.match(error.message, /not signed in on this machine\. Sign it in again in Settings › Copilot accounts, or run `copilot login`/)
+    assert.match(error.message, /not signed in on this machine\. Sign it in again in Settings › GitHub Copilot › Accounts, or run `copilot login`/)
     return true
   })
   // The model list of a draft fails the same way, with the same advice.

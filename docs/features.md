@@ -476,6 +476,14 @@ The periodic cleanup removes expired, revoked and orphaned files.
   sources' catalogs and skills.sh (`search_skills`), then propose one (`install_skill`):
   you read it and confirm in the thread. Global skills are for administrators, a
   project's for its owner.
+- **One settings page per CLI.** Each CLI has its own entry under **Agents** in
+  Settings, with tabs for its version against the recommended one (installed or updated
+  by an administrator, with a dot on the entry when an update is due), the defaults its
+  new conversations start with, and its accounts. OpenCode's page has **Providers** in
+  place of accounts, plus **Endpoints** and **Models** tabs, all managed by
+  administrators. On Claude Code's, turning off **Commit signature** stops
+  Claude from adding its `Co-Authored-By` trailer to commits and its "Generated with
+  Claude Code" line to pull requests, in the sessions you start afterwards.
 - **Extra accounts.** Register other Claude subscriptions or API keys, other Codex
   subscriptions or API keys, other Grok subscriptions or xAI API keys, and other
   GitHub Copilot accounts from the interface, then pick one when creating
@@ -484,9 +492,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
   Added accounts belong to the Sillage user who registered them.
   [Extra accounts](accounts.md).
 - **Renewing a host sign-in.** When the host's Claude Code, Codex, Grok Build or Copilot
-  sign-in expires, an administrator renews it with **Sign in again**, from the agent's
-  account settings or under the turn that failed, in Desktop too. Idle conversations
-  pick up the new sign-in at their next turn. Antigravity and OpenCode are not covered.
+  sign-in expires, an administrator renews it with **Sign in again**, from the
+  **Accounts** tab of the agent's page in Settings or under the turn that failed, in
+  Desktop too. Idle conversations pick up the new sign-in at their next turn.
+  Antigravity and OpenCode are not covered.
 - **Google Gemini through Antigravity.** Native commands, model-specific thinking levels,
   permissions, skills, MCP, account selection and history import. Google ACP has no
   native fork: Sillage starts a new session with portable context through the selected
@@ -496,7 +505,7 @@ The periodic cleanup removes expired, revoked and orphaned files.
   (Agent, Plan, Autopilot) and permissions, native commands, questions, sub-agents,
   background commands, to-do list, skills, MCP and the adoption of sessions started
   in a terminal. It works on the machine's own Copilot sign-in, or on extra
-  accounts signed in by device code under **Settings › Copilot accounts**.
+  accounts signed in by device code under **Settings › GitHub Copilot › Accounts**.
   Copilot has no native fork, so a fork starts a new session with portable context
   through the selected turn; a message sent during a turn waits in the queue.
   [Coverage and limitations](COPILOT.md).

@@ -52,7 +52,8 @@ A global server reaches a conversation only where it is ticked:
   under {{ui:cliDefaults.mcp.label}}.
 - **In every new conversation of a project**:
   {{ui:project.settings.title > project.section.agents > project.defaults.title}}.
-- **In every new conversation you start**: {{ui:settings.title > settings.section.cli}}.
+- **In every new conversation you start with a CLI**: {{ui:cliDefaults.mcp.label}} in the
+  {{ui:cliSettings.tab.defaults}} tab of that CLI's page in {{ui:settings.title}}.
 
 Conversations already open keep their own choice.
 

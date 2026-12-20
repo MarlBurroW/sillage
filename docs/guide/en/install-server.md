@@ -105,7 +105,7 @@ Agents and the terminal run under the host's system user, so whoever signs in ca
 
 ## Install the agents
 
-The CLIs are optional at install time. Install and sign in the ones you want from the first run's {{ui:onboarding.step.agents}} step, or later from {{ui:settings.title > cliUpdates.title}}. On Server, installing CLIs is for administrators. See [connect-agents](connect-agents.md).
+The CLIs are optional at install time. Install and sign in the ones you want from the first run's {{ui:onboarding.step.agents}} step, or later from each CLI's page in {{ui:settings.title}}. On Server, installing CLIs is for administrators. See [connect-agents](connect-agents.md).
 
 ## Update
 

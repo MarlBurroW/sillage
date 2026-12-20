@@ -1,5 +1,5 @@
 import { ArrowUpRight, Bell, BellRing, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, GitPullRequest, Globe, Hourglass, KeyRound, MemoryStick, MessageSquareText, RotateCcw, ShieldQuestion, Zap, type LucideIcon } from 'lucide-react'
-import { NOTIFICATIONS_PATH, conversationPath, notificationPath, schedulePath, terminalPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
+import { NOTIFICATIONS_PATH, cliSettingsPath, conversationPath, notificationPath, schedulePath, terminalPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
 import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/format'
 import { browserError, browserProfilePath } from '../../lib/browsers'
@@ -128,7 +128,7 @@ export function describeNotification(notification: InAppNotification, t: typeof 
         headline: t('claudeAccounts.host.expires', { date: formatDate(notification.loginExpiresAt) }),
         detail: t('claudeAccounts.host.estimate'),
         openLabel: t('claudeAccounts.host.open'),
-        target: { to: '/settings/comptes-claude' },
+        target: { to: cliSettingsPath('claude', 'accounts') },
       }
     case 'update':
       return {

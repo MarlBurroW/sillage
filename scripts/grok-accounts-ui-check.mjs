@@ -69,6 +69,10 @@ try {
     GROK_HOME: userGrokHome,
     FIXTURE_LOGIN_DELAY: '60000',
   }
+  // Inherited from the daemon in an agent's shell, they would let this scratch server act on the
+  // production install.
+  delete env.SILLAGE_INSTALL_DIR
+  delete env.SILLAGE_UPDATE_CHANNEL
   await mkdir(join(userGrokHome, 'sessions'), { recursive: true })
   await writeFile(join(userGrokHome, 'config.toml'), '[cli]\n')
   const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
@@ -88,10 +92,12 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
 
-  // Settings menu entry leads to page.
+  // Grok's entry in the settings list leads to its page, whose Accounts tab holds the extra accounts.
   await page.goto(`${base}/settings`)
-  await page.getByRole('link', { name: /Comptes Grok/ }).first().click()
-  await page.waitForURL(/\/settings\/comptes-grok$/)
+  await page.getByRole('link', { name: 'Grok Build', exact: true }).first().click()
+  await page.waitForURL(/\/settings\/grok$/)
+  await page.getByRole('tab', { name: 'Comptes', exact: true }).click()
+  await page.waitForURL(/\/settings\/grok\?section=accounts$/)
 
   // Create account: initially signed out with both sign-in methods.
   await page.getByText('Aucun compte supplémentaire').waitFor()
@@ -115,9 +121,8 @@ try {
   assert.ok((await lstat(join(accountHome, 'sessions'))).isSymbolicLink(), 'les sessions sont celles du home de l’utilisateur')
   await page.screenshot({ path: '/var/tmp/sillage-grok-accounts-desktop.png' })
 
-  // Account selector in Grok defaults.
-  await page.goto(`${base}/settings/cli`)
-  await page.getByRole('radio', { name: /Grok Build/ }).click()
+  // Account selector in the Defaults tab of Grok's page.
+  await page.goto(`${base}/settings/grok?section=defaults`)
   const account = page.getByRole('combobox', { name: 'Compte' })
   await account.waitFor()
   await account.click()
@@ -132,7 +137,7 @@ try {
   assert.equal(usage.windows[0]?.id, 'credits')
 
   // Sign-out returns account to pending and removes its sign-in.
-  await page.goto(`${base}/settings/comptes-grok`)
+  await page.goto(`${base}/settings/grok?section=accounts`)
   await page.getByRole('button', { name: 'Déconnecter ce compte' }).click()
   await page.getByText('Non connecté').waitFor({ timeout: 30000 })
   assert.equal((await (await context.request.get(`${base}/api/grok-accounts`)).json()).accounts[0].status, 'pending')
@@ -156,7 +161,7 @@ try {
   await mobile.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
   await mobile.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
   const phone = await mobile.newPage()
-  await phone.goto(`${base}/settings/comptes-grok`)
+  await phone.goto(`${base}/settings/grok?section=accounts`)
   await phone.getByText('Perso', { exact: true }).waitFor()
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await phone.screenshot({ path: '/var/tmp/sillage-grok-accounts-mobile.png' })

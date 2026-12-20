@@ -139,7 +139,7 @@ export function writeRemoteAccess(db: Db, settings: RemoteAccessSettings): void 
 }
 
 /**
- * Model endpoints declared for OpenCode (Settings › OpenCode providers); see
+ * Model endpoints declared for OpenCode (Settings › OpenCode › Endpoints); see
  * `agents/opencode/custom-providers.ts`. Kept out of `AppSettingsDto`: entries are added and
  * removed one at a time with their own checks, not patched by the generic settings form. An
  * entry that no longer validates is dropped rather than handed to OpenCode.

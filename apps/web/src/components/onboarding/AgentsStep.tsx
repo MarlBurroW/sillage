@@ -7,7 +7,7 @@ import { useExtraAccounts, type ExtraAccountAgent } from '../../lib/extra-accoun
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useAgentsUsage } from '../../lib/usage'
 import { useFirstRunAgent } from '../../lib/welcome'
-import { AddAccountCard as ClaudeAddAccountCard } from '../../routes/ClaudeAccountsSettingsPage'
+import { AddAccountCard as ClaudeAddAccountCard } from '../cli-settings/ClaudeAccountsTab'
 import { LoginControls } from '../AccountLogin'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { AgentInstallProgress } from '../AgentInstallProgress'

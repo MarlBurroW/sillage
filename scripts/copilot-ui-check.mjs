@@ -88,17 +88,39 @@ try {
   await writeFile(config, ['codex', 'opencode', 'grok', 'antigravity'].map((agent) => `[agents.${agent}]\nenabled = false\n`).join('') + `[agents.copilot]\nbinary = "${binary}"\n`)
   browser = await chromium.launch({ chromiumSandbox: true })
   const errors = []
+  // Desktop serves its web itself, and its origin guard turns away what Vite relays: it gets a
+  // build of its own, in this check's folder rather than apps/web/dist, which other checks serve.
+  // It builds while the Server edition runs behind the Vite dev server.
+  const webDist = join(data, 'web-dist')
+  const build = run([join(webDir, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', webDist], webDir, { ...process.env, NODE_ENV: 'production' })
+  const built = once(build, 'exit')
+  built.catch(() => {})
   for (const profile of ['server', 'desktop']) {
     const port = await freePort()
-    const env = { ...process.env, NODE_ENV: 'development', SILLAGE_PORT: String(port), SILLAGE_HOST: '127.0.0.1', SILLAGE_PROFILE: profile, SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, profile), SILLAGE_WEB_ROOT: join(webDir, 'dist'), ...(profile === 'desktop' ? { SILLAGE_HANDSHAKE_FD: '3' } : {}) }
+    const env = { ...process.env, NODE_ENV: 'development', SILLAGE_PORT: String(port), SILLAGE_HOST: '127.0.0.1', SILLAGE_PROFILE: profile, SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, profile), SILLAGE_WEB_ROOT: profile === 'desktop' ? webDist : join(data, 'web'), ...(profile === 'desktop' ? { SILLAGE_HANDSHAKE_FD: '3' } : {}) }
+    // Inherited from the daemon in an agent's shell, they would let this scratch server act on the
+    // production install.
+    delete env.SILLAGE_INSTALL_DIR
+    delete env.SILLAGE_UPDATE_CHANNEL
+    if (profile === 'desktop') {
+      const [code] = await built
+      assert.equal(code, 0, build.diagnostics)
+    }
     const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env, profile === 'desktop' ? ['pipe', 'pipe', 'pipe', 'pipe'] : 'pipe')
     const handshake = profile === 'desktop' ? new Promise((resolve, reject) => {
       let buffer = ''
       server.stdio[3].on('data', (chunk) => { buffer += chunk; if (buffer.includes('\n')) resolve(JSON.parse(buffer.split('\n')[0])) })
       server.once('exit', () => reject(new Error(server.diagnostics)))
     }) : null
-    const base = `http://127.0.0.1:${port}`
-    await ready(base + '/api/health', server)
+    let base = `http://127.0.0.1:${port}`
+    const waits = [ready(base + '/api/health', server)]
+    if (profile === 'server') {
+      const webPort = await freePort()
+      const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
+      base = `http://127.0.0.1:${webPort}`
+      waits.push(ready(base, vite))
+    }
+    await Promise.all(waits)
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', serviceWorkers: 'block' })
     await context.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
     if (handshake) {
@@ -125,8 +147,7 @@ try {
     assert.equal(copilot.version, '1.0.129')
     const models = await json(await context.request.get(base + '/api/agents/copilot/models'))
     assert.deepEqual(models.models.map((model) => model.value), ['auto', 'gpt-test'])
-    await page.goto(base + '/settings/cli')
-    await page.getByRole('radio', { name: /GitHub Copilot/ }).click()
+    await page.goto(base + '/settings/copilot?section=defaults')
     await page.getByRole('combobox', { name: 'Modèle', exact: true }).click()
     await page.getByRole('option', { name: /Auto/ }).first().waitFor()
     await page.getByRole('option', { name: /GPT Test/ }).click()
@@ -281,9 +302,9 @@ try {
     await delay(400)
     assert.ok(await fits(), 'The conversation must not overflow on a phone')
     await page.screenshot({ path: `/var/tmp/sillage-copilot-${profile}-phone-conversation.png` })
-    await page.goto(base + '/settings/cli')
-    await page.getByRole('radio', { name: /GitHub Copilot/ }).waitFor()
-    assert.ok(await fits(), 'The defaults page must not overflow on a phone')
+    await page.goto(base + '/settings/copilot?section=defaults')
+    await page.getByRole('combobox', { name: 'Modèle', exact: true }).waitFor()
+    assert.ok(await fits(), 'The defaults tab must not overflow on a phone')
     await page.screenshot({ path: `/var/tmp/sillage-copilot-${profile}-phone-defaults.png` })
     await context.close()
     await rm(join(data, 'rpc.jsonl'), { force: true })
