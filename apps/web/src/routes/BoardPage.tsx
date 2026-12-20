@@ -326,7 +326,7 @@ export function BoardPage() {
 
   if (!projectId) return null
   if (projectsPending) return <PageLoading label={t('board.loading')} />
-  if (!projects) return <PageLoadError retry={() => void reloadProjects()} />
+  if (!projects) return <PageLoadError retry={() => reloadProjects()} />
   // Before the cards: a missing project's board answers 404, which no retry will fix.
   if (!project) return <PageNotFound title={t('project.notFound')} />
   if (isPending) return <PageLoading label={t('board.loading')} />

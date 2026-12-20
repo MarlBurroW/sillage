@@ -29,10 +29,10 @@ export function PageLoading({ label }: { label?: string }) {
   </div>
 }
 
-export function PageLoadError({ retry }: { retry: () => void }) {
+export function PageLoadError({ retry }: { retry: () => unknown }) {
   return <div className="flex h-full flex-col">
     <div className="flex min-h-14 shrink-0 items-center border-b border-line px-4"><MobileNavigationButton /></div>
-    <LoadError retry={retry} />
+    <LoadError retry={retry} layout="page" />
   </div>
 }
 

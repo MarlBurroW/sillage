@@ -289,7 +289,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   if (!conversation && isNotFound(conversationError)) {
     return <PageNotFound title={t('conversation.notFound')} back={{ to: newConversationPath(projectId ?? null), label: t('draft.title') }} />
   }
-  if (!conversation) return <PageLoadError retry={() => void reloadConversation()} />
+  if (!conversation) return <PageLoadError retry={() => reloadConversation()} />
   if (!config) return null
 
   const isOwner = conversation.userId === user?.id

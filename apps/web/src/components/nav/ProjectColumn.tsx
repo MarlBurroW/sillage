@@ -122,7 +122,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
       </ColumnHeading>
       {filterOpen && <div className="sidebar-session-filter"><Search size={14} /><input ref={filterInput} type="search" value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setFilterOpen(false); setFilter('') } }} aria-label={t('shell.sessions.search')} placeholder={t('shell.sessions.search')} /><IconButton label={t('shell.sessions.clear')} size="sm" onClick={() => { setFilter(''); filterInput.current?.focus() }}><X size={13} /></IconButton></div>}
       <div className="nav-column-scroll" data-sidebar-session-scroll={project.id}>
-        {sessions.isPending ? <SessionListLoading /> : !sessions.data ? <LoadError retry={() => void sessions.refetch()} /> : <>
+        {sessions.isPending ? <SessionListLoading /> : !sessions.data ? <LoadError retry={() => sessions.refetch()} /> : <>
           <TopicCreationContext.Provider value={(conversationId) => setCreatingTopic({ conversationId })}>
             <TopicList projectId={project.id} active={active} matches={matches} filtering={Boolean(query)} toggleFavorite={toggleFavorite}
               creating={creatingTopic} onCreated={() => setCreatingTopic(null)} />

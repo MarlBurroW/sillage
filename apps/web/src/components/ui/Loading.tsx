@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
+import { CloudOff, RotateCw } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { useTranslate } from '../../lib/i18n'
-import { Button } from './Button'
+import { Button, IconButton } from './Button'
+import { EmptyState } from './feedback'
 import { cx } from './cx'
 
 export function Skeleton({ className }: { className?: string }) {
@@ -14,10 +16,27 @@ export function LoadingStatus({ label, children, className }: { label: string; c
   </div>
 }
 
-export function LoadError({ retry }: { retry: () => void }) {
+/**
+ * A failed load, shown where the content would be. In a navigation column it takes the shape of the
+ * column's own empty row (one faint line, a quiet retry); `page` centers it like the other page states.
+ * The retry spins until the refetch settles, so a second failure does not look like a dead button.
+ */
+export function LoadError({ retry, layout = 'inline' }: { retry: () => unknown; layout?: 'inline' | 'page' }) {
   const t = useTranslate()
-  return <div role="alert" className="space-y-2 p-4 text-sm text-ink-soft">
-    <p>{t('common.loadError')}</p>
-    <Button variant="secondary" size="sm" onClick={retry}>{t('editor.retry')}</Button>
+  const [busy, setBusy] = useState(false)
+  const onRetry = () => {
+    setBusy(true)
+    void Promise.resolve(retry()).catch(() => undefined).finally(() => setBusy(false))
+  }
+  if (layout === 'page') {
+    return <div role="alert"><EmptyState icon={<CloudOff size={22} />} title={t('common.loadError')}
+      action={<Button variant="secondary" icon={<RotateCw size={15} />} busy={busy} onClick={onRetry}>{t('editor.retry')}</Button>} /></div>
+  }
+  return <div role="alert" className="flex items-center gap-2 py-1.5 pl-3 pr-1.5 text-xs text-ink-faint">
+    <CloudOff size={14} aria-hidden="true" className="shrink-0" />
+    <span className="min-w-0 flex-1">{t('common.loadError')}</span>
+    <IconButton label={t('editor.retry')} size="sm" disabled={busy} onClick={onRetry}>
+      <RotateCw size={14} className={cx(busy && 'motion-safe:animate-spin')} />
+    </IconButton>
   </div>
 }

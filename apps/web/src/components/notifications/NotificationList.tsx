@@ -20,7 +20,7 @@ export function NotificationList({ onOpen }: {
   const history = useNotificationHistory()
   const muted = useIsMuted()
   if (history.isPending) return null
-  if (history.isError) return <LoadError retry={() => void history.refetch()} />
+  if (history.isError) return <LoadError retry={() => history.refetch()} />
   const entries = history.data.pages.flatMap((page) => page.notifications)
   return (
     <>

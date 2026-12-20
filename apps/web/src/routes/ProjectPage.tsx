@@ -98,7 +98,7 @@ export function ProjectPage() {
   const t = useTranslate()
   const project = projects?.find((p) => p.id === projectId)
   if (isPending) return <PageLoading />
-  if (!projects) return <PageLoadError retry={() => void refetch()} />
+  if (!projects) return <PageLoadError retry={() => refetch()} />
   if (!project) return <PageNotFound title={t('project.notFound')} menu={false} />
 
   return <ProjectWorkspace key={project.id} project={project} hasConversations={Boolean(conversations?.some((c) => c.projectId === project.id))} />

@@ -317,7 +317,7 @@ export function DraftConversationPage() {
   }
 
   if (projectId && projectPending) return <PageLoading />
-  if (projectId && !projects) return <PageLoadError retry={() => void reloadProject()} />
+  if (projectId && !projects) return <PageLoadError retry={() => reloadProject()} />
   if (projectId && !project) return <PageNotFound title={t('project.notFound')} />
 
   return (
