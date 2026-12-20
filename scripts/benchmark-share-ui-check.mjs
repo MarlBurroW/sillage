@@ -155,8 +155,12 @@ async function seed(dataDir) {
   const inputs = join(dataDir, 'benchmarks', 'cafe', 'inputs')
   await mkdir(inputs, { recursive: true })
   await writeFile(join(inputs, '1-ardoise.svg'), sketch)
-  db.prepare('update benchmarks set inputs = ? where id = ?')
-    .run(JSON.stringify([{ storedAs: '1-ardoise.svg', filename: 'ardoise.svg', mimeType: 'image/svg+xml', sizeBytes: Buffer.byteLength(sketch) }]), 'cafe')
+  const notes = 'Horaires : 8 h – 18 h, fermé le lundi.\n'
+  await writeFile(join(inputs, '2-horaires.txt'), notes)
+  db.prepare('update benchmarks set inputs = ? where id = ?').run(JSON.stringify([
+    { storedAs: '1-ardoise.svg', filename: 'ardoise.svg', mimeType: 'image/svg+xml', sizeBytes: Buffer.byteLength(sketch) },
+    { storedAs: '2-horaires.txt', filename: 'horaires.txt', mimeType: 'text/plain', sizeBytes: Buffer.byteLength(notes) },
+  ]), 'cafe')
   const durations = [[92_000, 104_000], [58_000, 61_000], [141_000, 133_000], [47_000, 52_000]]
   for (const [index, variant] of variants.entries()) {
     for (const repetition of [1, 2]) {
@@ -332,6 +336,11 @@ async function checkSharing(page, context, base, profile, canPublish) {
   await page.goto(base + '/benchmarks/cafe')
   // The prompt's picture shows under it, on a phone too, and opens in the image viewer (card:346).
   await page.waitForFunction(() => document.querySelector('[data-benchmark-inputs] img')?.naturalWidth > 0)
+  // A file that is not a picture goes by name and size, and downloads.
+  const file = page.locator('[data-benchmark-input-file]')
+  assert.match((await file.innerText()).replace(/\s+/g, ' '), /^horaires\.txt \d+ octets$/)
+  const [download] = await Promise.all([page.waitForEvent('download'), file.click()])
+  assert.equal(download.suggestedFilename(), 'horaires.txt')
   await shot('wide-brief')
   await page.locator('[data-benchmark-inputs] button').click()
   await page.getByRole('dialog').waitFor()

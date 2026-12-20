@@ -1,5 +1,5 @@
-import { Pencil, ChevronDown, CopyPlus, Download, Eye, EyeOff, FileText, FlaskConical, ListPlus, MessageSquareReply, MonitorPlay, RotateCcw, Share2, Square, Trash2 } from 'lucide-react'
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, CopyPlus, Download, Eye, EyeOff, FileText, FlaskConical, ListOrdered, ListPlus, MessageSquareReply, MonitorPlay, RotateCcw, Share2, SlidersHorizontal, Square, Trash2 } from 'lucide-react'
+import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { Link, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -46,10 +46,10 @@ import {
   useWaitingRuns,
   type MetricKey,
 } from '../lib/benchmarks'
-import { formatBytes } from '../lib/format'
+import { formatBytes, formatMinutes } from '../lib/format'
 import { downloadText } from '../lib/download'
 import { relativeDate } from '../lib/dates'
-import { locale, useTranslate } from '../lib/i18n'
+import { locale, useTranslate, type MessageKey } from '../lib/i18n'
 
 // Only people who share, continue or compare pay for these: they stay out of the page's chunk.
 const BenchmarkShareDialog = lazyWithReload(() => import('../components/benchmark/BenchmarkShareDialog'))
@@ -342,28 +342,23 @@ function BenchmarkView({ id }: { id: string }) {
             </Banner>
           ) : null}
 
-          <section className="grid gap-x-8 gap-y-3 rounded-lg border border-line px-4 py-3 lg:grid-cols-[minmax(0,1fr)_auto]" data-benchmark-brief>
-            <div className="min-w-0">
-              <Prompt text={benchmark.prompt} />
-              <InputPictures benchmark={benchmark} />
+          <section className="rounded-lg border border-line px-4 py-3" data-benchmark-brief>
+            <Prompt text={benchmark.prompt} />
+            <InputFiles benchmark={benchmark} />
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3">
+              <RunFacts benchmark={benchmark} />
+              {/* Each button names what it changes: one pencil beside the duration used to edit three settings. */}
+              <div className="flex gap-1.5">
+                <Button size="sm" variant="secondary" icon={<ListOrdered size={14} />} title={t('benchmark.page.editLineup')} onClick={() => setLineup('edit')} data-benchmark-lineup-edit>
+                  {t('benchmark.page.variants')}
+                </Button>
+                <Button size="sm" variant="secondary" icon={<SlidersHorizontal size={14} />} title={t('benchmark.settings.edit')} onClick={openSettings} data-benchmark-settings-edit>
+                  {t('benchmark.settings.action')}
+                </Button>
+              </div>
             </div>
-            <dl className="flex flex-wrap content-start items-center gap-x-6 gap-y-1 text-xs text-ink-soft lg:max-w-md lg:justify-end">
-              <Fact label={t('benchmark.page.variants')}>{benchmark.variants.length}
-                {/* Continuing a benchmark: order, names, new models and removals in one dialog. */}
-                <IconButton size="sm" label={t('benchmark.page.editLineup')} onClick={() => setLineup('edit')} data-benchmark-lineup-edit><Pencil size={13} /></IconButton></Fact>
-              <Fact label={t('benchmark.form.repetitions')}>{benchmark.repetitions}</Fact>
-              <Fact label={t('benchmark.form.concurrency')}>{benchmark.concurrency}</Fact>
-              <Fact label={t('schedule.form.maxDuration')}>{benchmark.maxDurationMinutes}
-                {/* One control for the three: they are changed together and saved in one request. */}
-                <IconButton size="sm" label={t('benchmark.settings.edit')} onClick={openSettings}><Pencil size={13} /></IconButton></Fact>
-              {benchmark.inputs.length ? (
-                <Fact label={t('benchmark.form.inputs')}>
-                  {benchmark.inputs.map((input) => `${input.filename} (${formatBytes(input.sizeBytes)})`).join(', ')}
-                </Fact>
-              ) : null}
-            </dl>
             {benchmark.checkScript ? (
-              <details className="col-span-full border-t border-line pt-2">
+              <details className="mt-3 border-t border-line pt-2">
                 <summary className="cursor-pointer text-xs text-ink-faint hover:text-ink">{t('benchmark.form.check')}</summary>
                 <pre className="mt-2 overflow-x-auto rounded bg-sunken px-3 py-2 font-mono text-xs text-ink-soft">{benchmark.checkScript}</pre>
               </details>
@@ -520,22 +515,55 @@ function Prompt({ text }: { text: string }) {
   )
 }
 
-/** The prompt's pictures, as every variant received them: a reference image is part of the request. */
-function InputPictures({ benchmark }: { benchmark: BenchmarkDto }) {
-  const images = benchmark.inputs.flatMap((input, index) => (benchmarkInputIsImage(input) ? [{ src: benchmarkInputUrl(benchmark.id, index), alt: input.filename }] : []))
-  if (images.length === 0) return null
+/**
+ * The prompt's starting files, as every variant received them: a reference picture is part of the
+ * request, so pictures show as thumbnails; other files go by name, to download.
+ */
+function InputFiles({ benchmark }: { benchmark: BenchmarkDto }) {
+  const entries = benchmark.inputs.map((input, index) => ({ input, src: benchmarkInputUrl(benchmark.id, index) }))
+  if (entries.length === 0) return null
+  const images = entries.flatMap(({ input, src }) => (benchmarkInputIsImage(input) ? [{ src, alt: input.filename }] : []))
   return (
-    <div className="mt-2 flex flex-wrap gap-2" data-benchmark-inputs>
+    <div className="mt-2 flex flex-wrap items-end gap-2" data-benchmark-inputs>
       <ImageGallery images={images} maxHeight={80} className="h-20 w-auto max-w-48 rounded border border-line object-cover" />
+      {entries.filter(({ input }) => !benchmarkInputIsImage(input)).map(({ input, src }) => (
+        <a
+          key={src}
+          href={src}
+          download={input.filename}
+          className="inline-flex max-w-72 items-center gap-1.5 rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-surface-high hover:text-ink"
+          data-benchmark-input-file
+        >
+          <FileText size={13} className="shrink-0" />
+          <span className="truncate">{input.filename}</span>
+          <span className="shrink-0 text-ink-faint">{formatBytes(input.sizeBytes)}</span>
+        </a>
+      ))}
     </div>
   )
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+/**
+ * How the benchmark runs, read as one sentence: “4 variants · 2 runs each · 2 in parallel · 20 min
+ * max per run”. Each part keeps its number and words together, so a narrow screen wraps between them.
+ */
+function RunFacts({ benchmark }: { benchmark: BenchmarkDto }) {
+  const t = useTranslate()
+  const count = (value: number, one: MessageKey, other: MessageKey) => ({ value: String(value), label: t(value === 1 ? one : other) })
+  const facts = [
+    count(benchmark.variants.length, 'benchmark.page.fact.variants.one', 'benchmark.page.fact.variants.other'),
+    count(benchmark.repetitions, 'benchmark.page.fact.repetitions.one', 'benchmark.page.fact.repetitions.other'),
+    count(benchmark.concurrency, 'benchmark.page.fact.concurrency.one', 'benchmark.page.fact.concurrency.other'),
+    { value: formatMinutes(benchmark.maxDurationMinutes), label: t('benchmark.page.fact.duration') },
+  ]
   return (
-    <div className="flex items-center gap-1.5">
-      <dt className="text-ink-faint">{label}</dt>
-      <dd className="flex items-center gap-1.5 font-medium text-ink">{children}</dd>
-    </div>
+    <p className="min-w-56 flex-1 text-[0.8125rem] text-ink-soft tabular-nums" data-benchmark-facts>
+      {facts.map((fact, index) => (
+        <Fragment key={index}>
+          {index ? <> <span aria-hidden className="mx-1 text-line-strong">·</span> </> : null}
+          <span className="whitespace-nowrap"><b className="font-semibold text-ink">{fact.value}</b> {fact.label}</span>
+        </Fragment>
+      ))}
+    </p>
   )
 }

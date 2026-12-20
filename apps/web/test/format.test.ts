@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formatAgo, formatBytes, formatClock, formatCompactCount, formatContextWindow, formatCount, formatDuration, formatTokens, formatUsd } from '../src/lib/format'
+import { formatAgo, formatBytes, formatClock, formatCompactCount, formatContextWindow, formatCount, formatDuration, formatMinutes, formatTokens, formatUsd } from '../src/lib/format'
 
 /**
  * French separates with no-break spaces, narrow or not depending on the ICU version and the unit:
@@ -60,6 +60,10 @@ test('the turn clock reads like a clock, without decimals that flicker each seco
   assert.equal(formatClock(134_900), '2:14')
   assert.equal(formatClock(3_734_000), '1:02:14')
   assert.equal(formatClock(-5), '0:00')
+})
+
+test('minute limits name hours once they reach one', () => {
+  assert.deepEqual([1, 20, 59, 60, 90, 120, 240].map(formatMinutes), ['1 min', '20 min', '59 min', '1 h', '1 h 30 min', '2 h', '4 h'])
 })
 
 test('ages round down to the useful unit', () => {

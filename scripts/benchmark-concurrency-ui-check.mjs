@@ -79,14 +79,15 @@ async function checkResults(page, base, profile) {
     await page.setViewportSize(viewport)
     await page.evaluate(() => { localStorage.removeItem('sillage.benchmark.blind.comparison'); localStorage.removeItem('sillage.benchmark.outputs') })
     await page.goto(base + '/benchmarks/comparison')
-    const facts = page.locator('dl').filter({ hasText: 'Exécutions simultanées' })
+    const facts = page.locator('[data-benchmark-facts]')
     await facts.waitFor()
-    const aligned = await facts.evaluate((dl) => [...dl.children].map((fact) => {
-      const label = fact.querySelector('dt').getBoundingClientRect()
-      const value = fact.querySelector('dd').getBoundingClientRect()
-      return Math.abs(label.y + label.height / 2 - value.y - value.height / 2) < 2
-    }))
-    assert.ok(aligned.every(Boolean), 'labels and values stay vertically aligned')
+    assert.equal((await facts.innerText()).replace(/\s+/g, ' '), '3 variantes · 2 runs chacune · 10 en parallèle · 20 min max par run')
+    // Wide, the two buttons sit on the sentence's line; on a phone they wrap below it, never past the edge.
+    const sentence = await facts.boundingBox()
+    const buttons = await page.locator('[data-benchmark-settings-edit]').boundingBox()
+    if (size === 'desktop') assert.ok(Math.abs(sentence.y + sentence.height / 2 - buttons.y - buttons.height / 2) < 4, 'the buttons sit on the sentence line')
+    else assert.ok(buttons.y >= sentence.y + sentence.height, 'the buttons wrap below the sentence')
+    assert.ok(buttons.x + buttons.width <= viewport.width, 'the buttons stay on screen')
     const run = page.locator('[data-benchmark-run]').first()
     await run.waitFor()
     // Large counts read compact ("62,2 k"); the exact value stays in the tooltip.
@@ -225,8 +226,13 @@ try {
       await page.getByRole('heading', { name: 'Parallélisme configurable', exact: true }).waitFor()
       // Scrolling the page must take the tabs away with it: pinned, they covered what was being read.
       assert.notEqual(await page.getByRole('tablist').evaluate((list) => getComputedStyle(list).position), 'sticky')
+      // The brief reads as one sentence, and each button names what it changes.
+      const facts = page.locator('[data-benchmark-facts]')
+      assert.match((await facts.innerText()).replace(/\s+/g, ' '), /^\d+ variantes? · 1 run chacune · 7 en parallèle · 20 min max par run$/)
+      const edit = page.locator('[data-benchmark-settings-edit]')
+      assert.equal(await edit.innerText(), 'Réglages')
+      assert.equal(await page.locator('[data-benchmark-lineup-edit]').innerText(), 'Variantes')
       // One dialog adjusts the three run settings, in one request.
-      const edit = page.getByRole('button', { name: 'Modifier les réglages d’exécution', exact: true })
       await edit.click()
       const dialog = page.getByRole('dialog')
       const fields = {
@@ -244,15 +250,17 @@ try {
       }
       await fields.repetitions.fill('3')
       await fields.concurrency.fill('2')
-      await fields.duration.fill('45')
+      await fields.duration.fill('90')
       await page.screenshot({ path: join(shots, profile + '-' + size + '-edit.png') })
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       await save.click()
       await dialog.waitFor({ state: 'detached' })
-      const facts = await page.locator('[data-benchmark-brief] dl').innerText()
-      assert.match(facts.replace(/\s+/g, ' '), /Runs par variante 3 Exécutions simultanées 2 Durée maximale \(min\) 45/)
+      // A limit past an hour reads in hours; the sentence wraps between its parts, never past the screen.
+      assert.match((await facts.innerText()).replace(/\s+/g, ' '), /· 3 runs chacune · 2 en parallèle · 1 h 30 min max par run$/)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await page.screenshot({ path: join(shots, profile + '-' + size + '-brief.png') })
       await edit.click()
-      assert.deepEqual([await fields.repetitions.inputValue(), await fields.concurrency.inputValue(), await fields.duration.inputValue()], ['3', '2', '45'])
+      assert.deepEqual([await fields.repetitions.inputValue(), await fields.concurrency.inputValue(), await fields.duration.inputValue()], ['3', '2', '90'])
       await page.keyboard.press('Escape')
     }
   }

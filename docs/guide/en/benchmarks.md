@@ -82,6 +82,11 @@ exists, for a model that came out since: its runs are marked with the date they 
 they may have run on another CLI release. {{ui:benchmark.page.newFrom}} starts a new benchmark from
 this one.
 
+Under the prompt, one line sums up how the benchmark runs. Beside it, {{ui:benchmark.page.variants}}
+reorders, renames or removes variants, and {{ui:benchmark.settings.action}} changes the runs per
+variant, the parallel runs and the maximum duration: more runs per variant queue new ones, even on a
+finished benchmark.
+
 ## Compare the outputs
 
 Under {{ui:benchmark.tab.outputs}}, the files each run produced, and its final answer, sit side by

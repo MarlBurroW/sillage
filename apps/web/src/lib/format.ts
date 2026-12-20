@@ -100,6 +100,17 @@ export function formatClock(ms: number): string {
 }
 
 /**
+ * A limit set in minutes, as people say it: “45 min”, “2 h”, “1 h 30 min”. A benchmark run may last
+ * four hours, and “240 min” has to be divided in one's head. Units are the same in French and English.
+ */
+export function formatMinutes(minutes: number): string {
+  const whole = Math.round(minutes)
+  if (whole < 60) return `${whole} min`
+  const rest = whole % 60
+  return rest ? `${Math.floor(whole / 60)} h ${rest} min` : `${whole / 60} h`
+}
+
+/**
  * An age or a time left at a glance: minutes, then whole hours. Units are identical in French and
  * English; callers translate only the surrounding phrase (“{ago} ago”).
  */

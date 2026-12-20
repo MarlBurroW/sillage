@@ -1,5 +1,5 @@
 ---
-source: ae89aeab64d6
+source: 3818c6ca8b27
 title: Comparer des agents et des modèles sur le même prompt
 nav: Benchmarks
 summary: Lance un même prompt sur plusieurs agents, modèles et niveaux d’effort, compare mesures et productions côte à côte, relance et commente les exécutions, puis partage le résultat ou présente-le en diaporama.
@@ -92,6 +92,11 @@ La page du benchmark a des onglets :
 existant, pour un modèle sorti depuis : ses exécutions portent la date d’ajout, car elles ont pu
 tourner sur une autre version du CLI. {{ui:benchmark.page.newFrom}} démarre un nouveau benchmark à
 partir de celui-ci.
+
+Sous le prompt, une ligne résume comment le benchmark s’exécute. À côté,
+{{ui:benchmark.page.variants}} réordonne, renomme ou retire des variantes, et
+{{ui:benchmark.settings.action}} change les runs par variante, les exécutions simultanées et la durée
+maximale : augmenter les runs par variante en met de nouveaux en file, même sur un benchmark terminé.
 
 ## Comparer les productions
 

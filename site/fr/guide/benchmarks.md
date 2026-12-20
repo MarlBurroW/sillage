@@ -89,6 +89,11 @@ existant, pour un modèle sorti depuis : ses exécutions portent la date d’ajo
 tourner sur une autre version du CLI. **Nouveau benchmark à partir de celui-ci** démarre un nouveau benchmark à
 partir de celui-ci.
 
+Sous le prompt, une ligne résume comment le benchmark s’exécute. À côté,
+**Variantes** réordonne, renomme ou retire des variantes, et
+**Réglages** change les runs par variante, les exécutions simultanées et la durée
+maximale : augmenter les runs par variante en met de nouveaux en file, même sur un benchmark terminé.
+
 ## Comparer les productions
 
 Sous **Productions**, les fichiers produits par chaque exécution, et sa réponse finale,
