@@ -72,7 +72,7 @@ Give it a **Name** and click **Create project**. Later, the **Add to the rail** 
 
 ## 6. Start a first conversation
 
-1. Open the project in the rail, then click the **New session** button in its column.
+1. Open the project in the rail, then click the **New conversation** button in its column.
 2. Under **Agent**, pick the agent that will work. If you told the welcome conversation you are not technical, the page shows only the agent you last talked to and the composer; **More options** shows the other agents and settings, and **Fewer options** folds them back.
 3. Write in the composer and send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line.
 

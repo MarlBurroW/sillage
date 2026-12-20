@@ -13,7 +13,7 @@ Une discussion est une conversation qui n'appartient à aucun projet. Utilise-la
 ## Démarrer une discussion
 
 1. Clique sur **Discussions** dans le rail (son indication dit **Hors projet**).
-2. Clique sur le plus à côté du titre, **Nouvelle discussion**.
+2. Clique sur **Nouvelle discussion** au-dessus de la liste des discussions.
 3. Choisis l'agent et le compte, puis écris ton premier message, comme dans toute nouvelle conversation.
 
 L'en-tête affiche **Discussion personnelle · sans projet**. Une discussion n'a ni dossier de projet à choisir, ni worktree, ni carte du board, ni topic : ces notions appartiennent aux projets. La liste contient tes discussions, les archivées étant repliées en bas.

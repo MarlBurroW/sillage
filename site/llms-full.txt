@@ -76,7 +76,7 @@ Give it a **Name** and click **Create project**. Later, the **Add to the rail** 
 
 ### 6. Start a first conversation
 
-1. Open the project in the rail, then click the **New session** button in its column.
+1. Open the project in the rail, then click the **New conversation** button in its column.
 2. Under **Agent**, pick the agent that will work. If you told the welcome conversation you are not technical, the page shows only the agent you last talked to and the composer; **More options** shows the other agents and settings, and **Fewer options** folds them back.
 3. Write in the composer and send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line.
 
@@ -159,7 +159,9 @@ A row of icons under the project name. Each has a tooltip, and most show a count
 
 #### The sessions list
 
-Under the bar, **Sessions** lists the project's conversations, grouped under topics when you use them ([topics](topics.md)). Three buttons sit in its heading: **Filter sessions**, **New topic** and **New session**. Archived sessions are in a folded section below, headed by their count. How a row looks is a setting ([appearance-and-preferences](appearance-and-preferences.md)).
+Click **New conversation** just below the view bar to start a conversation in the project. In **Discussions**, **New discussion** opens a personal discussion in the same spot above the list.
+
+The **Sessions** heading has two buttons, **Filter sessions** and **New topic**. The list groups conversations by [topic](topics.md) when you use them. Archived sessions are in a folded section below, headed by their count. How a row looks is a setting ([appearance-and-preferences](appearance-and-preferences.md)).
 
 ### The conversation
 
@@ -849,7 +851,7 @@ A conversation is one session of one agent: Claude Code, Codex, OpenCode, Grok B
 
 ### Start a conversation
 
-1. Open a project, then click **New session** in its column (or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>O</kbd> on a Mac). For a conversation outside any project, see [personal discussions](personal-discussions.md).
+1. Open a project, then click **New conversation** in its column (or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>O</kbd> on a Mac). For a conversation outside any project, see [personal discussions](personal-discussions.md).
 2. Under **Agent**, pick the agent. A tile shows when you last used it in this project. An agent whose CLI is missing offers an install button; **Don't offer again** hides it.
 3. Under **Account**, pick the account the session starts on, if you have several. See [agent accounts](agent-accounts.md).
 4. Under **Working directory**, choose where the agent works (see below). This list appears only when the project is a Git repository.
@@ -1399,7 +1401,7 @@ A discussion is a conversation that does not belong to any project. Use it to ex
 ### Start a discussion
 
 1. Click **Discussions** in the rail (its hint reads **Outside any project**).
-2. Click the plus next to the heading, **New discussion**.
+2. Click **New discussion** above the list of discussions.
 3. Pick the agent and account, then write your first message, as in any new conversation.
 
 The header shows **Personal discussion · no project**. A discussion has no project folder to choose and no worktree, board card or topic: those belong to projects. The list holds your discussions, with archived ones folded at the bottom.

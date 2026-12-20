@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { t } from './checks/harness.mjs'
 import { defaultConfigFor, DEFAULT_ONBOARDING } from '../packages/protocol/src/index.ts'
 
 // Exercise the real routes and components on disposable Server and Desktop instances, each with
@@ -54,6 +55,10 @@ async function exercise(profile, base, handshake) {
   await page.getByText('Modifications récentes', { exact: true }).click()
   await page.getByText(new RegExp(`${note}.md ·`)).waitFor()
   await shot(page, `${profile}-memory`)
+  const startDiscussion = page.locator('[data-nav-column="discussions"]').getByRole('link', { name: t('discussions.new'), exact: true })
+  assert.equal(await startDiscussion.innerText(), t('discussions.new'))
+  await startDiscussion.click()
+  await page.waitForURL('**/discussions/new')
 
   await page.goto(`${base}/discussions/${session.id}`)
   await page.locator('header').getByRole('button', { name: 'Créer un projet', exact: true }).click()
@@ -107,6 +112,10 @@ async function exercise(profile, base, handshake) {
   await page.goto(`${base}/discussions/memory`)
   await page.getByRole('button', { name: 'Ajouter un souvenir' }).waitFor()
   await shot(page, `${profile}-phone-memory`)
+  await page.locator('[data-navigation-trigger]').click()
+  await startDiscussion.click()
+  await page.waitForURL('**/discussions/new')
+  await page.locator('aside[aria-hidden="true"]').waitFor({ state: 'attached' })
   await json(await context.request.delete(`${base}/api/conversations/${session.id}`))
   await page.goto(`${base}/discussions/files`)
   await page.getByRole('button', { name: session.title, exact: true }).click()

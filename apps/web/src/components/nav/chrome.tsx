@@ -1,8 +1,9 @@
-import { PanelLeftClose, X } from 'lucide-react'
+import { newConversationPath } from '@sillage/protocol'
+import { PanelLeftClose, Plus, X } from 'lucide-react'
 import { createContext, useContext, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { useTranslate } from '../../lib/i18n'
-import { IconButton } from '../ui'
+import { buttonClass, IconButton } from '../ui'
 
 /** What every column needs from the shell, without threading it through each list. */
 type NavChrome = {
@@ -38,6 +39,17 @@ export function ColumnHead({ title, lead, actions }: { title: ReactNode; lead?: 
           : <IconButton label={t('shell.nav.close')} onClick={onClose}><X size={18} /></IconButton>}
       </span>
     </div>
+  )
+}
+
+export function NewConversationLink({ projectId }: { projectId: string | null }) {
+  const t = useTranslate()
+  const { onNavigate } = useNavChrome()
+  return (
+    <NavLink to={newConversationPath(projectId)} onClick={onNavigate} className={buttonClass({ size: 'sm', className: 'nav-new-conversation' })}>
+      <Plus size={16} className="shrink-0" />
+      <span className="whitespace-normal text-balance">{projectId === null ? t('discussions.new') : t('draft.title')}</span>
+    </NavLink>
   )
 }
 

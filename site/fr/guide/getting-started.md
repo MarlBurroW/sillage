@@ -72,7 +72,7 @@ Donne-lui un **Nom** et clique sur **Créer le projet**. Plus tard, l’entrée 
 
 ## 6. Lancer une première conversation
 
-1. Ouvre le projet dans le rail, puis clique sur le bouton **Nouvelle session** de sa colonne.
+1. Ouvre le projet dans le rail, puis clique sur le bouton **Nouvelle conversation** de sa colonne.
 2. Sous **Agent**, choisis l’agent qui va travailler. Si tu as dit à la discussion de bienvenue que tu n’es pas technique, la page montre seulement l’agent à qui tu as parlé en dernier et le composeur ; **Plus d’options** montre les autres agents et réglages, et **Moins d’options** les replie.
 3. Écris dans le composeur et envoie. <kbd>Entrée</kbd> envoie, <kbd>Maj</kbd> <kbd>Entrée</kbd> ajoute une ligne.
 

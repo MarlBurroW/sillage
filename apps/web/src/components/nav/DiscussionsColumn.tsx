@@ -1,11 +1,10 @@
-import { newConversationPath, type ConversationDto } from '@sillage/protocol'
-import { Archive, Brain, ChevronRight, FolderOpen, Plus } from 'lucide-react'
+import type { ConversationDto } from '@sillage/protocol'
+import { Archive, Brain, ChevronRight, FolderOpen } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useTranslate } from '../../lib/i18n'
-import { Tooltip } from '../ui/Tooltip'
 import { cx } from '../ui'
-import { ColumnHead, ColumnHeading, useNavChrome } from './chrome'
+import { ColumnHead, ColumnHeading, NewConversationLink, useNavChrome } from './chrome'
 import { SessionRow, type FavoriteMutation } from './SessionRow'
 
 /** Discussions outside any project, laid out like a project: their views, then the list. */
@@ -24,15 +23,12 @@ export function DiscussionsColumn({ conversations, toggleFavorite }: { conversat
 
   return (
     <>
-      <ColumnHead title={t('discussions.title')} actions={
-        <Tooltip label={t('discussions.new')} side="bottom">
-          <NavLink to={newConversationPath(null)} onClick={onNavigate} aria-label={t('discussions.new')} className="sidebar-add-session"><Plus size={16} /></NavLink>
-        </Tooltip>
-      } />
+      <ColumnHead title={t('discussions.title')} />
       <ul className="sidebar-project-links">
         <li><NavLink to="/discussions/memory" onClick={onNavigate} className={link}><Brain size={14} /><span className="flex-1">{t('discussions.memory')}</span><span /></NavLink></li>
         <li><NavLink to="/discussions/files" onClick={onNavigate} className={link}><FolderOpen size={14} /><span className="flex-1">{t('discussions.files')}</span><span /></NavLink></li>
       </ul>
+      <NewConversationLink projectId={null} />
       <ColumnHeading label={t('discussions.title')} count={active.length} />
       <div className="nav-column-scroll sidebar-personal">
         <ul className="flex flex-col gap-px">

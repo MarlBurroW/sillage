@@ -1,5 +1,5 @@
 ---
-source: 7b857ce64c0a
+source: 8c4c21506416
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -17,7 +17,7 @@ Une conversation est une session d'un agent : Claude Code, Codex, OpenCode, Grok
 
 ## Démarrer une conversation
 
-1. Ouvre un projet, puis clique sur {{ui:shell.project.newSession}} dans sa colonne (ou appuie sur <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Maj</kbd> <kbd>O</kbd> sur Mac). Pour une conversation hors de tout projet, vois les [discussions personnelles](personal-discussions.md).
+1. Ouvre un projet, puis clique sur {{ui:draft.title}} dans sa colonne (ou appuie sur <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Maj</kbd> <kbd>O</kbd> sur Mac). Pour une conversation hors de tout projet, vois les [discussions personnelles](personal-discussions.md).
 2. Sous {{ui:draft.cli.legend}}, choisis l'agent. Une tuile indique quand tu l'as utilisé pour la dernière fois dans ce projet. Si le CLI d'un agent manque, un bouton propose de l'installer ; {{ui:agent.install.dismiss}} le masque.
 3. Sous {{ui:draft.account.legend}}, choisis le compte avec lequel la session démarre, si tu en as plusieurs. Vois les [comptes des agents](agent-accounts.md).
 4. Sous {{ui:worktree.select.label}}, choisis où l'agent travaille (voir plus bas). Cette liste n'apparaît que si le projet est un dépôt Git.

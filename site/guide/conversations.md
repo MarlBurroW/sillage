@@ -15,7 +15,7 @@ A conversation is one session of one agent: Claude Code, Codex, OpenCode, Grok B
 
 ## Start a conversation
 
-1. Open a project, then click **New session** in its column (or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>O</kbd> on a Mac). For a conversation outside any project, see [personal discussions](personal-discussions.md).
+1. Open a project, then click **New conversation** in its column (or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>O</kbd> on a Mac). For a conversation outside any project, see [personal discussions](personal-discussions.md).
 2. Under **Agent**, pick the agent. A tile shows when you last used it in this project. An agent whose CLI is missing offers an install button; **Don't offer again** hides it.
 3. Under **Account**, pick the account the session starts on, if you have several. See [agent accounts](agent-accounts.md).
 4. Under **Working directory**, choose where the agent works (see below). This list appears only when the project is a Git repository.

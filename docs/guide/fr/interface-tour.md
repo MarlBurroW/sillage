@@ -1,5 +1,5 @@
 ---
-source: af3ff0a46e67
+source: 71756da09a1e
 title: S’orienter dans l’interface
 nav: L’interface
 summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
@@ -66,7 +66,9 @@ Une rangée d’icônes sous le nom du projet. Chacune a une infobulle, et la pl
 
 ### La liste des sessions
 
-Sous la barre, {{ui:shell.project.sessions}} liste les conversations du projet, regroupées par topics quand tu en utilises ([topics](topics.md)). Trois boutons se trouvent dans son titre : {{ui:shell.sessions.filter}}, {{ui:shell.topics.new}} et {{ui:shell.project.newSession}}. Les sessions archivées sont dans une section repliée en dessous, titrée par leur nombre. L’aspect d’une ligne est un réglage ([appearance-and-preferences](appearance-and-preferences.md)).
+Clique sur {{ui:draft.title}} juste sous la barre des vues pour démarrer une conversation dans le projet. Dans {{ui:discussions.title}}, le bouton {{ui:discussions.new}} occupe la même place au-dessus de la liste.
+
+À côté du titre {{ui:shell.project.sessions}}, tu trouveras les boutons {{ui:shell.sessions.filter}} et {{ui:shell.topics.new}}. La liste regroupe les conversations par [topic](topics.md) si tu en utilises. Les sessions archivées sont dans une section repliée en dessous, titrée par leur nombre. L’aspect d’une ligne est un réglage ([appearance-and-preferences](appearance-and-preferences.md)).
 
 ## La conversation
 

@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { t } from './checks/harness.mjs'
 
 // Real components and API, temporary database. No CLI enabled.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -147,9 +148,13 @@ try {
   // The whole list is there: nothing sits above a project's sessions to make it fold.
   await row('fixture-29').waitFor()
   assert.equal(await sidebar.getByRole('button', { name: /Voir les .* sessions/ }).count(), 0)
+  const start = column.getByRole('link', { name: t('draft.title'), exact: true })
+  assert.equal(await start.innerText(), t('draft.title'))
+  const startBox = await start.boundingBox()
   const before = await switcher.boundingBox()
   await sidebar.locator('[data-sidebar-session-scroll]').evaluate(el => { el.scrollTop = el.scrollHeight })
   assert.deepEqual(await switcher.boundingBox(), before)
+  assert.deepEqual(await start.boundingBox(), startBox)
   await sidebar.locator('[data-sidebar-session-scroll]').evaluate(el => { el.scrollTop = 0 })
 
   // Hover and keyboard reveal full metadata. Git is identical in the list and preview.
@@ -272,6 +277,12 @@ try {
   for (const width of [200, 264, 320, 480]) {
     await page.evaluate(width => document.documentElement.style.setProperty('--sidebar-desktop-width', `${width}px`), width)
     assert.ok(await sidebar.evaluate(el => el.scrollWidth <= el.clientWidth), `Sidebar fits ${width}px`)
+    assert.ok(await start.evaluate(link => {
+      const label = link.querySelector('span').getBoundingClientRect()
+      const box = link.getBoundingClientRect()
+      return box.width >= link.parentElement.clientWidth - 24 && label.left >= box.left && label.right <= box.right
+        && label.top >= box.top && label.bottom <= box.bottom
+    }), `New conversation stays legible at ${width}px`)
     await page.screenshot({ path: join(shots, `width-${width}.png`) })
   }
   // Navigation does not reopen the project panel.
@@ -318,6 +329,9 @@ try {
   assert.ok(small.x >= 0 && small.x + small.width <= 320 && small.y >= 0 && small.y + small.height <= 568)
   await preview.getByRole('button', { name: 'Fermer', exact: true }).tap()
   assert.ok(await drawer.locator('.sidebar-utilities').isVisible())
+  await drawer.getByRole('link', { name: t('draft.title'), exact: true }).tap()
+  await phone.waitForURL(`**/p/${project.id}/c/new`)
+  await phone.locator('aside[aria-hidden="true"]').waitFor({ state: 'attached' })
   // Reopen the disposable database with the Desktop launcher contract. No Electron required.
   await mobile.close()
   await context.close()

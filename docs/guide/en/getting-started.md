@@ -75,7 +75,7 @@ Give it a {{ui:projects.create.name}} and click {{ui:projects.create.submit}}. L
 
 ## 6. Start a first conversation
 
-1. Open the project in the rail, then click the {{ui:shell.project.newSession}} button in its column.
+1. Open the project in the rail, then click the {{ui:draft.title}} button in its column.
 2. Under {{ui:draft.cli.legend}}, pick the agent that will work. If you told the welcome conversation you are not technical, the page shows only the agent you last talked to and the composer; {{ui:draft.more}} shows the other agents and settings, and {{ui:draft.less}} folds them back.
 3. Write in the composer and send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line.
 

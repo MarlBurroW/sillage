@@ -1,5 +1,5 @@
 ---
-source: c27ee980c3c9
+source: 827725eda25f
 title: Utiliser les discussions hors projet
 nav: Discussions personnelles
 summary: Parle à un agent sans choisir de projet, garde ses fichiers et ta mémoire personnelle, et transforme une idée en projet quand elle est mûre.
@@ -16,7 +16,7 @@ Une discussion est une conversation qui n'appartient à aucun projet. Utilise-la
 ## Démarrer une discussion
 
 1. Clique sur {{ui:discussions.title}} dans le rail (son indication dit {{ui:shell.rail.discussionsHint}}).
-2. Clique sur le plus à côté du titre, {{ui:discussions.new}}.
+2. Clique sur {{ui:discussions.new}} au-dessus de la liste des discussions.
 3. Choisis l'agent et le compte, puis écris ton premier message, comme dans toute nouvelle conversation.
 
 L'en-tête affiche {{ui:discussions.personal}}. Une discussion n'a ni dossier de projet à choisir, ni worktree, ni carte du board, ni topic : ces notions appartiennent aux projets. La liste contient tes discussions, les archivées étant repliées en bas.

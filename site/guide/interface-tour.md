@@ -64,7 +64,9 @@ A row of icons under the project name. Each has a tooltip, and most show a count
 
 ### The sessions list
 
-Under the bar, **Sessions** lists the project's conversations, grouped under topics when you use them ([topics](topics.md)). Three buttons sit in its heading: **Filter sessions**, **New topic** and **New session**. Archived sessions are in a folded section below, headed by their count. How a row looks is a setting ([appearance-and-preferences](appearance-and-preferences.md)).
+Click **New conversation** just below the view bar to start a conversation in the project. In **Discussions**, **New discussion** opens a personal discussion in the same spot above the list.
+
+The **Sessions** heading has two buttons, **Filter sessions** and **New topic**. The list groups conversations by [topic](topics.md) when you use them. Archived sessions are in a folded section below, headed by their count. How a row looks is a setting ([appearance-and-preferences](appearance-and-preferences.md)).
 
 ## The conversation
 

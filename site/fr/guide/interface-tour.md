@@ -64,7 +64,9 @@ Une rangée d’icônes sous le nom du projet. Chacune a une infobulle, et la pl
 
 ### La liste des sessions
 
-Sous la barre, **Sessions** liste les conversations du projet, regroupées par topics quand tu en utilises ([topics](topics.md)). Trois boutons se trouvent dans son titre : **Filtrer les sessions**, **Nouveau topic** et **Nouvelle session**. Les sessions archivées sont dans une section repliée en dessous, titrée par leur nombre. L’aspect d’une ligne est un réglage ([appearance-and-preferences](appearance-and-preferences.md)).
+Clique sur **Nouvelle conversation** juste sous la barre des vues pour démarrer une conversation dans le projet. Dans **Discussions**, le bouton **Nouvelle discussion** occupe la même place au-dessus de la liste.
+
+À côté du titre **Sessions**, tu trouveras les boutons **Filtrer les sessions** et **Nouveau topic**. La liste regroupe les conversations par [topic](topics.md) si tu en utilises. Les sessions archivées sont dans une section repliée en dessous, titrée par leur nombre. L’aspect d’une ligne est un réglage ([appearance-and-preferences](appearance-and-preferences.md)).
 
 ## La conversation
 

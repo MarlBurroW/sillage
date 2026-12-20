@@ -15,7 +15,7 @@ A discussion is a conversation that does not belong to any project. Use it to ex
 ## Start a discussion
 
 1. Click {{ui:discussions.title}} in the rail (its hint reads {{ui:shell.rail.discussionsHint}}).
-2. Click the plus next to the heading, {{ui:discussions.new}}.
+2. Click {{ui:discussions.new}} above the list of discussions.
 3. Pick the agent and account, then write your first message, as in any new conversation.
 
 The header shows {{ui:discussions.personal}}. A discussion has no project folder to choose and no worktree, board card or topic: those belong to projects. The list holds your discussions, with archived ones folded at the bottom.
