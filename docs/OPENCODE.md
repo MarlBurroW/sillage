@@ -7,7 +7,7 @@ with an SSE stream. It speaks both OpenCode majors, which ship different servers
 |---|---|---|
 | Distribution | npm `opencode-ai` | npm `@opencode/cli` |
 | API | `/session/...`, stream `GET /event` | `/api/...`, stream `GET /api/event` |
-| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.6.4**) |
+| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.6.5**) |
 | Runner | `agents/opencode/runner.ts` | `agents/opencode/v2/runner.ts` |
 | Journal `rawFormat` | `opencode-server@v1` | `opencode-server@v2` |
 
@@ -20,7 +20,7 @@ session without restarting Sillage. Majors above 2 are rejected with
 Catalog, command and fork probes follow the same detection.
 
 Sillage installs and recommends OpenCode 2 (`PREFERRED_CLI_RELEASES`:
-`@opencode/cli` 2.6.4). 1.x stays supported (`alsoSupported`: no version
+`@opencode/cli` 2.6.5). 1.x stays supported (`alsoSupported`: no version
 warning), and Settings › CLI versions offers the update, with a note on the
 history migration below. Both packages claim the `opencode` command, so npm
 refuses to install one over the other (EEXIST): the installer first removes the
@@ -55,7 +55,7 @@ Changes in the 1.x line that matter to Sillage:
 through `alsoSupported` (`1.19.5`; 1.19.6 passes the same caret check). Upstream,
 the last 1.x release is 1.19.6 (November 17, 2026), still the `latest` tag of the
 npm `opencode-ai` package; with it, OpenCode 1 Desktop offers the upgrade to
-2.0. Fifteen 2.x releases followed in the next month (2.3.1 to 2.6.4) and no 1.x
+2.0. Fifteen 2.x releases followed in the next month (2.3.1 to 2.6.5) and no 1.x
 one. Upstream has announced no end date for 1.x. Most OpenCode features Sillage
 added since supporting 2.x (November 24) work on 2.x only: the providers page,
 side questions, background tasks, native session import, MCP elicitations.
@@ -369,6 +369,15 @@ panel (2.x has no todo tool), and calls made inside Code Mode's `execute`, shown
 one call.
 
 ## Verification
+
+On December 20, 2026, OpenCode **2.6.5** (Linux x64, data directories isolated)
+served the same OpenAPI document as 2.6.4: no new event, route or error kind. Inside,
+a durable "doorbell" column on `session_v2` (an OpenCode database migration run at first
+start) now records that a session owes a drain; interrupting a session silences it even
+when idle (read in the 2.6.5 source, not probed): a stopped session should no longer
+wake on a pending subagent report. An empty stop response no longer ends the turn
+early, and the first streamed delta is published at once. A real turn on the free `opencode/big-pickle` (read, edit with a
+permission) emitted no event the runner does not know.
 
 On December 19, 2026, OpenCode **2.6.4** (Linux x64, data directories isolated)
 passed `opencode:types:check`: no new event, only two experimental additions
