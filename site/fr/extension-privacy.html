@@ -80,7 +80,7 @@
         <div class="facts">
             <div><h3>Envoyé à ton Sillage seulement</h3><p>Tout cela va au Sillage auquel l’extension est liée, et nulle part ailleurs. Les auteurs de Sillage ne reçoivent rien : ni statistiques, ni pistage, ni publicité, et rien n’est vendu.</p></div>
             <div><h3>Puis à ton agent</h3><p>Ton Sillage transmet ce qu’il reçoit à l’agent de la conversation, comme Claude Code ou Codex, qui l’envoie à son fournisseur avec ton propre compte, comme tout ce que l’agent lit.</p></div>
-            <div><h3>Actions</h3><p>Les actions que demande un agent (ouvrir une page, cliquer, taper, choisir une option, envoyer un fichier) sont faites dans cet onglet. Quand un agent exécute son propre JavaScript, Chrome affiche son bandeau de débogage le temps de l’appel.</p></div>
+            <div><h3>Actions</h3><p>Les actions que demande un agent (ouvrir une page, cliquer, taper, choisir une option, envoyer un fichier) sont faites dans cet onglet. Quand un agent exécute son propre JavaScript, Chrome affiche son bandeau de débogage dans chaque fenêtre, jusqu’à une minute après le dernier appel de ce genre.</p></div>
         </div>
       </div>
     </section>
@@ -106,7 +106,7 @@
         <div class="facts">
             <div><h3>Accès aux sites</h3><p>Les agents agissent sur les sites où tu le leur demandes. L’extension ne touche qu’aux onglets qu’un agent a ouverts ou que tu lui as confiés, et seulement tant que l’interrupteur est activé.</p></div>
             <div><h3>Scripts</h3><p>Exécute dans ces onglets le moteur de page livré avec l’extension, pour les lire et y agir, et dessine le cadre qui les marque.</p></div>
-            <div><h3>Débogueur</h3><p>Exécute le JavaScript qu’un agent demande d’évaluer dans un onglet qu’il tient, attaché le temps de cet appel seulement, avec le bandeau de Chrome affiché.</p></div>
+            <div><h3>Débogueur</h3><p>Exécute le JavaScript qu’un agent demande d’évaluer dans un onglet qu’il tient, avec le bandeau de Chrome affiché. Il reste attaché jusqu’à une minute après le dernier appel de ce genre, et se retire aussitôt que l’onglet te revient.</p></div>
             <div><h3>Onglets et groupes d’onglets</h3><p>Liste tes onglets pour ton agent, ouvre des onglets pour lui, et regroupe les onglets de chaque session sous son nom.</p></div>
             <div><h3>Stockage et alarmes</h3><p>Gardent la liaison et l’interrupteur dans ce navigateur, et reconnectent l’extension à ton Sillage après son redémarrage.</p></div>
         </div>

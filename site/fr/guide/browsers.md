@@ -264,6 +264,12 @@ agent, « Reprendre » te le rend. Avec plusieurs navigateurs, les agents les di
 nom ; **Renommer** le change et **Délier** coupe le
 lien. Une extension trop ancienne affiche **Mettre à jour**.
 
+Quand un agent exécute son propre JavaScript dans une page, Chrome affiche son bandeau de débogage,
+qui nomme Sillage, en haut de chaque fenêtre, jusqu’à une minute après le dernier appel de ce
+genre. Tes pages perdent un peu de hauteur tant qu’il est là : un fil de vidéos comme YouTube
+Shorts peut passer à une autre vidéo quand il apparaît et quand il disparaît. Son bouton
+« Annuler » coupe l’interrupteur de l’extension.
+
 Un agent qui a besoin de ton navigateur peut proposer l’extension dans la conversation
 (**L’agent propose d’utiliser ton navigateur**) : **Installer l’extension** ou
 **Refuser**. Seul le propriétaire de la conversation peut lier un navigateur

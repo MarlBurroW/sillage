@@ -1,5 +1,5 @@
 ---
-source: 12de8f5da3d9
+source: 5a1b0d6284fd
 title: Donner un navigateur aux agents
 nav: Navigateurs
 summary: Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.
@@ -263,6 +263,12 @@ L’interrupteur de l’extension décide quand les agents peuvent agir. Sur un 
 agent, « Reprendre » te le rend. Avec plusieurs navigateurs, les agents les distinguent par leur
 nom ; {{ui:userBrowser.settings.rename}} le change et {{ui:userBrowser.settings.remove}} coupe le
 lien. Une extension trop ancienne affiche {{ui:userBrowser.settings.update}}.
+
+Quand un agent exécute son propre JavaScript dans une page, Chrome affiche son bandeau de débogage,
+qui nomme Sillage, en haut de chaque fenêtre, jusqu’à une minute après le dernier appel de ce
+genre. Tes pages perdent un peu de hauteur tant qu’il est là : un fil de vidéos comme YouTube
+Shorts peut passer à une autre vidéo quand il apparaît et quand il disparaît. Son bouton
+« Annuler » coupe l’interrupteur de l’extension.
 
 Un agent qui a besoin de ton navigateur peut proposer l’extension dans la conversation
 ({{ui:userBrowser.offer.title}}) : {{ui:userBrowser.offer.install}} ou

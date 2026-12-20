@@ -32,7 +32,7 @@ You stay in control:
 • Nothing happens until you turn the switch on in the extension. Turning it off hands every tab back at once.
 • Agents work in tab groups named after their session, and a frame marks each tab they use, with a button to take it back.
 • The extension talks only to the Sillage address you link it to. It sends nothing anywhere else: no analytics, no third party.
-• Agents read pages through their accessibility tree and act with ordinary page events, in the background. Only when an agent runs JavaScript of its own does Chrome show its debugging banner, for the length of that call.
+• Agents read pages through their accessibility tree and act with ordinary page events, in the background. Only when an agent runs JavaScript of its own does Chrome show its debugging banner, until a minute after the agent’s last such call.
 
 You need a Sillage instance: https://usesillage.dev/
 In Sillage, open Settings › Your browser and choose “Link a browser”: Sillage finds the extension and links it after you confirm its address. If Sillage is already open in this browser, the extension’s button offers it in one click.
@@ -47,7 +47,7 @@ Tu gardes la main :
 • Rien ne se passe tant que tu n’as pas activé l’interrupteur dans l’extension. L’éteindre te rend tous les onglets d’un coup.
 • Les agents travaillent dans des groupes d’onglets au nom de leur session, et un cadre marque chaque onglet qu’ils utilisent, avec un bouton pour le reprendre.
 • L’extension ne parle qu’à l’adresse Sillage à laquelle tu la lies. Elle n’envoie rien ailleurs : ni statistiques, ni tiers.
-• Les agents lisent les pages par leur arbre d’accessibilité et agissent par des événements de page ordinaires, en arrière-plan. Le bandeau de débogage de Chrome n’apparaît que lorsqu’un agent exécute son propre JavaScript, le temps de cet appel.
+• Les agents lisent les pages par leur arbre d’accessibilité et agissent par des événements de page ordinaires, en arrière-plan. Le bandeau de débogage de Chrome n’apparaît que lorsqu’un agent exécute son propre JavaScript, jusqu’à une minute après son dernier appel de ce genre.
 
 Il te faut une instance Sillage : https://usesillage.dev/fr/
 Dans Sillage, ouvre Réglages › Ton navigateur et choisis « Lier un navigateur » : Sillage trouve l’extension et la lie après que tu as confirmé son adresse. Si Sillage est déjà ouvert dans ce navigateur, le bouton de l’extension te le propose en un clic.
@@ -76,7 +76,7 @@ Let the coding agents of the user's own self-hosted Sillage use tabs of this bro
 
 | Permission | Justification |
 |---|---|
-| `debugger` | Runs the JavaScript an agent asks to evaluate in a tab it holds (`Runtime.evaluate`), attached for the length of that call only; Chrome shows its debugging banner meanwhile. Nothing else uses it. |
+| `debugger` | Runs the JavaScript an agent asks to evaluate in a tab it holds (`Runtime.evaluate`), attached until a minute after the agent’s last such call, so that Chrome’s banner does not come and go with every call, and detached at once when the tab goes back to the user; Chrome shows its debugging banner meanwhile. Nothing else uses it. |
 | `scripting` | Injects the page engine packaged in the extension into the tabs an agent holds, to read the page's accessibility tree and act with page events, and draws the frame that marks those tabs. |
 | `tabs` | Lists the user's tabs for their agent (title and address), opens tabs for it in the background, and follows their loading. |
 | `tabGroups` | Groups the tabs each agent session holds under its name and colour, so the user sees at a glance which tabs an agent uses. |
@@ -87,7 +87,7 @@ Let the coding agents of the user's own self-hosted Sillage use tabs of this bro
 **Remote code:** Yes.
 
 ```text
-When an agent asks to evaluate JavaScript in a page (its browser_evaluate tool), the code runs through the chrome.debugger API (Runtime.evaluate), in a tab the agent holds while the user's switch is on, with Chrome's debugging banner shown during the call. Everything else uses the page engine packaged in the extension: the user's Sillage only sends the name of an action from a fixed list (open, read, click, hover, type, select, press a key, upload a file) and its arguments.
+When an agent asks to evaluate JavaScript in a page (its browser_evaluate tool), the code runs through the chrome.debugger API (Runtime.evaluate), in a tab the agent holds while the user's switch is on, with Chrome's debugging banner shown until a minute after the agent's last such call. Everything else uses the page engine packaged in the extension: the user's Sillage only sends the name of an action from a fixed list (open, read, click, hover, type, select, press a key, upload a file) and its arguments.
 ```
 
 **Data usage**

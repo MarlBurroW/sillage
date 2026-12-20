@@ -10,6 +10,15 @@ const DEBUGGER_VERSION = '1.3'
 /** Points the debugger's evaluation at the element a snapshot reference names (see `evaluate`). */
 const EVALUATE_MARK = 'data-sillage-evaluate'
 
+/**
+ * How long an evaluation keeps the debugger on a tab driven from the page. While any debugger is
+ * on, Chrome shows its banner in every window, and removes it 5 s after the last one leaves: each
+ * time it comes or goes, every page of the user's browser changes height, which is enough to move
+ * a YouTube Shorts feed to another video (measured on Chrome 160). Kept between an agent's calls,
+ * the banner comes and goes once per burst of work instead of with every call.
+ */
+const DEBUGGER_KEPT_MS = 60_000
+
 /** Tab group labels stay short in the tab strip. */
 const GROUP_TITLE_MAX = 28
 
@@ -23,6 +32,14 @@ interface Events {
   changed: () => void
 }
 
+/** The debugger an evaluation put on a tab driven from the page, kept for the next one. */
+interface KeptDebugger {
+  attached: Promise<void>
+  /** Evaluations running through it: the countdown starts when the last one ends. */
+  calls: number
+  timer: ReturnType<typeof setTimeout> | null
+}
+
 /**
  * Tabs under agents' control. Only these ever get the debugger, and only while the switch is on:
  * the checks live here rather than in the daemon so the user's switch holds whatever the server
@@ -32,11 +49,19 @@ export class TabController {
   private readonly held = new Map<number, HeldTab>()
   /** Group operations in flight: their own `groupId` change events are not the user's doing. */
   private readonly grouping = new Set<number>()
+  /** Tabs driven from the page that still have the debugger of their last evaluation. */
+  private readonly kept = new Map<number, KeptDebugger>()
+  /** Kept debuggers being taken off, which a new evaluation waits for before attaching again. */
+  private readonly detaching = new Map<number, Promise<void>>()
   private lastForward = 0
 
   constructor(private readonly isEnabled: () => boolean, private readonly events: Events, private readonly look: () => Theme) {}
 
-  /** After a worker restart: keep page tabs still open and debugger tabs still attached. */
+  /**
+   * After a worker restart: keep page tabs still open and debugger tabs still attached. A page tab
+   * still attached kept the debugger of an evaluation, whose countdown died with the old worker:
+   * it comes off now rather than leave Chrome's banner up.
+   */
   async restore(): Promise<void> {
     const { held = [] } = await readSession()
     const targets = await chrome.debugger.getTargets()
@@ -46,6 +71,8 @@ export class TabController {
     for (const tab of held) {
       const mode = tab.mode ?? 'debugger'
       if (mode === 'page' ? open.has(tab.tabId) : attached.has(tab.tabId)) this.held.set(tab.tabId, { ...tab, mode })
+      // Fails harmlessly when the debugger on it is someone else's (DevTools).
+      if (mode === 'page' && attached.has(tab.tabId)) await chrome.debugger.detach({ tabId: tab.tabId }).catch(() => {})
     }
     if (this.held.size !== held.length) await this.persist()
   }
@@ -174,6 +201,7 @@ export class TabController {
     if (!held) return
     this.held.delete(tabId)
     if (held.mode === 'debugger') await chrome.debugger.detach({ tabId }).catch(() => {})
+    else await this.dropKeptDebugger(tabId)
     if (reason !== 'tab_closed') {
       await this.overlay(held, false)
       await this.ungroup(held)
@@ -193,6 +221,8 @@ export class TabController {
     if (!held) throw new RequestError('not_held', `Tab ${tabId} is not held.`)
     if (!held.openedByAgent) throw new RequestError('not_opened_by_agent', 'This tab belongs to the user: release it instead of closing it.')
     this.held.delete(tabId)
+    // Off before closing: a tab Chrome refuses to close (a drag under way) would keep it otherwise.
+    await this.dropKeptDebugger(tabId)
     await this.persist()
     await chrome.tabs.remove(tabId).catch(() => {})
     this.events.changed()
@@ -231,8 +261,9 @@ export class TabController {
 
   /**
    * The agent's own function, in the page's main world through the debugger: the Chrome Web Store
-   * only lets an extension run code it did not ship that way. Chrome shows its debugging banner
-   * for the length of the call. A snapshot reference reaches the function as its argument through
+   * only lets an extension run code it did not ship that way. Chrome shows its debugging banner in
+   * every window while the debugger is on, and a tab driven from the page keeps it for the next
+   * call (`DEBUGGER_KEPT_MS`). A snapshot reference reaches the function as its argument through
    * an attribute the engine sets and the evaluation removes.
    */
   private async evaluate(tabId: number, args: Record<string, unknown>): Promise<unknown> {
@@ -244,11 +275,11 @@ export class TabController {
       const marked = (await this.inPage(tabId, 'mark', { target: args.target, name: EVALUATE_MARK, value: mark })) as { error?: string } | null
       if (marked?.error) return marked
     }
-    // A tab held through the debugger already has it; any other gets it for this call only.
-    const attached = this.held.get(tabId)?.mode === 'debugger'
-    if (!attached) {
+    // A tab held through the debugger already has it; any other borrows it.
+    let kept: KeptDebugger | null = null
+    if (this.held.get(tabId)?.mode !== 'debugger') {
       try {
-        await chrome.debugger.attach({ tabId }, DEBUGGER_VERSION)
+        kept = await this.keepDebugger(tabId)
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err)
         return { error: /already attached/i.test(message) ? 'Another debugger (DevTools or another extension) controls this tab, so the function cannot run there now.' : message }
@@ -260,8 +291,52 @@ export class TabController {
       if (reply?.exceptionDetails) return { error: reply.exceptionDetails.exception?.description ?? reply.exceptionDetails.text ?? 'The function threw.' }
       return { value: reply?.result?.value }
     } finally {
-      if (!attached) await chrome.debugger.detach({ tabId }).catch(() => {})
+      if (kept) this.doneWithDebugger(tabId, kept)
     }
+  }
+
+  /** The debugger for an evaluation in a tab driven from the page: the one kept there, or a new one. */
+  private async keepDebugger(tabId: number): Promise<KeptDebugger> {
+    // A countdown that just ran out may still be taking the previous one off.
+    await this.detaching.get(tabId)
+    let kept = this.kept.get(tabId)
+    if (!kept) {
+      kept = { attached: chrome.debugger.attach({ tabId }, DEBUGGER_VERSION), calls: 0, timer: null }
+      this.kept.set(tabId, kept)
+    }
+    kept.calls++
+    if (kept.timer) clearTimeout(kept.timer)
+    kept.timer = null
+    try {
+      await kept.attached
+    } catch (err) {
+      if (this.kept.get(tabId) === kept) this.kept.delete(tabId)
+      throw err
+    }
+    return kept
+  }
+
+  /** An evaluation ended: once none runs, the debugger stays `DEBUGGER_KEPT_MS`, then comes off. */
+  private doneWithDebugger(tabId: number, kept: KeptDebugger): void {
+    if (this.kept.get(tabId) !== kept || --kept.calls > 0) return
+    kept.timer = setTimeout(() => void this.dropKeptDebugger(tabId), DEBUGGER_KEPT_MS)
+  }
+
+  /** Takes a kept debugger off at once: its time is up, or the tab leaves the agent. */
+  private async dropKeptDebugger(tabId: number): Promise<void> {
+    if (!this.kept.has(tabId)) return
+    this.forgetKeptDebugger(tabId)
+    const detached = chrome.debugger.detach({ tabId }).catch(() => {})
+    this.detaching.set(tabId, detached)
+    await detached
+    if (this.detaching.get(tabId) === detached) this.detaching.delete(tabId)
+  }
+
+  /** A kept debugger that left on its own: the tab closed, or the user cancelled Chrome's banner. */
+  private forgetKeptDebugger(tabId: number): void {
+    const kept = this.kept.get(tabId)
+    if (kept?.timer) clearTimeout(kept.timer)
+    this.kept.delete(tabId)
   }
 
   /** Loads a URL in a held tab and returns once it finished loading (or after 30 s). */
@@ -329,12 +404,16 @@ export class TabController {
   }
 
   onDebuggerDetach(source: chrome.debugger.Debuggee): void {
-    // A tab driven from the page only had the debugger for an evaluation: it stays held.
-    if (source.tabId === undefined || this.held.get(source.tabId)?.mode !== 'debugger') return
+    if (source.tabId === undefined) return
+    // A tab driven from the page only had the debugger for evaluations: it stays held, and the
+    // next evaluation attaches again.
+    this.forgetKeptDebugger(source.tabId)
+    if (this.held.get(source.tabId)?.mode !== 'debugger') return
     void this.release(source.tabId, 'debugger_detached')
   }
 
   onTabRemoved(tabId: number): void {
+    this.forgetKeptDebugger(tabId)
     if (!this.held.has(tabId)) return
     void this.release(tabId, 'tab_closed')
   }

@@ -245,6 +245,12 @@ With several browsers, agents tell them apart by name; {{ui:userBrowser.settings
 and {{ui:userBrowser.settings.remove}} cuts the link. An outdated extension shows
 {{ui:userBrowser.settings.update}}.
 
+When an agent runs JavaScript of its own in a page, Chrome shows its banner "“Sillage” started
+debugging this browser" at the top of every window, until a minute after the agent's last such
+call. Your pages are a little shorter while it shows, so a video feed such as YouTube Shorts can
+move to another video when it comes and when it goes. Its Cancel button turns the extension's
+switch off.
+
 An agent that needs your browser can offer the extension in the conversation
 ({{ui:userBrowser.offer.title}}): {{ui:userBrowser.offer.install}} or {{ui:request.decline}}.
 Only the conversation's owner can link a browser from that card.

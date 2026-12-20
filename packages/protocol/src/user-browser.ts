@@ -7,8 +7,10 @@ import { z } from 'zod'
  * page engine it carries (`apps/browser-extension/engine/`): Playwright's aria snapshots and DOM
  * events, run in its isolated world, so no debugger banner and hidden tabs work. The Chrome Web
  * Store forbids code sent by a server, hence an engine inside the extension; only
- * `browser_evaluate`, the agent's own code, goes through `chrome.debugger`, for the length of the
- * call. Agents use the same Playwright MCP tool names as with the agent browser.
+ * `browser_evaluate`, the agent's own code, goes through `chrome.debugger`, which stays on the tab
+ * until a minute after the agent's last call: Chrome's banner resizes every page of the user's
+ * browser as it comes and goes, so it comes once per burst of work. Agents use the same
+ * Playwright MCP tool names as with the agent browser.
  *
  * The extension enforces the user's switch itself: while it is off, it refuses every tab command
  * whatever the daemon asks, so availability never depends on the server behaving.

@@ -84,7 +84,7 @@ const TOOLS = [
   },
   {
     name: 'browser_evaluate',
-    description: 'Run a JavaScript function in the page, `() => …` or `(element) => …` with a target, and get its result. Chrome shows its debugging banner to the user while it runs: prefer browser_snapshot to read a page.',
+    description: 'Run a JavaScript function in the page, `() => …` or `(element) => …` with a target, and get its result. This disturbs the user: it goes through Chrome\'s debugger, so Chrome shows its debugging banner in every window of their browser until about a minute after your last call, and every page they have open changes height as the banner comes and goes (a video they are watching can jump to another one). Read pages with browser_snapshot, which gives their text, tables and links; use this tool only for what a snapshot cannot give.',
     inputSchema: { type: 'object', properties: { function: { type: 'string' }, element, target }, required: ['function'] },
   },
   {

@@ -477,16 +477,19 @@ image.save('${join(shots, 'overlay.png')}')`])
   const toolsTarget = (await browser.send('Target.getTargets')).targetInfos.find((target) => target.url.endsWith('/page/form?tools'))
   assert.equal(await visibility(toolsTarget.targetId), 'hidden')
   const toolsTabId = hub.held('conv-other')[0].tabId
-  assert.equal(await inWorker(`chrome.debugger.getTargets().then((list) => list.some((target) => target.tabId === ${toolsTabId} && target.attached))`), false)
+  const debuggerOn = (tabId) => inWorker(`chrome.debugger.getTargets().then((list) => list.some((target) => target.tabId === ${tabId} && target.attached))`)
+  assert.equal(await debuggerOn(toolsTabId), false)
   const toolsList = await ub.call('browser_tabs', { action: 'list' })
   assert.match(toolsList.text, /### Your tabs\n- 0: \(current\)/, toolsList.text)
   const evaluated = await timed('tools: evaluate', () => ub.call('browser_evaluate', { function: '() => document.title' }))
   assert.match(evaluated.text, /Form/, evaluated.text)
-  // The agent's own function runs through the debugger, for the call only, and gets the element a
-  // snapshot reference names; the page's globals are within reach, as in the agent browser.
+  // The agent's own function runs through the debugger and gets the element a snapshot reference
+  // names; the page's globals are within reach, as in the agent browser.
   const onElement = await timed('tools: evaluate on an element', () => ub.call('browser_evaluate', { function: '(element) => element.value + " " + typeof window.__events', element: 'Name', target: nameRef }))
   assert.match(onElement.text, /Outils object/, onElement.text)
-  assert.equal(await inWorker(`chrome.debugger.getTargets().then((list) => list.some((target) => target.tabId === ${toolsTabId} && target.attached))`), false, 'the debugger leaves after the call')
+  // The debugger stays for the agent's next call: each time Chrome's banner comes or goes, every
+  // page of the user's browser changes height (a YouTube Shorts feed jumps to another video).
+  assert.equal(await debuggerOn(toolsTabId), true, 'the debugger stays between the calls')
   const thrown = await ub.call('browser_evaluate', { function: '() => { throw new Error("from the page") }' })
   assert.match(thrown.text, /from the page/, thrown.text)
   const hiddenShot = await ub.call('browser_take_screenshot', {})
@@ -519,6 +522,24 @@ image.save('${join(shots, 'overlay.png')}')`])
   assert.ok(stale.isError)
   const closedByTool = await ub.call('browser_tabs', { action: 'close' })
   assert.match(closedByTool.text, /closed/)
+
+  // Left alone, the debugger comes off a minute after the agent's last call; a tab handed back
+  // loses it at once.
+  const keptPage = await ub.call('browser_navigate', { url: `${base}/page/form?kept` })
+  assert.ok(!keptPage.isError, keptPage.text)
+  const keptTabId = hub.held('conv-other')[0].tabId
+  assert.ok(!(await ub.call('browser_evaluate', { function: '() => 1' })).isError)
+  const lastCall = Date.now()
+  assert.equal(await debuggerOn(keptTabId), true)
+  await timed('tools: debugger off after the last call', () => until('debugger off', async () => !(await debuggerOn(keptTabId)), 75_000))
+  const keptFor = Date.now() - lastCall
+  assert.ok(keptFor > 55_000, `the debugger left ${keptFor} ms after the last call`)
+  assert.ok(!(await ub.call('browser_evaluate', { function: '() => 2' })).isError)
+  assert.equal(await debuggerOn(keptTabId), true, 'a later call attaches it again')
+  const handedBack = await ub.call('browser_tabs', { action: 'release' })
+  assert.match(handedBack.text, /handed back/, handedBack.text)
+  assert.equal(await debuggerOn(keptTabId), false, 'a tab handed back loses the debugger at once')
+  await inWorker(`chrome.tabs.remove(${keptTabId})`)
 
   // Keepalive: no traffic for 40 s (Chrome's idle limit is 30 s) and the worker keeps its socket.
   await inWorker('globalThis.__probe = "same-worker"')
