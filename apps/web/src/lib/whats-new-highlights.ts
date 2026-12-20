@@ -25,19 +25,34 @@ export interface Highlight {
 
 export const HIGHLIGHTS: readonly Highlight[] = [
   {
-    id: 'browser-extension',
-    version: '0.52.0',
-    title: 'whatsNew.highlight.browserExtension.title',
-    body: 'whatsNew.highlight.browserExtension.body',
-    alt: 'whatsNew.highlight.browserExtension.alt',
-    action: { label: 'whatsNew.highlight.browserExtension.action', to: '/settings/navigateur' },
+    id: 'welcome-conversation',
+    version: '0.62.0',
+    title: 'whatsNew.highlight.welcomeConversation.title',
+    body: 'whatsNew.highlight.welcomeConversation.body',
+    alt: 'whatsNew.highlight.welcomeConversation.alt',
+    action: { label: 'whatsNew.highlight.welcomeConversation.action', to: '/settings/a-propos' },
   },
   {
-    id: 'topics',
-    version: '0.52.0',
-    title: 'whatsNew.highlight.topics.title',
-    body: 'whatsNew.highlight.topics.body',
-    alt: 'whatsNew.highlight.topics.alt',
+    id: 'automations',
+    version: '0.62.0',
+    title: 'whatsNew.highlight.automations.title',
+    body: 'whatsNew.highlight.automations.body',
+    alt: 'whatsNew.highlight.automations.alt',
+    action: { label: 'whatsNew.highlight.automations.action', to: '/automations' },
+  },
+  {
+    id: 'side-question',
+    version: '0.62.0',
+    title: 'whatsNew.highlight.sideQuestion.title',
+    body: 'whatsNew.highlight.sideQuestion.body',
+    alt: 'whatsNew.highlight.sideQuestion.alt',
+  },
+  {
+    id: 'custom-rail',
+    version: '0.62.0',
+    title: 'whatsNew.highlight.customRail.title',
+    body: 'whatsNew.highlight.customRail.body',
+    alt: 'whatsNew.highlight.customRail.alt',
   },
 ]
 
