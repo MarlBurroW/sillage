@@ -2,7 +2,7 @@
 // Run with --check to verify the committed sheets without rewriting them.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { capabilityDrawings } from './site-art-capabilities.mjs'
-import { voiceCover } from './site-art-devblog.mjs'
+import { voiceCover, welcomeCover } from './site-art-devblog.mjs'
 import { fleetDrawing } from './site-art-fleet.mjs'
 import { firstSession, guideBook } from './site-art-journey.mjs'
 import { pageDrawings } from './site-art-pages.mjs'
@@ -482,12 +482,20 @@ for (const mode of ['lake', 'light', 'dark']) {
       'lake.svg',
       hero.replace('<svg ', '<svg id="night" data-lake="" ').replace(/(id="|href="#|url\(#)/g, '$1wake-'),
     )
+    // A plate added later draws its ridges from a set-aside sequence, so the
+    // sheets generated after this one keep their ridges and trees.
+    const steady = (draw) => {
+      const kept = seed
+      const drawing = draw()
+      seed = kept
+      return drawing
+    }
     const plates = capabilityDrawings(
       { bg, blue, indigo, ink, warm, shade, edge, ice, bright },
-      { many, round, group, line, seg, shape, box, dot, symbol, mountain, pineAt },
+      { many, round, group, line, seg, shape, box, dot, symbol, mountain, pineAt, steady },
     )
     const bounds = '<clipPath id="plate"><rect width="640" height="224"/></clipPath>'
-    emit('work.svg', svg(640, 6 * 224, plates, style + defs + tree + bounds).replace('<svg ', '<svg id="night" data-lake="" '))
+    emit('work.svg', svg(640, 9 * 224, plates, style + defs + tree + bounds).replace('<svg ', '<svg id="night" data-lake="" '))
   }
 
   // Detailed contours merge at the scale of the window and laptop screen.
@@ -904,4 +912,11 @@ for (const mode of ['lake', 'light', 'dark']) {
     { sun, constellation, ranges, lake, forest, markers, boat },
   )
   emit('devblog-voice-' + mode + '.svg', svg(1000, 600, voice, defs + tree))
+
+  const welcome = welcomeCover(
+    { dark, paper, blue, indigo, warm, edge, bright, border },
+    { many, round, group, line, seg, shape, box, dot, symbol, cross },
+    { sun, constellation, ranges, lake, forest, markers, boat },
+  )
+  emit('devblog-welcome-' + mode + '.svg', svg(1000, 600, welcome, defs + tree))
 }

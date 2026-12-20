@@ -327,8 +327,8 @@ async function checkHome(page) {
   }
   // The capabilities: illustrated tiles whose links lead to the catalog, and the catalog's names drifting above them.
   const tiles = page.locator('.bento .tile')
-  assert.equal(await tiles.count(), 7, 'Six capabilities and the way to the catalog')
-  assert.equal(await page.locator('.bento .tile-art svg').count(), 6, 'Each capability has its drawing')
+  assert.equal(await tiles.count(), 10, 'Nine capabilities and the way to the catalog')
+  assert.equal(await page.locator('.bento .tile-art svg').count(), 9, 'Each capability has its drawing')
   assert.equal(await page.locator('.tile-art [data-zoom], .tile-art img').count(), 0, 'The drawings are diagrams, not captures or interface mock-ups')
   const featureLinks = await page.locator('.tile-links a').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
   assert.equal(new Set(featureLinks).size, featureLinks.length, 'Each tile link names a different feature')
@@ -346,7 +346,7 @@ async function checkHome(page) {
   assert.deepEqual(names.sort(), [...catalog].sort(), 'The currents name each feature once: run node scripts/site-currents.mjs')
   assert.ok(await page.locator('.currents').evaluate((el) => el.getAnimations({ subtree: true })
     .every((a) => a.effect.getTiming().iterations !== Infinity)), 'The catalog stays still at rest')
-  assert.equal(await page.locator('.tile-open').count(), 6)
+  assert.equal(await page.locator('.tile-open').count(), 9)
   // The closing tile counts what the tiles leave out, and names the catalog's size.
   const closing = await page.locator('.tile-catalog').textContent()
   assert.ok(closing.includes(String(catalog.length)), 'The closing tile names the number of features')
@@ -368,7 +368,7 @@ async function checkHome(page) {
   for (const [selector, pseudo, asset, positions] of [
     ['.flow a', '::before', `art/route-${themeName}.svg`, 4],
     ['.tile-figure i', null, `art/kit-${themeName}.svg`, 4],
-    ['.bento .tile-art:not(.tile-figure)', '::after', 'art/work.svg' + (themeName === 'dark' ? '#night' : '') + '")', 6],
+    ['.bento .tile-art:not(.tile-figure)', '::after', 'art/work.svg' + (themeName === 'dark' ? '#night' : '') + '")', 9],
   ]) {
     await page.locator(selector).first().scrollIntoViewIfNeeded()
     await page.waitForFunction((target) => document.querySelector(target).closest('[data-art-ready]') !== null, selector)
@@ -741,7 +741,7 @@ async function checkSwipes() {
   await page.waitForFunction(() => document.querySelector('.current').scrollLeft > 0)
   const finder = page.locator('.finder')
   assert.ok(await finder.isHidden(), 'Scrolling the names does not open a preview')
-  await page.locator('.tile-open').first().tap()
+  await page.locator('.tile:has(.branches) .tile-open').tap()
   await page.locator('#tool-worktrees').tap()
   await swipe(finder.locator('.finder-art'), -132)
   assert.equal(await finder.locator('.finder-page').getAttribute('href'), 'features.html#activity')
@@ -1264,9 +1264,11 @@ async function checkFinder() {
     await gate.promise
     await route.continue()
   })
-  const cards = page.locator('.tile-open')
-  await cards.first().click()
-  assert.equal(await options.count(), await page.locator('.tile').first().locator('.tile-links a').count())
+  // The parallel-work group: its first entries have a guide page and a place in the gallery.
+  const parallel = page.locator('.tile:has(.branches)')
+  const card = parallel.locator('.tile-open')
+  await card.click()
+  assert.equal(await options.count(), await parallel.locator('.tile-links a').count())
   assert.equal(await input.getAttribute('aria-activedescendant'), 'tool-worktrees')
   await input.press('ArrowDown')
   assert.equal(await dialog.locator('.finder-page').getAttribute('href'), 'features.html#activity')
@@ -1282,7 +1284,7 @@ async function checkFinder() {
   await page.waitForURL('**/index.html#capabilities')
   await dialog.locator('.finder-spot:focus').waitFor()
   assert.equal(await input.getAttribute('aria-activedescendant'), 'tool-activity')
-  assert.equal(await options.count(), await page.locator('.tile').first().locator('.tile-links a').count())
+  assert.equal(await options.count(), await parallel.locator('.tile-links a').count())
   await page.goForward()
   await page.locator('#preview-activity .landmark-detail').waitFor()
   assert.ok(await dialog.isHidden())
@@ -1290,7 +1292,7 @@ async function checkFinder() {
   await dialog.locator('.finder-spot:focus').waitFor()
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
-  assert.ok(await cards.first().evaluate((el) => el === document.activeElement))
+  assert.ok(await card.evaluate((el) => el === document.activeElement))
   await page.keyboard.press('Control+k')
   assert.ok(await input.evaluate((el) => el === document.activeElement))
   const total = await page.locator('.current-run:first-child [data-tool]').count()
@@ -2616,8 +2618,8 @@ try {
     if (file === 'index.html') {
       await checkStudio(page, colorScheme)
       assert.equal(await page.locator('.finder-open').getAttribute('href'), 'features.html#catalog')
-      assert.equal(await page.locator('.tile-tools summary:visible').count(), 6)
-      await page.locator('.tile-tools summary').first().click()
+      assert.equal(await page.locator('.tile-tools summary:visible').count(), 9)
+      await page.locator('.tile:has(.branches) .tile-tools summary').click()
       assert.ok(await page.locator('.tile-links a[href="features.html#worktrees"]').isVisible())
       assert.ok(await page.locator('.gallery .explore').isHidden())
       assert.equal(await page.locator('.landmarks button:visible').count(), 0)

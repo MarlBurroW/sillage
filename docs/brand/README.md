@@ -273,16 +273,20 @@ positions in `style.css` aligned with the sheet. Use the actual SVG marks in
 the page for the sail logos so the browser can carry them into the table.
 
 The home page shows real captures once, in the gallery under the hero. The
-section “From the first prompt to the merge.” uses six drawings to show the
+section “From the first prompt to the merge.” uses nine drawings to show the
 kinds of work Sillage can do. Leave the interface, conversations, diffs and
-controls to the real captures. The drawings use a shared sheet of six plates
+controls to the real captures. The drawings use a shared sheet of nine plates
 (`scripts/site-art-capabilities.mjs`, built by `node scripts/site-art.mjs` into
 `site/art/work.svg`). The night version uses the same SVG with the fragment
-`#night`. Draw moving parts in the matching inline SVG in `site/index.html`,
+`#night`. Append a new plate at the end of the sheet and give it the next
+`--plate` step in `home.css`; draw its ridges through `steady()` so the sheets
+generated after it keep theirs. The opening tile spans both columns of the
+two-column layout, so its plate fills the whole sheet width; the grid has no
+gap at three, two or one columns. Draw moving parts in the matching inline SVG in `site/index.html`,
 using the agent symbols from its sprite. Each scene plays once as it comes
 into view and settles on the frame used for reduced motion.
 
-Keep the groups of catalog links in the six `.tile-tools` disclosures. Each
+Keep the groups of catalog links in the nine `.tile-tools` disclosures. Each
 featured entry belongs to a single group. Without JavaScript, the links
 open the corresponding rows on `features.html`. With it, `site/finder.js`
 opens a group, or the whole catalog from the search field or Cmd/Ctrl + K.
