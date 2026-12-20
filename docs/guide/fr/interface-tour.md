@@ -1,12 +1,12 @@
 ---
-source: 01bda6d85203
+source: af3ff0a46e67
 title: S’orienter dans l’interface
 nav: L’interface
 summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
 editions: [desktop, server]
 where: ["{{ui:tour.step.rail.title}}", "{{ui:tour.step.column.title}}", "{{ui:tour.step.panel.title}}", "{{ui:tour.step.palette.title}}"]
 keywords: [disposition, navigation, barre latérale, menu, raccourcis, clavier, téléphone, mobile, recherche, plan, où est, barre d’outils, épingler, personnaliser, masquer des boutons, supervision]
-features: [command-palette, onboarding]
+features: [command-palette, onboarding, custom-rail]
 related: [getting-started, conversations, composer-and-status-line, projects, find-your-work, activity-and-notifications, files-editor-git, appearance-and-preferences]
 ---
 

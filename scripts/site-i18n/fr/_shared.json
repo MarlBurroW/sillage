@@ -69,10 +69,18 @@
   "<0/>Download Sillage": "<0/>Télécharger Sillage",
   "Clear search": "Effacer la recherche",
   "guide/conversations.html#send-queue-and-steer": "guide/conversations.html#envoyer-mettre-en-file-et-inflechir",
+  "guide/conversations.html#ask-a-side-question": "guide/conversations.html#poser-une-question-en-aparte",
   "guide/switch-agents.html#continue-in-another-cli": "guide/switch-agents.html#continuer-dans-un-autre-cli",
   "guide/tool-activity.html#follow-sub-agents-and-background-work": "guide/tool-activity.html#suivre-les-sous-agents-et-le-travail-de-fond",
+  "guide/interface-tour.html#choose-what-stays-in-view": "guide/interface-tour.html#choisir-ce-qui-reste-visible",
+  "guide/instructions-and-memory.html#write-your-personal-instructions": "guide/instructions-and-memory.html#ecrire-tes-consignes-personnelles",
+  "guide/scheduled-tasks.html#personal-automations": "guide/scheduled-tasks.html#automatisations-personnelles",
   "Changelog": "Nouveautés",
   "A padlock and a lifebuoy illustrate security and privacy in Sillage.": "Un cadenas et une bouée illustrent la sécurité et la confidentialité dans Sillage.",
   "On this page": "Sur cette page",
-  "Sillage devblog": "Devblog de Sillage"
+  "Sillage devblog": "Devblog de Sillage",
+  "All articles": "Tous les articles",
+  "Release notes": "Notes de version",
+  "<0>Full release notes</0><1>Get Sillage</1>": "<0>Notes de version complètes</0><1>Installer Sillage</1>",
+  "In this article": "Dans cet article"
 }

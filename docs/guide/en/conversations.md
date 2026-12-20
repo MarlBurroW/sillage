@@ -6,7 +6,7 @@ who: Anyone who can open the project starts conversations in it. Only a conversa
 editions: [desktop, server]
 where: ["{{ui:shell.project.sessions}} | /p/:project/c/new", "{{ui:discussions.title}} | /discussions/new", "{{ui:composer.settings.title}}", "{{ui:settings.title > settings.section.files > files.outside.title}} | /settings/fichiers"]
 keywords: [message queue, stop an agent, cancel, session, thread, chat, prompt, queue, steer, interrupt, side question, btw, aside, permissions, attachments, images, outputs, file links, archive, delete, rename, resume, journal]
-features: [native-agents, persistent-sessions, queue-and-steer, media]
+features: [native-agents, persistent-sessions, queue-and-steer, media, side-question, open-with]
 related: [composer-and-status-line, tool-activity, switch-agents, find-your-work, worktrees, personal-discussions]
 ---
 
@@ -69,7 +69,7 @@ To ask « where are you at? » or « why this choice? » without interrupting th
 
 When the agent needs you, the conversation shows {{ui:signal.awaiting}} and the same request appears in Activity. See [activity and notifications](activity-and-notifications.md).
 
-- **Permission**: a card titled "… is requesting a permission" shows the command or path. Click {{ui:permission.allow}}, {{ui:permission.allowSession}} or {{ui:permission.deny}}. {{ui:permission.allowSession}} appears only when the CLI can keep that approval for the rest of the session. For a file edit, Claude Code offers instead to accept every edit, which this card does not apply: to stop being asked, set {{ui:composer.setting.permission}} to {{ui:composer.permission.acceptEdits}} in {{ui:composer.settings.title}}.
+- **Permission**: a card titled "… is requesting a permission" shows the command or path. Click {{ui:permission.allow}}, {{ui:permission.allowSession}} or {{ui:permission.deny}}. {{ui:permission.allowSession}} appears only when the CLI can keep that approval for the rest of the session. When the CLI gives a reason, the card shows it under the title: Codex says why it asks again to rerun a command outside its sandbox, and GitHub Copilot CLI (1.0.128 or later, with {{ui:composer.copilotPermission.auto}} permissions) sums up what a long or chained shell command will do. For a file edit, Claude Code offers instead to accept every edit, which this card does not apply: to stop being asked, set {{ui:composer.setting.permission}} to {{ui:composer.permission.acceptEdits}} in {{ui:composer.settings.title}}.
 - **Question**: choose an option or write your own answer, then send. Some questions do not pause the turn: you answer while the agent keeps working, and nothing is chosen for you. {{ui:question.skip}} declines.
 - **Plan**: for CLIs that submit plans (Claude Code and Grok Build), read the plan, then approve it, choosing how freely the agent may act ({{ui:plan.followUp.acceptEdits}} or {{ui:plan.followUp.ask}}), or {{ui:plan.review.continuePlanning}}.
 - **Service input**: an MCP server may ask for information; answer or {{ui:request.decline}}.

@@ -1,5 +1,5 @@
 ---
-source: fdad9c7323e2
+source: 7b857ce64c0a
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -7,7 +7,7 @@ who: Toute personne qui peut ouvrir le projet y démarre des conversations. Seul
 editions: [desktop, server]
 where: ["{{ui:shell.project.sessions}} | /p/:project/c/new", "{{ui:discussions.title}} | /discussions/new", "{{ui:composer.settings.title}}", "{{ui:settings.title > settings.section.files > files.outside.title}} | /settings/fichiers"]
 keywords: [file de messages, interrompre un agent, arrêter, session, fil, chat, prompt, file d'attente, infléchir, orienter, interrompre, question en aparté, aparté, btw, permissions, pièces jointes, images, sorties, liens de fichiers, archiver, supprimer, renommer, reprendre, journal]
-features: [native-agents, persistent-sessions, queue-and-steer, media]
+features: [native-agents, persistent-sessions, queue-and-steer, media, side-question, open-with]
 related: [composer-and-status-line, tool-activity, switch-agents, find-your-work, worktrees, personal-discussions]
 ---
 
@@ -70,7 +70,7 @@ Pour demander « tu en es où ? » ou « pourquoi ce choix ? » sans interrompre
 
 Quand l'agent a besoin de toi, la conversation affiche {{ui:signal.awaiting}} et la même demande apparaît dans Activité. Vois [activité et notifications](activity-and-notifications.md).
 
-- **Permission** : une carte intitulée « … demande une autorisation » montre la commande ou le chemin. Clique sur {{ui:permission.allow}}, {{ui:permission.allowSession}} ou {{ui:permission.deny}}. {{ui:permission.allowSession}} n’apparaît que si le CLI sait garder cette autorisation pour le reste de la session. Pour la modification d’un fichier, Claude Code propose plutôt d’accepter toutes les modifications, ce que cette carte n’applique pas : pour ne plus être sollicité, règle {{ui:composer.setting.permission}} sur {{ui:composer.permission.acceptEdits}} dans {{ui:composer.settings.title}}.
+- **Permission** : une carte intitulée « … demande une autorisation » montre la commande ou le chemin. Clique sur {{ui:permission.allow}}, {{ui:permission.allowSession}} ou {{ui:permission.deny}}. {{ui:permission.allowSession}} n’apparaît que si le CLI sait garder cette autorisation pour le reste de la session. Quand le CLI donne une raison, la carte l’affiche sous le titre : Codex dit pourquoi il redemande à relancer une commande hors de son bac à sable, et GitHub Copilot CLI (1.0.128 ou plus récent, en mode {{ui:composer.copilotPermission.auto}}) résume ce que fera une commande shell longue ou enchaînée. Pour la modification d’un fichier, Claude Code propose plutôt d’accepter toutes les modifications, ce que cette carte n’applique pas : pour ne plus être sollicité, règle {{ui:composer.setting.permission}} sur {{ui:composer.permission.acceptEdits}} dans {{ui:composer.settings.title}}.
 - **Question** : choisis une option ou écris ta propre réponse, puis envoie. Certaines questions ne suspendent pas le tour : tu réponds pendant que l'agent continue, et rien n'est choisi à ta place. {{ui:question.skip}} refuse de répondre.
 - **Plan** : pour les CLI qui soumettent un plan (Claude Code et Grok Build), lis le plan, puis valide-le en choisissant la liberté laissée à l'agent ({{ui:plan.followUp.acceptEdits}} ou {{ui:plan.followUp.ask}}), ou {{ui:plan.review.continuePlanning}}.
 - **Saisie d'un service** : un serveur MCP peut demander une information ; réponds ou {{ui:request.decline}}.

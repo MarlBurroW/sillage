@@ -6,7 +6,7 @@ who: Global instructions, an administrator. A project's instructions and memory,
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.instructions}} | /settings/consignes", "{{ui:project.settings.title > project.section.instructions}} | /p/:project?section=instructions", "{{ui:project.settings.title > project.section.memory}} | /p/:project?section=memory", "{{ui:conversation.instructions}}", "{{ui:discussions.memory}} | /discussions/memory"]
 keywords: [keep memory between sessions, rules, conventions, SILLAGE.md, AGENTS.md, CLAUDE.md, system prompt, notes, MEMORY.md, remember, context, preferences, profile]
-features: [instructions, memory]
+features: [instructions, memory, personal-instructions]
 related: [agent-tools, skills, projects, personal-discussions, mcp-servers]
 ---
 

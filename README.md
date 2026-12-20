@@ -95,6 +95,15 @@ side by side and brings forward the ones that are waiting for you.
 - Sub-agents, workflow agents and background shells each have a thread in the
   Agents pane, so you can see what they are doing and stop a background one.
 
+### Ask a working session on the side
+
+Ask « where are you at? » or « why this choice? » while the agent works. The
+answer comes from what the session already knows and stays in a small panel: the
+turn goes on, and the exchange never enters the thread or the agent's context.
+
+- Turn an answer into a quote in the composer when it calls for a correction.
+- Claude Code, Codex, OpenCode 2 and Grok Build answer side questions.
+
 ### See what the agent is building
 
 When an agent starts a dev server, the conversation shows a card for it and the
@@ -149,6 +158,11 @@ and agents can open cards, move them and leave notes as the work advances.
 Run a prompt at an interval, on a cron schedule, or when a webhook fires. A small
 check script can decide whether there is anything to do before an agent starts.
 
+- The Automations entry in the rail lists every project's tasks, with their
+  state and next run, and opens each one on its own page.
+- Personal automations belong to no project: a morning digest, a watch on a
+  website, a reminder. Only you see them, and each keeps a folder of its own
+  from one run to the next.
 - An unattended agent can leave you a question and pick up your answer.
 - Work resumes after a subscription limit resets.
 - Webhook triggers need Server and a reachable address.
@@ -179,21 +193,35 @@ Benchmarks run one prompt across agents, models and effort levels. Compare the
 outputs side by side, send a run the correction you would give the agent, then
 share the results as a page or present them as a slideshow.
 
+### Start with a conversation
+
+The first time you open Sillage, an agent sets it up with you. It asks what kind
+of user you are, then goes through the look, how much agents ask before acting,
+the features worth turning on and a first draft of your personal instructions,
+pointing at the parts of the screen it talks about. Every choice can be changed
+later, and a new welcome conversation is one click away in Settings › About.
+
+### Keep the buttons you use in view
+
+The rail and the conversation's toolbar keep a short set of buttons in view and
+put the rest in a « More » menu. Pin what you use, put away what you don't and
+reorder them: the layout belongs to your account and follows you to every device.
+
 ### And the rest
 
-The website lists 80 features, each one written down, with what works in Desktop,
+The website lists 86 features, each one written down, with what works in Desktop,
 in Server or in both.
 
 | Chapter | What it covers |
 |---|---|
-| [Conversations](https://usesillage.dev/features.html#conversations) | Queue and steer, references, command palette, keyboard shortcuts, status line, sub-agents |
+| [Conversations](https://usesillage.dev/features.html#conversations) | Queue and steer, side questions, references, command palette, keyboard shortcuts, status line, sub-agents |
 | [Code and worktrees](https://usesillage.dev/features.html#code) | Explorer, editor, Git, checkpoints, terminals, dev-server previews, GitHub access for agents |
 | [Projects and planning](https://usesillage.dev/features.html#projects) | Boards, GitHub issues, sessions started from a card, topics, work across projects |
 | [Context and tools](https://usesillage.dev/features.html#context) | Shared instructions, memory, skills, MCP servers with OAuth sign-in, agent tools, the agents' browser and your own |
-| [Automation](https://usesillage.dev/features.html#automation) | Schedules, webhooks, decisions, an API for tasks |
+| [Automation](https://usesillage.dev/features.html#automation) | Schedules, personal automations, webhooks, decisions, an API for tasks |
 | [Activity and insights](https://usesillage.dev/features.html#insights) | Activity wall, token consumption, session cost, model benchmarks, machine resources, storage |
 | [Export and sharing](https://usesillage.dev/features.html#sharing) | Offline exports, masked secrets, public links, demo links, slideshows |
-| [Editions and access](https://usesillage.dev/features.html#editions) | Desktop, Server, remote access, notifications, tours, release notes |
+| [Editions and access](https://usesillage.dev/features.html#editions) | Desktop, Server, remote access, notifications, the welcome conversation, release notes |
 
 The [feature reference](docs/features.md) in this repository has the details.
 

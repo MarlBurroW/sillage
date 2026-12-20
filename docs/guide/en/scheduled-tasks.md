@@ -6,7 +6,7 @@ who: Anyone working in the project (owner or member) creates tasks. A task is ed
 editions: [desktop, server]
 where: ["{{ui:shell.project.views > schedule.sidebar.heading}} | /p/:project/schedules", "{{ui:tour.step.rail.title > toolbar.more > schedule.title}} | /automations"]
 keywords: [every morning, automate, schedule a task, cron, recurring, interval, time window, random, any time, times a day, jitter, unattended, watch, routine, timer, once, check script, token savings, personal, without a project, outside projects]
-features: [schedules, check-scripts]
+features: [schedules, check-scripts, automations-space, personal-automations]
 related: [webhooks-and-issues, agent-tools, activity-and-notifications, usage-limits, projects]
 ---
 

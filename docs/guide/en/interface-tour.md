@@ -5,7 +5,7 @@ summary: The rail, the column, the conversation, the panel and the palette, name
 editions: [desktop, server]
 where: ["{{ui:tour.step.rail.title}}", "{{ui:tour.step.column.title}}", "{{ui:tour.step.panel.title}}", "{{ui:tour.step.palette.title}}"]
 keywords: [layout, navigation, sidebar, menu, shortcuts, keyboard, phone, mobile, search, map, where is, toolbar, pin, customize, hide buttons, monitoring]
-features: [command-palette, onboarding]
+features: [command-palette, onboarding, custom-rail]
 related: [getting-started, conversations, composer-and-status-line, projects, find-your-work, activity-and-notifications, files-editor-git, appearance-and-preferences]
 ---
 
