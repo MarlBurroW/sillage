@@ -84,8 +84,8 @@ Un agent peut aussi créer une tâche, par la famille d’outils des planificati
 demandes, et lancer un essai une fois que tu es d’accord : c’est la même exécution que
 **Lancer maintenant**, et l’agent te donne le lien vers sa session. Une exécution peut aussi changer la cadence de sa propre tâche, et rien d’autre, si son
 prompt lui demande de régler son rythme : revenir plus tôt quand ça bouge, plus tard quand rien ne
-se passe. Le changement apparaît dans la session de l’exécution, et la carte de la tâche affiche la
-nouvelle cadence.
+se passe. Le changement apparaît dans la session de l’exécution, et tu peux voir la nouvelle
+cadence en cliquant sur le nom de la tâche.
 
 ## Automatisations personnelles
 
@@ -175,11 +175,15 @@ soit le script.
 
 ## Suivre une tâche et ses exécutions
 
-Chaque carte de tâche propose :
+Clique sur le nom d’une tâche pour voir sa cadence, ses limites et sa consigne. Les segments
+représentent les 12 dernières exécutions, la plus récente à droite. Survole un segment,
+sélectionne-le au clavier ou touche-le pour voir le résultat et la date de cette exécution.
+Clique sur le résultat pour ouvrir l’historique.
 
-- **Lancer maintenant**, pour la lancer à la main. C’est refusé tant qu’une exécution est
-  en cours.
-- **Mettre en pause** et **Reprendre**.
+Le bouton de lecture (**Lancer maintenant**) lance la tâche à la main si aucune exécution
+n’est en cours. L’interrupteur permet de la mettre en pause ou de la reprendre. Le menu
+**Plus** regroupe les autres actions.
+
 - **Modifier**, qui rouvre le formulaire.
 - **Supprimer**. La tâche s’arrête, une exécution en cours est interrompue, et ses
   sessions passées rejoignent les conversations archivées du projet, ou pour une tâche personnelle

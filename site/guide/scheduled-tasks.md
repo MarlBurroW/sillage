@@ -81,7 +81,7 @@ test run once you agree: the run is the same as **Run now**, and the agent gives
 you the link to its session. A run can
 also change the cadence of its own task, and nothing else, if its prompt tells it to pace itself:
 check again sooner when something is moving, later when nothing is. The change shows in the run's
-session, and the task card shows the new cadence.
+session, and selecting the task’s name shows the new cadence.
 
 ## Personal automations
 
@@ -167,10 +167,13 @@ A task shows **· nothing to do** in its history for a run the check skipped, an
 
 ## Follow a task and its runs
 
-Each task card has:
+Select a task’s name to see its schedule, limits and prompt. The strip shows up to 12 runs,
+with the newest on the right. Hover, focus or tap a segment to see the result and time of
+that run. Select the result to open the history.
 
-- **Run now**, to fire it by hand. It is refused while a run is in progress.
-- **Pause** and **Resume**.
+The play button (**Run now**) starts a run by hand when none is in progress.
+Use the switch to pause or resume the task. Open **More** for the other actions.
+
 - **Edit**, which reopens the form.
 - **Delete**. The task stops, a run in progress is interrupted, and its past
   sessions move to the project's archived conversations, or for a personal task to your archived

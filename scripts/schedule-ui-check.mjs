@@ -124,7 +124,8 @@ try {
   await dialog.waitFor({ state: 'hidden' })
 
   const card = page.locator('[data-schedule="Veille de test"]')
-  await card.getByText('Active', { exact: true }).waitFor()
+  await card.getByRole('button', { name: 'Veille de test', exact: true }).click()
+  await card.getByRole('switch', { checked: true }).waitFor()
   await card.getByText('Toutes les minutes', { exact: true }).waitFor()
   const [created] = await schedules()
   assert.deepEqual(created.cadence, { kind: 'interval', minutes: 1 })
@@ -139,7 +140,7 @@ try {
   assert.match(thread.title, /^Veille de test · /)
 
   // Pause immediately: one automatic firing is enough proof.
-  await card.getByRole('button', { name: 'Mettre en pause', exact: true }).click()
+  await card.getByRole('switch', { name: 'Mettre en pause', exact: true }).click()
   await until('la tâche est en pause', (task) => !task.enabled && task.nextRunAt === null, 10_000)
 
   // Column: runs stay out of the session list; the project's view bar counts the task, and
@@ -172,7 +173,7 @@ try {
   await card.getByRole('button', { name: 'Lancer maintenant', exact: true }).click()
   const manual = await until('le tir manuel part', (task) => task.runs.some((entry) => entry.trigger === 'manual'), 60_000)
   assert.equal(manual.enabled, false, 'Lancer maintenant ne sort pas la tâche de sa pause')
-  await card.getByText('En cours', { exact: true }).waitFor({ timeout: 30_000 })
+  await card.getByText('en cours', { exact: true }).waitFor({ timeout: 30_000 })
 
   await card.getByRole('button', { name: /Historique des tirs/ }).click()
   await card.locator('a[href*="/c/"]').nth(1).waitFor()
@@ -181,7 +182,8 @@ try {
   await page.screenshot({ animations: 'disabled', path: join(shots, 'sidebar-mobile.png') })
   await page.getByRole('button', { name: 'Fermer la navigation', exact: true }).click()
 
-  await page.getByRole('button', { name: 'Modifier', exact: true }).click()
+  await card.getByRole('button', { name: 'Plus', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Modifier', exact: true }).click()
   const editor = page.getByRole('dialog', { name: 'Modifier la tâche', exact: true })
   assert.equal(await editor.getByRole('textbox', { name: 'Nom', exact: true }).inputValue(), 'Veille de test')
   const saveBox = await editor.getByRole('button', { name: 'Enregistrer', exact: true }).boundingBox()
@@ -194,7 +196,8 @@ try {
 
   // --- Deletion: threads become ordinary archived conversations -----------------
   await page.setViewportSize({ width: 1440, height: 900 })
-  await card.getByRole('button', { name: 'Supprimer', exact: true }).click()
+  await card.getByRole('button', { name: 'Plus', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Supprimer', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Supprimer', exact: true }).click()
   await page.getByText('Aucune automatisation dans ce projet').waitFor()
   const after = (await api('/api/conversations')).filter((entry) => entry.title.startsWith('Veille de test · '))

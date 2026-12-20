@@ -84,7 +84,7 @@ test run once you agree: the run is the same as {{ui:schedule.action.runNow}}, a
 you the link to its session. A run can
 also change the cadence of its own task, and nothing else, if its prompt tells it to pace itself:
 check again sooner when something is moving, later when nothing is. The change shows in the run's
-session, and the task card shows the new cadence.
+session, and selecting the task’s name shows the new cadence.
 
 ## Personal automations
 
@@ -170,10 +170,13 @@ A task shows {{ui:schedule.run.byCheck}} in its history for a run the check skip
 
 ## Follow a task and its runs
 
-Each task card has:
+Select a task’s name to see its schedule, limits and prompt. The strip shows up to 12 runs,
+with the newest on the right. Hover, focus or tap a segment to see the result and time of
+that run. Select the result to open the history.
 
-- {{ui:schedule.action.runNow}}, to fire it by hand. It is refused while a run is in progress.
-- {{ui:schedule.action.pause}} and {{ui:schedule.action.resume}}.
+The play button ({{ui:schedule.action.runNow}}) starts a run by hand when none is in progress.
+Use the switch to pause or resume the task. Open {{ui:actions.more}} for the other actions.
+
 - {{ui:schedule.action.edit}}, which reopens the form.
 - {{ui:schedule.action.delete}}. The task stops, a run in progress is interrupted, and its past
   sessions move to the project's archived conversations, or for a personal task to your archived

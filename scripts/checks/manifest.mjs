@@ -111,6 +111,7 @@ export const CHECKS = {
   'test:notifications-ui': { tier: 'local' },
   'test:schedule-check-ui': { tier: 'local' },
   'test:automations-overview-ui': { tier: 'local' },
+  'test:automation-cards-ui': { tier: 'local' },
   'test:schedule-ui': { tier: 'local' },
   'test:schedule-windows-ui': { tier: 'local' },
   'test:images-ui': { tier: 'local' },

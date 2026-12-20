@@ -371,8 +371,10 @@ try {
   await page.goto(`${base}/p/${watch.projectId}/schedules`)
   const watchCard = page.locator('li, article, section').filter({ hasText: 'CLI release watch' }).filter({ has: page.getByRole('button', { name: /^Historique/ }) }).last()
   await watchCard.getByRole('button', { name: /^Historique/ }).click()
-  await watchCard.getByText('Notification envoyée', { exact: true }).waitFor()
-  assert.equal(await watchCard.getByRole('button', { name: 'Rétablir ses notifications', exact: true }).getAttribute('aria-pressed'), 'true')
+  await watchCard.locator('ul').getByText('Notification envoyée', { exact: true }).waitFor()
+  await watchCard.getByRole('button', { name: 'Plus', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Rétablir ses notifications', exact: true }).waitFor()
+  await page.keyboard.press('Escape')
   if (shots) await page.screenshot({ path: join(shots, 'schedule-muted-wide.png'), animations: 'disabled' })
 
   // Decisions, the questions' own history, stay one click away from Activity.

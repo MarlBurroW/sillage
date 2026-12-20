@@ -139,7 +139,7 @@ export function SchedulePage() {
               description={t('schedule.emptyHint')}
             />
           ) : filter ? (
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-2">
               {tasks.map((task) => (
                 <TaskCard key={task.id} task={task} onEdit={() => editTask(task)} />
               ))}
@@ -154,7 +154,7 @@ export function SchedulePage() {
                     <Link to={`?project=${group.key}`} className="min-w-0 truncate hover:text-ink hover:underline">{name}</Link>
                     <span className="text-xs font-normal tabular-nums text-ink-faint">{group.tasks.length}</span>
                   </h2>
-                  <ul className="flex flex-col gap-3">
+                  <ul className="flex flex-col gap-2">
                     {group.tasks.map((task) => (
                       <TaskCard key={task.id} task={task} onEdit={() => setEditing({ project: group.project, task })} />
                     ))}
@@ -209,7 +209,7 @@ export function ScheduleTaskPage({ task }: { task: ScheduledTaskDto }) {
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
         <ul className="mx-auto flex max-w-3xl flex-col gap-3">
-          <TaskCard task={task} historyOpen onEdit={() => setEditing(true)} onDeleted={() => navigate(paths.list, { replace: true })} />
+          <TaskCard task={task} standalone onEdit={() => setEditing(true)} onDeleted={() => navigate(paths.list, { replace: true })} />
         </ul>
       </div>
       {editing && (project || task.projectId === null) ? (

@@ -124,6 +124,7 @@ try {
   await dialog.waitFor({ state: 'hidden' })
 
   const card = page.locator('[data-schedule="Veille avec vérification"]')
+  await card.getByRole('button', { name: 'Veille avec vérification', exact: true }).click()
   await card.getByText('script avant chaque tour, 120 s au plus').waitFor()
   let task = await mine()
   assert.equal(task.check.approved, true)
@@ -138,7 +139,8 @@ try {
   await card.getByText('· rien à faire').waitFor()
 
   // --- Script finds something: turn starts with its output -----------------------
-  await card.getByRole('button', { name: 'Modifier', exact: true }).click()
+  await card.getByRole('button', { name: 'Plus', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Modifier', exact: true }).click()
   const editor = page.getByRole('dialog')
   await editor.getByRole('tab', { name: 'Garde-fous', exact: true }).click()
   await typeScript(editor, 'echo "Version 9.9 publiée"')
@@ -214,7 +216,8 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
 
   // --- Form on a phone ----------------------------------------------------------
-  await card.getByRole('button', { name: 'Modifier', exact: true }).click()
+  await card.getByRole('button', { name: 'Plus', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Modifier', exact: true }).click()
   const mobileForm = page.getByRole('dialog')
   await mobileForm.getByRole('tab', { name: 'Garde-fous', exact: true }).click()
   await mobileForm.locator('[data-check-section]').scrollIntoViewIfNeeded()

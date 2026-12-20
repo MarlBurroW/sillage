@@ -114,6 +114,11 @@ export function useApproveScheduleCheck() {
   })
 }
 
+/** The API and expanded history put the latest first. The strip reads left to right. */
+export function recentScheduleRuns(runs: readonly ScheduledRunDto[]): ScheduledRunDto[] {
+  return runs.slice(0, 12).reverse()
+}
+
 /**
  * One-word task activity for its row state. An active run takes precedence over pause: pausing
  * during a run does not stop it, so displaying paused would hide the working session.

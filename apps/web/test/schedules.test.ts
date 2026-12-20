@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ProjectDto, ScheduledRunDto, ScheduledTaskDto } from '@sillage/protocol'
-import { PERSONAL_TASKS, automationCounts, inAutomationFilter, tasksByProject } from '../src/lib/schedules'
+import { PERSONAL_TASKS, automationCounts, inAutomationFilter, recentScheduleRuns, tasksByProject } from '../src/lib/schedules'
 
 const project = (id: string) => ({ id, name: id, archivedAt: null }) as ProjectDto
 
@@ -49,4 +49,14 @@ test('the rail entry counts runs going on and checks awaiting approval, not fail
   ]
   assert.deepEqual(automationCounts(tasks), { awaiting: 1, running: 2, unread: 0 })
   assert.deepEqual(automationCounts(undefined), { awaiting: 0, running: 0, unread: 0 })
+})
+
+test('the run strip keeps the latest twelve in chronological order without changing history', () => {
+  const runs = Array.from({ length: 15 }, (_, i) => ({ ...run('succeeded'), id: String(i) }))
+  const recent = recentScheduleRuns(runs)
+  assert.equal(recent.length, 12)
+  assert.equal(recent[0], runs[11])
+  assert.equal(recent.at(-1), runs[0])
+  assert.equal(runs[0]?.id, '0')
+  assert.deepEqual(recentScheduleRuns([]), [])
 })

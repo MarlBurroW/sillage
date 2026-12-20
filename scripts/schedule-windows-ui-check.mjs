@@ -139,6 +139,7 @@ try {
   await dialog.getByRole('button', { name: 'Créer la tâche', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
   const card = page.locator('[data-schedule="Veille du matin"]')
+  await card.getByRole('button', { name: 'Veille du matin', exact: true }).click()
   await card.getByText('5 fois par jour au hasard, 09:00–12:00 + toutes les heures ± 10 min, 14:00–18:00, en semaine').waitFor()
 
   const task = (await api('/api/schedules')).find((entry) => entry.name === 'Veille du matin')
@@ -154,7 +155,8 @@ try {
   assert.equal(firstShown, armed)
 
   // Reopening restores both rules as saved.
-  await card.getByRole('button', { name: 'Modifier', exact: true }).click()
+  await card.getByRole('button', { name: 'Plus', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Modifier', exact: true }).click()
   const editor = page.getByRole('dialog')
   await editor.getByRole('tab', { name: 'Calendrier', exact: true }).click()
   assert.equal(await editor.getByRole('radio', { name: 'Plages', exact: true }).getAttribute('aria-checked'), 'true')

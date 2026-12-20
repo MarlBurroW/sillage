@@ -5945,6 +5945,7 @@ export const en = {
   'schedule.state.failed': "Last run failed",
   'schedule.state.done': "Done",
   'schedule.state.waiting': "Active",
+  'schedule.run.preview': '{status} at {date}',
   'schedule.run.running': "running",
   'schedule.run.succeeded': "finished",
   'schedule.run.failed': "failed",

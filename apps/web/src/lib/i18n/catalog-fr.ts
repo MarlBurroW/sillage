@@ -5935,6 +5935,7 @@ export const fr: Catalog = {
   "schedule.state.failed": "Dernier tir en échec",
   "schedule.state.done": "Terminée",
   "schedule.state.waiting": "Active",
+  'schedule.run.preview': '{status} le {date}',
   "schedule.run.running": "en cours",
   "schedule.run.succeeded": "terminé",
   "schedule.run.failed": "en échec",
