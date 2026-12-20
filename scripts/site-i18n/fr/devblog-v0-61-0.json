@@ -1,13 +1,11 @@
 {
   "Talking to your agents · Sillage v0.61.0": "Parler à tes agents · Sillage v0.61.0",
-  "All articles": "Tous les articles",
   "<0>v0.61.0</0><1>17 December 2026</1>": "<0>v0.61.0</0><1>17 décembre 2026</1>",
   "Talking to your agents": "Parler à tes agents",
   "A conversation can start at your desk, carry on out loud on a walk and end with a code review back at your keyboard.": "Tu commences une conversation au bureau, tu la poursuis à voix haute en marchant et tu retrouves le fil à ton retour pour relire le code.",
   "<0>“Quiet” and “stop”</0>": "<0>« Chut » et « stop »</0>",
   "<0>Answer from the wall</0>": "<0>Répondre depuis le mur</0>",
   "<0>A shorter list of models</0>": "<0>Une liste de modèles plus courte</0>",
-  "Release notes": "Notes de version",
   "“Which test failed?” is an easy question to ask on your way out the door. Reading through a long terminal log on your phone to find the answer is another matter. With Sillage 0.61.0, released on 12 December, you can ask out loud and hear the answer in a few sentences.": "« Quel test a échoué ? » La question se pose en deux secondes en passant la porte. Trouver la réponse sur ton téléphone en remontant des centaines de lignes de terminal, c’est une autre histoire. Avec Sillage 0.61.0, sorti le 12 décembre, tu peux poser la question à voix haute et écouter la réponse en quelques phrases.",
   "“Quiet” and “stop”": "« Chut » et « stop »",
   "Tap the sound waves beside the microphone. In <0>voice mode</0>, a pause sends what you just said. Sillage starts reading the reply as it comes in. You can interrupt to ask about a particular file, and the whole exchange stays in the same thread.": "Touche les ondes à côté du micro. En <0>mode vocal</0>, une pause suffit pour envoyer ce que tu viens de dire. Sillage lit la réponse au fur et à mesure. Tu peux interrompre l’agent pour lui demander une précision sur un fichier. Tout l’échange reste dans le même fil.",
@@ -21,8 +19,6 @@
   "Scroll up to read the first failure and the page holds your place, even as the agent writes below. With Claude Code you can now follow the output of a Bash command while it runs.": "Quand tu remontes le fil jusqu’au premier échec, tu gardes ta place même si l’agent continue d’écrire plus bas. Avec Claude Code, tu peux maintenant suivre la sortie d’une commande Bash pendant son exécution.",
   "A shorter list of models": "Une liste de modèles plus courte",
   "Connecting a provider can add dozens of models to a list you use to pick the same two every day. In <0>OpenCode’s provider settings</0>, administrators can now choose which ones appear. Every agent’s model picker also has search and shows the context window when it’s known.": "Connecter un fournisseur peut ajouter des dizaines de modèles à une liste dans laquelle tu choisis les deux mêmes tous les jours. Dans les <0>réglages des fournisseurs OpenCode</0>, les administrateurs peuvent désormais choisir ceux qui apparaissent. Pour tous les agents, le sélecteur propose une recherche et indique la fenêtre de contexte quand elle est connue.",
-  "<0>Full release notes</0><1>Get Sillage</1>": "<0>Notes de version complètes</0><1>Installer Sillage</1>",
   "An orange microphone on a buoy sends ripples across the lake beside a small sailboat.": "Un micro orange sur une bouée fait onduler la surface du lac à côté d’un petit voilier.",
-  "In this article": "Dans cet article",
   "guide/agent-accounts.html#choose-which-models-of-an-opencode-provider-are-offered": "guide/agent-accounts.html#choisir-les-modeles-proposes-d-un-fournisseur-opencode"
 }

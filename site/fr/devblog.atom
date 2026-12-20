@@ -5,7 +5,14 @@
   <author><name>MarlBurroW</name></author>
   <link href="https://usesillage.dev/fr/devblog.html"/>
   <link rel="self" href="https://usesillage.dev/fr/devblog.atom"/>
-  <updated>2026-12-17T00:00:00Z</updated>
+  <updated>2026-12-20T00:00:00Z</updated>
+  <entry>
+    <id>https://usesillage.dev/fr/devblog-v0-62-0.html</id>
+    <title>Une conversation pour commencer · Sillage v0.62.0</title>
+    <link href="https://usesillage.dev/fr/devblog-v0-62-0.html"/>
+    <updated>2026-12-20T00:00:00Z</updated>
+    <summary>La première chose que Sillage montre à un nouveau venu, c’est désormais un agent qui lui demande comment il aime travailler. Et une session au travail peut répondre à une question sans s’arrêter.</summary>
+  </entry>
   <entry>
     <id>https://usesillage.dev/fr/devblog-v0-61-0.html</id>
     <title>Parler à tes agents · Sillage v0.61.0</title>
