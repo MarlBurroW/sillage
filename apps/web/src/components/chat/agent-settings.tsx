@@ -3,7 +3,7 @@ import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState, 
 import { configAccount, type AgentConfig, type AgentConfigOf, type AgentKind, type McpServerStatus } from '@sillage/protocol'
 import { useAgentModels, useRefreshAgentModels } from '../../lib/agents'
 import { useClaudeSandboxSupport, useRefreshClaudeSandboxSupport } from '../../lib/claude-sandbox'
-import { isExtraAccountAgent, useAgentAccounts } from '../../lib/agent-accounts'
+import { isExtraAccountAgent, useAgentAccounts, useCatalogAccount } from '../../lib/agent-accounts'
 import { serversForProject, useMcpServers } from '../../lib/mcp'
 import { useSkillLibrary } from '../../lib/skill-library'
 import { useTranslate } from '../../lib/i18n'
@@ -106,11 +106,17 @@ export function useAgentSettings({
   projectId = null,
 }: AgentSettingsParams): AgentSettings {
   const t = useTranslate()
+  /**
+   * Additional accounts of this CLI for this Sillage account. Show the category only when there is
+   * a choice; otherwise CLI login is implicit.
+   */
+  const { summaries: accountList } = useAgentAccounts(isExtraAccountAgent(config.agent) ? config.agent : null)
+  const catalogAccount = useCatalogAccount(config.agent, configAccount(config))
   // Probe only the selected agent: each probe starts its corresponding server-side CLI. Codex and
   // Antigravity list the models of the signed-in plan, so the chosen account selects the catalog.
-  const { data: catalog, error: catalogError, isFetching: catalogFetching } = useAgentModels(config.agent, probeModels, configAccount(config))
+  const { data: catalog, error: catalogError, isFetching: catalogFetching } = useAgentModels(config.agent, probeModels, catalogAccount)
   // A list that lags a login or plan change should not wait an hour of cache: the model panel can reread it.
-  const refetchCatalog = useRefreshAgentModels(config.agent, configAccount(config))
+  const refetchCatalog = useRefreshAgentModels(config.agent, catalogAccount)
   const [catalogRefreshing, setCatalogRefreshing] = useState(false)
   const refreshCatalog = useCallback(() => {
     setCatalogRefreshing(true)
@@ -136,11 +142,6 @@ export function useAgentSettings({
   // loads rather than briefly showing and disappearing under the pointer.
   const sillageAvailable = mcpRegistry?.sillageServer === true
 
-  /**
-   * Additional accounts of this CLI for this Sillage account. Show the category only when there is
-   * a choice; otherwise CLI login is implicit.
-   */
-  const { summaries: accountList } = useAgentAccounts(isExtraAccountAgent(config.agent) ? config.agent : null)
   const cliSignIn = useCliSignInLabel(config.agent)
   const accountOptions = useMemo((): SettingChoice<string>[] => {
     if (!isExtraAccountAgent(config.agent)) return []
