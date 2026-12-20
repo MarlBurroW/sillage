@@ -16,7 +16,7 @@ If you told the welcome conversation you are not technical, the composer keeps t
 
 ## Choose the model and effort
 
-The chip after the paperclip and the microphone shows the model and, when the CLI has one, the thinking effort (for example "Sonnet 5 · Medium").
+The chip below the text shows the model and, when the CLI has one, the thinking effort (for example "Sonnet 5 · Medium").
 
 1. Click the chip.
 2. Pick a model in the list. A long list starts with {{ui:composer.settings.searchModels}}: type words of the name, id or provider in any order ("opus nano"), or just start typing on the list; <kbd>Enter</kbd> takes the first match. The figure on the right of a model is its context window ("200k", "1M"), as the CLI or the public model lists give it. The same search appears wherever a model is chosen: scheduled tasks, automations, project and account defaults, board sessions, handoff and benchmarks.
@@ -28,7 +28,7 @@ In a new conversation, the defaults come from the project's {{ui:project.setting
 
 ## Open all the conversation settings
 
-Click the sliders button on the right of the composer, before the send button: {{ui:composer.settings.title}} lists every setting of the CLI. A dot on the button flags plan mode, or, in the caution colour, a setting that removes a safeguard, when it is not already pinned under the text. The ones you will meet most:
+Click the sliders button next to the model and pinned settings to open {{ui:composer.settings.title}}. It lists every setting of the CLI. A dot on the button flags plan mode, or, in the caution colour, a setting that removes a safeguard, when it is not already pinned under the text. The ones you will meet most:
 
 - **Permissions** or approvals: how often the agent asks before acting. The levels differ by CLI, from asking for every tool to allowing everything. Values that remove a safeguard are marked with a caution colour.
 - **Account**: which of your accounts the session bills to.

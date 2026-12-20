@@ -1,5 +1,5 @@
 ---
-source: 8c4c21506416
+source: 606475b47271
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -44,10 +44,10 @@ Pour Claude Code, OpenCode (2.x), Antigravity et Copilot, un brouillon dans le d
 
 Appuie sur <kbd>Entrée</kbd> pour envoyer, <kbd>Maj</kbd> <kbd>Entrée</kbd> pour un retour à la ligne. Pendant que l'agent travaille, tu peux continuer à écrire :
 
-- **Mettre en file** : le bouton d'envoi indique {{ui:composer.send.queue}}. Le message est gardé sur le serveur avec ses pièces jointes et livré à la fin du tour, même après un redémarrage. Il apparaît sous {{ui:queued.title}}.
-- **Infléchir** : clique sur {{ui:composer.steer.aria}} à côté du bouton d'envoi, ou sur {{ui:queued.steer}} pour un message déjà en file. Le message entre dans le tour en cours au lieu d'attendre.
+- **Mettre en file** : clique sur {{ui:composer.send.queue}} ou appuie sur <kbd>Entrée</kbd>. Le message est gardé sur le serveur avec ses pièces jointes et livré à la fin du tour, même après un redémarrage. Il apparaît sous {{ui:queued.title}}.
+- **Infléchir** : clique sur {{ui:composer.steer.aria}} pour envoyer ton message pendant le tour en cours. Quand ce bouton est disponible, tu peux aussi utiliser <kbd>⌘</kbd> <kbd>Entrée</kbd> sur Mac ou <kbd>Ctrl</kbd> <kbd>Entrée</kbd> ailleurs. Pour un message déjà en file, clique sur {{ui:queued.steer}}.
 - **Reprendre ou retirer** : sur un message en file, {{ui:queued.edit}} le remet dans le composeur, et {{ui:queued.remove}} l'enlève.
-- **Interrompre** : clique sur {{ui:composer.interrupt}}. Le texte que tu as tapé reste dans le champ.
+- **Interrompre** : clique sur {{ui:composer.stop}} à côté de l’activité, au-dessus du composeur. Le texte que tu as tapé reste dans le champ.
 
 Tu peux infléchir un tour avec Claude Code, Codex, OpenCode et Grok Build. GitHub Copilot CLI le permet à partir de la version 1.0.125. Les versions antérieures gardent le message en file d'attente. Avec Google Antigravity, tu peux mettre un message en file ou interrompre le tour.
 
@@ -83,7 +83,7 @@ Seul le propriétaire d'une conversation peut décider. Les autres membres voien
 
 ## Joindre des fichiers, des images et des médias
 
-Clique sur {{ui:composer.attach.label}}, dépose des fichiers sur la conversation ({{ui:conversation.drop.attach}}), ou colle des images. Un message accepte jusqu'à 5 pièces jointes de 20 Mo chacune. Un long collage (40 lignes ou 4 000 caractères) devient une pièce jointe texte ; {{ui:composer.paste.inline}} le remet en texte.
+Choisis {{ui:composer.insert.trigger > composer.attach.label}} avec le bouton **+** (le trombone dans le composeur simplifié), dépose des fichiers sur la conversation ({{ui:conversation.drop.attach}}), ou colle des images. Un message accepte jusqu'à 5 pièces jointes de 20 Mo chacune. Un long collage (40 lignes ou 4 000 caractères) devient une pièce jointe texte ; {{ui:composer.paste.inline}} le remet en texte.
 
 Les images du fil s'ouvrent dans une visionneuse avec zoom, rotation, {{ui:image.copy}} et {{ui:image.download}}. Les pièces jointes audio et vidéo se lisent directement dans le fil.
 

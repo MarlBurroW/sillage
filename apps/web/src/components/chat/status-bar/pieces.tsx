@@ -328,7 +328,7 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
     case 'shortcuts': {
       // Keys have no meaning on touch screens.
       if (compact) return []
-      const text = t('composer.status.shortcut')
+      const text = t(data.turnStartedAt === null ? 'composer.status.shortcut' : 'composer.status.queueShortcut')
       return [{ id: 'shortcuts', node: <span>{text}</span>, name: t('statusBar.item.shortcuts.name'), value: '', detail: text, end: true }]
     }
   }

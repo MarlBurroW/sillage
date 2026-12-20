@@ -1,5 +1,5 @@
 ---
-source: 4e403b98f907
+source: 058f6daea78b
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -17,7 +17,7 @@ Si tu as dit à la discussion de bienvenue que tu n'es pas technique, le compose
 
 ## Choisir le modèle et l'effort
 
-La pastille qui suit le trombone et le micro affiche le modèle et, quand le CLI en a un, l'effort de réflexion (par exemple « Sonnet 5 · Medium »).
+La pastille sous le texte affiche le modèle et, quand le CLI en a un, l'effort de réflexion (par exemple « Sonnet 5 · Medium »).
 
 1. Clique sur la pastille.
 2. Choisis un modèle dans la liste. Une longue liste commence par {{ui:composer.settings.searchModels}} : tape des mots du nom, de l'identifiant ou du fournisseur, dans n'importe quel ordre (« opus nano »), ou commence simplement à taper sur la liste ; <kbd>Entrée</kbd> prend le premier résultat. Le chiffre à droite d'un modèle est sa fenêtre de contexte (« 200k », « 1M »), telle que la donne le CLI ou les listes publiques de modèles. La même recherche apparaît partout où l'on choisit un modèle : tâches planifiées, automatisations, réglages par défaut du projet et du compte, sessions du board, passage de relais et benchmarks.
@@ -29,7 +29,7 @@ Dans une nouvelle conversation, les valeurs par défaut viennent de {{ui:project
 
 ## Ouvrir tous les réglages de la conversation
 
-Clique sur le bouton à curseurs à droite du composeur, avant le bouton d'envoi : {{ui:composer.settings.title}} liste tous les réglages du CLI. Un point sur le bouton signale le mode plan, ou, dans la couleur d'avertissement, un réglage qui retire une protection, quand il n'est pas déjà épinglé sous le texte. Ceux que tu croiseras le plus :
+Clique sur le bouton à curseurs à côté du modèle et des réglages épinglés pour ouvrir {{ui:composer.settings.title}}. Tu y retrouves tous les réglages du CLI. Un point sur le bouton signale le mode plan, ou, dans la couleur d'avertissement, un réglage qui retire une protection, quand il n'est pas déjà épinglé sous le texte. Ceux que tu croiseras le plus :
 
 - **Permissions** ou approbations : à quelle fréquence l'agent demande avant d'agir. Les niveaux varient selon le CLI, de la demande pour chaque outil à l'autorisation de tout. Les valeurs qui retirent une protection sont marquées d'une couleur d'avertissement.
 - **Compte** : le compte sur lequel la session est facturée.

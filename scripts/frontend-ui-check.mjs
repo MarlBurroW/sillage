@@ -330,7 +330,7 @@ try {
   await page.getByRole('button', { name: /^Modèle(?: et effort)? :/ }).click()
   await page.getByRole('dialog', { name: 'Réglages de la conversation', exact: true }).waitFor()
   await page.keyboard.press('Escape')
-  assert.equal(await page.getByRole('button', { name: 'Joindre un fichier', exact: true }).evaluate((node) => {
+  assert.equal(await page.getByRole('button', { name: 'Ajouter au message', exact: true }).evaluate((node) => {
     const before = getComputedStyle(node, '::before')
     return node.getBoundingClientRect().height - (parseFloat(before.top) || 0) - (parseFloat(before.bottom) || 0) >= 44
   }), true)

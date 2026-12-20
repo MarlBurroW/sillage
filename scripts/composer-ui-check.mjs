@@ -249,7 +249,7 @@ try {
     })
     await mount(page)
     const field = page.getByPlaceholder(/^Écris ton message/)
-    // Phone: below 480 px, only model·effort chip, opening complete sheet;
+    // Phone: below 480 px, the model and effort have a dedicated row;
     // no separate settings button or pins.
     const narrow = viewport.width < 500
     const touch = viewport.width < 700
@@ -696,11 +696,8 @@ try {
       await page.evaluate(() => window.settings.flush())
       assert.equal(stored.claude.ultracode, true)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'Pinned chips do not overflow')
-      // Everything fits one line: bar need not wrap.
-      const [chipBox, sendBox] = [await chip().boundingBox(), await page.getByRole('button', { name: /^Réglages de la conversation,/ }).boundingBox()]
-      // Mouse fits one line; 44 px touch targets push settings onto their own line,
-      // the intended fallback.
-      assert.equal(Math.abs(chipBox.y + chipBox.height / 2 - (sendBox.y + sendBox.height / 2)) < 4, !touch, 'One line with the mouse, folded with touch targets')
+      const [chipBox, settingsBox] = [await chip().boundingBox(), await full.boundingBox()]
+      assert.ok(settingsBox.x >= chipBox.x + chipBox.width || settingsBox.y >= chipBox.y + chipBox.height, 'Pinned controls leave room for settings')
       await openAll()
       await dialog.getByRole('button', { name: 'Retirer Ultracode du composeur', exact: true }).click()
       await close()
@@ -711,10 +708,9 @@ try {
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     // The discoverable panel uses the same live catalogs and preserves unsent text and selection.
-    // Renamed from « Insérer » in 3fad52184, which names the typing shortcuts.
-    const insert = page.getByRole('button', { name: 'Raccourcis — aides de saisie', exact: true })
+    const insert = page.getByRole('button', { name: 'Ajouter au message', exact: true })
     await insert.click()
-    const help = page.getByRole('dialog', { name: 'Aides de saisie', exact: true })
+    const help = page.getByRole('dialog', { name: 'Ajouter au message', exact: true })
     await help.waitFor()
     assert.equal(await help.getByRole('button', { name: 'Commandes et skills', exact: true }).count(), 0)
     await help.getByRole('button', { name: 'Fermer', exact: true }).click()
@@ -746,18 +742,43 @@ try {
     assert.equal(await insert.isDisabled(), true)
     assert.equal(await chip().isDisabled(), true)
     if (!narrow) assert.equal(await full.isDisabled(), true)
-    await page.evaluate(() => { window.setReadOnly(false); window.toggleConcentration(); window.setRunning(true) })
-    const stop = page.getByRole('button', { name: "Interrompre l'agent", exact: true })
+    await page.evaluate(() => { window.setReadOnly(false); window.setRunning(true) })
+    const stop = page.getByRole('button', { name: 'Arrêter', exact: true })
+    const queue = page.getByRole('button', { name: 'Après le tour', exact: true })
+    const steer = page.getByRole('button', { name: 'Maintenant', exact: true })
     await stop.waitFor()
     await field.fill('')
-    assert.equal(await page.getByRole('button', { name: 'Mettre le message en file', exact: true }).count(), 0)
+    assert.ok(await queue.isDisabled() && await steer.isDisabled())
+    const queueBox = await queue.boundingBox()
+    await field.fill('Une précision immédiate')
+    assert.deepEqual(await queue.boundingBox(), queueBox, 'Typing keeps both actions in place')
+    const stopBox = await stop.boundingBox()
+    assert.ok(stopBox.y + stopBox.height <= (await field.boundingBox()).y, 'Stop is separate from sending')
+    assert.ok(queueBox.x + queueBox.width <= viewport.width)
+    assert.ok(Math.abs((await steer.boundingBox()).y - queueBox.y) < 1)
+    if (narrow) {
+      assert.ok((await chip().boundingBox()).y >= queueBox.y + queueBox.height)
+      await field.fill('A long draft on a small phone.\n'.repeat(12))
+      await page.evaluate(() => document.documentElement.style.setProperty('--sg-app-height', '375px'))
+      await page.waitForFunction(() => document.querySelector('textarea').scrollHeight > 200)
+      assert.ok((await field.boundingBox()).height <= 68, 'The keyboard leaves room for the buttons below the draft')
+      await page.evaluate(() => document.documentElement.style.removeProperty('--sg-app-height'))
+      await field.fill('Une précision immédiate')
+    }
     await stop.click()
     assert.equal(await page.evaluate(() => window.interrupted), true)
-    await field.fill('Une précision immédiate')
-    await page.getByRole('button', { name: 'Infléchir le tour en cours', exact: true }).click()
+    assert.equal(await field.inputValue(), 'Une précision immédiate')
+    await steer.click()
     assert.equal(await page.evaluate(() => window.steered), true)
+    for (const modifier of ['Control', 'Meta']) {
+      await page.evaluate(() => { window.steered = false })
+      await field.fill('Une précision au clavier')
+      await field.press(modifier + '+Enter')
+      assert.equal(await page.evaluate(() => window.steered), true)
+    }
+    await page.evaluate(() => window.toggleConcentration())
     await field.fill('Message suivant')
-    await page.getByRole('button', { name: 'Mettre le message en file', exact: true }).click()
+    await queue.click()
     assert.equal(messages.at(-1).text, 'Message suivant')
     await page.evaluate(async () => { window.settings.change({ ...window.settings.config, permissionMode: 'plan' }); await window.settings.flush() })
     const quietSettings = page.getByRole('button', { name: /^Réglages de la conversation,/ })

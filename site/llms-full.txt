@@ -878,10 +878,10 @@ For Claude Code, OpenCode (2.x), Antigravity and Copilot, a draft in the project
 
 Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. While the agent works you can keep writing:
 
-- **Queue**: the send button reads **Queue the message**. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under **Message queue**.
-- **Steer**: click **Steer the current turn** next to the send button, or **Steer now, without waiting for the turn to end** on a message already queued. The message enters the running turn instead of waiting.
+- **Queue**: click **After this turn** or press <kbd>Enter</kbd>. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under **Message queue**.
+- **Steer**: click **Now** to send a message during the current turn. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click **Steer now, without waiting for the turn to end**.
 - **Take back or remove**: on a queued message, **Edit: take it back into the composer** puts it back in the composer, and **Remove this message from the queue** drops it.
-- **Interrupt**: click **Interrupt the agent**. Text you typed stays in the field.
+- **Interrupt**: click **Stop** beside the activity above the composer. Text you typed stays in the field.
 
 Claude Code, Codex, OpenCode and Grok Build accept instructions during a turn. GitHub Copilot CLI supports steering from version 1.0.125. Older versions keep the message in the queue. With Google Antigravity, you can queue a message or interrupt the turn.
 
@@ -917,7 +917,7 @@ Only the owner of a conversation can decide. Other members see the request witho
 
 ### Attach files, images and media
 
-Click **Attach a file**, drop files on the conversation (**Drop to attach to the message**), or paste images. A message takes up to 5 attachments of 20 MB each. A long paste (40 lines or 4,000 characters) becomes a text attachment; **Put this paste back into the message as text** turns it back into text.
+Choose **Add to message › Attach a file** from the **+** button (the paperclip in the simple composer), drop files on the conversation (**Drop to attach to the message**), or paste images. A message takes up to 5 attachments of 20 MB each. A long paste (40 lines or 4,000 characters) becomes a text attachment; **Put this paste back into the message as text** turns it back into text.
 
 Images in the thread open in a viewer with zoom, rotation, **Copy image** and **Download original**. Audio and video attachments play inline.
 
@@ -968,7 +968,7 @@ If you told the welcome conversation you are not technical, the composer keeps t
 
 ### Choose the model and effort
 
-The chip after the paperclip and the microphone shows the model and, when the CLI has one, the thinking effort (for example "Sonnet 5 · Medium").
+The chip below the text shows the model and, when the CLI has one, the thinking effort (for example "Sonnet 5 · Medium").
 
 1. Click the chip.
 2. Pick a model in the list. A long list starts with **Search models**: type words of the name, id or provider in any order ("opus nano"), or just start typing on the list; <kbd>Enter</kbd> takes the first match. The figure on the right of a model is its context window ("200k", "1M"), as the CLI or the public model lists give it. The same search appears wherever a model is chosen: scheduled tasks, automations, project and account defaults, board sessions, handoff and benchmarks.
@@ -980,7 +980,7 @@ In a new conversation, the defaults come from the project's **Project settings �
 
 ### Open all the conversation settings
 
-Click the sliders button on the right of the composer, before the send button: **Conversation settings** lists every setting of the CLI. A dot on the button flags plan mode, or, in the caution colour, a setting that removes a safeguard, when it is not already pinned under the text. The ones you will meet most:
+Click the sliders button next to the model and pinned settings to open **Conversation settings**. It lists every setting of the CLI. A dot on the button flags plan mode, or, in the caution colour, a setting that removes a safeguard, when it is not already pinned under the text. The ones you will meet most:
 
 - **Permissions** or approvals: how often the agent asks before acting. The levels differ by CLI, from asking for every tool to allowing everything. Values that remove a safeguard are marked with a caution colour.
 - **Account**: which of your accounts the session bills to.
@@ -1089,7 +1089,7 @@ In voice mode the microphone stays open. Sillage transcribes your words and send
 
 ### Start talking
 
-1. Open a conversation, or a new one, and click **Start voice mode** (the sound waves next to the microphone). On a phone, the button is there while the field is empty.
+1. Open a conversation, or a new one, and click **Start voice mode** (the sound waves next to the microphone). On a phone, look for the waves in an empty field between turns. While typing or during a turn, use **+** (**Add to message**) in the full composer.
 2. Wait for **Your turn** and speak. Depending on the provider, your words appear as you speak or when you finish your sentence.
 3. Pause. The message goes out and the agent starts working; a soft sound now and then tells you it still is.
 4. Listen to the reply, then speak again when **Your turn** comes back.
@@ -1252,7 +1252,7 @@ Under a turn that changed files, a line reads "N files changed in this turn" wit
 - Where: **More › Continue in another CLI...**
 - Where: **More › Move to another project**
 - Where: **Fork**
-- Where: **Shortcuts › Session**
+- Where: **Add to message › Session**
 - Who: Anyone who can read a conversation can continue it in another CLI or copy its reference; the new conversation is theirs. Forking and moving are for the conversation's owner.
 - Editions: Desktop and Server
 
@@ -1297,7 +1297,7 @@ The original is untouched. The chosen message comes back in the branch's compose
 
 ### Reference another conversation
 
-Type `@@` in the composer to search sessions by title, agent or id. Pick one with <kbd>Enter</kbd> or <kbd>Tab</kbd>: the field shows its title, tinted, with the session's details on hover, and the agent receives a `session:` reference. The title goes as one piece: <kbd>Backspace</kbd> removes it whole. The sent message shows it as a link with a preview. Archived sessions appear once you type a search. In a project conversation, the **Shortcuts** menu under the composer also offers **Session**. **Copy reference** in a session's menu copies its reference to paste anywhere, and a pasted Sillage conversation address works too.
+Type `@@` in the composer to search sessions by title, agent or id. Pick one with <kbd>Enter</kbd> or <kbd>Tab</kbd>: the field shows its title, tinted, with the session's details on hover, and the agent receives a `session:` reference. The title goes as one piece: <kbd>Backspace</kbd> removes it whole. The sent message shows it as a link with a preview. Archived sessions appear once you type a search. In a project conversation, the **+** menu (**Add to message**) also offers **Session**. **Copy reference** in a session's menu copies its reference to paste anywhere, and a pasted Sillage conversation address works too.
 
 References in your messages and in the agent's replies show the session's title, agent and state, and open the original thread. An agent receiving a reference can read that conversation through its Sillage tools.
 

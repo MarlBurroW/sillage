@@ -1,5 +1,5 @@
 ---
-source: f9458f715153
+source: be0adccf2310
 title: Parler à un agent en mode vocal
 nav: Mode vocal
 summary: Parle à une conversation et écoute ses réponses lues à voix haute, les mains libres, sur ton téléphone dans la rue comme à ton bureau.
@@ -15,7 +15,7 @@ En mode vocal, le micro reste ouvert. Sillage transcrit tes paroles et envoie le
 
 ## Commencer à parler
 
-1. Ouvre une conversation, ou une nouvelle, et clique sur {{ui:voice.open}} (les ondes à côté du micro). Sur téléphone, le bouton est là tant que le champ est vide.
+1. Ouvre une conversation, ou une nouvelle, et clique sur {{ui:voice.open}} (les ondes à côté du micro). Sur téléphone, les ondes apparaissent quand le champ est vide entre deux tours. Pendant la saisie ou quand l’agent travaille, passe par **+** ({{ui:composer.insert.trigger}}) dans le composeur complet.
 2. Attends {{ui:voice.state.listening}} et parle. Selon le fournisseur, le texte apparaît pendant que tu parles ou à la fin de ta phrase.
 3. Fais une pause. Le message part et l'agent se met au travail ; un petit son de temps en temps te dit qu'il y est encore.
 4. Écoute la réponse, puis reprends la parole quand {{ui:voice.state.listening}} revient.

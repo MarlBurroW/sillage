@@ -265,6 +265,9 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     if (conversationId) void interruptConversation(conversationId)
   }, [conversationId])
   const statusStream = useStatusStream(stream)
+  const signalRow = useMemo(() => signals.length > 0
+    ? <SignalRow signals={signals} onSelect={showAgentList} />
+    : null, [signals])
   const footer = useMemo(() => conversation ? (
     <ConversationStatusBar
       conversation={conversation}
@@ -565,12 +568,6 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             </div>
           ) : null}
 
-          <SignalRow
-            signals={signals}
-            onSelect={showAgentList}
-            className="mx-auto sg-conversation-width px-1.5 pb-2"
-          />
-
           <Composer
             key={conversationId}
             initialText={draft}
@@ -595,6 +592,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             projectId={conversation.projectId}
             worktreeId={conversation.worktreeId}
             history={history}
+            signalRow={signalRow}
             footer={footer}
           />
         </div>

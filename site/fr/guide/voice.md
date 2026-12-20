@@ -11,7 +11,7 @@ En mode vocal, le micro reste ouvert. Sillage transcrit tes paroles et envoie le
 
 ## Commencer à parler
 
-1. Ouvre une conversation, ou une nouvelle, et clique sur **Passer en mode vocal** (les ondes à côté du micro). Sur téléphone, le bouton est là tant que le champ est vide.
+1. Ouvre une conversation, ou une nouvelle, et clique sur **Passer en mode vocal** (les ondes à côté du micro). Sur téléphone, les ondes apparaissent quand le champ est vide entre deux tours. Pendant la saisie ou quand l’agent travaille, passe par **+** (**Ajouter au message**) dans le composeur complet.
 2. Attends **À toi** et parle. Selon le fournisseur, le texte apparaît pendant que tu parles ou à la fin de ta phrase.
 3. Fais une pause. Le message part et l'agent se met au travail ; un petit son de temps en temps te dit qu'il y est encore.
 4. Écoute la réponse, puis reprends la parole quand **À toi** revient.

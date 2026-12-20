@@ -9,7 +9,7 @@ import { isNavColumnFolded, setNavColumnFolded } from './sidebar'
 const mac = navigator.userAgent.includes('Mac')
 
 /** Keys as the platform's keyboards print them. */
-const MOD = mac ? '⌘' : 'Ctrl'
+export const MOD = mac ? '⌘' : 'Ctrl'
 const SHIFT = mac ? '⇧' : 'Shift'
 const ALT = mac ? '⌥' : 'Alt'
 

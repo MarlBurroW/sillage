@@ -49,8 +49,6 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
   const now = useNow(60_000)
   const pieces = items.flatMap((item) => statusPieces(item, data, { compact, t, locale, now }))
   return (
-    // `pt-1` and `min-h-7`: the box of the shortcuts trigger beside it (`mt-1 min-h-7`), so both
-    // centre on the same line.
     <StatusLine pieces={pieces} onConfigure={onConfigure} onOpen={onOpen} preview={preview} side="top"
       className="px-1.5 pt-1" data-status-bar=""
       labels={{ line: t('statusBar.label'), configure: t('statusBar.configure'), sheetTitle: t('statusBar.sheet.title'), customize: t('statusBar.sheet.customize') }} />

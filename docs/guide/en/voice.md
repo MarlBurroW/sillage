@@ -14,7 +14,7 @@ In voice mode the microphone stays open. Sillage transcribes your words and send
 
 ## Start talking
 
-1. Open a conversation, or a new one, and click {{ui:voice.open}} (the sound waves next to the microphone). On a phone, the button is there while the field is empty.
+1. Open a conversation, or a new one, and click {{ui:voice.open}} (the sound waves next to the microphone). On a phone, look for the waves in an empty field between turns. While typing or during a turn, use **+** ({{ui:composer.insert.trigger}}) in the full composer.
 2. Wait for {{ui:voice.state.listening}} and speak. Depending on the provider, your words appear as you speak or when you finish your sentence.
 3. Pause. The message goes out and the agent starts working; a soft sound now and then tells you it still is.
 4. Listen to the reply, then speak again when {{ui:voice.state.listening}} comes back.

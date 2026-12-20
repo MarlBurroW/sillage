@@ -1,6 +1,6 @@
 import { useConcentration } from '../../lib/concentration'
 import { TooltipButton } from '../ui/Tooltip'
-import { ArrowUp, AudioLines, FastForward, Loader2, Mic, Paperclip, Square } from 'lucide-react'
+import { ArrowUp, AudioLines, CornerDownLeft, FastForward, Loader2, Mic, Paperclip, Square } from 'lucide-react'
 import {
   cloneElement,
   memo,
@@ -46,6 +46,7 @@ import { useCards, useCardSuggestions } from '../../lib/cards'
 import { mentionPath, useFileSuggestions, type FileMatchDto } from '../../lib/files'
 import { fillSlot, openSlot } from '../../lib/dictation-slot'
 import { useTranslate } from '../../lib/i18n'
+import { MOD } from '../../lib/shortcuts'
 import { useUpdateComposerLayout, useUserSettings } from '../../lib/user-settings'
 import { matchAgents, matchCommands, matchSkills, type PickerEntry } from '../../lib/composer-tokens'
 import { cx } from '../ui'
@@ -76,7 +77,6 @@ import {
 } from '../../lib/composer-references'
 import { recallStep, type Recall } from '../../lib/composer-history'
 
-/** The `@...` mention around the cursor. */
 /** Below this toolbar width, use the phone composer layout. */
 const NARROW_BAR_PX = 480
 /** Toolbar gap-1 spacing used to measure pinned settings. */
@@ -206,6 +206,7 @@ interface ComposerProps {
    * commands become normal CLI messages.
    */
   onCommand?(name: string): Promise<void>
+  signalRow?: ReactNode
   onInterrupt(): void
   onConfigChange(config: AgentConfig): void
   configError?: string
@@ -270,6 +271,7 @@ export const Composer = memo(function Composer({
   agents = [],
   onSend,
   onCommand,
+  signalRow,
   onInterrupt,
   onConfigChange,
   configError,
@@ -377,7 +379,7 @@ export const Composer = memo(function Composer({
   const setPinned = (next: string[]) => updateLayout.mutate({ ...layout, [config.agent]: next })
 
   // Measure toolbar width rather than window width, which ignores sidebar and panel: below this
-  // breakpoint use a single-line phone bar without pins.
+  // breakpoint keep the model on a separate line without pins.
   const bar = useRef<HTMLDivElement>(null)
   const prefs = useRef<HTMLDivElement>(null)
   const lead = useRef<HTMLDivElement>(null)
@@ -398,10 +400,10 @@ export const Composer = memo(function Composer({
     const chips = [...prefs.current.children] as HTMLElement[]
     const natural = chips.reduce((sum, chip) => sum + chip.offsetWidth, 0) + BAR_GAP_PX * Math.max(0, chips.length - 1)
     const free = width - lead.current.offsetWidth - trail.current.offsetWidth - BAR_GAP_PX * 2
-    setSplit(width >= NARROW_BAR_PX && natural > free)
+    setSplit(width < NARROW_BAR_PX || natural > free)
   }, [])
   // The bar's own width (window, sidebar, panel), and the tools on either side, whose boxes do not
-  // shrink and so follow what they hold: an MCP count or a gauge that redraws by itself. Changes
+  // shrink and so follow what they hold, including translated labels. Changes
   // the composer renders are measured before paint further down.
   useLayoutEffect(() => {
     const observer = new ResizeObserver(measureBar)
@@ -409,7 +411,7 @@ export const Composer = memo(function Composer({
     return () => observer.disconnect()
   }, [measureBar])
 
-  // Grow with content up to a cap: mobile fields pushing conversations offscreen make input unusable.
+  // CSS can cap the field further as the visual viewport shrinks, even without a new keystroke.
   useEffect(() => {
     const node = textarea.current
     if (!node) return
@@ -791,12 +793,12 @@ export const Composer = memo(function Composer({
   // rejecting input.
   const canSend = (text.trim().length > 0 || attachments.length > 0 || citations.length > 0) && !sending && !disabled
 
-  // Before paint, after a render that changes what the bar holds: pins and their values, MCP,
-  // skills, the gauge, the layout (phone, focus mode, plain, dictation) and the buttons a turn or a
+  // Before paint, after a render that changes what the bar holds: pins and their values,
+  // the gauge, the layout (phone, focus mode, plain, dictation) and the buttons a turn or a
   // draft brings. Not on every render, which measured the bar again at each keystroke.
   useLayoutEffect(() => measureBar(), [
-    measureBar, pinned, groups, summary, mcp, skills, commands, context, narrow, quiet, plain, dictating,
-    dictation.state, voiceOn, features, running, onSteer, canSend,
+    measureBar, pinned, groups, summary, context, narrow, quiet, plain, dictating,
+    dictation.state, voiceOn, running, onSteer, canSend,
   ])
 
   /**
@@ -1083,7 +1085,7 @@ export const Composer = memo(function Composer({
     // preserving multiline editing.
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
-      leave('send')
+      leave(running && onSteer && (event.metaKey || event.ctrlKey) && !event.altKey ? 'steer' : 'send')
     }
   }
 
@@ -1146,9 +1148,39 @@ export const Composer = memo(function Composer({
     </TooltipButton>
   )
 
+  const attach = attachments.length < MAX_ATTACHMENTS_PER_MESSAGE ? () => filePicker.current?.click() : undefined
+  const showStop = running && !disabled
+  const showTalk = !quiet && !dictating && (!narrow || (!canSend && !running))
+  const separate = split && !plain && !quiet
+  // Keep the tab order in reading order when the settings move below the send buttons.
+  const preferences = (
+    <div key="preferences" ref={prefs} className={cx(
+      'flex min-w-0 items-center gap-1',
+      (quiet || plain || (dictating && !separate)) && 'hidden',
+      separate && 'basis-full border-t border-line pt-1',
+      separate && !narrow && 'flex-wrap',
+    )}>
+      {!quiet && !plain ? <>
+        <ComposerQuickSettings {...settingsProps} />
+        {narrow ? null : <ComposerSettingsButton {...settingsProps} />}
+        {context ? <span className={cx('flex shrink-0 items-center px-1', separate && 'ml-auto')}><ContextMeter context={context} /></span> : null}
+      </> : null}
+    </div>
+  )
   return (
     // The page owns the safe-area inset (pb-safe): adding another here would reserve it twice.
-    <div className={cx('shrink-0', concentration && 'sg-concentration-composer', variant === 'thread' && 'px-3 pt-1 pb-6')}>
+    <div className={cx('shrink-0', concentration && 'sg-concentration-composer', variant === 'thread' && 'px-3 pt-1 pb-[clamp(0px,var(--sg-app-height,100dvh)_-_32rem,1.5rem)]')}>
+      {signalRow || showStop ? (
+        <div className={cx('mx-auto flex sg-conversation-width items-center gap-2 pl-1.5', !showStop && 'pb-2')}>
+          {signalRow}
+          {showStop ? (
+            <TooltipButton type="button" onClick={onInterrupt} title={t('composer.interrupt')}
+              className="ml-auto flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-ink-soft hover:bg-critical/10 hover:text-critical focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11">
+              <Square size={11} fill="currentColor" />{t('composer.stop')}
+            </TooltipButton>
+          ) : null}
+        </div>
+      ) : null}
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -1182,7 +1214,7 @@ export const Composer = memo(function Composer({
         {configFeedback}
 
         {/* One frame surrounds field and toolbar as a single object illuminated by input focus. */}
-        <div className="sg-composer-frame surface relative flex flex-col gap-1 rounded-xl border border-line p-1.5 shadow-float">
+        <div className="sg-composer-frame surface relative flex flex-col gap-1 rounded-xl border border-line p-1.5 shadow-float has-[textarea:focus]:border-accent/70">
           {/* Suggestions float above the frame rather than in its flow: a list that grows, shrinks or
               closes as the user types would otherwise move the field and everything after it. */}
           <div className="absolute inset-x-0 bottom-full z-30">
@@ -1278,18 +1310,19 @@ export const Composer = memo(function Composer({
             readOnly={departing !== null}
             placeholder={dictating ? t(dictation.live ? 'composer.dictate.placeholder.live' : 'composer.dictate.placeholder.after') : placeholder}
             className={cx(
-              'relative max-h-[200px] w-full resize-none bg-transparent',
+              // Leave room for the header, turn controls and settings above the phone keyboard.
+              'relative w-full resize-none bg-transparent [--field-limit:clamp(2.75rem,var(--sg-app-height,100dvh)_-_21rem,200px)] max-h-[var(--field-limit)]',
               TEXT_BOX,
               'text-ink outline-none',
               'placeholder:text-ink-faint disabled:opacity-60',
-              variant === 'draft' && 'min-h-28',
+              variant === 'draft' && 'min-h-[min(7rem,var(--field-limit))]',
             )}
           />
           {entityPreviewNode}
           </div>
 
-          <div ref={bar} className={cx('flex items-center gap-1', split && 'flex-wrap')}>
-                        {/* Omit capture so iOS offers camera, library, and files instead of restricting selection. */}
+          <div ref={bar} className="flex flex-wrap items-center gap-1">
+            {/* Omit capture so iOS offers camera, library, and files instead of restricting selection. */}
             <input
               ref={filePicker}
               type="file"
@@ -1301,105 +1334,63 @@ export const Composer = memo(function Composer({
                 event.target.value = ''
               }}
             />
-            {/* Pinned settings that no longer fit beside tools get a separate line above rather than squeezing values. */}
-            <div ref={prefs}
-              className={cx((concentration || plain || (dictating && !split)) && 'hidden', 'flex min-w-0 items-center gap-1', split && !concentration ? 'order-first basis-full flex-wrap border-b border-line pb-1' : 'order-2')}>
-              {!concentration && !plain ? <ComposerQuickSettings {...settingsProps} /> : null}
-            </div>
-            <div ref={lead} className="order-1 flex shrink-0 items-center gap-1">
-              {quiet ? <>
-                <ComposerInsert inputRef={textarea} disabled={disabled} project={Boolean(projectId)} compact
+            <div ref={lead} className="flex shrink-0 items-center gap-1">
+              {plain ? (
+                <TooltipButton type="button" aria-label={t('composer.attach.label')} title={t('composer.attach.label')}
+                  className={toolButtonClass(narrow)} disabled={disabled || !attach} onClick={attach}>
+                  <Paperclip size={16} />
+                </TooltipButton>
+              ) : (
+                <ComposerInsert inputRef={textarea} disabled={disabled} project={Boolean(projectId)}
                   commands={offered.length > 0} skills={skills.length > 0 && features('skills')}
-                  combinedCommands={combinedCommands} onInsert={insertPrefix}
-                  onAttach={attachments.length < MAX_ATTACHMENTS_PER_MESSAGE ? () => filePicker.current?.click() : undefined}
-                  onDictate={voiceOn && dictation.state === 'idle' && !talking && !loadingVoice ? () => startDictation() : undefined}
-                  onTalk={voiceOn && dictation.state === 'idle' && !talking && !loadingVoice ? talk : undefined} />
+                  combinedCommands={combinedCommands} onInsert={insertPrefix} onAttach={attach}
+                  onDictate={quiet && voiceOn && dictation.state === 'idle' && !talking && !loadingVoice ? () => startDictation() : undefined}
+                  onTalk={!showTalk && voiceOn && dictation.state === 'idle' && !talking && !loadingVoice ? talk : undefined} />
+              )}
+              {quiet && !dictating ? (
                 <ComposerSettingsButton {...settingsProps} concentration onPinnedChange={undefined} feedback={<>{configFeedback}{context ? <ContextMeter context={context} /> : null}</>} />
-              </> : <>
-
-              <TooltipButton type="button" aria-label={t('composer.attach.label')} title={t('composer.attach.label')}
-                className={toolButtonClass(narrow)}
-                disabled={disabled || attachments.length >= MAX_ATTACHMENTS_PER_MESSAGE}
-                onClick={() => filePicker.current?.click()}
-              >
-                <Paperclip size={16} />
-              </TooltipButton>
-              {narrow ? null : dictate}
-              {narrow || dictating ? null : <>
-                {talkButton}
-                {/* Keep measured tool width stable when pins wrap, or the split threshold oscillates. */}
-                <span aria-hidden className={cx('mx-0.5 h-4 w-px bg-line', split && 'invisible', plain && 'hidden')} />
-              </>}
-              </>}
+              ) : dictate}
+              {showTalk && !narrow ? talkButton : null}
+              {narrow || quiet || plain || dictating ? null : (
+                <span aria-hidden className={cx('mx-0.5 h-4 w-px bg-line', separate && 'invisible')} />
+              )}
             </div>
-            {dictating ? <DictationStrip state={dictation.state} takeLevel={dictation.takeLevel} className="order-2 min-w-0 flex-1" /> : null}
-            <div ref={trail} className="order-3 ml-auto flex shrink-0 items-center gap-1">
-              {concentration || dictating || plain ? null : <>
-                {mcp && features('mcp') ? cloneElement(mcp, { narrow }) : null}
-                {features('skills') ? <SkillsControl projectId={projectId ?? undefined} config={config} skills={skills} commands={commands} inputRef={textarea} narrow={narrow} /> : null}
-                {context ? <span className="flex items-center px-1"><ContextMeter context={context} compact={narrow} /></span> : null}
-                {narrow ? null : <ComposerSettingsButton {...settingsProps} />}
-              </>}
-              {/* Both buttons coexist during turns: stop agents without losing typed messages, or send without stopping. */}
-              {/*
-               * Offer steering only during turns and for supporting CLIs: handle immediately rather
-               * than queue until completion.
-               */}
-              {running && onSteer && canSend && !(narrow && dictating) ? (
+            {separate ? null : preferences}
+            {dictating ? <DictationStrip state={dictation.state} takeLevel={dictation.takeLevel} className="min-w-0 flex-1" /> : null}
+            <div ref={trail} className="ml-auto flex shrink-0 items-center gap-1">
+              {showTalk && narrow ? talkButton : null}
+              {running && onSteer && !(narrow && dictating) ? (
                 <TooltipButton
                   type="button"
+                  disabled={!canSend}
                   onClick={() => leave('steer')}
-                  aria-label={t('composer.steer.aria')}
-                  title={t('composer.steer.hint')}
-                  className={cx(
-                    'flex shrink-0 items-center justify-center rounded-full',
-                  narrow ? 'relative size-9 before:absolute before:-inset-1 before:content-[""]' : 'size-11 md:size-9 pointer-coarse:size-11',
-                    'border border-accent text-accent transition-colors hover:bg-accent-wash',
-                  )}
+                  aria-keyshortcuts="Meta+Enter Control+Enter"
+                  title={t('composer.steer.hint', { mod: MOD })}
+                  className="flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[0.8125rem] font-medium text-accent transition-colors hover:bg-accent-wash focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-45 pointer-coarse:min-h-11"
                 >
-                  <FastForward size={16} />
+                  <FastForward size={16} className="hidden @[21rem]:block" />
+                  {t('composer.steer.aria')}
                 </TooltipButton>
               ) : null}
-
-              {/* On a phone, one square to stop at a time: the dictation's. */}
-              {running && !(narrow && dictating) ? (
-                <TooltipButton
-                  type="button"
-                  onClick={onInterrupt}
-                  aria-label={t('composer.interrupt')}
-                  title={t('composer.interrupt')}
-                  className={cx(
-                    'flex shrink-0 items-center justify-center rounded-full',
-                  narrow ? 'relative size-9 before:absolute before:-inset-1 before:content-[""]' : 'size-11 md:size-9 pointer-coarse:size-11',
-                    'border border-line bg-surface-high text-ink transition-colors hover:border-line-strong',
-                  )}
-                >
-                  <Square size={13} fill="currentColor" />
-                </TooltipButton>
-              ) : null}
-
-              {/* Phones: voice mode and send share the last place, and the microphone keeps the one before,
-                  where it stops too: nothing moves under the finger. */}
-              {(quiet ? dictation.state !== 'idle' : narrow && (dictating || !canSend || !running)) ? dictate : null}
-              {narrow && !quiet && !canSend && !dictating ? talkButton : null}
               <TooltipButton
                 type="submit"
                 disabled={!canSend && !dictating}
                 aria-label={running ? t('composer.send.queue') : t('composer.send.aria')}
                 title={running ? t('composer.send.queue.hint') : t('composer.send.aria')}
                 className={cx(
-                  'flex shrink-0 items-center justify-center rounded-full',
-                  narrow ? 'relative size-9 before:absolute before:-inset-1 before:content-[""]' : 'size-11 md:size-9 pointer-coarse:size-11',
-                  'gradient-accent text-accent-ink transition-[filter,opacity] hover:brightness-110',
-                  'disabled:pointer-events-none disabled:opacity-35',
-                  // During turns Stop stays primary: show queueing only when there is content to
-                  // queue. On phones leave room for voice mode while input is empty.
-                  (running || narrow) && !canSend && !dictating && 'hidden',
+                  'flex shrink-0 items-center justify-center gap-2 gradient-accent text-accent-ink transition-[filter,opacity] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                  'disabled:pointer-events-none disabled:opacity-40',
+                  running ? 'min-h-9 rounded-xl px-2 text-[0.8125rem] font-semibold pointer-coarse:min-h-11 @[24rem]:px-3.5' : 'size-9 rounded-full pointer-coarse:size-11',
+                  !running && narrow && !canSend && !dictating && voiceOn && !quiet && 'hidden',
                 )}
               >
-                {departing ? <Loader2 size={17} className="animate-spin" /> : <ArrowUp size={17} strokeWidth={2.5} />}
+                {running ? t('composer.send.queue') : null}
+                {departing ? <Loader2 size={17} className="animate-spin" /> : running
+                  ? <CornerDownLeft size={14} strokeWidth={2.25} className="hidden @[28rem]:pointer-fine:block" />
+                  : <ArrowUp size={17} strokeWidth={2.5} />}
               </TooltipButton>
             </div>
+            {separate ? preferences : null}
           </div>
         </div>
       </form>
@@ -1407,12 +1398,13 @@ export const Composer = memo(function Composer({
       {dictationSetup}
       {voiceSetup}
 
-      <div className={cx("mx-auto flex sg-conversation-width items-start gap-2", (concentration || plain) && "hidden")}>
-        <ComposerInsert inputRef={textarea} disabled={disabled} project={Boolean(projectId)}
-          commands={offered.length > 0} skills={skills.length > 0} glyphsOnly={narrow && Boolean(footer)}
-          combinedCommands={combinedCommands} onInsert={insertPrefix} />
-        {footer ? <div className="min-w-0 flex-1">{footer}</div> : null}
-      </div>
+      {!concentration && !plain ? (
+        <div className="mx-auto flex sg-conversation-width items-center gap-1">
+          {mcp && features('mcp') ? cloneElement(mcp, { narrow }) : null}
+          {features('skills') ? <SkillsControl projectId={projectId ?? undefined} config={config} skills={skills} commands={commands} inputRef={textarea} narrow={narrow} /> : null}
+          {footer ? <div className="min-w-0 flex-1">{footer}</div> : null}
+        </div>
+      ) : null}
     </div>
   )
 })

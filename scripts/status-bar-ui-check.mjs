@@ -141,7 +141,7 @@ try {
     await mount(page)
 
     const bar = page.locator('[data-status-bar]').first()
-    const insert = page.getByRole('button', { name: 'Raccourcis — aides de saisie', exact: true })
+    const insert = page.getByRole('button', { name: 'Ajouter au message', exact: true })
     const field = page.getByPlaceholder('Écris ton message…', { exact: true })
     await field.waitFor()
 
@@ -152,13 +152,11 @@ try {
     assert.doesNotMatch(await text(), /sous-agent/)
     if (name !== 'phone') assert.match(await text(), /Session au repos/)
 
-    // One line, centred on the shortcuts trigger beside it.
-    const centre = async (locator) => { const box = await locator.boundingBox(); return box.y + box.height / 2 }
+    // The Add menu shares the field's frame. The status line stays below it.
     const row = bar.locator(':scope > :not([aria-hidden])').first()
-    assert.ok(Math.abs(await centre(row) - await centre(insert)) <= 1, `${name}: line and shortcuts trigger are not centred together`)
+    const addBox = await insert.boundingBox()
+    assert.ok((await row.boundingBox()).y >= addBox.y + addBox.height)
     assert.ok((await row.boundingBox()).height <= 45, `${name}: the line wrapped`)
-    // Phones keep only the glyphs on the trigger, leaving the line room.
-    assert.equal(await insert.getByText('Raccourcis', { exact: true }).count(), name === 'phone' ? 0 : 1)
 
     // A running turn brings agents and background tasks, and they go when it ends.
     await page.evaluate(() => window.setRunning(true))

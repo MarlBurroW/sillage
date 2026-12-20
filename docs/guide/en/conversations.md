@@ -43,10 +43,10 @@ For Claude Code, OpenCode (2.x), Antigravity and Copilot, a draft in the project
 
 Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. While the agent works you can keep writing:
 
-- **Queue**: the send button reads {{ui:composer.send.queue}}. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under {{ui:queued.title}}.
-- **Steer**: click {{ui:composer.steer.aria}} next to the send button, or {{ui:queued.steer}} on a message already queued. The message enters the running turn instead of waiting.
+- **Queue**: click {{ui:composer.send.queue}} or press <kbd>Enter</kbd>. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under {{ui:queued.title}}.
+- **Steer**: click {{ui:composer.steer.aria}} to send a message during the current turn. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click {{ui:queued.steer}}.
 - **Take back or remove**: on a queued message, {{ui:queued.edit}} puts it back in the composer, and {{ui:queued.remove}} drops it.
-- **Interrupt**: click {{ui:composer.interrupt}}. Text you typed stays in the field.
+- **Interrupt**: click {{ui:composer.stop}} beside the activity above the composer. Text you typed stays in the field.
 
 Claude Code, Codex, OpenCode and Grok Build accept instructions during a turn. GitHub Copilot CLI supports steering from version 1.0.125. Older versions keep the message in the queue. With Google Antigravity, you can queue a message or interrupt the turn.
 
@@ -82,7 +82,7 @@ Only the owner of a conversation can decide. Other members see the request witho
 
 ## Attach files, images and media
 
-Click {{ui:composer.attach.label}}, drop files on the conversation ({{ui:conversation.drop.attach}}), or paste images. A message takes up to 5 attachments of 20 MB each. A long paste (40 lines or 4,000 characters) becomes a text attachment; {{ui:composer.paste.inline}} turns it back into text.
+Choose {{ui:composer.insert.trigger > composer.attach.label}} from the **+** button (the paperclip in the simple composer), drop files on the conversation ({{ui:conversation.drop.attach}}), or paste images. A message takes up to 5 attachments of 20 MB each. A long paste (40 lines or 4,000 characters) becomes a text attachment; {{ui:composer.paste.inline}} turns it back into text.
 
 Images in the thread open in a viewer with zoom, rotation, {{ui:image.copy}} and {{ui:image.download}}. Audio and video attachments play inline.
 
