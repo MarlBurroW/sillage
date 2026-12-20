@@ -59,7 +59,7 @@
     <section class="page-intro wrap" aria-labelledby="changelog-title">
       <h1 id="changelog-title">Changelog</h1>
       <p class="lede">See what’s new in Desktop and Server since your last update.</p>
-      <p class="changelog-stats"><!-- changelog:stats -->70 releases since <time datetime="2026-07-28">28 July 2026</time>. The latest, v0.61.0, came out on <time datetime="2026-12-12">12 December 2026</time>.<!-- /changelog:stats --></p>
+      <p class="changelog-stats"><!-- changelog:stats -->71 releases since <time datetime="2026-07-28">28 July 2026</time>. The latest, v0.62.0, came out on <time datetime="2026-12-20">20 December 2026</time>.<!-- /changelog:stats --></p>
       <div class="page-intro-meta">
         <a class="link" href="https://github.com/MarlBurroW/sillage/releases.atom">Atom feed</a>
         <a class="link" href="https://github.com/MarlBurroW/sillage/releases">All downloads</a>
@@ -77,11 +77,35 @@
       <div class="changelog-list wrap" id="changelog-list">
         <!-- changelog:releases -->
         <section class="release-month" id="month-2026-12" aria-labelledby="month-2026-12-title">
-          <h2 class="month-heading" id="month-2026-12-title">December 2026 <span>13 releases</span></h2>
+          <h2 class="month-heading" id="month-2026-12-title">December 2026 <span>14 releases</span></h2>
+          <article class="release-entry" id="v0.62.0" aria-labelledby="v0.62.0-title">
+            <header class="release-meta">
+              <h3 id="v0.62.0-title"><a href="#v0.62.0">Version 0.62.0</a></h3>
+              <time datetime="2026-12-20">20 December 2026</time><span class="release-latest">Latest</span>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Get set up by an agent in a conversation, ask a working session a question on the side, find every automation in one place and keep only the buttons you use in view.</p>
+              <div class="release-notes">
+                <h4>Getting started</h4>
+                <ul><li>A welcome conversation replaces the first-run tour. An agent asks what kind of user you are, then goes through the look of Sillage, how much agents ask before acting, the features worth turning on and a draft of your personal instructions, pointing at the parts of the screen it talks about. Open a new one from Settings › About.</li><li>Personal instructions follow your account into every conversation, on every project and with every CLI.</li><li>Save the settings you tuned in the composer as the CLI’s defaults for your next sessions.</li></ul>
+                <h4>Conversations and interface</h4>
+                <ul><li>Ask a session a side question, during a turn or between turns. The answer stays in a panel above the composer and never enters the thread or the agent’s context. Claude Code, Codex, OpenCode 2 and Grok Build answer side questions.</li><li>The rail and the conversation toolbar keep a short set of buttons in view and put the rest in a More menu. Pin, put away and reorder them: the layout follows your account to every device. Services, Resources and Consumption are now the tabs of one Monitoring page.</li><li>The context gauge marks where auto-compaction starts, for Claude Code and OpenCode.</li><li>Voice mode and dictation gain nine providers. Groq and Edge TTS get you started without a subscription, and whisper.cpp, Piper or Kokoro keep audio on your machine. Dictation can be set up on its own.</li><li>Click a PDF, Word, PowerPoint or Excel link to open it in a desktop application, when the browser runs on the machine that hosts Sillage. Thanks @FasstLoic (#31).</li></ul>
+                <h4>Automations and benchmarks</h4>
+                <ul><li>An Automations entry in the rail lists every project’s tasks with their state and next run, and gives each task a page of its own.</li><li>Personal automations belong to no project. Only you see them, and each keeps a folder of its own from one run to the next.</li><li>A paused automation’s notice now arrives in Notifications.</li><li>Benchmarks collect each run’s deliverables, show the prompt’s attached files on their page, shared page and slides, and sum up their settings in one sentence.</li></ul>
+                <h4>Agents</h4>
+                <ul><li>Claude Code: choose the model that runs web searches. A damaged <code>.claude.json</code> is named in the thread with how to restore it, and a retry that waits for the usage limit says so.</li><li>Codex: pick automatic review in the composer and allow an action its reviewer denied. A second request to rerun a command outside the sandbox now says why.</li><li>GitHub Copilot CLI: the permission card sums up long shell commands, reasoning summaries appear in the thread, quotas are read on the session’s own account, and prompts a session approval already settled close by themselves.</li><li>Allow for the session only appears when the CLI can keep that approval.</li></ul>
+                <h4>Fixes</h4>
+                <ul><li>A CLI that stops answering no longer holds a conversation: handing over a message gives up after 5 minutes and a steer after 90 seconds, then the queue moves on.</li><li>The composer, status line and side panel stay still while a reply streams, and the thread keeps your reading position when an update lands.</li><li>Forking a long conversation copies it in slices, and Sillage stops its services in order.</li><li>Personal discussions can use browser profiles and ask for Git access.</li><li>An ACP agent that refuses to start says why.</li><li>Pulling a new Docker image or moving the Helm pod no longer signs GitHub Copilot CLI and Antigravity out: their homes are now on a volume. A compose file of your own needs the <code>~/.copilot</code> and <code>~/.gemini</code> mounts of the example.</li></ul>
+                <h4>CLIs</h4>
+                <ul><li>Targets Claude Code 2.1.353, Codex 0.179.0, OpenCode 2.6.5, GitHub Copilot CLI 1.0.129 and Grok Build 1.0.116.</li></ul>
+              </div>
+              <p class="release-links"><a href="devblog-v0-62-0.html">Read the devblog</a><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.62.0">Release on GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.61.0...v0.62.0">Changes since v0.61.0</a></p>
+            </div>
+          </article>
           <article class="release-entry" id="v0.61.0" aria-labelledby="v0.61.0-title">
             <header class="release-meta">
               <h3 id="v0.61.0-title"><a href="#v0.61.0">Version 0.61.0</a></h3>
-              <time datetime="2026-12-12">12 December 2026</time><span class="release-latest">Latest</span>
+              <time datetime="2026-12-12">12 December 2026</time>
             </header>
             <div class="release-body">
               <p class="release-summary">Talk to an agent hands-free, answer a question without leaving the Activity wall and choose which OpenCode models appear in Sillage.</p>
@@ -131,7 +155,7 @@
             </header>
             <div class="release-body">
               <p class="release-summary">The agent browser works or says why it cannot, each conversation gets its own tabs with a clear answer to who has the hand, sign-ins made in the panel can be kept, and code cited in a thread opens, previews and quotes at its lines.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>All notes for v0.59.0</summary><div class="release-notes">
                 <h4>Agent browser</h4>
                 <ul><li>When the browser is offered in the panel, the session gets its tools. The MCP package installs by itself once the browser is turned on anywhere, and running sessions that started without it receive it (Claude right away, other CLIs at the end of the turn). When the agent still cannot reach the panel’s browser, a banner says why, with the one control that fixes it: Give the agent access, install the engine, or retry.</li><li>Tabs belong to a conversation. Its panel shows them, its agent sees them whoever opened them, and two conversations in the same profile watch two different tabs at once. A page you prepare is handed to the agent as it is, and the agent is told at its next message.</li><li>Who has the hand is now clear. Acting in the page takes it, and the agent’s page actions wait until you hand back, send a message or leave; the panel shows the agent at work or you in control, with the one button that switches.</li><li>Sign-ins made in a conversation’s own browser can be kept: Keep my sign-ins… moves the chosen sites into a new or existing profile, and the conversation carries on there, on the same page. Closing that browser with sign-ins not kept asks first. The panel’s profile menu lists each profile’s sites.</li><li>An agent facing a login form calls <code>request_browser_signin</code>: a card in the thread opens the page in the panel, you sign in, answer Done, I’m signed in, and the agent continues.</li><li>Typed addresses complete like in a browser (<code>localhost:3000</code> opens over http), failed navigations are reported, and each account picks the Search engine its address bars use.</li><li>A member reading a conversation that works in the owner’s profile no longer gets its live view, which drove the owner’s personal sign-ins.</li></ul>
                 <h4>Code references</h4>
@@ -142,7 +166,7 @@
                 <ul><li>Targets GitHub Copilot CLI 1.0.122, Grok Build 1.0.106 and OpenCode 2.4.6.</li></ul>
                 <h4>Server</h4>
                 <ul><li>Migration 0099 adds the sites a browser profile looks signed in to. No new dependency.</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.59.0">Release on GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.58.0...v0.59.0">Changes since v0.58.0</a></p>
             </div>
           </article>
@@ -1450,7 +1474,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">One workspace for your coding agents.</p>
         <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 December 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.62.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.62.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-20">20 December 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>

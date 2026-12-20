@@ -52,7 +52,7 @@
     <section class="page-intro wrap" aria-labelledby="changelog-title">
       <h1 id="changelog-title">Nouveautés</h1>
       <p class="lede">Découvre ce qui a changé dans Desktop et Server depuis ta dernière mise à jour.</p>
-      <p class="changelog-stats"><!-- changelog:stats -->70 versions depuis le <time datetime="2026-07-28">28 juillet 2026</time>. La dernière, v0.61.0, est sortie le <time datetime="2026-12-12">12 décembre 2026</time>.<!-- /changelog:stats --></p>
+      <p class="changelog-stats"><!-- changelog:stats -->71 versions depuis le <time datetime="2026-07-28">28 juillet 2026</time>. La dernière, v0.62.0, est sortie le <time datetime="2026-12-20">20 décembre 2026</time>.<!-- /changelog:stats --></p>
       <div class="page-intro-meta"><a class="link" href="https://github.com/MarlBurroW/sillage/releases.atom">Flux Atom</a> <a class="link" href="https://github.com/MarlBurroW/sillage/releases">Tous les téléchargements</a></div>
     </section>
     <div class="catalog-container" id="releases">
@@ -67,11 +67,35 @@
       <div class="changelog-list wrap" id="changelog-list">
         <!-- changelog:releases -->
         <section class="release-month" id="month-2026-12" aria-labelledby="month-2026-12-title">
-          <h2 class="month-heading" id="month-2026-12-title">Décembre 2026 <span>13 versions</span></h2>
+          <h2 class="month-heading" id="month-2026-12-title">Décembre 2026 <span>14 versions</span></h2>
+          <article class="release-entry" id="v0.62.0" aria-labelledby="v0.62.0-title">
+            <header class="release-meta">
+              <h3 id="v0.62.0-title"><a href="#v0.62.0">Version 0.62.0</a></h3>
+              <time datetime="2026-12-20">20 décembre 2026</time><span class="release-latest">Dernière</span>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Laisse un agent configurer Sillage avec toi en conversation, pose une question en aparté à une session qui travaille, retrouve toutes tes automatisations au même endroit et ne garde en vue que les boutons dont tu te sers.</p>
+              <div class="release-notes">
+                <h4>Premiers pas</h4>
+                <ul><li>Une discussion de bienvenue remplace le tour de l’interface. Un agent te demande quel genre d’utilisateur tu es, puis passe en revue l’apparence de Sillage, ce que les agents demandent avant d’agir, les fonctions utiles à activer et un brouillon de tes consignes personnelles, en te montrant les parties de l’écran dont il parle. Ouvre-en une nouvelle depuis Réglages › À propos.</li><li>Les consignes personnelles suivent ton compte dans toutes tes conversations, sur tous les projets et avec tous les CLI.</li><li>Enregistre les réglages ajustés dans le composeur comme réglages par défaut du CLI pour tes prochaines sessions.</li></ul>
+                <h4>Conversations et interface</h4>
+                <ul><li>Pose une question en aparté à une session, pendant un tour ou entre deux tours. La réponse reste dans un panneau au-dessus du composeur, sans jamais entrer dans le fil ni dans le contexte de l’agent. Claude Code, Codex, OpenCode 2 et Grok Build répondent aux questions en aparté.</li><li>Le rail et la barre d’actions de la conversation gardent quelques boutons en vue et rangent les autres dans un menu Plus. Épingle-les, range-les et réordonne-les : la disposition suit ton compte sur tous tes appareils. Services, Ressources et Consommation deviennent les onglets d’une seule page Supervision.</li><li>La jauge de contexte marque le seuil de compaction automatique, pour Claude Code et OpenCode.</li><li>Le mode vocal et la dictée gagnent neuf fournisseurs. Groq et Edge TTS permettent de démarrer sans abonnement, et whisper.cpp, Piper ou Kokoro gardent l’audio sur ta machine. La dictée se configure aussi seule.</li><li>Clique sur un lien PDF, Word, PowerPoint ou Excel pour l’ouvrir dans une application de bureau, quand le navigateur tourne sur la machine qui héberge Sillage. Merci @FasstLoic (#31).</li></ul>
+                <h4>Automatisations et benchmarks</h4>
+                <ul><li>Une entrée Automatisations dans le rail liste les tâches de tous les projets, avec leur état et leur prochaine exécution, et donne à chaque tâche sa propre page.</li><li>Les automatisations personnelles n’appartiennent à aucun projet. Toi seul les vois, et chacune garde son propre dossier d’une exécution à l’autre.</li><li>L’avis d’une automatisation mise en pause arrive désormais dans Notifications.</li><li>Les benchmarks rassemblent les livrables de chaque run, montrent les fichiers joints au prompt sur leur page, leur page partagée et leurs diapositives, et résument leurs réglages en une phrase.</li></ul>
+                <h4>Agents</h4>
+                <ul><li>Claude Code : choisis le modèle qui fait les recherches web. Un <code>.claude.json</code> endommagé est nommé dans le fil avec la façon de le restaurer, et une reprise qui attend la limite d’usage le dit.</li><li>Codex : choisis la revue automatique dans le composeur et autorise une action que son relecteur a refusée. Une deuxième demande pour relancer une commande hors du bac à sable dit maintenant pourquoi.</li><li>GitHub Copilot CLI : la carte de permission résume les commandes shell longues, les résumés de raisonnement apparaissent dans le fil, les quotas sont lus sur le compte de la session, et les demandes déjà réglées par une autorisation de session se ferment d’elles-mêmes.</li><li>Autoriser pour la session n’apparaît que si le CLI sait garder cette autorisation.</li></ul>
+                <h4>Corrections</h4>
+                <ul><li>Un CLI qui ne répond plus ne bloque plus une conversation : la remise d’un message abandonne au bout de 5 minutes et un message d’orientation au bout de 90 secondes, puis la file reprend.</li><li>Le composeur, la barre d’état et le panneau latéral restent immobiles pendant qu’une réponse s’affiche, et le fil garde ta position de lecture quand une mise à jour arrive.</li><li>Le fork d’une longue conversation se copie par tranches, et Sillage arrête ses services dans l’ordre.</li><li>Les discussions personnelles peuvent utiliser les profils de navigateur et demander un accès Git.</li><li>Un agent ACP qui refuse de démarrer dit pourquoi.</li><li>Télécharger une nouvelle image Docker ou déplacer le pod Helm ne déconnecte plus GitHub Copilot CLI ni Antigravity : leurs dossiers sont désormais sur un volume. Un fichier compose personnel doit reprendre les montages <code>~/.copilot</code> et <code>~/.gemini</code> de l’exemple.</li></ul>
+                <h4>CLI</h4>
+                <ul><li>Vise Claude Code 2.1.353, Codex 0.179.0, OpenCode 2.6.5, GitHub Copilot CLI 1.0.129 et Grok Build 1.0.116.</li></ul>
+              </div>
+              <p class="release-links"><a href="devblog-v0-62-0.html">Lire le billet</a><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.62.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.61.0...v0.62.0">Changements depuis la v0.61.0</a></p>
+            </div>
+          </article>
           <article class="release-entry" id="v0.61.0" aria-labelledby="v0.61.0-title">
             <header class="release-meta">
               <h3 id="v0.61.0-title"><a href="#v0.61.0">Version 0.61.0</a></h3>
-              <time datetime="2026-12-12">12 décembre 2026</time><span class="release-latest">Dernière</span>
+              <time datetime="2026-12-12">12 décembre 2026</time>
             </header>
             <div class="release-body">
               <p class="release-summary">Parle à un agent les mains libres, réponds à une question sans quitter le mur d’Activité et choisis les modèles OpenCode proposés dans Sillage.</p>
@@ -121,7 +145,7 @@
             </header>
             <div class="release-body">
               <p class="release-summary">Le navigateur de l’agent fonctionne ou dit pourquoi il ne peut pas, chaque conversation a ses propres onglets et sait qui a la main, les connexions faites dans le panneau se gardent, et le code cité dans le fil s’ouvre, s’aperçoit et se cite à ses lignes.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>Toutes les notes de la v0.59.0</summary><div class="release-notes">
                 <h4>Navigateur de l’agent</h4>
                 <ul><li>Quand le navigateur est proposé dans le panneau, la session reçoit ses outils. Le paquet MCP s’installe tout seul dès que le navigateur est activé quelque part, et les sessions lancées sans lui le reçoivent en cours de route (Claude tout de suite, les autres CLI à la fin du tour). Si l’agent ne peut toujours pas joindre le navigateur du panneau, un bandeau dit pourquoi, avec le seul contrôle qui règle le problème : Donner l’accès à l’agent, installer le moteur ou réessayer.</li><li>Les onglets appartiennent à une conversation. Son panneau les montre, son agent les voit quel que soit celui qui les a ouverts, et deux conversations d’un même profil regardent deux onglets différents en même temps. Une page que tu prépares est confiée à l’agent telle quelle, et il en est prévenu à son message suivant.</li><li>On sait désormais qui a la main. Agir dans la page la prend, et les actions de l’agent sur la page attendent que tu la rendes, que tu envoies un message ou que tu partes ; le panneau montre l’agent au travail ou toi aux commandes, avec le seul bouton qui bascule.</li><li>Les connexions faites dans le navigateur propre d’une conversation se gardent : Garder mes connexions… déplace les sites choisis dans un profil nouveau ou existant, et la conversation y continue, sur la même page. Fermer ce navigateur sans les avoir gardées demande confirmation. Le menu des profils du panneau liste les sites de chaque profil.</li><li>Face à un formulaire de connexion, l’agent appelle <code>request_browser_signin</code> : une carte dans le fil ouvre la page dans le panneau, tu te connectes, tu réponds C’est fait, je suis connecté, et l’agent reprend.</li><li>Les adresses tapées se complètent comme dans un navigateur (<code>localhost:3000</code> s’ouvre en http), les navigations échouées sont signalées, et chaque compte choisit le Moteur de recherche de ses barres d’adresse.</li><li>Un membre qui lit une conversation travaillant dans le profil du propriétaire n’en reçoit plus la vue en direct, qui pilotait les connexions personnelles du propriétaire.</li></ul>
                 <h4>Références de code</h4>
@@ -132,7 +156,7 @@
                 <ul><li>Cible GitHub Copilot CLI 1.0.122, Grok Build 1.0.106 et OpenCode 2.4.6.</li></ul>
                 <h4>Serveur</h4>
                 <ul><li>La migration 0099 ajoute les sites auxquels un profil de navigateur semble connecté. Aucune nouvelle dépendance.</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.59.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.58.0...v0.59.0">Changements depuis la v0.58.0</a></p>
             </div>
           </article>
@@ -1442,7 +1466,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.61.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.61.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-12">12 décembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.62.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.62.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-20">20 décembre 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>
