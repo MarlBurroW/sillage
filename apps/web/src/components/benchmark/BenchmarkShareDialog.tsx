@@ -109,7 +109,7 @@ export default function BenchmarkShareDialog({ benchmark, onClose }: { benchmark
           />
         </label>
         <div className="flex flex-col divide-y divide-line rounded-lg border border-line">
-          <Option label={t('benchmark.share.option.prompt')} checked={options.includePrompt} onChange={(includePrompt) => set({ includePrompt })} />
+          <Option label={t('benchmark.share.option.prompt')} hint={benchmark.inputs.length ? t('benchmark.share.option.promptFilesHint') : undefined} checked={options.includePrompt} onChange={(includePrompt) => set({ includePrompt })} />
           <Option label={t('benchmark.share.option.responses')} checked={options.includeResponses} onChange={(includeResponses) => set({ includeResponses })} />
           <Option label={t('benchmark.share.option.metrics')} hint={t('benchmark.share.option.metricsHint')} checked={options.includeMetrics} onChange={(includeMetrics) => set({ includeMetrics })} />
           <Option

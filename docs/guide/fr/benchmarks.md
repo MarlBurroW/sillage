@@ -1,5 +1,5 @@
 ---
-source: 6f0efba1a027
+source: ae89aeab64d6
 title: Comparer des agents et des modèles sur le même prompt
 nav: Benchmarks
 summary: Lance un même prompt sur plusieurs agents, modèles et niveaux d’effort, compare mesures et productions côte à côte, relance et commente les exécutions, puis partage le résultat ou présente-le en diaporama.
@@ -29,7 +29,8 @@ variantes fois exécutions par variante.
 2. Donne-lui un {{ui:benchmark.form.name}} et écris le {{ui:benchmark.form.prompt}} : la même demande
    que reçoit chaque variante. Dis quoi produire et où.
 3. Ajoute si tu veux des {{ui:benchmark.form.inputs}} : des fichiers que chaque exécution reçoit
-   avec le prompt, comme pièces jointes de son premier message.
+   avec le prompt, comme pièces jointes de son premier message. Les images, comme une image de
+   référence, s’affichent sous le prompt sur la page du benchmark.
 4. Sous {{ui:benchmark.form.variants}}, ajoute une ligne par configuration à comparer : le CLI, le
    modèle et l’effort. Ne fais varier qu’une chose à la fois pour lire le résultat.
    {{ui:benchmark.lineup.addModels}} ajoute plusieurs modèles d’un coup, et
@@ -121,7 +122,8 @@ ligne et leur hauteur. {{ui:benchmark.outputs.expand}} en ouvre une en plein éc
 
 1. Ouvre {{ui:benchmark.share.action}} sur le benchmark.
 2. Donne un {{ui:benchmark.share.title}} à la page, une {{ui:benchmark.share.note}}, et choisis ce
-   que voient les lecteurs : le prompt, les réponses finales, les mesures, tes notes, tes
+   que voient les lecteurs : le prompt avec ses fichiers (les images sous le prompt et sur la
+   diapositive de la tâche), les réponses finales, les mesures, tes notes, tes
    commentaires, le graphique, les comparaisons mises en avant.
    {{ui:benchmark.share.option.blind}} mélange les variantes derrière des lettres et ajoute un
    bouton de révélation : un jeu, pas un secret, les noms sont dans la page.

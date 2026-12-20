@@ -25,7 +25,8 @@ variantes fois exécutions par variante.
 2. Donne-lui un **Nom** et écris le **Prompt** : la même demande
    que reçoit chaque variante. Dis quoi produire et où.
 3. Ajoute si tu veux des **Fichiers de départ** : des fichiers que chaque exécution reçoit
-   avec le prompt, comme pièces jointes de son premier message.
+   avec le prompt, comme pièces jointes de son premier message. Les images, comme une image de
+   référence, s’affichent sous le prompt sur la page du benchmark.
 4. Sous **Variantes**, ajoute une ligne par configuration à comparer : le CLI, le
    modèle et l’effort. Ne fais varier qu’une chose à la fois pour lire le résultat.
    **Ajouter des modèles** ajoute plusieurs modèles d’un coup, et
@@ -117,7 +118,8 @@ ligne et leur hauteur. **Plein écran** en ouvre une en plein écran.
 
 1. Ouvre **Partager** sur le benchmark.
 2. Donne un **Titre de la page** à la page, une **Introduction**, et choisis ce
-   que voient les lecteurs : le prompt, les réponses finales, les mesures, tes notes, tes
+   que voient les lecteurs : le prompt avec ses fichiers (les images sous le prompt et sur la
+   diapositive de la tâche), les réponses finales, les mesures, tes notes, tes
    commentaires, le graphique, les comparaisons mises en avant.
    **Masquer les modèles au départ** mélange les variantes derrière des lettres et ajoute un
    bouton de révélation : un jeu, pas un secret, les noms sont dans la page.

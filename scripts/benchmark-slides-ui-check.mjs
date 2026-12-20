@@ -75,10 +75,10 @@ function options(change) {
   }
 }
 
-function page(change, order = ['v1', 'v2', 'v3', 'v4']) {
+function page(change, order = ['v1', 'v2', 'v3', 'v4'], inputs = []) {
   const shared = runs.map((run) => ({ ...run }))
   return {
-    benchmark, options: options(change), order, sharedAt: Date.UTC(2026, 10, 18), live: false,
+    benchmark, options: options(change), order, sharedAt: Date.UTC(2026, 10, 18), live: false, inputs,
     // What the composition features, as share.ts computes it: saved comparisons whose contestants are all shown.
     comparisons: benchmark.comparisons.filter((comparison) => comparison.variantIds.every((id) => order.includes(id))),
     links: { page: 'index.html', slides: 'slides.html', exit: 'index.html' },
@@ -105,6 +105,13 @@ async function write(dir, document) {
 await write('default', renderBenchmarkSlides(page({})))
 await write('blind-each', renderBenchmarkSlides(page({ blind: true, revealAt: 'each' })))
 await write('blind-end', renderBenchmarkSlides(page({ blind: true, revealAt: 'end' })))
+// A reference picture given with the prompt, in portrait as a sketch often is: it holds the task slide's side.
+const SKETCH = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200"><rect width="900" height="1200" fill="#f3efe4"/>
+<rect x="250" y="160" width="400" height="320" rx="40" fill="#8a9bb0"/><circle cx="370" cy="300" r="40" fill="#1d3557"/><circle cx="530" cy="300" r="40" fill="#1d3557"/>
+<rect x="200" y="520" width="500" height="460" rx="30" fill="#5c6f86"/><rect x="250" y="1000" width="120" height="160" fill="#3d4b5c"/><rect x="530" y="1000" width="120" height="160" fill="#3d4b5c"/></svg>`
+await write('refs', renderBenchmarkSlides(page({}, undefined, [{ filename: 'robot.svg', href: 'inputs/1/robot.svg', image: true }])))
+await mkdir(join(work, 'refs/inputs/1'), { recursive: true })
+await writeFile(join(work, 'refs/inputs/1/robot.svg'), SKETCH)
 
 // --- Static host with the snapshot policies --------------------------------------------
 
@@ -294,6 +301,24 @@ try {
     await tab.goto(`${origin}/blind-end/slides.html#/${revealIndex - 1}/1`)
     await tab.reload()
     if (width === 1920) { await tab.waitForTimeout(700); await tab.screenshot({ path: join(shots, 'forkC-1920-guess.png') }) }
+
+    // The prompt's picture stands beside the text on both steps, whole and clear of it (card:346).
+    for (const step of [1, 2]) {
+      await tab.goto(`${origin}/refs/slides.html#/2/${step}`)
+      await tab.reload()
+      await tab.waitForFunction(() => document.querySelector('.slide.current .refs img')?.complete)
+      const layout = await tab.$eval('.slide.current', (slide) => {
+        const box = (node) => { const rect = node.getBoundingClientRect(); return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom } }
+        const image = slide.querySelector('.refs img')
+        const text = [...slide.querySelectorAll('.task-text > *')].find((node) => node.getClientRects().length > 0)
+        return { slide: box(slide), image: box(image), text: box(text), chips: box(slide.querySelector('.chips-row')), loaded: image.naturalWidth > 0, overflow: slide.scrollHeight > slide.clientHeight + 1 }
+      })
+      assert.ok(layout.loaded, `step ${step}: the picture loads`)
+      assert.equal(layout.overflow, false, `step ${step}: the slide does not overflow`)
+      assert.ok(layout.image.left >= layout.text.right && layout.image.right <= layout.slide.right && layout.image.bottom <= layout.chips.top, `step ${step}: ${JSON.stringify(layout)}`)
+      assert.ok(layout.image.bottom - layout.image.top > (layout.slide.bottom - layout.slide.top) * 0.4, `step ${step}: the picture is large enough to read`)
+      if (width === 1920) { await tab.waitForTimeout(700); await tab.screenshot({ path: join(shots, `forkC-1920-task-refs-${step}.png`) }) }
+    }
 
     // Autoplay moves on by itself (the title stays six seconds) and clean=1 starts without controls.
     await tab.goto(`${origin}/default/slides.html?autoplay=1&clean=1`)

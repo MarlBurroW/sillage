@@ -652,3 +652,16 @@ export const BENCHMARK_SLIDES_FILE = 'slides.html'
 export function benchmarkLiveUrl(benchmarkId: string, document: 'page' | 'slides', options: BenchmarkShareOptions): string {
   return `/api/benchmarks/${encodeURIComponent(benchmarkId)}/live/${document}?options=${encodeURIComponent(JSON.stringify(options))}`
 }
+
+/** A file given with the prompt, by its place in `inputs`: for the owner's app and live renderings. */
+export function benchmarkInputUrl(benchmarkId: string, index: number): string {
+  return `/api/benchmarks/${encodeURIComponent(benchmarkId)}/inputs/${index}`
+}
+
+/**
+ * Whether a file given with the prompt is shown as a picture: a reference image is part of the
+ * request, and its name alone tells a reader nothing. Inert in an `img`, sandboxed when opened.
+ */
+export function benchmarkInputIsImage(input: { mimeType: string }): boolean {
+  return Object.values(VIEWABLE_IMAGE_TYPES).includes(input.mimeType)
+}

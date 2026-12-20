@@ -14,7 +14,7 @@ import { assessRunFolder, pageNeedsBuild } from '../src/benchmarks/exportability
 import { BenchmarkRunner } from '../src/benchmarks/runner.js'
 import { LEGACY_PAGE_SCRIPT_HASHES, PAGE_SCRIPT_HASHES, renderBenchmarkShare, type SharePage } from '../src/benchmarks/share-page.js'
 import { SHARE_PAGE_CSP } from '../src/benchmarks/share-policy.js'
-import { displayOrder, BenchmarkShares } from '../src/benchmarks/share.js'
+import { displayOrder, BenchmarkShares, inputFileName } from '../src/benchmarks/share.js'
 import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerBenchmarkRoutes } from '../src/http/routes/benchmarks.js'
@@ -100,7 +100,7 @@ function sharePage(benchmark: BenchmarkDto, change: Omit<Partial<SharePage>, 'op
   const { options, ...rest } = change
   return {
     benchmark, order: benchmark.variants.map((variant) => variant.id), sharedAt: Date.UTC(2026, 10, 16), live: false,
-    links: { page: 'index.html', slides: 'slides.html', exit: 'index.html' }, comparisons: [],
+    links: { page: 'index.html', slides: 'slides.html', exit: 'index.html' }, comparisons: [], inputs: [],
     options: benchmarkShareOptionsSchema.parse({ title: 'Piano <battle>', locale: 'fr', ...options }),
     runs: benchmark.runs.map((run, index) => index === 0
       ? { run, mode: 'page' as const, reason: null, dir: 'runs/1', entry: 'my page/index.html', files: [], excerpts: {} }
@@ -472,4 +472,94 @@ test("benchmark share page: the author's comments only when asked for, out of si
   assert.match(blind, /data-author-note data-label="[^"]*" data-real="Opus &lt;b&gt;nailed&lt;\/b&gt; the keys\." data-blind=""><\/p>/)
   const script = /<script>([\s\S]*)<\/script>/.exec(shown)![1]!
   assert.equal(createHash('sha256').update(script).digest('base64'), PAGE_SCRIPT_HASHES[0])
+})
+
+test('benchmark sharing: the prompt\'s files go with it, pictures shown, in the app, on the page, the slides and the archive', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sillage-share-inputs-'))
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  t.after(() => { sqlite.close(); rmSync(dir, { recursive: true, force: true }) })
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  db.insert(users).values([
+    { id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', isAdmin: false, createdAt: 1 },
+    { id: 'other', username: 'other', displayName: 'other', passwordHash: '', isAdmin: true, createdAt: 1 },
+  ]).run()
+  // A reference picture, a text file, a picture named without its extension, and a file gone from disk.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
+  const inputs = join(dir, 'benchmarks', 'bench', 'inputs')
+  mkdirSync(inputs, { recursive: true })
+  writeFileSync(join(inputs, '1-robot.png'), png)
+  writeFileSync(join(inputs, '2-notes.txt'), 'Keep it blue')
+  writeFileSync(join(inputs, '3-reference'), png)
+  db.insert(benchmarks).values({ id: 'bench', userId: 'owner', name: 'Robot', prompt: 'Build this robot', variants: JSON.stringify(variants), maxDurationMinutes: 10, createdAt: 1, updatedAt: 1,
+    inputs: JSON.stringify([
+      { storedAs: '1-robot.png', filename: 'robot.png', mimeType: 'image/png', sizeBytes: png.length },
+      { storedAs: '2-notes.txt', filename: 'notes.txt', mimeType: 'text/plain', sizeBytes: 12 },
+      { storedAs: '3-reference', filename: 'reference', mimeType: 'image/jpeg', sizeBytes: png.length },
+      { storedAs: '4-gone.png', filename: 'gone.png', mimeType: 'image/png', sizeBytes: 1 },
+    ]) }).run()
+  const pageRoot = folder(t, { 'index.html': '<h1>Robot</h1>' })
+  db.insert(personalWorkspaces).values({ id: 'w-c1', userId: 'owner', name: 'c1', path: pageRoot, createdAt: 1 }).run()
+  db.insert(conversations).values({ id: 'c1', userId: 'owner', title: 'c1', agent: 'claude', status: 'idle', config: '{}', workspaceId: 'w-c1', createdAt: 1, updatedAt: 1, lastSeq: 0 }).run()
+  db.insert(benchmarkRuns).values({ id: 'run-c1', benchmarkId: 'bench', variantId: 'v1', conversationId: 'c1', repetition: 1, status: 'succeeded', finishedAt: 5, metrics: JSON.stringify(metrics(30_000, null)), response: 'Done', previewToken: 'token-c1' }).run()
+
+  const ctx = { db, config: { paths: { data: dir }, server: { publicUrl: 'https://sillage.example' } } } as unknown as AppContext
+  const runner = new BenchmarkRunner(ctx, { terminate: async () => undefined } as never, new AppEvents(), {} as never, {} as never, {} as never)
+  runner.kick = () => undefined
+  const app = Fastify()
+  registerErrorHandler(app)
+  let userId = 'owner'
+  app.addHook('preHandler', async (request) => { Object.assign(request, { user: { id: userId } }) })
+  registerBenchmarkRoutes(app, ctx, runner)
+  t.after(() => app.close())
+
+  // The owner's app and live renderings read the files where the benchmark keeps them.
+  const picture = await app.inject({ url: '/api/benchmarks/bench/inputs/0' })
+  assert.equal(picture.statusCode, 200)
+  assert.equal(picture.headers['content-type'], 'image/png')
+  assert.deepEqual(picture.rawPayload, png)
+  assert.match(picture.headers['content-security-policy'] as string, /^sandbox/)
+  assert.match(picture.headers['content-disposition'] as string, /^inline; filename\*=UTF-8''robot\.png$/)
+  const text = await app.inject({ url: '/api/benchmarks/bench/inputs/1' })
+  assert.equal(text.headers['content-type'], 'application/octet-stream')
+  assert.match(text.headers['content-disposition'] as string, /^attachment;/)
+  for (const index of ['3', '4', '9', 'x', '-1']) assert.equal((await app.inject({ url: `/api/benchmarks/bench/inputs/${index}` })).statusCode, 404, index)
+  userId = 'other'
+  assert.equal((await app.inject({ url: '/api/benchmarks/bench/inputs/0' })).statusCode, 404)
+  userId = 'owner'
+
+  const options = benchmarkShareOptionsSchema.parse({ title: 'Robot', locale: 'en' })
+  const live = (await app.inject({ url: benchmarkLiveUrl('bench', 'page', options) })).body
+  assert.match(live, /<img src="\/api\/benchmarks\/bench\/inputs\/0" alt="robot\.png"/)
+  assert.match(live, /<a class="file" href="\/api\/benchmarks\/bench\/inputs\/1" download>notes\.txt<\/a>/)
+  assert.doesNotMatch(live, /gone\.png/)
+  assert.match((await app.inject({ url: benchmarkLiveUrl('bench', 'slides', options) })).body, /<div class="refs refs-2" data-inputs><img src="\/api\/benchmarks\/bench\/inputs\/0" alt="robot\.png"><img src="\/api\/benchmarks\/bench\/inputs\/2" alt="reference">/)
+
+  // A publication copies them beside the page, each in its own folder, under its own name.
+  const share = (await app.inject({ method: 'POST', url: '/api/benchmarks/bench/share', payload: { title: 'Robot', locale: 'en', expiresAt: null } })).json()
+  const base = `${BENCHMARK_SHARE_PREFIX}${share.id}`
+  const page = (await app.inject({ url: `${base}/` })).body
+  assert.match(page, /<img src="inputs\/1\/robot\.png" alt="robot\.png"/)
+  assert.match(page, /href="inputs\/2\/notes\.txt" download/)
+  assert.match(page, /<img src="inputs\/3\/reference\.jpg" alt="reference"/)
+  const copied = await app.inject({ url: `${base}/inputs/1/robot.png` })
+  assert.deepEqual(copied.rawPayload, png)
+  assert.match(copied.headers['content-security-policy'] as string, /^sandbox/)
+  assert.match((await app.inject({ url: `${base}/slides.html` })).body, /<img src="inputs\/1\/robot\.png" alt="robot\.png"><img src="inputs\/3\/reference\.jpg"/)
+
+  const archive = unzipSync((await app.inject({ url: `/api/benchmarks/bench/archive?options=${encodeURIComponent(JSON.stringify({ title: 'Robot' }))}` })).rawPayload)
+  assert.deepEqual(Object.keys(archive).filter((name) => name.startsWith('inputs/')).sort(), ['inputs/1/robot.png', 'inputs/2/notes.txt', 'inputs/3/reference.jpg'])
+  // Without the prompt, its files stay out too.
+  const bare = unzipSync((await app.inject({ url: `/api/benchmarks/bench/archive?options=${encodeURIComponent(JSON.stringify({ title: 'Robot', includePrompt: false }))}` })).rawPayload)
+  assert.deepEqual(Object.keys(bare).filter((name) => name.startsWith('inputs/')), [])
+  assert.doesNotMatch(Buffer.from(bare['index.html']!).toString(), /data-inputs/)
+  assert.doesNotMatch(Buffer.from(bare['slides.html']!).toString(), /data-inputs/)
+})
+
+test('benchmark sharing: a prompt file keeps one safe path segment, and an image its extension', () => {
+  assert.equal(inputFileName('robot.png', 'image/png'), 'robot.png')
+  assert.equal(inputFileName('reference', 'image/webp'), 'reference.webp')
+  assert.equal(inputFileName('notes', 'text/plain'), 'notes')
+  assert.equal(inputFileName('../a/b.png', 'image/png'), '.._a_b.png')
+  assert.equal(inputFileName('..', 'text/plain'), 'file')
+  assert.equal(inputFileName('a\u0000b\\c.txt', 'text/plain'), 'a_b_c.txt')
 })

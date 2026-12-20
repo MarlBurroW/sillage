@@ -123,6 +123,9 @@ function representative(runs: SharePageRun[]): SharePageRun | null {
     || a.run.repetition - b.run.repetition)[0] ?? null
 }
 
+/** Pictures the task slide holds beside the prompt; the page shows every file. */
+const MAX_TASK_PICTURES = 3
+
 /** The first paragraph, cut at a word near `max`: real prompts run to thousands of characters. */
 export function promptSummary(prompt: string, max = 400): { summary: string; truncated: boolean } {
   const whole = prompt.trim()
@@ -379,13 +382,19 @@ export function renderBenchmarkSlides(page: SharePage): string {
   const chipsRow = `<ul class="chips-row">${method.map((text) => `<li>${e(text)}</li>`).join('')}</ul>`
   if (options.includePrompt) {
     const { summary, truncated } = promptSummary(benchmark.prompt)
+    const text = truncated
+      ? `<p class="summary swap" data-until="1">${e(summary)}</p>` +
+        `<pre class="prompt-full mono swap" data-step="1" data-scroll>${e(benchmark.prompt)}</pre>`
+      : `<p class="summary">${e(summary)}</p>`
+    // A reference picture is part of the request: it stays beside the text on both steps.
+    const pictures = page.inputs.filter((input) => input.image).slice(0, MAX_TASK_PICTURES)
+    const refs = pictures.length
+      ? `<div class="refs refs-${pictures.length}" data-inputs>${pictures.map((input) => `<img src="${e(input.href)}" alt="${e(input.filename)}">`).join('')}</div>`
+      : ''
     specs.push({
       kind: 'task', steps: truncated ? 2 : 1, dwell: DWELL.task, title: t('export.slides.task'),
       body: () => `<div class="slide-head"><h2 class="slide-title">${e(t('export.slides.task'))}</h2></div>` +
-        (truncated
-          ? `<p class="summary swap" data-until="1">${e(summary)}</p>` +
-            `<pre class="prompt-full mono swap" data-step="1" data-scroll>${e(benchmark.prompt)}</pre>`
-          : `<p class="summary">${e(summary)}</p>`) + chipsRow,
+        (refs ? `<div class="task-row"><div class="task-text">${text}</div>${refs}</div>` : text) + chipsRow,
     })
   } else {
     specs.push({

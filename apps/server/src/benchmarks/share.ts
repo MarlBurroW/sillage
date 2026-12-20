@@ -9,6 +9,9 @@ import {
   BENCHMARK_SHARE_PREFIX,
   BENCHMARK_SLIDES_FILE,
   MAX_BENCHMARK_SHARE_BYTES,
+  VIEWABLE_IMAGE_TYPES,
+  benchmarkInputIsImage,
+  benchmarkInputUrl,
   benchmarkLiveUrl,
   benchmarkShareOptionsSchema,
   deliverableKind,
@@ -25,8 +28,8 @@ import { INSTANCE_PROFILE, instanceCapabilities } from '../instance/profile.js'
 import type { ArchiveItem } from '../workspace-archive.js'
 import { LIVE_LIMITS, SNAPSHOT_LIMITS, assessRunFolder, type RunAssessment, type RunFile, type WalkLimits } from './exportability.js'
 import type { BenchmarkRunner } from './runner.js'
-import { renderBenchmarkShare, type SharePage, type SharePageRun } from './share-page.js'
-import { featuredComparisons } from './share-parts.js'
+import { renderBenchmarkShare, type ShareInput, type SharePage, type SharePageRun } from './share-page.js'
+import { encodePath, featuredComparisons } from './share-parts.js'
 import { renderBenchmarkSlides } from './share-slides.js'
 
 /** Text shown inline for a run without a page: enough to read a short file, not a whole log. */
@@ -138,7 +141,7 @@ export class BenchmarkShares {
     return { canPublish: !!this.root(), runs, shares: this.activeRows(benchmarkId).map((row) => this.shareDto(row)) }
   }
 
-  private async compose(benchmark: BenchmarkDto, options: BenchmarkShareOptions, target: Target): Promise<Composition> {
+  private async compose(benchmark: BenchmarkDto, userId: string, options: BenchmarkShareOptions, target: Target): Promise<Composition> {
     const live = target.kind === 'live'
     const assessments = await this.assess(benchmark, live ? LIVE_LIMITS : SNAPSHOT_LIMITS)
     // The owner's own letters only need to hold across reloads, whatever options they try.
@@ -179,6 +182,30 @@ export class BenchmarkShares {
       for (const file of verdict.files) copies.push({ source: join(root, file.path), target: `${dir}/${file.path}` })
       runs.push({ run: shared, mode: verdict.mode, reason: null, dir, entry: verdict.entry, files: verdict.files, excerpts })
     }
+    // The prompt's files go with it: a reference picture is part of what every variant was asked.
+    const inputs: ShareInput[] = []
+    if (options.includePrompt) {
+      for (const [index, input] of this.runner.inputFiles(benchmark.id, userId).entries()) {
+        const info = await stat(input.absolute).catch(() => null)
+        if (!info?.isFile()) continue
+        const image = benchmarkInputIsImage(input)
+        if (live) {
+          inputs.push({ filename: input.filename, href: benchmarkInputUrl(benchmark.id, index), image })
+          continue
+        }
+        // Numbered folders keep two files of the same name apart, under their own names for a download.
+        const target = `inputs/${index + 1}/${inputFileName(input.filename, input.mimeType)}`
+        bytes += info.size
+        if (bytes > MAX_BENCHMARK_SHARE_BYTES) {
+          throw new DomainError('benchmark_share_too_large', 'The productions are too large to share together (maximum {maxMb} MB).', {
+            status: 413,
+            params: { maxMb: MAX_BENCHMARK_SHARE_BYTES / 1024 / 1024 },
+          })
+        }
+        copies.push({ source: input.absolute, target })
+        inputs.push({ filename: input.filename, href: encodePath(target), image })
+      }
+    }
     const links: SharePage['links'] = live
       ? {
           page: benchmarkLiveUrl(benchmark.id, 'page', options),
@@ -188,7 +215,7 @@ export class BenchmarkShares {
         }
       : { page: 'index.html', slides: options.includeSlides ? BENCHMARK_SLIDES_FILE : null, exit: 'index.html' }
     return {
-      page: { benchmark, options, runs, order, sharedAt: Date.now(), live, links, comparisons: featuredComparisons(benchmark, options, order) },
+      page: { benchmark, options, runs, order, sharedAt: Date.now(), live, links, comparisons: featuredComparisons(benchmark, options, order), inputs },
       copies,
     }
   }
@@ -216,7 +243,7 @@ export class BenchmarkShares {
     if (expiresAt !== null && expiresAt <= Date.now()) throw badRequest('export_expiry', 'Expiration must be in the future.')
     const benchmark = this.benchmark(benchmarkId, userId)
     const id = randomBytes(24).toString('base64url')
-    const composition = await this.compose(benchmark, options, { kind: 'snapshot', seed: id })
+    const composition = await this.compose(benchmark, userId, options, { kind: 'snapshot', seed: id })
 
     const target = join(this.directory, id)
     this.publishing.add(id)
@@ -260,7 +287,7 @@ export class BenchmarkShares {
       throw conflict('benchmark_share_not_refreshable', 'This link was published before links kept their options: publish a new one.')
     }
     const options = benchmarkShareOptionsSchema.parse(JSON.parse(row.options))
-    const composition = await this.compose(this.benchmark(benchmarkId, userId), options, { kind: 'snapshot', seed: shareId })
+    const composition = await this.compose(this.benchmark(benchmarkId, userId), userId, options, { kind: 'snapshot', seed: shareId })
 
     const target = join(this.directory, shareId)
     const staging = `.staging-${shareId}-${randomUUID()}`
@@ -307,7 +334,7 @@ export class BenchmarkShares {
    */
   async archive(benchmarkId: string, userId: string, options: BenchmarkShareOptions): Promise<{ filename: string; items: ArchiveItem[]; dispose: () => Promise<void> }> {
     const benchmark = this.benchmark(benchmarkId, userId)
-    const { page, copies } = await this.compose(benchmark, options, { kind: 'snapshot', seed: randomUUID() })
+    const { page, copies } = await this.compose(benchmark, userId, options, { kind: 'snapshot', seed: randomUUID() })
     await mkdir(this.directory, { recursive: true, mode: 0o700 })
     // The `.page-` prefix is what the sweep spares while a download may still be reading it.
     const scratch = join(this.directory, `.page-${randomUUID()}`)
@@ -334,7 +361,7 @@ export class BenchmarkShares {
    * would show, without copying anything. Also what presenting from the app opens.
    */
   async live(benchmarkId: string, userId: string, options: BenchmarkShareOptions, document: 'page' | 'slides'): Promise<string> {
-    const { page } = await this.compose(this.benchmark(benchmarkId, userId), options, { kind: 'live' })
+    const { page } = await this.compose(this.benchmark(benchmarkId, userId), userId, options, { kind: 'live' })
     return document === 'page' ? renderBenchmarkShare(page) : renderBenchmarkSlides(page)
   }
 
@@ -403,6 +430,17 @@ export class BenchmarkShares {
       if (!live) await rm(absolute, { recursive: true, force: true })
     }
   }
+}
+
+/**
+ * A prompt file's name in a snapshot: one path segment, and an image extension when the name
+ * lacks one, since hosts and the sandboxed route serve a file by its extension.
+ */
+export function inputFileName(filename: string, mimeType: string): string {
+  let name = filename.replace(/[\\/\u0000-\u001f]/g, '_').trim()
+  if (!name || name === '.' || name === '..') name = 'file'
+  const extension = Object.entries(VIEWABLE_IMAGE_TYPES).find(([, type]) => type === mimeType)?.[0]
+  return extension && deliverableKind(name) !== 'image' ? `${name}.${extension}` : name
 }
 
 /** Beginnings of a run's text files, read in place: a page opened from disk cannot fetch them. */

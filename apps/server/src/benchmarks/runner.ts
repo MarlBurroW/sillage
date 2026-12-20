@@ -751,6 +751,15 @@ export class BenchmarkRunner {
     await rm(join(this.ctx.config.paths.data, 'benchmarks', benchmarkId), { recursive: true, force: true })
   }
 
+  /**
+   * The files given with the prompt, in order, where they are stored: what the owner's app and a
+   * publication show beside the prompt. Throws for another account's benchmark, as `load` does.
+   */
+  inputFiles(benchmarkId: string, userId: string): { absolute: string; filename: string; mimeType: string; sizeBytes: number }[] {
+    const dir = benchmarkInputDir(this.ctx.config.paths.data, benchmarkId)
+    return readInputs(this.load(benchmarkId, userId).inputs).map(({ storedAs, filename, mimeType, sizeBytes }) => ({ absolute: join(dir, storedAs), filename, mimeType, sizeBytes }))
+  }
+
   /** Folder of a launched run, for the preview route. Null for unknown tokens or deleted threads. */
   previewRoot(token: string): string | null {
     const live = this.liveTokens.get(token)

@@ -6611,6 +6611,7 @@ export const fr: Catalog = {
   'benchmark.share.note': "Introduction",
   'benchmark.share.notePlaceholder': "Un mot pour tes lecteurs : ce que tu testais, ce qui t’a surpris (facultatif)",
   'benchmark.share.option.prompt': "Afficher le prompt",
+  'benchmark.share.option.promptFilesHint': "Ses fichiers l’accompagnent : les images s’affichent sous le prompt et sur sa diapositive.",
   'benchmark.share.option.responses': "Afficher les réponses finales",
   'benchmark.share.option.metrics': "Afficher les mesures",
   'benchmark.share.option.metricsHint': "Durée, tokens, coût et appels d’outils, avec la médiane par variante.",

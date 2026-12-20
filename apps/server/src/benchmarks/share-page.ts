@@ -49,6 +49,15 @@ export interface SharePageRun {
   excerpts: Record<string, string>
 }
 
+/** A file given with the prompt: shown under it on the page and on the slideshow's task slide. */
+export interface ShareInput {
+  filename: string
+  /** Relative to the page in a snapshot; the owner's route in a live rendering. */
+  href: string
+  /** Shown as a picture rather than as a link (`benchmarkInputIsImage`). */
+  image: boolean
+}
+
 export interface SharePage {
   benchmark: BenchmarkDto
   options: BenchmarkShareOptions
@@ -70,6 +79,8 @@ export interface SharePage {
   links: { page: string; slides: string | null; exit: string }
   /** Saved comparisons the publication features, every contestant shown (see featuredComparisons). */
   comparisons: BenchmarkComparison[]
+  /** The files given with the prompt; empty when the prompt is not shown. */
+  inputs: ShareInput[]
 }
 
 const logo = '<svg viewBox="0 0 100 100" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79ZM23 79C47 79 39 21 65 21H78C54 21 62 79 36 79ZM42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>'
@@ -106,6 +117,9 @@ h1{margin:0;font-size:clamp(2.2rem,5.6vw,4.2rem);line-height:1.06;letter-spacing
 .brief h2{margin:0 0 .5rem;font-size:.85rem;font-weight:650;color:var(--muted)}
 .prompt-text{margin:0;white-space:pre-wrap;font-size:1.02rem;line-height:1.7}
 .js .prompt-text:not(.open){max-height:13.6em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.inputs{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.75rem;margin:1rem 0 0;padding:0;list-style:none}
+.inputs img{display:block;max-width:min(100%,22rem);max-height:16rem;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.inputs .file{font-size:.9rem;color:var(--accent);text-underline-offset:3px}
 .link{border:0;background:none;padding:0;margin-top:.7rem;font:inherit;font-size:.9rem;color:var(--accent);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 h2.section{margin:0;font-size:clamp(1.4rem,2.6vw,1.9rem);letter-spacing:-.03em;font-weight:650;line-height:1.2}
 .stage-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:1rem 2rem;padding-bottom:1.1rem}
@@ -845,7 +859,7 @@ export function renderBenchmarkShare(page: SharePage): string {
     `<header class="intro"><p class="kicker">${e(t('export.bench.kicker'))}</p><h1>${e(title)}</h1><p class="lead">${e(lead)}</p>` +
     (options.note ? `<p class="note">${e(options.note)}</p>` : '') +
     (options.includePrompt
-      ? `<section class="brief"><h2>${e(t('export.bench.prompt'))}</h2><p class="prompt-text" data-prompt>${e(benchmark.prompt)}</p><button type="button" class="link" data-prompt-more hidden>${e(t('export.bench.promptMore'))}</button></section>`
+      ? `<section class="brief"><h2>${e(t('export.bench.prompt'))}</h2><p class="prompt-text" data-prompt>${e(benchmark.prompt)}</p><button type="button" class="link" data-prompt-more hidden>${e(t('export.bench.promptMore'))}</button>${inputList(page.inputs)}</section>`
       : '') +
     `</header></div>` +
     `<section class="bleed"><div class="stage-head"><div><h2 class="section">${e(t('export.bench.productions'))}</h2>${options.blind ? `<p>${e(t('export.bench.blindNote'))}</p>` : ''}</div>${controls}</div>` +
@@ -857,6 +871,15 @@ export function renderBenchmarkShare(page: SharePage): string {
     `<script type="application/json" id="bench-data">${jsonBlock(data)}</script>` +
     `<script>${script}</script></body></html>`
   )
+}
+
+/** The prompt's files: pictures open full size, other files download. */
+function inputList(inputs: ShareInput[]): string {
+  if (inputs.length === 0) return ''
+  const e = escapeHtml
+  return `<ul class="inputs" data-inputs>${inputs.map((input) => input.image
+    ? `<li><a href="${e(input.href)}" target="_blank" rel="noopener noreferrer"><img src="${e(input.href)}" alt="${e(input.filename)}" loading="lazy"></a></li>`
+    : `<li><a class="file" href="${e(input.href)}" download>${e(input.filename)}</a></li>`).join('')}</ul>`
 }
 
 export function renderShareUnavailable(locale: 'en' | 'fr'): string {

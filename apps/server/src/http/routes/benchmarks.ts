@@ -3,7 +3,7 @@ import { realpath, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { BENCHMARK_PREVIEW_PREFIX, BENCHMARK_SHARE_PREFIX, BENCHMARK_SLIDES_FILE, benchmarkShareOptionsSchema, publishBenchmarkShareBodySchema, createBenchmarkBodySchema, updateBenchmarkSettingsBodySchema, updateBenchmarkLineupBodySchema, updateBenchmarkComparisonsBodySchema, rateBenchmarkRunBodySchema, followUpBenchmarkRunsBodySchema, type BenchmarkDto, type BenchmarkShareOptions } from '@sillage/protocol'
+import { BENCHMARK_PREVIEW_PREFIX, BENCHMARK_SHARE_PREFIX, BENCHMARK_SLIDES_FILE, benchmarkInputIsImage, benchmarkShareOptionsSchema, publishBenchmarkShareBodySchema, createBenchmarkBodySchema, updateBenchmarkSettingsBodySchema, updateBenchmarkLineupBodySchema, updateBenchmarkComparisonsBodySchema, rateBenchmarkRunBodySchema, followUpBenchmarkRunsBodySchema, type BenchmarkDto, type BenchmarkShareOptions } from '@sillage/protocol'
 import { PREVIEW_POLICY, previewType } from '../../benchmarks/deliverables.js'
 import type { BenchmarkRunner } from '../../benchmarks/runner.js'
 import { BenchmarkShares } from '../../benchmarks/share.js'
@@ -166,6 +166,29 @@ export function registerBenchmarkRoutes(app: FastifyInstance, ctx: AppContext, r
       .header('x-robots-tag', 'noindex, nofollow, noarchive')
       .type('text/html; charset=utf-8')
       .send(html)
+  })
+
+  /**
+   * A file given with the prompt, for its owner: the thumbnails of the benchmark page and of the
+   * live renderings. Images display and anything else downloads, under the productions' sandbox:
+   * an SVG opened alone would otherwise run its scripts on Sillage's own origin.
+   */
+  app.get('/api/benchmarks/:id/inputs/:index', async (request, reply) => {
+    const user = requireUser(request)
+    const { id, index } = request.params as { id: string; index: string }
+    const input = /^\d{1,3}$/.test(index) ? runner.inputFiles(id, user.id)[Number(index)] : undefined
+    const info = input ? await stat(input.absolute).catch(() => null) : null
+    if (!input || !info?.isFile()) throw notFound('file_not_found', 'File not found.')
+    const image = benchmarkInputIsImage(input)
+    return reply
+      .type(image ? input.mimeType : 'application/octet-stream')
+      .header('content-security-policy', PREVIEW_POLICY)
+      .header('x-content-type-options', 'nosniff')
+      .header('content-disposition', `${image ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(input.filename)}`)
+      // A benchmark keeps the files it was created with: a rerun is a new benchmark.
+      .header('cache-control', 'private, max-age=31536000, immutable')
+      .header('content-length', info.size)
+      .send(createReadStream(input.absolute))
   })
 
   // Without the trailing slash the page's relative links would resolve one level too high.

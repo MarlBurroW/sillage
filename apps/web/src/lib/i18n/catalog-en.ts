@@ -6621,6 +6621,7 @@ export const en = {
   'benchmark.share.note': "Introduction",
   'benchmark.share.notePlaceholder': "A word for your readers: what you were testing, what surprised you (optional)",
   'benchmark.share.option.prompt': "Show the prompt",
+  'benchmark.share.option.promptFilesHint': "Its files go with it: pictures appear under the prompt and on its slide.",
   'benchmark.share.option.responses': "Show the final answers",
   'benchmark.share.option.metrics': "Show the measurements",
   'benchmark.share.option.metricsHint': "Duration, tokens, cost and tool calls, with the median per variant.",

@@ -148,6 +148,15 @@ async function seed(dataDir) {
   insertBenchmark.run('cafe', user, 'Page d’accueil d’un café',
     'Crée la page d’accueil d’un café de quartier : un titre fort, la carte avec trois produits et leurs prix, et un bouton de réservation qui répond au clic.\n\nContraintes : pas de framework imposé, la page doit s’ouvrir sur téléphone, et le résultat doit tenir dans le dossier courant.\n\nSoigne la typographie et choisis une palette qui ne ressemble pas à un gabarit.\n\nTermine par trois lignes qui expliquent tes choix.',
     JSON.stringify(variants), 2, now - 3_600_000, now)
+  // The brief's reference, given with the prompt: a sketch of the menu board (card:346).
+  const sketch = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800"><rect width="1200" height="800" fill="#1d2a24"/>
+<text x="80" y="160" font-family="Georgia,serif" font-size="96" fill="#f3efe4">Café Lenteur</text><g font-family="Georgia,serif" font-size="56" fill="#e9dcc0">
+<text x="80" y="340">Espresso · 2,20</text><text x="80" y="460">Flat white · 3,80</text><text x="80" y="580">Cookie · 2,90</text></g></svg>`
+  const inputs = join(dataDir, 'benchmarks', 'cafe', 'inputs')
+  await mkdir(inputs, { recursive: true })
+  await writeFile(join(inputs, '1-ardoise.svg'), sketch)
+  db.prepare('update benchmarks set inputs = ? where id = ?')
+    .run(JSON.stringify([{ storedAs: '1-ardoise.svg', filename: 'ardoise.svg', mimeType: 'image/svg+xml', sizeBytes: Buffer.byteLength(sketch) }]), 'cafe')
   const durations = [[92_000, 104_000], [58_000, 61_000], [141_000, 133_000], [47_000, 52_000]]
   for (const [index, variant] of variants.entries()) {
     for (const repetition of [1, 2]) {
@@ -321,6 +330,26 @@ async function checkPages(page, base, profile) {
 async function checkSharing(page, context, base, profile, canPublish) {
   const shot = (name) => page.screenshot({ path: join(shots, `${profile}-${name}.png`) })
   await page.goto(base + '/benchmarks/cafe')
+  // The prompt's picture shows under it, on a phone too, and opens in the image viewer (card:346).
+  await page.waitForFunction(() => document.querySelector('[data-benchmark-inputs] img')?.naturalWidth > 0)
+  await shot('wide-brief')
+  await page.locator('[data-benchmark-inputs] button').click()
+  await page.getByRole('dialog').waitFor()
+  await shot('wide-input-viewer')
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await page.setViewportSize(PHONE)
+  await page.goto(base + '/benchmarks/cafe')
+  await page.waitForFunction(() => document.querySelector('[data-benchmark-inputs] img')?.naturalWidth > 0)
+  await page.waitForTimeout(400)
+  const covered = await page.locator('[data-benchmark-inputs] img').evaluate((image) => {
+    const rect = image.getBoundingClientRect()
+    return !image.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
+  })
+  assert.equal(covered, false, 'the picture shows on a phone, uncovered')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the brief does not overflow a phone')
+  await shot('phone-brief')
+  await page.setViewportSize(WIDE)
   await page.locator('[data-benchmark-share-open]').click()
   const dialog = page.locator('[data-benchmark-share]')
   await dialog.locator('[data-share-runs]').waitFor()
@@ -331,6 +360,7 @@ async function checkSharing(page, context, base, profile, canPublish) {
   )
   assert.match(await dialog.locator('[data-share-runs]').innerText(), /étape de build/)
   assert.match(await dialog.locator('[data-share-runs]').innerText(), /serveur qui tourne/)
+  assert.match(await dialog.innerText(), /Ses fichiers l’accompagnent/)
   await dialog.getByLabel('Introduction').fill('Quatre modèles, le même brief. Les deux premiers ont livré une page ; regardez laquelle vous préférez.')
   await shot('wide-share')
   await page.setViewportSize(PHONE)
@@ -369,6 +399,9 @@ async function checkSharing(page, context, base, profile, canPublish) {
   const response = await shared.goto(url)
   assert.equal(response.status(), 200)
   assert.equal(await shared.locator('h1').innerText(), 'Page d’accueil d’un café')
+  // The reader sees the reference the variants were given, copied beside the page.
+  await shared.waitForFunction(() => document.querySelector('[data-inputs] img')?.naturalWidth > 0)
+  assert.equal(await shared.locator('[data-inputs] img').getAttribute('src'), 'inputs/1/ardoise.svg')
   await shared.frameLocator('iframe').first().getByRole('button', { name: 'Réserver une table' }).click()
   await shared.screenshot({ path: join(shots, `${profile}-wide-public.png`) })
   await shared.screenshot({ path: join(shots, `${profile}-wide-public-full.png`), fullPage: true })

@@ -5,13 +5,17 @@ import { Link, useNavigate, useNavigationType, useParams, useSearchParams } from
 import {
   MAX_BENCHMARK_COMPARISON_VARIANTS,
   MAX_BENCHMARK_TOTAL_VARIANTS,
+  benchmarkInputIsImage,
+  benchmarkInputUrl,
   benchmarkPath,
   startedRepetitions,
   conversationPath,
   variantAgent,
+  type BenchmarkDto,
   type BenchmarkRunDto,
 } from '@sillage/protocol'
 import { AgentIcon } from '../components/AgentIcon'
+import { ImageGallery } from '../components/chat/ImageViewer'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { RunSettingsFields, parseRunSettings, runSettingsDraft, type RunSettingsDraft } from '../components/benchmark/RunSettingsFields'
 import { BenchmarkChart } from '../components/benchmark/BenchmarkChart'
@@ -339,7 +343,10 @@ function BenchmarkView({ id }: { id: string }) {
           ) : null}
 
           <section className="grid gap-x-8 gap-y-3 rounded-lg border border-line px-4 py-3 lg:grid-cols-[minmax(0,1fr)_auto]" data-benchmark-brief>
-            <Prompt text={benchmark.prompt} />
+            <div className="min-w-0">
+              <Prompt text={benchmark.prompt} />
+              <InputPictures benchmark={benchmark} />
+            </div>
             <dl className="flex flex-wrap content-start items-center gap-x-6 gap-y-1 text-xs text-ink-soft lg:max-w-md lg:justify-end">
               <Fact label={t('benchmark.page.variants')}>{benchmark.variants.length}
                 {/* Continuing a benchmark: order, names, new models and removals in one dialog. */}
@@ -509,6 +516,17 @@ function Prompt({ text }: { text: string }) {
           <ChevronDown size={12} className={cx('transition-transform', open && 'rotate-180')} />
         </button>
       ) : null}
+    </div>
+  )
+}
+
+/** The prompt's pictures, as every variant received them: a reference image is part of the request. */
+function InputPictures({ benchmark }: { benchmark: BenchmarkDto }) {
+  const images = benchmark.inputs.flatMap((input, index) => (benchmarkInputIsImage(input) ? [{ src: benchmarkInputUrl(benchmark.id, index), alt: input.filename }] : []))
+  if (images.length === 0) return null
+  return (
+    <div className="mt-2 flex flex-wrap gap-2" data-benchmark-inputs>
+      <ImageGallery images={images} maxHeight={80} className="h-20 w-auto max-w-48 rounded border border-line object-cover" />
     </div>
   )
 }

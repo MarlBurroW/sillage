@@ -26,7 +26,8 @@ no variant learns from another. Costs multiply: variants times runs per variant.
 2. Give it a {{ui:benchmark.form.name}} and write the {{ui:benchmark.form.prompt}}: the same request
    every variant receives. Say what to produce and where.
 3. Optionally add {{ui:benchmark.form.inputs}}: files every run receives with the prompt, as
-   attachments of its first message.
+   attachments of its first message. Pictures, such as a reference image, show under the prompt
+   on the benchmark's page.
 4. Under {{ui:benchmark.form.variants}}, add one row per configuration to compare: the CLI, the
    model and the effort. Vary one thing at a time to read the result.
    {{ui:benchmark.lineup.addModels}} adds several models at once, and {{ui:benchmark.preset.menu}}
@@ -108,7 +109,8 @@ opens one full screen.
 
 1. Open {{ui:benchmark.share.action}} on the benchmark.
 2. Give the page a {{ui:benchmark.share.title}}, an {{ui:benchmark.share.note}}, and choose what
-   readers see: the prompt, the final answers, the measurements, your ratings, your comments, the
+   readers see: the prompt with its files (pictures under it and on the slideshow's task slide),
+   the final answers, the measurements, your ratings, your comments, the
    chart, the featured comparisons. {{ui:benchmark.share.option.blind}} shuffles the variants
    behind letters and adds a reveal button: a game, not a secret, the names are in the page.
 3. Check what each run will show. A production goes live when it is made of plain files: HTML,

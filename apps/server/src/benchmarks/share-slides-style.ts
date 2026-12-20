@@ -52,6 +52,12 @@ a{color:var(--accent)}
 .summary{margin:0;font-size:48px;line-height:1.35;max-width:50ch;white-space:pre-wrap}
 .chips-row{display:flex;flex-wrap:wrap;gap:16px;margin:auto 0 0;padding:0;list-style:none}
 .chips-row li{font-size:26px;font-weight:600;padding:10px 22px;border-radius:999px;background:var(--surface);border:3px solid var(--line)}
+.task-row{display:flex;gap:56px;flex:1;min-height:0;margin-bottom:28px}
+.task-text{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+.task-text .prompt-full{margin:0}
+.refs{display:flex;flex-direction:column;gap:24px;flex:none;width:40%;min-height:0}
+.refs img{display:block;min-height:0;max-width:100%;max-height:100%;align-self:flex-end;object-fit:contain;border-radius:18px;border:3px solid var(--line);background:var(--sunken)}
+.refs-2 img{max-height:calc(50% - 12px)}.refs-3 img{max-height:calc(33.3% - 16px)}
 .prompt-full{flex:1;min-height:0;margin:0 0 28px;padding:36px 44px;overflow:auto;background:var(--sunken);border:3px solid var(--line);border-radius:18px;font-size:24px;line-height:1.55;white-space:pre-wrap;-webkit-user-select:text;user-select:text}
 
 /* Lineup and reveal cards */
