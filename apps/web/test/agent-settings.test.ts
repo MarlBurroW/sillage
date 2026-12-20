@@ -179,6 +179,8 @@ const SCENARIOS: Scenario[] = [
     applied: codex({ account: null }),
     accounts: true,
   },
+  // Never signed in: its turns run on the CLI's sign-in, whose models the picker lists.
+  { name: 'codex on an account never signed in', config: codex({ model: 'gpt-6', account: 'pending' }), accounts: true },
   { name: 'codex never asks inside its sandbox', config: codex({ askForApproval: 'never', sandbox: 'workspace-write', networkAccess: 'on' }) },
   {
     name: 'codex granular approval, automatic review',
@@ -211,6 +213,8 @@ const SCENARIOS: Scenario[] = [
     applied: antigravity({ account: null, skillLibrary: false }),
     accounts: true,
   },
+  // Antigravity refuses a turn on a deleted account: no catalog to offer for it.
+  { name: 'antigravity on a deleted account', config: antigravity({ model: 'gemini-4-pro', account: 'deleted' }), accounts: true },
   { name: 'antigravity before the catalog answers', config: antigravity({ permissionMode: 'auto_edit' }), catalog: false },
 
   { name: 'copilot defaults (Auto model)', config: copilot(), accounts: true },
@@ -232,10 +236,9 @@ function seed(scenario: Scenario): QueryClient {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const { agent } = scenario.config
   if (scenario.catalog !== false) {
-    // A deleted account's configuration reads the CLI login's catalog, as its turns run there.
-    const saved = 'account' in scenario.config ? scenario.config.account : null
-    const listed = scenario.accounts && agent !== 'opencode' && (ACCOUNTS[agent] as { id: string }[]).some((entry) => entry.id === saved)
-    client.setQueryData(['agents', agent, 'models', listed ? saved : null], CATALOGS[agent])
+    // The server answers for the CLI's own sign-in and for each signed-in account, nothing else.
+    const ready = agent === 'opencode' ? [] : (ACCOUNTS[agent] as { id: string; status?: string }[]).filter((entry) => (entry.status ?? 'ready') === 'ready')
+    for (const account of [null, ...ready.map((entry) => entry.id)]) client.setQueryData(['agents', agent, 'models', account], CATALOGS[agent])
   }
   client.setQueryData(['mcp', 'servers'], { servers: MCP_SERVERS, sillageServer: true, connections: {} })
   client.setQueryData(['skill-library', 'list', null], { skills: [], enabled: scenario.library !== false })

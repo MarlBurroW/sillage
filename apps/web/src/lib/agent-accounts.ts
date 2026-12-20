@@ -101,6 +101,12 @@ interface AccountSource<A extends ExtraAccountAgent> {
    * limits. The draft then says when the gauge will appear instead of saying there is none.
    */
   quotaFromTurns: boolean
+  /**
+   * A turn on an account the server can no longer use (deleted, or never signed in) runs on the
+   * CLI's own sign-in instead, as the server's account rules say (`fallback` in
+   * `account-kits.ts`, `ClaudeAccountProvider.resolve`). False for Antigravity, which refuses it.
+   */
+  fallsBackToSignIn: boolean
   toSummary: (account: AgentAccount<A>) => AccountSummary
 }
 
@@ -113,6 +119,7 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
     // An extra subscription also learns its limits from its last reply, but the server marks that
     // case itself (`limitsUnread`).
     quotaFromTurns: false,
+    fallsBackToSignIn: true,
     // Claude accounts are usable from creation: the token is the sign-in.
     toSummary: (account) => ({ id: account.id, label: account.label, ready: true, kind: account.kind === 'oauth' ? 'plan' : 'apiKey' }),
   },
@@ -122,6 +129,7 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
     home: true,
     modelsFollowSignIn: false,
     quotaFromTurns: false,
+    fallsBackToSignIn: true,
     toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: account.authMode === 'apiKey' ? 'apiKey' : 'plan' }),
   },
   grok: {
@@ -130,6 +138,7 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
     home: true,
     modelsFollowSignIn: false,
     quotaFromTurns: false,
+    fallsBackToSignIn: true,
     // Same rule as Codex: an xAI key has no credit allowance to probe.
     toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: account.authMode === 'apiKey' ? 'apiKey' : 'plan' }),
   },
@@ -140,6 +149,7 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
     home: true,
     modelsFollowSignIn: false,
     quotaFromTurns: true,
+    fallsBackToSignIn: true,
     // Every Copilot account has a plan budget, read from its own last turn.
     toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: 'plan' }),
   },
@@ -149,6 +159,7 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
     home: true,
     modelsFollowSignIn: true,
     quotaFromTurns: false,
+    fallsBackToSignIn: false,
     // Only a Google account has a quota to read; a Gemini key or the Agent Platform bills per use.
     toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: account.authMode?.startsWith('oauth-') ? 'plan' : 'apiKey' }),
   },
@@ -222,15 +233,22 @@ export function useAgentAccounts<A extends ExtraAccountAgent>(agent: A | null, e
 }
 
 /**
- * The account whose model catalog a configuration reads. A deleted account still named by a
- * configuration runs on the CLI login (the server falls back for turns), so its catalog is that
- * login's: the server no longer knows the deleted one and would answer 404. Kept as saved until the
- * list is known, so a loading list does not probe the CLI login for nothing.
+ * The account whose model catalog a configuration reads, given the CLI's accounts (`undefined`
+ * while they load). An account the server can no longer use gets a 404 for its catalog, but the
+ * configuration's turns run on the CLI's own sign-in, so the catalog is that sign-in's. Where the
+ * turn is refused instead (Antigravity), the saved account stays and its catalog is unavailable,
+ * like the turn. Kept as saved until the list is known, so a loading list does not probe the CLI's
+ * sign-in for nothing.
  */
+export function catalogAccount(agent: AgentKind | null, account: string | null, accounts: readonly AccountSummary[] | undefined): string | null {
+  if (!account || !accounts || !isExtraAccountAgent(agent) || !ACCOUNT_SOURCES[agent].fallsBackToSignIn) return account
+  return accounts.some((entry) => entry.id === account && entry.ready) ? account : null
+}
+
+/** `catalogAccount` with the CLI's account list, read only when a configuration names an account. */
 export function useCatalogAccount(agent: AgentKind | null, account: string | null): string | null {
-  const { accounts } = useAgentAccounts(account && isExtraAccountAgent(agent) ? agent : null)
-  if (!account || !accounts) return account
-  return accounts.some((entry) => entry.id === account) ? account : null
+  const { summaries } = useAgentAccounts(account && isExtraAccountAgent(agent) ? agent : null)
+  return catalogAccount(agent, account, summaries)
 }
 
 /** What a sign-in or sign-out changes beyond the login itself: the list, usage, maybe models. */

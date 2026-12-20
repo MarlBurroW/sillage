@@ -7,6 +7,7 @@ import { DEFAULT_CONFIGS, effortOf, withEffort, type AgentKind, type Antigravity
 import {
   ACCOUNT_SOURCES,
   accountListQuery,
+  catalogAccount,
   isExtraAccountAgent,
   isHomeAccountAgent,
   summarize,
@@ -196,4 +197,20 @@ test('an account change clears model and effort only where the model list follow
   }
   // Antigravity alone today: its catalog is the signed-in plan's (the screens used to test its name).
   assert.deepEqual(Object.entries(ACCOUNT_SOURCES).filter(([, source]) => source.modelsFollowSignIn).map(([agent]) => agent), ['antigravity'])
+})
+
+test("a configuration reads the models of the sign-in its turns run on", () => {
+  const listed = summarize('codex', [codex('work', 'ready', 'chatgpt'), codex('pending', 'pending', null)])
+  assert.equal(catalogAccount('codex', 'work', listed), 'work')
+  assert.equal(catalogAccount('codex', null, listed), null)
+  // Deleted or never signed in: the server answers 404 for the account, and turns fall back on the CLI's sign-in.
+  assert.equal(catalogAccount('codex', 'gone', listed), null)
+  assert.equal(catalogAccount('codex', 'pending', listed), null)
+  assert.equal(catalogAccount('claude', 'gone', summarize('claude', [claude('work', 'oauth')])), null)
+  // Until the list is known, the saved account: no probe of the CLI's sign-in for nothing.
+  assert.equal(catalogAccount('codex', 'gone', undefined), 'gone')
+  // Antigravity refuses the turn instead, so its catalog stays the saved account's, unavailable like the turn.
+  assert.equal(catalogAccount('antigravity', 'gone', summarize('antigravity', [antigravity('work', 'ready', 'oauth-personal')])), 'gone')
+  // The server's account rules: Antigravity alone has no fallback.
+  assert.deepEqual((Object.keys(ACCOUNT_SOURCES) as ExtraAccountAgent[]).filter((agent) => !ACCOUNT_SOURCES[agent].fallsBackToSignIn), ['antigravity'])
 })

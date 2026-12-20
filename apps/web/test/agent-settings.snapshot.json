@@ -1697,6 +1697,189 @@
     "mcpPanel": {"presentation":"panel","selected":[]},
     "catalogError": null
   },
+  "codex on an account never signed in": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"gpt-6","label":"GPT-6","hint":"Flagship · default"},
+          {"value":"gpt-6-mini","label":"GPT-6 mini","hint":"Cheaper"}
+        ],
+        "value": "gpt-6",
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {
+          "gpt-6": {"reasoningEffort":"medium"},
+          "gpt-6-mini": {"model":"gpt-6-mini","reasoningEffort":"low"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [{"value":"default","label":"Default"},{"value":"plan","label":"Plan"}],
+        "value": "default",
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"default":{},"plan":{"collaborationMode":"plan"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [
+          {"value":"low","label":"Low"},
+          {"value":"medium","label":"Medium"},
+          {"value":"high","label":"High"},
+          {"value":"xhigh","label":"Extra high"}
+        ],
+        "value": "medium",
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {
+          "low": {"reasoningEffort":"low"},
+          "medium": {"reasoningEffort":"medium"},
+          "high": {"reasoningEffort":"high"},
+          "xhigh": {"reasoningEffort":"xhigh"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"},
+          {"value":"pending","label":"Deleted account","hint":"Saved setting"}
+        ],
+        "value": "pending",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {"cli-default":{"account":null},"work":{"account":"work"},"pending":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "approval",
+        "label": "Approvals",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"The policy configured in Codex applies"},
+          {"value":"untrusted","label":"Untrusted","hint":"Only safe commands run on their own"},
+          {"value":"on-request","label":"On request","hint":"Codex asks when it finds it useful"},
+          {"value":"never","label":"Never","hint":"No prompts, failures are reported to the model","tone":"caution"}
+        ],
+        "value": "on-request",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"askForApproval":""},
+          "untrusted": {"askForApproval":"untrusted"},
+          "on-request": {},
+          "never": {"askForApproval":"never"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "reviewer",
+        "label": "Reviewer",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"approvals_reviewer in config.toml; you if unset"},
+          {"value":"user","label":"You","hint":"Each approval comes to you as a card"},
+          {"value":"auto_review","label":"Automatic review","hint":"A Codex reviewer allows or denies by risk, using quota"}
+        ],
+        "value": "cli-default",
+        "icon": "ShieldUser",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "user": {"approvalsReviewer":"user"},
+          "auto_review": {"approvalsReviewer":"auto_review"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "sandbox",
+        "label": "Sandbox",
+        "options": [
+          {"value":"read-only","label":"Read only","hint":"No writes possible"},
+          {"value":"workspace-write","label":"Workspace write","hint":"Writes limited to the project"},
+          {
+            "value": "danger-full-access",
+            "label": "Full access",
+            "hint": "No safeguards, reserve for risk-free folders",
+            "tone": "caution"
+          }
+        ],
+        "value": "workspace-write",
+        "icon": "Box",
+        "refresh": null,
+        "writes": {
+          "read-only": {"sandbox":"read-only"},
+          "workspace-write": {},
+          "danger-full-access": {"sandbox":"danger-full-access"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "speed",
+        "label": "Speed",
+        "options": [
+          {"value":"cli-default","label":"CLI default","hint":"Follows service_tier in config.toml; standard speed if unset"},
+          {"value":"default","label":"Standard","hint":"Usual speed and quota use"},
+          {"value":"priority","label":"Fast","hint":"Twice the quota"}
+        ],
+        "value": "cli-default",
+        "icon": "Zap",
+        "refresh": null,
+        "writes": {"cli-default":{},"default":{"serviceTier":"default"},"priority":{"serviceTier":"priority"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "network",
+        "label": "Network",
+        "options": [
+          {
+            "value": "cli-default",
+            "label": "CLI default",
+            "hint": "Follows network_access in config.toml; off if unset, and in read only"
+          },
+          {"value":"on","label":"Allowed","hint":"Sandboxed commands reach the network: npm install, git fetch, curl"},
+          {"value":"off","label":"Blocked","hint":"No connections from the sandbox: installs and git fetch fail"}
+        ],
+        "value": "cli-default",
+        "icon": "Globe",
+        "refresh": null,
+        "writes": {"cli-default":{},"on":{"networkAccess":"on"},"off":{"networkAccess":"off"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"GPT-6"},
+      {"key":"effort","label":"Medium"},
+      {"key":"account","label":"Deleted account"},
+      {"key":"sandbox","label":"Workspace write"}
+    ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
   "codex never asks inside its sandbox": {
     "groups": [
       {
@@ -3146,6 +3329,80 @@
       {"key":"account","label":"Work"},
       {"key":"permission","label":"Allow everything","tone":"caution"}
     ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "antigravity on a deleted account": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [{"value":"gemini-4-pro","label":"gemini-4-pro","hint":"Saved setting"}],
+        "value": "gemini-4-pro",
+        "icon": "Sparkles",
+        "refresh": {"busy":true},
+        "writes": {"gemini-4-pro":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "options": [
+          {"value":"default","label":"Ask","hint":"Every tool needs your approval"},
+          {"value":"auto_edit","label":"Edits accepted","hint":"Writes go through without asking"},
+          {
+            "value": "yolo",
+            "label": "Allow everything",
+            "hint": "No safeguards, reserve for risk-free folders. Restarts the session",
+            "tone": "caution"
+          }
+        ],
+        "value": "default",
+        "icon": "ShieldCheck",
+        "refresh": null,
+        "writes": {"default":{},"auto_edit":{"permissionMode":"auto_edit"},"yolo":{"permissionMode":"yolo"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "account",
+        "label": "Account",
+        "options": [
+          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"work","label":"Work"},
+          {"value":"deleted","label":"Deleted account","hint":"Saved setting"}
+        ],
+        "value": "deleted",
+        "icon": "IdCard",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"model":"","account":null},
+          "work": {"model":"","account":"work"},
+          "deleted": {"model":""},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "skillLibrary",
+        "label": "Skill library",
+        "options": [
+          {"value":"on","label":"Delivered","hint":"Global and project skills from Sillage are available"},
+          {"value":"off","label":"Off","hint":"Only the skills the CLI finds on its own"}
+        ],
+        "active": "on",
+        "value": "on",
+        "icon": "BookOpen",
+        "refresh": null,
+        "writes": {"on":{},"off":{"skillLibrary":false},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"gemini-4-pro"},{"key":"account","label":"Deleted account"},{"key":"permission","label":"Ask"}],
     "mcp": {
       "servers": ["global"],
       "inventory": 0,

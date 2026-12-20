@@ -1,6 +1,6 @@
 import { configAccount, type ConversationDto } from '@sillage/protocol'
-import { useCatalogAccount } from '../../lib/agent-accounts'
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useCatalogAccount } from '../../lib/agent-accounts'
 import { useAgentInstalled, useAgentModels } from '../../lib/agents'
 import { useConversationConfig } from '../../lib/conversation-config'
 import { useProjectInstructions } from '../../lib/instructions'
