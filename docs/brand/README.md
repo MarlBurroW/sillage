@@ -386,10 +386,44 @@ Run it locally with `--releases <file>` to work from a saved `/releases` respons
 
 ### A devblog article for each release
 
-Prepare the story alongside the release notes. Start with something a person can
-now do, tell the story of one or two design choices, and leave the full list of
-changes in the changelog. The two pages link to each other by release tag. Publish
-the site changes once the release is available, since a push to main deploys them.
+Prepare the story alongside the release notes. Use the approved release inventory
+to pair each major change with a concrete example and a visual. Lead with the most
+useful new workflow. Leave the exhaustive list to the changelog. Both pages link
+to each other by tag. Publish the site once the release is available, since a push
+to main deploys it.
+
+**What each chapter should show**
+
+Start with a situation the reader recognizes and the friction they used to face.
+Walk through the action using the real control names, show the result and explain
+one detail that changes how someone would use it. If a design choice needs an
+explanation, check the implementation or the original discussion before attributing
+a reason. Mention relevant Desktop, Server, permission or CLI differences where
+they affect the example. Link directly to the guide section for the full procedure.
+
+For example, show a refactor in progress and ask a side question about the files
+it touches. Show where the answer appears, what stays out of the conversation and
+how to quote a useful part back into the composer. Two useful views here are the
+answer above the composer and the quote ready to send.
+
+**Illustrate the article itself**
+
+- Put a distinct visual beside each major change. For a release with several major
+  features, include at least three visuals in the body. The cover is separate.
+  Show the starting point and the result when one image cannot explain both.
+  A small fix can be covered by one focused example. Count different moments,
+  regardless of how many themes, translations or crops each one has.
+- Capture real UI from the release on a disposable demo instance. Reuse an existing
+  shot only if it shows the right state. If none does, capture it. Use a short
+  recording when timing matters, or an original Tracé diagram to explain invisible
+  behavior such as which data persists. The home page gallery limits apply only
+  to the home page.
+- In the v0.61.0 source, copy the `figure.guide-shot` pattern for zoomable images.
+  Keep the relevant detail legible at reading width and offer the full view on
+  zoom. Supply both themes, localized alt text and a caption that points out
+  what changed. Translate the capture itself when reading its text is essential.
+
+**Build and review**
 
 1. Copy `scripts/site-devblog/v0.61.0.html` to `scripts/site-devblog/<tag>.html`.
    Keep the header's publication date, title, lead and picture together. Use plain
@@ -420,6 +454,10 @@ the site changes once the release is available, since a push to main deploys the
 5. Run `node scripts/site-guide.mjs`, `node scripts/site-changelog.mjs` and
    `node scripts/site-social-image.mjs --devblog` to refresh the guide index,
    localized release links and share cards. Check with `node scripts/site-ui-check.mjs`.
+6. Read both rendered articles on desktop and phone, switching themes. Check the
+   images against their captions, try zoom and any video, and follow the guide
+   links. Compare the result with the approved inventory. In the release report,
+   name the illustrated workflows and flag any missing coverage.
 
 ### Translations
 
