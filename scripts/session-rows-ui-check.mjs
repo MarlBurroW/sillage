@@ -179,6 +179,8 @@ try {
         await page.goto(`${base}/wall`)
         const activity = page.locator('.nav-column:visible')
         await activity.locator('[data-session-rows="complete"]').first().waitFor()
+        // Rows can draw before the project list arrives: wait for a mark rather than counting at once.
+        await activity.locator('.sidebar-session-place').first().waitFor().catch(() => {})
         assert.ok(await activity.locator('.sidebar-session-place').count() > 0, 'Activity rows name their project')
         await page.screenshot({ path: join(shots, `activity-complete-${tag}.png`) })
       }
