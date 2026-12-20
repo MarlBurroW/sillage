@@ -1,9 +1,9 @@
 import { useConcentration } from '../../lib/concentration'
 import { TooltipButton } from '../ui/Tooltip'
-import { MoreHorizontal, ChevronRight, FileText, GitBranch, MessagesSquare } from 'lucide-react'
+import { MoreHorizontal, ChevronRight, FileText, GitBranch, GitPullRequest, MessagesSquare } from 'lucide-react'
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { conversationPath, isAudioType, isPlayableMediaType, parseSessionMessage, type ContentBlock, type SessionMessageEnvelope } from '@sillage/protocol'
+import { conversationPath, isAudioType, isPlayableMediaType, parsePullRequestWake, parseSessionMessage, type ContentBlock, type SessionMessageEnvelope } from '@sillage/protocol'
 import { formatBytes } from '../../lib/format'
 import { renderableBlocks, type MessageItem } from '../../lib/chat-fold'
 import type { MessageResources } from '../../lib/markdown'
@@ -145,6 +145,25 @@ export const MessageBubble = memo(function MessageBubble({
   }
 
   if (message.role === 'user') {
+    const wake = !hasAttachments && parsePullRequestWake(text)
+    if (wake) {
+      return <div className="group flex flex-col gap-1">
+        <div className="sg-bubble border-l-2 border-accent bg-accent-wash px-3 py-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 font-medium">
+            <GitPullRequest size={15} className="text-accent" />{t('pr.history.woke')}
+            <a className="min-w-0 truncate text-accent hover:underline" href={wake.url} target="_blank" rel="noreferrer">
+              {wake.url.split('/').slice(3, 5).join('/')}#{wake.url.split('/')[6]}
+            </a>
+          </div>
+          <div className="mt-1 text-ink-soft">{wake.events.map((event) => t(`pr.event.${event}`)).join(' · ')}</div>
+          <details className="mt-1 text-xs text-ink-faint">
+            <summary className="cursor-pointer hover:text-ink">{t('pr.prompt')}</summary>
+            <pre className="mt-2 text-ink-soft whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</pre>
+          </details>
+        </div>
+        <MessageFooter ts={message.ts} text={text} label={t('message.copy.user')} align="start" onFork={onFork ? () => onFork(message) : undefined} />
+      </div>
+    }
     return (
       <div className="group flex flex-col items-end gap-0.5">
         <div className="sg-bubble sg-user-bubble flex min-w-0 max-w-[85%] flex-col gap-2 rounded-lg rounded-br-sm border px-3.5 py-2.5 shadow-card">

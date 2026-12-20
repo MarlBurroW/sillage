@@ -49,7 +49,7 @@ The rail shows the projects you keep there. {{ui:shell.rail.add}} lists the othe
 
 ## Project settings
 
-Open {{ui:project.settings.title}} from the project's mark in its column, or from the {{ui:shell.project.settingsLine}} view. The page has one section per topic: {{ui:project.section.general}}, {{ui:project.section.agents}}, {{ui:project.section.instructions}}, {{ui:project.section.memory}}, {{ui:project.section.skills}}, {{ui:project.section.mcp}}, {{ui:project.section.browsers}} and {{ui:project.section.worktrees}} (only for a Git repository). The address `/p/:project?section=<name>` opens one directly.
+Open {{ui:project.settings.title}} from the project's mark in its column, or from the {{ui:shell.project.settingsLine}} view. The page has one section per topic: {{ui:project.section.general}}, {{ui:project.section.agents}}, {{ui:project.section.instructions}}, {{ui:project.section.memory}}, {{ui:project.section.skills}}, {{ui:project.section.mcp}}, {{ui:project.section.browsers}} and {{ui:project.section.worktrees}} (only for a Git repository). A GitHub origin adds {{ui:project.section.pullRequests}} for [pull request monitoring](pull-requests.md). The address `/p/:project?section=<name>` opens one directly.
 
 The owner sees them all and edits them. A member of a shared project sees them without changing anything, and does not see {{ui:project.section.agents}}; {{ui:project.section.general}} shows the owner's name and the folder.
 

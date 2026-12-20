@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { GitCredentialListDto, GitRepoListDto, ResolveGitAccessBody } from '@sillage/protocol'
 import { api } from './api'
+import { queryKeys } from './query-keys'
 
 /**
  * Current account's Git forge access. As with secrets, hooks never read tokens because the API
@@ -46,15 +47,20 @@ export function useGitCredentials(enabled = true) {
   })
 }
 
+/** Both the repository catalog and the watch setup saw the previous token. */
+function refreshGitAccess(client: QueryClient) {
+  void client.invalidateQueries({ queryKey: CREDENTIALS_KEY })
+  void client.invalidateQueries({ queryKey: ['git-repos'] })
+  void client.invalidateQueries({ queryKey: queryKeys.pullRequestPolicies.root() })
+}
+
 export function usePutGitCredential() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: { host: string; username: string; token: string }) =>
       api.put<void>('/api/git-credentials', input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: CREDENTIALS_KEY })
-      // The displayed catalog was built using the previous token.
-      void queryClient.invalidateQueries({ queryKey: ['git-repos'] })
+      refreshGitAccess(queryClient)
     },
   })
 }
@@ -65,8 +71,7 @@ export function useDeleteGitCredential() {
     mutationFn: (host: string) =>
       api.delete<void>(`/api/git-credentials/${encodeURIComponent(host)}`),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: CREDENTIALS_KEY })
-      void queryClient.invalidateQueries({ queryKey: ['git-repos'] })
+      refreshGitAccess(queryClient)
     },
   })
 }
@@ -103,8 +108,7 @@ export function useResolveGitAccess(conversationId: string) {
       api.post<void>(`/api/conversations/${encodeURIComponent(conversationId)}/git-access/${encodeURIComponent(requestId)}`, body),
     onSuccess: (_, { outcome }) => {
       if (outcome !== 'added') return
-      void queryClient.invalidateQueries({ queryKey: CREDENTIALS_KEY })
-      void queryClient.invalidateQueries({ queryKey: ['git-repos'] })
+      refreshGitAccess(queryClient)
     },
   })
 }

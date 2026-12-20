@@ -283,8 +283,9 @@ try {
   await featuresCard.getByText('Ce que Sillage sait faire').waitFor()
   assert.equal(await featuresCard.locator('[role="switch"]').count(), 0, 'an overview, without switches')
   const shownOn = async (id) => featuresCard.locator(`[data-welcome-feature="${id}"]`).getAttribute('data-on')
-  await featuresCard.getByText('15 sur 24 activées pour ton profil.', { exact: false }).waitFor()
+  await featuresCard.getByText('16 sur 25 activées pour ton profil.', { exact: false }).waitFor()
   assert.equal(await shownOn('consumption'), 'true', 'the technical preset')
+  assert.equal(await shownOn('pullRequestWatch'), 'true', 'GitHub watches are on for all profiles')
   assert.equal(await featuresCard.locator('[data-on="false"]').count(), 0, 'what is off waits behind its line')
   // A name explains itself on hover.
   await featuresCard.locator('[data-welcome-feature="consumption"] button').hover()
@@ -293,7 +294,7 @@ try {
   await page.getByRole('tooltip').waitFor({ state: 'detached' })
 
   // On a phone, while it waits, the card fits between the header and the composer: at the bottom
-  // of the thread, its title is in view with its button. Measured with all 24 shown, so that it
+  // of the thread, its title is in view with its button. Measured with all 25 shown, so that it
   // holds for every profile.
   const pocket = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })
   await pocket.addCookies(await context.cookies())
@@ -303,7 +304,7 @@ try {
   pocketPage.on('pageerror', (error) => errors.push(error.message))
   await pocketPage.goto(`${base}/discussions/${conversationId}`)
   const pocketCard = pocketPage.locator('[data-welcome-card="features"]')
-  await pocketCard.getByText('15 sur 24 activées pour ton profil.', { exact: false }).waitFor()
+  await pocketCard.getByText('16 sur 25 activées pour ton profil.', { exact: false }).waitFor()
   await delay(700)
   await pocketPage.screenshot({ path: join(shots, 'phone-5-features-card.png') })
   await pocketCard.locator('[data-welcome-features-off]').tap()
@@ -349,7 +350,7 @@ try {
   assert.ok(await afterVoice.evaluate((text, card) => Boolean(text.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING), await voiceCard.elementHandle()),
     'the proposal under what the agent wrote after it')
   await until('the overview to follow', async () => (await shownOn('voice')) === 'true')
-  await featuresCard.getByText('16 sur 24 activées pour ton profil.', { exact: false }).waitFor()
+  await featuresCard.getByText('17 sur 25 activées pour ton profil.', { exact: false }).waitFor()
   await voiceCard.scrollIntoViewIfNeeded()
   await delay(500)
   await page.screenshot({ path: join(shots, 'desktop-6-asked.png') })
@@ -363,7 +364,7 @@ try {
   await page.keyboard.press('Escape')
   await voiceSetup.waitFor({ state: 'detached' })
   await featuresCard.locator('[data-welcome-confirm]').click()
-  await page.getByText('Compris : 16 fonctionnalités sur 24 sont activées pour moi.').first().waitFor()
+  await page.getByText('Compris : 17 fonctionnalités sur 25 sont activées pour moi.').first().waitFor()
   assert.deepEqual((await (await context.request.get(`${base}/api/me/settings`)).json()).features, { voice: true }, 'only what was asked is stored')
 
   // An agent offers what the preset left out, from a card: declined, it stays off for good;
@@ -390,7 +391,7 @@ try {
   })
   // The answered overview keeps where to change things, not a count that has moved since.
   await featuresCard.getByText('Tout se change dans Réglages › Fonctionnalités.').waitFor()
-  assert.equal(await featuresCard.getByText(/sur 24 activées/).count(), 0)
+  assert.equal(await featuresCard.getByText(/sur 25 activées/).count(), 0)
 
   // The address and the phone: the administrator confirms the address there. An untouched local
   // one is not saved, and the agent learns how it is reached, to explain what HTTPS would change.

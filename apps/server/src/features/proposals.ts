@@ -53,6 +53,7 @@ export const FEATURE_PURPOSES: Record<FeatureId, string> = {
   terminals: 'terminals and one-click project actions',
   worktrees: 'separate working copies for parallel sessions',
   usageResume: 'resuming after a usage limit',
+  pullRequestWatch: 'watching GitHub pull requests and resuming their sessions',
   phoneNotifications: 'notifications on their devices',
   userBrowser: 'agents working in their own browser',
 }

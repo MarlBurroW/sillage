@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bell, BellRing, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, Globe, Hourglass, KeyRound, MemoryStick, MessageSquareText, RotateCcw, ShieldQuestion, Zap, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Bell, BellRing, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, GitPullRequest, Globe, Hourglass, KeyRound, MemoryStick, MessageSquareText, RotateCcw, ShieldQuestion, Zap, type LucideIcon } from 'lucide-react'
 import { NOTIFICATIONS_PATH, conversationPath, notificationPath, schedulePath, terminalPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
 import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/format'
@@ -139,6 +139,18 @@ export function describeNotification(notification: InAppNotification, t: typeof 
         openLabel: t('notifications.update.open'),
         target: { to: '/settings/a-propos' },
       }
+    case 'pullRequest':
+      return {
+        icon: GitPullRequest,
+        title: t(notification.issue ? 'pr.paused' : 'pr.title'),
+        headline: `${notification.repo}#${notification.number}`,
+        detail: [
+          ...notification.events.map((key) => t(`pr.event.${key}`)),
+          notification.issue && t(`pr.issue.${notification.issue}`),
+        ].filter(Boolean).join(' · '),
+        openLabel: t('pr.session'),
+        target: { to: conversationPath({ id: notification.conversationId, projectId: notification.projectId }) },
+      }
     case 'scheduleFailed':
       return {
         icon: CalendarX2,
@@ -212,6 +224,8 @@ export function senderOf(notification: NotificationDto): string {
     case 'notice':
     case 'decision':
       return data.sourceLabel
+    case 'pullRequest':
+      return `${data.repo}#${data.number}`
     case 'scheduleFailed':
       return data.taskName
     case 'usageLimit':

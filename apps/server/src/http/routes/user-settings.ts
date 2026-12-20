@@ -39,6 +39,7 @@ export interface UserSettingsHooks {
   newsEnabled?: () => void
   /** "Your browser" was switched off: agents let go of the tabs they hold in it. */
   userBrowserOff?: (userId: string) => void
+  pullRequestWatchOff?: (userId: string) => void
 }
 
 export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext, hooks: UserSettingsHooks = {}): void {
@@ -83,6 +84,7 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
     if (body.timeZone !== undefined) writeDateFormat(ctx.db, user.id, { timeZone: body.timeZone })
     if (body.clock !== undefined) writeDateFormat(ctx.db, user.id, { clock: body.clock })
     if (body.features && writeFeatures(ctx.db, user.id, body.features).newsOn) hooks.newsEnabled?.()
+    if (body.features?.pullRequestWatch === false) hooks.pullRequestWatchOff?.(user.id)
     if (body.features?.userBrowser === false) hooks.userBrowserOff?.(user.id)
     // Reread rather than rebuild from the body: the screen needs both CLIs, and
     // the body includes only one.

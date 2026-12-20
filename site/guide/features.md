@@ -33,7 +33,7 @@ The sliders icon on a line opens the feature's own settings, which stay in **Set
 
 ## What a switch removes
 
-A switch changes your interface only: agents keep their tools. Three switches are the exception, because they act for you: **Your browser**, **Notifications on your devices** and **Resume after a usage limit**.
+Agents keep their tools when you hide a feature. Four switches also stop work on your behalf. They control **Your browser**, **Notifications on your devices**, **Resume after a usage limit** and **Pull request monitoring**.
 
 | Feature | When it is off |
 | --- | --- |
@@ -49,6 +49,7 @@ A switch changes your interface only: agents keep their tools. Three switches ar
 | **Git**, **Terminals and actions**, **Previews**, **Agents' browser**, **Agents and background work** | Their tab leaves the panel. Project actions go with the terminals. |
 | **Your browser** | Agents lose access to your browser at once, even in a session already running, and the tabs they held go back to you, still open. |
 | **Notifications on your devices** | Your devices no longer get system notifications. Notifications inside Sillage stay. |
+| **Pull request monitoring** | Your GitHub PR watches pause. Sillage stops checking PRs, waking agents and requesting merges. [Existing watches](pull-requests.md) can be resumed once you turn it back on. |
 | **Resume after a usage limit** | A session stopped by a usage limit waits for you to resume it. |
 
 On Desktop, **Notifications on your devices** is not listed: push notifications exist on Server only.
@@ -60,6 +61,7 @@ Some features need something before they work. When you turn one on without it, 
 | Feature | What it asks for |
 | --- | --- |
 | **Voice** | A speech service that listens and speaks. Voice mode's own window opens directly and closes once both work; an administrator connects it for the whole instance. See [voice mode](voice.md). |
+| **Pull request monitoring** | A GitHub token for this account to read checks, reviews and comments. |
 | **Git** | A token for your forge, so agents can push. See [secrets and Git access](secrets-and-git.md). |
 | **Notifications on your devices** | This device, enrolled for notifications. See [activity and notifications](activity-and-notifications.md). |
 | **Your browser** | The Sillage extension, installed and linked in your browser. See [browsers](browsers.md). |

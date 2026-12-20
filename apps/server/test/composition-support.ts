@@ -124,7 +124,7 @@ function trackTimers(): Timers {
  */
 export const DAEMON_ORDER = [
   ['previews'], ['terminals'], ['sessions', 'browsers'], ['accountLogins'],
-  ['webhooks', 'scheduler', 'relay', 'agentRequests', 'tasks', 'benchmarks', 'board', 'decisions', 'usageLimits', 'prices', 'storage', 'background', 'journalCopies'],
+  ['webhooks', 'scheduler', 'relay', 'agentRequests', 'tasks', 'benchmarks', 'board', 'decisions', 'usageLimits', 'pullRequests', 'prices', 'storage', 'background', 'journalCopies'],
 ]
 export const HTTP_ORDER = [
   ['loopDelay'], ['exports'], ['cliInstaller'], ['quotas'], ['claudeHostStatus'], ['opencodeProviders'], ['mcpBridge'],
@@ -137,7 +137,7 @@ export function assertStarted(services: Services, app: FastifyInstance, timers: 
   assert.deepEqual(app.lifecycle.order(), HTTP_ORDER)
   const running = timers.intervals().join('\n')
   for (const file of ['terminal-manager.ts', 'browser/manager.ts', 'browser/sites.ts', 'webhooks/service.ts', 'session-relay.ts',
-    'agent-requests.ts', 'task-scheduler.ts', 'benchmarks/runner.ts', 'board-sync.ts', 'decisions/service.ts', 'resume-service.ts',
+    'agent-requests.ts', 'task-scheduler.ts', 'benchmarks/runner.ts', 'board-sync.ts', 'decisions/service.ts', 'resume-service.ts', 'pull-requests/service.ts',
     'pricing/catalog.ts', 'routes/health.ts', 'exports/service.ts', 'v1/mcp.ts', 'news/service.ts', 'ws/hub.ts']) {
     assert.ok(running.includes(file), `no interval from ${file} after startServices:\n${running}`)
   }

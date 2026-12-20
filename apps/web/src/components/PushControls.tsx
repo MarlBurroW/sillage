@@ -16,6 +16,7 @@ import {
   useUnsubscribePush,
 } from '../lib/push'
 import { useUpdateNotificationPrefs, useUpdateToastPrefs, useUserSettings } from '../lib/user-settings'
+import { useFeature } from '../lib/features'
 import { useCapability } from '../lib/instance'
 import { useCurrentUser } from '../lib/session'
 import { Badge, Banner, Button, IconButton, Select, Switch } from './ui'
@@ -228,6 +229,7 @@ const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey
   { kind: 'cliRequest', label: 'push.prefs.cliRequest', hint: 'push.prefs.cliRequest.hint', group: 'questions' },
   { kind: 'turnCompleted', label: 'push.prefs.turnCompleted', hint: 'push.prefs.turnCompleted.hint', group: 'sessions', noToast: true },
   { kind: 'notice', label: 'push.prefs.notice', hint: 'push.prefs.notice.hint', group: 'messages' },
+  { kind: 'pullRequest', label: 'push.prefs.pullRequest', hint: 'push.prefs.pullRequest.hint', group: 'messages' },
   { kind: 'scheduleFailed', label: 'push.prefs.scheduleFailed', hint: 'push.prefs.scheduleFailed.hint', group: 'messages' },
   { kind: 'usageLimit', label: 'push.prefs.usageLimit', hint: 'push.prefs.usageLimit.hint', group: 'messages' },
   { kind: 'browserSite', label: 'push.prefs.browserSite', hint: 'push.prefs.browserSite.hint', group: 'messages' },
@@ -263,6 +265,7 @@ export function NotificationAlerts({ onDevices }: {
   const webPush = useCapability('webPush')
   const { data: settings } = useUserSettings()
   const { data: user } = useCurrentUser()
+  const watchPRs = useFeature('pullRequestWatch')
   const updateDevices = useUpdateNotificationPrefs()
   const updateToasts = useUpdateToastPrefs()
   const { data: devices } = usePushDevices(webPush)
@@ -293,7 +296,8 @@ export function NotificationAlerts({ onDevices }: {
       ) : null}
       {columns}
       {GROUPS.map((group) => {
-        const rows = KINDS.filter((entry) => entry.group === group.id && (!entry.admin || user?.isAdmin) && (webPush || !entry.noToast))
+        const rows = KINDS.filter((entry) => entry.group === group.id && (!entry.admin || user?.isAdmin) &&
+          (webPush || !entry.noToast) && (entry.kind !== 'pullRequest' || watchPRs))
         if (rows.length === 0) return null
         return (
           <SettingsGroup key={group.id} title={t(group.title)} hint={t(group.hint)}

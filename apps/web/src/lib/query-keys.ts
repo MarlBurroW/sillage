@@ -73,6 +73,12 @@ export const queryKeys = {
     ofProject: (projectId: string) => [...root, projectId] as const,
   })),
   schedules: family('schedules', () => ({})),
+  pullRequestWatches: family('pr-watches', (root) => ({
+    list: (filter: { projectId?: string; conversationId?: string }) => [...root, filter] as const,
+  })),
+  pullRequestPolicies: family('pr-watch-settings', (root) => ({
+    ofProject: (id: string) => [...root, id] as const,
+  })),
   actions: family('actions', () => ({})),
   benchmarks: family('benchmarks', () => ({})),
   terminals: family('terminals', (root) => ({

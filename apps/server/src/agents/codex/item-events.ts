@@ -18,7 +18,15 @@ function futureItem(item: never): ThreadItem {
  */
 function tool(item: ThreadItem): { name: string; input: unknown; presentation?: ToolPresentation } | null {
   switch (item.type) {
-    case 'commandExecution': return { name: 'Bash' satisfies CanonicalToolName, input: { command: item.command, cwd: item.cwd, ...(item.commandActions?.length ? { commandActions: item.commandActions } : {}) } }
+    case 'commandExecution': return {
+      name: 'Bash' satisfies CanonicalToolName,
+      input: {
+        command: item.command, cwd: item.cwd,
+        // A user shell command must not register an agent's automatic PR watch.
+        ...(item.source === 'userShell' ? { source: item.source } : {}),
+        ...(item.commandActions?.length ? { commandActions: item.commandActions } : {}),
+      },
+    }
     case 'fileChange': return { name: 'Edit' satisfies CanonicalToolName, input: { changes: item.changes } }
     case 'mcpToolCall': return { name: `${item.server}/${item.tool}`, input: item.arguments, presentation: { label: toolPresentation(item.appContext?.actionName, [item.tool]).title, origin: 'mcp' } }
     case 'dynamicToolCall': return { name: [item.namespace, item.tool].filter(Boolean).join('/'), input: item.arguments, presentation: { origin: 'native' } }

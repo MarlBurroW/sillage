@@ -22,6 +22,7 @@ const TITLES = {
     browserSite: 'Un site de profil demande ton attention',
     browserProfile: "Un profil de navigateur ne s'ouvre pas",
     terminal: 'Un terminal sonne',
+    pullRequest: 'Pull request GitHub',
     scheduleFailed: 'Une tâche planifiée échoue',
     storage: 'Stockage',
     serverMemory: 'Sillage a manqué de mémoire',
@@ -40,6 +41,7 @@ const TITLES = {
     browserSite: 'A profile site needs you',
     browserProfile: 'A browser profile does not open',
     terminal: 'A terminal rang',
+    pullRequest: 'GitHub pull request',
     scheduleFailed: 'A scheduled task is failing',
     storage: 'Storage',
     serverMemory: 'Sillage ran out of memory',
@@ -77,6 +79,20 @@ function clock(ms) {
 
 function bodyOf(payload) {
   const french = (self.navigator.language || 'en').toLowerCase().startsWith('fr')
+  if (payload.kind === 'pullRequest' && Array.isArray(payload.pullEvents)) {
+    const labels = french ? {
+      failed: 'CI en échec', passed: 'CI réussie', changesRequested: 'Changements demandés', approved: 'Approbation',
+      conflict: 'Conflit de fusion', comment: 'Commentaire', inline: 'Commentaire sur le code',
+      dequeued: 'Sortie de la file de fusion', merged: 'PR fusionnée', closed: 'PR fermée',
+    } : {
+      failed: 'CI failed', passed: 'CI passed', changesRequested: 'Changes requested', approved: 'Review approved',
+      conflict: 'Merge conflict', comment: 'Comment', inline: 'Line comment',
+      dequeued: 'Left the merge queue', merged: 'PR merged', closed: 'PR closed',
+    }
+    const details = payload.pullEvents.map((key) => labels[key]).filter(Boolean)
+    if (payload.pullPaused || !details.length) details.push(french ? 'Suivi en pause' : 'Monitoring paused')
+    return [payload.body, details.join(' · ')].filter(Boolean).join('\n')
+  }
   if (payload.kind === 'test') {
     return french ? 'Les notifications de Sillage arrivent bien sur cet appareil.' : 'Sillage notifications reach this device.'
   }

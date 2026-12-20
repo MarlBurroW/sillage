@@ -2,6 +2,7 @@ import { stat } from 'node:fs/promises'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { conversationPaths, conversations, projects, worktreeKeptFiles, worktrees, type Db, type ProjectRow, type WorktreeRow } from '@sillage/db'
 import type { WorktreeLink, WorktreeStatusDto, WorktreeStatusListDto } from '@sillage/protocol'
+import { mapLimited } from '../lifecycle/map-limited.js'
 import type { EventLog } from '../events/event-log.js'
 import { assessWorktree, defaultBase, listWorktrees, missingFromRemote, remoteBase, type WorktreeAssessment } from './assess.js'
 import { hasOwnWork } from './own-work.js'
@@ -384,17 +385,4 @@ export class WorktreeStatusService {
 
 function isDirectory(path: string): Promise<boolean> {
   return stat(path).then((entry) => entry.isDirectory(), () => false)
-}
-
-async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(items.length)
-  let next = 0
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const index = next++
-      results[index] = await fn(items[index]!)
-    }
-  })
-  await Promise.all(workers)
-  return results
 }

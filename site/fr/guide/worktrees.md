@@ -61,6 +61,7 @@ Sillage compare le contenu de chaque worktree à la branche par défaut du proje
 
 - **Fusionné, à pousser** n’apparaît que si le travail a été fusionné en local et que `origin` ne l’a pas. L’état passe à **Fusionné** une fois la branche par défaut poussée. Un travail fusionné par une pull request, ou un dépôt sans remote, ne l’affiche jamais.
 - Quand le dépôt du projet est lié à GitHub, une pull request affiche son numéro, son état (**En revue**, **Brouillon**, **Fusionnée**, **Fermée sans fusion**) et ses vérifications, et une pull request fusionnée ne fait passer l’arbre à fusionné que si le commit fusionné est la pointe actuelle de la branche. Les nouveaux commits et les fichiers restants restent visibles après une fusion.
+- Pour que l’agent réagisse à un contrôle en échec, consulte le [suivi des PR GitHub](pull-requests.md). Clique sur le numéro de la PR dans la barre de conversation pour voir son suivi, le suspendre ou le reprendre.
 - La vue Worktrees se rafraîchit en arrière-plan et affiche **Actualisation…** pendant ce temps.
 
 ## Nettoyer ce qui est livré

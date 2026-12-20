@@ -43,6 +43,7 @@ const EVENT_OF: Record<NotificationKind, SoundEvent> = {
   cliRequest: 'attention',
   decision: 'attention',
   usageLimit: 'problem',
+  pullRequest: 'attention',
   scheduleFailed: 'problem',
   credentialExpiry: 'problem',
   browserSite: 'problem',

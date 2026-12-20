@@ -7,7 +7,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import { conversations, openDatabase, projects, runMigrations, scheduledTasks, usageLimitResumes, users, userSettings } from '@sillage/db'
-import { DEFAULT_USAGE_LIMIT_RESUME_MESSAGE, type SillageEvent, type TurnOutcome } from '@sillage/protocol'
+import { DEFAULT_USAGE_LIMIT_RESUME_MESSAGE, pullRequestWakeHeader, type SillageEvent, type TurnOutcome } from '@sillage/protocol'
 import { EventLog } from '../src/events/event-log.js'
 import type { OutgoingNotification } from '../src/notifications/dispatcher.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -158,6 +158,8 @@ test('usage limit: writing, interrupting or archiving cancels a pending resume; 
 
   // Someone wrote: cancelled, and a later stop may resume again.
   failedTurn(HUMAN, soon)
+  userMessage(HUMAN, pullRequestWakeHeader('https://github.com/acme/nimbus/pull/42', ['failed']) + '\nCheck the build')
+  assert.equal(rows(HUMAN).at(-1)!.status, 'scheduled')
   userMessage(HUMAN, 'continue')
   assert.equal(rows(HUMAN).at(-1)!.status, 'cancelled')
   assert.equal(rows(HUMAN).at(-1)!.reason, 'user_message')

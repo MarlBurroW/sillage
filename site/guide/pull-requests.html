@@ -1,0 +1,242 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/en/pull-requests.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watch GitHub pull requests: Sillage guide</title>
+  <meta name="description" content="Have the session that opened a PR fix a failed check, resolve a conflict or respond to a review, and decide who merges.">
+  <link rel="canonical" href="https://usesillage.dev/guide/pull-requests.html">
+  <link rel="alternate" type="text/markdown" href="pull-requests.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/pull-requests.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/pull-requests.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/pull-requests.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=trace-7">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:title" content="Watch GitHub pull requests">
+  <meta property="og:description" content="Have the session that opened a PR fix a failed check, resolve a conflict or respond to a review, and decide who merges.">
+  <meta property="og:url" content="https://usesillage.dev/guide/pull-requests.html">
+  <meta property="og:image" content="https://usesillage.dev/og/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An open field guide and pencil illustrate the Sillage documentation.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../guide-search.js?v=trace-7" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Sillage home"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="../features.html">Features</a>
+        <a href="../agents.html">Agents</a>
+        <a href="../docs.html" aria-current="page">Docs</a>
+        <a href="../devblog.html">Devblog</a>
+        <a href="../changelog.html">Changelog</a>
+        <a href="../download.html">Download</a>
+        <a href="https://github.com/MarlBurroW/sillage">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../fr/guide/pull-requests.html" hreflang="fr" lang="fr" data-lang-switch title="Version française">FR</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Get Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero" data-section="automation">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-automation">Automation</a></p>
+          <h1>Watch GitHub pull requests</h1>
+          <p class="lede">Have the session that opened a PR fix a failed check, resolve a conflict or respond to a review, and decide who merges.</p>
+          <p class="guide-version">This guide includes features in development. <a class="link" href="../changelog.html">Check your version</a></p>
+        </div>
+        <aside class="guide-card" aria-label="Where to find it">
+          <button type="button" class="guide-card-toggle" aria-expanded="false" aria-controls="guide-facts"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Where to find it</span><span>Desktop and Server</span></button>
+          <div id="guide-facts">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Pull requests</span></span></li><li><span class="ui-path"><span class="ui">Automations</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Watched PRs</span></span></li><li><span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Git access</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>You control your sessions’ watches. The project owner sets the rules for everyone in the project. Members can read them.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+          </div>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Guide pages">
+        <div class="guide-search-slot"></div>
+        <details class="guide-nav-fold" name="guide-menu"><summary>Guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="voice.html">Voice mode</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group" open><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="pull-requests.html" aria-current="page">Pull requests</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="features.html">Features</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div></details>
+        <details class="guide-section-fold" name="guide-menu"><summary>On this page</summary><ol><li><a href="#start-a-watch">Start a watch</a></li><li><a href="#choose-a-reaction-for-each-event">Choose a reaction for each event</a></li><li><a href="#decide-how-far-the-agent-can-go">Decide how far the agent can go</a></li><li><a href="#review-a-watch-or-pause-it">Review a watch or pause it</a></li></ol></details>
+        <div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Get started</summary><ul><li><a href="getting-started.html">First steps</a></li><li><a href="interface-tour.html">The interface</a></li><li><a href="desktop-or-server.html">Desktop or Server</a></li><li><a href="install-desktop.html">Install Desktop</a></li><li><a href="install-server.html">Install Server</a></li><li><a href="remote-access.html">Remote access</a></li></ul></details><details class="guide-nav-group"><summary>Agents and accounts</summary><ul><li><a href="connect-agents.html">Agent CLIs</a></li><li><a href="agent-accounts.html">Accounts per agent</a></li><li><a href="usage-limits.html">Usage limits</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composer and status line</a></li><li><a href="voice.html">Voice mode</a></li><li><a href="tool-activity.html">Tool activity</a></li><li><a href="switch-agents.html">Handoff and forks</a></li><li><a href="find-your-work.html">Search and palette</a></li><li><a href="personal-discussions.html">Personal discussions</a></li></ul></details><details class="guide-nav-group"><summary>Projects and code</summary><ul><li><a href="projects.html">Projects</a></li><li><a href="files-editor-git.html">Files, editor and Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminals and actions</a></li><li><a href="previews.html">Previews</a></li><li><a href="services-and-resources.html">Services and resources</a></li></ul></details><details class="guide-nav-group"><summary>Planning and coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions working together</a></li></ul></details><details class="guide-nav-group"><summary>Context and tools for agents</summary><ul><li><a href="instructions-and-memory.html">Instructions and memory</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">MCP servers</a></li><li><a href="secrets-and-git.html">Secrets and Git access</a></li><li><a href="agent-tools.html">Agent tools</a></li><li><a href="browsers.html">Browsers</a></li></ul></details><details class="guide-nav-group" open><summary>Automation</summary><ul><li><a href="scheduled-tasks.html">Scheduled tasks</a></li><li><a href="webhooks-and-issues.html">Webhooks and issues</a></li><li><a href="pull-requests.html" aria-current="page">Pull requests</a></li><li><a href="activity-and-notifications.html">Activity and notifications</a></li><li><a href="api-and-external-mcp.html">API and external MCP</a></li></ul></details><details class="guide-nav-group"><summary>Insights and sharing</summary><ul><li><a href="session-wall.html">Session wall</a></li><li><a href="consumption.html">Consumption</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Export and share</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Accounts and permissions</a></li><li><a href="appearance-and-preferences.html">Appearance and preferences</a></li><li><a href="features.html">Features</a></li><li><a href="storage-and-backup.html">Storage and backups</a></li><li><a href="updates-and-release-notes.html">Updates and release notes</a></li></ul></details></div>
+      </nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Ask an agent to open a pull request. By default, a failed CI check, a merge conflict or a request for changes wakes that same session to fix the problem, run tests and push to the PR branch. You decide when to merge.</p>
+<p>Sillage checks GitHub about every two minutes. Server keeps working with your browser closed. Desktop watches while the application is running and the machine is awake. Both pick up their watches after a restart. No webhook, public address or board link is needed.</p>
+<h2 id="start-a-watch" data-alternate="demarrer-un-suivi">Start a watch<a class="anchor" href="#start-a-watch" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Git access</span></span> and add a GitHub token on your account. It needs access to the repository’s pull requests, comments, checks and commit statuses. Pushing and merging require write access.</li>
+<li>Open a project whose Git remote <code>origin</code> points to GitHub.com. Keep the PR branch checked out in the project or a <a href="worktrees.html">worktree</a> linked to the session.</li>
+<li>Ask the agent to create a PR. Sillage looks for a successful creation, for example <code>gh pr create</code> returning its URL or a GitHub tool, then checks the author and repository on GitHub. Quoting a link in chat leaves it alone.</li>
+</ol>
+<p>All six CLIs can use watches. If the tool hid the URL, or for an older PR, open the session’s <span class="ui-path"><span class="ui">Git</span></span> panel, choose <span class="ui-path"><span class="ui">Watch a pull request</span></span>, paste the GitHub URL and click <span class="ui-path"><span class="ui">Start watching</span></span>. Only one session per project can follow a given PR, even while paused. Use a branch of the same repository. A fork or a checkout that does not match the PR pauses the watch.</p>
+<h2 id="choose-a-reaction-for-each-event" data-alternate="choisir-une-reaction-par-evenement">Choose a reaction for each event<a class="anchor" href="#choose-a-reaction-for-each-event" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Open <span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Pull requests</span></span>.</li>
+<li>Leave <span class="ui-path"><span class="ui">Watch new agent PRs</span></span> on to follow new PRs opened by agents. Turning it off keeps current watches running and still allows you to attach a PR yourself.</li>
+<li>Under <span class="ui-path"><span class="ui">When GitHub changes</span></span>, pick <span class="ui-path"><span class="ui">Ignore</span></span>, <span class="ui-path"><span class="ui">Notify me</span></span> or <span class="ui-path"><span class="ui">Wake agent</span></span> on each line. Only a wake uses agent quota.</li>
+</ol>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Initial reaction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Failed CI, merge conflict, changes requested</th>
+<td><span class="ui-path"><span class="ui">Wake agent</span></span></td>
+</tr>
+<tr>
+<th scope="row">General comment, line comment, approval, green CI, removal from the merge queue, merge, closure</th>
+<td><span class="ui-path"><span class="ui">Notify me</span></span></td>
+</tr>
+</tbody>
+</table></div>
+<p>Changes apply at the next check, including to manual watches. Events already handled stay in the history. Sillage groups simultaneous reasons into one message and waits if the session is busy or needs your answer. A wake on closure or merge only asks for a report.</p>
+<h2 id="decide-how-far-the-agent-can-go" data-alternate="choisir-jusqu-ou-laisser-agir-l-agent">Decide how far the agent can go<a class="anchor" href="#decide-how-far-the-agent-can-go" aria-label="Link to this section">#</a></h2>
+<p>Choose <span class="ui-path"><span class="ui">Agent autonomy</span></span> on the same page. This setting applies to every watched PR in the project. The CLI keeps the session’s permissions.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Instructions on a wake</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Analysis only</span></span></th>
+<td>Diagnose and report without editing.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Local fixes</span></span></th>
+<td>Edit and test locally. Leave the changes for you to review.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Fix and push</span></span></th>
+<td>Test, commit and push fixes to the PR branch. This is the default.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Push and auto-merge</span></span></th>
+<td>Allow the same fixes and let Sillage submit eligible PRs to GitHub for merging.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Automatic merging needs an open PR out of draft, a mergeable branch, all required approvals, at least one successful CI check, no failed or pending checks and no active requests for changes. Sillage checks the current commit and asks GitHub to apply its rules and default method. This uses no additional agent turn. Stacked PRs need a manual merge.</p>
+<p><span class="ui-path"><span class="ui">In merge queue</span></span> means GitHub is still deciding. If a PR leaves the queue without merging, Sillage waits for a new commit before trying again.</p>
+<h2 id="review-a-watch-or-pause-it" data-alternate="consulter-ou-suspendre-un-suivi">Review a watch or pause it<a class="anchor" href="#review-a-watch-or-pause-it" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Click the PR number above the conversation for <span class="ui-path"><span class="ui">Last check</span></span>, the branch, checks and <span class="ui-path"><span class="ui">Watch history</span></span>. Each wake shows the reason and a link in the thread.</li>
+<li>Open <span class="ui-path"><span class="ui">Automations</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Watched PRs</span></span> for your watches across projects. Filter by state or project and choose <span class="ui-path"><span class="ui">Watch details</span></span>. Alerts go to <a href="activity-and-notifications.html">Notifications</a>.</li>
+<li>Use <span class="ui-path"><span class="ui">Pause</span></span> or <span class="ui-path"><span class="ui">Stop watching</span></span> to stop future interventions. An agent turn or GitHub merge already submitted can still finish. Closing or merging the PR ends the watch.</li>
+<li>If Sillage pauses for missing access, changed branches, local edits or repeated unsuccessful attempts, check the reason, correct the problem, then click <span class="ui-path"><span class="ui">Resume</span></span>. Sillage stops before a fourth consecutive automatic correction.</li>
+<li>To pause every watch on your account and prevent new ones, turn off <span class="ui-path"><span class="ui">Pull request monitoring</span></span> in <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Features</span></span>. Turn it back on and resume the watches you want to keep.</li>
+</ul>
+        </div>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="worktrees.html"><strong>Work in parallel with worktrees</strong><span>Give each conversation its own folder and branch so several agents can work on one repository at once, see what remains to merge, and clean up what is delivered.</span></a><a href="secrets-and-git.html"><strong>Store secrets and give agents Git access</strong><span>Keep tokens in Sillage's encrypted store, reference them from MCP servers, and let your agents' own git and gh commands use your GitHub token.</span></a><a href="files-editor-git.html"><strong>Browse files, edit code and review Git changes</strong><span>The panel beside a conversation holds the file explorer, an editor that follows what agents write, Git history and review, and checkpoints to see and undo what each turn changed.</span></a><a href="activity-and-notifications.html"><strong>Know when Sillage needs you</strong><span>See which sessions wait on you, answer questions and decisions from one list, read the messages that need no answer, and choose how Sillage alerts you on each device.</span></a><a href="webhooks-and-issues.html"><strong>Start work from outside events</strong><span>Start a session when a service calls a webhook or when a GitHub issue arrives, and let unattended agents leave you a question to answer later.</span></a><a href="features.html"><strong>Choose the features in your interface</strong><span>Choose which features show in your interface, starting from the profile you gave, and set up the ones that need something when you turn them on.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Previous / Next"><a class="guide-pager-previous" href="webhooks-and-issues.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Previous</span><strong>Start work from outside events</strong></a><a class="guide-pager-next" href="activity-and-notifications.html" rel="next"><span>Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Know when Sillage needs you</strong></a></nav>
+          <p class="guide-tools"><a href="pull-requests.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown for agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/en/pull-requests.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edit this page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">On this page</p><ol><li><a href="#start-a-watch">Start a watch</a></li><li><a href="#choose-a-reaction-for-each-event">Choose a reaction for each event</a></li><li><a href="#decide-how-far-the-agent-can-go">Decide how far the agent can go</a></li><li><a href="#review-a-watch-or-pause-it">Review a watch or pause it</a></li></ol></div></aside>
+    </div>
+  </main>
+  <button type="button" class="guide-search-open" aria-haspopup="dialog" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+    <span>Search the guide</span>
+    <kbd></kbd>
+  </button>
+  <dialog class="guide-search" aria-label="Search the guide">
+    <div class="guide-query">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input type="search" role="combobox" aria-controls="guide-results" aria-expanded="false" aria-autocomplete="list" aria-label="Search the guide" placeholder="Search the guide" autofocus autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <button type="button" data-dialog-close>Close</button>
+    </div>
+    <p class="guide-search-status" role="status" aria-live="polite"></p>
+    <ul id="guide-results" class="guide-results" role="listbox" aria-label="Search results"></ul>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Guide topics"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>All topics</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Browse by topic</span><span hidden>Open the full guide</span></a>
+  </dialog>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">One workspace for your coding agents.</p>
+        <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.62.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.62.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-20">20 December 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <div>
+          <h2>Product</h2>
+          <ul>
+            <li><a href="../index.html">Overview</a></li>
+            <li><a href="../features.html">Features</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Download</a></li>
+            <li><a href="../devblog.html">Devblog</a></li>
+            <li><a href="../changelog.html">Changelog</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Resources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Getting started</a></li>
+            <li><a href="../security.html">Security and privacy</a></li>
+            <li><a href="../download.html#compare">Desktop or Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Project</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Source code</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">All releases</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Release feed</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Report an issue</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><span aria-current="true" lang="en">English</span><a href="../fr/guide/pull-requests.html" hreflang="fr" lang="fr">Français</a></p>
+      <p>No cookies, no analytics. Your theme choice stays in your browser.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Back to top</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

@@ -1,5 +1,5 @@
 ---
-source: 0f9044248079
+source: a99f40df692a
 title: Créer et gérer des projets
 nav: Projets
 summary: Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.
@@ -50,7 +50,7 @@ Le rail montre les projets que tu y gardes. {{ui:shell.rail.add}} liste les autr
 
 ## Réglages du projet
 
-Ouvre {{ui:project.settings.title}} depuis la marque du projet dans sa colonne, ou depuis la vue {{ui:shell.project.settingsLine}}. La page a une section par sujet : {{ui:project.section.general}}, {{ui:project.section.agents}}, {{ui:project.section.instructions}}, {{ui:project.section.memory}}, {{ui:project.section.skills}}, {{ui:project.section.mcp}}, {{ui:project.section.browsers}} et {{ui:project.section.worktrees}} (seulement pour un dépôt Git). L’adresse `/p/:project?section=<nom>` ouvre directement une section.
+Ouvre {{ui:project.settings.title}} depuis la marque du projet dans sa colonne, ou depuis la vue {{ui:shell.project.settingsLine}}. La page a une section par sujet : {{ui:project.section.general}}, {{ui:project.section.agents}}, {{ui:project.section.instructions}}, {{ui:project.section.memory}}, {{ui:project.section.skills}}, {{ui:project.section.mcp}}, {{ui:project.section.browsers}} et {{ui:project.section.worktrees}} (seulement pour un dépôt Git). Si `origin` pointe vers GitHub, {{ui:project.section.pullRequests}} permet de régler le [suivi des PR](pull-requests.md). L’adresse `/p/:project?section=<nom>` ouvre directement une section.
 
 Le propriétaire les voit toutes et les modifie. Un membre d’un projet partagé les lit sans rien changer, et ne voit pas {{ui:project.section.agents}} ; {{ui:project.section.general}} affiche le nom du propriétaire et le dossier.
 

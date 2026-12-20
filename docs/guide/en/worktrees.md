@@ -63,6 +63,7 @@ Other facts to know:
 
 - {{ui:worktrees.state.unpushed}} appears only when the work was merged locally and `origin` does not have it. It turns to {{ui:worktrees.state.merged}} once the default branch is pushed. Work merged through a pull request, or a repository without a remote, never shows it.
 - When the project's repository is linked to GitHub, a pull request shows its number, its state ({{ui:worktrees.pr.open}}, {{ui:worktrees.pr.draft}}, {{ui:worktrees.pr.merged}}, {{ui:worktrees.pr.closed}}) and its checks, and a merged pull request turns a tree to merged only if the merged commit is the branch's current tip. New commits and remaining files stay visible after a merge.
+- To have the agent react to a failing check, see [watch GitHub pull requests](pull-requests.md). Open the PR number in the conversation bar to see its watch, pause it or resume it.
 - The Worktrees view refreshes in the background and shows {{ui:worktrees.board.refreshing}} while it does.
 
 ## Clean up what is delivered

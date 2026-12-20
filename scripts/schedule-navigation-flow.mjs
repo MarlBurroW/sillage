@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
+import { t } from './checks/harness.mjs'
 import { checkAutomation } from './automation-navigation-flow.mjs'
 
 // Exercise real persistence and script trials without starting an agent session.
@@ -95,7 +96,8 @@ export async function checkSchedule(context, origin, project, width, profile, sh
   assert.deepEqual(saved.cadence, { kind: 'interval', minutes: 2880 })
   await dialog.waitFor({ state: 'hidden' })
   const card = page.locator(`[data-schedule="${name}"]`)
-  await card.getByRole('button', { name: 'Modifier', exact: true }).click()
+  await card.getByRole('button', { name: t('actions.more'), exact: true }).click()
+  await page.getByRole('menuitem', { name: t('schedule.action.edit'), exact: true }).click()
   await go('Garde-fous')
   assert.equal(await dialog.getByLabel('Durée maximale (min)', { exact: true }).inputValue(), '17')
   await go('Calendrier')

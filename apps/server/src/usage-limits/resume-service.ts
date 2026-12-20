@@ -5,6 +5,7 @@ import {
   conversationPath,
   DEFAULT_USAGE_LIMIT_RESUME_MESSAGE,
   parseAgentConfig,
+  parsePullRequestWake,
   type AgentKind,
   USAGE_LIMIT_RESUMED_NOTICE,
   USAGE_LIMIT_STOP_NOTICE,
@@ -225,6 +226,8 @@ export class UsageLimitResumeService {
     // its text rather than treating it as a person writing.
     const text = blocks.find((block) => block.type === 'text')?.text ?? null
     if (latest.status === 'resumed' && latest.message !== null && text === resumeText(latest.message)) return
+    // A watch also enters the runner as a user message. It must not reset the one-resume guard.
+    if (text && parsePullRequestWake(text)) return
     if (latest.status === 'scheduled') this.resolve(latest, { status: 'cancelled', reason: 'user_message' })
     else if (latest.status === 'resumed' && latest.supersededAt === null) {
       this.db.update(usageLimitResumes).set({ supersededAt: Date.now() }).where(eq(usageLimitResumes.id, latest.id)).run()

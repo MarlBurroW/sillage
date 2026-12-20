@@ -47,7 +47,7 @@ Le rail montre les projets que tu y gardes. **Ajouter au rail** liste les autres
 
 ## Réglages du projet
 
-Ouvre **Réglages du projet** depuis la marque du projet dans sa colonne, ou depuis la vue **Réglages**. La page a une section par sujet : **Général**, **Agents**, **Consignes**, **Mémoire**, **Skills**, **MCP**, **Navigateurs** et **Worktrees** (seulement pour un dépôt Git). L’adresse `/p/:project?section=<nom>` ouvre directement une section.
+Ouvre **Réglages du projet** depuis la marque du projet dans sa colonne, ou depuis la vue **Réglages**. La page a une section par sujet : **Général**, **Agents**, **Consignes**, **Mémoire**, **Skills**, **MCP**, **Navigateurs** et **Worktrees** (seulement pour un dépôt Git). Si `origin` pointe vers GitHub, **Pull requests** permet de régler le [suivi des PR](pull-requests.md). L’adresse `/p/:project?section=<nom>` ouvre directement une section.
 
 Le propriétaire les voit toutes et les modifie. Un membre d’un projet partagé les lit sans rien changer, et ne voit pas **Agents** ; **Général** affiche le nom du propriétaire et le dossier.
 

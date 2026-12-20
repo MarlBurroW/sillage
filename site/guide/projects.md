@@ -47,7 +47,7 @@ The rail shows the projects you keep there. **Add to the rail** lists the others
 
 ## Project settings
 
-Open **Project settings** from the project's mark in its column, or from the **Settings** view. The page has one section per topic: **General**, **Agents**, **Instructions**, **Memory**, **Skills**, **MCP**, **Browsers** and **Worktrees** (only for a Git repository). The address `/p/:project?section=<name>` opens one directly.
+Open **Project settings** from the project's mark in its column, or from the **Settings** view. The page has one section per topic: **General**, **Agents**, **Instructions**, **Memory**, **Skills**, **MCP**, **Browsers** and **Worktrees** (only for a Git repository). A GitHub origin adds **Pull requests** for [pull request monitoring](pull-requests.md). The address `/p/:project?section=<name>` opens one directly.
 
 The owner sees them all and edits them. A member of a shared project sees them without changing anything, and does not see **Agents**; **General** shows the owner's name and the folder.
 

@@ -1,5 +1,5 @@
 ---
-source: a55b8d2fdcf4
+source: 0e39ac79e2bc
 title: Choisir les fonctionnalités de ton interface
 nav: Fonctionnalités
 summary: Choisis les fonctionnalités qui apparaissent dans ton interface, à partir du profil que tu as donné, et configure celles qui ont besoin de quelque chose quand tu les allumes.
@@ -37,7 +37,7 @@ L’icône de curseurs sur une ligne ouvre les réglages propres à la fonctionn
 
 ## Ce qu’un interrupteur retire
 
-Un interrupteur ne change que ton interface : les agents gardent leurs outils. Trois font exception, parce qu’ils agissent pour toi : {{ui:features.userBrowser}}, {{ui:features.phoneNotifications}} et {{ui:features.usageResume}}.
+Les agents gardent leurs outils quand tu masques une fonction. Quatre interrupteurs arrêtent aussi des actions en ton nom. Ils contrôlent {{ui:features.userBrowser}}, {{ui:features.phoneNotifications}}, {{ui:features.usageResume}} et {{ui:features.pullRequestWatch}}.
 
 | Fonctionnalité | Quand elle est éteinte |
 | --- | --- |
@@ -53,6 +53,7 @@ Un interrupteur ne change que ton interface : les agents gardent leurs outils. T
 | {{ui:features.git}}, {{ui:features.terminals}}, {{ui:features.previews}}, {{ui:features.agentBrowser}}, {{ui:features.backgroundAgents}} | Leur onglet quitte le panneau. Les actions du projet partent avec les terminaux. |
 | {{ui:features.userBrowser}} | Les agents perdent tout de suite l’accès à ton navigateur, même dans une session déjà lancée, et les onglets qu’ils tenaient te reviennent, toujours ouverts. |
 | {{ui:features.phoneNotifications}} | Tes appareils ne reçoivent plus de notifications système. Les notifications dans Sillage restent. |
+| {{ui:features.pullRequestWatch}} | Tes suivis de PR GitHub se mettent en pause. Sillage cesse les contrôles, les réveils et les demandes de fusion. Tu peux reprendre les [suivis existants](pull-requests.md) après réactivation. |
 | {{ui:features.usageResume}} | Une session arrêtée par une limite d’usage attend que tu la relances. |
 
 Sur Desktop, {{ui:features.phoneNotifications}} n’apparaît pas : les notifications push n’existent que sur Server.
@@ -64,6 +65,7 @@ Certaines fonctionnalités ont besoin de quelque chose pour marcher. Quand tu en
 | Fonctionnalité | Ce qu’elle demande |
 | --- | --- |
 | {{ui:features.voice}} | Un service de parole qui écoute et qui parle. La fenêtre du mode vocal s’ouvre directement et se ferme dès que les deux marchent ; un administrateur le branche pour toute l’instance. Voir [mode vocal](voice.md). |
+| {{ui:features.pullRequestWatch}} | Un jeton GitHub sur ton compte pour lire les contrôles, les revues et les commentaires. |
 | {{ui:features.git}} | Un jeton pour ta forge, pour que les agents puissent pousser. Voir [secrets et accès git](secrets-and-git.md). |
 | {{ui:features.phoneNotifications}} | Cet appareil, inscrit aux notifications. Voir [activité et notifications](activity-and-notifications.md). |
 | {{ui:features.userBrowser}} | L’extension Sillage, installée et liée dans ton navigateur. Voir [navigateurs](browsers.md). |

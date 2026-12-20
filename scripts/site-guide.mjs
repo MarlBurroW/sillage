@@ -557,8 +557,7 @@ function pageHtml(context, entry, lang) {
           <p class="guide-crumbs"><a href="../docs.html">${escapeHtml(strings.docs)}</a><span aria-hidden="true">/</span><a href="../docs.html#guide-${section.id}">${escapeHtml(section.title[lang])}</a></p>
           <h1>${escapeHtml(entry.title)}</h1>
           <p class="lede">${entry.summaryHtml}</p>
-          ${shell.version}
-          ${notice}
+          ${shell.version}${notice ? '\n          ' + notice : ''}
         </div>
         ${card}
       </div>

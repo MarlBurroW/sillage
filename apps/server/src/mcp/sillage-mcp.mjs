@@ -116,8 +116,13 @@ const CARD_EXCERPT_CHARS = 160
 const MAX_PEER_MESSAGE_CHARS = 4000
 
 /** Feature ids and the offer's sentence limit, matching protocol `FEATURE_IDS` and `MAX_FEATURE_PROPOSAL_REASON_CHARS` (`packages/protocol/src/features.ts`). The daemon revalidates. */
-const FEATURE_IDS = ['benchmarks', 'radio', 'consumption', 'services', 'resources', 'voice', 'news', 'sharing', 'sideQuestion', 'handoff', 'compact', 'mcp', 'skills', 'board', 'schedules', 'previews', 'agentBrowser', 'git', 'backgroundAgents', 'terminals', 'worktrees', 'usageResume', 'phoneNotifications', 'userBrowser']
+const FEATURE_IDS = ['benchmarks', 'radio', 'consumption', 'services', 'resources', 'voice', 'news', 'sharing', 'sideQuestion', 'handoff', 'compact', 'mcp', 'skills', 'board', 'schedules', 'previews', 'agentBrowser', 'git', 'backgroundAgents', 'terminals', 'worktrees', 'usageResume', 'pullRequestWatch', 'phoneNotifications', 'userBrowser']
 const MAX_FEATURE_PROPOSAL_REASON_CHARS = 300
+
+/** Keep these options in sync with packages/protocol/src/pull-request-watch.ts. */
+const PR_WATCH_EVENTS = ['failed', 'conflict', 'changesRequested', 'comment', 'inline', 'approved', 'passed', 'dequeued', 'merged', 'closed']
+const PR_WATCH_AUTONOMY = ['analyze', 'edit', 'push', 'merge']
+const PR_WATCH_REACTIONS = ['ignore', 'notify', 'wake']
 
 /** Project action limits matching protocol `MAX_ACTION_LABEL_CHARS`, `MAX_ACTION_COMMAND_CHARS`, `DEFAULT_ACTION_OUTPUT_LINES`, `MAX_ACTION_OUTPUT_LINES` and `MAX_ACTION_OUTPUT_WAIT_SECONDS` (`packages/protocol/src/actions.ts`). The daemon revalidates; these inform tool descriptions and the request deadline. */
 const MAX_ACTION_LABEL_CHARS = 60
@@ -191,6 +196,11 @@ const REQUEST_WAIT_MS = {
   reply_session: 20000,
   // `git worktree add` checks out the whole tree, taking seconds for large repositories.
   create_worktree: 60000,
+  watch_pull_request: 15000,
+  list_pull_request_watches: 15000,
+  update_pull_request_watch: 15000,
+  get_pull_request_watch_settings: 15000,
+  update_pull_request_watch_settings: 15000,
   attach_project_folder: 15000,
   set_project_image: 15000,
   // The first progress assessment launches several Git commands per tree.
@@ -871,6 +881,47 @@ const TOOLS = [
         topic: topicParam("Omit to use the card's topic, else your own session's."),
       },
       required: ['prompt'],
+    },
+  },
+  {
+    name: 'watch_pull_request',
+    description: 'On request, watch an open GitHub PR in this session’s own checkout. This may spend quota and push fixes or merge as configured by the project owner. PRs you create are followed automatically by default. Never poll for changes yourself.',
+    inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'https://github.com/owner/repo/pull/42' } }, required: ['url'], additionalProperties: false },
+  },
+  {
+    name: 'list_pull_request_watches',
+    description: 'List this session’s GitHub PR watches with their IDs, checks, pauses and recent interventions.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'update_pull_request_watch',
+    description: 'Pause, resume or stop this session’s watch on user request. Resume resets the correction limit.',
+    inputSchema: {
+      type: 'object', properties: { id: { type: 'string' }, action: { type: 'string', enum: ['pause', 'resume', 'stop'] } },
+      required: ['id', 'action'], additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_pull_request_watch_settings',
+    description: 'Read this project’s automatic PR tracking, autonomy and reactions to GitHub events.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'update_pull_request_watch_settings',
+    description: 'Only on explicit request from the project owner. Change PR watch defaults and active watch behavior. Analyze only, edit locally, push fixes, or also merge eligible PRs. Omitted values stay as they are.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        automatic: { type: 'boolean', description: 'Automatically follow new PRs opened by Sillage agents.' },
+        autonomy: { type: 'string', enum: PR_WATCH_AUTONOMY },
+        reactions: {
+          type: 'object',
+          properties: Object.fromEntries(PR_WATCH_EVENTS
+            .map((event) => [event, { type: 'string', enum: PR_WATCH_REACTIONS }])),
+          additionalProperties: false,
+        },
+      },
+      additionalProperties: false,
     },
   },
   {
@@ -3929,6 +3980,11 @@ async function callTool(name, args) {
     name === 'steer_session' ||
     name === 'interrupt_session' ||
     name === 'reply_session' ||
+    name === 'watch_pull_request' ||
+    name === 'list_pull_request_watches' ||
+    name === 'update_pull_request_watch' ||
+    name === 'get_pull_request_watch_settings' ||
+    name === 'update_pull_request_watch_settings' ||
     name === 'create_worktree' ||
     name === 'list_worktrees' ||
     name === 'remove_worktree'
@@ -4020,6 +4076,9 @@ async function callTool(name, args) {
     }
     if (name === 'run_schedule' && !(typeof args?.task === 'string' && args.task.trim())) {
       return { ...text('The `task` parameter is required: a task id or name, from list_schedules.'), isError: true }
+    }
+    if (name === 'update_pull_request_watch_settings' && !actingAccountOwnsProject()) {
+      return { ...text('Only the project owner may change PR watch settings.'), isError: true }
     }
     if (name === 'create_worktree' && !(typeof args?.branch === 'string' && args.branch.trim())) {
       return { ...text('The `branch` parameter is required, e.g. `fix/truncated-title`.'), isError: true }

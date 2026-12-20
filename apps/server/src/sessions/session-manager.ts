@@ -363,6 +363,15 @@ export class SessionManager {
     return 'idle'
   }
 
+  /** Background watches must wait behind human input, including a queued message and
+   * a worktree move that has yet to reach the conversation row. */
+  canWake(conversationId: string): boolean {
+    const phase = this.phase(conversationId)
+    return !this.closing && (phase === 'idle' || phase === 'cold') &&
+      !this.moves.isPending(conversationId) && !this.compacting.has(conversationId) &&
+      !this.restoring.has(conversationId) && !this.queue.hasPending(conversationId)
+  }
+
   /** Whether messages sent now would not reach CLIs immediately: the CLI, or a hand-over to it, has control. */
   private isBusy(conversationId: string): boolean {
     const phase = this.phase(conversationId)

@@ -5,6 +5,7 @@ import {
   FileText,
   FolderOpen,
   GitBranch,
+  GitPullRequest,
   ImagePlus,
   Globe,
   PlugZap,
@@ -37,6 +38,9 @@ import { ProjectMemory } from '../components/instructions/ProjectMemory'
 import { useUserSettings } from '../lib/user-settings'
 import { PathField } from '../components/PathField'
 import { ProjectFolderSettings } from '../components/ProjectFolders'
+import { PullRequestSettings } from '../components/pull-requests/PullRequestSettings'
+import { useFeature } from '../lib/features'
+import { usePullRequestProject } from '../lib/pull-requests'
 import { ProjectAvatar } from '../components/ProjectAvatar'
 import { WorktreeBoard } from '../components/WorktreeBoard'
 import { ProjectMcpServers } from '../components/mcp/ProjectMcpServers'
@@ -113,6 +117,7 @@ const PROJECT_SECTIONS = [
   { key: 'mcp', icon: PlugZap },
   { key: 'browsers', icon: Globe },
   { key: 'worktrees', icon: GitBranch },
+  { key: 'pullRequests', icon: GitPullRequest },
 ] as const
 
 function ProjectWorkspace({ project, hasConversations }: { project: ProjectDto; hasConversations: boolean }) {
@@ -121,7 +126,10 @@ function ProjectWorkspace({ project, hasConversations }: { project: ProjectDto; 
   const location = useLocation()
   const [params] = useSearchParams()
   const sharedProjects = useCapability('sharedProjects')
+  const pullRequests = useFeature('pullRequestWatch')
+  const policy = usePullRequestProject(project.id, project.git !== null)
   const sections = PROJECT_SECTIONS.filter((section) =>
+    (section.key !== 'pullRequests' || (pullRequests && !!policy.data?.repo)) &&
     (section.key !== 'agents' || project.isOwner) && (section.key !== 'worktrees' || project.git !== null))
   // Existing sidebar links use #worktrees; new links carry a shareable category.
   const requested = params.get('section') ?? (location.hash === '#worktrees' ? 'worktrees' : 'general')
@@ -168,7 +176,7 @@ function ProjectWorkspace({ project, hasConversations }: { project: ProjectDto; 
             search.set('section', key)
             return <Link key={key} to={{ pathname: location.pathname, search: `?${search}` }}
               aria-current={active === key ? 'page' : undefined}
-              className={cx('flex min-h-11 shrink-0 items-center justify-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 md:min-w-0 md:flex-1 md:shrink md:px-2 md:text-sm',
+              className={cx('flex min-h-11 shrink-0 items-center justify-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 whitespace-nowrap md:grow md:px-2',
                 active === key ? 'border-accent text-accent' : 'border-transparent text-ink-faint hover:bg-sunken hover:text-ink')}>
               {key === 'instructions' ? <ProjectInstructionsIcon projectId={project.id} size={15} className="shrink-0" /> : <Icon size={15} className="shrink-0" />}<span>{t(`project.section.${key}`)}</span>
             </Link>
@@ -202,6 +210,7 @@ function ProjectWorkspace({ project, hasConversations }: { project: ProjectDto; 
             {key === 'skills' ? <ProjectSkills projectId={project.id} isOwner={project.isOwner} /> : null}
             {key === 'mcp' ? <ProjectMcpServers projectId={project.id} isOwner={project.isOwner} /> : null}
             {key === 'browsers' ? <ProjectBrowserProfiles projectId={project.id} isOwner={project.isOwner} /> : null}
+            {key === 'pullRequests' && policy.data ? <PullRequestSettings projectId={project.id} data={policy.data} isOwner={project.isOwner} /> : null}
             {key === 'worktrees' ? <WorktreeBoard projectId={project.id} isRepository={project.git !== null} canClean={project.isOwner} showEmpty /> : null}
           </div>
         </section>

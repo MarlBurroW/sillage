@@ -1,5 +1,5 @@
 ---
-source: 985ff9168540
+source: 89b0c0f08a13
 title: Travailler en parallèle avec les worktrees
 nav: Worktrees
 summary: Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.
@@ -64,6 +64,7 @@ Sillage compare le contenu de chaque worktree à la branche par défaut du proje
 
 - {{ui:worktrees.state.unpushed}} n’apparaît que si le travail a été fusionné en local et que `origin` ne l’a pas. L’état passe à {{ui:worktrees.state.merged}} une fois la branche par défaut poussée. Un travail fusionné par une pull request, ou un dépôt sans remote, ne l’affiche jamais.
 - Quand le dépôt du projet est lié à GitHub, une pull request affiche son numéro, son état ({{ui:worktrees.pr.open}}, {{ui:worktrees.pr.draft}}, {{ui:worktrees.pr.merged}}, {{ui:worktrees.pr.closed}}) et ses vérifications, et une pull request fusionnée ne fait passer l’arbre à fusionné que si le commit fusionné est la pointe actuelle de la branche. Les nouveaux commits et les fichiers restants restent visibles après une fusion.
+- Pour que l’agent réagisse à un contrôle en échec, consulte le [suivi des PR GitHub](pull-requests.md). Clique sur le numéro de la PR dans la barre de conversation pour voir son suivi, le suspendre ou le reprendre.
 - La vue Worktrees se rafraîchit en arrière-plan et affiche {{ui:worktrees.board.refreshing}} pendant ce temps.
 
 ## Nettoyer ce qui est livré

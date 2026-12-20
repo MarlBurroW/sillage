@@ -133,7 +133,7 @@ settings, highlights) go through `PresencePort` (`notifications/presence.ts`), f
 
 | Event | Payload | Emitted by | Heard by |
 |---|---|---|---|
-| `listsChanged` | `reach`, optional `kinds` | domain functions in `conversations/`, `projects/`, `topics/`, `scheduler/`, `automations/`, `actions/`, agents attaching sessions to cards (`sessions/agent-requests-cards.ts`), worktree cleanup, project moves (`sessions/project-moves.ts`); the import routes (`http/routes/claude-sessions.ts`, `native-sessions.ts`) announce an adopted session themselves, once its history is in | WebSocket hub (`lists-changed`) |
+| `listsChanged` | `reach`, optional `kinds` | domain functions in `conversations/`, `projects/`, `topics/`, `scheduler/`, `automations/`, [`pull-requests/`](pull-requests.md), `actions/`, agents attaching sessions to cards (`sessions/agent-requests-cards.ts`), worktree cleanup, project moves (`sessions/project-moves.ts`); the import routes (`http/routes/claude-sessions.ts`, `native-sessions.ts`) announce an adopted session themselves, once its history is in | WebSocket hub (`lists-changed`) |
 | `status` | `StatusBroadcast` | `SessionManager` | WebSocket hub; `Notifications`, which settles requests on a status |
 | `title` | conversation, title | `conversations/title.ts` | WebSocket hub |
 | `workspace` | conversation | `sessions/project-moves.ts` | WebSocket hub (folder watches went stale) |

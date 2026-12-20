@@ -7,7 +7,7 @@ import { queryKeys } from '../src/lib/query-keys'
 const EVERYTHING = [
   queryKeys.conversations.root(), queryKeys.projects.root(), queryKeys.schedules.root(), queryKeys.actions.root(),
   queryKeys.worktreeStatus.root(), queryKeys.projectFolders.root(), queryKeys.cards.root(), queryKeys.cardTags.root(),
-  queryKeys.topics.root(), queryKeys.conversation.root(),
+  queryKeys.topics.root(), queryKeys.conversation.root(), queryKeys.pullRequestWatches.root(), queryKeys.pullRequestPolicies.root(),
 ]
 
 test('a change named by its kind rereads the views that show that data, and only them', () => {
@@ -15,6 +15,8 @@ test('a change named by its kind rereads the views that show that data, and only
   assert.deepEqual(listFamilies(['folders']), [queryKeys.projectFolders.root()])
   assert.deepEqual(listFamilies(['topics']), [queryKeys.topics.root()])
   assert.deepEqual(listFamilies(['schedules']), [queryKeys.schedules.root()])
+  assert.deepEqual(listFamilies(['pullRequestWatches']), [queryKeys.pullRequestWatches.root()])
+  assert.deepEqual(listFamilies(['pullRequestPolicies']), [queryKeys.pullRequestPolicies.root()])
   assert.deepEqual(listFamilies(['actions']), [queryKeys.actions.root()])
   // Cards list their sessions and projects count them: a session's change reaches both, and the
   // tags, which name the session that created them by its current title.

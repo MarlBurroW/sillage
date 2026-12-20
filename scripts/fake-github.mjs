@@ -2,13 +2,15 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 
 /**
- * Fake GitHub exposing only linked-board calls: issues, comments, `since`,
- * pagination. For UI checks/demos with `SILLAGE_GITHUB_API_URL` pointing here:
+ * Fake GitHub for board and pull request monitoring checks. Issues, comments, pagination,
+ * and scripted pull requests. For UI checks/demos with `SILLAGE_GITHUB_API_URL` pointing here:
  * nothing reaches real GitHub.
  *
  * `node scripts/fake-github.mjs [port]` starts standalone with sample issues.
  */
 export async function startFakeGitHub({ port = 0, repo = 'acme/nimbus', seed = true, publicUrl = '' } = {}) {
+  const pulls = new Map()
+  const merges = []
   const issues = new Map()
   const comments = []
   let nextComment = 9000
@@ -84,6 +86,9 @@ export async function startFakeGitHub({ port = 0, repo = 'acme/nimbus', seed = t
       return send(201, commentJson(addComment(Number(body.issue), String(body.body ?? ''), String(body.user || 'someone'))))
     }
 
+    if (url.pathname === '/graphql' && body.variables?.owner + '/' + body.variables?.name === repo) {
+      return send(200, { data: { viewer: { login: 'you' }, repository: { nameWithOwner: repo, pullRequest: pulls.get(body.variables.number) ?? null } } })
+    }
     const prefix = `/repos/${repo}`
     if (!url.pathname.startsWith(prefix)) return send(404, { message: 'Not Found' })
     const path = url.pathname.slice(prefix.length)
@@ -92,6 +97,14 @@ export async function startFakeGitHub({ port = 0, repo = 'acme/nimbus', seed = t
     const paged = (list) => list.slice((page - 1) * 100, page * 100)
     const method = request.method
 
+    const pull = /^\/pulls\/(\d+)\/(reviews|comments|merge-async)$/.exec(path)
+    if (pull && pulls.has(Number(pull[1]))) {
+      if (method === 'GET') return send(200, [])
+      if (pull[2] === 'merge-async' && method === 'PUT') {
+        merges.push(body)
+        return send(200, { status: 'enqueued' })
+      }
+    }
     if (path === '' && method === 'GET') return send(200, { full_name: repo, has_issues: true, permissions: { push: true } })
     if (path === '/issues' && method === 'GET') {
       const state = url.searchParams.get('state')
@@ -151,6 +164,8 @@ export async function startFakeGitHub({ port = 0, repo = 'acme/nimbus', seed = t
 
   return {
     url: base(),
+    pulls,
+    merges,
     issues,
     comments,
     addIssue,

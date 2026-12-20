@@ -102,6 +102,7 @@ import { registerTerminalRoutes } from './routes/terminals.js'
 import { registerTreeRoutes } from './routes/tree.js'
 import { registerUserSettingsRoutes } from './routes/user-settings.js'
 import { registerUserRoutes } from './routes/users.js'
+import { registerPullRequestRoutes } from './routes/pull-requests.js'
 import { registerWorktreeRoutes } from './routes/worktrees.js'
 
 /**
@@ -292,6 +293,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
     set: (provider, shown) => services.opencodeModels.set(provider, shown),
   })
   registerWorktreeRoutes(app, ctx, worktreeStatus, worktreeCleanup)
+  registerPullRequestRoutes(app, ctx, services.pullRequests)
   registerCardRoutes(app, ctx, attachments, board)
   registerTopicRoutes(app, ctx, services)
   registerBoardLinkRoutes(app, ctx, board)
@@ -318,6 +320,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerUserSettingsRoutes(app, ctx, {
     appearanceChanged: (userId) => userBrowsers.themeChanged(userId),
     newsEnabled: () => detach(news.refreshSubscribed(), 'news refresh'),
+    pullRequestWatchOff: (userId) => services.pullRequests.switchedOff(userId),
     userBrowserOff: (userId) => userBrowsers.switchedOff(userId),
   })
   registerRadioRoutes(app, ctx)

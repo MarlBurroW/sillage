@@ -5,6 +5,7 @@ import { worktreeDisplayState, type ConversationDto } from '@sillage/protocol'
 import { translate, useTranslate } from '../../lib/i18n'
 import { setPanelOpen, setPanelTab } from '../../lib/panel'
 import { useConversationWorktree, useWorktreeStatuses } from '../../lib/worktrees'
+import { WatchButton } from '../pull-requests/WatchButton'
 import { WorktreeCleanupDialog } from '../WorktreeCleanupDialog'
 import { WorktreeLeftoversDialog } from '../WorktreeLeftoversDialog'
 import { WorktreeStateIcon } from '../WorktreeTag'
@@ -22,7 +23,7 @@ export function ConversationWorktreeBar({ conversation, canClean }: { conversati
   // Deleted trees may remain session cwd: report even when absent from Git. Formerly edited-only
   // trees need no lingering display.
   if (!conversation.projectId) return null
-  if (!tree && (!conversation.worktreeId || !data)) return null
+  if (!tree && (!conversation.worktreeId || !data)) return <WatchButton conversation={conversation} standalone />
 
   const shown = tree ? worktreeDisplayState(tree) : null
   const state = tree && shown
@@ -46,6 +47,7 @@ export function ConversationWorktreeBar({ conversation, canClean }: { conversati
         {tree ? <span className="max-w-full min-w-0 truncate font-mono">{tree.branch ?? tree.name}</span> : null}
         <span className="max-w-full truncate text-[0.6875rem] text-ink-faint">{state}</span>
       </Link>
+      <WatchButton conversation={conversation} pull={tree?.pullRequest} />
       {canOpenGit ? (
         <IconButton size="sm" label={t('worktrees.conversation.git')} onClick={() => { setPanelTab('git'); setPanelOpen(true) }}>
           <GitBranch size={14} />

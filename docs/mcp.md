@@ -90,6 +90,16 @@ Actions going through the daemon remain subject to its guards: launch chains
 cannot exceed two levels, and the daemon must be running, otherwise the request
 expires.
 
+## GitHub pull request watches
+
+The Automations family includes `watch_pull_request` (an existing GitHub URL),
+`list_pull_request_watches` and `update_pull_request_watch` (pause, resume or
+stop by ID). Each acts on the calling conversation's watches. A project session
+can also read `get_pull_request_watch_settings`. Only a session belonging to
+the project's owner may call `update_pull_request_watch_settings`, on request.
+All five tools require a conversation in the same project. They are unavailable
+in personal discussions and across projects. See [policy and delivery](pull-requests.md).
+
 ## Projects that act on the others
 
 A project's owner can turn on **Act on my other projects** (Agents tab of the

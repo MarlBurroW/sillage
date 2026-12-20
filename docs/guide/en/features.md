@@ -36,7 +36,7 @@ The sliders icon on a line opens the feature's own settings, which stay in {{ui:
 
 ## What a switch removes
 
-A switch changes your interface only: agents keep their tools. Three switches are the exception, because they act for you: {{ui:features.userBrowser}}, {{ui:features.phoneNotifications}} and {{ui:features.usageResume}}.
+Agents keep their tools when you hide a feature. Four switches also stop work on your behalf. They control {{ui:features.userBrowser}}, {{ui:features.phoneNotifications}}, {{ui:features.usageResume}} and {{ui:features.pullRequestWatch}}.
 
 | Feature | When it is off |
 | --- | --- |
@@ -52,6 +52,7 @@ A switch changes your interface only: agents keep their tools. Three switches ar
 | {{ui:features.git}}, {{ui:features.terminals}}, {{ui:features.previews}}, {{ui:features.agentBrowser}}, {{ui:features.backgroundAgents}} | Their tab leaves the panel. Project actions go with the terminals. |
 | {{ui:features.userBrowser}} | Agents lose access to your browser at once, even in a session already running, and the tabs they held go back to you, still open. |
 | {{ui:features.phoneNotifications}} | Your devices no longer get system notifications. Notifications inside Sillage stay. |
+| {{ui:features.pullRequestWatch}} | Your GitHub PR watches pause. Sillage stops checking PRs, waking agents and requesting merges. [Existing watches](pull-requests.md) can be resumed once you turn it back on. |
 | {{ui:features.usageResume}} | A session stopped by a usage limit waits for you to resume it. |
 
 On Desktop, {{ui:features.phoneNotifications}} is not listed: push notifications exist on Server only.
@@ -63,6 +64,7 @@ Some features need something before they work. When you turn one on without it, 
 | Feature | What it asks for |
 | --- | --- |
 | {{ui:features.voice}} | A speech service that listens and speaks. Voice mode's own window opens directly and closes once both work; an administrator connects it for the whole instance. See [voice mode](voice.md). |
+| {{ui:features.pullRequestWatch}} | A GitHub token for this account to read checks, reviews and comments. |
 | {{ui:features.git}} | A token for your forge, so agents can push. See [secrets and Git access](secrets-and-git.md). |
 | {{ui:features.phoneNotifications}} | This device, enrolled for notifications. See [activity and notifications](activity-and-notifications.md). |
 | {{ui:features.userBrowser}} | The Sillage extension, installed and linked in your browser. See [browsers](browsers.md). |

@@ -52,6 +52,7 @@ import { TaskScheduler } from './scheduler/task-scheduler.js'
 import { BenchmarkRunner } from './benchmarks/runner.js'
 import { TurnUsageRecorder } from './consumption/recorder.js'
 import { PriceCatalog } from './pricing/catalog.js'
+import { PullRequestWatchService } from './pull-requests/service.js'
 import { AgentRequests } from './sessions/agent-requests.js'
 import { SessionRelay } from './sessions/session-relay.js'
 import { GitCredentialStore } from './git-credentials/store.js'
@@ -141,6 +142,7 @@ export interface Services {
   notifications: Notifications
   worktreeStatus: WorktreeStatusService
   decisions: DecisionService
+  pullRequests: PullRequestWatchService
   usageLimits: UsageLimitResumeService
   worktreeCleanup: WorktreeCleanup
   board: BoardSync
@@ -308,6 +310,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   // Project worktree progress invalidated at every turn completion.
   const worktreeStatus = new WorktreeStatusService(db, log, new WorktreeRemoteStatus(db, gitCredentials, config.paths), child('worktrees'))
   const decisions = new DecisionService(ctx, sessions, notifications, child('decisions'))
+  const pullRequests = new PullRequestWatchService(db, log, sessions, gitCredentials, notifications, { events, logger: child('pull-requests') })
   // Sessions stopped by a usage limit: one notification, and a resume after the reset when the
   // account allows it.
   const usageLimits = new UsageLimitResumeService(db, log, sessions, notifications, child('usage-limits'))
@@ -328,7 +331,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   // Session launches and cards requested by agents through MCP, built once everything they reach exists.
   const agentRequests = new AgentRequests(ctx, {
     sessions, registry, events, actions, encryptionKey, board, decisions, log, worktreeStatus, attachments, terminals,
-    worktreeCleanup, skills, notifications, userBrowserOffers, browsers, browserSignins, tasks,
+    worktreeCleanup, pullRequests, skills, notifications, userBrowserOffers, browsers, browserSignins, tasks,
     // Agents whose git command failed for want of a token ask for one from a card.
     gitAccess: new GitAccessRequests(log, sessions, gitCredentials, undefined, child('git-access')),
     // Agents offer features the person's profile left out, and turn one on when the person asks;
@@ -369,7 +372,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
     config, logger, db, sqlite, lock, journalMediaStore, log, events, journalMedia, opencodeProviders, opencodeModels, registry,
     secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers,
     userBrowsers, mcpOAuth, sessions, browserSignins, previews, mockups, terminals, actions, webhooks, relay,
-    worktreeStatus, decisions, usageLimits, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
+    worktreeStatus, decisions, usageLimits, pullRequests, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
     agentRequests, benchmarkRunner, storage, automations, scheduler,
     background: new BackgroundJobs(child('background')), lifecycle: new LifecycleRegistry(child('lifecycle')),
   }
@@ -390,7 +393,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
 function registerDaemonLifecycle(services: Services, boot: BootReport): void {
   const {
     lifecycle, logger, db, events, config, attachments, notifications, previews, terminals, sessions, browsers, accounts, webhooks, scheduler,
-    relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, prices, storage, background, log,
+    relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, pullRequests, prices, storage, background, log,
   } = services
   lifecycle
     // Last of the daemon's to stop, just before HTTP: previews answer until the sessions behind them have stopped.
@@ -436,6 +439,7 @@ function registerDaemonLifecycle(services: Services, boot: BootReport): void {
       running('board', board),
       running('decisions', decisions),
       running('usageLimits', usageLimits),
+      running('pullRequests', pullRequests),
       running('prices', prices),
       // Its calm-moment watcher would take the sessions stopping for idleness and restart; it also
       // moves journal images in the background, from a minute after startup.

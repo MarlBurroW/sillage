@@ -7,7 +7,7 @@ import { WELCOME_PROFILES, type WelcomeProfile } from './welcome-cards.js'
  * everywhere it shows, the search included, and comes back from Settings › Features. It changes
  * what the person sees, not what agents can do: they keep their tools. The exceptions act on the
  * account's behalf: `userBrowser` (the agents' access to the person's own browser),
- * `phoneNotifications` (pushes to their devices) and `usageResume`.
+ * `phoneNotifications` (pushes to their devices) and `usageResume`, plus `pullRequestWatch`.
  *
  * Until the person sets a switch, the profile they gave in the welcome conversation decides
  * (`preset`); an account without one keeps everything on, as before. A feature off by its preset
@@ -70,6 +70,7 @@ export const FEATURES = {
   // Off unless asked for: a resume nobody wanted spends quota behind the person's back. Sillage
   // offers it when a limit stops one of their sessions.
   usageResume: { group: 'background', preset: NOBODY },
+  pullRequestWatch: { group: 'background', preset: EVERYONE, setup: 'git' },
   // On for everyone: enrolling a device, or linking a browser, must be enough on its own.
   phoneNotifications: { group: 'background', preset: EVERYONE, requires: 'webPush', setup: 'push' },
   userBrowser: { group: 'background', preset: EVERYONE, setup: 'extension' },

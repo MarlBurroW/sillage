@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { AttachmentDto } from './api.js'
 import type { BrowserLaunchCode } from './browser.js'
 import type { DecisionSourceKind } from './decisions.js'
+import type { PullRequestEvent, PullRequestWatchIssue } from './pull-request-watch.js'
 import type { UsageLimitResumeReason } from './usage-limit-resume.js'
 
 /**
@@ -11,7 +12,7 @@ import type { UsageLimitResumeReason } from './usage-limit-resume.js'
  */
 
 /** Notification kinds, individually disableable by each account. */
-export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'storage', 'serverMemory', 'update', 'notice', 'browserSite', 'terminal'])
+export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'pullRequest', 'storage', 'serverMemory', 'update', 'notice', 'browserSite', 'terminal'])
 export type NotificationKind = z.infer<typeof notificationKindSchema>
 
 export const notificationPrefsSchema = z.object({
@@ -22,6 +23,7 @@ export const notificationPrefsSchema = z.object({
   usageLimit: z.boolean().default(true),
   credentialExpiry: z.boolean().default(true),
   scheduleFailed: z.boolean().default(true),
+  pullRequest: z.boolean().default(true),
   storage: z.boolean().default(true),
   serverMemory: z.boolean().default(true),
   update: z.boolean().default(true),
@@ -31,7 +33,7 @@ export const notificationPrefsSchema = z.object({
 })
 export type NotificationPrefs = z.infer<typeof notificationPrefsSchema>
 
-export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, storage: true, serverMemory: true, update: true, notice: true, browserSite: true, terminal: true }
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, pullRequest: true, storage: true, serverMemory: true, update: true, notice: true, browserSite: true, terminal: true }
 
 /** What a CLI is waiting for, used in toast labels. */
 export type CliRequestKind = 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'browserSignin' | 'gitAccess'
@@ -40,6 +42,15 @@ export type CliRequestKind = 'permission' | 'question' | 'elicitation' | 'plan' 
  * A toast. Text is composed client-side in the user's language: the server sends only facts.
  */
 export type InAppNotification =
+  | {
+      kind: 'pullRequest'
+      conversationId: string
+      projectId: string
+      repo: string
+      number: number
+      events: PullRequestEvent[]
+      issue: PullRequestWatchIssue | null
+    }
   | {
       /** Administrators: the database outgrew its alert size, or the data disk its margin. */
       kind: 'storage'

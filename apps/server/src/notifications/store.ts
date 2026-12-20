@@ -93,6 +93,8 @@ export function recordNotification(db: Db, userId: string, input: NotificationRe
       eq(notificationRecords.kind, input.kind),
       eq(notificationRecords.title, input.title),
       eq(notificationRecords.body, input.body),
+      // A PR's fallback text is always its number. The actual news lives in the localized payload.
+      input.kind === 'pullRequest' && values.data ? eq(notificationRecords.data, values.data) : undefined,
       input.markdown === null ? isNull(notificationRecords.markdown) : eq(notificationRecords.markdown, input.markdown),
     ))
     .orderBy(desc(notificationRecords.updatedAt))

@@ -181,7 +181,10 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       const text = message.params.prompt.map((block) => block.text ?? '').join('\n')
       const marker = text.indexOf('fixture:')
       // JSON on the marker's line: Sillage may add its context after the prompt.
-      const scenario = marker >= 0 ? JSON.parse(text.slice(marker + 'fixture:'.length).split('\n')[0]) : { steps: [] }
+      // UI checks can bind a scenario to a natural prompt without displaying the steps in the thread.
+      const named = process.env.FIXTURE_NAMED_PROMPT ? JSON.parse(process.env.FIXTURE_NAMED_PROMPT) : null
+      const scenario = marker >= 0 ? JSON.parse(text.slice(marker + 'fixture:'.length).split('\n')[0])
+        : named?.match && text.includes(named.match) ? named : { steps: [] }
       void play(message.id, scenario)
       return
     }

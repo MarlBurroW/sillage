@@ -28,6 +28,8 @@ import { instructionsAppendix } from '../src/instructions/store.js'
 import { registerMcpRoutes } from '../src/http/routes/mcp.js'
 import { registerMemoryRoutes } from '../src/http/routes/memory.js'
 import { registerFileRoutes } from '../src/http/routes/files.js'
+import { PullRequestWatchService } from '../src/pull-requests/service.js'
+import { registerPullRequestRoutes } from '../src/http/routes/pull-requests.js'
 import { registerProjectRoutes } from '../src/http/routes/projects.js'
 import { registerScheduleRoutes } from '../src/http/routes/schedules.js'
 import type { AgentRegistry } from '../src/agents/registry.js'
@@ -107,6 +109,7 @@ async function harness(t: TestContext) {
   registerMcpRoutes(app, ctx, () => {}, { log, secrets, sessions })
   registerSkillInstallRoutes(app, ctx, { log, library, sources: skillSourceCache, sessions })
   registerInstructionRoutes(app, ctx)
+  registerPullRequestRoutes(app, ctx, new PullRequestWatchService(db, log, sessions, { resolve: () => undefined }, { async dispatch() {} }))
   registerTopicRoutes(app, ctx, { events: new AppEvents() })
   registerMemoryRoutes(app, ctx)
   registerFileRoutes(app, ctx)
@@ -166,6 +169,29 @@ async function harness(t: TestContext) {
   const skills = { log, library, sources: skillSourceCache, paths: ctx.config.paths, enabled: true }
   return { app, db, dir, log, secrets, call, tool, skills, browsers }
 }
+
+test('PR policy belongs to the project owner. Members and non-owning administrators can read it', async (t) => {
+  const { call, db, tool } = await harness(t)
+  db.insert(conversations).values({ id: 'c-admin', projectId: 'shared', userId: 'admin', agent: 'claude',
+    title: 'admin', status: 'idle', config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), createdAt: 1, updatedAt: 1 }).run()
+  const url = '/api/projects/shared/pull-requests'
+  const patch = { automatic: false, autonomy: 'merge', reactions: { failed: 'notify' } }
+  assert.equal((await call('owner', 'PATCH', url, patch)).status, 200)
+  assert.equal((await call('owner', 'PATCH', url, { reactions: { unknown: 'wake' } })).status, 400)
+  for (const user of ['member', 'admin']) {
+    assert.equal((await call(user, 'PATCH', url, { automatic: true })).code, 'project_edit_forbidden')
+    assert.equal((await call(user, 'GET', '/api/projects/private/pull-requests')).status, 404)
+    const result = await call(user, 'GET', url)
+    assert.equal(result.status, 200)
+    assert.equal((result.body as { settings: { automatic: boolean } }).settings.automatic, false)
+    const answer = tool(`c-${user}`, 'update_pull_request_watch_settings', patch, 200)
+    assert.equal(answer.isError, true)
+    assert.match(answer.content[0]!.text, /Only the project owner/)
+  }
+  tool('c-owner', 'update_pull_request_watch_settings', patch, 200)
+  assert.deepEqual(db.select({ from: agentRequests.conversationId }).from(agentRequests)
+    .where(eq(agentRequests.kind, 'update_pull_request_watch_settings')).all(), [{ from: 'c-owner' }])
+})
 
 const stdio = { type: 'stdio', command: 'true', args: [], env: {} }
 

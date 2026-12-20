@@ -2,12 +2,14 @@ import { ArrowLeft, CalendarClock, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { ProjectDto, ScheduledTaskDto } from '@sillage/protocol'
+import { WatchList } from '../components/pull-requests/WatchList'
+import { useFeature } from '../lib/features'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { AutomationGroupMark } from '../components/schedule/AutomationGroupMark'
 import { NewAutomationItems } from '../components/schedule/NewAutomationItems'
 import { ScheduleDialog } from '../components/schedule/ScheduleDialog'
 import { TaskCard } from '../components/schedule/TaskCard'
-import { Badge, Banner, Button, EmptyState, InfoHint, Menu, Select, buttonClass, cx } from '../components/ui'
+import { Badge, Banner, Button, EmptyState, InfoHint, Menu, Select, Tabs, buttonClass, cx } from '../components/ui'
 import { useTranslate } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
 import { PERSONAL_TASKS, inAutomationFilter, tasksByProject, useAutomationPaths, useSchedules } from '../lib/schedules'
@@ -88,6 +90,46 @@ export function SchedulePage() {
     ? [{ key: filter, project: project ?? null }, ...groups]
     : groups
 
+  const enableWatches = useFeature('pullRequestWatch')
+  const enableTasks = useFeature('schedules')
+  const pulls = enableWatches && (!enableTasks || searchParams.get('tab') === 'pulls')
+  const content = pulls ? <WatchList projectId={personal ? undefined : filter ?? undefined} /> : <>
+    {isError ? <Banner>{t('schedule.loadError')}</Banner> : null}
+    {isPending ? (
+      <p role="status" className="text-sm text-ink-faint">{t('schedule.loading')}</p>
+    ) : tasks.length === 0 ? (
+      <EmptyState
+        icon={<CalendarClock size={22} />}
+        title={t(personal ? 'schedule.emptyPersonal' : filter ? 'schedule.empty' : 'schedule.emptyAll')}
+        description={t('schedule.emptyHint')}
+      />
+    ) : filter ? (
+      <ul className="flex flex-col gap-2">
+        {tasks.map((task) => (
+          <TaskCard key={task.id} task={task} onEdit={() => editTask(task)} />
+        ))}
+      </ul>
+    ) : (
+      groups.map((group) => {
+        const name = group.project?.name ?? t('schedule.personal')
+        return (
+          <section key={group.key} aria-labelledby={`automations-${group.key}`} className="flex flex-col gap-3" data-automation-group={name}>
+            <h2 id={`automations-${group.key}`} className="flex min-w-0 items-center gap-2 pt-1 text-sm font-semibold text-ink-soft">
+              <AutomationGroupMark project={group.project} size={18} />
+              <Link to={`?project=${group.key}`} className="min-w-0 truncate hover:text-ink hover:underline">{name}</Link>
+              <span className="text-xs font-normal tabular-nums text-ink-faint">{group.tasks.length}</span>
+            </h2>
+            <ul className="flex flex-col gap-2">
+              {group.tasks.map((task) => (
+                <TaskCard key={task.id} task={task} onEdit={() => setEditing({ project: group.project, task })} />
+              ))}
+            </ul>
+          </section>
+        )
+      })
+    )}
+  </>
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header
@@ -101,21 +143,21 @@ export function SchedulePage() {
           <h1 className="text-base font-semibold">{t('schedule.title')}</h1>
           {routeProject && project ? <p className="truncate text-xs text-ink-faint">{project.name}</p> : null}
         </div>
-        {tasks.length > 0 ? <Badge>{tasks.length}</Badge> : null}
-        <InfoHint label={t('common.about', { name: t('schedule.title') })}>{t('schedule.description')}</InfoHint>
+        {!pulls && tasks.length > 0 ? <Badge>{tasks.length}</Badge> : null}
+        <InfoHint label={t('common.about', { name: t('schedule.title') })}>{pulls ? t('pr.empty.hint') : t('schedule.description')}</InfoHint>
         <div className="ml-auto flex min-w-0 items-center gap-2">
           {routeProject ? (
-            <Link to="/automations" className={buttonClass({ variant: 'ghost', size: 'sm' })} data-all-automations>
+            <Link to={pulls ? '/automations?tab=pulls' : '/automations'} className={buttonClass({ variant: 'ghost', size: 'sm' })} data-all-automations>
               {t('schedule.all')}
             </Link>
-          ) : groups.length > 1 || filter ? (
+          ) : (pulls ? creatable.length > 1 : groups.length > 1) || filter ? (
             <Select
               className="w-40 max-w-full sm:w-48"
-              value={filter ?? ALL}
+              value={pulls && personal ? ALL : filter ?? ALL}
               onChange={setFilter}
               options={[
                 { value: ALL, label: t('schedule.filter.all') },
-                ...filterGroups.map((group) => ({
+                ...(pulls ? creatable.map((project) => ({ project, key: project.id })) : filterGroups).map((group) => ({
                   value: group.key,
                   label: group.project?.name ?? t('schedule.personal'),
                   icon: <AutomationGroupMark project={group.project} size={16} />,
@@ -123,46 +165,23 @@ export function SchedulePage() {
               ]}
             />
           ) : null}
-          {newButton}
+          {!pulls ? newButton : null}
         </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
         <div className="mx-auto flex max-w-3xl flex-col gap-4">
-          {isError ? <Banner>{t('schedule.loadError')}</Banner> : null}
-          {isPending ? (
-            <p role="status" className="text-sm text-ink-faint">{t('schedule.loading')}</p>
-          ) : tasks.length === 0 ? (
-            <EmptyState
-              icon={<CalendarClock size={22} />}
-              title={t(personal ? 'schedule.emptyPersonal' : filter ? 'schedule.empty' : 'schedule.emptyAll')}
-              description={t('schedule.emptyHint')}
-            />
-          ) : filter ? (
-            <ul className="flex flex-col gap-2">
-              {tasks.map((task) => (
-                <TaskCard key={task.id} task={task} onEdit={() => editTask(task)} />
-              ))}
-            </ul>
-          ) : (
-            groups.map((group) => {
-              const name = group.project?.name ?? t('schedule.personal')
-              return (
-                <section key={group.key} aria-labelledby={`automations-${group.key}`} className="flex flex-col gap-3" data-automation-group={name}>
-                  <h2 id={`automations-${group.key}`} className="flex min-w-0 items-center gap-2 pt-1 text-sm font-semibold text-ink-soft">
-                    <AutomationGroupMark project={group.project} size={18} />
-                    <Link to={`?project=${group.key}`} className="min-w-0 truncate hover:text-ink hover:underline">{name}</Link>
-                    <span className="text-xs font-normal tabular-nums text-ink-faint">{group.tasks.length}</span>
-                  </h2>
-                  <ul className="flex flex-col gap-2">
-                    {group.tasks.map((task) => (
-                      <TaskCard key={task.id} task={task} onEdit={() => setEditing({ project: group.project, task })} />
-                    ))}
-                  </ul>
-                </section>
-              )
-            })
-          )}
+          {enableWatches && enableTasks ? <Tabs label={t('schedule.title')} tabs={[
+            { value: 'tasks', label: t('pr.tasks') }, { value: 'pulls', label: t('pr.watches') },
+          ]} value={pulls ? 'pulls' : 'tasks'} onChange={(value) => setSearchParams((params) => {
+            if (value === 'pulls') {
+              params.set('tab', 'pulls')
+              if (personal) params.delete('project')
+            } else params.delete('tab')
+            return params
+          })}>
+            <div className="flex flex-col gap-4">{content}</div>
+          </Tabs> : content}
         </div>
       </div>
 

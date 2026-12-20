@@ -16,6 +16,7 @@ import type { ReactNode } from 'react'
 import type { GitActionDto, GitOperation, GitRepoStatusDto } from '@sillage/protocol'
 import { useGitAction } from '../../../lib/git'
 import { useTranslate, type MessageKey } from '../../../lib/i18n'
+import { GitWatchButton } from '../../pull-requests/WatchButton'
 import { Button, IconButton, Menu, MenuItem, MenuSeparator, cx } from '../../ui'
 import { failureNotice, useGitPane } from './context'
 
@@ -124,6 +125,7 @@ export function RepoHeader({
           </Chip>
         ) : null}
         <span className="flex-1" />
+        {hasRemote ? <GitWatchButton scope={scope} /> : null}
         <IconButton label={t('git.action.refresh')} size="sm" onClick={onRefresh}>
           <RefreshCw size={13} className={cx(refreshing && 'animate-spin')} />
         </IconButton>

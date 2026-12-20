@@ -14,6 +14,10 @@ import type {
   InstructionsMode, MemoryMode,
   NotificationKind,
   NotificationSourceType,
+  PullRequestSettings,
+  PullRequestHistoryItem,
+  PullRequestWatchState,
+  PullRequestWatchIssue,
   UsageLimitResumeReason,
   UsageLimitResumeStatus,
 } from '@sillage/protocol'
@@ -748,6 +752,11 @@ export const agentRequests = sqliteTable(
         'interrupt_session',
         'reply_session',
         // Worktrees: git and worktree progress live only in the daemon.
+        'watch_pull_request',
+        'list_pull_request_watches',
+        'update_pull_request_watch',
+        'get_pull_request_watch_settings',
+        'update_pull_request_watch_settings',
         'create_worktree',
         'list_worktrees',
         'remove_worktree',
@@ -2644,3 +2653,39 @@ export const browserProfileHistory = sqliteTable(
 )
 
 export type BrowserProfileHistoryRow = typeof browserProfileHistory.$inferSelect
+
+/** Absent until the owner changes a default. Automatic discovery never edits project settings. */
+export const pullRequestPolicies = sqliteTable('pull_request_policies', {
+  projectId: text('project_id').primaryKey().references(() => projects.id, { onDelete: 'cascade' }),
+  settings: text('settings', { mode: 'json' }).$type<PullRequestSettings>().notNull(),
+})
+
+/** One responsible conversation per PR. A paused watch keeps its claim until explicitly stopped. */
+export const pullRequestWatches = sqliteTable(
+  'pull_request_watches',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+    conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    repo: text('repo').notNull(),
+    number: integer('number').notNull(),
+    automatic: integer('automatic', { mode: 'boolean' }).notNull(),
+    state: text('state').$type<PullRequestWatchState>().notNull(),
+    issue: text('issue').$type<PullRequestWatchIssue>(),
+    createdAt: integer('created_at').notNull(),
+    checkedAt: integer('checked_at'),
+    nextCheckAt: integer('next_check_at').notNull(),
+    // A user may pause or stop a watch while a GitHub read is in flight.
+    revision: integer('revision').notNull().default(0),
+    progress: text('progress').notNull(),
+    history: text('history', { mode: 'json' }).$type<PullRequestHistoryItem[]>().notNull(),
+  },
+  (t) => [
+    uniqueIndex('pr_watch_active').on(t.projectId, t.repo, t.number).where(sql`${t.state} in ('active', 'paused')`),
+    index('pr_watch_due').on(t.state, t.nextCheckAt),
+    index('pr_watch_user').on(t.userId, t.createdAt),
+    index('pr_watch_conversation').on(t.conversationId),
+  ],
+)
+export type PullRequestWatchRow = typeof pullRequestWatches.$inferSelect

@@ -11,6 +11,7 @@ import {
   FolderGit2,
   Gauge,
   GitCompare,
+  GitPullRequest,
   Globe,
   MessageCircleQuestion,
   MonitorPlay,
@@ -51,6 +52,7 @@ export const FEATURE_ICONS: Record<FeatureId, LucideIcon> = {
   terminals: SquareTerminal,
   worktrees: FolderGit2,
   usageResume: TimerReset,
+  pullRequestWatch: GitPullRequest,
   phoneNotifications: Bell,
   userBrowser: AppWindow,
 }
@@ -65,6 +67,7 @@ export const FEATURE_SETTINGS: Partial<Record<FeatureId, string>> = {
   previews: 'apercus',
   agentBrowser: 'outils-agents',
   git: 'git',
+  pullRequestWatch: 'git',
   usageResume: 'limites',
   phoneNotifications: 'notifications',
   userBrowser: 'navigateur',

@@ -205,6 +205,7 @@ test('a restart preserves unsent input and its attachment, and an acknowledged m
   const restarted = h.restart()
   const rows = h.db.select().from(messageDeliveries).orderBy(messageDeliveries.position).all()
   assert.deepEqual(rows.map((row) => row.state), ['done', 'held', 'held'])
+  assert.equal(restarted.canWake('c'), false, 'a PR watch must leave held messages to their owner')
   assert.equal(rows[0]!.payload, null)
   assert.equal(h.db.select().from(attachments).get()!.conversationId, 'c')
   assert.deepEqual(h.events('c').filter(e => e.type === 'message.queued' && e.recovery === 'held').map(e => 'queueId' in e && e.queueId), rows.slice(1).map(row => row.queueId))
@@ -224,6 +225,7 @@ test('a restart preserves unsent input and its attachment, and an acknowledged m
   assert.equal(restarted.cancelQueued('c', rows[2]!.queueId), true)
   assert.equal(restarted.resumeQueued('c', rows[2]!.queueId, h.recoveryToken('c', rows[2]!.queueId)), false)
   assert.deepEqual(h.received.map(([text]) => text), ['active turn', 'check report'])
+  await until(() => restarted.canWake('c'), 'completed and discarded deliveries release the watch')
 })
 
 test('interruption at the CLI boundary stays uncertain until the user explicitly sends again', async (t) => {
@@ -237,6 +239,7 @@ test('interruption at the CLI boundary stays uncertain until the user explicitly
   restarted.recoverInterrupted()
   assert.equal(h.received.length, 0)
   assert.equal(h.events('c').filter(e => e.type === 'message.queued' && e.recovery === 'uncertain').length, 1)
+  assert.equal(restarted.canWake('c'), false, 'an uncertain delivery still needs a decision')
   assert.equal(restarted.resumeQueued('c', queueId, h.recoveryToken('c', queueId)), true)
   await until(() => h.received.length === 1)
   await restarted.sendMessage('c', 'timeout', 'once')

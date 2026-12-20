@@ -68,6 +68,8 @@ import { ScheduleRequests } from './agent-requests-schedules.js'
 import { SessionOperations } from './agent-requests-sessions.js'
 import { describeError, Refusal, topicParam, type Requester } from './agent-requests-shared.js'
 import { describePreview } from './agent-requests-previews.js'
+import type { PullRequestWatchService } from '../pull-requests/service.js'
+import { pullRequestTool } from './agent-requests-pulls.js'
 import { WorktreeRequests } from './agent-requests-worktrees.js'
 import { setConversationTopic } from '../topics/topics.js'
 import { canReadProject } from '../projects/access.js'
@@ -108,6 +110,7 @@ export interface AgentRequestServices {
   log?: EventLog
   /** Worktree progress; absent means `list_worktrees` is rejected. */
   worktreeStatus?: WorktreeStatusService
+  pullRequests?: PullRequestWatchService
   /** With the terminals, `delete_project` of a personal discussion; absent means it is rejected. */
   attachments?: AttachmentStore
   terminals?: TerminalManager
@@ -158,6 +161,7 @@ export class AgentRequests {
   private readonly logger: Logger
   private readonly configs: LaunchConfigs
   private readonly launches: SessionLaunches
+  private readonly pullRequests?: PullRequestWatchService
   private readonly worktreeRequests: WorktreeRequests
   private readonly schedules: ScheduleRequests
   private readonly cards: CardRequests
@@ -186,6 +190,7 @@ export class AgentRequests {
     this.logger = services.logger ?? subsystemLogger('agent-requests')
     this.configs = new LaunchConfigs(ctx, registry, sessions)
     this.launches = new SessionLaunches(ctx, sessions, events, this.configs, worktreeStatus)
+    this.pullRequests = services.pullRequests
     this.worktreeRequests = new WorktreeRequests(ctx, worktreeStatus, services.worktreeCleanup)
     this.schedules = new ScheduleRequests(ctx, events, this.configs, services.encryptionKey, services.tasks)
     this.cards = new CardRequests(ctx, events, services.board)
@@ -553,6 +558,14 @@ export class AgentRequests {
         this.settle(request.id, this.terminalRequests.list(requester, project), false)
       } else if (request.kind === 'read_terminal') {
         this.settle(request.id, await this.terminalRequests.read(requester, project, payload), false)
+      } else if (
+        request.kind === 'watch_pull_request' ||
+        request.kind === 'list_pull_request_watches' ||
+        request.kind === 'update_pull_request_watch' ||
+        request.kind === 'get_pull_request_watch_settings' ||
+        request.kind === 'update_pull_request_watch_settings'
+      ) {
+        this.settle(request.id, await pullRequestTool(this.ctx.db, this.pullRequests, request.kind, requester, payload), false)
       } else if (request.kind === 'create_worktree') {
         this.settle(request.id, await this.worktreeRequests.create(requester, project, payload), false)
       } else if (request.kind === 'list_worktrees') {

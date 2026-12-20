@@ -250,6 +250,7 @@ const TOOL_CLAUSES: [AgentToolFamily | null, string][] = [
   ['board', '`create_card` to record work outside your scope'],
   ['coordination', '`start_session` to delegate work to a new session when the user asks'],
   ['worktrees', "`list_worktrees`, `create_worktree` and `remove_worktree` to work separately from others and, from a project owner's session, clean up after a merge instead of using `git worktree add` or `remove`, which Sillage would not track"],
+  ['automations', '`watch_pull_request`, `list_pull_request_watches` and `update_pull_request_watch` for GitHub PRs (leave the URL in `gh pr create` output for automatic detection), `get_pull_request_watch_settings` and `update_pull_request_watch_settings` for project rules'],
   ['automations', '`schedule_task` to schedule recurring or deferred work that survives this session'],
   ['automations', '`list_schedules` and `update_schedule` to review a scheduled task or change it when the user asks (cadence, prompt, model, pause)'],
   ['automations', '`run_schedule` to start a test run of a task once the user agrees'],

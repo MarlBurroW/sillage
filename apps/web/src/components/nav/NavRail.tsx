@@ -135,8 +135,9 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
       ),
     })
   }
-  if (features('schedules')) {
-    const tone = activityTone(automations)
+  if (features('schedules') || features('pullRequestWatch')) {
+    const watchesOnly = !features('schedules')
+    const tone = watchesOnly ? null : activityTone(automations)
     movable.set('automations', {
       entry: {
         key: 'automations', label: t('schedule.title'), icon: <CalendarClock size={16} />, run: () => onSpace('automations'),
@@ -146,7 +147,7 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
       tone,
       current: space === 'automations',
       pinned: (
-        <RailEntry data-rail-entry="automations" label={t('schedule.title')} detail={countsLabel(automations, t) || t('schedule.rail.hint')} current={space === 'automations'} onClick={() => onSpace('automations')} data-nav-space="automations">
+        <RailEntry data-rail-entry="automations" label={t('schedule.title')} detail={watchesOnly ? t('pr.watches') : countsLabel(automations, t) || t('schedule.rail.hint')} current={space === 'automations'} onClick={() => onSpace('automations')} data-nav-space="automations">
           <CalendarClock size={18} />
           {tone ? <span className={cx('nav-rail-dot', `nav-tone-${tone}`)} /> : null}
         </RailEntry>

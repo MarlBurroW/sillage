@@ -34,6 +34,9 @@ export const LIST_KINDS = [
   'topics',
   /** Scheduled tasks and webhook automations, with their runs and deliveries. */
   'schedules',
+  /** Personal watches and the project policy they use. */
+  'pullRequestWatches',
+  'pullRequestPolicies',
   /** Project actions (buttons). */
   'actions',
 ] as const

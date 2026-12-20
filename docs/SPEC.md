@@ -824,6 +824,11 @@ GET    /api/projects/:id/branches           git branch --list
 GET    /api/projects/:id/files              ?q=&worktreeId=  mention autocomplete
 GET    /api/projects/:id/worktrees
 POST   /api/projects/:id/worktrees          { name, baseRef }
+GET    /api/projects/:id/pull-requests      GitHub origin, account access and PR watch policy
+PATCH  /api/projects/:id/pull-requests      { automatic?, autonomy?, reactions? }   project owner
+GET    /api/pull-request-watches            ?projectId=&conversationId=   this account
+POST   /api/pull-request-watches            { projectId, conversationId, url }
+PATCH  /api/pull-request-watches/:id        { action }   pause, resume or stop
 
 GET    /api/conversations                   all visible conversations
 GET    /api/projects/:id/conversations      ?archived=
@@ -2269,7 +2274,7 @@ value counts as unset.
 | `SILLAGE_INSTALL_DIR` | — | Installer layout: built-in updates, when the code runs from it. | A relative path is kept, with a warning. |
 | `SILLAGE_UPDATE_CHANNEL` | — | `docker`, set by the image: updates come from `docker pull`. | Ignored, with a warning. |
 | `SILLAGE_BROWSER_EXECUTABLE` | — | The only Chromium the agents' browsers use, when the file exists. | — |
-| `SILLAGE_GITHUB_API_URL` | `https://api.github.com` | GitHub API the board syncs with (GitHub Enterprise, the UI checks' fake GitHub). Trailing slashes dropped. | Kept, with a warning: falling back to github.com would send another forge's token there. |
+| `SILLAGE_GITHUB_API_URL` | `https://api.github.com` | GitHub API used by board sync and [PR watches](pull-requests.md), including the UI checks’ fake GitHub. Trailing slashes dropped. | Kept, with a warning: falling back to github.com would send another forge's token there. |
 | `SILLAGE_MIGRATIONS` | `packages/db/migrations`, found from the code | Migrations folder. | — |
 
 `SILLAGE_VERSION` is not read at run time: release builds write it into the bundle.

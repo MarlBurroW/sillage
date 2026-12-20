@@ -23,6 +23,7 @@ const { useCardNotes, useCards } = await import('../src/lib/cards')
 const { useCardTags } = await import('../src/lib/card-tags')
 const { useTopics } = await import('../src/lib/topics')
 const { useSchedules } = await import('../src/lib/schedules')
+const { usePullRequests, usePullRequestProject } = await import('../src/lib/pull-requests')
 const { useActions } = await import('../src/lib/actions')
 const { useBenchmarks } = await import('../src/lib/benchmarks')
 const { useTerminals } = await import('../src/lib/terminals')
@@ -99,6 +100,9 @@ test('the queries are keyed with the builders other modules invalidate them with
     useCardNotes('n1')
     useTopics('p1')
     useSchedules()
+    usePullRequests({})
+    usePullRequests({ conversationId: 'c1' })
+    usePullRequestProject('p1')
     useActions()
     useBenchmarks()
     useTerminals('p1', true)
@@ -150,6 +154,9 @@ test('the queries are keyed with the builders other modules invalidate them with
     ['card notes', queryKeys.cardNotes.root(), [['card-notes', 'n1']]],
     ['topics', queryKeys.topics.root(), [['topics', 'p1']]],
     ['schedules', queryKeys.schedules.root(), [['schedules']]],
+    ['all PR watches', queryKeys.pullRequestWatches.root(), [['pr-watches', {}], ['pr-watches', { conversationId: 'c1' }]]],
+    ['this conversation’s watches', queryKeys.pullRequestWatches.list({ conversationId: 'c1' }), [['pr-watches', { conversationId: 'c1' }]]],
+    ['PR settings', queryKeys.pullRequestPolicies.ofProject('p1'), [['pr-watch-settings', 'p1']]],
     ['actions', queryKeys.actions.root(), [['actions']]],
     ['benchmarks', queryKeys.benchmarks.root(), [['benchmarks']]],
     ['a project’s terminals', queryKeys.terminals.ofProject('p1'), [['terminals', 'p1']]],

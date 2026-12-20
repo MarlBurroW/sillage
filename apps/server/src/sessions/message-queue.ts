@@ -95,6 +95,15 @@ export class MessageQueue {
     return !!this.next(conversationId)
   }
 
+  /** Background work must not jump ahead of a message held for a decision after a restart. */
+  hasPending(conversationId: string): boolean {
+    return !!this.db.select({ id: messageDeliveries.position }).from(messageDeliveries).where(and(
+      eq(messageDeliveries.conversationId, conversationId),
+      inArray(messageDeliveries.state, ['queued', 'preparing', 'handing', 'steering', 'held', 'uncertain']),
+      isNotNull(messageDeliveries.payload),
+    )).limit(1).get()
+  }
+
   next(conversationId: string) {
     return this.db.select().from(messageDeliveries).where(and(eq(messageDeliveries.conversationId, conversationId),
       eq(messageDeliveries.state, 'queued'), isNotNull(messageDeliveries.payload))).orderBy(asc(messageDeliveries.position)).limit(1).get()

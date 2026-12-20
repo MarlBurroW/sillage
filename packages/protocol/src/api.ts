@@ -10,6 +10,7 @@ import type { ModelListPrice } from './consumption.js'
 import { elicitationActionSchema, elicitationContentSchema } from './elicitation.js'
 import { agentKindSchema, type AgentKind } from './events.js'
 import { mcpInstallScopeSchema, mcpServerNameSchema, mcpTransportSchema, type McpServer } from './mcp.js'
+import type { PullRequestEvent } from './pull-request-watch.js'
 import type { NotificationActionLabel } from './notifications.js'
 import { secretNameSchema } from './secrets.js'
 import { instructionsModeSchema, type InstructionsMode } from './instructions.js'
@@ -1162,7 +1163,10 @@ export interface PushPayload {
    * What the notification announces, so the service worker can compose a title in the device
    * language; `title` remains the fallback.
    */
-  kind?: 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'browserSignin' | 'gitAccess' | 'turnCompleted' | 'decision' | 'test' | 'usageLimit' | 'credentialExpiry' | 'scheduleFailed' | 'storage' | 'serverMemory' | 'update' | 'notice' | 'browserSite' | 'terminal'
+  kind?: 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'browserSignin' | 'gitAccess' | 'turnCompleted' | 'decision' | 'test' | 'usageLimit' | 'credentialExpiry' | 'scheduleFailed' | 'pullRequest' | 'storage' | 'serverMemory' | 'update' | 'notice' | 'browserSite' | 'terminal'
+  /** A pause and another event can occur on the same check. */
+  pullEvents?: PullRequestEvent[]
+  pullPaused?: boolean
   /** `browserSite` only: the site, or the profile that does not open, and what happened, for a body composed in the device language. */
   domain?: string
   profileName?: string

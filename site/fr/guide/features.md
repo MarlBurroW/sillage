@@ -33,7 +33,7 @@ L’icône de curseurs sur une ligne ouvre les réglages propres à la fonctionn
 
 ## Ce qu’un interrupteur retire
 
-Un interrupteur ne change que ton interface : les agents gardent leurs outils. Trois font exception, parce qu’ils agissent pour toi : **Ton navigateur**, **Notifications sur tes appareils** et **Reprise après une limite d’usage**.
+Les agents gardent leurs outils quand tu masques une fonction. Quatre interrupteurs arrêtent aussi des actions en ton nom. Ils contrôlent **Ton navigateur**, **Notifications sur tes appareils**, **Reprise après une limite d’usage** et **Suivi des pull requests**.
 
 | Fonctionnalité | Quand elle est éteinte |
 | --- | --- |
@@ -49,6 +49,7 @@ Un interrupteur ne change que ton interface : les agents gardent leurs outils. T
 | **Git**, **Terminaux et actions**, **Aperçus**, **Navigateur des agents**, **Agents et tâches de fond** | Leur onglet quitte le panneau. Les actions du projet partent avec les terminaux. |
 | **Ton navigateur** | Les agents perdent tout de suite l’accès à ton navigateur, même dans une session déjà lancée, et les onglets qu’ils tenaient te reviennent, toujours ouverts. |
 | **Notifications sur tes appareils** | Tes appareils ne reçoivent plus de notifications système. Les notifications dans Sillage restent. |
+| **Suivi des pull requests** | Tes suivis de PR GitHub se mettent en pause. Sillage cesse les contrôles, les réveils et les demandes de fusion. Tu peux reprendre les [suivis existants](pull-requests.md) après réactivation. |
 | **Reprise après une limite d’usage** | Une session arrêtée par une limite d’usage attend que tu la relances. |
 
 Sur Desktop, **Notifications sur tes appareils** n’apparaît pas : les notifications push n’existent que sur Server.
@@ -60,6 +61,7 @@ Certaines fonctionnalités ont besoin de quelque chose pour marcher. Quand tu en
 | Fonctionnalité | Ce qu’elle demande |
 | --- | --- |
 | **Voix** | Un service de parole qui écoute et qui parle. La fenêtre du mode vocal s’ouvre directement et se ferme dès que les deux marchent ; un administrateur le branche pour toute l’instance. Voir [mode vocal](voice.md). |
+| **Suivi des pull requests** | Un jeton GitHub sur ton compte pour lire les contrôles, les revues et les commentaires. |
 | **Git** | Un jeton pour ta forge, pour que les agents puissent pousser. Voir [secrets et accès git](secrets-and-git.md). |
 | **Notifications sur tes appareils** | Cet appareil, inscrit aux notifications. Voir [activité et notifications](activity-and-notifications.md). |
 | **Ton navigateur** | L’extension Sillage, installée et liée dans ton navigateur. Voir [navigateurs](browsers.md). |
