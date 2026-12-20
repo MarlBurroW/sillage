@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Une conversation pour commencer · Sillage v0.62.0</title>
-  <meta name="description" content="La première chose que Sillage montre à un nouveau venu, c’est désormais un agent qui lui demande comment il aime travailler. Et une session au travail peut répondre à une question sans s’arrêter.">
+  <meta name="description" content="« Après chaque modification, dis-moi comment la tester sur mon téléphone. » Dès ta première discussion avec Sillage, tu peux donner cette consigne à tous tes agents.">
   <link rel="canonical" href="https://usesillage.dev/fr/devblog-v0-62-0.html">
   <link rel="alternate" hreflang="en" href="https://usesillage.dev/devblog-v0-62-0.html">
   <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/devblog-v0-62-0.html">
@@ -23,7 +23,7 @@
   <meta property="og:locale" content="fr_FR">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Une conversation pour commencer">
-  <meta property="og:description" content="La première chose que Sillage montre à un nouveau venu, c’est désormais un agent qui lui demande comment il aime travailler. Et une session au travail peut répondre à une question sans s’arrêter.">
+  <meta property="og:description" content="« Après chaque modification, dis-moi comment la tester sur mon téléphone. » Dès ta première discussion avec Sillage, tu peux donner cette consigne à tous tes agents.">
   <meta property="og:url" content="https://usesillage.dev/fr/devblog-v0-62-0.html">
   <meta property="og:image" content="https://usesillage.dev/og/fr/devblog-v0-62-0.png">
   <meta property="og:image:width" content="1200">
@@ -56,7 +56,7 @@
           <a class="link" href="devblog.html">Tous les articles</a>
           <div class="devblog-meta"><span>v0.62.0</span><time datetime="2026-12-20">20 décembre 2026</time></div>
           <h1>Une conversation pour commencer</h1>
-          <p class="lede">La première chose que Sillage montre à un nouveau venu, c’est désormais un agent qui lui demande comment il aime travailler. Et une session au travail peut répondre à une question sans s’arrêter.</p>
+          <p class="lede">« Après chaque modification, dis-moi comment la tester sur mon téléphone. » Dès ta première discussion avec Sillage, tu peux donner cette consigne à tous tes agents.</p>
         </div>
         <picture class="devblog-cover">
           <source media="(prefers-color-scheme: dark)" srcset="../art/devblog-welcome-dark.svg">
@@ -66,43 +66,104 @@
       <div class="devblog-reading">
         <aside>
           <nav data-devblog-toc aria-label="Dans cet article">
-            <ul><li><a href="#welcome">Qui es-tu ?</a></li><li><a href="#side-question">Une question en aparté</a></li><li><a href="#automations">Toutes les automatisations au même endroit</a></li><li><a href="#rail">Moins de boutons en vue</a></li></ul>
+            <ul><li><a href="#welcome">Ce que change ton profil</a></li><li><a href="#side-question">Une question en aparté</a></li><li><a href="#automations">Le résumé du matin</a></li><li><a href="#rail">Épingle tes raccourcis</a></li></ul>
           </nav>
           <a class="link" href="changelog.html#v0.62.0">Notes de version</a>
         </aside>
         <div class="devblog-prose">
-          <p>Jusqu’ici, une première visite dans Sillage, c’était un tour guidé : une bulle pointait le rail, une autre le composeur, avec quelques réglages entre les deux. On voyait où étaient les choses, pas lesquelles comptaient pour toi. Avec Sillage 0.62.0, sorti le 20 décembre, le premier écran est une conversation.</p>
+          <p>Imagine deux personnes qui travaillent sur la même appli météo. L’une écrit le code qui garde en mémoire les dernières prévisions. L’autre prend le métro pour voir ce que l’appli affiche quand le réseau coupe. Notre ancien tour guidé leur montrait exactement les mêmes boutons.</p>
 
           <section id="welcome">
-            <h2>Qui es-tu ?</h2>
-            <p>La <a href="guide/getting-started.html#la-discussion-de-bienvenue">discussion de bienvenue</a> commence par une seule question : quel genre d’utilisateur es-tu ? Réponds sur une carte ou avec tes propres mots, et un agent prend le relais. Il passe en revue l’apparence de Sillage, ce que les agents demandent avant d’agir et les fonctions que ta réponse a activées, puis rédige tes <a href="guide/instructions-and-memory.html#ecrire-tes-consignes-personnelles">consignes personnelles</a> à partir de ce que tu lui as dit. Quand il parle d’une partie de l’écran, elle s’éclaire avec une courte légende.</p>
-            <p>Cet agent a moins d’outils que tous les autres. Il n’a pas de shell, ne lit aucun fichier et ne demande jamais d’autorisation : il n’utilise que les outils de Sillage, un réglage à la fois, sous forme de cartes dans le fil. Si tu dis que tu n’es pas technique, il choisit pour toi les réglages techniques et te dit ce qu’il a choisi, mais il ne désactive jamais une sécurité. Cette décision reste la tienne.</p>
-            <p>Chaque choix se modifie plus tard, et la conversation reste dans tes discussions. Réglages › À propos en ouvre une nouvelle quand tu veux refaire le tour.</p>
+            <h2>Ce que change ton profil</h2>
+            <p>Dans Sillage 0.62.0, une fois ton agent connecté, la <a href="guide/getting-started.html#la-discussion-de-bienvenue">discussion de bienvenue</a> te demande où tu en es avec la technique. Choisis une réponse sur la carte ou écris la tienne. L’agent attend ta réponse pour démarrer.</p>
+            <figure class="guide-shot">
+              <button class="shot" type="button" data-zoom disabled aria-label="Agrandir le choix du profil"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-062/fr/welcome-profile-dark.webp">
+                <img src="../screenshots/devblog-062/fr/welcome-profile-light.webp" width="1096" height="776" alt="La carte de bienvenue propose trois réponses, de « Je suis développeur ou développeuse » à « Je ne suis pas technique »." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Le profil développeur active les terminaux et les worktrees. Quel que soit ton profil, tu peux ouvrir un aperçu de l’appli pour la tester.</figcaption>
+            </figure>
+            <p>Tu peux demander « Où est-ce que je retrouve la conversation que j’ai fermée hier ? » L’agent peut te montrer le bouton de recherche directement dans ta fenêtre. Si tu pars explorer Sillage, tu peux reprendre l’échange dans Discussions.</p>
+            <figure class="guide-shot">
+              <button class="shot crop" style="--a:0.5;--ratio:432/185;--w:0.3375;--x:0;--y:0.06406" type="button" data-zoom disabled aria-label="Agrandir le repère de la recherche"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-062/fr/welcome-conversation-dark.webp">
+                <img src="../screenshots/devblog-062/fr/welcome-conversation-light.webp" width="2560" height="1280" alt="Sillage met en évidence la loupe du rail et indique le raccourci Ctrl+K." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>La loupe du rail ouvre la palette de commandes. La bulle te donne aussi le raccourci clavier.</figcaption>
+            </figure>
+            <p>Au fil de la discussion, l’agent te montre comment régler l’apparence de Sillage et choisir quand les agents doivent demander ton autorisation. L’agent d’accueil utilise uniquement les outils de Sillage, sans accès au terminal ni à tes fichiers. Si tu choisis « Je ne suis pas technique », il s’occupe des réglages techniques et t’explique ses choix. Désactiver une protection reste ta décision.</p>
+            <p>Dis-lui que tu testes sur ton téléphone. Quand il te propose un brouillon de tes <a href="guide/instructions-and-memory.html#ecrire-tes-consignes-personnelles">consignes personnelles</a>, ajoute « Précise où je dois appuyer et ce que je dois voir à l’écran. » Enregistre ta consigne une fois et chaque nouvelle conversation en tiendra compte, même si tu changes de projet ou de CLI.</p>
+            <p>Tu utilises déjà Sillage ? Va dans Réglages › À propos › Ouvrir la discussion de bienvenue. Tu gardes tes réglages actuels.</p>
           </section>
 
           <section id="side-question">
             <h2>Une question en aparté</h2>
-            <p>Un agent refactorise depuis dix minutes et tu veux savoir où il en est. Jusqu’ici, tu avais deux options : attendre, ou envoyer un message qui interrompt le tour et reste dans le contexte de l’agent pour le reste de la session.</p>
-            <p>Clique plutôt sur <a href="guide/conversations.html#poser-une-question-en-aparte">Poser une question en aparté</a> dans l’en-tête de la conversation. L’agent répond à partir de ce que la session sait déjà, pendant un tour ou entre deux tours, et la réponse reste dans un petit panneau au-dessus du composeur. Rien n’entre dans le fil, dans l’historique du CLI ni dans le contexte du tour suivant. Si la réponse appelle une correction, transforme-la en citation dans le composeur et envoie-la comme un message normal.</p>
-            <p>Nous avons sondé chaque CLI pour trouver un moyen de répondre depuis la session sans y écrire. Claude Code, Codex, OpenCode 2 et Grok Build en ont un. GitHub Copilot CLI et Google Antigravity n’en ont pas : le bouton n’apparaît donc pas dans leurs conversations, plutôt que de faire semblant avec un tour caché.</p>
+            <p>Revenons à l’appli météo. L’agent ajoute le temps écoulé depuis la dernière mise à jour à côté de chaque ville. Tu veux savoir si les tests hors ligne sont passés. Jusqu’ici, il fallait attendre de ses nouvelles ou ajouter un message au fil.</p>
+            <p>Dans l’en-tête de la conversation, clique sur <a href="guide/conversations.html#poser-une-question-en-aparte">Poser une question en aparté</a> et écris « Tu en es où ? » L’agent te répond à partir de ce que la session sait déjà, sans interrompre son travail. Tu peux enchaîner les questions dans le même panneau, même entre deux tours.</p>
+            <figure class="guide-shot">
+              <button class="shot" type="button" data-zoom disabled aria-label="Agrandir la question en aparté"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-062/fr/side-panel-dark.webp">
+                <img src="../screenshots/devblog-062/fr/side-panel-light.webp" width="1160" height="1120" alt="La réponse apparaît dans un panneau au-dessus du composeur vide pendant que l’agent rédige." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Les six tests passent. Au-dessus de la réponse, la mention « Rédaction » indique que l’agent continue de travailler sur la liste des villes.</figcaption>
+            </figure>
+            <p>Si tu voulais juste savoir où il en était, ferme le panneau. L’échange s’efface. Il n’entre ni dans le fil, ni dans l’historique du CLI, ni dans le contexte du tour suivant.</p>
+            <p>Et si le téléphone perdait le réseau en plein chargement des prévisions ? Avant de fermer le panneau, clique sur <strong>Citer dans le message</strong> sous la réponse, puis ajoute ce cas de test sous la citation.</p>
+            <figure class="guide-shot">
+              <button class="shot" type="button" data-zoom disabled aria-label="Agrandir le brouillon avec la citation"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-062/fr/side-quote-dark.webp">
+                <img src="../screenshots/devblog-062/fr/side-quote-light.webp" width="1160" height="784" alt="Dans le composeur, la citation reprend la question et la réponse. Une nouvelle consigne demande de tester la perte du réseau." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Le bouton en forme de guillemets copie ta question et la réponse dans un brouillon modifiable. Seul ce que tu envoies rejoint le fil.</figcaption>
+            </figure>
+            <p>La double flèche à côté du bouton d’envoi te permet d’<a href="guide/conversations.html#envoyer-mettre-en-file-et-inflechir">infléchir le tour en cours</a>. Si le CLI n’accuse pas réception de ton message sous 90 secondes, Sillage le garde en file d’attente et le tour continue.</p>
+            <p>Chaque question envoie tout le contexte au modèle de la session et consomme du quota. Seul le propriétaire de la conversation peut donc poser la question. Claude Code, Codex, OpenCode 2 et Grok Build répondent en aparté. Si le bouton manque, vérifie Réglages › Fonctionnalités › Questions en aparté. GitHub Copilot CLI et Google Antigravity ne savent pas répondre en dehors du fil.</p>
           </section>
 
           <section id="automations">
-            <h2>Toutes les automatisations au même endroit</h2>
-            <p>Les automatisations vivaient dans leur projet, ce qui obligeait à se souvenir où on avait rangé chacune. La nouvelle entrée Automatisations du rail les liste toutes, avec leur état et leur prochaine exécution, et donne à chaque tâche sa propre page.</p>
-            <p>Certaines tâches n’ont rien à voir avec un projet : un résumé du matin, une veille sur un site, un rappel. Elles peuvent désormais être des <a href="guide/scheduled-tasks.html#automatisations-personnelles">automatisations personnelles</a>, que toi seul vois, chacune avec son propre dossier gardé d’une exécution à l’autre.</p>
+            <h2>Le résumé du matin</h2>
+            <p>L’équipe surveille les nouvelles versions des CLI dans Nimbus et les dépendances dans Atlas API. Où ranger ton résumé du matin, qui concerne tes sessions dans plusieurs projets ? Jusqu’ici, il fallait en choisir un.</p>
+            <p>Dans le rail à gauche, ouvre <a href="guide/scheduled-tasks.html#trouver-une-automatisation">Plus › Automatisations</a>. Tu y retrouves toutes tes tâches planifiées, regroupées par projet. Choisis Nouvelle automatisation › Personnelle, appelle-la « Résumé du matin » et programme-la à 8 h 30 du lundi au vendredi. Dans le champ Prompt, écris « Résume ce que mes sessions ont fait cette nuit et ce qui m’attend aujourd’hui. »</p>
+            <figure class="guide-shot">
+              <button class="shot crop" data-narrow style="--a:0.609375;--ratio:808/336;--w:0.63125;--x:0.3078125;--y:0.09744;--nratio:320/320;--nw:0.25;--nx:0;--ny:0" type="button" data-zoom disabled aria-label="Agrandir la liste des automatisations"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-062/fr/automations-dark.webp">
+                <img src="../screenshots/devblog-062/fr/automations-light.webp" width="2560" height="1560" alt="Résumé du matin apparaît sous Personnelles, suivi des tâches de Nimbus et d’Atlas API." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Le résumé a son propre horaire dans le groupe Personnelles. Clique sur son nom dans la colonne pour retrouver les exécutions précédentes.</figcaption>
+            </figure>
+            <p>Les membres d’un projet voient les tâches qu’ils partagent. Ton <a href="guide/scheduled-tasks.html#automatisations-personnelles">automatisation personnelle</a> n’apparaît que sur ton compte. Chaque exécution ouvre une nouvelle session dans le même dossier. Tu peux donc lui demander d’y enregistrer le résumé du jour et d’éviter de répéter ce qu’elle t’a signalé la veille.</p>
+            <p>Clique sur <strong>Lancer maintenant</strong> pour vérifier le résultat sans attendre demain matin. Sur Desktop, laisse Sillage ouvert et ton ordinateur allumé, sans mise en veille, à 8 h 30. Si Sillage tourne sur un serveur séparé, tu peux fermer ton portable.</p>
           </section>
 
           <section id="rail">
-            <h2>Moins de boutons en vue</h2>
-            <p>Chaque nouvelle fonction ajoutait un bouton au rail ou à l’en-tête de la conversation, et la plupart ne servent que de temps en temps. Les deux gardent désormais quelques boutons en vue et rangent les autres dans un menu Plus. <a href="guide/interface-tour.html#choisir-ce-qui-reste-visible">Épingle ceux dont tu te sers</a>, range les autres et réordonne-les. La disposition appartient à ton compte : ton téléphone montre les mêmes choix que ton bureau.</p>
-            <p>Cette version ajoute aussi neuf fournisseurs de parole, dont deux permettent d’essayer le mode vocal sans abonnement, et une session ne reste plus bloquée derrière un CLI qui ne répond plus. Les notes de version donnent la liste complète.</p>
+            <h2>Épingle tes raccourcis</h2>
+            <p>Si tu lis ton résumé tous les matins, tu peux t’épargner un passage par le menu Plus. Survole Automatisations et clique sur l’épingle. Sur écran tactile, elle est déjà visible. Pour placer Automatisations juste après Discussions, ouvre <a href="guide/interface-tour.html#choisir-ce-qui-reste-visible">Plus › Personnaliser…</a> et fais glisser la poignée à côté du nom.</p>
+            <figure class="guide-shot">
+              <button class="shot" type="button" data-zoom disabled aria-label="Agrandir les réglages du rail"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-062/fr/custom-rail-dark.webp">
+                <img src="../screenshots/devblog-062/fr/custom-rail-light.webp" width="1040" height="848" alt="Dans la fenêtre Rail, Discussions et Automatisations sont épinglées. Benchmarks, Supervision et Apparence restent dans Plus." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Si tu désépingles Benchmarks ici, le bouton passe dans Plus. La fonctionnalité reste active.</figcaption>
+            </figure>
+            <p>La barre d’outils de la conversation a son propre menu Plus. Tu peux garder l’aparté à portée de main et ranger Actions dans ce menu. Un point sur Plus te signale quand même qu’une action attend ta relecture. Tu retrouves cette disposition sur ton téléphone, où les boutons qui manquent de place passent en tête du menu.</p>
+            <p>Et dans le métro, dès que le réseau revient, tu peux dicter ce que tu viens d’observer. Cette version ajoute neuf fournisseurs pour la voix et la dictée. Pour <a href="guide/voice.html#parler-sans-abonnement">essayer le mode vocal sans abonnement</a>, utilise le quota gratuit de Groq pour la transcription et Edge TTS pour la lecture des réponses.</p>
           </section>
           <div class="devblog-end"><a class="link" href="changelog.html#v0.62.0">Notes de version complètes</a><a class="link" href="download.html">Installer Sillage</a></div>
         </div>
       </div>
     </article>
   </main>
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture d’écran du produit">
+    <div class="viewer-toolbar">
+      <p data-zoom-title></p>
+      <button type="button" class="viewer-size" data-zoom-size aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7.5 10.5h6"/><path d="M10.5 7.5v6"/></svg> <span>Agrandir</span></button>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="zoom-viewport">
+      <p class="viewer-message" data-zoom-message role="status" hidden></p>
+      <div class="zoom-frame"><img data-zoom-image alt=""></div>
+    </div>
+  </dialog>
   <footer class="footer">
     <div class="footer-inner wrap">
       <div class="footer-brand">

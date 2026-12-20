@@ -1,36 +1,86 @@
 <header>
   <time datetime="2026-12-20">20 December 2026</time>
   <h1>A conversation to begin with</h1>
-  <p class="lede">The first thing Sillage shows a newcomer is now an agent asking how they like to work, and a working session can answer a question without stopping.</p>
+  <p class="lede">“After each change, tell me how to try it on my phone.” You can give that instruction to all your agents in your first conversation with Sillage.</p>
   <picture class="devblog-cover">
     <source media="(prefers-color-scheme: dark)" srcset="art/devblog-welcome-dark.svg">
     <img src="art/devblog-welcome-light.svg" width="1000" height="600" alt="A lighthouse with the Sillage mark hails a small sailboat and lights the buoys that lead it in.">
   </picture>
 </header>
-<p>Until now, a first visit to Sillage was a tour: a bubble pointing at the rail, another at the composer, a few settings in between. It showed where things were, but not which of them mattered to you. With Sillage 0.62.0, released on 20 December, the first screen is a conversation.</p>
+<p>Imagine two people working on the same weather app. One is writing the code that saves the last forecast. The other is taking the subway to see what the app shows when the signal drops. Our old tour pointed them both to the same buttons.</p>
 
 <section id="welcome">
-  <h2>Who are you?</h2>
-  <p>The <a href="guide/getting-started.html#the-welcome-conversation">welcome conversation</a> starts with one question: what kind of user are you? Answer on a card or in your own words, and an agent takes it from there. It goes through the look of Sillage, how much agents ask before acting and the features your answer turned on, then drafts your <a href="guide/instructions-and-memory.html#write-your-personal-instructions">personal instructions</a> from what you told it. When it talks about a part of the screen, that part lights up with a short caption.</p>
-  <p>We gave this agent fewer tools than any other. It has no shell, reads no files and never asks for a permission: it only uses Sillage’s own tools, one setting at a time, as cards in the thread. If you say you are not technical, it chooses the technical settings for you and tells you what it chose, but it never turns off a safeguard. That stays your decision.</p>
-  <p>Every choice can be changed later, and the conversation stays in your discussions. Settings › About opens a new one whenever you want the walk again.</p>
+  <h2>What your profile changes</h2>
+  <p>In Sillage 0.62.0, once you’ve connected an agent, the <a href="guide/getting-started.html#the-welcome-conversation">welcome conversation</a> asks how comfortable you are with technical tools. Pick an answer on the card or write your own. The agent only starts when you reply.</p>
+  <figure class="guide-shot">
+    <button class="shot" type="button" data-zoom disabled aria-label="Enlarge the profile choices"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-062/welcome-profile-dark.webp">
+      <img src="screenshots/devblog-062/welcome-profile-light.webp" width="1096" height="776" alt="The welcome card offers three answers, from “I’m a developer” to “I’m not technical”." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>The developer profile turns on terminals and worktrees. Every profile can open a preview to try the app.</figcaption>
+  </figure>
+  <p>You can ask “Where do I find a conversation I closed yesterday?” The agent can point to the search button right in your own window. If you leave to look around, you can pick up where you left off in Discussions.</p>
+  <figure class="guide-shot">
+    <button class="shot crop" style="--a:0.5;--ratio:432/185;--w:0.3375;--x:0;--y:0.06406" type="button" data-zoom disabled aria-label="Enlarge the search hint"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-062/welcome-conversation-dark.webp">
+      <img src="screenshots/devblog-062/welcome-conversation-light.webp" width="2560" height="1280" alt="Sillage highlights the search button in the rail and shows the Ctrl+K shortcut." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>Click the magnifying glass in the rail to open the command palette. The hint also gives you the keyboard shortcut.</figcaption>
+  </figure>
+  <p>As you go, the agent shows you how to change the look of Sillage and when agents should ask for permission. The welcome agent uses only Sillage’s own tools, with no terminal or file access. If you choose “I’m not technical”, it handles the technical settings and tells you what it chose. Only you can turn off a safeguard.</p>
+  <p>Mention that you test on your phone. When the agent drafts your <a href="guide/instructions-and-memory.html#write-your-personal-instructions">personal instructions</a>, add “Tell me what to tap and what I should see on screen.” Save it once and every new conversation starts with that instruction, even if you switch projects or use a different CLI.</p>
+  <p>Already set up? Go to Settings › About › Open the welcome conversation. Your current settings stay in place.</p>
 </section>
 
 <section id="side-question">
   <h2>A question on the side</h2>
-  <p>An agent has been refactoring for ten minutes and you want to know where it is. Until now you had two options: wait, or send a message that interrupts the turn and stays in the agent’s context for the rest of the session.</p>
-  <p>Click <a href="guide/conversations.html#ask-a-side-question">Ask a side question</a> in the conversation header instead. The agent answers from what the session already knows, during a turn or between turns, and the answer stays in a small panel above the composer. Nothing enters the thread, the CLI’s history or the next turn’s context. If the answer calls for a correction, turn it into a quote in the composer and send it as a normal message.</p>
-  <p>Each CLI was probed for a way to answer from the session without writing to it. Claude Code, Codex, OpenCode 2 and Grok Build have one. GitHub Copilot CLI and Google Antigravity don’t, so the button doesn’t appear in their conversations rather than faking it with a hidden turn.</p>
+  <p>Back in the weather app, the agent is adding the age of the saved forecast to the list of cities. You want to know whether the offline tests passed. Until now you had to wait for an update or add a message to the thread.</p>
+  <p>Click <a href="guide/conversations.html#ask-a-side-question">Ask a side question</a> in the conversation header and type “Where are you at?” The agent answers from what the session already knows and carries on working. You can ask follow-ups in the same panel, even between turns.</p>
+  <figure class="guide-shot">
+    <button class="shot" type="button" data-zoom disabled aria-label="Enlarge the side question"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-062/side-panel-dark.webp">
+      <img src="screenshots/devblog-062/side-panel-light.webp" width="1160" height="1120" alt="The answer appears in a panel above the empty composer while the agent is writing." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>All six tests passed. The “Writing” indicator above the answer shows that work on the city list continues.</figcaption>
+  </figure>
+  <p>If you just wanted a progress report, close the panel. That clears the exchange. It never enters the thread, the CLI’s history or the next turn’s context.</p>
+  <p>But what if the phone loses its connection halfway through loading the forecast? Before closing the panel, click <strong>Quote in the message</strong> under the answer, then add that test case below the quote.</p>
+  <figure class="guide-shot">
+    <button class="shot" type="button" data-zoom disabled aria-label="Enlarge the draft with the quote"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-062/side-quote-dark.webp">
+      <img src="screenshots/devblog-062/side-quote-light.webp" width="1160" height="784" alt="The composer contains the question and answer in a quote, followed by a request to test a dropped connection." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>The quotation marks copy both sides of the exchange into an editable draft. Only what you send joins the conversation.</figcaption>
+  </figure>
+  <p>The double arrow beside Send lets you <a href="guide/conversations.html#send-queue-and-steer">steer the current turn</a>. If the CLI doesn’t acknowledge that message within 90 seconds, Sillage keeps it in the queue and the turn continues.</p>
+  <p>Each side question sends the full context to the session’s model and counts against its quota. Only the conversation owner can ask. Claude Code, Codex, OpenCode 2 and Grok Build support them. If the button is missing, check Settings › Features › Side questions. GitHub Copilot CLI and Google Antigravity can’t answer outside the thread.</p>
 </section>
 
 <section id="automations">
-  <h2>Every automation in one place</h2>
-  <p>Automations used to live inside their project, which meant remembering where you had put each one. The new Automations entry in the rail lists them all, with their state and next run, and gives each task a page of its own.</p>
-  <p>Some tasks have nothing to do with a project: a morning digest, a watch on a website, a reminder. They can now be <a href="guide/scheduled-tasks.html#personal-automations">personal automations</a>, which only you can see, each with its own folder kept from one run to the next.</p>
+  <h2>The morning digest</h2>
+  <p>The team watches for new CLI releases in Nimbus and checks dependencies in Atlas API. Where do you put a morning digest of your own work across projects? Until now, you had to pick a project.</p>
+  <p>Open <a href="guide/scheduled-tasks.html#find-an-automation">More › Automations</a> in the rail on the left. You’ll find all your scheduled tasks there, grouped by project. Choose New automation › Personal and name it “Morning digest”. Set it to run at 8:30 on weekdays. In the prompt, write “Summarize what my sessions did overnight and what waits for me today.”</p>
+  <figure class="guide-shot">
+    <button class="shot crop" data-narrow style="--a:0.609375;--ratio:808/336;--w:0.63125;--x:0.3078125;--y:0.09744;--nratio:320/320;--nw:0.25;--nx:0;--ny:0" type="button" data-zoom disabled aria-label="Enlarge the automations list"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-062/automations-dark.webp">
+      <img src="screenshots/devblog-062/automations-light.webp" width="2560" height="1560" alt="Morning digest under Personal, followed by tasks for Nimbus and Atlas API." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>The digest has its own schedule under Personal. Select its name in the sidebar to see previous runs.</figcaption>
+  </figure>
+  <p>Project members can see their shared tasks. Only you see your <a href="guide/scheduled-tasks.html#personal-automations">personal automation</a> in Sillage. Each run starts a fresh session in the same folder, so you can ask it to save today’s digest there and skip anything it already reported yesterday.</p>
+  <p>Use <strong>Run now</strong> to check the result before tomorrow morning. On Desktop, leave Sillage running and your computer awake at 8:30. With Sillage running on a separate server, you can close your laptop.</p>
 </section>
 
 <section id="rail">
-  <h2>Fewer buttons in view</h2>
-  <p>Each new feature added a button to the rail or the conversation header, and most are only used now and then. Both now keep a short set in view and put the rest in a More menu. <a href="guide/interface-tour.html#choose-what-stays-in-view">Pin what you use</a>, put away the rest and reorder them. The layout belongs to your account, so your phone shows the same choices as your desk.</p>
-  <p>This release also adds nine speech providers, two of which let you try voice mode without a subscription, and a session no longer gets stuck behind a CLI that stops answering. The changelog has the full list.</p>
+  <h2>Pin your shortcuts</h2>
+  <p>If you read the digest every morning, opening More each time soon gets old. Hover over Automations and click its pin. On a touchscreen, the pin is already visible. To move it next to Discussions, open <a href="guide/interface-tour.html#choose-what-stays-in-view">More › Customize…</a> and drag the handle beside its name.</p>
+  <figure class="guide-shot">
+    <button class="shot" type="button" data-zoom disabled aria-label="Enlarge the rail settings"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-062/custom-rail-dark.webp">
+      <img src="screenshots/devblog-062/custom-rail-light.webp" width="1040" height="848" alt="The Rail window has Discussions and Automations switched on and Benchmarks, Monitoring and Appearance under More." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>Switching off Benchmarks here moves it into More. You can still open it from there.</figcaption>
+  </figure>
+  <p>The conversation toolbar has its own More menu. Keep the side question handy and tuck Actions away, for instance. A dot on More still tells you when an action needs review. The layout follows your account to your phone, where buttons that don’t fit appear at the top of the menu.</p>
+  <p>And if you’re testing in the subway, you can dictate what happened when you get a signal again. This release adds nine speech providers. To <a href="guide/voice.html#talk-without-a-subscription">try voice mode without a subscription</a>, use Groq’s free quota for transcription and Edge TTS to read replies aloud.</p>
 </section>
