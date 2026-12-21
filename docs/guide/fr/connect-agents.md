@@ -7,7 +7,7 @@ who: Installer, mettre à jour et renouveler la connexion propre d’un CLI, un 
 editions: [desktop, server]
 where: ['{{ui:settings.title > "Claude Code"}} | /settings/claude', '{{ui:settings.title > "Codex"}} | /settings/codex', '{{ui:settings.title > "OpenCode"}} | /settings/opencode', '{{ui:settings.title > "Grok Build"}} | /settings/grok', '{{ui:settings.title > "Google Antigravity"}} | /settings/antigravity', '{{ui:settings.title > "GitHub Copilot"}} | /settings/copilot']
 keywords: [connecter Claude Code, claude code, codex, opencode, grok build, antigravity, copilot, cli, installer, mise à jour, version, connexion, expirée, jeton, npm, co-authored-by, generated with claude code, attribution, signature des commits]
-features: [native-agents, cli-updates, sign-in-renewal]
+features: [native-agents, cli-updates, cli-settings, sign-in-renewal]
 related: [agent-accounts, usage-limits, switch-agents, desktop-or-server, users-and-permissions]
 ---
 
