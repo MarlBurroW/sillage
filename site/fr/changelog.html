@@ -52,7 +52,7 @@
     <section class="page-intro wrap" aria-labelledby="changelog-title">
       <h1 id="changelog-title">Nouveautés</h1>
       <p class="lede">Découvre ce qui a changé dans Desktop et Server depuis ta dernière mise à jour.</p>
-      <p class="changelog-stats"><!-- changelog:stats -->71 versions depuis le <time datetime="2026-07-28">28 juillet 2026</time>. La dernière, v0.62.0, est sortie le <time datetime="2026-12-20">20 décembre 2026</time>.<!-- /changelog:stats --></p>
+      <p class="changelog-stats"><!-- changelog:stats -->72 versions depuis le <time datetime="2026-07-28">28 juillet 2026</time>. La dernière, v0.63.0, est sortie le <time datetime="2026-12-21">21 décembre 2026</time>.<!-- /changelog:stats --></p>
       <div class="page-intro-meta"><a class="link" href="https://github.com/MarlBurroW/sillage/releases.atom">Flux Atom</a> <a class="link" href="https://github.com/MarlBurroW/sillage/releases">Tous les téléchargements</a></div>
     </section>
     <div class="catalog-container" id="releases">
@@ -67,11 +67,33 @@
       <div class="changelog-list wrap" id="changelog-list">
         <!-- changelog:releases -->
         <section class="release-month" id="month-2026-12" aria-labelledby="month-2026-12-title">
-          <h2 class="month-heading" id="month-2026-12-title">Décembre 2026 <span>14 versions</span></h2>
+          <h2 class="month-heading" id="month-2026-12-title">Décembre 2026 <span>15 versions</span></h2>
+          <article class="release-entry" id="v0.63.0" aria-labelledby="v0.63.0-title">
+            <header class="release-meta">
+              <h3 id="v0.63.0-title"><a href="#v0.63.0">Version 0.63.0</a></h3>
+              <time datetime="2026-12-21">21 décembre 2026</time><span class="release-latest">Dernière</span>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Laisse la session qui a ouvert une pull request la mener jusqu’à la fusion, retrouve les réglages de chaque CLI sur une seule page, et dis au composeur si un message part maintenant ou après le tour.</p>
+              <div class="release-notes">
+                <h4>Pull requests</h4>
+                <ul><li>Quand un agent ouvre une pull request GitHub, Sillage la suit. Un échec de CI, un conflit de fusion ou une demande de changements réveille la session qui l’a ouverte : elle corrige, teste et pousse sur la branche de la PR. Par défaut, la fusion reste entre tes mains.</li><li>Le propriétaire du projet choisit une réaction pour chacun des dix événements (ignorer, notifier ou réveiller l’agent) et l’autonomie des agents, du simple diagnostic jusqu’à la remise des PR éligibles à la fusion de GitHub. Les deux se règlent dans la section Pull requests du projet.</li><li>Automatisations › PR suivies liste tes suivis dans tous les projets avec leur historique, et les met en pause, les reprend ou les arrête. Rattache une PR plus ancienne par son adresse depuis le panneau Git. Les agents disposent de cinq outils pour suivre des PR et gérer les suivis.</li><li>Server continue de suivre navigateur fermé, Desktop tant qu’il tourne. Les six CLI en profitent, avec un jeton GitHub sur ton compte.</li></ul>
+                <h4>Réglages</h4>
+                <ul><li>Chaque CLI a sa page dans Réglages › Agents, avec les onglets Général, Par défaut et Comptes ; OpenCode garde Fournisseurs, Adresses et Modèles. Les anciennes adresses mènent à l’onglet qui les remplace.</li><li>Désactive la signature des commits de Claude Code pour tes sessions : ni ligne Co-Authored-By, ni mention « Generated with Claude Code ».</li></ul>
+                <h4>Conversations et interface</h4>
+                <ul><li>Pendant un tour, le composeur propose Maintenant pour infléchir le tour (Cmd/Ctrl+Entrée) et Après le tour pour mettre le message en file (Entrée), avec Arrêter à part, juste à côté. Fichiers, sessions, cartes et commandes sont regroupés sous le bouton +, et un message d’une ligne n’affiche plus de barre de défilement.</li><li>Un bouton Nouvelle conversation, avec son libellé, ouvre la colonne du projet, et Nouvelle discussion celle des Discussions.</li><li>Les cartes d’automatisation montrent leurs dernières exécutions, pour repérer d’un coup d’œil un échec qui se répète.</li><li>Une liste qui ne se charge pas le dit à sa place, avec un bouton pour réessayer qui montre qu’il travaille.</li></ul>
+                <h4>Correctifs</h4>
+                <ul><li>L’extension navigateur 0.7.2, sur le Chrome Web Store, garde son débogueur sur un onglet pendant une minute après la dernière évaluation d’un agent. Le bandeau de débogage de Chrome ne redimensionne plus toutes les pages de ton navigateur à chaque appel, ce qui faisait sauter les Shorts YouTube d’une vidéo à l’autre. Les agents sont désormais invités à lire les pages avec browser_snapshot.</li><li>Une configuration qui désigne un compte supprimé ou jamais connecté liste les modèles de la connexion propre du CLI au lieu d’un sélecteur vide. Antigravity, qui ne peut pas se replier sur cette connexion, garde la liste de son compte. Merci @GitHubLoic (#32).</li><li>L’option de connexion du CLI nomme le CLI auquel elle appartient.</li></ul>
+                <h4>CLI</h4>
+                <ul><li>Cible OpenCode 2.6.6.</li></ul>
+              </div>
+              <p class="release-links"><a href="devblog-v0-63-0.html">Lire le billet</a><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.63.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.62.0...v0.63.0">Changements depuis la v0.62.0</a></p>
+            </div>
+          </article>
           <article class="release-entry" id="v0.62.0" aria-labelledby="v0.62.0-title">
             <header class="release-meta">
               <h3 id="v0.62.0-title"><a href="#v0.62.0">Version 0.62.0</a></h3>
-              <time datetime="2026-12-20">20 décembre 2026</time><span class="release-latest">Dernière</span>
+              <time datetime="2026-12-20">20 décembre 2026</time>
             </header>
             <div class="release-body">
               <p class="release-summary">Laisse un agent configurer Sillage avec toi en conversation, pose une question en aparté à une session qui travaille, retrouve toutes tes automatisations au même endroit et ne garde en vue que les boutons dont tu te sers.</p>
@@ -121,7 +143,7 @@
             </header>
             <div class="release-body">
               <p class="release-summary">Les agents montrent des maquettes HTML en direct dans leurs réponses, toutes les demandes qui t’attendent sont des cartes construites de la même façon, un jeton git manquant se demande dans la conversation, et le serveur a plus de mémoire et dit quand il en manque.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>Toutes les notes de la v0.60.0</summary><div class="release-notes">
                 <h4>Maquettes dans le fil</h4>
                 <ul><li>Demande le design d’un élément et l’agent peut le montrer dans sa réponse, en direct : survole-le, clique dessus, ouvre ses menus. Ni serveur de dev ni domaine d’aperçu : ça marche pareil sur Desktop et sur Server.</li><li>Plusieurs pistes partagent une carte, montrées une à la fois à leur vraie taille, en clair ou en sombre, en largeur téléphone ou agrandies. Je prends celle-ci écrit ton choix dans ton message, et tu peux choisir une partie de la maquette pour la décrire. Rien n’est envoyé à ta place.</li><li>Chaque message garde la maquette telle qu’elle était quand l’agent l’a montrée. La page tourne à part de Sillage, sans ta session, et ne charge scripts, styles, polices et images que depuis quelques CDN publics.</li></ul>
                 <h4>Cartes de demande</h4>
@@ -134,7 +156,7 @@
                 <ul><li>Corrige une boucle de plantages : le déplacement des images des journaux et l’allègement des sessions archivées pouvaient charger d’un coup plus que la mémoire du serveur, et le faire redémarrer sans fin.</li><li>La limite de mémoire propre au serveur passe de 256 Mo (512 Mo dans Docker) à 1 Go, réglée par <code>SILLAGE_HEAP_MB</code>. Docker la prend avec la nouvelle image. Sous Linux et macOS, relance le script d’installation pour l’obtenir : la mise à jour depuis l’interface garde l’ancienne limite. Desktop n’est pas concerné.</li><li>Quand le serveur manque de mémoire, les administrateurs reçoivent une notification. Ressources montre la mémoire du serveur face à sa limite, et le changement exact pour l’augmenter sur ton installation.</li><li>Aucune migration ni nouvelle dépendance.</li></ul>
                 <h4>CLI</h4>
                 <ul><li>Cible Codex 0.175.0, OpenCode 2.5.0 et GitHub Copilot CLI 1.0.123.</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.60.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.59.0...v0.60.0">Changements depuis la v0.59.0</a></p>
             </div>
           </article>
@@ -1466,7 +1488,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.62.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.62.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-20">20 décembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.63.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.63.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-21">21 décembre 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>

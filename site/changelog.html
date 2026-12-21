@@ -59,7 +59,7 @@
     <section class="page-intro wrap" aria-labelledby="changelog-title">
       <h1 id="changelog-title">Changelog</h1>
       <p class="lede">See what’s new in Desktop and Server since your last update.</p>
-      <p class="changelog-stats"><!-- changelog:stats -->71 releases since <time datetime="2026-07-28">28 July 2026</time>. The latest, v0.62.0, came out on <time datetime="2026-12-20">20 December 2026</time>.<!-- /changelog:stats --></p>
+      <p class="changelog-stats"><!-- changelog:stats -->72 releases since <time datetime="2026-07-28">28 July 2026</time>. The latest, v0.63.0, came out on <time datetime="2026-12-21">21 December 2026</time>.<!-- /changelog:stats --></p>
       <div class="page-intro-meta">
         <a class="link" href="https://github.com/MarlBurroW/sillage/releases.atom">Atom feed</a>
         <a class="link" href="https://github.com/MarlBurroW/sillage/releases">All downloads</a>
@@ -77,11 +77,33 @@
       <div class="changelog-list wrap" id="changelog-list">
         <!-- changelog:releases -->
         <section class="release-month" id="month-2026-12" aria-labelledby="month-2026-12-title">
-          <h2 class="month-heading" id="month-2026-12-title">December 2026 <span>14 releases</span></h2>
+          <h2 class="month-heading" id="month-2026-12-title">December 2026 <span>15 releases</span></h2>
+          <article class="release-entry" id="v0.63.0" aria-labelledby="v0.63.0-title">
+            <header class="release-meta">
+              <h3 id="v0.63.0-title"><a href="#v0.63.0">Version 0.63.0</a></h3>
+              <time datetime="2026-12-21">21 December 2026</time><span class="release-latest">Latest</span>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Let the session that opened a pull request see it through to the merge, find each CLI’s settings on one page, and tell the composer whether a message goes now or after the turn.</p>
+              <div class="release-notes">
+                <h4>Pull requests</h4>
+                <ul><li>When an agent opens a GitHub pull request, Sillage watches it. A failed CI check, a merge conflict or a request for changes wakes the session that opened it, which fixes, tests and pushes to the PR branch. You keep the merge by default.</li><li>The project owner chooses a reaction for each of ten events (ignore, notify or wake the agent) and the agents’ autonomy, from a diagnosis to handing eligible PRs to GitHub’s merge. Find both in the project’s Pull requests settings.</li><li>Automations › Watched PRs lists your watches across projects with their history, and pauses, resumes or stops them. Attach an older PR by its URL from the Git panel. Agents get five tools to watch PRs and manage watches.</li><li>Server keeps watching with your browser closed, Desktop while it runs. All six CLIs can use it, with a GitHub token on your account.</li></ul>
+                <h4>Settings</h4>
+                <ul><li>Each CLI has one page under Settings › Agents, with General, Defaults and Accounts tabs; OpenCode keeps Providers, Endpoints and Models. Old addresses lead to the tab that replaced them.</li><li>Turn off Claude Code’s commit signature for your sessions: no Co-Authored-By trailer and no “Generated with Claude Code” line.</li></ul>
+                <h4>Conversations and interface</h4>
+                <ul><li>While a turn runs, the composer offers Now to steer it (Cmd/Ctrl+Enter) and After this turn to queue the message (Enter), with Stop set apart beside them. Files, sessions, cards and commands are grouped under the + button, and a one-line message no longer shows a scrollbar.</li><li>A labelled New conversation button heads the project column, and New discussion heads Discussions.</li><li>Automation cards show their latest runs, so a repeated failure stands out.</li><li>A list that fails to load says so in its own shape, with a retry button that shows it is working.</li></ul>
+                <h4>Fixes</h4>
+                <ul><li>The browser extension 0.7.2, on the Chrome Web Store, keeps its debugger on a tab for a minute after an agent’s last evaluation. Chrome’s debugging banner no longer resizes every page of your browser at each call, which made YouTube Shorts jump to another video. Agents are now told to read pages with browser_snapshot.</li><li>A configuration that names a deleted or signed-out account lists the models of the CLI’s own sign-in instead of an empty picker. Antigravity, which cannot fall back, keeps its account’s list. Thanks @GitHubLoic (#32).</li><li>The CLI sign-in option names the CLI it belongs to.</li></ul>
+                <h4>CLIs</h4>
+                <ul><li>Targets OpenCode 2.6.6.</li></ul>
+              </div>
+              <p class="release-links"><a href="devblog-v0-63-0.html">Read the devblog</a><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.63.0">Release on GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.62.0...v0.63.0">Changes since v0.62.0</a></p>
+            </div>
+          </article>
           <article class="release-entry" id="v0.62.0" aria-labelledby="v0.62.0-title">
             <header class="release-meta">
               <h3 id="v0.62.0-title"><a href="#v0.62.0">Version 0.62.0</a></h3>
-              <time datetime="2026-12-20">20 December 2026</time><span class="release-latest">Latest</span>
+              <time datetime="2026-12-20">20 December 2026</time>
             </header>
             <div class="release-body">
               <p class="release-summary">Get set up by an agent in a conversation, ask a working session a question on the side, find every automation in one place and keep only the buttons you use in view.</p>
@@ -131,7 +153,7 @@
             </header>
             <div class="release-body">
               <p class="release-summary">Agents show HTML mockups live in their answers, every request for your input is a card built the same way, a missing git token is asked for in the conversation, and the server has more memory and says when it runs out.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>All notes for v0.60.0</summary><div class="release-notes">
                 <h4>Mockups in the thread</h4>
                 <ul><li>Ask for the design of one element and the agent can show it inside its answer, live: hover it, click it, open its menus. No dev server and no preview domain, so it works the same on Desktop and on Server.</li><li>Several options share one card, shown one at a time at their real size, in light or dark, at phone width or enlarged. Take this one writes your choice in your message, and you can pick a part of the mockup to describe it. Nothing is sent for you.</li><li>Each message keeps the mockup as it was when the agent showed it. The page runs apart from Sillage, without your session, and loads scripts, styles, fonts and images from a few public CDNs only.</li></ul>
                 <h4>Request cards</h4>
@@ -144,7 +166,7 @@
                 <ul><li>Fixes a crash loop: moving journal images and lightening archived sessions could load more than the server’s memory at once, and restart it again and again.</li><li>The server’s own memory limit goes from 256 MB (512 MB in Docker) to 1 GB, set by <code>SILLAGE_HEAP_MB</code>. Docker takes it with the new image. On Linux and macOS, run the install script again to get it: updating from the interface keeps the old limit. Desktop is not concerned.</li><li>When the server runs out of memory, administrators get a notification. Resources shows the server’s memory against its limit, and the exact change to raise it on your installation.</li><li>No migration and no new dependency.</li></ul>
                 <h4>CLIs</h4>
                 <ul><li>Targets Codex 0.175.0, OpenCode 2.5.0 and GitHub Copilot CLI 1.0.123.</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.60.0">Release on GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.59.0...v0.60.0">Changes since v0.59.0</a></p>
             </div>
           </article>
@@ -1474,7 +1496,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">One workspace for your coding agents.</p>
         <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.62.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.62.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-20">20 December 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.63.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.63.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-21">21 December 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>
