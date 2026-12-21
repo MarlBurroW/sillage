@@ -127,7 +127,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"host@example.com","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"host@example.com","hint":"The account Claude Code itself is signed in to"},
           {"value":"work","label":"Work"},
           {"value":"key","label":"Key"}
         ],
@@ -409,7 +409,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"host@example.com","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"host@example.com","hint":"The account Claude Code itself is signed in to"},
           {"value":"work","label":"Work"},
           {"value":"key","label":"Key"},
           {"value":"deleted","label":"Deleted account","hint":"Saved setting"}
@@ -660,7 +660,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"host@example.com","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"host@example.com","hint":"The account Claude Code itself is signed in to"},
           {"value":"work","label":"Work"},
           {"value":"key","label":"Key"}
         ],
@@ -1425,7 +1425,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"CLI sign-in","hint":"The account Codex itself is signed in to"},
           {"value":"work","label":"Work"}
         ],
         "value": "cli-default",
@@ -1598,7 +1598,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"CLI sign-in","hint":"The account Codex itself is signed in to"},
           {"value":"work","label":"Work"}
         ],
         "value": "work",
@@ -1748,7 +1748,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"CLI sign-in","hint":"The account Codex itself is signed in to"},
           {"value":"work","label":"Work"},
           {"value":"pending","label":"Deleted account","hint":"Saved setting"}
         ],
@@ -2919,7 +2919,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"CLI sign-in","hint":"The account Grok Build itself is signed in to"},
           {"value":"work","label":"Work"}
         ],
         "value": "cli-default",
@@ -3010,7 +3010,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"CLI sign-in","hint":"The account Grok Build itself is signed in to"},
           {"value":"work","label":"Work"}
         ],
         "value": "work",
@@ -3210,7 +3210,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"CLI sign-in","hint":"The account Google Antigravity itself is signed in to"},
           {"value":"work","label":"Work"}
         ],
         "value": "cli-default",
@@ -3295,7 +3295,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"CLI sign-in","hint":"The account Google Antigravity itself is signed in to"},
           {"value":"work","label":"Work"}
         ],
         "value": "work",
@@ -3374,7 +3374,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"CLI sign-in","hint":"The account Google Antigravity itself is signed in to"},
           {"value":"work","label":"Work"},
           {"value":"deleted","label":"Deleted account","hint":"Saved setting"}
         ],
@@ -3504,7 +3504,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"CLI sign-in","hint":"The account GitHub Copilot itself is signed in to"},
           {"value":"work","label":"Work"}
         ],
         "value": "cli-default",
@@ -3598,7 +3598,7 @@
         "key": "account",
         "label": "Account",
         "options": [
-          {"value":"cli-default","label":"CLI sign-in","hint":"The subscription Claude Code is logged in to"},
+          {"value":"cli-default","label":"CLI sign-in","hint":"The account GitHub Copilot itself is signed in to"},
           {"value":"work","label":"Work"}
         ],
         "value": "work",

@@ -2788,7 +2788,7 @@ export const en = {
   'claudeAccounts.delete.confirm': 'Delete',
   'composer.setting.account': 'Account',
   'composer.account.cli': "CLI sign-in",
-  'composer.account.cli.hint': 'The subscription Claude Code is logged in to',
+  'composer.account.cli.hint': 'The account {cli} itself is signed in to',
   'composer.account.missing': 'Deleted account',
   'error.claude_account_not_found': 'Unknown Claude account.',
   'error.claude_account_label_taken': 'Another account already has this name.',

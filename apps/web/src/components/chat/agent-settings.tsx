@@ -9,6 +9,7 @@ import { useSkillLibrary } from '../../lib/skill-library'
 import { useTranslate } from '../../lib/i18n'
 import type { SettingChoice, SettingGroup, SummarySegment } from './ComposerSettings'
 import { McpControl, type McpControlProps } from './McpControl'
+import { AGENT_LABELS } from '../AgentIcon'
 import { antigravitySettings } from './cli-settings/antigravity'
 import { claudeSettings } from './cli-settings/claude'
 import { codexSettings } from './cli-settings/codex'
@@ -150,7 +151,7 @@ export function useAgentSettings({
     const accounts = (accountList ?? []).filter((account) => account.ready)
     if (accounts.length === 0 && !chosen) return []
     const known: SettingChoice<string>[] = [
-      { value: CLI_DEFAULT_CHOICE, label: cliSignIn, hint: t('composer.account.cli.hint') },
+      { value: CLI_DEFAULT_CHOICE, label: cliSignIn, hint: t('composer.account.cli.hint', { cli: AGENT_LABELS[config.agent] }) },
       ...accounts.map((account) => ({ value: account.id, label: account.label })),
     ]
     // For deleted accounts still referenced by conversations, the server falls back to CLI login;

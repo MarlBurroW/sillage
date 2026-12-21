@@ -2778,7 +2778,7 @@ export const fr: Catalog = {
   'claudeAccounts.delete.confirm': 'Supprimer',
   'composer.setting.account': 'Compte',
   'composer.account.cli': 'Connexion du CLI',
-  'composer.account.cli.hint': "L'abonnement auquel Claude Code est connecté",
+  'composer.account.cli.hint': 'Le compte auquel {cli} est lui-même connecté',
   'composer.account.missing': 'Compte supprimé',
   'error.claude_account_not_found': 'Compte Claude inconnu.',
   'error.claude_account_label_taken': 'Un autre compte porte déjà ce nom.',
