@@ -92,13 +92,13 @@ try {
   await page.goto(`${base}/p/${project.id}/c/${hero.id}`)
   await page.locator('textarea').waitFor()
   await page.waitForTimeout(1000)
-  // The textarea now sits in its own wrapper (mention highlights overlay it), so the toolbar is no
-  // longer its sibling: reach the bar through its leading tool group, the only `.order-1` in the form.
+  // Reach the action row through the send button: its group, pushed right by `ml-auto`, is a child of
+  // the row, next to the leading tools and the model chips (`.min-w-0`), which wrap to a row of their own.
   const threshold = await page.evaluate(() => {
-    const bar = document.querySelector('form .order-1').parentElement
-    const prefs = bar.querySelector('.min-w-0')
-    const lead = bar.querySelector('.order-1')
-    const trail = bar.querySelector('.order-3')
+    const trail = document.querySelector('form button[type="submit"]').closest('.ml-auto')
+    const bar = trail.parentElement
+    const prefs = bar.querySelector(':scope > .min-w-0')
+    const lead = bar.querySelector(':scope > div')
     // Simulate a longer model label so wrapping happens above the compact toolbar breakpoint.
     prefs.firstElementChild.style.minWidth = `${prefs.firstElementChild.offsetWidth + 160}px`
     const natural = [...prefs.children].reduce((sum, chip) => sum + chip.offsetWidth, 0) + 4 * Math.max(0, prefs.children.length - 1)
@@ -111,12 +111,12 @@ try {
   // Cross the exact threshold repeatedly in both directions, including the former oscillation band.
   for (const offset of [20, -1, -4, -8, -20, 0, 20]) {
     await page.evaluate(width => {
-      document.querySelector('form .order-1').parentElement.style.width = `${width}px`
+      document.querySelector('form button[type="submit"]').closest('.ml-auto').parentElement.style.width = `${width}px`
     }, threshold + offset)
     await page.waitForTimeout(80)
     assert.deepEqual(errors, [])
   }
-  await page.evaluate(() => document.querySelector('form .order-1').parentElement.style.removeProperty('width'))
+  await page.evaluate(() => document.querySelector('form button[type="submit"]').closest('.ml-auto').parentElement.style.removeProperty('width'))
   const drag = async (name, xs) => {
     const handle = page.getByRole('separator', { name, exact: true })
     const bounds = await handle.boundingBox()
