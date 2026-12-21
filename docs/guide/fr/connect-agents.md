@@ -1,5 +1,5 @@
 ---
-source: 2cd964ab5910
+source: 068e29e84217
 title: Installer et connecter tes agents
 nav: Les CLI des agents
 summary: Installe les six CLI d’agents depuis leurs pages dans les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.

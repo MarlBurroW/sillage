@@ -74,6 +74,8 @@
   "guide/tool-activity.html#follow-sub-agents-and-background-work": "guide/tool-activity.html#suivre-les-sous-agents-et-le-travail-de-fond",
   "guide/interface-tour.html#choose-what-stays-in-view": "guide/interface-tour.html#choisir-ce-qui-reste-visible",
   "guide/instructions-and-memory.html#write-your-personal-instructions": "guide/instructions-and-memory.html#ecrire-tes-consignes-personnelles",
+  "guide/browsers.html#lend-your-own-chrome-to-agents": "guide/browsers.html#preter-ton-propre-chrome-aux-agents",
+  "guide/connect-agents.html#find-a-cli-s-settings": "guide/connect-agents.html#trouver-les-reglages-d-un-cli",
   "guide/scheduled-tasks.html#find-an-automation": "guide/scheduled-tasks.html#trouver-une-automatisation",
   "guide/scheduled-tasks.html#personal-automations": "guide/scheduled-tasks.html#automatisations-personnelles",
   "Changelog": "Nouveautés",

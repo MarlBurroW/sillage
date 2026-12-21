@@ -1,5 +1,5 @@
 ---
-source: 1420fc1eab0c
+source: cc86d995ae18
 title: Suivre les pull requests GitHub
 nav: Pull requests
 summary: Laisse la session qui a ouvert une PR corriger un échec de CI, résoudre un conflit ou traiter une demande de changements, et choisis qui fusionne.
