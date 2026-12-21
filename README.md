@@ -95,6 +95,20 @@ side by side and brings forward the ones that are waiting for you.
 - Sub-agents, workflow agents and background shells each have a thread in the
   Agents pane, so you can see what they are doing and stop a background one.
 
+### Let the session that opened a PR see it through
+
+Ask an agent to open a pull request and Sillage keeps watching it. A failed CI
+check, a merge conflict or a request for changes wakes the session that wrote the
+code, which fixes, tests and pushes to the same branch. You decide when it merges.
+
+- The project owner chooses, event by event, whether Sillage ignores it, tells
+  you or wakes the session, and how far agents may go, from a diagnosis to
+  handing eligible PRs to GitHub's merge.
+- Automations › Watched PRs lists every watch with its history. Pause or stop
+  one at any time.
+- Server keeps watching with your browser closed, Desktop while it runs. All six
+  CLIs can use it, with a GitHub token on your account.
+
 ### Ask a working session on the side
 
 Ask « where are you at? » or « why this choice? » while the agent works. The
@@ -209,7 +223,7 @@ reorder them: the layout belongs to your account and follows you to every device
 
 ### And the rest
 
-The website lists 86 features, each one written down, with what works in Desktop,
+The website lists 88 features, each one written down, with what works in Desktop,
 in Server or in both.
 
 | Chapter | What it covers |
@@ -218,7 +232,7 @@ in Server or in both.
 | [Code and worktrees](https://usesillage.dev/features.html#code) | Explorer, editor, Git, checkpoints, terminals, dev-server previews, GitHub access for agents |
 | [Projects and planning](https://usesillage.dev/features.html#projects) | Boards, GitHub issues, sessions started from a card, topics, work across projects |
 | [Context and tools](https://usesillage.dev/features.html#context) | Shared instructions, memory, skills, MCP servers with OAuth sign-in, agent tools, the agents' browser and your own |
-| [Automation](https://usesillage.dev/features.html#automation) | Schedules, personal automations, webhooks, decisions, an API for tasks |
+| [Automation](https://usesillage.dev/features.html#automation) | Schedules, personal automations, pull request follow-up, webhooks, decisions, an API for tasks |
 | [Activity and insights](https://usesillage.dev/features.html#insights) | Activity wall, token consumption, session cost, model benchmarks, machine resources, storage |
 | [Export and sharing](https://usesillage.dev/features.html#sharing) | Offline exports, masked secrets, public links, demo links, slideshows |
 | [Editions and access](https://usesillage.dev/features.html#editions) | Desktop, Server, remote access, notifications, the welcome conversation, release notes |
