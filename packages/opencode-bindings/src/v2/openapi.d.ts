@@ -173,7 +173,7 @@ export interface paths {
         };
         /**
          * Read plugin GUI manifest
-         * @description Read an active plugin's Psychoscript `./gui-experimental` manifest descriptor (`directory`, `manifest`, `revision`, and `options`). Fails with not found when no active plugin has the id or the plugin exports no supported `./gui-experimental` manifest.
+         * @description Read an active plugin's Psychoscript `./gui-experimental` manifest descriptor (`directory`, `manifest`, `revision`, and `options`). Pass `include=files` to also return the folder's UTF-8 source and asset files for web and remote clients. Fails with not found when no active plugin has the id or the plugin exports no supported `./gui-experimental` manifest.
          */
         get: operations["plugin.gui"];
         put?: never;
@@ -8932,6 +8932,12 @@ export interface components {
             manifest: string;
             revision: string;
             options: Record<string, unknown>;
+            files?: components["schemas"]["Plugin.GuiFile"][];
+            filesError?: string;
+        };
+        "Plugin.GuiFile": {
+            path: string;
+            content: string;
         };
         AgentNotFoundErrorEncoded: {
             /** @enum {string} */
@@ -9407,6 +9413,8 @@ export interface operations {
                     directory?: string | null;
                 } & unknown;
                 id: components["schemas"]["Plugin.ID"];
+                include?: "files";
+                revision?: string;
             };
             header?: never;
             path?: never;

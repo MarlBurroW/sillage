@@ -7,7 +7,7 @@ with an SSE stream. It speaks both OpenCode majors, which ship different servers
 |---|---|---|
 | Distribution | npm `opencode-ai` | npm `@opencode/cli` |
 | API | `/session/...`, stream `GET /event` | `/api/...`, stream `GET /api/event` |
-| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.6.5**) |
+| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.6.6**) |
 | Runner | `agents/opencode/runner.ts` | `agents/opencode/v2/runner.ts` |
 | Journal `rawFormat` | `opencode-server@v1` | `opencode-server@v2` |
 
@@ -20,7 +20,7 @@ session without restarting Sillage. Majors above 2 are rejected with
 Catalog, command and fork probes follow the same detection.
 
 Sillage installs and recommends OpenCode 2 (`PREFERRED_CLI_RELEASES`:
-`@opencode/cli` 2.6.5). 1.x stays supported (`alsoSupported`: no version
+`@opencode/cli` 2.6.6). 1.x stays supported (`alsoSupported`: no version
 warning), and Settings › OpenCode › General offers the update, with a note on the
 history migration below. Both packages claim the `opencode` command, so npm
 refuses to install one over the other (EEXIST): the installer first removes the
@@ -370,6 +370,12 @@ panel (2.x has no todo tool), and calls made inside Code Mode's `execute`, shown
 one call.
 
 ## Verification
+
+On December 21, 2026, OpenCode **2.6.6** (Linux x64, data directories isolated)
+changed only the experimental GUI plugin route of the API (`GET /api/plugin/gui` takes
+`include=files` and `revision`, and returns `files`/`filesError` for Web and remote
+Desktop clients); Sillage does not use it. No new event, session route or error kind;
+the rest of the release is OpenCode Desktop and Web.
 
 On December 20, 2026, OpenCode **2.6.5** (Linux x64, data directories isolated)
 served the same OpenAPI document as 2.6.4: no new event, route or error kind. Inside,
