@@ -25,6 +25,15 @@ export interface Highlight {
 
 export const HIGHLIGHTS: readonly Highlight[] = [
   {
+    id: 'pull-requests',
+    version: '0.63.0',
+    title: 'whatsNew.highlight.pullRequests.title',
+    body: 'whatsNew.highlight.pullRequests.body',
+    alt: 'whatsNew.highlight.pullRequests.alt',
+    // Watches start on their own once the account has a GitHub token: that is the one step.
+    action: { label: 'whatsNew.highlight.pullRequests.action', to: '/settings/git' },
+  },
+  {
     id: 'welcome-conversation',
     version: '0.62.0',
     title: 'whatsNew.highlight.welcomeConversation.title',

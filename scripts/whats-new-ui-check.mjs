@@ -122,14 +122,17 @@ try {
       }
 
       // Highlights first, then the notes; closing records the release.
-      await stubVersion(context, '0.62.0')
-      await reset('0.61.0')
+      await stubVersion(context, '0.63.0')
+      await reset('0.62.0')
       await page.goto(origin)
       await dialog.waitFor()
-      assert.match(await dialog.innerText(), /0\.61\.0 → 0\.62\.0/)
-      await slide('1 sur 5').getByRole('heading', { name: 'Une discussion de bienvenue' }).waitFor()
-      await slide('1 sur 5').getByRole('button', { name: 'Aller dans À propos' }).waitFor()
-      const image = slide('1 sur 5').locator('img')
+      assert.match(await dialog.innerText(), /0\.62\.0 → 0\.63\.0/)
+      // The release's other highlights, in order: none this time.
+      const later = []
+      const of = later.length + 2
+      await slide(`1 sur ${of}`).getByRole('heading', { name: 'Les agents suivent leurs PR' }).waitFor()
+      await slide(`1 sur ${of}`).getByRole('button', { name: 'Ajouter un jeton GitHub' }).waitFor()
+      const image = slide(`1 sur ${of}`).locator('img')
       if (await image.count()) {
         await settled(() => image.evaluate((node) => node.complete), `${tag}: capture loaded`)
         assert.ok(await image.evaluate((node) => node.naturalWidth > 0), `${tag}: capture shown`)
@@ -140,49 +143,48 @@ try {
         assert.equal(await dialog.getByRole('button', { name: 'Précédent' }).isVisible(), false)
       } else {
         // Layout B: the capture on the left of the copy.
-        const [figure, heading] = await Promise.all([slide('1 sur 5').locator('figure').boundingBox(), slide('1 sur 5').getByRole('heading').boundingBox()])
+        const [figure, heading] = await Promise.all([slide(`1 sur ${of}`).locator('figure').boundingBox(), slide(`1 sur ${of}`).getByRole('heading').boundingBox()])
         assert.ok(figure.x + figure.width <= heading.x, 'capture beside the copy')
       }
       await page.screenshot({ path: join(shots, `slide-1-${tag}.png`) })
-      const later = ['Toutes tes automatisations au même endroit', 'Une question en aparté', 'Garde tes boutons en vue']
       for (const [offset, title] of later.entries()) {
         await dialog.getByRole('button', { name: 'Suivant' }).click()
         await settled(async () => (await shown()) === offset + 1, `${tag}: slide ${offset + 2}`)
-        await slide(`${offset + 2} sur 5`).getByRole('heading', { name: title }).waitFor()
+        await slide(`${offset + 2} sur ${of}`).getByRole('heading', { name: title }).waitFor()
         await page.screenshot({ path: join(shots, `slide-${offset + 2}-${tag}.png`) })
       }
       await dialog.getByRole('button', { name: 'Suivant' }).click()
-      await settled(async () => (await shown()) === 4, `${tag}: notes slide`)
-      await slide('5 sur 5').getByRole('heading', { name: 'Et aussi' }).waitFor()
-      const installed = dialog.locator('article').filter({ has: page.getByRole('heading', { name: 'Sillage 0.62.0', exact: true }) })
+      await settled(async () => (await shown()) === of - 1, `${tag}: notes slide`)
+      await slide(`${of} sur ${of}`).getByRole('heading', { name: 'Et aussi' }).waitFor()
+      const installed = dialog.locator('article').filter({ has: page.getByRole('heading', { name: 'Sillage 0.63.0', exact: true }) })
       await installed.getByText('Installée', { exact: true }).waitFor()
       await page.screenshot({ path: join(shots, `notes-${tag}.png`) })
-      assert.equal(await whatsNew().then((state) => state.lastSeenVersion), '0.61.0', 'not seen before closing')
+      assert.equal(await whatsNew().then((state) => state.lastSeenVersion), '0.62.0', 'not seen before closing')
       await dialog.getByRole('button', { name: 'C’est noté' }).click()
       await dialog.waitFor({ state: 'detached' })
-      await seen('0.62.0')
+      await seen('0.63.0')
       await page.reload()
       await absent()
 
       if (!phone) {
         // Arrow keys move between slides; Escape closes, which counts as seen.
-        await reset('0.61.0')
+        await reset('0.62.0')
         await page.reload()
         await dialog.waitFor()
         await page.keyboard.press('ArrowRight')
         await settled(async () => (await shown()) === 1, `${tag}: arrow key`)
         await page.keyboard.press('Escape')
         await dialog.waitFor({ state: 'detached' })
-        await seen('0.62.0')
+        await seen('0.63.0')
       }
 
       // A slide's button leads to the feature and closes the window.
-      await reset('0.61.0')
+      await reset('0.62.0')
       await page.reload()
-      await slide('1 sur 5').getByRole('button', { name: 'Aller dans À propos' }).click()
-      await page.waitForURL(/\/settings\/a-propos$/)
+      await slide(`1 sur ${of}`).getByRole('button', { name: 'Ajouter un jeton GitHub' }).click()
+      await page.waitForURL(/\/settings\/git$/)
       await dialog.waitFor({ state: 'detached' })
-      await seen('0.62.0')
+      await seen('0.63.0')
 
       // Releases without highlights: the notes alone, the newest open, the others folded. Taken
       // among the newest notes, the ones the web bundles (BUNDLED_RELEASES in vite.config.ts).
@@ -216,10 +218,10 @@ try {
       await dialog.waitFor({ state: 'detached' })
 
       // Switched off: the update passes silently.
-      await stubVersion(context, '0.62.0')
-      await reset('0.61.0', false)
+      await stubVersion(context, '0.63.0')
+      await reset('0.62.0', false)
       await page.goto(origin)
-      await seen('0.62.0')
+      await seen('0.63.0')
       await absent()
 
       // Settings › Release notes: replay the installed line, switch the window back on.
@@ -231,11 +233,11 @@ try {
       await settled(async () => (await whatsNew()).showAfterUpdate, `${tag}: switched on`)
       await settled(async () => (await toggle.getAttribute('aria-checked')) === 'true', `${tag}: switch shows on`)
       await page.screenshot({ path: join(shots, `settings-${tag}.png`) })
-      await page.getByRole('button', { name: 'Revoir les nouveautés de la 0.62' }).click()
-      await slide('1 sur 5').getByRole('heading', { name: 'Une discussion de bienvenue' }).waitFor()
+      await page.getByRole('button', { name: 'Revoir les nouveautés de la 0.63' }).click()
+      await slide(`1 sur ${of}`).getByRole('heading', { name: 'Les agents suivent leurs PR' }).waitFor()
       await dialog.getByRole('button', { name: 'Fermer' }).click()
       await dialog.waitFor({ state: 'detached' })
-      assert.equal((await whatsNew()).lastSeenVersion, '0.62.0', 'a replay leaves the mark where it was')
+      assert.equal((await whatsNew()).lastSeenVersion, '0.63.0', 'a replay leaves the mark where it was')
 
       assert.deepEqual(errors, [])
       await context.close()
