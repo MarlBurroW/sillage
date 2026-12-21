@@ -195,3 +195,123 @@ export function welcomeCover(
 
   return sky + beam + water + route + hails + tower
 }
+
+// v0.63.0 follows pull requests: a boat leaves the main course for a lock,
+// the beacon on the lock calls it back round to fix and return, and the
+// keeper on the quay decides when the gate opens.
+export function pullRequestCover(
+  { dark, paper, blue, indigo, warm, edge, bright, border },
+  { many, round, group, line, seg, shape, box, dot, symbol, cross },
+  { sun, constellation, ranges, lake, forest, markers, boat },
+) {
+  const navy = dark ? '#172f6d' : '#1a3589'
+  const steel = dark ? '#769ae8' : '#e5eeff'
+  const gold = '#ffcb82'
+  const orange = 'url(#sail)'
+  const sky =
+    box(0, 0, 1000, 600, 0, paper) +
+    box(0, 0, 1000, 380, 0, 'url(#glow)') +
+    group(box(0, 0, 1000, 380, 0, 'url(#grid)'), '', 0.17) +
+    group(sun, 'translate(176 138) scale(.6) translate(-364 -206)') +
+    group(constellation, 'translate(21 -20) scale(.77)') +
+    line('M-3 232H97m-46 -10h45m14 0h36m-66 16h101M858 121h63m-87 9h43m9 0h114', edge, 2, 0.8) +
+    many(5, (i) => cross(100 + i * 200, 39, 5, blue, 0.48)) +
+    line('M29 193H971M300 112V379', edge, 1, 0.52, 'stroke-dasharray="3 7"') +
+    group(ranges + markers, 'translate(0 76) scale(1 .8)', 0.67) +
+    lake +
+    forest
+
+  // The courses on the water: the main one, the branch the boat took, the
+  // loop it sails back round to push its fix, and the merge past the gate.
+  const knot = (x, y, r = 9, mark = blue) => dot(x, y, r, paper, blue, 3) + dot(x, y, r * 0.42, mark)
+  const courses =
+    line('M-10 562H1010', blue, 3) +
+    line('M54 562C112 562 96 488 156 488H352', blue, 3) +
+    line('M336 488C340 556 214 560 214 520C214 498 236 489 270 488', indigo, 2.2, 0.8, 'stroke-dasharray="5 8"') +
+    line('M258 480L272 488L258 496', indigo, 2.6, 0.9) +
+    line('M466 488H508M806 490C852 492 852 562 892 562', blue, 2.2, 0.75, 'stroke-dasharray="4 9"') +
+    knot(54, 562) + knot(250, 562, 7) + knot(560, 562, 7) + knot(740, 562, 7) +
+    dot(892, 562, 12, paper, blue, 3) + dot(892, 562, 20, 'none', edge, 2, 0.6) +
+    knot(274, 548, 8, warm) + dot(274, 548, 15, 'none', warm, 2, 0.6)
+
+  const water =
+    many(4, (i) => {
+      const rx = 150 + i * 46
+      const ry = 12 + i * 8
+      return line(`M${640 - rx} 484a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0`, blue, 1.8 - i * 0.3, 0.55 - i * 0.11)
+    }) +
+    many(30, (i) => {
+      const x = 548 + Math.sin(i * 7) * (30 - i * 0.7)
+      const width = (80 - 2 * i) * (1 + Math.cos(i * 17) * 0.6)
+      const y = round(492 + i * 2.6)
+      return seg(round(x - width / 2), y, round(x + width / 2), y, i % 4 ? warm : blue, i % 4 ? 2 : 3, 0.66 - i * 0.02)
+    }) +
+    group(boat, 'translate(412 478) scale(.3) translate(-515 -492)')
+
+  // The beacon calls the boat back: its light and hails reach over the water.
+  const beam =
+    '<linearGradient id="beacon" x1="1" x2="0">' +
+    `<stop stop-color="${warm}" stop-opacity="${dark ? 0.3 : 0.24}"/><stop offset="1" stop-color="${warm}" stop-opacity="0"/>` +
+    '</linearGradient>' +
+    shape('M548 206L300 176V300L548 216Z', 'url(#beacon)') +
+    dot(548, 208, 64, 'url(#sunlight)')
+  const hails = ['M514 186Q504 208 514 230', 'M494 168Q476 208 494 248', 'M472 150Q446 208 472 266']
+    .map((d, i) => line(d, paper, 10, 0.77) + line(d, blue, 6 - i, 1 - i * 0.12))
+    .join('')
+  const beacon =
+    shape('M538 290L541.5 228H554.5L558 290Z', steel, border, 2.6) +
+    shape('M539.6 262L540.7 244H555.3L556.4 262Z', orange) +
+    line('M545 232V286', bright, 2, 0.6) +
+    box(532, 220, 32, 10, 3, navy, border, 2.4) +
+    box(536, 196, 24, 24, 5, gold, border, 2.4) +
+    dot(548, 208, 6.5, warm) + dot(548, 208, 2.6, bright) +
+    shape('M530 198L548 181L566 198Z', navy, border, 2.4) + dot(548, 177, 3.6, gold, border, 2)
+
+  // The lock: two piers, a closed pair of gates and their balance beams,
+  // painted like a barrier across the course.
+  const pier = (x) =>
+    box(x, 302, 48, 180, 4, navy, border, 3) +
+    many(5, (i) => line(`M${x + 3} ${332 + i * 30}H${x + 45}M${x + (i % 2 ? 16 : 32)} ${302 + i * 30}V${332 + i * 30}`, steel, 1.6, 0.35)) +
+    box(x - 7, 290, 62, 15, 4, steel, border, 2.6)
+  const leaf = (x, flip) =>
+    box(x, 320, 72, 160, 2, steel, border, 2.6) +
+    many(5, (i) => line(`M${x + 4} ${344 + i * 24}H${x + 68}`, navy, 1.4, 0.3)) +
+    line(flip ? `M${x + 66} 444L${x + 8} 328` : `M${x + 6} 444L${x + 64} 328`, navy, 4)
+  const beamBar = (from, to) => {
+    const left = Math.min(from, to)
+    const width = Math.abs(to - from)
+    return box(left, 293, width, 12, 6, bright, border, 2.6) +
+      many(Math.floor(width / 34), (i) => box(round(left + 9 + i * 34), 295, 16, 8, 2, navy))
+  }
+  const gate =
+    shape('M498 492Q504 472 530 474H750Q776 472 782 492Z', navy, border, 3) +
+    leaf(568, false) + leaf(640, true) +
+    box(570, 450, 140, 28, 0, blue, 'none', 1) + box(570, 450, 140, 28, 0, paper, 'none', 1) +
+    group(box(570, 450, 140, 28, 0, blue), '', 0.28) + line('M570 450H710', blue, 2.4) +
+    line('M640 320V478', border, 4) +
+    pier(520) + pier(712) +
+    box(566, 308, 148, 12, 3, navy, border, 2.6) +
+    line('M568 290H712M580 290V308M610 290V308M640 290V308M670 290V308M700 290V308', border, 2.4) +
+    box(590, 274, 12, 16, 2, steel, border, 2.2) + box(678, 274, 12, 16, 2, steel, border, 2.2) +
+    beamBar(606, 448) + beamBar(674, 858)
+
+  // The keeper's quay and hut, and the keeper at the end of the beam.
+  const quay =
+    many(4, (i) => line(`M${800 + i * 62} 324V${472 - (i % 2) * 8}`, border, 3.4)) +
+    line('M800 390L862 420L924 390L986 420', border, 1.8, 0.45) +
+    box(760, 318, 260, 10, 2, navy, border, 2.6) +
+    group(
+      shape('M0 62V24L32 0L64 24V62Z', steel, border, 3) +
+      box(24, 36, 16, 26, 3, navy, border, 2.2) +
+      box(8, 28, 12, 12, 2, gold, border, 2) + box(44, 28, 12, 12, 2, gold, border, 2) +
+      line('M-6 26L32 -3L70 26', border, 4) + line('M50 8V-6', border, 3.4),
+      'translate(918 256)') +
+    group(
+      dot(0, -42, 8, navy, border, 2.4) +
+      shape('M-9 -30Q0 -34 9 -30L11 -2H-11Z', navy, border, 2.4) +
+      line('M-5 -2V6M5 -2V6', border, 3.4) +
+      line('M-8 -24L-24 -18M8 -26L-20 -22', border, 3.2),
+      'translate(884 318) scale(1.15)')
+
+  return sky + beam + water + courses + gate + quay + hails + beacon
+}

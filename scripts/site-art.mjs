@@ -2,7 +2,7 @@
 // Run with --check to verify the committed sheets without rewriting them.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { capabilityDrawings } from './site-art-capabilities.mjs'
-import { voiceCover, welcomeCover } from './site-art-devblog.mjs'
+import { pullRequestCover, voiceCover, welcomeCover } from './site-art-devblog.mjs'
 import { fleetDrawing } from './site-art-fleet.mjs'
 import { firstSession, guideBook } from './site-art-journey.mjs'
 import { pageDrawings } from './site-art-pages.mjs'
@@ -495,7 +495,7 @@ for (const mode of ['lake', 'light', 'dark']) {
       { many, round, group, line, seg, shape, box, dot, symbol, mountain, pineAt, steady },
     )
     const bounds = '<clipPath id="plate"><rect width="640" height="224"/></clipPath>'
-    emit('work.svg', svg(640, 9 * 224, plates, style + defs + tree + bounds).replace('<svg ', '<svg id="night" data-lake="" '))
+    emit('work.svg', svg(640, 10 * 224, plates, style + defs + tree + bounds).replace('<svg ', '<svg id="night" data-lake="" '))
   }
 
   // Detailed contours merge at the scale of the window and laptop screen.
@@ -919,4 +919,11 @@ for (const mode of ['lake', 'light', 'dark']) {
     { sun, constellation, ranges, lake, forest, markers, boat },
   )
   emit('devblog-welcome-' + mode + '.svg', svg(1000, 600, welcome, defs + tree))
+
+  const pullRequests = pullRequestCover(
+    { dark, paper, blue, indigo, warm, edge, bright, border },
+    { many, round, group, line, seg, shape, box, dot, symbol, cross },
+    { sun, constellation, ranges, lake, forest, markers, boat },
+  )
+  emit('devblog-pull-requests-' + mode + '.svg', svg(1000, 600, pullRequests, defs + tree))
 }
