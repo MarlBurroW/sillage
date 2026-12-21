@@ -257,7 +257,43 @@ export function capabilityDrawings(
     line('M196 158H270', indigo, 1.2, .7) + line('M202 148H264', bright, 2, .7) +
     box(229, 152, 10, 11, 2, warm, indigo, 1.1)
 
-  return [channel, graph, devices, book, clock, plot, welcome, aside, mast].map((drawing, i) => {
+  // A pull request leaves the main course for a lock. The beacon on the lock
+  // sends the same boat round to fix and come back, and the gate opens only
+  // when its keeper says. The route past the gate is not sailed yet.
+  const keeper = group(
+    ellipse(18, 41, 28, 3, edge, .4) +
+    shape('M0 38V16L18 1L36 16V38Z', bg, indigo, 1.5) +
+    box(14, 24, 10, 14, 2, shade, indigo, 1.2) +
+    box(5, 18, 7, 7, 1.5, ice, indigo, 1.1) + box(24, 18, 7, 7, 1.5, ice, indigo, 1.1) +
+    line('M-4 18L18 -1.5L40 18', indigo, 2.2) + line('M28 6V-2', indigo, 2) +
+    line('M-12 38H48', blue, 1.2, .8),
+    'translate(478 14)')
+  const beacon = group(
+    glow(0, -30, 32) +
+    line('M-14 -38Q-19 -30 -14 -22M-21 -43Q-29 -30 -21 -17M14 -38Q19 -30 14 -22M21 -43Q29 -30 21 -17', blue, 1.3, .8) +
+    shape('M-6 0L-3.5 -22H3.5L6 0Z', bg, indigo, 1.3) + line('M-4.6 -9H4.6', indigo, 1, .7) +
+    box(-6, -26, 12, 5, 1.5, bg, indigo, 1.1) + dot(0, -30.5, 4.2, warm) + shape('M-5 -34L0 -39L5 -34Z', indigo),
+    'translate(288 62) scale(1.3)')
+  const lock =
+    shore('translate(-26 -14) scale(.8 .6)') + shore('translate(664 238) scale(-.86 -.62)') +
+    line('M-2 34H226M424 14V214M576 132H642M86 104V214', edge, 1, .6, dash) +
+    cross(86, 34, 4) + cross(576, 214, 4) + cross(262, 210, 3) + cross(612, 62, 3) + cross(176, 60, 3) +
+    ripples(26, 128, 22) + ripples(180, 214, 30) + ripples(470, 210, 26) + ripples(566, 98, 18) +
+    line('M-10 188H650', blue, 1.65) +
+    line('M140 188C188 188 184 96 232 96H410', blue, 1.65) +
+    box(286, 69, 130, 54, 0, shade) + line('M306 79h22m6 0h4M370 113h26', edge, 1, .7) +
+    box(282, 62, 140, 7, 2, bg, indigo, 1.4) + box(282, 123, 140, 7, 2, bg, indigo, 1.4) +
+    line('M280 96C284 156 212 160 212 124C212 108 226 97 248 96', indigo, 1.3, .75, 'stroke-dasharray="3 5"') +
+    line('M240 91L248 96L240 101', indigo, 1.5, .85) +
+    line('M432 96H466C508 96 510 188 552 188', edge, 1.3, .9, 'stroke-dasharray="3 6"') +
+    line('M431 61L478 48M431 131L478 146', indigo, 3.8) + line('M431 61L478 48M431 131L478 146', bright, 1, .5) +
+    box(416, 55, 16, 16, 3, shade, indigo, 1.5) + box(416, 121, 16, 16, 3, shade, indigo, 1.5) +
+    line('M424 71L409 96L424 121', indigo, 3.6) + line('M421 75L411 96', bright, 1.1, .6) +
+    keeper + beacon +
+    knot(52, 188, 5.5) + knot(140, 188, 7) + knot(300, 188, 5) + knot(436, 188, 5) +
+    dot(552, 188, 9, bg, indigo, 1.4) + dot(552, 188, 13, 'none', edge, 1, .6)
+
+  return [channel, graph, devices, book, clock, plot, welcome, aside, mast, lock].map((drawing, i) => {
     const inset = [1, 2, 3, 4, 7, 8].includes(i) ? 160 : 0
     return group(`<g clip-path="url(#plate)">${group(drawing, `translate(${inset} 0)`)}</g>`,
       `translate(0 ${i * 224})`)
