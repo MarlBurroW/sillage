@@ -156,9 +156,6 @@ const PASTE_AS_FILE_CHARS = 4000
 /** As in the thread: a pointer passing over a card or session label does not open its preview. */
 const ENTITY_HOVER_DELAY_MS = 250
 
-/** Beyond this height scroll the field instead of consuming the conversation. */
-const MAX_TEXTAREA_PX = 200
-
 /**
  * Font, padding and line height shared by the textarea and its highlight layer, which must wrap
  * identically. Every field grows on touch screens (`index.css`): the layer has to be told.
@@ -386,6 +383,7 @@ export const Composer = memo(function Composer({
   const trail = useRef<HTMLDivElement>(null)
   const [narrow, setNarrow] = useState(false)
   const [split, setSplit] = useState(false)
+  const [micBelow, setMicBelow] = useState(false)
   /** A dictation shows in place of most of the toolbar. */
   const barTaken = useRef(false)
   const measureBar = useCallback(() => {
@@ -395,11 +393,15 @@ export const Composer = memo(function Composer({
     setNarrow(width < NARROW_BAR_PX)
     // What it hides comes back where it was: nothing jumps around the words being dictated.
     if (barTaken.current) return
+    // Reserve two touch targets for Add and Dictate. Measuring the space left by the send
+    // actions avoids oscillating as the microphone moves in and out of the first row.
+    const available = width - trail.current.offsetWidth
+    setMicBelow(available < 2 * (44 + BAR_GAP_PX))
     // Chip natural widths do not change with collapse because they do not shrink, preventing
     // oscillation when compared with available space.
     const chips = [...prefs.current.children] as HTMLElement[]
     const natural = chips.reduce((sum, chip) => sum + chip.offsetWidth, 0) + BAR_GAP_PX * Math.max(0, chips.length - 1)
-    const free = width - lead.current.offsetWidth - trail.current.offsetWidth - BAR_GAP_PX * 2
+    const free = available - lead.current.offsetWidth - BAR_GAP_PX * 2
     setSplit(width < NARROW_BAR_PX || natural > free)
   }, [])
   // The bar's own width (window, sidebar, panel), and the tools on either side, whose boxes do not
@@ -411,12 +413,13 @@ export const Composer = memo(function Composer({
     return () => observer.disconnect()
   }, [measureBar])
 
-  // CSS can cap the field further as the visual viewport shrinks, even without a new keystroke.
-  useEffect(() => {
+  // Older engines lack field-sizing. Their integer scrollHeight can round a line down at
+  // fractional zoom, so leave a pixel for the remainder. CSS caps both paths.
+  useLayoutEffect(() => {
     const node = textarea.current
-    if (!node) return
+    if (!node || CSS.supports('field-sizing', 'content')) return
     node.style.height = 'auto'
-    node.style.height = `${Math.min(node.scrollHeight, MAX_TEXTAREA_PX)}px`
+    node.style.height = `${node.scrollHeight + 1}px`
   }, [text])
 
   // Persist drafts during editing rather than unmounting: a component removed by routing can no
@@ -1152,6 +1155,7 @@ export const Composer = memo(function Composer({
   const showStop = running && !disabled
   const showTalk = !quiet && !dictating && (!narrow || (!canSend && !running))
   const separate = split && !plain && !quiet
+  const micByModel = narrow && separate && micBelow
   // Keep the tab order in reading order when the settings move below the send buttons.
   const preferences = (
     <div key="preferences" ref={prefs} className={cx(
@@ -1162,6 +1166,7 @@ export const Composer = memo(function Composer({
     )}>
       {!quiet && !plain ? <>
         <ComposerQuickSettings {...settingsProps} />
+        {micByModel ? dictate : null}
         {narrow ? null : <ComposerSettingsButton {...settingsProps} />}
         {context ? <span className={cx('flex shrink-0 items-center px-1', separate && 'ml-auto')}><ContextMeter context={context} /></span> : null}
       </> : null}
@@ -1170,17 +1175,7 @@ export const Composer = memo(function Composer({
   return (
     // The page owns the safe-area inset (pb-safe): adding another here would reserve it twice.
     <div className={cx('shrink-0', concentration && 'sg-concentration-composer', variant === 'thread' && 'px-3 pt-1 pb-[clamp(0px,var(--sg-app-height,100dvh)_-_32rem,1.5rem)]')}>
-      {signalRow || showStop ? (
-        <div className={cx('mx-auto flex sg-conversation-width items-center gap-2 pl-1.5', !showStop && 'pb-2')}>
-          {signalRow}
-          {showStop ? (
-            <TooltipButton type="button" onClick={onInterrupt} title={t('composer.interrupt')}
-              className="ml-auto flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-ink-soft hover:bg-critical/10 hover:text-critical focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11">
-              <Square size={11} fill="currentColor" />{t('composer.stop')}
-            </TooltipButton>
-          ) : null}
-        </div>
-      ) : null}
+      {signalRow ? <div className="mx-auto sg-conversation-width px-1.5 pb-2">{signalRow}</div> : null}
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -1275,50 +1270,50 @@ export const Composer = memo(function Composer({
           />
 
           <div ref={field} className="relative">
-          <ComposerHighlights text={text} ranges={highlights} textarea={textarea} className={TEXT_BOX} />
-          <textarea
-            ref={textarea}
-            data-composer-input
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value)
-              syncToken(event.target.value, event.target.selectionStart)
-            }}
-            // The cursor can enter or leave existing @ mentions without text changes: suggestions
-            // follow cursor movement too.
-            onSelect={(event) => {
-              if (!keepCaretOutside(event.currentTarget)) syncToken(event.currentTarget.value, event.currentTarget.selectionStart)
-            }}
-            onPointerDown={() => { pointerCaret.current = true }}
-            onBlur={(event) => {
-              lastCaret.current = event.currentTarget.selectionStart
-              setToken(null)
-              setCardToken(null)
-              setSessionToken(null)
-              setSigil(null)
-              setEntityPreview(null)
-            }}
-            onMouseMove={hoverField}
-            onMouseLeave={leaveField}
-            onScroll={() => setEntityPreview(null)}
-            onKeyDown={onKeyDown}
-            onPaste={onPaste}
-            aria-controls={sessionToken ? 'session-suggestions' : undefined}
-            aria-activedescendant={sessionToken && sessionSuggestions[active] ? `session-option-${active}` : undefined}
-            rows={1}
-            disabled={disabled}
-            readOnly={departing !== null}
-            placeholder={dictating ? t(dictation.live ? 'composer.dictate.placeholder.live' : 'composer.dictate.placeholder.after') : placeholder}
-            className={cx(
-              // Leave room for the header, turn controls and settings above the phone keyboard.
-              'relative w-full resize-none bg-transparent [--field-limit:clamp(2.75rem,var(--sg-app-height,100dvh)_-_21rem,200px)] max-h-[var(--field-limit)]',
-              TEXT_BOX,
-              'text-ink outline-none',
-              'placeholder:text-ink-faint disabled:opacity-60',
-              variant === 'draft' && 'min-h-[min(7rem,var(--field-limit))]',
-            )}
-          />
-          {entityPreviewNode}
+            <ComposerHighlights text={text} ranges={highlights} textarea={textarea} className={TEXT_BOX} />
+            <textarea
+              ref={textarea}
+              data-composer-input
+              value={text}
+              onChange={(event) => {
+                setText(event.target.value)
+                syncToken(event.target.value, event.target.selectionStart)
+              }}
+              // The cursor can enter or leave existing @ mentions without text changes: suggestions
+              // follow cursor movement too.
+              onSelect={(event) => {
+                if (!keepCaretOutside(event.currentTarget)) syncToken(event.currentTarget.value, event.currentTarget.selectionStart)
+              }}
+              onPointerDown={() => { pointerCaret.current = true }}
+              onBlur={(event) => {
+                lastCaret.current = event.currentTarget.selectionStart
+                setToken(null)
+                setCardToken(null)
+                setSessionToken(null)
+                setSigil(null)
+                setEntityPreview(null)
+              }}
+              onMouseMove={hoverField}
+              onMouseLeave={leaveField}
+              onScroll={() => setEntityPreview(null)}
+              onKeyDown={onKeyDown}
+              onPaste={onPaste}
+              aria-controls={sessionToken ? 'session-suggestions' : undefined}
+              aria-activedescendant={sessionToken && sessionSuggestions[active] ? `session-option-${active}` : undefined}
+              rows={1}
+              disabled={disabled}
+              readOnly={departing !== null}
+              placeholder={dictating ? t(dictation.live ? 'composer.dictate.placeholder.live' : 'composer.dictate.placeholder.after') : placeholder}
+              className={cx(
+                // Leave room for the header, turn controls and settings above the phone keyboard.
+                'relative block w-full field-sizing-content resize-none overflow-y-auto bg-transparent [--field-limit:clamp(2.75rem,var(--sg-app-height,100dvh)_-_21rem,200px)] max-h-[var(--field-limit)]',
+                TEXT_BOX,
+                'text-ink outline-none',
+                'placeholder:text-ink-faint disabled:opacity-60',
+                variant === 'draft' && 'min-h-[min(7rem,var(--field-limit))]',
+              )}
+            />
+            {entityPreviewNode}
           </div>
 
           <div ref={bar} className="flex flex-wrap items-center gap-1">
@@ -1349,16 +1344,26 @@ export const Composer = memo(function Composer({
               )}
               {quiet && !dictating ? (
                 <ComposerSettingsButton {...settingsProps} concentration onPinnedChange={undefined} feedback={<>{configFeedback}{context ? <ContextMeter context={context} /> : null}</>} />
-              ) : dictate}
+              ) : micByModel ? null : dictate}
               {showTalk && !narrow ? talkButton : null}
               {narrow || quiet || plain || dictating ? null : (
                 <span aria-hidden className={cx('mx-0.5 h-4 w-px bg-line', separate && 'invisible')} />
               )}
             </div>
             {separate ? null : preferences}
-            {dictating ? <DictationStrip state={dictation.state} takeLevel={dictation.takeLevel} className="min-w-0 flex-1" /> : null}
+            {dictating ? <DictationStrip state={dictation.state} takeLevel={dictation.takeLevel} className="min-w-16 flex-1" /> : null}
             <div ref={trail} className="ml-auto flex shrink-0 items-center gap-1">
               {showTalk && narrow ? talkButton : null}
+              {/* Leave the right edge to Send even if the turn ends just before a click. */}
+              {showStop ? <>
+                <TooltipButton type="button" onClick={onInterrupt} aria-label={t('composer.stop')} title={t('composer.interrupt')}
+                  className="group/stop flex size-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-11">
+                  <span className="flex size-9 items-center justify-center rounded-full border border-line-strong bg-surface-high text-ink group-hover/stop:border-critical/50 group-hover/stop:bg-critical/10 group-hover/stop:text-critical">
+                    <Square size={14} fill="currentColor" />
+                  </span>
+                </TooltipButton>
+                <span aria-hidden className="h-4 w-px bg-line-strong @[24rem]:mx-1" />
+              </> : null}
               {running && onSteer && !(narrow && dictating) ? (
                 <TooltipButton
                   type="button"
@@ -1366,9 +1371,9 @@ export const Composer = memo(function Composer({
                   onClick={() => leave('steer')}
                   aria-keyshortcuts="Meta+Enter Control+Enter"
                   title={t('composer.steer.hint', { mod: MOD })}
-                  className="flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[0.8125rem] font-medium text-accent transition-colors hover:bg-accent-wash focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-45 pointer-coarse:min-h-11"
+                  className="flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-1 text-[0.8125rem] font-medium text-accent transition-colors hover:bg-accent-wash focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-45 pointer-coarse:min-h-11 @[22rem]:px-2"
                 >
-                  <FastForward size={16} className="hidden @[21rem]:block" />
+                  <FastForward size={16} className="hidden @[24rem]:block" />
                   {t('composer.steer.aria')}
                 </TooltipButton>
               ) : null}
@@ -1380,7 +1385,7 @@ export const Composer = memo(function Composer({
                 className={cx(
                   'flex shrink-0 items-center justify-center gap-2 gradient-accent text-accent-ink transition-[filter,opacity] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                   'disabled:pointer-events-none disabled:opacity-40',
-                  running ? 'min-h-9 rounded-xl px-2 text-[0.8125rem] font-semibold pointer-coarse:min-h-11 @[24rem]:px-3.5' : 'size-9 rounded-full pointer-coarse:size-11',
+                  running ? 'min-h-9 rounded-xl px-1.5 text-[0.8125rem] font-semibold pointer-coarse:min-h-11 @[22rem]:px-2 @[26rem]:px-3.5' : 'size-9 rounded-full pointer-coarse:size-11',
                   !running && narrow && !canSend && !dictating && voiceOn && !quiet && 'hidden',
                 )}
               >

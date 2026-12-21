@@ -1,5 +1,5 @@
 ---
-source: 3bfff339a940
+source: bbe54eeaad4c
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -91,7 +91,7 @@ Par défaut, la barre montre le CLI, le quota, les tokens, les agents en cours e
 
 ## Dicter un prompt
 
-Clique sur {{ui:composer.dictate.start}} (le micro) et parle. Tes mots s'écrivent au curseur à mesure que tu les dis, soulignés tant qu'ils peuvent changer. Clique sur {{ui:composer.dictate.stop}}, ou appuie sur <kbd>Échap</kbd>, quand tu as fini.
+Clique sur {{ui:composer.dictate.start}} (le micro) et parle. Sur petit écran, le micro passe à côté du modèle quand les boutons d’envoi ont besoin de place. Tes mots s'écrivent au curseur à mesure que tu les dis, soulignés tant qu'ils peuvent changer. Clique sur {{ui:composer.dictate.stop}}, ou appuie sur <kbd>Échap</kbd>, quand tu as fini.
 
 - **Envoyer sans arrêter d'abord** : appuie sur <kbd>Entrée</kbd>. Le message attend tes derniers mots, puis part.
 - **Continuer à la main** : tape. Le micro se ferme, et ce que tu as dit reste à sa place.

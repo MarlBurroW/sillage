@@ -45,7 +45,7 @@ Appuie sur <kbd>Entrée</kbd> pour envoyer, <kbd>Maj</kbd> <kbd>Entrée</kbd> po
 - **Mettre en file** : clique sur **Après le tour** ou appuie sur <kbd>Entrée</kbd>. Le message est gardé sur le serveur avec ses pièces jointes et livré à la fin du tour, même après un redémarrage. Il apparaît sous **File d’envoi**.
 - **Infléchir** : clique sur **Maintenant** pour envoyer ton message pendant le tour en cours. Quand ce bouton est disponible, tu peux aussi utiliser <kbd>⌘</kbd> <kbd>Entrée</kbd> sur Mac ou <kbd>Ctrl</kbd> <kbd>Entrée</kbd> ailleurs. Pour un message déjà en file, clique sur **Infléchir maintenant, sans attendre la fin du tour**.
 - **Reprendre ou retirer** : sur un message en file, **Modifier : le reprendre dans le composeur** le remet dans le composeur, et **Retirer ce message de la file** l'enlève.
-- **Interrompre** : clique sur **Arrêter** à côté de l’activité, au-dessus du composeur. Le texte que tu as tapé reste dans le champ.
+- **Interrompre** : sous le champ de saisie, clique sur **Arrêter** (le carré à gauche des boutons d’envoi). Tu gardes ton brouillon.
 
 Tu peux infléchir un tour avec Claude Code, Codex, OpenCode et Grok Build. GitHub Copilot CLI le permet à partir de la version 1.0.125. Les versions antérieures gardent le message en file d'attente. Avec Google Antigravity, tu peux mettre un message en file ou interrompre le tour.
 

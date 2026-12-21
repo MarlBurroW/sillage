@@ -88,7 +88,7 @@ By default the line shows the CLI, quota, tokens, running agents and the shortcu
 
 ## Dictate a prompt
 
-Click **Dictate a message** (the microphone) and speak. Your words are written at the cursor as you say them, underlined for as long as they may change. Click **Stop dictation**, or press <kbd>Esc</kbd>, when you are done.
+Click **Dictate a message** (the microphone) and speak. On small screens, the microphone moves next to the model when the send controls need more room. Your words are written at the cursor as you say them, underlined for as long as they may change. Click **Stop dictation**, or press <kbd>Esc</kbd>, when you are done.
 
 - **Send without stopping first**: press <kbd>Enter</kbd>. The message waits for your last words, then leaves.
 - **Go on by hand**: type. The microphone closes, and what you said stays in place.

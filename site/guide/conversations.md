@@ -45,7 +45,7 @@ Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line
 - **Queue**: click **After this turn** or press <kbd>Enter</kbd>. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under **Message queue**.
 - **Steer**: click **Now** to send a message during the current turn. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click **Steer now, without waiting for the turn to end**.
 - **Take back or remove**: on a queued message, **Edit: take it back into the composer** puts it back in the composer, and **Remove this message from the queue** drops it.
-- **Interrupt**: click **Stop** beside the activity above the composer. Text you typed stays in the field.
+- **Interrupt**: click **Stop** (the square to the left of the send controls below the message field). Your draft stays in the field.
 
 Claude Code, Codex, OpenCode and Grok Build accept instructions during a turn. GitHub Copilot CLI supports steering from version 1.0.125. Older versions keep the message in the queue. With Google Antigravity, you can queue a message or interrupt the turn.
 

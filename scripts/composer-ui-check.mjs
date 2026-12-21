@@ -304,6 +304,22 @@ try {
       assert.equal(await page.getByRole('button', { name: /^Dicter/ }).count(), 1)
     }
 
+    if (!touch) {
+      // Fractional line boxes can overflow even with identical integer scrollHeight and clientHeight.
+      await field.evaluate((node) => { node.style.zoom = '1.5' })
+      await field.fill('Une ligne')
+      const scroll = () => field.evaluate((node) => {
+        node.scrollTop = node.scrollHeight
+        return node.scrollTop
+      })
+      assert.equal(await scroll(), 0, 'One line at fractional zoom has no scrollbar')
+      await field.evaluate((node) => node.style.removeProperty('zoom'))
+      await field.fill('Long brouillon\n'.repeat(20))
+      assert.ok(await scroll() > 0, 'A draft taller than the limit scrolls')
+      await field.fill('Une ligne')
+      assert.equal(await scroll(), 0, 'Shrinking to one line removes the scrollbar')
+    }
+
     await field.fill('Brouillon conservé')
     await field.evaluate((node) => node.setSelectionRange(3, 9))
     let release
@@ -753,11 +769,23 @@ try {
     await field.fill('Une précision immédiate')
     assert.deepEqual(await queue.boundingBox(), queueBox, 'Typing keeps both actions in place')
     const stopBox = await stop.boundingBox()
-    assert.ok(stopBox.y + stopBox.height <= (await field.boundingBox()).y, 'Stop is separate from sending')
+    const textBox = await field.boundingBox()
+    const steerBox = await steer.boundingBox()
+    assert.ok(stopBox.y >= textBox.y + textBox.height && Math.abs(stopBox.y - queueBox.y) < 1, 'Stop shares the send row below the text')
+    assert.ok(stopBox.x + stopBox.width + 8 <= steerBox.x && steerBox.x + steerBox.width <= queueBox.x, 'Stop is separated from both send actions')
+    assert.ok(Math.abs((await insert.boundingBox()).y - stopBox.y) < 1, 'The add button fits on the same row')
+    assert.ok(stopBox.width >= (touch ? 44 : 36) && stopBox.height >= (touch ? 44 : 36))
     assert.ok(queueBox.x + queueBox.width <= viewport.width)
-    assert.ok(Math.abs((await steer.boundingBox()).y - queueBox.y) < 1)
+    assert.ok(Math.abs(steerBox.y - queueBox.y) < 1)
+    await field.fill('Une précision\nsur plusieurs\nlignes')
+    assert.deepEqual(await stop.boundingBox(), stopBox, 'A growing draft leaves Stop in place')
+    await field.fill('Une précision immédiate')
     if (narrow) {
-      assert.ok((await chip().boundingBox()).y >= queueBox.y + queueBox.height)
+      const modelBox = await chip().boundingBox()
+      assert.ok(modelBox.y >= queueBox.y + queueBox.height)
+      const mic = await page.getByRole('button', { name: /^Dicter/ }).boundingBox()
+      const row = viewport.width === 320 ? modelBox : stopBox
+      assert.ok(Math.abs(mic.y + mic.height / 2 - row.y - row.height / 2) < 1, 'Only the smallest phone needs the microphone beside the model')
       await field.fill('A long draft on a small phone.\n'.repeat(12))
       await page.evaluate(() => document.documentElement.style.setProperty('--sg-app-height', '375px'))
       await page.waitForFunction(() => document.querySelector('textarea').scrollHeight > 200)
@@ -790,6 +818,9 @@ try {
     const uncertain = 'Renvoyer le même brouillon'
     const send = page.getByRole('button', { name: 'Envoyer le message', exact: true })
     await field.fill(uncertain)
+    const sendBox = await send.boundingBox()
+    assert.ok(Math.abs(sendBox.x + sendBox.width - queueBox.x - queueBox.width) < 1, 'Send keeps the right edge when the turn ends')
+    assert.ok(stopBox.x + stopBox.width < sendBox.x, 'Send never takes the place of Stop')
     await send.click()
     await page.waitForFunction(value => document.querySelector('textarea')?.value === value, uncertain)
     const lostId = messages.at(-1).clientMessageId

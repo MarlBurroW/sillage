@@ -88,7 +88,7 @@ Par défaut, la barre montre le CLI, le quota, les tokens, les agents en cours e
 
 ## Dicter un prompt
 
-Clique sur **Dicter un message** (le micro) et parle. Tes mots s'écrivent au curseur à mesure que tu les dis, soulignés tant qu'ils peuvent changer. Clique sur **Arrêter la dictée**, ou appuie sur <kbd>Échap</kbd>, quand tu as fini.
+Clique sur **Dicter un message** (le micro) et parle. Sur petit écran, le micro passe à côté du modèle quand les boutons d’envoi ont besoin de place. Tes mots s'écrivent au curseur à mesure que tu les dis, soulignés tant qu'ils peuvent changer. Clique sur **Arrêter la dictée**, ou appuie sur <kbd>Échap</kbd>, quand tu as fini.
 
 - **Envoyer sans arrêter d'abord** : appuie sur <kbd>Entrée</kbd>. Le message attend tes derniers mots, puis part.
 - **Continuer à la main** : tape. Le micro se ferme, et ce que tu as dit reste à sa place.
