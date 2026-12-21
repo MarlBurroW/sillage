@@ -7,7 +7,7 @@
     <img src="art/devblog-pull-requests-light.svg" width="1000" height="600" alt="A sailboat waits at a closed lock gate while the beacon on the lock calls it round a dashed loop on the water, and the keeper on the quay holds the beam that opens the gate.">
   </picture>
 </header>
-<p>On Friday evening, in the Nimbus weather app, you ask an agent to keep the last forecast for when the phone loses its signal, then to open a pull request. During the night the tests fail. Until now, Monday started with the red check: open the log, find the session again, paste the error, ask for a fix, wait for the next run.</p>
+<p>One evening, in the Nimbus weather app, you ask an agent to keep the last forecast for when the phone loses its signal, then to open a pull request. During the night the tests fail. Until now, the next morning started with the red check: open the log, find the session again, paste the error, ask for a fix, wait for the next run.</p>
 
 <section id="watch">
   <h2>A watch that starts by itself</h2>
@@ -18,22 +18,40 @@
 <section id="rules">
   <h2>What wakes the agent</h2>
   <p>The project owner decides what each GitHub event does, in Project settings › <a href="guide/pull-requests.html#choose-a-reaction-for-each-event">Pull requests</a>. A failed CI check, a merge conflict and a request for changes wake the agent. Comments, approvals, a green CI, a merge or a closure only notify you.</p>
-  <!-- figure: pr-settings -->
+  <figure class="guide-shot">
+    <button class="shot crop" style="--a:1.16032;--ratio:1522/1050;--w:1;--x:0;--y:0" type="button" data-zoom disabled aria-label="Enlarge the pull request settings"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-063/pr-settings-dark.webp">
+      <img src="screenshots/devblog-063/pr-settings-light.webp" width="1522" height="1766" alt="Nimbus project settings for pull requests: Watch new agent PRs on, Agent autonomy set to Fix and push, and CI failed, Merge conflict and Changes requested set to Wake agent while the other events notify you." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>By default the agent wakes for a failed check, a conflict or requested changes, pushes its fix and leaves the merge to you.</figcaption>
+  </figure>
   <p>Under <a href="guide/pull-requests.html#decide-how-far-the-agent-can-go">Agent autonomy</a>, the default, Fix and push, lets the agent commit and push its fixes to the PR branch. Analysis only and Local fixes keep it from pushing. Push and auto-merge goes one step further, as you’ll see below. Members of a shared project can read these rules but not change them, and a woken agent keeps the permissions of its session.</p>
 </section>
 
 <section id="wake">
   <h2>The night the tests failed</h2>
   <p>At two in the morning, the <code>test</code> check fails in <code>forecast-cache.test.ts</code>: the cached forecast kept its time in local time. Sillage reads GitHub about every two minutes, so shortly after, it sends the failure to the session that opened the PR. The thread says why the session woke up and links to the PR.</p>
-  <!-- figure: pr-wake -->
+  <figure class="guide-shot">
+    <button class="shot crop" data-narrow style="--a:0.79336;--ratio:1926/1528;--w:1;--x:0;--y:0;--nratio:1380/625;--nw:0.71651;--nx:0.14019;--ny:0.30105" type="button" data-zoom disabled aria-label="Enlarge the woken session"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-063/pr-wake-dark.webp">
+      <img src="screenshots/devblog-063/pr-wake-light.webp" width="1926" height="1528" alt="The Offline forecast session in Nimbus: PR #128 opened at 6:46 PM, then at 2:14 AM a failed CI check wakes the agent, which explains the time zone bug, fixes it and pushes at 2:17 AM." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>At 2:14 the failed check wakes the session that opened the PR. By 2:17 the fix is pushed and CI runs again.</figcaption>
+  </figure>
   <p>That session already knows the branch, the tests it ran and why it wrote the cache this way, so nobody has to explain the context again. Before the agent acts, Sillage checks that the branch and the commit still match the PR. If the session is busy or waiting for your answer, the wake waits its turn, and reasons that arrive together go out as one message.</p>
   <p>There is a limit. Sillage stops before a fourth automatic correction in a row and pauses the watch with its reason, so a flaky test can’t keep an agent spending your quota all night.</p>
 </section>
 
 <section id="morning">
   <h2>In the morning, you merge</h2>
-  <p>Click #128 above the conversation. The watch details give the branch, the checks, the time of the last check and the watch history, from the failed run to the push and the green check.</p>
-  <!-- figure: pr-history -->
+  <p>Click #128 above the conversation. The watch details give the branch, the state of the checks and the time of the last check, then the watch history.</p>
+  <figure class="guide-shot">
+    <button class="shot" type="button" data-zoom disabled aria-label="Enlarge the watch details"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-063/pr-history-dark.webp">
+      <img src="screenshots/devblog-063/pr-history-light.webp" width="1120" height="1158" alt="Watch details for PR #128: checks passed, and a history showing the automatic watch started at 6:46 PM, the agent woken by a failed CI check at 2:14 AM, and a notification that CI passed at 2:31 AM." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>The night in three lines: the watch starts, the failed check wakes the agent, the checks pass on the new commit.</figcaption>
+  </figure>
   <p><a href="guide/pull-requests.html#review-a-watch-or-pause-it">Automations › Watched PRs</a> lists your watches across projects. Pause one there, resume it once you have fixed what stopped it, or stop it. Merging or closing the PR ends its watch.</p>
   <p>If the project allows Push and auto-merge, Sillage asks GitHub to merge, without an extra agent turn, once the PR is out of draft, approved where approvals are required, with at least one successful check, none failed or pending, and no request for changes still open. GitHub applies its own rules and merge queue. Stacked PRs need a manual merge, and a PR from a fork pauses its watch.</p>
   <p>Server keeps watching with your browser closed. Desktop watches while it runs and the computer is awake. Both pick their watches back up after a restart, and all six CLIs can use them. To pause every watch on your account, turn off Pull request monitoring in Settings › Features.</p>
@@ -42,7 +60,13 @@
 <section id="also">
   <h2>Also in this release</h2>
   <p>While a turn runs, the composer now gives you two ways to send. <a href="guide/conversations.html#send-queue-and-steer">Now</a> steers the running turn, and After this turn puts the message in the queue. Enter still queues, and Cmd or Ctrl + Enter sends now when the CLI supports it. Stop stays on the same row, behind a divider, so it never takes the send button’s place when the turn ends.</p>
-  <!-- figure: composer-turn -->
+  <figure class="guide-shot">
+    <button class="shot" type="button" data-zoom disabled aria-label="Enlarge the composer during a turn"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-063/composer-turn-dark.webp">
+      <img src="screenshots/devblog-063/composer-turn-light.webp" width="1182" height="830" alt="While the agent runs the test suite, the composer holds a draft, “Show the cache age in the city list too”, beside the stop, Now and After this turn buttons." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>Mid-turn, the draft can go now or after this turn. Stop stays to the left, behind a divider.</figcaption>
+  </figure>
   <p>Each CLI now has <a href="guide/connect-agents.html#find-a-cli-s-settings">one page in Settings</a>, with General, Defaults and Accounts tabs. Claude Code’s General tab has a switch for <a href="guide/connect-agents.html#turn-off-claude-code-s-commit-signature">its commit signature</a>: turn it off and your sessions’ commits and PRs carry neither the Co-Authored-By line nor the “Generated with Claude Code” mention.</p>
   <p>If you <a href="guide/browsers.html#lend-your-own-chrome-to-agents">lend your own Chrome</a> to agents, Chrome updates the extension to 0.7.2 by itself. Chrome showed its debugging banner at each evaluation, which shifted every page of the browser and made a YouTube Shorts feed jump to another video. The extension now keeps the debugger for a minute between calls. The <a href="changelog.html#v0.63.0">release notes</a> list the rest.</p>
 </section>

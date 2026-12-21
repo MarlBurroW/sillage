@@ -852,6 +852,7 @@
     "features": [
      "native-agents",
      "cli-updates",
+     "cli-settings",
      "sign-in-renewal"
     ],
     "related": [
@@ -922,6 +923,7 @@
     "features": [
      "native-agents",
      "cli-updates",
+     "cli-settings",
      "sign-in-renewal"
     ],
     "related": [
@@ -3880,7 +3882,9 @@
      "gh pr create",
      "watch_pull_request"
     ],
-    "features": [],
+    "features": [
+     "pull-request-watch"
+    ],
     "related": [
      "worktrees",
      "secrets-and-git",
@@ -3928,7 +3932,9 @@
      "gh pr create",
      "watch_pull_request"
     ],
-    "features": [],
+    "features": [
+     "pull-request-watch"
+    ],
     "related": [
      "worktrees",
      "secrets-and-git",

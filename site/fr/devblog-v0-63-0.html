@@ -1,0 +1,204 @@
+<!doctype html>
+<!-- Built by scripts/site-i18n.mjs from ../devblog-v0-63-0.html: edit the English page and the catalog, not this file. -->
+<!-- Generated from scripts/site-devblog/v0.63.0.html by scripts/site-i18n.mjs -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La pull request revient à sa session · Sillage v0.63.0</title>
+  <meta name="description" content="Quand les tests échouent sur une pull request ouverte par un agent, Sillage 0.63.0 renvoie l’échec à la session qui a écrit le code. Tu ne reviens que pour fusionner.">
+  <link rel="canonical" href="https://usesillage.dev/fr/devblog-v0-63-0.html">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/devblog-v0-63-0.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/devblog-v0-63-0.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/devblog-v0-63-0.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=trace-7">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="La pull request revient à sa session">
+  <meta property="og:description" content="Quand les tests échouent sur une pull request ouverte par un agent, Sillage 0.63.0 renvoie l’échec à la session qui a écrit le code. Tu ne reviens que pour fusionner.">
+  <meta property="og:url" content="https://usesillage.dev/fr/devblog-v0-63-0.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/devblog-v0-63-0.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un voilier attend devant la porte fermée d’une écluse pendant que la balise de l’écluse le renvoie faire une boucle en pointillé sur l’eau, et l’éclusier, sur le quai, tient le balancier qui ouvre la porte.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <link rel="alternate" type="application/atom+xml" title="Devblog de Sillage" href="devblog.atom">
+  <meta property="article:published_time" content="2026-12-21">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="features.html">Fonctionnalités</a> <a href="agents.html">Agents</a> <a href="docs.html">Docs</a> <a href="devblog.html" aria-current="page">Devblog</a> <a href="changelog.html">Nouveautés</a> <a href="download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../devblog-v0-63-0.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <article class="devblog-article wrap">
+      <header class="devblog-feature">
+        <div>
+          <a class="link" href="devblog.html">Tous les articles</a>
+          <div class="devblog-meta"><span>v0.63.0</span><time datetime="2026-12-21">21 décembre 2026</time></div>
+          <h1>La pull request revient à sa session</h1>
+          <p class="lede">Quand les tests échouent sur une pull request ouverte par un agent, Sillage 0.63.0 renvoie l’échec à la session qui a écrit le code. Tu ne reviens que pour fusionner.</p>
+        </div>
+        <picture class="devblog-cover">
+          <source media="(prefers-color-scheme: dark)" srcset="../art/devblog-pull-requests-dark.svg">
+          <img src="../art/devblog-pull-requests-light.svg" width="1000" height="600" alt="Un voilier attend devant la porte fermée d’une écluse pendant que la balise de l’écluse le renvoie faire une boucle en pointillé sur l’eau, et l’éclusier, sur le quai, tient le balancier qui ouvre la porte.">
+        </picture>
+      </header>
+      <div class="devblog-reading">
+        <aside>
+          <nav data-devblog-toc aria-label="Dans cet article">
+            <ul><li><a href="#watch">Un suivi qui démarre tout seul</a></li><li><a href="#rules">Ce qui réveille l’agent</a></li><li><a href="#wake">La nuit où les tests ont échoué</a></li><li><a href="#morning">Au matin, tu fusionnes</a></li><li><a href="#also">Aussi dans cette version</a></li></ul>
+          </nav>
+          <a class="link" href="changelog.html#v0.63.0">Notes de version</a>
+        </aside>
+        <div class="devblog-prose">
+          <p>Un soir, dans l’appli météo Nimbus, tu demandes à un agent de garder la dernière prévision pour quand le téléphone perd le réseau, puis d’ouvrir une pull request. Dans la nuit, les tests échouent. Jusqu’ici, le lendemain matin commençait par la croix rouge : ouvrir le journal, retrouver la session, coller l’erreur, demander un correctif, attendre la prochaine exécution.</p>
+
+          <section id="watch">
+            <h2>Un suivi qui démarre tout seul</h2>
+            <p>Écris ta demande comme d’habitude : « Garde la dernière prévision pour le hors-ligne, puis ouvre une PR. » Quand l’agent lance <code>gh pr create</code> et que GitHub répond avec l’adresse de la PR, Sillage vérifie sur GitHub qu’il s’agit bien de celle que l’agent vient de créer, puis démarre un <a href="guide/pull-requests.html#demarrer-un-suivi">suivi</a>. Son numéro, #128, s’affiche au-dessus de la conversation. Un lien simplement cité dans la discussion ne déclenche rien.</p>
+            <p>Il faut trois choses : un jeton GitHub sur ton compte, dans Réglages › Accès git, un projet dont le dépôt distant <code>origin</code> pointe vers GitHub.com, et la branche de la PR extraite dans le projet ou dans le worktree de la session. Pour une PR ouverte avant la mise à jour, ouvre le panneau Git, choisis Suivre une PR et colle son adresse.</p>
+          </section>
+
+          <section id="rules">
+            <h2>Ce qui réveille l’agent</h2>
+            <p>Le propriétaire du projet décide de l’effet de chaque événement GitHub, dans Réglages du projet › <a href="guide/pull-requests.html#choisir-une-reaction-par-evenement">Pull requests</a>. Un échec de CI, un conflit de fusion et une demande de changements réveillent l’agent. Les commentaires, les approbations, une CI verte, une fusion ou une fermeture te sont seulement notifiés.</p>
+            <figure class="guide-shot">
+              <button class="shot crop" style="--a:1.16032;--ratio:1522/1050;--w:1;--x:0;--y:0" type="button" data-zoom disabled aria-label="Agrandir les réglages des pull requests"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-063/fr/pr-settings-dark.webp">
+                <img src="../screenshots/devblog-063/fr/pr-settings-light.webp" width="1522" height="1766" alt="Réglages des pull requests du projet Nimbus : Suivre les nouvelles PR des agents activé, Autonomie de l’agent sur Correction et push, et CI en échec, Conflit de fusion et Changements demandés sur Réveiller l’agent, les autres événements te notifient." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Par défaut, l’agent se réveille pour une CI en échec, un conflit ou des changements demandés, pousse son correctif et te laisse la fusion.</figcaption>
+            </figure>
+            <p>Sous <a href="guide/pull-requests.html#choisir-jusqu-ou-laisser-agir-l-agent">Autonomie de l’agent</a>, le choix par défaut, Correction et push, laisse l’agent commiter et pousser ses correctifs sur la branche de la PR. Analyse seule et Correction locale l’empêchent de pousser. Push et fusion automatique va un cran plus loin, on y revient plus bas. Les membres d’un projet partagé lisent ces règles sans pouvoir les modifier, et un agent réveillé garde les permissions de sa session.</p>
+          </section>
+
+          <section id="wake">
+            <h2>La nuit où les tests ont échoué</h2>
+            <p>À deux heures du matin, le contrôle <code>test</code> échoue dans <code>forecast-cache.test.ts</code> : la prévision en cache gardait son heure en heure locale. Sillage consulte GitHub environ toutes les deux minutes ; peu après, il transmet l’échec à la session qui a ouvert la PR. Le fil dit pourquoi la session s’est réveillée et renvoie vers la PR.</p>
+            <figure class="guide-shot">
+              <button class="shot crop" data-narrow style="--a:0.79336;--ratio:1926/1528;--w:1;--x:0;--y:0;--nratio:1380/625;--nw:0.71651;--nx:0.14019;--ny:0.30105" type="button" data-zoom disabled aria-label="Agrandir la session réveillée"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-063/fr/pr-wake-dark.webp">
+                <img src="../screenshots/devblog-063/fr/pr-wake-light.webp" width="1926" height="1528" alt="La session Prévision hors ligne de Nimbus : la PR #128 ouverte à 18 h 46, puis à 2 h 14 une CI en échec réveille l’agent, qui explique le bug de fuseau, le corrige et pousse à 2 h 17." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>À 2 h 14, le contrôle en échec réveille la session qui a ouvert la PR. À 2 h 17, le correctif est poussé et la CI repart.</figcaption>
+            </figure>
+            <p>Cette session connaît déjà la branche, les tests qu’elle a lancés et pourquoi elle a écrit le cache ainsi : personne n’a à réexpliquer le contexte. Avant que l’agent agisse, Sillage vérifie que la branche et le commit correspondent toujours à la PR. Si la session est occupée ou attend ta réponse, le réveil attend son tour, et les raisons qui arrivent ensemble partent en un seul message.</p>
+            <p>Il y a une limite. Sillage s’arrête avant une quatrième correction automatique d’affilée et met le suivi en pause en donnant la raison : un test instable ne peut pas faire dépenser ton quota à un agent toute la nuit.</p>
+          </section>
+
+          <section id="morning">
+            <h2>Au matin, tu fusionnes</h2>
+            <p>Clique sur #128 au-dessus de la conversation. Les détails du suivi donnent la branche, l’état des contrôles et l’heure du dernier contrôle, puis l’historique du suivi.</p>
+            <figure class="guide-shot">
+              <button class="shot" type="button" data-zoom disabled aria-label="Agrandir les détails du suivi"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-063/fr/pr-history-dark.webp">
+                <img src="../screenshots/devblog-063/fr/pr-history-light.webp" width="1120" height="1158" alt="Le suivi de la PR #128 : contrôles réussis, et un historique qui montre le début du suivi automatique à 18 h 46, l’agent réveillé par une CI en échec à 2 h 14, puis une notification de CI réussie à 2 h 31." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>La nuit en trois lignes : le suivi démarre, le contrôle en échec réveille l’agent, les contrôles passent sur le nouveau commit.</figcaption>
+            </figure>
+            <p><a href="guide/pull-requests.html#consulter-ou-suspendre-un-suivi">Automatisations › PR suivies</a> liste tes suivis dans tous les projets. Mets-en un en pause, reprends-le une fois réglé ce qui l’a arrêté, ou arrête-le. Fusionner ou fermer la PR met fin à son suivi.</p>
+            <p>Si le projet autorise Push et fusion automatique, Sillage demande la fusion à GitHub, sans tour d’agent supplémentaire, dès que la PR n’est plus en brouillon, qu’elle a les approbations requises, au moins un contrôle réussi, aucun en échec ou en attente, et plus aucune demande de changements ouverte. GitHub applique ses propres règles et sa file de fusion. Les PR empilées se fusionnent à la main, et une PR venant d’un fork met son suivi en pause.</p>
+            <p>Server continue de suivre navigateur fermé. Desktop suit tant qu’il tourne et que l’ordinateur est réveillé. Les deux reprennent leurs suivis après un redémarrage, et les six CLI peuvent s’en servir. Pour suspendre tous les suivis de ton compte, désactive Suivi des pull requests dans Réglages › Fonctionnalités.</p>
+          </section>
+
+          <section id="also">
+            <h2>Aussi dans cette version</h2>
+            <p>Pendant un tour, le composeur te propose maintenant deux façons d’envoyer. <a href="guide/conversations.html#envoyer-mettre-en-file-et-inflechir">Maintenant</a> infléchit le tour en cours, et Après le tour met le message en file. Entrée met toujours en file, et Cmd ou Ctrl + Entrée envoie tout de suite quand le CLI le permet. Arrêter reste sur la même ligne, derrière un séparateur, pour ne jamais prendre la place du bouton d’envoi à la fin du tour.</p>
+            <figure class="guide-shot">
+              <button class="shot" type="button" data-zoom disabled aria-label="Agrandir le composeur pendant un tour"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-063/fr/composer-turn-dark.webp">
+                <img src="../screenshots/devblog-063/fr/composer-turn-light.webp" width="1182" height="830" alt="Pendant que l’agent lance les tests, le composeur contient un brouillon, « Affiche aussi l’âge du cache dans la liste des villes », à côté des boutons Arrêter, Maintenant et Après le tour." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>En plein tour, le brouillon peut partir maintenant ou après le tour. Arrêter reste à gauche, derrière un séparateur.</figcaption>
+            </figure>
+            <p>Chaque CLI a désormais <a href="guide/connect-agents.html#trouver-les-reglages-d-un-cli">sa page dans les Réglages</a>, avec les onglets Général, Par défaut et Comptes. L’onglet Général de Claude Code a un interrupteur pour <a href="guide/connect-agents.html#retirer-la-signature-des-commits-de-claude-code">sa signature des commits</a> : désactive-le et les commits et PR de tes sessions ne portent plus ni la ligne Co-Authored-By ni la mention « Generated with Claude Code ».</p>
+            <p>Si tu <a href="guide/browsers.html#preter-ton-propre-chrome-aux-agents">prêtes ton propre Chrome</a> aux agents, Chrome met de lui-même l’extension à jour en 0.7.2. Chrome affichait son bandeau de débogage à chaque évaluation, ce qui décalait toutes les pages du navigateur et faisait sauter un fil de Shorts YouTube vers une autre vidéo. L’extension garde désormais le débogueur une minute entre deux appels. Les <a href="changelog.html#v0.63.0">notes de version</a> listent le reste.</p>
+          </section>
+          <div class="devblog-end"><a class="link" href="changelog.html#v0.63.0">Notes de version complètes</a><a class="link" href="download.html">Installer Sillage</a></div>
+        </div>
+      </div>
+    </article>
+  </main>
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture d’écran du produit">
+    <div class="viewer-toolbar">
+      <p data-zoom-title></p>
+      <button type="button" class="viewer-size" data-zoom-size aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7.5 10.5h6"/><path d="M10.5 7.5v6"/></svg> <span>Agrandir</span></button>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="zoom-viewport">
+      <p class="viewer-message" data-zoom-message role="status" hidden></p>
+      <div class="zoom-frame"><img data-zoom-image alt=""></div>
+    </div>
+  </dialog>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.62.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.62.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-20">20 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="index.html">Présentation</a></li>
+            <li><a href="features.html">Fonctionnalités</a></li>
+            <li><a href="agents.html">Agents</a></li>
+            <li><a href="download.html">Télécharger</a></li>
+            <li><a href="devblog.html">Devblog</a></li>
+            <li><a href="changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="docs.html">Documentation</a></li>
+            <li><a href="docs.html#start">Premiers pas</a></li>
+            <li><a href="security.html">Sécurité et confidentialité</a></li>
+            <li><a href="download.html#compare">Desktop ou Server</a></li>
+            <li><a href="index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../devblog-v0-63-0.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>
