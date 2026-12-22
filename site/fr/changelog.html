@@ -52,7 +52,7 @@
     <section class="page-intro wrap" aria-labelledby="changelog-title">
       <h1 id="changelog-title">Nouveautés</h1>
       <p class="lede">Découvre ce qui a changé dans Desktop et Server depuis ta dernière mise à jour.</p>
-      <p class="changelog-stats"><!-- changelog:stats -->72 versions depuis le <time datetime="2026-07-28">28 juillet 2026</time>. La dernière, v0.63.0, est sortie le <time datetime="2026-12-21">21 décembre 2026</time>.<!-- /changelog:stats --></p>
+      <p class="changelog-stats"><!-- changelog:stats -->73 versions depuis le <time datetime="2026-07-28">28 juillet 2026</time>. La dernière, v0.63.1, est sortie le <time datetime="2026-12-22">22 décembre 2026</time>.<!-- /changelog:stats --></p>
       <div class="page-intro-meta"><a class="link" href="https://github.com/MarlBurroW/sillage/releases.atom">Flux Atom</a> <a class="link" href="https://github.com/MarlBurroW/sillage/releases">Tous les téléchargements</a></div>
     </section>
     <div class="catalog-container" id="releases">
@@ -67,11 +67,25 @@
       <div class="changelog-list wrap" id="changelog-list">
         <!-- changelog:releases -->
         <section class="release-month" id="month-2026-12" aria-labelledby="month-2026-12-title">
-          <h2 class="month-heading" id="month-2026-12-title">Décembre 2026 <span>15 versions</span></h2>
+          <h2 class="month-heading" id="month-2026-12-title">Décembre 2026 <span>16 versions</span></h2>
+          <article class="release-entry" id="v0.63.1" aria-labelledby="v0.63.1-title">
+            <header class="release-meta">
+              <h3 id="v0.63.1-title"><a href="#v0.63.1">Version 0.63.1</a></h3>
+              <time datetime="2026-12-22">22 décembre 2026</time><span class="release-latest">Dernière</span>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Utilise Claude Opus 5.6 et Sonnet 5.6 depuis Sillage, et laisse un CLI qui se met à jour seul apporter ses nouveaux modèles sans attendre une version de Sillage.</p>
+              <div class="release-notes">
+                <h4>CLI</h4>
+                <ul><li>Cible Claude Code 2.1.355 et son Agent SDK 0.3.355. Opus 5.6 et Sonnet 5.6, ajoutés dans Claude Code 2.1.354, apparaissent dans les sélecteurs de modèle une fois Claude Code mis à jour dans Réglages › Claude Code. Sur la plupart des forfaits, les alias <code>opus</code> et <code>sonnet</code> y mènent désormais : choisis Opus 5.5 ou Sonnet 5.5 par leur nom pour rester sur les modèles précédents.</li><li>Quand l’installation du système d’un CLI est plus récente que la copie installée par Sillage, sur la même version majeure, Sillage la lance à sa place. L’installation native de Claude Code se met à jour seule : ses nouveaux modèles arrivent donc dans Sillage avant la version suivante. Le détail de l’emplacement, sur la page de réglages du CLI, indique la copie mise de côté ; une nouvelle version majeure passe toujours par les réglages.</li><li>La liste des modèles suit dans la minute un CLI mis à jour hors de Sillage, au lieu de garder jusqu’à une heure celle de la version précédente.</li></ul>
+              </div>
+              <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.63.1">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.63.0...v0.63.1">Changements depuis la v0.63.0</a></p>
+            </div>
+          </article>
           <article class="release-entry" id="v0.63.0" aria-labelledby="v0.63.0-title">
             <header class="release-meta">
               <h3 id="v0.63.0-title"><a href="#v0.63.0">Version 0.63.0</a></h3>
-              <time datetime="2026-12-21">21 décembre 2026</time><span class="release-latest">Dernière</span>
+              <time datetime="2026-12-21">21 décembre 2026</time>
             </header>
             <div class="release-body">
               <p class="release-summary">Laisse la session qui a ouvert une pull request la mener jusqu’à la fusion, retrouve les réglages de chaque CLI sur une seule page, et dis au composeur si un message part maintenant ou après le tour.</p>
@@ -121,7 +135,7 @@
             </header>
             <div class="release-body">
               <p class="release-summary">Parle à un agent les mains libres, réponds à une question sans quitter le mur d’Activité et choisis les modèles OpenCode proposés dans Sillage.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>Toutes les notes de la v0.61.0</summary><div class="release-notes">
                 <h4>Voix et dictée</h4>
                 <ul><li>Ouvre le mode vocal à côté du micro. Parle et marque une pause pour envoyer ton message. Sillage lit la réponse à voix haute à mesure qu’elle arrive et garde la conversation dans le fil.</li><li>Pour te relire avant l’envoi, utilise la dictée. Tu vois maintenant le texte apparaître pendant que tu parles et tu peux configurer un fournisseur depuis le micro. Une clé API ElevenLabs, Mistral ou Google donne accès aux deux modes.</li><li>La langue, le fuseau horaire et le format de l’heure se règlent désormais sur la même page dans les réglages généraux.</li></ul>
                 <h4>Activité et sessions</h4>
@@ -132,7 +146,7 @@
                 <ul><li>Remonte le fil pendant que l’agent écrit sans être ramené en bas. Les blocs de code colorés restent en place et la sélection reste visible sur la ligne active de l’éditeur.</li><li>Arrêter un tour ne bloque plus les messages en attente. Au redémarrage, Sillage clôt les tours interrompus qui semblaient encore actifs.</li><li>Un navigateur resté ouvert après une session ne bloque plus son profil. L’image Docker de Server inclut désormais les bibliothèques nécessaires aux navigateurs des agents.</li></ul>
                 <h4>CLI</h4>
                 <ul><li>Sillage cible Claude Code 2.1.346, Codex 0.177.3, OpenCode 2.5.1 et GitHub Copilot CLI 1.0.125.</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="devblog-v0-61-0.html">Lire le billet</a><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.61.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.60.0...v0.61.0">Changements depuis la v0.60.0</a></p>
             </div>
           </article>
@@ -1488,7 +1502,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.63.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.63.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-21">21 décembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.63.1"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.63.1</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-22">22 décembre 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>

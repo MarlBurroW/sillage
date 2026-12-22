@@ -59,7 +59,7 @@
     <section class="page-intro wrap" aria-labelledby="changelog-title">
       <h1 id="changelog-title">Changelog</h1>
       <p class="lede">See what’s new in Desktop and Server since your last update.</p>
-      <p class="changelog-stats"><!-- changelog:stats -->72 releases since <time datetime="2026-07-28">28 July 2026</time>. The latest, v0.63.0, came out on <time datetime="2026-12-21">21 December 2026</time>.<!-- /changelog:stats --></p>
+      <p class="changelog-stats"><!-- changelog:stats -->73 releases since <time datetime="2026-07-28">28 July 2026</time>. The latest, v0.63.1, came out on <time datetime="2026-12-22">22 December 2026</time>.<!-- /changelog:stats --></p>
       <div class="page-intro-meta">
         <a class="link" href="https://github.com/MarlBurroW/sillage/releases.atom">Atom feed</a>
         <a class="link" href="https://github.com/MarlBurroW/sillage/releases">All downloads</a>
@@ -77,11 +77,25 @@
       <div class="changelog-list wrap" id="changelog-list">
         <!-- changelog:releases -->
         <section class="release-month" id="month-2026-12" aria-labelledby="month-2026-12-title">
-          <h2 class="month-heading" id="month-2026-12-title">December 2026 <span>15 releases</span></h2>
+          <h2 class="month-heading" id="month-2026-12-title">December 2026 <span>16 releases</span></h2>
+          <article class="release-entry" id="v0.63.1" aria-labelledby="v0.63.1-title">
+            <header class="release-meta">
+              <h3 id="v0.63.1-title"><a href="#v0.63.1">Version 0.63.1</a></h3>
+              <time datetime="2026-12-22">22 December 2026</time><span class="release-latest">Latest</span>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Use Claude Opus 5.6 and Sonnet 5.6 from Sillage, and let a CLI that updates itself bring its new models without waiting for a Sillage release.</p>
+              <div class="release-notes">
+                <h4>CLIs</h4>
+                <ul><li>Targets Claude Code 2.1.355 and its Agent SDK 0.3.355. Opus 5.6 and Sonnet 5.6, added in Claude Code 2.1.354, appear in the model pickers once Claude Code is updated in Settings › Claude Code. On most plans the <code>opus</code> and <code>sonnet</code> aliases now lead to them: pick Opus 5.5 or Sonnet 5.5 by name to stay on the previous models.</li><li>When the system’s own install of a CLI is newer than the copy Sillage installed, on the same major version, Sillage runs it instead. Claude Code’s native install updates itself, so its new models reach Sillage before the next release. The location details on the CLI’s settings page name the copy set aside; a new major version still goes through Settings.</li><li>The model list follows a CLI updated outside Sillage within a minute, instead of keeping the previous version’s list for up to an hour.</li></ul>
+              </div>
+              <p class="release-links"><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.63.1">Release on GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.63.0...v0.63.1">Changes since v0.63.0</a></p>
+            </div>
+          </article>
           <article class="release-entry" id="v0.63.0" aria-labelledby="v0.63.0-title">
             <header class="release-meta">
               <h3 id="v0.63.0-title"><a href="#v0.63.0">Version 0.63.0</a></h3>
-              <time datetime="2026-12-21">21 December 2026</time><span class="release-latest">Latest</span>
+              <time datetime="2026-12-21">21 December 2026</time>
             </header>
             <div class="release-body">
               <p class="release-summary">Let the session that opened a pull request see it through to the merge, find each CLI’s settings on one page, and tell the composer whether a message goes now or after the turn.</p>
@@ -131,7 +145,7 @@
             </header>
             <div class="release-body">
               <p class="release-summary">Talk to an agent hands-free, answer a question without leaving the Activity wall and choose which OpenCode models appear in Sillage.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>All notes for v0.61.0</summary><div class="release-notes">
                 <h4>Voice and dictation</h4>
                 <ul><li>Open voice mode next to the microphone. Speak and pause to send your message. Sillage reads the reply aloud as it arrives and keeps the conversation in the thread.</li><li>To review your words before sending, use dictation. You can now see the text appear as you speak and set up a provider from the microphone. An ElevenLabs, Mistral or Google API key enables both modes.</li><li>Language, time zone and clock format now share a page in General settings.</li></ul>
                 <h4>Activity and sessions</h4>
@@ -142,7 +156,7 @@
                 <ul><li>Scroll up in a live conversation without being pulled back down. Highlighted code stays in place and the editor keeps selections visible on the current line.</li><li>Stopping a turn no longer strands queued messages. Restarting Sillage clears interrupted turns that still appeared to be running.</li><li>A browser left behind by a session no longer keeps its profile locked. The Server Docker image now includes the libraries needed to run agent browsers.</li></ul>
                 <h4>CLIs</h4>
                 <ul><li>Targets Claude Code 2.1.346, Codex 0.177.3, OpenCode 2.5.1 and GitHub Copilot CLI 1.0.125.</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="devblog-v0-61-0.html">Read the devblog</a><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.61.0">Release on GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.60.0...v0.61.0">Changes since v0.60.0</a></p>
             </div>
           </article>
@@ -1496,7 +1510,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">One workspace for your coding agents.</p>
         <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.63.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.63.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-21">21 December 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.63.1"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.63.1</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-22">22 December 2026</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>
