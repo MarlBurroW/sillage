@@ -1,4 +1,5 @@
 import { MOCKUP_CDN_HOSTS, type MockupState } from '@sillage/protocol'
+import { headStart } from '../previews/head.js'
 import { PICKER_SCRIPT } from '../previews/picker.js'
 
 const CDN = MOCKUP_CDN_HOSTS.join(' ')
@@ -172,10 +173,9 @@ const FRAME_SCRIPT = `(() => {
 export function mockupPage(html: string, options: { state: MockupState; scheme: 'light' | 'dark' }): string {
   const data = `Object.assign(document.documentElement.dataset,${JSON.stringify({ sgState: options.state, sgScheme: options.scheme })})`
   const head = `<style>${FRAME_STYLE}</style><script>${data};${FRAME_SCRIPT}</script><script>${PICKER_SCRIPT}</script>`
-  const anchor = /<head[^>]*>/i.exec(html) ?? /<html[^>]*>/i.exec(html) ?? /<!doctype[^>]*>/i.exec(html)
+  const at = headStart(html)
   // A fragment without a doctype would render in quirks mode, where sizes differ.
-  if (!anchor) return `<!doctype html><meta charset="utf-8">${head}${html}`
-  const at = anchor.index + anchor[0].length
+  if (at === null) return `<!doctype html><meta charset="utf-8">${head}${html}`
   return html.slice(0, at) + head + html.slice(at)
 }
 

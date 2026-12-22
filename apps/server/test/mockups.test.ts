@@ -149,3 +149,13 @@ test('Sillage’s part comes first in the head, and a bare fragment gets a docty
   assert.ok(page.indexOf('"sgScheme":"dark"') < page.indexOf('p{}'))
   assert.match(mockupPage('<button>Go</button>', options), /^<!doctype html><meta charset="utf-8">/)
 })
+
+test('a <header> is not the head: the page’s own script is left whole', () => {
+  const options = { state: 'frozen', scheme: 'dark' } as const
+  const script = '<script>app.innerHTML=`<header>Title</header>`</script>'
+  const page = mockupPage(`<!doctype html><html><meta charset="utf-8"><div id="app"></div>${script}</html>`, options)
+  assert.match(page, /^<!doctype html><html><style>html\{padding/)
+  assert.ok(page.endsWith(`<meta charset="utf-8"><div id="app"></div>${script}</html>`))
+  assert.match(mockupPage('<!doctype html><header>Title</header>', options), /^<!doctype html><style>html\{padding.*<header>Title<\/header>$/s)
+  assert.ok(mockupPage(`<div id="app"></div>${script}`, options).endsWith(`<div id="app"></div>${script}`))
+})
