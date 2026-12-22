@@ -936,3 +936,34 @@ mid-call" when only an HTTP server's notification stream dropped, or running twi
 credential refusal; HTTP MCP servers not reconnecting after "Invalid session ID"; `find` with
 `-prune` and `-delete` deleting pruned files (now refused); Bash never running where a login file
 `exec`s another shell.
+
+## December 22, 2026 addendum: target 2.1.355
+
+The scheduled watch bumps the target from 2.1.353 to 2.1.355 and the SDK to `^0.3.355` (2.1.354
+was published alongside; 2.1.355 only lists reliability fixes). The host's native binary is still
+**2.1.334**; the managed prefix is 2.1.341. Probe: downloaded binary 2.1.355 under `/var/tmp`, SDK
+0.3.355, empty `CLAUDE_CONFIG_DIR`, a local fake Messages API, `permissionMode: 'default'` with a
+`canUseTool` callback: `echo $HOME` reaches the callback, the turn completes. The
+`mcpServersDelivery` and `settingsDelivery` floors are unchanged (2.1.326 and 2.1.327).
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| Opus 5.6 and Sonnet 5.6 (1M context), new defaults behind `opus`, `sonnet` and the default model; saved 5.5 picks move to 5.6 | Nothing to change: the model picker reads `supportedModels()` and the scheduler already reports an alias that resolves to a new model (`aliasMoves`). The models appear once the host CLI is 2.1.354 or later; prices come from the online LiteLLM list, the bundled copy only until the first refresh | Changelog, `grep` |
+| Effort starts at medium on the 5.6 models; a level saved for 5.5 does not carry over | No effect on sessions whose composer sends an effort; one left on the CLI default now runs at medium on 5.6 | Changelog |
+| `sandbox.filesystem.ask` (and network `yesCovers`): paths a sandboxed command may open after a prompt | Not sent: Sillage only sends `enabled`, `autoAllowBashIfSandboxed` and `failIfUnavailable`. Noted on card #64 (file confinement) | Type diff |
+| `readUsageStats()` (alpha): `/stats` computed from local transcripts | Not used: the Consumption page counts Sillage's own events, and the user no longer runs the CLI outside Sillage | Type diff |
+| `copyTranscriptForFork()`, `copySubagentsForFork()` (alpha); `forkSession` keeps skills and goal when cut at `/compact`'s output | Free improvement for Sillage's branch action, which calls `forkSession` | Type diff |
+| Remote Control host API (`loadRemoteControlHost`, sessions watch, alpha) | Not relevant: Sillage is its own remote front-end | Type diff |
+| Grep/Glob results gain `stoppedByMessage`; `ScheduleWakeup` gains `outsideLoop` | Nothing to show: tool results are rendered as text | Type diff |
+| Connector file transfers (send local files, save offered files) | Terminal, VS Code and desktop only, "not `-p`": not reachable from SDK sessions | Changelog |
+| `SubagentStop` hooks no longer see structured output (reverted from 2.1.353) | Sillage registers no such hook | `grep` |
+
+Fixes that explain behaviour seen in Sillage: prompt cache misses after a restart in Agent SDK
+sessions (a chart hint in the system prompt came and went); `mcp_tool` hooks skipped just after an
+MCP session expired in SDK sessions; subagents limited to Read/Grep/Glob receiving recent messages
+in auto mode (regression in 2.1.347); a background subagent with its own worktree editing the main
+checkout when resumed after a usage limit; worktrees of finished agents left behind when several
+end together; fast mode staying on for the rest of the turn after being switched off; every later
+message failing after a command printed NUL bytes (`find -print0`) behind some gateways; auto mode
+asking for reads through a symlink out of the working directories; `/usage` token totals counted
+two to three times.
