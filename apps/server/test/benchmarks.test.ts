@@ -27,7 +27,8 @@ import { AgentRegistry, type AgentAdapter } from '../src/agents/registry.js'
 import type { RunnerContext } from '../src/agents/types.js'
 import { loadConfig } from '../src/config.js'
 import { BENCHMARK_RUN_NOTE } from '../src/benchmarks/run-note.js'
-import { fakeRunner, makeSessionManager } from './session-support.js'
+import { fakeCli, fakeRunner, makeSessionManager } from './session-support.js'
+import { until } from './opencode-support.js'
 
 /** Journal entries at the given millisecond offsets, in order. */
 function journal(steps: [number, SillageEvent][]): JournalEntry[] {
@@ -882,7 +883,7 @@ test('benchmark runs deliver into their own folder: no separate outputs folder, 
   const contexts: RunnerContext[] = []
   const registry = new AgentRegistry(agentKindSchema.options.map((kind) => ({
     kind, label: kind, binary: 'sillage-test-no-cli', rawFormat: 'test',
-    cli: { managedDir: config.paths.agents, assertEnabled() {}, describe: async () => ({ version: null }) },
+    cli: fakeCli(config.paths.agents),
     capabilities: () => AGENT_CAPABILITIES[kind],
     createRunner(context: RunnerContext) {
       contexts.push(context)
@@ -899,7 +900,9 @@ test('benchmark runs deliver into their own folder: no separate outputs folder, 
       config: JSON.stringify(defaultConfigFor('claude')), title: id, status: 'idle', createdAt: 1, updatedAt: 1 }).run()
   }
 
+  // Delivery is detached from the send: wait for the CLI's start.
   await sessions.sendMessage('run', 'first', 'Build a robot')
+  await until(() => contexts.length === 1)
   const run = contexts.at(-1)!
   assert.equal(run.cwd, join(dir, 'discussions', 'owner', 'run'))
   assert.equal(run.outputsDir, undefined)
@@ -911,6 +914,7 @@ test('benchmark runs deliver into their own folder: no separate outputs folder, 
 
   // An ordinary discussion keeps its outputs folder, and no benchmark note.
   await sessions.sendMessage('discussion', 'first', 'Hello')
+  await until(() => contexts.length === 2)
   const discussion = contexts.at(-1)!
   assert.equal(discussion.outputsDir, join(dir, 'conversation-outputs', 'discussion'))
   assert.equal(discussion.processEnv?.SILLAGE_OUTPUT_DIR, discussion.outputsDir)

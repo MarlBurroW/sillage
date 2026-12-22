@@ -246,7 +246,9 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
       adapter.cli.invalidate()
       adapter.invalidateCatalogs?.()
       const installed = await adapter.cli.describe(true)
-      if (!installed.managed || installed.version !== PREFERRED_CLI_RELEASES[kind].version) {
+      // A newer system copy may still run instead: the managed copy is then set aside, installed.
+      const managedVersion = installed.managed ? installed.version : installed.managedVersion
+      if (managedVersion !== PREFERRED_CLI_RELEASES[kind].version) {
         throw new DomainError('cli_install_verification', 'Could not verify {label} {version} after installation (found: {found}).', { status: 502, params: { label: adapter.label, version: PREFERRED_CLI_RELEASES[kind].version, found: installed.version ?? '?' } })
       }
     },

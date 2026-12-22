@@ -1057,6 +1057,11 @@ export interface AgentAvailabilityDto {
   /** Absolute path actually launched; null when not found. */
   path: string | null
   version: string | null
+  /**
+   * Version of the copy Sillage installed, present only when a newer system install of the same
+   * major runs instead (a CLI that updates itself moves ahead of Sillage's target).
+   */
+  managedVersion?: string
   /** Why the agent is unavailable; null when available. */
   reason: 'disabled' | 'not_on_path' | 'not_executable' | null
   /** Version targeted by this Sillage release and used by installation. */

@@ -12,7 +12,7 @@ import {
   type AgentModelsDto,
   type CreateTaskBody,
 } from '@sillage/protocol'
-import type { AgentRegistry } from '../../agents/registry.js'
+import { installedModels, type AgentRegistry } from '../../agents/registry.js'
 import { readExecutionPolicy } from '../../auth/api-tokens.js'
 import { assertAgentAllowed, assertTokenExecution } from './execution-policy.js'
 import { badRequest } from '../errors.js'
@@ -40,7 +40,7 @@ export async function resolveTaskConfig(
 
   let catalog: AgentModelsDto | undefined
   try {
-    catalog = await (modelsFor ? modelsFor(base) : registry.adapter(agent).models())
+    catalog = await (modelsFor ? modelsFor(base) : installedModels(registry.adapter(agent)))
   } catch {
     // Explicit policies still apply when a CLI catalog is unavailable.
   }

@@ -61,7 +61,7 @@ Pour mettre à jour :
 2. Clique sur **Mettre à jour vers** la version recommandée.
 3. Si des sessions de ce CLI tournent, la mise à jour attend la fin de ses sessions, de ses questions et de ses tâches d’arrière-plan. **Annuler l’attente** la retire.
 
-Le détail sous la ligne de version indique si le CLI est géré par Sillage ou s’il s’agit d’une installation du système. Installer par-dessus une installation du système ajoute une copie gérée par Sillage, que Sillage utilise ensuite ; celle du système n’est pas touchée. Passer OpenCode à une nouvelle version majeure migre l’historique OpenCode de la machine à son premier démarrage : la ligne te prévient avant.
+Le détail sous la ligne de version indique si le CLI est géré par Sillage ou s’il s’agit d’une installation du système. Installer par-dessus une installation du système ajoute une copie gérée par Sillage, que Sillage utilise ensuite ; celle du système n’est pas touchée. Si l’installation du système devient plus récente que la copie de Sillage, sans changer de version majeure, Sillage lance celle du système : un CLI qui se met à jour seul, comme Claude Code, apporte ainsi ses nouveaux modèles sans attendre la version suivante de Sillage. Le détail donne alors la version de la copie mise de côté, et la liste des modèles suit dans la minute. Passer OpenCode à une nouvelle version majeure migre l’historique OpenCode de la machine à son premier démarrage : la ligne te prévient avant.
 
 Seul un administrateur peut installer ou mettre à jour. Les autres comptes voient les versions, sans les boutons.
 

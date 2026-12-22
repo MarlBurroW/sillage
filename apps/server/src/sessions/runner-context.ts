@@ -19,7 +19,6 @@ import { detach } from '../detach.js'
 import { personalMemoryDir, readPersonalMemory } from '../memory/personal.js'
 import { processOrigins } from '../services/origins.js'
 import type { AgentRegistry } from '../agents/registry.js'
-import { resolveBinary } from '../agents/cli-binary.js'
 import { unattendedRetryEnv } from '../agents/claude/unattended-retries.js'
 import { builtinMcpEnabled, builtinMcpServer, declaredMcpOnly } from '../agents/mcp-builtin.js'
 import { sessionReferenceContext } from '../conversations/references.js'
@@ -256,8 +255,10 @@ export class RunnerContextFactory {
       // Resolve once here rather than in each runner: Codex passes this to `spawn`,
       // which searches PATH but ignores Sillage's managed installation
       // prefix. Bare runner names would miss
-      // interface-installed CLIs.
-      binary: resolveBinary(adapter.binary, adapter.cli.managedDir) ?? adapter.binary,
+      // interface-installed CLIs. The probe's choice, not plain resolution: a newer
+      // system copy may run instead of the managed one, and the version a runner
+      // reads from the same probe must describe this binary.
+      binary: adapter.cli.launchPath(),
       attachmentsRoot: this.config.paths.attachments,
       outputsDir: outputsDir ?? undefined,
       // The owner's, not the viewer's: a member's session in a shared project follows the member.

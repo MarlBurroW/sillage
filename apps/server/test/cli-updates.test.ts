@@ -183,7 +183,8 @@ test('Session maintenance waits for startup, turns, questions and detached work,
   await assert.rejects(sessions.sendMessage('conversation', 'retry', 'hello again'), { code: 'cli_updating' })
   release()
   await sessions.sendMessage('conversation', 'retry', 'hello again')
-  assert.equal(contexts.length, 2)
+  // Detached like the first delivery: the fresh runner starts after the send returns.
+  await until(() => contexts.length === 2)
   assert.equal(contexts[1]?.resumeSessionId, 'native-session')
 })
 

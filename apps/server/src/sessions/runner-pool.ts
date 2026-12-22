@@ -126,7 +126,7 @@ export class RunnerPool {
     const inFlight = this.starting.get(conversation.id)
     if (inFlight) return inFlight
 
-    const starting = this.start(conversation.id).finally(() => {
+    const starting = this.start(conversation.id, conversation.agent).finally(() => {
       // A start given up by `abandon` may end after its successor began.
       if (this.starting.get(conversation.id) === starting) this.starting.delete(conversation.id)
     })
@@ -134,10 +134,13 @@ export class RunnerPool {
     return starting
   }
 
-  private async start(conversationId: string): Promise<AgentRunner> {
+  private async start(conversationId: string, agent: AgentKind): Promise<AgentRunner> {
     // A CLI started now would outlive the `stopAll` snapshot, with nothing left to stop it.
     this.hooks.assertOpen()
     await this.makeRoom()
+    // The context takes its binary from the CLI's latest probe (`CliBinary.launchPath`): a minute
+    // old at most, so an update made outside Sillage reaches the next session.
+    await this.registry.adapter(agent).cli.status()
 
     // Reread from the database: previous runners may have set agentSessionId.
     const fresh = this.hooks.loadConversation(conversationId)

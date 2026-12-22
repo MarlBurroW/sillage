@@ -5,7 +5,7 @@ import { conversations } from '@sillage/db'
 import { agentKindSchema, compareCliVersions, parseAgentConfig, PREFERRED_CLI_RELEASES, type AgentAvailabilityDto, type AgentAvailabilityListDto, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
 import type { CliDescription } from '../../agents/cli-binary.js'
 import type { CliInstaller } from '../../agents/cli-install.js'
-import type { AgentAdapter } from '../../agents/registry.js'
+import { installedModels, type AgentAdapter } from '../../agents/registry.js'
 import type { PriceCatalog } from '../../pricing/catalog.js'
 import type { QuotaBoard } from '../../quotas/board.js'
 import type { AccountProviders } from '../../agents/accounts.js'
@@ -204,7 +204,7 @@ export function registerAgentRoutes(
 
     let listing: AgentModelsDto
     try {
-      listing = await adapter.models(credential ?? undefined, refresh)
+      listing = await installedModels(adapter, credential ?? undefined, refresh)
     } catch (err) {
       throw cliUnavailable(
         adapter,

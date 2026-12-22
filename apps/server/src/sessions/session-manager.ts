@@ -16,7 +16,7 @@ import {
   type SideExchange,
   type SillageEvent,
 } from '@sillage/protocol'
-import { installedCapabilities, type AgentRegistry } from '../agents/registry.js'
+import { installedCapabilities, installedModels, type AgentRegistry } from '../agents/registry.js'
 import { adoptSessionTitle } from '../conversations/title.js'
 import { checkpointBeforeProjectMove } from '../conversations/project-transfer.js'
 import type { SecretStore } from '../secrets/store.js'
@@ -493,7 +493,7 @@ export class SessionManager {
 
   /** Catalog for the account the configuration names: plans differ in which models they list. */
   modelsFor(userId: string, config: AgentConfig) {
-    return this.registry.adapter(config.agent).models(this.accounts.catalogCredential(userId, config))
+    return installedModels(this.registry.adapter(config.agent), this.accounts.catalogCredential(userId, config))
   }
 
   /** A disconnected account must not continue requests from another warm session. */
@@ -531,8 +531,11 @@ export class SessionManager {
   async importNativeHistory(conversation: ConversationRow): Promise<void> {
     const release = this.useCli(conversation.agent)
     try {
+      const adapter = this.registry.adapter(conversation.agent)
+      // Same binary as a launch would take (`RunnerPool.start`).
+      await adapter.cli.status()
       const { context, history } = this.contexts.buildImport(conversation)
-      const runner = this.registry.adapter(conversation.agent).createRunner(context)
+      const runner = adapter.createRunner(context)
       if (!runner.importHistory) throw new Error('This CLI does not support history import.')
       try { await runner.importHistory() } finally { await runner.stop() }
       history.finish()

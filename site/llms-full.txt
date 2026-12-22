@@ -627,7 +627,7 @@ To update:
 2. Click **Update to** the recommended version.
 3. If sessions of that CLI are running, the update waits for its sessions, questions and background tasks to finish. **Cancel update** withdraws it.
 
-The details under the version row say whether the CLI is managed by Sillage or a system installation. Installing over a system installation adds a Sillage-managed copy, which Sillage uses from then on; the system one is left alone. Updating OpenCode to a new major version migrates the machine's OpenCode history on its first start: the row warns you beforehand.
+The details under the version row say whether the CLI is managed by Sillage or a system installation. Installing over a system installation adds a Sillage-managed copy, which Sillage uses from then on; the system one is left alone. If the system installation later becomes newer than Sillage's copy, on the same major version, Sillage runs the system one instead: a CLI that updates itself, like Claude Code, brings its new models without waiting for the next Sillage release. The details then show the version of the copy set aside, and the model list follows within a minute. Updating OpenCode to a new major version migrates the machine's OpenCode history on its first start: the row warns you beforehand.
 
 Only an administrator can install or update. Other accounts see the versions without the buttons.
 

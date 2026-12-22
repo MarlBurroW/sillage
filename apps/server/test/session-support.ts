@@ -40,6 +40,19 @@ export function fakeRunner(ctx: RunnerContext, overrides: Partial<AgentRunner> =
 }
 
 /**
+ * The binary side of an adapter that launches nothing: no CLI found, so launches name
+ * `sillage-test-no-cli`, which fake runners never spawn.
+ */
+export function fakeCli(managedDir: string, version: string | null = null) {
+  return {
+    managedDir, assertEnabled() {}, isEnabled: true,
+    describe: async () => ({ version }),
+    status: async () => ({ found: false, reason: 'not_on_path' }),
+    launchPath: () => 'sillage-test-no-cli',
+  }
+}
+
+/**
  * An adapter launching no CLI: only what `SessionManager` reads to start and stop runners. Its
  * version is unknown and its capabilities are the table's row, unless `version` and `capabilities`
  * stand in for an installed release.
@@ -52,7 +65,7 @@ export function fakeAdapter(
 ): AgentAdapter {
   return {
     kind, label: kind, binary: 'sillage-test-no-cli', rawFormat: 'test',
-    cli: { managedDir, assertEnabled() {}, describe: async () => ({ version: installed.version ?? null }) },
+    cli: fakeCli(managedDir, installed.version ?? null),
     capabilities: installed.capabilities ?? (() => AGENT_CAPABILITIES[kind]),
     createRunner,
   } as unknown as AgentAdapter

@@ -5,7 +5,7 @@ summary: Install the six agent CLIs from their pages in Settings, keep their ver
 who: Installing, updating and renewing a CLI's own sign-in, an administrator. Anyone adds their own extra accounts (see agent-accounts) and sets their own defaults and Claude Code's commit signature. Enabling or disabling a CLI, whoever can edit Sillage's configuration file on the host.
 editions: [desktop, server]
 where: ['{{ui:settings.title > "Claude Code"}} | /settings/claude', '{{ui:settings.title > "Codex"}} | /settings/codex', '{{ui:settings.title > "OpenCode"}} | /settings/opencode', '{{ui:settings.title > "Grok Build"}} | /settings/grok', '{{ui:settings.title > "Google Antigravity"}} | /settings/antigravity', '{{ui:settings.title > "GitHub Copilot"}} | /settings/copilot']
-keywords: [connect Claude Code, claude code, codex, opencode, grok build, antigravity, copilot, cli, install, update, version, login, sign in, expired, token, npm, co-authored-by, generated with claude code, attribution, commit signature]
+keywords: [connect Claude Code, claude code, new model missing, codex, opencode, grok build, antigravity, copilot, cli, install, update, version, login, sign in, expired, token, npm, co-authored-by, generated with claude code, attribution, commit signature]
 features: [native-agents, cli-updates, cli-settings, sign-in-renewal]
 related: [agent-accounts, usage-limits, switch-agents, desktop-or-server, users-and-permissions]
 ---
@@ -60,7 +60,7 @@ To update:
 2. Click **Update to** the recommended version.
 3. If sessions of that CLI are running, the update waits for its sessions, questions and background tasks to finish. {{ui:cliUpdates.cancel}} withdraws it.
 
-The details under the version row say whether the CLI is managed by Sillage or a system installation. Installing over a system installation adds a Sillage-managed copy, which Sillage uses from then on; the system one is left alone. Updating OpenCode to a new major version migrates the machine's OpenCode history on its first start: the row warns you beforehand.
+The details under the version row say whether the CLI is managed by Sillage or a system installation. Installing over a system installation adds a Sillage-managed copy, which Sillage uses from then on; the system one is left alone. If the system installation later becomes newer than Sillage's copy, on the same major version, Sillage runs the system one instead: a CLI that updates itself, like Claude Code, brings its new models without waiting for the next Sillage release. The details then show the version of the copy set aside, and the model list follows within a minute. Updating OpenCode to a new major version migrates the machine's OpenCode history on its first start: the row warns you beforehand.
 
 Only an administrator can install or update. Other accounts see the versions without the buttons.
 

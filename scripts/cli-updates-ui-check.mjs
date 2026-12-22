@@ -177,12 +177,13 @@ try {
       assert.ok(settings.ok(), await settings.text())
       // Every CLI, as the server lists them: Claude Code current, Codex behind and OpenCode ahead of
       // the recommended version, Grok Build missing, Antigravity disabled, Copilot's version unread.
+      // OpenCode's system copy runs ahead of the one Sillage installed, which it sets aside.
       const cli = (agent, state) => ({ agent, binary: agent, enabled: true, installed: true, installable: true, managed: false,
         path: `C:\\Users\\Tester\\AppData\\Roaming\\npm\\${agent}.cmd`, reason: null, install: { status: 'idle' }, ...state })
       const entries = [
         cli('claude', { managed: true, version: '2.1.312', preferredVersion: '2.1.312' }),
         cli('codex', { version: '0.146.0', preferredVersion: '0.163.0' }),
-        cli('opencode', { version: '1.99.0', preferredVersion: '1.19.3' }),
+        cli('opencode', { version: '1.99.0', preferredVersion: '1.19.3', managedVersion: '1.19.3' }),
         cli('grok', { installed: false, path: null, version: null, preferredVersion: '1.0.62', reason: 'not_on_path' }),
         cli('antigravity', { enabled: false, installed: false, installable: false, path: null, version: null, preferredVersion: '1.4.3', reason: 'disabled' }),
         cli('copilot', { version: null, preferredVersion: '1.0.129' }),
@@ -242,6 +243,10 @@ try {
       await cliTab(page, 'Général', 'general')
       await checkVersion(page, 'codex', { title: '0.146.0', badge: 'Mise à jour disponible', recommended: '0.163.0',
         header: 'OpenAI · version 0.146.0', attention: 'Mise à jour disponible', actions: ['Mettre à jour vers 0.163.0'] })
+      // An older system copy: the update adds Sillage's own, which then runs.
+      await versionRow(page).getByText('Installation système · emplacement', { exact: true }).click()
+      await versionRow(page).getByText('L’installation ajoute une version gérée par Sillage, utilisée pour les prochaines sessions.', { exact: true }).waitFor()
+      assert.equal(await versionRow(page).getByText(/Plus récente que la copie/).count(), 0)
       // What the version group is for, said for this edition.
       await readVersionHint(page, touch, profile === 'desktop' ? 'Gère les CLI utilisés par Sillage sur ton ordinateur.' : 'Gère les CLI partagés par les utilisateurs de ce serveur.')
       await page.screenshot({ path: join(shots, `${profile}-${width}-codex.png`), fullPage: true, animations: 'disabled' })
@@ -261,6 +266,10 @@ try {
       await openCli(page, 'opencode')
       // Never downgrade a newer version.
       await checkVersion(page, 'opencode', { title: '1.99.0', badge: 'Version plus récente', recommended: '1.19.3', header: 'Anomaly · version 1.99.0' })
+      // Where it runs from says why: the set-aside copy, and no promise that installing would change it.
+      await versionRow(page).getByText('Installation système · emplacement', { exact: true }).click()
+      await versionRow(page).getByText('Plus récente que la copie installée par Sillage (1.19.3) : c’est elle qui est lancée.', { exact: true }).waitFor()
+      assert.equal(await versionRow(page).getByText(/L’installation ajoute/).count(), 0)
       await openCli(page, 'grok')
       await checkVersion(page, 'grok', { title: 'Non installé', recommended: '1.0.62', header: 'xAI', attention: 'Non installé', actions: ['Installer 1.0.62'] })
       // The new-conversation page's offer to install a missing CLI, withdrawn and offered again from here.

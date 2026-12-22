@@ -118,6 +118,17 @@ export async function installedCapabilities(adapter: AgentAdapter): Promise<Agen
   return adapter.capabilities((await adapter.cli.describe()).version)
 }
 
+/**
+ * Models of the installed CLI. The binary's cached probe (a minute) runs first: a CLI updated
+ * outside Sillage then drops the catalogs its previous version listed (`CliBinary.onChange`), so
+ * a model that came with the new release shows without waiting out the catalog's hour. A refresh
+ * forces both.
+ */
+export async function installedModels(adapter: AgentAdapter, credential?: string, force = false): Promise<AgentModelsDto> {
+  if (adapter.cli.isEnabled) await adapter.cli.status(force)
+  return adapter.models(credential, force)
+}
+
 export class AgentRegistry {
   private readonly adapters: ReadonlyMap<AgentKind, AgentAdapter>
 
@@ -145,12 +156,16 @@ export class AgentRegistry {
 }
 
 export function createAgentRegistry(config: Config, stores: { opencode?: OpencodeStores } = {}): AgentRegistry {
-  return new AgentRegistry([
+  const adapters: AgentAdapter[] = [
     new ClaudeAdapter(config),
     new CodexAdapter(config),
     new OpencodeAdapter(config, stores.opencode),
     new GrokAdapter(config),
     new AntigravityAdapter(config),
     new CopilotAdapter(config),
-  ])
+  ]
+  // A CLI that changed under Sillage (its own updater, a newer system copy taking over) must not
+  // keep serving what the previous version listed: new models come with CLI releases.
+  for (const adapter of adapters) adapter.cli.onChange(() => adapter.invalidateCatalogs?.())
+  return new AgentRegistry(adapters)
 }

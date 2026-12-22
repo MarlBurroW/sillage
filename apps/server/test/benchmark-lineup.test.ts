@@ -15,6 +15,7 @@ import { registerBenchmarkRoutes } from '../src/http/routes/benchmarks.js'
 import { PriceCatalog } from '../src/pricing/catalog.js'
 import { findName, reduceModelsDev } from '../src/pricing/prices.js'
 import { AppEvents } from '../src/events/app-events.js'
+import { fakeCli } from './session-support.js'
 
 const claude = (model: string, effort = 'medium') => ({ agent: 'claude', model, effort, permissionMode: 'bypassPermissions' })
 const codex = (model: string) => ({ agent: 'codex', model, reasoningEffort: 'medium', askForApproval: 'never', sandbox: 'danger-full-access' })
@@ -318,7 +319,7 @@ test('model catalogs carry list prices and public names, aliases through the mod
     { value: 'gpt-6-astra', displayName: 'gpt-6-astra', description: '', hint: null, isDefault: true, efforts: [], defaultEffort: null, supportsFastMode: false },
     { value: 'unlisted-model', displayName: 'Unlisted', description: '', hint: null, isDefault: false, efforts: [], defaultEffort: null, supportsFastMode: false },
   ]
-  const adapter = { kind: 'claude', label: 'Claude Code', models: async () => ({ models, modes: [], account: null, outputStyles: [], fastMode: null, agents: [] }) }
+  const adapter = { kind: 'claude', label: 'Claude Code', cli: fakeCli('/unused'), models: async () => ({ models, modes: [], account: null, outputStyles: [], fastMode: null, agents: [] }) }
   const registry = { find: () => adapter, all: () => [adapter] }
   const register = (catalog: PriceCatalog | null) => {
     const app = Fastify()

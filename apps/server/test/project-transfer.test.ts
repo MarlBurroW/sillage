@@ -22,7 +22,7 @@ import { registerFileRoutes } from '../src/http/routes/files.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import { workspaceImagePath } from '../src/workspace-images.js'
 import { AppEvents } from '../src/events/app-events.js'
-import { fakeRunner, makeSessionManager } from './session-support.js'
+import { fakeCli, fakeRunner, makeSessionManager } from './session-support.js'
 
 async function until(check: () => boolean) {
   for (let i = 0; i < 200; i++) {
@@ -51,7 +51,7 @@ async function harness(t: TestContext) {
   let stops = 0
   const registry = new AgentRegistry(agentKindSchema.options.map(kind => ({
     kind, label: kind, binary: 'sillage-test-no-cli', rawFormat: 'test',
-    cli: { managedDir: config.paths.agents, assertEnabled() {}, describe: async () => ({ version: null }) },
+    cli: fakeCli(config.paths.agents),
     capabilities: () => AGENT_CAPABILITIES[kind],
     createRunner(context: RunnerContext) {
       contexts.push(context)

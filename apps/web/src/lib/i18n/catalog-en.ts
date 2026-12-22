@@ -943,6 +943,7 @@ export const en = {
   "cliUpdates.custom": "This executable is configured separately. Update it with its original installer.",
   "cliUpdates.managed": "Managed by Sillage · location",
   "cliUpdates.external": "System installation · location",
+  "cliUpdates.newerThanManaged": "Newer than the copy Sillage installed ({version}), so this one runs.",
   "cliUpdates.externalHint": "Installing here adds a Sillage-managed version which Sillage will use for future sessions.",
   "cliUpdates.majorUpgrade.opencode": "OpenCode 2 is a new major version. On its first start it migrates the OpenCode session history of this machine; sessions keep their place in Sillage, and OpenCode 1 can still read them.",
   "cliUpdates.manage": "Manage its version",

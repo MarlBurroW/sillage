@@ -12,7 +12,7 @@ import {
   type AgentKind,
   type AgentModelDto,
 } from '@sillage/protocol'
-import type { AgentRegistry } from '../agents/registry.js'
+import { installedModels, type AgentRegistry } from '../agents/registry.js'
 import { readExecutionPolicy } from '../auth/api-tokens.js'
 import type { AppContext } from '../context.js'
 import { resolveTaskConfig } from '../http/v1/config.js'
@@ -150,7 +150,7 @@ export class LaunchConfigs {
       if (this.registry.adapter(agent).cli?.isEnabled === false) return `${head}\nDisabled in Sillage settings.`
       if (hidden.has(agent) && !payload.agent) return `${head}\nHidden by the user in Sillage: pass \`agent: "${agent}"\` to list it anyway.`
       const defaults = await this.launchConfig(agent, project, requester.userId, {}, requester.apiToken).catch(() => null)
-      const models = await (defaults ? this.sessions.modelsFor(requester.userId, defaults) : this.registry.adapter(agent).models())
+      const models = await (defaults ? this.sessions.modelsFor(requester.userId, defaults) : installedModels(this.registry.adapter(agent)))
         .then((listing) => allowedModels(policy, agent, listing.models))
         .catch(() => null)
       const headline = defaults

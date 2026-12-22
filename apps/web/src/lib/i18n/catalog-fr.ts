@@ -934,6 +934,7 @@ export const fr: Catalog = {
   "cliUpdates.custom": "Cet exécutable est configuré séparément. Mets-le à jour avec son installateur d’origine.",
   "cliUpdates.managed": "Géré par Sillage · emplacement",
   "cliUpdates.external": "Installation système · emplacement",
+  "cliUpdates.newerThanManaged": "Plus récente que la copie installée par Sillage ({version}) : c’est elle qui est lancée.",
   "cliUpdates.externalHint": "L’installation ajoute une version gérée par Sillage, utilisée pour les prochaines sessions.",
   "cliUpdates.majorUpgrade.opencode": "OpenCode 2 est une nouvelle version majeure. À son premier lancement, elle migre l’historique des sessions OpenCode de cette machine ; les conversations Sillage les retrouvent, et OpenCode 1 sait encore les relire.",
   "cliUpdates.manage": "Gérer sa version",

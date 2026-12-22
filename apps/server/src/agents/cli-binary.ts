@@ -2,21 +2,27 @@ import { execFile } from 'node:child_process'
 import { accessSync, constants } from 'node:fs'
 import nodePath from 'node:path'
 import { promisify } from 'node:util'
-import { PREFERRED_CLI_RELEASES, type AgentAvailabilityDto, type AgentKind } from '@sillage/protocol'
+import { PREFERRED_CLI_RELEASES, compareCliVersions, isCompatibleVersion, type AgentAvailabilityDto, type AgentKind } from '@sillage/protocol'
 import { CachedProbe } from './cached-probe.js'
 import { DomainError } from '../errors.js'
 import { launchOf } from './launch.js'
 
 const run = promisify(execFile)
 
-/** Installed agent CLI resolution and probing. System binaries are not release-guaranteed, so expose presence/version and show missing CLIs before first-turn failures. Search Sillage-managed npm prefixes then `process.env.PATH`, never hardcoded directories: systemd already supplies explicit minimal-service PATH and `spawn` uses the same. Other resolution would advertise CLIs the daemon cannot launch. */
+/** Installed agent CLI resolution and probing. System binaries are not release-guaranteed, so expose presence/version and show missing CLIs before first-turn failures. Search Sillage-managed npm prefixes then `process.env.PATH`, never hardcoded directories: systemd already supplies explicit minimal-service PATH and `spawn` uses the same. Other resolution would advertise CLIs the daemon cannot launch. The managed copy gives way to a newer one on PATH of the same major (`newerSystemCopy`). */
 
 /** `describe` availability data excluding installation state, which belongs to `CliInstaller` rather than binaries, and capabilities, which the adapter derives from the version read here. */
 export type CliDescription = Omit<AgentAvailabilityDto, 'preferredVersion' | 'install' | 'capabilities'>
 
 /** Known CLI information after disk resolution. */
 export type CliStatus =
-  | { readonly found: true; readonly path: string; readonly version: string | null }
+  | {
+    readonly found: true
+    readonly path: string
+    readonly version: string | null
+    /** Version of Sillage's own copy when a newer system install runs instead; absent otherwise. */
+    readonly managedVersion?: string
+  }
   | { readonly found: false; readonly reason: 'not_on_path' | 'not_executable' }
 
 /** Probe cache lifetime: installations made while daemons run must eventually appear without spawning processes for every screen. */
@@ -56,7 +62,8 @@ export function resolveBinary(
   // them explicitly through interfaces, while PATH CLIs may be accidental.
   // This is also the only way to honor
   // 'Sillage uses this specific version' when systems
-  // already have another installed.
+  // already have an older one installed. A newer one is weighed by the probe, which
+  // knows versions (`newerSystemCopy`); this resolution only finds files.
   if (managedDir && (binary === 'agy_acp_server.par' || binary === 'agy_acp_server.exe')) {
     const native = paths.join(managedDir, 'antigravity', PREFERRED_CLI_RELEASES.antigravity.version, binary)
     if (exists(native)) return native
@@ -103,6 +110,21 @@ export async function probeVersion(binary: string, env?: NodeJS.ProcessEnv): Pro
   }
 }
 
+/**
+ * Whether a system copy should run instead of Sillage's own. The managed copy stays on the version
+ * its release targets, while a CLI that updates itself (Claude Code's native installer) moves on,
+ * and new models come with CLI releases: Opus 5.6 needed Claude Code 2.1.354 while Sillage
+ * 0.63.0 still installed 2.1.353. Only a strictly newer release on the managed copy's own line
+ * wins (same major, same minor for 0.x, as npm's caret): a new major can break what Sillage relies
+ * on, or migrate data behind the warning an update from Settings shows (OpenCode 2). An older or
+ * unreadable one keeps the copy Sillage installed on purpose.
+ */
+export function newerSystemCopy(managedVersion: string | null, systemVersion: string | null): boolean {
+  if (!managedVersion || !systemVersion) return false
+  if ((compareCliVersions(systemVersion, managedVersion) ?? 0) <= 0) return false
+  return isCompatibleVersion(systemVersion, managedVersion) === true
+}
+
 async function probe(binary: string, managedDir: string, versionReader = probeVersion): Promise<CliStatus> {
   const path = resolveBinary(binary, managedDir)
   if (!path) {
@@ -110,12 +132,25 @@ async function probe(binary: string, managedDir: string, versionReader = probeVe
     // one needs installation, the other `chmod`.
     return { found: false, reason: nodePath.isAbsolute(binary) ? 'not_executable' : 'not_on_path' }
   }
-  return { found: true, path, version: await versionReader(path) }
+  // An absolute setting or a system-only install has nothing to weigh against.
+  const system = path.startsWith(managedDir) ? resolveBinary(binary) : null
+  if (!system || system === path) return { found: true, path, version: await versionReader(path) }
+  const [version, systemVersion] = await Promise.all([versionReader(path), versionReader(system)])
+  if (version && newerSystemCopy(version, systemVersion)) {
+    return { found: true, path: system, version: systemVersion, managedVersion: version }
+  }
+  return { found: true, path, version }
 }
+
+/** What a change of launched binary is told by: path and version, not the probe's date. */
+const fingerprint = (status: CliStatus): string => status.found ? `${status.path}\n${status.version ?? ''}` : ''
 
 /** Agent CLI location, version and usability. One instance per adapter because caches and shared in-flight probes belong to CLIs, not callers. Includes API formatting otherwise duplicated across adapters. */
 export class CliBinary {
   private readonly cache: CachedProbe<{ status: CliStatus }>
+  /** Latest probe, for `launchPath` and to tell a change of binary. */
+  private last: CliStatus | null = null
+  private readonly listeners: (() => void)[] = []
 
   constructor(
     private readonly kind: AgentKind,
@@ -126,9 +161,33 @@ export class CliBinary {
     readonly managedDir: string,
     versionReader?: (binary: string) => Promise<string | null>,
   ) {
-    this.cache = new CachedProbe(TTL_MS, async () => ({
-      status: await probe(configured, managedDir, versionReader),
-    }))
+    this.cache = new CachedProbe(TTL_MS, async () => {
+      const status = await probe(configured, managedDir, versionReader)
+      const previous = this.last
+      this.last = status
+      if (previous && fingerprint(previous) !== fingerprint(status)) for (const listener of this.listeners) listener()
+      return { status }
+    })
+  }
+
+  /**
+   * Called when a probe finds another binary or version than the previous one: an update outside
+   * Sillage (the CLI's own updater, a package manager) or a newer system copy taking over. Not on
+   * the first probe, which has nothing to compare with.
+   */
+  onChange(listener: () => void): void {
+    this.listeners.push(listener)
+  }
+
+  /**
+   * Binary a launch spawns, for contexts built synchronously: the latest probe's choice while
+   * that file is still there, otherwise plain resolution (the managed copy first). Launches
+   * refresh the probe just before (`RunnerPool.start`), so this is at most a minute old.
+   */
+  launchPath(): string {
+    const last = this.last
+    if (last?.found && isExecutable(last.path)) return last.path
+    return resolveBinary(this.configured, this.managedDir) ?? this.configured
   }
 
   async status(force = false): Promise<CliStatus> {
@@ -187,6 +246,7 @@ export class CliBinary {
       managed: status.path.startsWith(this.managedDir),
       path: status.path,
       version: status.version,
+      ...(status.managedVersion ? { managedVersion: status.managedVersion } : {}),
       reason: null,
     }
   }
