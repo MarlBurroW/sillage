@@ -11,7 +11,7 @@ import { z } from 'zod'
  * Providers retire models: check the ids against their deprecation pages when touching this list.
  */
 export const VOICE_PROVIDER_IDS = [
-  'elevenlabs', 'mistral', 'google', 'groq', 'edge', 'deepgram', 'cartesia', 'xai', 'openai', 'whisper', 'piper', 'kokoro',
+  'elevenlabs', 'mistral', 'google', 'groq', 'edge', 'deepgram', 'cartesia', 'xai', 'openai', 'parakeet', 'whisper', 'piper', 'kokoro',
 ] as const
 export type VoiceProviderId = (typeof VOICE_PROVIDER_IDS)[number]
 
@@ -52,6 +52,8 @@ export interface VoiceProvider {
   keyUrl: string | null
   /** Self-hosted service, with an editable address. */
   local?: true
+  /** Installed and run by Sillage, on the server's machine. */
+  builtIn?: true
   /** Chat model correcting a dictated text; null where the provider has none. */
   cleanupModel: string | null
   listening: {
@@ -159,6 +161,16 @@ export const VOICE_PROVIDERS: Record<VoiceProviderId, VoiceProvider> = {
     keyUrl: 'https://platform.openai.com/api-keys',
     cleanupModel: null,
     listening: { live: { id: 'gpt-live-transcribe', name: 'GPT Live Transcribe' }, recorded: { id: 'gpt-transcribe', name: 'GPT Transcribe' } },
+    speaking: [],
+  },
+  parakeet: {
+    name: 'Parakeet',
+    // Never called: it runs beside the server (`voice/parakeet/service.ts`).
+    baseUrl: 'http://127.0.0.1',
+    keyUrl: null,
+    builtIn: true,
+    cleanupModel: null,
+    listening: { recorded: { id: 'parakeet-tdt-0.6b-v3', name: 'Parakeet v3' } },
     speaking: [],
   },
   whisper: {
@@ -367,6 +379,23 @@ export function voiceSettingsFromDictation(legacy: { baseUrl: string; model: str
     cleanup: VOICE_PROVIDERS[provider].cleanupModel && !cleanupModel ? false : null,
   }
 }
+
+/** Parakeet on this instance's machine, which Sillage downloads and runs itself. */
+export interface ParakeetStatusDto {
+  state: 'absent' | 'installing' | 'ready'
+  /** Why this machine cannot run it: no engine is built for it, or it lacks memory. */
+  unsupported: 'platform' | 'memory' | null
+  /** Bytes here so far, out of `total`. All there while installing, it is being tried. */
+  received: number
+  total: number
+  /** Why the last installation failed. */
+  error: { code: string; message: string; params?: Record<string, string | number> } | null
+}
+
+/** `takes` as when connecting a provider, once it works. */
+export const installParakeetBodySchema = z.object({
+  takes: z.array(z.enum(VOICE_JOBS)).default([]),
+})
 
 /** Connects a provider: its key is tried before it is stored. */
 export const connectVoiceProviderBodySchema = z.object({

@@ -5,7 +5,7 @@ summary: Speak to a conversation and hear its replies read aloud, hands-free, on
 who: Anyone, in their own conversations. Each account sets the language it speaks, the voice it hears and how that voice sounds. Providers, keys and models are global, so an administrator chooses them.
 editions: [desktop, server]
 where: ["{{ui:voice.open}}", "{{ui:settings.title > settings.section.voice}} | /settings/voix"]
-keywords: [hands free, hands-free, voice, speech, talk, speak, spoken language, tts, text to speech, speech to text, read aloud, walking, pocket, headphones, interrupt, accent, clone, stability, mistral, voxtral, elevenlabs, scribe, google, gemini, tone, quota, kokoro, whisper, groq]
+keywords: [hands free, hands-free, voice, speech, talk, speak, spoken language, tts, text to speech, speech to text, read aloud, walking, pocket, headphones, interrupt, accent, clone, stability, mistral, voxtral, elevenlabs, scribe, google, gemini, tone, quota, kokoro, whisper, groq, parakeet, free, offline]
 features: [dictation]
 related: [composer-and-status-line, conversations, remote-access, secrets-and-git]
 ---
@@ -72,7 +72,7 @@ It also decides which voice is picked when you chose none: one made in that lang
 Voice mode needs someone to listen and someone to speak. ElevenLabs, Mistral, Google, Deepgram, Cartesia and xAI each do both, and [dictation](composer-and-status-line.md#dictate-a-prompt), with a single key. Google's reads few replies a day until you pay for it: see [its limits](#what-a-google-key-allows).
 
 1. Click {{ui:voice.open}}. While nothing is connected, it opens {{ui:voice.connect.title.mode}} for an administrator; other accounts are told to ask one.
-2. Pick a provider. If it needs a key, follow the link to create one and paste it under {{ui:voice.connect.key}}. If you restrict an ElevenLabs key, give it access to Text to Speech, Voices and Speech to Text.
+2. Keep the [free choice](#talk-without-a-subscription), or pick a provider. If it needs a key, follow the link to create one and paste it under {{ui:voice.connect.key}}. If you restrict an ElevenLabs key, give it access to Text to Speech, Voices and Speech to Text.
 3. Click {{ui:voice.connect.submit}}. Sillage tests the connection before saving it and encrypts any key. If the provider only does one job, set up the other in the same window.
 
 On a server, open Sillage over HTTPS: browsers do not give the microphone to plain HTTP addresses. See [remote access](remote-access.md).
@@ -81,7 +81,7 @@ On a server, open Sillage over HTTPS: browsers do not give the microphone to pla
 
 Open {{ui:settings.title > settings.section.voice}}, then {{ui:voice.tab.providers}}. {{ui:voice.jobs.title}} shows the provider in charge of each job: {{ui:voice.job.listening}}, which writes down what you say in voice mode and when you dictate, and {{ui:voice.job.speaking}}, which reads the replies. One can listen while the other speaks. Pick a provider that is not connected yet and Sillage checks the connection before assigning the job.
 
-The {{ui:voice.provider.live}} label means the text appears as you speak. All six providers that do both jobs offer this, as does OpenAI, which only listens. Groq and whisper.cpp transcribe each turn when you finish speaking, or the whole dictation when you stop.
+The {{ui:voice.provider.live}} label means the text appears as you speak. All six providers that do both jobs offer this, as does OpenAI, which only listens. Parakeet, Groq and whisper.cpp transcribe each turn when you finish speaking, or the whole dictation when you stop.
 
 {{ui:voice.option.cleanup}} has a chat model set technical terms and punctuation right in a dictated text, once you are done. It shows when Mistral or Google is connected, or when the server that listens has a chat model.
 
@@ -101,9 +101,13 @@ With a free key, Google may use what is said and read to improve its products, a
 
 ### Talk without a subscription
 
-On first setup, Sillage suggests **Groq** for {{ui:voice.job.listening}}, then **Edge TTS** for {{ui:voice.job.speaking}}. A Groq key includes a [free quota](https://console.groq.com/docs/rate-limits). You can close the window after connecting Groq and resume later. Edge TTS sends the text to Microsoft without a personal key. This unofficial service may change or stop working. You can pick a different provider at either step.
+On first setup, Sillage suggests **Parakeet** for {{ui:voice.job.listening}} and **Edge TTS** for {{ui:voice.job.speaking}}: free, with no key or account. Click {{ui:voice.parakeet.install}}. Sillage downloads about 650 MB once, tries the model, then connects it. You can close the window meanwhile. If the download is cut off or Sillage restarts, click {{ui:voice.parakeet.install}} again to go on from where it stopped.
 
-To keep audio and replies on your machine, start **whisper.cpp** (whisper-server with a multilingual model) to listen and **Piper** (HTTP server with a voice in your language) or **Kokoro** (Kokoro FastAPI) to speak. Pick them in {{ui:voice.jobs.title}} and check each {{ui:voice.server.baseUrl}}. Sillage does not install these services. The suggested address points to the machine running Sillage, which is the server on Server or your computer on Desktop. To keep dictation local too, turn off {{ui:voice.option.cleanup}}.
+Parakeet runs on the machine Sillage runs on: the server on Server, your computer on Desktop. The audio never goes to a transcription service. It understands 25 European languages, recognizes the one you speak by itself, and works without a graphics card. The text arrives once you finish speaking. It uses about 1.2 GB of memory, given back after ten minutes without speech, so Sillage only offers it on Linux, macOS and Windows machines with at least 3 GB. {{ui:voice.parakeet.remove}}, under {{ui:voice.keys.title}}, frees the disk.
+
+Edge TTS sends the text of the replies to Microsoft. This unofficial service may change or stop working.
+
+If your machine is too small, **Groq** listens with a [free quota](https://console.groq.com/docs/rate-limits) and a key to create. To keep the replies at home too, start **Piper** (HTTP server with a voice in your language) or **Kokoro** (Kokoro FastAPI), pick it in {{ui:voice.jobs.title}} and check its {{ui:voice.server.baseUrl}}. **whisper.cpp** (whisper-server with a multilingual model) can listen the same way. Sillage does not install these three. To keep dictation local, turn off {{ui:voice.option.cleanup}}.
 
 ### Use another server
 
@@ -111,4 +115,4 @@ In {{ui:voice.jobs.title}}, pick {{ui:voice.provider.custom.title}} to give a jo
 
 ## What leaves your server
 
-Your voice goes to the provider that listens and the agent's replies to the one that speaks, both through the Sillage server, which holds the keys. The listening provider may also receive the branch name and project terms. When correction is on, its model receives the transcript and context from project files. Sillage records no sound. A small detector in your browser decides when someone speaks, so silence stays there, and most street noise with it.
+Your voice goes to the provider that listens, unless it is Parakeet, which runs on the same machine, and the agent's replies to the one that speaks, both through the Sillage server, which holds the keys. The listening provider may also receive the branch name and project terms. When correction is on, its model receives the transcript and context from project files. Sillage records no sound. A small detector in your browser decides when someone speaks, so silence stays there, and most street noise with it.

@@ -108,8 +108,8 @@ Ta voix va du navigateur au serveur Sillage, qui la transmet au fournisseur qui 
 Pour dicter, seul un **Service de transcription** est nécessaire. Un administrateur le configure pour toute l’instance. Les autres comptes voient à qui demander son activation.
 
 1. Clique sur le micro du composeur. Sur une instance vierge, tu peux aussi ouvrir **Réglages › Voix** et choisir **Configurer la dictée**.
-2. Sillage propose Groq, qui offre un quota gratuit et affiche le texte quand tu arrêtes le micro. Pour voir tes mots pendant que tu parles, choisis un service marqué **En direct**.
-3. Renseigne la clé ou l’adresse demandée et clique sur **Connecter**. Si tu es passé par le micro, clique sur **Dicter maintenant** pour commencer.
+2. Sillage propose Parakeet : gratuit et sans compte, il tourne sur la machine de Sillage et affiche le texte quand tu arrêtes le micro. Clique sur **Installer** et attends la fin du téléchargement. Pour voir tes mots pendant que tu parles, choisis un service marqué **En direct**.
+3. Pour un autre fournisseur, renseigne la clé ou l’adresse demandée et clique sur **Connecter**. Si tu es passé par le micro, clique sur **Dicter maintenant** pour commencer.
 
 La dictée fonctionne dès que la transcription est prête. Tu peux ajouter la lecture des réponses plus tard pour utiliser le [mode vocal](voice.md#le-configurer).
 

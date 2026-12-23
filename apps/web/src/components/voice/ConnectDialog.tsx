@@ -1,20 +1,23 @@
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { liveModel, offersVoiceJob, resolveVoiceJob, VOICE_PROVIDER_IDS, VOICE_PROVIDERS, type VoiceJob, type VoiceProviderId, type VoiceSettings } from '@sillage/protocol'
+import { liveModel, offersVoiceJob, resolveVoiceJob, VOICE_PROVIDER_IDS, VOICE_PROVIDERS, type ParakeetStatusDto, type VoiceJob, type VoiceProviderId, type VoiceSettings } from '@sillage/protocol'
 import { ApiRequestError } from '../../lib/api'
 import { useAppSettings } from '../../lib/app-settings'
-import { useTranslate } from '../../lib/i18n'
+import { formatBytes } from '../../lib/format'
+import { translateError, useTranslate } from '../../lib/i18n'
 import { useCapability } from '../../lib/instance'
 import { useCurrentUser } from '../../lib/session'
 import { jobNames, useUpdateVoice, type VoiceChange } from '../../lib/voice/api'
+import { UNSUPPORTED, useParakeet, useParakeetInstall } from '../../lib/voice/parakeet'
 import { FormDialog } from '../settings/SettingsKit'
 import { Banner, Button, ConfirmDialog, Field, PasswordField, Segmented, Select } from '../ui'
+import { ParakeetProgress } from './ParakeetProgress'
 
 const CUSTOM = 'custom'
 type Choice = VoiceProviderId | typeof CUSTOM
 
-// Suggest the same next step whether setup continues here or resumes from Settings.
-const SUGGESTED: Record<VoiceJob, VoiceProviderId> = { listening: 'groq', speaking: 'edge' }
+// Free and without an account; the same next step whether setup continues here or resumes from Settings.
+const suggested = (job: VoiceJob, parakeet: boolean): VoiceProviderId => job === 'speaking' ? 'edge' : parakeet ? 'parakeet' : 'groq'
 
 /** Examples of servers for each job, as placeholders: the smallest set-up known to work. */
 const EXAMPLES: Record<VoiceJob, { baseUrl: string; model: string }> = {
@@ -59,14 +62,23 @@ export default function ConnectDialog(props: ConnectDialogProps) {
     )
   }
   // Mounted with the window: a pasted key must not outlive it.
-  return open ? <Form {...props} /> : null
+  return open ? <AskMachine {...props} /> : null
 }
 
-function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action }: ConnectDialogProps) {
+/** What to suggest depends on what this machine can run. */
+function AskMachine(props: ConnectDialogProps) {
+  const { data, isPending } = useParakeet()
+  return isPending ? null : <Form {...props} parakeet={data} />
+}
+
+function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action, parakeet }: ConnectDialogProps & { parakeet: ParakeetStatusDto | undefined }) {
   const t = useTranslate()
   const shared = useCapability('passwordAuth')
   const { data: settings } = useAppSettings()
   const change = useUpdateVoice()
+  const install = useParakeetInstall()
+  const runs = parakeet !== undefined && !parakeet.unsupported
+  const installing = parakeet?.state === 'installing'
   const missing = (voice: VoiceSettings | undefined) => needs.filter((job) => {
     const target = voice && resolveVoiceJob(voice, job)
     return !target || (imposed !== undefined && target.provider !== imposed)
@@ -74,7 +86,7 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action }:
   const remaining = missing(settings?.voice)
   const jobs = offered ?? (remaining.length ? remaining : needs)
   const role = jobs.length === 1 ? jobs[0] : undefined
-  const [choice, setChoice] = useState<Choice>(imposed ?? SUGGESTED[jobs[0] ?? 'listening'])
+  const [choice, setChoice] = useState<Choice>(imposed ?? suggested(jobs[0] ?? 'listening', runs))
   const [job, setJob] = useState<VoiceJob>(jobs[0] ?? 'listening')
   const [apiKey, setApiKey] = useState('')
   const [server, setServer] = useState({ baseUrl: '', model: '', cleanupModel: '', voice: '' })
@@ -84,6 +96,11 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action }:
   const [address, setAddress] = useState<string>()
   const localUrl = address ?? (custom ? '' : settings?.voice.providers[choice]?.baseUrl ?? info!.baseUrl)
   const choices = VOICE_PROVIDER_IDS.filter((id) => !role || offersVoiceJob(id, role))
+    // The only one that asks for nothing comes first.
+    .sort((a, b) => Number(b === 'parakeet') - Number(a === 'parakeet'))
+  const builtIn = choice === 'parakeet'
+  /** Installing it leaves no one to read the replies: the other free one does. */
+  const alsoSpeaks = builtIn && !imposed && remaining.includes('speaking')
   const current = settings?.voice[job]
   const stored = current?.provider === CUSTOM ? current : null
 
@@ -104,7 +121,35 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action }:
   const url = info?.local ? localUrl : server.baseUrl
   const urlValid = url === '' || /^https?:\/\//.test(url.trim())
   const rejected = change.error instanceof ApiRequestError && change.error.code === 'stt_key_rejected'
+  /** Once something works: what is still missing, or the end. */
+  const advance = (voice: VoiceSettings) => {
+    const left = missing(voice)
+    if (left[0]) {
+      setJob(left[0])
+      if (!imposed && !custom && !offersVoiceJob(choice, left[0])) {
+        setChoice(suggested(left[0], runs))
+        setAddress(undefined)
+      }
+    } else if (action) setStep('done')
+    else onOpenChange(false)
+  }
+
+  // The installation outlives this window, and may have begun in another: wait for what it brings.
+  const [awaited, setAwaited] = useState(installing)
+  if (installing && !awaited) setAwaited(true)
+  const arrived = awaited && parakeet?.state === 'ready' && settings?.voice.providers.parakeet ? settings.voice : null
+  useEffect(() => {
+    if (!arrived) return
+    setAwaited(false)
+    if (builtIn) advance(arrived)
+  }, [arrived]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const submit = () => {
+    if (builtIn) {
+      install.mutate({ takes: imposed ? needs.filter((each) => offersVoiceJob(choice, each)) : [] })
+      if (alsoSpeaks) change.mutate({ kind: 'connect', provider: 'edge', apiKey: '', takes: [] })
+      return
+    }
     const key = apiKey.trim()
     const request: VoiceChange = custom
       ? { kind: 'server', job, server: {
@@ -119,15 +164,7 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action }:
     change.mutate(request, {
       onSuccess: (voice) => {
         setApiKey('')
-        const left = missing(voice)
-        if (left[0]) {
-          setJob(left[0])
-          if (!imposed && !custom && !offersVoiceJob(choice, left[0])) {
-            setChoice(SUGGESTED[left[0]])
-            setAddress(undefined)
-          }
-        } else if (action) setStep('done')
-        else onOpenChange(false)
+        advance(voice)
       },
     })
   }
@@ -160,30 +197,37 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action }:
     if (role === 'listening') {
       const live = liveModel(id)
       const method = live ? t('voice.provider.live') : t(needs.includes('speaking') ? 'voice.provider.recorded' : 'voice.provider.afterDictation')
-      const detail = id === 'groq' ? t('voice.provider.freeQuota') : info.local ? t('voice.provider.local') : live?.name
+      const detail = info.builtIn ? t('voice.provider.free') : id === 'groq' ? t('voice.provider.freeQuota') : info.local ? t('voice.provider.local') : live?.name
       return [method, detail].filter(Boolean).join(' · ')
     }
     if (role === 'speaking' && info.listening) return info.speaking[0]?.name
     return t(`voice.provider.${id}`)
   }
-  const selectedHint = custom || imposed || !info?.keyUrl ? null
+  const selectedHint = builtIn ? t('voice.parakeet.what', { size: formatBytes(parakeet?.total ?? 0) })
+    : custom || imposed || !info?.keyUrl ? null
     : choice === 'groq' && !role ? t('voice.connect.groq.mode') : providerHint(choice)
   return (
     <FormDialog
       open
       onOpenChange={onOpenChange}
       title={title}
-      hint={t(custom ? 'voice.servers.hint' : info?.local ? 'voice.connect.local' : role ? `voice.connect.hint.${role}` : 'voice.connect.hint')}
-      submitLabel={t('voice.connect.submit')}
-      busy={change.isPending}
-      submitDisabled={custom ? !url.trim() || !urlValid || !server.model.trim()
+      hint={t(custom ? 'voice.servers.hint' : builtIn ? 'voice.parakeet.hint' : info?.local ? 'voice.connect.local' : role ? `voice.connect.hint.${role}` : 'voice.connect.hint')}
+      submitLabel={t(builtIn ? 'voice.parakeet.install' : 'voice.connect.submit')}
+      busy={change.isPending || install.isPending}
+      footer={installing && builtIn ? (
+        <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
+          <Button type="button" size="sm" variant="ghost" busy={install.isPending} onClick={() => { setAwaited(false); install.mutate('cancel') }}>{t('voice.parakeet.stop')}</Button>
+          <Button type="button" size="sm" onClick={() => onOpenChange(false)}>{t('voice.parakeet.background')}</Button>
+        </div>
+      ) : undefined}
+      submitDisabled={builtIn ? !runs : custom ? !url.trim() || !urlValid || !server.model.trim()
         : info?.local ? !url.trim() || !urlValid : Boolean(info?.keyUrl && !apiKey.trim())}
       onSubmit={submit}
     >
       {denied ? <Banner tone="caution">{t('voice.connect.lacks', { jobs: jobNames(left) })}</Banner>
         : needs.length > 1 && role ? <Banner tone="positive">{t(role === 'speaking' ? 'voice.connect.transcriptionReady' : 'voice.missing.listening')}</Banner> : null}
 
-      {imposed ? null : (
+      {installing && builtIn ? <ParakeetProgress status={parakeet} /> : imposed ? (selectedHint && builtIn ? <p className="text-sm text-ink-soft">{selectedHint}</p> : null) : (
         <div className="flex flex-col gap-1.5">
           <Select<Choice>
             label={t(role ? `voice.connect.provider.${role}` : 'voice.connect.provider')}
@@ -191,7 +235,14 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action }:
             value={choice}
             onChange={select}
             options={[
-              ...choices.map((id) => ({ value: id, label: VOICE_PROVIDERS[id].name, hint: providerHint(id) })),
+              ...choices.map((id) => ({
+                value: id,
+                // Alone it would only listen: the other free one comes along.
+                label: id === 'parakeet' && remaining.includes('speaking') ? `${VOICE_PROVIDERS.parakeet.name} + ${VOICE_PROVIDERS.edge.name}` : VOICE_PROVIDERS[id].name,
+                ...(id === 'parakeet' && parakeet?.unsupported
+                  ? { disabled: true, hint: t(UNSUPPORTED[parakeet.unsupported]) }
+                  : { hint: providerHint(id) }),
+              })),
               { value: CUSTOM, label: t('voice.provider.custom.title'), hint: t(role ? `voice.provider.custom.${role}` : 'voice.provider.custom') },
             ]}
           />
@@ -199,6 +250,10 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action }:
         </div>
       )}
 
+      {imposed && builtIn && parakeet?.unsupported ? <Banner tone="caution">{t(UNSUPPORTED[parakeet.unsupported])}</Banner> : null}
+      {alsoSpeaks ? <Banner tone="caution">{t('voice.parakeet.edge')}</Banner> : null}
+      {builtIn && !installing && parakeet?.error ? <Banner>{translateError(parakeet.error.code, parakeet.error.message, parakeet.error.params)}</Banner> : null}
+      {install.error instanceof Error ? <Banner>{install.error.message}</Banner> : null}
       {choice === 'edge' ? <Banner tone="caution">{t('voice.connect.edge')}</Banner> : null}
       {info?.local ? (
         <Field

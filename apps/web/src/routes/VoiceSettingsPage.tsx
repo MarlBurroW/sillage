@@ -24,6 +24,7 @@ import { useTranslate } from '../lib/i18n'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { useCurrentUser } from '../lib/session'
 import { jobNames, useUpdateVoice } from '../lib/voice/api'
+import { useParakeet } from '../lib/voice/parakeet'
 
 const ConnectDialog = lazyWithReload(() => import('../components/voice/ConnectDialog'))
 
@@ -184,37 +185,40 @@ function ProviderRow({ id, voice, onConnect }: { id: VoiceProviderId; voice: Voi
   const t = useTranslate()
   const update = useUpdateVoice()
   const [confirming, setConfirming] = useState(false)
-  const { name, keyUrl, local } = VOICE_PROVIDERS[id]
+  const { name, keyUrl, local, builtIn } = VOICE_PROVIDERS[id]
   const connection = voice.providers[id]
+  const { data: parakeet } = useParakeet()
+  const coming = builtIn && parakeet?.state === 'installing' ? parakeet : null
   const lacks = connection?.lacks ?? []
   const used = [...VOICE_JOBS.map((job) => resolveVoiceJob(voice, job)), resolveCleanup(voice)].some((target) => target?.provider === id)
   return (
     <>
       <SettingsRow
-        icon={keyUrl ? <KeyRound size={16} /> : local ? <Server size={16} /> : <AudioLines size={16} />}
+        icon={keyUrl ? <KeyRound size={16} /> : local || builtIn ? <Server size={16} /> : <AudioLines size={16} />}
         title={name}
         // On two lines on a phone rather than cut: its end says as much as its beginning.
         detail={<span className={cx('block whitespace-normal', lacks.length > 0 && 'text-caution')}>
-          {!connection ? t(`voice.provider.${id}`)
+          {coming ? t('voice.parakeet.percent', { percent: Math.floor(coming.received / coming.total * 100) })
+            : !connection ? t(`voice.provider.${id}`)
             : lacks.length > 0 ? t('voice.provider.lacks', { jobs: jobNames(lacks) })
             : <span className={cx('flex items-center gap-1', used && 'text-positive')}><Check size={12} aria-hidden />{t(used ? 'voice.provider.connected' : 'voice.provider.unused')}</span>}
         </span>}
       >
         {connection ? <>
           {keyUrl || local ? <IconButton label={t(local ? 'voice.servers.change' : 'voice.provider.changeKey')} onClick={onConnect}><Pencil size={15} /></IconButton> : null}
-          <IconButton label={t('voice.provider.disconnect')} className="hover:text-critical" onClick={() => setConfirming(true)}><Unplug size={15} /></IconButton>
-        </> : <Button size="sm" variant={connectedProviders(voice).length > 0 ? 'ghost' : 'primary'} onClick={onConnect}>{t('voice.connect.submit')}</Button>}
+          <IconButton label={t(builtIn ? 'voice.parakeet.remove' : 'voice.provider.disconnect')} className="hover:text-critical" onClick={() => setConfirming(true)}><Unplug size={15} /></IconButton>
+        </> : <Button size="sm" variant={connectedProviders(voice).length > 0 ? 'ghost' : 'primary'} onClick={onConnect}>{t(coming ? 'voice.parakeet.follow' : builtIn ? 'voice.parakeet.install' : 'voice.connect.submit')}</Button>}
       </SettingsRow>
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={t('voice.provider.disconnect.title', { provider: name })}
-        confirmLabel={t('voice.provider.disconnect')}
+        title={t(builtIn ? 'voice.parakeet.remove.title' : 'voice.provider.disconnect.title', { provider: name })}
+        confirmLabel={t(builtIn ? 'voice.parakeet.remove' : 'voice.provider.disconnect')}
         tone="critical"
         busy={update.isPending}
         onConfirm={() => update.mutate({ kind: 'disconnect', provider: id }, { onSuccess: () => setConfirming(false) })}
       >
-        <p>{t(keyUrl ? 'voice.provider.disconnect.body' : 'voice.provider.disconnect.keyless')}</p>
+        <p>{t(builtIn ? 'voice.parakeet.remove.body' : keyUrl ? 'voice.provider.disconnect.body' : 'voice.provider.disconnect.keyless')}</p>
         {update.error instanceof Error ? <Banner>{update.error.message}</Banner> : null}
       </ConfirmDialog>
     </>

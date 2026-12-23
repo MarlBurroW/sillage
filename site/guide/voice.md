@@ -69,7 +69,7 @@ It also decides which voice is picked when you chose none: one made in that lang
 Voice mode needs someone to listen and someone to speak. ElevenLabs, Mistral, Google, Deepgram, Cartesia and xAI each do both, and [dictation](composer-and-status-line.md#dictate-a-prompt), with a single key. Google's reads few replies a day until you pay for it: see [its limits](#what-a-google-key-allows).
 
 1. Click **Start voice mode**. While nothing is connected, it opens **Set up voice mode** for an administrator; other accounts are told to ask one.
-2. Pick a provider. If it needs a key, follow the link to create one and paste it under **API key**. If you restrict an ElevenLabs key, give it access to Text to Speech, Voices and Speech to Text.
+2. Keep the [free choice](#talk-without-a-subscription), or pick a provider. If it needs a key, follow the link to create one and paste it under **API key**. If you restrict an ElevenLabs key, give it access to Text to Speech, Voices and Speech to Text.
 3. Click **Connect**. Sillage tests the connection before saving it and encrypts any key. If the provider only does one job, set up the other in the same window.
 
 On a server, open Sillage over HTTPS: browsers do not give the microphone to plain HTTP addresses. See [remote access](remote-access.md).
@@ -78,7 +78,7 @@ On a server, open Sillage over HTTPS: browsers do not give the microphone to pla
 
 Open **Settings › Voice**, then **Providers**. **Who does what** shows the provider in charge of each job: **Speech to text**, which writes down what you say in voice mode and when you dictate, and **Text to speech**, which reads the replies. One can listen while the other speaks. Pick a provider that is not connected yet and Sillage checks the connection before assigning the job.
 
-The **Live** label means the text appears as you speak. All six providers that do both jobs offer this, as does OpenAI, which only listens. Groq and whisper.cpp transcribe each turn when you finish speaking, or the whole dictation when you stop.
+The **Live** label means the text appears as you speak. All six providers that do both jobs offer this, as does OpenAI, which only listens. Parakeet, Groq and whisper.cpp transcribe each turn when you finish speaking, or the whole dictation when you stop.
 
 **Correction** has a chat model set technical terms and punctuation right in a dictated text, once you are done. It shows when Mistral or Google is connected, or when the server that listens has a chat model.
 
@@ -98,9 +98,13 @@ With a free key, Google may use what is said and read to improve its products, a
 
 ### Talk without a subscription
 
-On first setup, Sillage suggests **Groq** for **Speech to text**, then **Edge TTS** for **Text to speech**. A Groq key includes a [free quota](https://console.groq.com/docs/rate-limits). You can close the window after connecting Groq and resume later. Edge TTS sends the text to Microsoft without a personal key. This unofficial service may change or stop working. You can pick a different provider at either step.
+On first setup, Sillage suggests **Parakeet** for **Speech to text** and **Edge TTS** for **Text to speech**: free, with no key or account. Click **Install**. Sillage downloads about 650 MB once, tries the model, then connects it. You can close the window meanwhile. If the download is cut off or Sillage restarts, click **Install** again to go on from where it stopped.
 
-To keep audio and replies on your machine, start **whisper.cpp** (whisper-server with a multilingual model) to listen and **Piper** (HTTP server with a voice in your language) or **Kokoro** (Kokoro FastAPI) to speak. Pick them in **Who does what** and check each **API address**. Sillage does not install these services. The suggested address points to the machine running Sillage, which is the server on Server or your computer on Desktop. To keep dictation local too, turn off **Correction**.
+Parakeet runs on the machine Sillage runs on: the server on Server, your computer on Desktop. The audio never goes to a transcription service. It understands 25 European languages, recognizes the one you speak by itself, and works without a graphics card. The text arrives once you finish speaking. It uses about 1.2 GB of memory, given back after ten minutes without speech, so Sillage only offers it on Linux, macOS and Windows machines with at least 3 GB. **Uninstall**, under **Connections**, frees the disk.
+
+Edge TTS sends the text of the replies to Microsoft. This unofficial service may change or stop working.
+
+If your machine is too small, **Groq** listens with a [free quota](https://console.groq.com/docs/rate-limits) and a key to create. To keep the replies at home too, start **Piper** (HTTP server with a voice in your language) or **Kokoro** (Kokoro FastAPI), pick it in **Who does what** and check its **API address**. **whisper.cpp** (whisper-server with a multilingual model) can listen the same way. Sillage does not install these three. To keep dictation local, turn off **Correction**.
 
 ### Use another server
 
@@ -108,4 +112,4 @@ In **Who does what**, pick **Another server** to give a job to any server that s
 
 ## What leaves your server
 
-Your voice goes to the provider that listens and the agent's replies to the one that speaks, both through the Sillage server, which holds the keys. The listening provider may also receive the branch name and project terms. When correction is on, its model receives the transcript and context from project files. Sillage records no sound. A small detector in your browser decides when someone speaks, so silence stays there, and most street noise with it.
+Your voice goes to the provider that listens, unless it is Parakeet, which runs on the same machine, and the agent's replies to the one that speaks, both through the Sillage server, which holds the keys. The listening provider may also receive the branch name and project terms. When correction is on, its model receives the transcript and context from project files. Sillage records no sound. A small detector in your browser decides when someone speaks, so silence stays there, and most street noise with it.

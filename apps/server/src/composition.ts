@@ -8,6 +8,7 @@ import { createUserBrowserHub } from './user-browser/service.js'
 import type { UserBrowserHub } from './user-browser/hub.js'
 import { BrowserManager, browserOutputRoot } from './browser/manager.js'
 import { handToolsToWarmSessions } from './browser/agent-access.js'
+import { ParakeetService } from './voice/parakeet/service.js'
 import { BrowserSigninRequests } from './browser/signin-requests.js'
 import { GitAccessRequests } from './git-credentials/access-requests.js'
 import type { OpencodeAdapter } from './agents/opencode/adapter.js'
@@ -121,6 +122,8 @@ export interface Services {
   sessions: SessionManager
   /** Agent browsers (tool family `browser`). */
   browsers: BrowserManager
+  /** Speech written down on this machine, by a model Sillage downloads on request. */
+  parakeet: ParakeetService
   /** Agents asking the user to sign in to a site in their browser, answered from a card. */
   browserSignins: BrowserSigninRequests
   /** The user's own browsers (tool family `userBrowser`), driven through the Sillage extension. */
@@ -270,6 +273,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
     logger: child('browser'),
   })
   detach(browsers.recover(), 'browser recovery')
+  const parakeet = new ParakeetService(config.paths.data)
   // The user's own browsers (tool family `userBrowser`), driven through the Sillage extension.
   // Linking one lets the conversations waiting on an offer go on: the offers need the sessions,
   // which need this hub, so the call reaches them once both exist (a link needs a listening server).
@@ -370,7 +374,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
 
   const services: Services = {
     config, logger, db, sqlite, lock, journalMediaStore, log, events, journalMedia, opencodeProviders, opencodeModels, registry,
-    secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers,
+    secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers, parakeet,
     userBrowsers, mcpOAuth, sessions, browserSignins, previews, mockups, terminals, actions, webhooks, relay,
     worktreeStatus, decisions, usageLimits, pullRequests, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
     agentRequests, benchmarkRunner, storage, automations, scheduler,
@@ -392,7 +396,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
  */
 function registerDaemonLifecycle(services: Services, boot: BootReport): void {
   const {
-    lifecycle, logger, db, events, config, attachments, notifications, previews, terminals, sessions, browsers, accounts, webhooks, scheduler,
+    lifecycle, logger, db, events, config, attachments, notifications, previews, terminals, sessions, browsers, parakeet, accounts, webhooks, scheduler,
     relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, pullRequests, prices, storage, background, log,
   } = services
   lifecycle
@@ -404,6 +408,7 @@ function registerDaemonLifecycle(services: Services, boot: BootReport): void {
       { name: 'sessions', stop: () => sessions.stopAll() },
       // Its idle sweep, the tab titles watched browsers show, and the followed sites' visits.
       { name: 'browsers', start: () => browsers.startUpkeep(), stop: () => browsers.shutdown() },
+      { name: 'parakeet', stop: () => parakeet.close() },
     ])
     // Ended through a signal or a restart, a sign-in still waiting (`grok login --device-auth`
     // ignores stdin) would outlive the daemon on Desktop or launchd, its half-made account home left.

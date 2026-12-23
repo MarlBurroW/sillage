@@ -110,8 +110,8 @@ Your voice goes from the browser to the Sillage server, which passes it on to th
 Dictation only needs a {{ui:voice.connect.provider.listening}}. An administrator sets it up for the whole instance. Other accounts see whom to ask.
 
 1. Click the microphone in the composer. If no provider is connected yet, you can also open {{ui:settings.title > settings.section.voice}} and choose {{ui:voice.connect.title.dictation}}.
-2. Sillage suggests Groq, which offers a free quota and shows the text when you stop dictating. To see the words as you speak, pick a provider marked {{ui:voice.provider.live}}.
-3. Enter the key or address and click {{ui:voice.connect.submit}}. If you started from the microphone, click {{ui:voice.connect.dictate}} to begin.
+2. Sillage suggests Parakeet: free, without an account, it runs on Sillage's own machine and shows the text when you stop dictating. Click {{ui:voice.parakeet.install}} and wait for the download. To see the words as you speak, pick a provider marked {{ui:voice.provider.live}}.
+3. For another provider, enter the key or address and click {{ui:voice.connect.submit}}. If you started from the microphone, click {{ui:voice.connect.dictate}} to begin.
 
 You can dictate as soon as transcription is ready. Add spoken replies later to use [voice mode](voice.md#set-it-up).
 

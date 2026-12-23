@@ -1,5 +1,5 @@
 ---
-source: bbe54eeaad4c
+source: 4c3ef6310418
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -111,8 +111,8 @@ Ta voix va du navigateur au serveur Sillage, qui la transmet au fournisseur qui 
 Pour dicter, seul un {{ui:voice.connect.provider.listening}} est nécessaire. Un administrateur le configure pour toute l’instance. Les autres comptes voient à qui demander son activation.
 
 1. Clique sur le micro du composeur. Sur une instance vierge, tu peux aussi ouvrir {{ui:settings.title > settings.section.voice}} et choisir {{ui:voice.connect.title.dictation}}.
-2. Sillage propose Groq, qui offre un quota gratuit et affiche le texte quand tu arrêtes le micro. Pour voir tes mots pendant que tu parles, choisis un service marqué {{ui:voice.provider.live}}.
-3. Renseigne la clé ou l’adresse demandée et clique sur {{ui:voice.connect.submit}}. Si tu es passé par le micro, clique sur {{ui:voice.connect.dictate}} pour commencer.
+2. Sillage propose Parakeet : gratuit et sans compte, il tourne sur la machine de Sillage et affiche le texte quand tu arrêtes le micro. Clique sur {{ui:voice.parakeet.install}} et attends la fin du téléchargement. Pour voir tes mots pendant que tu parles, choisis un service marqué {{ui:voice.provider.live}}.
+3. Pour un autre fournisseur, renseigne la clé ou l’adresse demandée et clique sur {{ui:voice.connect.submit}}. Si tu es passé par le micro, clique sur {{ui:voice.connect.dictate}} pour commencer.
 
 La dictée fonctionne dès que la transcription est prête. Tu peux ajouter la lecture des réponses plus tard pour utiliser le [mode vocal](voice.md#le-configurer).
 

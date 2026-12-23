@@ -108,8 +108,8 @@ Your voice goes from the browser to the Sillage server, which passes it on to th
 Dictation only needs a **Speech-to-text provider**. An administrator sets it up for the whole instance. Other accounts see whom to ask.
 
 1. Click the microphone in the composer. If no provider is connected yet, you can also open **Settings › Voice** and choose **Set up dictation**.
-2. Sillage suggests Groq, which offers a free quota and shows the text when you stop dictating. To see the words as you speak, pick a provider marked **Live**.
-3. Enter the key or address and click **Connect**. If you started from the microphone, click **Start dictating** to begin.
+2. Sillage suggests Parakeet: free, without an account, it runs on Sillage's own machine and shows the text when you stop dictating. Click **Install** and wait for the download. To see the words as you speak, pick a provider marked **Live**.
+3. For another provider, enter the key or address and click **Connect**. If you started from the microphone, click **Start dictating** to begin.
 
 You can dictate as soon as transcription is ready. Add spoken replies later to use [voice mode](voice.md#set-it-up).
 

@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import {
   connectVoiceProviderBodySchema,
+  installParakeetBodySchema,
   offersVoiceJob,
   resolveVoiceJob,
   speechBodySchema,
@@ -13,6 +14,7 @@ import {
   VOICE_PROVIDERS,
   voiceSecrets,
   voiceServerBodySchema,
+  type ParakeetStatusDto,
   type VoiceJob,
   type VoiceProviderId,
   type VoiceSettings,
@@ -23,6 +25,7 @@ import { readVoiceSettings, writeAppSettings } from '../../settings/app-settings
 import { clientFor } from '../../voice/clients.js'
 import { keyRejected } from '../../voice/client.js'
 import { checkedKey, tryCorrecting, tryHearing, tryProvider, trySpeaking } from '../../voice/connect.js'
+import type { ParakeetService } from '../../voice/parakeet/service.js'
 import { defaultVoice, listVoices, speak, voiceSample } from '../../voice/speech.js'
 import type { AppContext } from '../context.js'
 import { badRequest, notFound } from '../errors.js'
@@ -40,7 +43,7 @@ const OWN_SECRETS: readonly string[] = [...VOICE_PROVIDER_IDS.map(providerSecret
  * server; the browser only receives sound. Listening goes through `routes/stt.ts` and
  * `ws/listen-hub.ts`.
  */
-export function registerVoiceRoutes(app: FastifyInstance, ctx: AppContext, secrets: SecretStore): void {
+export function registerVoiceRoutes(app: FastifyInstance, ctx: AppContext, secrets: SecretStore, parakeet: ParakeetService): void {
   app.post('/api/voice/speech', async (request, reply) => {
     requireUser(request)
     const { voice, ...passage } = speechBodySchema.parse(request.body)
@@ -88,6 +91,7 @@ export function registerVoiceRoutes(app: FastifyInstance, ctx: AppContext, secre
     const { apiKey, takes, baseUrl: address } = connectVoiceProviderBodySchema.parse(request.body)
     const before = readVoiceSettings(ctx.db)
     const info = VOICE_PROVIDERS[id]
+    if (info.builtIn) throw badRequest('voice_provider_unknown', 'This provider is installed, not connected.')
     if (Boolean(info.keyUrl) !== Boolean(apiKey)) throw keyRejected()
     if (takes.some((job) => !offersVoiceJob(id, job))) throw badRequest('voice_provider_unknown', 'No such voice provider.')
     // A regional address already in use is kept: the key belongs to it.
@@ -96,14 +100,7 @@ export function registerVoiceRoutes(app: FastifyInstance, ctx: AppContext, secre
 
     const secret = apiKey ? providerSecret(id) : ''
     if (secret) secrets.put(secret, apiKey)
-    const after: VoiceSettings = { ...before, providers: { ...before.providers, [id]: { baseUrl, secret, lacks } } }
-    for (const job of VOICE_JOBS) {
-      // A second provider takes nothing from the first: what that one did unasked becomes a choice.
-      const current = resolveVoiceJob(before, job)?.provider
-      if (!before[job] && current && current !== id && current !== 'custom') after[job] = { provider: current, model: null }
-      // Except the jobs it was connected for.
-      if (takes.includes(job) && !lacks.includes(job)) after[job] = { provider: id, model: null }
-    }
+    const after = withProvider(before, id, { baseUrl, secret, lacks }, takes)
     if (VOICE_PROVIDERS[id].cleanupModel && !corrects && resolveVoiceJob(after, 'listening')?.provider === id) after.cleanup = false
     return save(after)
   })
@@ -111,10 +108,35 @@ export function registerVoiceRoutes(app: FastifyInstance, ctx: AppContext, secre
   app.delete<{ Params: { id: string } }>('/api/voice/providers/:id', async (request): Promise<VoiceSettings> => {
     requireAdmin(request)
     const id = oneOf(VOICE_PROVIDER_IDS, request.params.id)
+    if (VOICE_PROVIDERS[id].builtIn) await parakeet.remove()
     const before = readVoiceSettings(ctx.db)
     const after: VoiceSettings = { ...before, providers: { ...before.providers, [id]: null } }
     for (const job of VOICE_JOBS) if (before[job]?.provider === id) after[job] = null
     return save(after)
+  })
+
+  // --- Parakeet, which Sillage installs and runs on this machine ----------------------
+
+  app.get('/api/voice/parakeet', async (request): Promise<ParakeetStatusDto> => {
+    requireAdmin(request)
+    return parakeet.status()
+  })
+
+  /** Connected by the server once it works, however long that takes and whoever is still looking. */
+  app.post('/api/voice/parakeet/install', async (request): Promise<ParakeetStatusDto> => {
+    requireAdmin(request)
+    const { takes } = installParakeetBodySchema.parse(request.body ?? {})
+    if (takes.some((job) => !offersVoiceJob('parakeet', job))) throw badRequest('voice_provider_unknown', 'No such voice provider.')
+    parakeet.install(() => {
+      save(withProvider(readVoiceSettings(ctx.db), 'parakeet', { baseUrl: VOICE_PROVIDERS.parakeet.baseUrl, secret: '', lacks: [] }, takes))
+    })
+    return parakeet.status()
+  })
+
+  app.post('/api/voice/parakeet/cancel', async (request): Promise<ParakeetStatusDto> => {
+    requireAdmin(request)
+    await parakeet.cancel()
+    return parakeet.status()
   })
 
   /** Another server for one job, in OpenAI's format. It must answer before it is kept, like a provider's key. */
@@ -144,6 +166,19 @@ export function registerVoiceRoutes(app: FastifyInstance, ctx: AppContext, secre
     for (const name of OWN_SECRETS) if (before.includes(name) && !after.includes(name)) secrets.delete(name)
     return readVoiceSettings(ctx.db)
   }
+}
+
+/** The settings with one more provider, given the jobs nobody does and those it `takes`. */
+function withProvider(before: VoiceSettings, id: VoiceProviderId, connection: NonNullable<VoiceSettings['providers'][VoiceProviderId]>, takes: readonly VoiceJob[]): VoiceSettings {
+  const after: VoiceSettings = { ...before, providers: { ...before.providers, [id]: connection } }
+  for (const job of VOICE_JOBS) {
+    // A second provider takes nothing from the first: what that one did unasked becomes a choice.
+    const current = resolveVoiceJob(before, job)?.provider
+    if (!before[job] && current && current !== id && current !== 'custom') after[job] = { provider: current, model: null }
+    // Except the jobs it was connected for.
+    if (takes.includes(job) && !connection.lacks.includes(job)) after[job] = { provider: id, model: null }
+  }
+  return after
 }
 
 /** The language a voice is picked and sampled in; an unknown one gets English, like a missing one. */

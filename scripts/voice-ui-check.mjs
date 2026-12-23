@@ -190,10 +190,71 @@ try {
     assert.ok(await dictate(page).isDisabled())
   } finally { settings.resolve() }
 
-  // One key, followed by a keyless speaker. A missing job is not a permission denied.
+  // Free, without an account, comes first. A stand-in for the engine is put in place while the page
+  // is told of a download, which weighs 700 MB; Piper answers for Edge TTS, which is online.
   await startTalk.click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('combobox', { name: 'Fournisseur', exact: true }).filter({ hasText: 'Groq' }).waitFor()
+  await dialog.getByRole('combobox', { name: 'Fournisseur', exact: true }).filter({ hasText: 'Parakeet' }).waitFor()
+  await dialog.getByText(/^Edge TTS lira les réponses/).waitFor()
+  assert.equal(await dialog.locator('input').count(), 0, 'nothing to type')
+  await shot(page, 'connect-free')
+  const coming = { state: 'absent', unsupported: null, received: 0, total: 683_580_345, error: null }
+  const asked = []
+  const download = (route) => {
+    const path = new URL(route.request().url()).pathname.split('/').at(-1)
+    if (path === 'install') { asked.push(route.request().postDataJSON()); coming.state = 'installing'; coming.received = 281_000_000 }
+    if (path === 'cancel') coming.state = 'absent'
+    return route.fulfill({ json: coming })
+  }
+  const asPiper = async (route) => route.fulfill({ response: await page.request.put(`${base}/api/voice/providers/piper`, { data: { baseUrl: `${providers.url}/piper` } }) })
+  await page.route('**/api/voice/parakeet{,/*}', download)
+  await page.route('**/api/voice/providers/edge', asPiper)
+  await dialog.getByRole('button', { name: 'Installer', exact: true }).click()
+  await dialog.getByRole('progressbar', { name: 'Téléchargement du modèle' }).waitFor()
+  await dialog.getByText('268,0 Mo sur 651,9 Mo').waitFor()
+  await shot(page, 'parakeet-download')
+  await dialog.getByRole('button', { name: 'Arrêter', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Installer', exact: true }).click()
+  // Closed and opened again: it went on meanwhile.
+  await dialog.getByRole('button', { name: 'Continuer en arrière-plan' }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  await startTalk.click()
+  await dialog.getByRole('progressbar').waitFor()
+  assert.deepEqual(asked, [{ takes: [] }, { takes: [] }])
+  const installed = join(data, 'data/voice/parakeet')
+  await mkdir(join(installed, 'node_modules/sherpa-onnx-node'), { recursive: true })
+  await writeFile(join(installed, 'node_modules/sherpa-onnx-node/index.js'), `exports.OfflineRecognizer = class {
+    createStream() { return { acceptWaveform({ samples, sampleRate }) { this.seconds = Math.round(samples.length / sampleRate) } } }
+    decode() {}
+    getResult({ seconds }) { return { text: 'Entendu ' + seconds + ' secondes.' } }
+  }`)
+  await writeFile(join(installed, 'installed'), `${process.platform}-${process.arch}`)
+  await page.request.post(`${base}/api/voice/parakeet/install`, { data: {} })
+  await page.unroute('**/api/voice/parakeet{,/*}', download)
+  await dialog.getByText('Le mode vocal est prêt.').waitFor()
+  await page.unroute('**/api/voice/providers/edge', asPiper)
+  await page.keyboard.press('Escape')
+  await dictate(page).click()
+  await recording(page).waitFor()
+  await delay(1_500)
+  await recording(page).click()
+  await written(page, /^Entendu \d secondes\.$/)
+  await field(page).fill('')
+  await page.goto(`${base}/settings/voix?section=providers`)
+  await row(page, 'Parakeet').getByText('Connecté').waitFor()
+  await shot(page, 'settings-parakeet')
+  await row(page, 'Parakeet').getByRole('button', { name: 'Désinstaller' }).click()
+  await dialog.getByRole('button', { name: 'Désinstaller' }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  await row(page, 'Parakeet').getByRole('button', { name: 'Installer' }).waitFor()
+  assert.equal((await voiceSettings(page)).providers.parakeet, null)
+  await assert.rejects(readFile(join(installed, 'installed')), { code: 'ENOENT' }, 'and gives the disk back')
+  assert.ok((await page.request.delete(`${base}/api/voice/providers/piper`)).ok())
+  await page.goto(draft)
+
+  // One key, followed by a keyless speaker. A missing job is not a permission denied.
+  await startTalk.click()
+  await pick(page, 'Fournisseur', /^Groq/)
   await dialog.getByText(/^Quota gratuit pour la transcription/).waitFor()
   await dialog.getByLabel("Clé d'API", { exact: true }).fill(GOOD_KEY)
   await dialog.getByRole('button', { name: 'Connecter', exact: true }).click()
@@ -224,6 +285,8 @@ try {
   await page.getByRole('button', { name: 'Configurer le mode vocal' }).waitFor()
   await shot(page, 'settings-empty')
   await page.getByRole('button', { name: 'Configurer la dictée' }).click()
+  await dialog.getByRole('combobox', { name: 'Service de transcription' }).filter({ hasText: 'Parakeet' }).waitFor()
+  await pick(page, 'Service de transcription', /^Groq/)
   await dialog.getByText(/À l’arrêt du micro.*Quota gratuit/).waitFor()
   await dialog.getByLabel("Clé d'API", { exact: true }).fill(GOOD_KEY)
   await dialog.getByRole('button', { name: 'Connecter', exact: true }).click()
@@ -240,6 +303,8 @@ try {
 
   await page.getByRole('button', { name: 'Dicter un message' }).click()
   await dialog.getByRole('heading', { name: 'Configurer la dictée' }).waitFor()
+  assert.doesNotMatch(await dialog.innerText(), /Edge TTS|réponses/i, 'dictation needs no voice')
+  await pick(page, 'Service de transcription', /^Groq/)
   assert.equal(await dialog.getByRole('link', { name: 'Obtenir une clé Groq' }).getAttribute('href'), 'https://console.groq.com/keys')
   await dialog.getByText(/utilisée pour tous les comptes/).waitFor()
   assert.doesNotMatch(await dialog.innerText(), /voix|réponses|synthèse/i)

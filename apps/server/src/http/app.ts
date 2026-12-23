@@ -138,7 +138,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   const {
     log, sessions, registry, attachments, terminals, push, secrets, gitCredentials, accounts, scheduler, relay, tasks,
     actions, automations, board, notifications, decisions, worktreeStatus, worktreeCleanup, benchmarkRunner, prices,
-    turnUsage, browsers, previews, storage, mcpOAuth: oauth, userBrowsers, userBrowserOffers,
+    turnUsage, browsers, parakeet, previews, storage, mcpOAuth: oauth, userBrowsers, userBrowserOffers,
   } = services
   const ctx: AppContext = { db: services.db, config: services.config }
   const child = (subsystem: string) => services.logger.child({ subsystem })
@@ -315,8 +315,8 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerConsumptionRoutes(app, ctx, prices, turnUsage)
   registerAutomationRoutes(app, ctx, automations, services.events)
   registerActionRoutes(app, ctx, sessions, services.events, actions)
-  registerSttRoutes(app, ctx, secrets)
-  registerVoiceRoutes(app, ctx, secrets)
+  registerSttRoutes(app, ctx, secrets, parakeet)
+  registerVoiceRoutes(app, ctx, secrets, parakeet)
   const news = registerNewsRoutes(app, ctx, services.news)
   lifecycle.add({ name: 'news', start: () => news.start(), stop: () => news.stop() })
   registerUserSettingsRoutes(app, ctx, {

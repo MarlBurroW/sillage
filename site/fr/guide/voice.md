@@ -69,7 +69,7 @@ Elle décide aussi de la voix prise quand tu n'en as choisi aucune : une voix fa
 Le mode vocal a besoin de quelqu'un pour écouter et de quelqu'un pour parler. ElevenLabs, Mistral, Google, Deepgram, Cartesia et xAI font chacun les deux, ainsi que la [dictée](composer-and-status-line.md#dicter-un-prompt), avec une seule clé. Celle de Google lit peu de réponses par jour tant que tu ne la paies pas : vois [ses limites](#ce-que-permet-une-cle-google).
 
 1. Clique sur **Passer en mode vocal**. Tant que rien n'est connecté, il ouvre **Configurer le mode vocal** pour un administrateur ; les autres comptes sont invités à lui demander.
-2. Choisis un fournisseur. S’il demande une clé, suis le lien pour la créer et colle-la sous **Clé d'API**. Si tu restreins une clé ElevenLabs, donne-lui l'accès à Text to Speech, à Voices et à Speech to Text.
+2. Garde le [choix gratuit](#parler-sans-abonnement), ou choisis un fournisseur. S’il demande une clé, suis le lien pour la créer et colle-la sous **Clé d'API**. Si tu restreins une clé ElevenLabs, donne-lui l'accès à Text to Speech, à Voices et à Speech to Text.
 3. Clique sur **Connecter**. Sillage essaie la connexion avant de la garder et chiffre la clé éventuelle. Si le fournisseur ne fait qu’une des deux tâches, complète l’autre dans la même fenêtre.
 
 Sur un serveur, ouvre Sillage en HTTPS : les navigateurs ne donnent pas le micro aux adresses HTTP simples. Vois [l'accès à distance](remote-access.md).
@@ -78,7 +78,7 @@ Sur un serveur, ouvre Sillage en HTTPS : les navigateurs ne donnent pas le micro
 
 Ouvre **Réglages › Voix**, puis **Fournisseurs**. **Qui fait quoi** montre le fournisseur chargé de chaque tâche : **Transcription**, qui écrit ce que tu dis en mode vocal et ce que tu dictes, et **Synthèse vocale**, qui lit les réponses. L'un peut écouter pendant que l'autre parle. Choisis un fournisseur pas encore connecté : Sillage vérifie la connexion avant de lui confier cette tâche.
 
-La mention **En direct** indique que le texte s’écrit pendant que tu parles. C’est le cas des six fournisseurs qui font les deux tâches et d’OpenAI, qui écoute seulement. Groq et whisper.cpp transcrivent chaque prise de parole une fois terminée, ou toute la dictée quand tu arrêtes.
+La mention **En direct** indique que le texte s’écrit pendant que tu parles. C’est le cas des six fournisseurs qui font les deux tâches et d’OpenAI, qui écoute seulement. Parakeet, Groq et whisper.cpp transcrivent chaque prise de parole une fois terminée, ou toute la dictée quand tu arrêtes.
 
 **Correction** fait corriger par un modèle de chat les termes techniques et la ponctuation d'un texte dicté, une fois que tu as fini. Elle s'affiche quand Mistral ou Google est connecté, ou quand le serveur qui écoute a un modèle de chat.
 
@@ -98,9 +98,13 @@ Avec une clé gratuite, Google peut se servir de ce qui est dit et lu pour amél
 
 ### Parler sans abonnement
 
-À la première configuration, Sillage propose **Groq** pour **Transcription**, puis **Edge TTS** pour **Synthèse vocale**. La clé Groq donne accès à un [quota gratuit](https://console.groq.com/docs/rate-limits). Tu peux fermer la fenêtre après avoir connecté Groq et reprendre plus tard. Edge TTS transmet le texte à Microsoft sans clé personnelle. Ce service non officiel peut changer ou s’arrêter. Tu peux choisir un autre fournisseur à chaque étape.
+À la première configuration, Sillage propose **Parakeet** pour **Transcription** et **Edge TTS** pour **Synthèse vocale** : gratuits, sans clé ni compte. Clique sur **Installer**. Sillage télécharge environ 650 Mo une seule fois, essaie le modèle, puis le connecte. Tu peux fermer la fenêtre pendant ce temps. Si le téléchargement est coupé ou si Sillage redémarre, clique de nouveau sur **Installer** : il reprend où il s'est arrêté.
 
-Pour garder le son et les réponses chez toi, démarre **whisper.cpp** (whisper-server avec un modèle multilingue) pour écouter et **Piper** (serveur HTTP avec une voix française) ou **Kokoro** (Kokoro FastAPI) pour parler. Choisis-les dans **Qui fait quoi** et vérifie chaque **Adresse de l'API**. Sillage ne les installe pas. L’adresse proposée vise la machine qui exécute Sillage, donc le serveur en édition Server ou ton ordinateur en édition Desktop. Si tu veux garder aussi la dictée en local, désactive **Correction**.
+Parakeet tourne sur la machine qui exécute Sillage : le serveur en édition Server, ton ordinateur en édition Desktop. Le son ne part chez aucun service de transcription. Il comprend 25 langues européennes, reconnaît seul celle que tu parles et se passe de carte graphique. Le texte arrive quand tu as fini de parler. Il prend environ 1,2 Go de mémoire, rendus après dix minutes sans parole : Sillage ne le propose donc que sur les machines Linux, macOS et Windows d'au moins 3 Go. **Désinstaller**, sous **Connexions**, libère le disque.
+
+Edge TTS transmet le texte des réponses à Microsoft. Ce service non officiel peut changer ou s'arrêter.
+
+Si ta machine est trop petite, **Groq** écoute avec un [quota gratuit](https://console.groq.com/docs/rate-limits) et une clé à créer. Pour garder aussi les réponses chez toi, démarre **Piper** (serveur HTTP avec une voix française) ou **Kokoro** (Kokoro FastAPI), choisis-le dans **Qui fait quoi** et vérifie son **Adresse de l'API**. **whisper.cpp** (whisper-server avec un modèle multilingue) peut écouter de la même façon. Sillage n'installe pas ces trois-là. Pour garder la dictée en local, désactive **Correction**.
 
 ### Utiliser un autre serveur
 
@@ -108,4 +112,4 @@ Dans **Qui fait quoi**, choisis **Autre serveur** pour confier une tâche à tou
 
 ## Ce qui sort de ton serveur
 
-Ta voix part chez le fournisseur qui écoute et les réponses de l'agent chez celui qui parle, toutes deux par le serveur Sillage, qui détient les clés. Le fournisseur d’écoute peut aussi recevoir le nom de la branche et des termes du projet. Si la correction est activée, son modèle reçoit le texte et du contexte tiré des fichiers du projet. Sillage n'enregistre aucun son. Un petit détecteur dans ton navigateur décide quand quelqu'un parle : le silence y reste, comme la plupart des bruits de la rue.
+Ta voix part chez le fournisseur qui écoute, sauf avec Parakeet, qui tourne sur la même machine, et les réponses de l'agent chez celui qui parle, toutes deux par le serveur Sillage, qui détient les clés. Le fournisseur d’écoute peut aussi recevoir le nom de la branche et des termes du projet. Si la correction est activée, son modèle reçoit le texte et du contexte tiré des fichiers du projet. Sillage n'enregistre aucun son. Un petit détecteur dans ton navigateur décide quand quelqu'un parle : le silence y reste, comme la plupart des bruits de la rue.

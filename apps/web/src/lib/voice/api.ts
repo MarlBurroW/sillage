@@ -21,6 +21,7 @@ import { locale, translate, translateError } from '../i18n'
 import { useSpokenLanguage, useUserSettings } from '../user-settings'
 import type { SpeechRequest, SpeechSink } from './speaker'
 import { queryKeys } from '../query-keys'
+import { parakeetKey } from './parakeet'
 
 /** Everything a voice conversation runs on: the account's preferences over the instance's providers. */
 export interface VoiceSetup {
@@ -134,7 +135,7 @@ export function useUpdateVoice() {
     },
     onSuccess: (voice) => {
       queryClient.setQueryData<AppSettingsDto>(queryKeys.appSettings.root(), (previous) => previous && { ...previous, voice })
-      return Promise.all([queryKeys.secrets.root(), ['voices']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+      return Promise.all([queryKeys.secrets.root(), ['voices'], parakeetKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
     },
   })
 }

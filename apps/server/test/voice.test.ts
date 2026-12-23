@@ -21,7 +21,9 @@ import { registerSttRoutes } from '../src/http/routes/stt.js'
 import { registerVoiceRoutes } from '../src/http/routes/voice.js'
 import { SecretStore } from '../src/secrets/store.js'
 import { readVoiceSettings } from '../src/settings/app-settings.js'
+import { ParakeetService } from '../src/voice/parakeet/service.js'
 import { voiceNote } from '../src/voice/voice-note.js'
+import { wavHeader } from '../src/voice/wav.js'
 import { registerListenHub } from '../src/ws/listen-hub.js'
 import { EARS_KEY, GOOD_KEY, LIMIT_REACHED, redirectVoiceProviders, startVoiceProviders, type VoiceCall } from './fixtures/voice-providers.js'
 
@@ -54,8 +56,11 @@ async function harness(t: TestContext) {
     request.user = db.select().from(users).where(eq(users.id, String(id))).get()
   })
   registerErrorHandler(app)
-  registerVoiceRoutes(app, ctx, secrets)
-  registerSttRoutes(app, ctx, secrets)
+  // Nothing to download: installing it only tries it.
+  const parakeet = new ParakeetService(dir, { downloads: [], recognizer: fileURLToPath(new URL('./fixtures/fake-recognizer.mjs', import.meta.url)), memory: 8e9 })
+  t.after(() => parakeet.close())
+  registerVoiceRoutes(app, ctx, secrets, parakeet)
+  registerSttRoutes(app, ctx, secrets, parakeet)
   registerListenHub(app, ctx, secrets)
   const address = await app.listen({ port: 0, host: '127.0.0.1' })
   t.after(() => app.close())
@@ -85,6 +90,24 @@ async function harness(t: TestContext) {
 }
 
 // --- Who does what ----------------------------------------------------------------------
+
+test('Parakeet takes the microphone once installed, without a key, and gives it back when removed', async (t) => {
+  const { admin, connect, request, doing } = await harness(t)
+  await connect('mistral')
+  assert.equal((await request('GET', '/api/voice/parakeet')).status, 403, 'for administrators')
+  assert.equal((await admin('PUT', '/api/voice/providers/parakeet', {})).status, 400, 'nothing to connect before it is there')
+  assert.equal((await admin('POST', '/api/voice/parakeet/install', { takes: ['listening'] })).status, 200)
+  while (doing()[0] !== 'parakeet') await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.deepEqual(doing(), ['parakeet', 'mistral'])
+
+  const body = new FormData()
+  body.append('language', 'fr')
+  body.append('file', new Blob([Buffer.concat([wavHeader(16_000, 32_000), Buffer.alloc(32_000)])], { type: 'audio/wav' }), 'speech.wav')
+  assert.deepEqual(await (await request('POST', '/api/stt/transcribe', body)).json(), { text: '1s' })
+
+  await admin('DELETE', '/api/voice/providers/parakeet')
+  assert.deepEqual(doing(), ['mistral', 'mistral'])
+})
 
 test('local speech and transcription work without secrets, alone or with a cloud provider', async (t) => {
   const { admin, providers, request, doing, secrets, connect } = await harness(t)

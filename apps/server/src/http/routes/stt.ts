@@ -8,6 +8,7 @@ import type { SecretStore } from '../../secrets/store.js'
 import { projectLexicon, voiceChat, type ChatCall, type Lexicon } from '../../stt/lexicon.js'
 import { transcribe } from '../../stt/provider.js'
 import { clientFor } from '../../voice/clients.js'
+import type { ParakeetService } from '../../voice/parakeet/service.js'
 import type { AppContext } from '../context.js'
 import { badRequest } from '../errors.js'
 import { requireUser } from '../require-user.js'
@@ -20,6 +21,7 @@ export function registerSttRoutes(
   app: FastifyInstance,
   ctx: AppContext,
   secrets: SecretStore,
+  parakeet: ParakeetService,
 ): void {
   app.post('/api/stt/transcribe', async (request): Promise<TranscriptionDto> => {
     const user = requireUser(request)
@@ -32,6 +34,8 @@ export function registerSttRoutes(
     }
 
     const client = clientFor(ctx.db, secrets, 'listening')
+    // It tells languages apart by itself, and takes no vocabulary.
+    if (client.provider === 'parakeet') return { text: await parakeet.transcribe(content) }
     // Two letters or nothing: client input is forwarded to the provider.
     const asked = textField(file.fields, 'language')
     const language = asked && /^[a-z]{2}$/.test(asked) ? asked : undefined
