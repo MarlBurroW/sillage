@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatClock } from '../../lib/format'
 import { useTranslate } from '../../lib/i18n'
+import { useSpokenLanguage } from '../../lib/user-settings'
+import { PHRASES } from '../../lib/voice/phrases'
 import type { DictationState } from '../../lib/voice/dictation'
 import { cx } from '../ui'
 
@@ -24,6 +26,7 @@ export function DictationStrip({ state, metered, takeLevel, className }: {
   className?: string
 }) {
   const t = useTranslate()
+  const language = useSpokenLanguage()
   const [bars, setBars] = useState<number[]>(() => Array<number>(BAR_COUNT).fill(0))
   const [elapsed, setElapsed] = useState(0)
   const heard = useRef(false)
@@ -53,7 +56,7 @@ export function DictationStrip({ state, metered, takeLevel, className }: {
           {t(state === 'correcting' ? 'composer.dictate.correcting' : 'composer.dictate.transcribing')}
         </span>
       ) : !metered ? (
-        <span className="min-w-0 truncate text-xs text-ink-soft">{t('composer.dictate.listening')}</span>
+        <span className="min-w-0 truncate text-xs text-ink-soft">{t('composer.dictate.listening', { language: PHRASES[language].name })}</span>
       ) : !heard.current && elapsed >= SILENCE_WARNING_MS ? (
         <span className="min-w-0 truncate text-xs text-caution">{t('composer.dictate.silent')}</span>
       ) : (

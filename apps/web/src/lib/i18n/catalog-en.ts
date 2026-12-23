@@ -1288,7 +1288,7 @@ export const en = {
   'composer.dictate.failed': 'Transcription failed.',
   'composer.dictate.browserFailed': 'Your browser cannot transcribe right now. You can pick another way in Settings › Voice.',
   'composer.dictate.noMicrophone': 'No microphone found.',
-  'composer.dictate.listening': 'Listening…',
+  'composer.dictate.listening': 'Listening · {language}',
   'composer.dictate.unconfigured.title': 'Dictation is not set up',
   'composer.dictate.insecure': 'The browser only opens the microphone on an HTTPS address.',
   'composer.dictate.recording': 'Dictation in progress',

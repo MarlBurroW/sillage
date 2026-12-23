@@ -1278,7 +1278,7 @@ export const fr: Catalog = {
   'composer.dictate.failed': 'La transcription a échoué.',
   'composer.dictate.browserFailed': 'Ton navigateur ne peut pas transcrire pour l’instant. Tu peux choisir un autre moyen dans Réglages › Voix.',
   'composer.dictate.noMicrophone': 'Aucun micro trouvé.',
-  'composer.dictate.listening': 'J’écoute…',
+  'composer.dictate.listening': 'J’écoute · {language}',
   'composer.dictate.unconfigured.title': "La dictée n'est pas configurée",
   'composer.dictate.insecure': "Le navigateur n'ouvre le micro que sur une adresse HTTPS.",
   'composer.dictate.recording': 'Dictée en cours',

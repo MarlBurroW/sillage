@@ -1,5 +1,5 @@
 ---
-source: 33a4f854936f
+source: 6fc1efa2da3e
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -124,10 +124,11 @@ La dictée fonctionne dès que la transcription est prête. Tu peux ajouter la l
 
 ### Dicter avec ton navigateur
 
-Chrome, Edge et Safari savent écrire eux-mêmes ce que tu dis, gratuitement et pendant que tu parles. Dans la fenêtre de configuration, choisis {{ui:voice.browser.title}}, puis {{ui:voice.browser.use}}. Tu peux aussi activer {{ui:voice.browser.row}} dans {{ui:settings.title > settings.section.voice}} à tout moment, même quand ce Sillage a un fournisseur.
+Chrome, Edge et Safari savent écrire eux-mêmes ce que tu dis, gratuitement et pendant que tu parles. Dans la fenêtre de configuration, choisis {{ui:voice.browser.title}}, vérifie la {{ui:voice.option.language}}, puis clique sur {{ui:voice.browser.use}}. Tu peux aussi activer {{ui:voice.browser.row}} dans {{ui:settings.title > settings.section.voice}} à tout moment, même quand ce Sillage a un fournisseur.
 
 - Le choix ne vaut que pour cet appareil et ce navigateur. Un autre continue avec le fournisseur de ce Sillage.
 - Le son ne passe pas par Sillage : il va à l’éditeur du navigateur, nommé à côté de l’interrupteur (Google pour Chrome, Microsoft pour Edge, Apple pour Safari). Parakeet, lui, le garde sur la machine de Sillage.
+- Le navigateur écoute dans une seule langue : la {{ui:voice.option.language}}, affichée sous le champ pendant que tu dictes. Tant que tu n’as rien choisi, c’est celle de l’interface. S’il écrit n’importe quoi, règle-la dans {{ui:settings.title > settings.section.voice}}.
 - La ponctuation et les termes techniques sont souvent moins bien écrits qu’avec un fournisseur.
 - Le [mode vocal](voice.md) garde le fournisseur de ce Sillage.
 - Si ce choix n’apparaît pas, le navigateur n’a pas de reconnaissance vocale : c’est le cas de Firefox par défaut et de la fenêtre de l’app Desktop. Certains navigateurs basés sur Chrome l’affichent sans avoir de service derrière : la dictée dit alors que le navigateur ne peut pas transcrire.

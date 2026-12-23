@@ -13,6 +13,7 @@ import { UNSUPPORTED, useParakeet, useParakeetInstall } from '../../lib/voice/pa
 import { FormDialog } from '../settings/SettingsKit'
 import { Banner, Button, ConfirmDialog, Field, PasswordField, Segmented, Select } from '../ui'
 import { ParakeetProgress } from './ParakeetProgress'
+import { SpokenLanguageSelect } from './VoiceControls'
 
 const CUSTOM = 'custom'
 /** Not a provider of the instance: this device alone. */
@@ -63,7 +64,10 @@ export default function ConnectDialog(props: ConnectDialogProps) {
         confirmLabel={t('voice.browser.use')}
         onConfirm={() => { chooseBrowserDictation(true); onOpenChange(false); action?.run() }}
       >
-        <p>{t('voice.browser.offer', { company: browser })}</p>
+        <div className="flex flex-col gap-4">
+          <p>{t('voice.browser.offer', { company: browser })}</p>
+          <SpokenLanguageSelect label={t('voice.option.language')} />
+        </div>
       </ConfirmDialog>
     )
   }
@@ -279,6 +283,8 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, device, a
         </div>
       )}
 
+      {/* A browser is told one language, and writes nonsense in it when another is spoken. */}
+      {here ? <SpokenLanguageSelect label={t('voice.option.language')} /> : null}
       {imposed && builtIn && parakeet?.unsupported ? <Banner tone="caution">{t(UNSUPPORTED[parakeet.unsupported])}</Banner> : null}
       {alsoSpeaks ? <Banner tone="caution">{t('voice.parakeet.edge')}</Banner> : null}
       {builtIn && !installing && parakeet?.error ? <Banner>{translateError(parakeet.error.code, parakeet.error.message, parakeet.error.params)}</Banner> : null}

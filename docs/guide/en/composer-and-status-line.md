@@ -123,10 +123,11 @@ You can dictate as soon as transcription is ready. Add spoken replies later to u
 
 ### Dictate with your browser
 
-Chrome, Edge and Safari can write down speech by themselves, free and as you speak. In the setup window, choose {{ui:voice.browser.title}}, then {{ui:voice.browser.use}}. You can also turn on {{ui:voice.browser.row}} in {{ui:settings.title > settings.section.voice}} at any time, even when this Sillage has a provider.
+Chrome, Edge and Safari can write down speech by themselves, free and as you speak. In the setup window, choose {{ui:voice.browser.title}}, check the {{ui:voice.option.language}}, then click {{ui:voice.browser.use}}. You can also turn on {{ui:voice.browser.row}} in {{ui:settings.title > settings.section.voice}} at any time, even when this Sillage has a provider.
 
 - The choice holds for this device and this browser only. Another one goes on with the provider of this Sillage.
 - The sound does not go through Sillage: it goes to the browser's maker, named next to the switch (Google for Chrome, Microsoft for Edge, Apple for Safari). Parakeet keeps it on Sillage's machine instead.
+- The browser listens in one language: the {{ui:voice.option.language}}, shown under the field as you dictate. Until you choose one, it is the interface's. If it writes nonsense, set it in {{ui:settings.title > settings.section.voice}}.
 - Punctuation and technical terms often come out less well than with a provider.
 - [Voice mode](voice.md) keeps the provider of this Sillage.
 - Without this choice on screen, the browser has no recognition: Firefox by default, and the window of the Desktop app. Some browsers based on Chrome show it but have no service behind it: dictation then says that the browser cannot transcribe.

@@ -45,21 +45,27 @@ const SPEEDS = [0.9, 1, 1.15, 1.3, 1.5]
 /** The language one speaks to Sillage, apart from the one it is read in. */
 export function SpokenLanguageRow() {
   const t = useTranslate()
+  return (
+    <SettingsRow fit icon={<Languages size={16} />} title={t('voice.option.language')} hint={t('voice.option.language.hint')}>
+      <SpokenLanguageSelect className="w-40" placeholder={t('voice.option.language')} />
+    </SettingsRow>
+  )
+}
+
+export function SpokenLanguageSelect(props: { className?: string; label?: string; placeholder?: string }) {
+  const t = useTranslate()
   const [prefs, update] = useVoicePrefs()
   const interfaceLanguage = useLocale()
   return (
-    <SettingsRow fit icon={<Languages size={16} />} title={t('voice.option.language')} hint={t('voice.option.language.hint')}>
-      <Select<SpokenLanguage | typeof AUTOMATIC>
-        className="w-40"
-        placeholder={t('voice.option.language')}
-        value={prefs.language ?? AUTOMATIC}
-        onChange={(value) => update({ language: value === AUTOMATIC ? null : value })}
-        options={[
-          { value: AUTOMATIC, label: t('voice.option.auto', { value: PHRASES[interfaceLanguage].name }), hint: t('voice.option.language.auto') },
-          ...SPOKEN_LANGUAGES.map((value) => ({ value, label: PHRASES[value].name })),
-        ]}
-      />
-    </SettingsRow>
+    <Select<SpokenLanguage | typeof AUTOMATIC>
+      {...props}
+      value={prefs.language ?? AUTOMATIC}
+      onChange={(value) => update({ language: value === AUTOMATIC ? null : value })}
+      options={[
+        { value: AUTOMATIC, label: t('voice.option.auto', { value: PHRASES[interfaceLanguage].name }), hint: t('voice.option.language.auto') },
+        ...SPOKEN_LANGUAGES.map((value) => ({ value, label: PHRASES[value].name })),
+      ]}
+    />
   )
 }
 
