@@ -759,8 +759,26 @@ async function reviewerRun(t: import('node:test').TestContext, setting: '' | 'us
   return { runner, turn, reviewers, thread }
 }
 
-test('the CLI default reviewer sends nothing to a thread that already runs with it', async t => {
-  const run = await reviewerRun(t, '')
+// Left unset, Codex 0.180.0 hands approvals to its own reviewer: the user keeps them unless they chose otherwise.
+test('the CLI default reviewer names the user when config.toml has none', async t => {
+  for (const resume of [false, true]) {
+    const run = await reviewerRun(t, '', {}, resume)
+    await run.turn(1)
+    assert.equal((await run.thread()).params.approvalsReviewer, 'user')
+    assert.deepEqual(await run.reviewers(), ['user'])
+  }
+})
+
+test('the CLI default reviewer follows config.toml', async t => {
+  const run = await reviewerRun(t, '', { FIXTURE_CLI_REVIEWER: 'auto_review' })
+  await run.turn(1)
+  assert.equal((await run.thread()).params.approvalsReviewer, 'auto_review')
+  assert.deepEqual(await run.reviewers(), ['auto_review'])
+})
+
+// Probed on codex-cli 0.180.0: a turn naming a reviewer the requirement forbids is refused.
+test('the CLI default reviewer leaves the choice to Codex when a managed requirement forbids the user', async t => {
+  const run = await reviewerRun(t, '', { FIXTURE_ALLOWED_REVIEWER: 'auto_review' })
   await run.turn(1)
   assert.equal((await run.thread()).params.approvalsReviewer, null)
   assert.deepEqual(await run.reviewers(), [null])
@@ -774,14 +792,14 @@ test('a chosen reviewer goes with the thread and every turn', async t => {
   assert.deepEqual(await run.reviewers(), ['auto_review', 'auto_review'])
 })
 
-test('going back to the CLI default reviewer sends it once to undo the earlier choice', async t => {
+test('going back to the CLI default reviewer undoes the earlier choice', async t => {
   const run = await reviewerRun(t, '', { FIXTURE_CLI_REVIEWER: 'user' })
   assert.equal(await run.runner.applyConfig({ ...DEFAULT_CODEX_CONFIG, approvalsReviewer: 'auto_review' }), true)
   await run.turn(1)
   assert.equal(await run.runner.applyConfig({ ...DEFAULT_CODEX_CONFIG, approvalsReviewer: '' }), true)
   await run.turn(2)
   await run.turn(3)
-  assert.deepEqual(await run.reviewers(), ['auto_review', 'user', null])
+  assert.deepEqual(await run.reviewers(), ['auto_review', 'user', 'user'])
 })
 
 test('a resumed thread left on automatic review returns to the reviewer config.toml names', async t => {
@@ -790,7 +808,7 @@ test('a resumed thread left on automatic review returns to the reviewer config.t
   assert.deepEqual(await leftOn.reviewers(), ['user'])
   const configured = await reviewerRun(t, '', { FIXTURE_THREAD_REVIEWER: 'auto_review', FIXTURE_CLI_REVIEWER: 'auto_review' }, true)
   await configured.turn(1)
-  assert.deepEqual(await configured.reviewers(), [null])
+  assert.deepEqual(await configured.reviewers(), ['auto_review'])
 })
 
 test('a denial keeps its review on the notice, and allowing it sends the core event back to its thread', async t => {

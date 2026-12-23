@@ -217,9 +217,9 @@ export type CodexNetworkAccess = z.infer<typeof codexNetworkAccessSchema>
  * Who reviews the approval requests Codex raises (sandbox escapes, network access, MCP calls):
  * `user` brings them to Sillage's permission cards, `auto_review` hands them to a reviewer
  * sub-agent that allows or denies by risk, using quota of its own. The empty string
- * (`CLI_DEFAULT`) sends nothing, so `approvals_reviewer` in config.toml or a managed requirement
- * decides; Codex 0.176 made that `user` again after 0.175 had defaulted to `auto_review`. The
- * protocol's third value, `guardian_subagent`, is the legacy name of `auto_review` and is not
+ * (`CLI_DEFAULT`) follows `approvals_reviewer` in config.toml or a managed requirement, else means
+ * `user`: the runner names it, since Codex's own pick when told nothing changes between releases
+ * (`auto_review` in 0.175 and since 0.180). The protocol's third value, `guardian_subagent`, is the legacy name of `auto_review` and is not
  * offered.
  */
 export const codexApprovalsReviewerSchema = z.enum(['', 'user', 'auto_review'])
