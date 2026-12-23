@@ -1,4 +1,5 @@
 import { homedir } from 'node:os'
+import { setTimeout as delay } from 'node:timers/promises'
 import { projects } from '@sillage/db'
 import { removeMaterializedSystemSkills } from './agents/antigravity/system-skills.js'
 import { createServices, startServices, stopServices } from './composition.js'
@@ -113,8 +114,11 @@ async function main(): Promise<void> {
     // A step that hangs (a client socket that never closes, a CLI that ignores its signal) must
     // not keep the process alive until systemd kills it: the Desktop launcher gives it 15 s.
     // pino writes what it holds as the process exits. The steps still stopping are what held it.
-    setTimeout(() => {
+    setTimeout(async () => {
       log.error({ unfinished: [...services.lifecycle.unfinished(), ...app.lifecycle.unfinished()] }, 'shutdown did not finish in time, exiting')
+      // Outside the unit's cgroup, the sessions' commands would outlive it. A moment, no more: the
+      // next start ends whatever is left.
+      await Promise.race([services.memoryScopes.stop(), delay(1000)]).catch(() => undefined)
       process.exit(code || 1)
     }, SHUTDOWN_DEADLINE_MS).unref()
     // Producers of work, then runners and browsers, then HTTP and what only it used, the database

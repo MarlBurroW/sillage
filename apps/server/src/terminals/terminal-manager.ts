@@ -7,6 +7,7 @@ import { spawn, type IPty } from 'node-pty'
 import { MAX_TERMINALS_PER_PROJECT, type TerminalDto } from '@sillage/protocol'
 import type { Config } from '../config.js'
 import { commandShell, interactiveShell } from '../platform/shells.js'
+import { inSessionScope } from '../platform/session-scopes.js'
 import { processOrigins } from '../services/origins.js'
 import { isUnder, samePath } from '../agents/paths.js'
 import { holdPtyUntilDrained } from './pty-drain.js'
@@ -331,17 +332,18 @@ export class TerminalManager {
     // Commands use POSIX-compatible shells; empty terminals use the user's shell
     // (see `platform/shells.ts`).
     const shell = run ? commandShell() : interactiveShell()
-    const pty = spawn(shell.command, run ? [...shell.args, run.command] : shell.args, {
+    const scoped = inSessionScope(shell.command, run ? [...shell.args, run.command] : shell.args, {
+      ...process.env,
+      ...processOrigins(this.config.paths.data).environment(managed.projectId, null),
+      ...run?.env,
+      TERM: 'xterm-256color',
+    })
+    const pty = spawn(scoped.command, scoped.args, {
       name: 'xterm-256color',
       cols: managed.cols,
       rows: managed.rows,
       cwd: managed.cwd,
-      env: {
-        ...process.env,
-        ...processOrigins(this.config.paths.data).environment(managed.projectId, null),
-        ...run?.env,
-        TERM: 'xterm-256color',
-      },
+      env: scoped.env,
     })
     const screen = new TerminalScreen(managed.cols, managed.rows, {
       onBell: () => this.bell(managed),

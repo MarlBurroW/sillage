@@ -47,7 +47,7 @@ test('memory as free computes it, cache apart from what programs hold', () => {
 test('network, cgroup and pressure files', () => {
   const net = parseNetDev('Inter-|   Receive\n face |bytes    packets\n    lo: 500 5 0 0 0 0 0 0 500 5 0 0 0 0 0 0\nenp6s0: 1000 10 0 0 0 0 0 0 2000 20 0 0 0 0 0 0\n')
   assert.deepEqual(net.get('enp6s0'), { rx: 1000, tx: 2000 })
-  assert.deepEqual(parseMemoryStat('anon 572000000\nfile 788000000\nkernel 1000\n'), { anon: 572000000, file: 788000000 })
+  assert.deepEqual(parseMemoryStat('anon 572000000\nfile 788000000\nkernel 1000\nshmem 3000\n'), { anon: 572000000, file: 788000000, shmem: 3000 })
   assert.equal(parsePressure('some avg10=18.25 avg60=3.00 avg300=0.50 total=1\nfull avg10=1.00 avg60=0 avg300=0 total=0\n'), 18.25)
   assert.equal(parsePressure(''), null)
   assert.equal(parseLimit('max\n'), null)

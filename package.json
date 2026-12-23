@@ -178,6 +178,7 @@
     "test:benchmark-concurrency-ui": "node scripts/benchmark-concurrency-ui-check.mjs",
     "test:benchmark-share-ui": "node scripts/benchmark-share-ui-check.mjs",
     "test:consumption-ui": "node scripts/consumption-ui-check.mjs",
+    "test:session-memory-ui": "node scripts/session-memory-ui-check.mjs",
     "test:resources-ui": "node scripts/resources-ui-check.mjs",
     "test:services-ui": "node scripts/services-ui-check.mjs",
     "test:storage-ui": "node scripts/storage-ui-check.mjs",

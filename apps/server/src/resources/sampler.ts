@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import type { ResourceConsumerKind } from '@sillage/protocol'
+import { sessionScopes } from '../platform/session-scopes.js'
 import { scanServiceApps, type ServiceApp } from '../services/apps.js'
 import { readProcessHost, unifiedCgroup, type ProcessHost } from '../services/ownership.js'
 import type { ServiceProcess } from '../services/processes.js'
@@ -41,7 +42,7 @@ export interface ResourceSample {
   cpu: { percent: number; cores: number[]; history: number[] }
   network: { rx: number; tx: number; rxHistory: number[]; txHistory: number[] } | null
   disk: { mount: string; total: number; free: number; margin: number } | null
-  envelope: { held: number; cache: number; ceiling: number | null; cpuPercent: number; processes: number; pressure: number | null } | null
+  envelope: { held: number; cache: number; ceiling: number | null; sessionCeiling: number | null; cpuPercent: number; processes: number; pressure: number | null } | null
   /** Null where processes cannot be attributed. */
   consumers: RawConsumer[] | null
   processes: ServiceProcess[]
@@ -211,12 +212,17 @@ export class ResourceSampler {
       }
       this.histories.consumers = histories
 
-      if (host.cgroup) {
-        const [reading, limits] = await Promise.all([readCgroup(host.cgroup), readCgroupLimits(host.cgroup)])
-        if (reading) {
-          envelope = { held: reading.anon, cache: reading.file, ceiling: limits.ceiling, pressure: limits.pressure,
-            processes: reading.processes, cpuPercent: share(reading.cpuSeconds, before.envelopeCpu) }
-          this.previous.envelopeCpu = reading.cpuSeconds
+      // With scopes of their own, the sessions' slice; otherwise the group they share with the server.
+      const scopes = sessionScopes()?.envelope ?? null
+      const group = scopes?.group ?? host.cgroup
+      if (group) {
+        const [reading, limits] = await Promise.all([readCgroup(group), readCgroupLimits(group)])
+        // The slice goes away with its last scope: no session holds anything.
+        if (reading || scopes) {
+          envelope = { held: (reading?.anon ?? 0) + (reading?.shmem ?? 0), cache: (reading?.file ?? 0) - (reading?.shmem ?? 0),
+            ceiling: scopes?.limits.total ?? limits.ceiling, sessionCeiling: scopes?.limits.session ?? null, pressure: limits.pressure,
+            processes: reading?.processes ?? 0, cpuPercent: reading ? share(reading.cpuSeconds, before.envelopeCpu) : 0 }
+          this.previous.envelopeCpu = reading?.cpuSeconds
         }
       }
     }

@@ -1,12 +1,12 @@
 ---
-source: 959faf884d89
+source: d3ce75548c00
 title: Voir ce qui tourne sur l’hôte et ce que ça coûte
 nav: Services et ressources
 summary: La page Services liste les processus lancés par Sillage, avec leurs ports, et permet de les arrêter ; la page Ressources montre processeur, mémoire, disque et réseau, et quelles sessions les utilisent.
 who: Chaque compte voit et arrête les entrées des projets qu’il peut ouvrir (les siens et les partagés) et de ses discussions personnelles. Les entrées d’origine inconnue, les processus hors Sillage et la taille des dossiers sont réservés aux administrateurs.
 editions: [desktop, server]
 where: ["{{ui:supervision.title > services.title}} | /services", "{{ui:supervision.title > resources.title}} | /resources"]
-keywords: [processus, port, tuer, arrêter, systemd, sillage-app, mémoire, cpu, processeur, disque, réseau, charge, swap, supervision, plafond, détaché]
+keywords: [processus, port, tuer, arrêter, systemd, sillage-app, mémoire, cpu, processeur, disque, réseau, charge, swap, supervision, plafond, limite, tué, 137, détaché]
 features: [services, resources]
 related: [terminals-and-actions, previews, storage-and-backup, consumption, worktrees]
 ---
@@ -46,10 +46,20 @@ La vue suit la filiation des processus, pas les dossiers : seuls les descendants
 Ouvre l’onglet {{ui:resources.title}} de {{ui:supervision.title}}. Une ligne indique que les chiffres sont en direct, avec leur intervalle, ou prévient que la connexion est perdue et que les chiffres peuvent être périmés.
 
 - **{{ui:resources.machine}}** : des jauges pour {{ui:resources.cpu.title}}, {{ui:resources.memory.title}} (utilisée, cache, libre, swap), disque et {{ui:resources.network.title}} (reçu et envoyé), chacune avec deux minutes d’historique. Survole un graphique pour lire la valeur sous le pointeur.
-- **{{ui:resources.envelope.title}}** : le serveur, les CLI et tout ce qu’ils lancent partagent une même enveloppe de mémoire. Quand elle approche de son plafond, le système ralentit tout ce qui est dedans, shells des agents compris. Un bandeau prévient quand le plafond est proche.
+- **{{ui:resources.envelope.sessions}}** : ce que tiennent ensemble les CLI, les terminaux et tout ce qu’ils lancent, face à [leur limite](#limiter-la-memoire-des-sessions). Un bandeau prévient quand elle est proche. Sans systemd utilisateur, le serveur partage une même enveloppe de mémoire avec eux et le bloc s’appelle {{ui:resources.envelope.title}} : près du plafond, le système ralentit tout ce qui est dedans, serveur compris.
 - **{{ui:resources.heap.title}}** : la mémoire du serveur lui-même, sans les agents, face à la limite qui le fait redémarrer. Si Sillage en a manqué, un bandeau dit aux administrateurs quand, et {{ui:resources.heap.raise}} donne le changement exact pour ton installation, prêt à copier. Desktop ne fixe pas de limite, il montre donc seulement le chiffre.
 - **{{ui:resources.consumers.title}}** : chaque session compte son CLI et tout ce qu’elle a lancé (shells, tests, navigateurs), à côté des apps, des terminaux et de Sillage lui-même. Filtre par {{ui:resources.consumers.sessions}}, {{ui:resources.consumers.apps}} ou {{ui:resources.consumers.outside}}, et trie en cliquant sur la colonne {{ui:resources.consumers.memory}} ou {{ui:resources.consumers.cpu}}.
 
 Un bandeau prévient quand le disque est presque plein : garde de la place, car les journaux, les sauvegardes et les builds échouent sous la marge indiquée. Les administrateurs ont {{ui:resources.disk.see}}, qui mesure ce qui remplit le disque (la base de Sillage, les worktrees, les pièces jointes, les CLI installés, les plus gros dossiers du répertoire personnel) et renvoie vers la gestion du stockage ; vois [stockage et sauvegarde](storage-and-backup.md).
+
+## Limiter la mémoire des sessions
+
+Sous Linux avec un systemd utilisateur (l’installation en une ligne, et Desktop sur la plupart des distributions), chaque CLI et chaque terminal a une limite de mémoire, qui couvre tout ce qu’il lance : tests, builds, serveurs de dev. Au-delà, le système arrête le processus le plus gourmand de cette session. L’agent voit une commande arrêtée avec le code 137 ; Sillage et les autres sessions continuent. L’ensemble des sessions a aussi une limite, qui garde de la place pour Sillage et le reste de la machine.
+
+Le propriétaire de la session reçoit une notification quand elle approche de sa limite et quand un processus a été arrêté, et le fil dit alors pourquoi. {{ui:push.prefs.sessionMemory}}, dans les [réglages de notification](activity-and-notifications.md), coupe l’alerte.
+
+Un administrateur change les deux limites dans {{ui:settings.title > settings.section.sessions}} : {{ui:sessions.memory.each}} et {{ui:sessions.memory.total}}. Un champ vide suit la machine : un cinquième de sa mémoire par session, 8 Go si c’est moins mais jamais plus de la moitié, et 65 % pour l’ensemble. Un changement s’applique tout de suite, y compris aux sessions en cours.
+
+Docker, macOS et Windows n’ont pas ces limites, et {{ui:settings.section.sessions}} ne les propose pas. Les apps permanentes (`sillage-app-*`), les navigateurs des agents et les conteneurs Docker tournent à part et ne sont pas comptés.
 
 Les chiffres par session demandent Linux. Chacun voit les sessions et apps des projets qu’il peut ouvrir ; {{ui:resources.consumers.outside}} (services de l’hôte que Sillage n’a pas lancés) et l’analyse du disque sont réservés aux administrateurs.

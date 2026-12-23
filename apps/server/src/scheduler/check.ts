@@ -125,7 +125,7 @@ export async function runScript(
     }
 
     // Run outside daemon cgroups when systemd supports it: runaway script memory
-    // must not freeze Sillage, which shares limits with sessions.
+    // must not freeze Sillage.
     const argv = (await serviceAppsAvailable())
       ? ['systemd-run', '--user', '--scope', '--quiet', '--collect', `--description=Sillage check: ${options.description}`, '--', ...command]
       : command

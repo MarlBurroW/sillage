@@ -86,7 +86,7 @@
 <p>Ouvre <code>http://localhost:7317</code> dans un navigateur sur cet hôte (ou par ton propre chemin d’accès).</p>
 <ul>
 <li>Journaux : <code>journalctl --user -u sillage -f</code>.</li>
-<li>Mémoire : le service et tout ce qu’il lance peuvent utiliser jusqu’à 75 % de la RAM avant que systemd le ralentisse. Change-le avec <code>systemctl --user edit sillage</code> et une ligne <code>MemoryHigh=</code> sous <code>[Service]</code> ; ce réglage survit aux réinstallations.</li>
+<li>Mémoire des sessions : chaque CLI et chaque terminal a une limite, et l’ensemble peut utiliser 65 % de la RAM. Un administrateur change les deux dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Sessions</span></span> ; vois <a href="services-and-resources.html#limiter-la-memoire-des-sessions">services et ressources</a>.</li>
 <li>Mémoire du serveur seul : 1 Go, sans compter les agents ; l’atteindre redémarre Sillage. <span class="ui-path"><span class="ui">Ressources</span></span> montre l’usage et comment l’augmenter. Les installations antérieures à ce réglage gardent 256 Mo jusqu’à ce que tu relances le script : la mise à jour depuis l’interface n’y change rien.</li>
 </ul>
 <h2 id="macos-apple-silicon" data-alternate="macos-apple-silicon">macOS (Apple Silicon)<a class="anchor" href="#macos-apple-silicon" aria-label="Lien vers cette section">#</a></h2>

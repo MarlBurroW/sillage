@@ -145,6 +145,7 @@ const FAMILIES: readonly Family[] = [
   { keys: 'push.test.outcome.*', file: `${WEB}components/PushControls.tsx`, source: '`push.test.outcome.${delivery.outcome}`', reason: 'test notification outcome' },
   { keys: 'radio.rail.*', file: `${WEB}components/nav/NavRail.tsx`, source: '`radio.rail.${radio}`', reason: 'radio state on the rail' },
   { keys: 'resources.heap.how.*', file: `${WEB}components/resources/ResourcesPanel.tsx`, source: '`resources.heap.how.${raise.how}`', reason: 'how this install raises the heap' },
+  { keys: 'sessionMemory.reason.*', file: `${WEB}lib/session-memory.ts`, source: '`sessionMemory.reason.${reason}`', reason: 'why a session process ended for memory' },
   { keys: 'sessionRows.pr.*', file: `${WEB}components/nav/session-pieces.tsx`, source: '`sessionRows.pr.${pull.state}`', reason: 'pull request state' },
   { keys: 'shell.preview.git.*', file: `${WEB}components/SessionPreview.tsx`, source: '`shell.preview.git.${git}`', reason: 'worktree git state in the preview' },
   { keys: 'skills.compat.*', file: `${WEB}routes/SkillEditorPage.tsx`, source: '`skills.compat.${note.code}`', reason: 'compatibility notes from the server', values: { in: ['packages/protocol/src/skill-library.ts'] } },

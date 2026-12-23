@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { launchOf } from '../launch.js'
+import { inSessionScope } from '../../platform/session-scopes.js'
 import { createInterface, type Interface } from 'node:readline'
 import { Socket } from 'node:net'
 import type { InitializeRequest, InitializeResponse } from '@agentclientprotocol/sdk'
@@ -72,9 +73,10 @@ export class AcpClient {
   constructor(private readonly options: AcpClientOptions) {
     this.logger = subsystemLogger(options.label)
     const launch = launchOf(options.binary)
-    this.child = spawn(launch.command, [...launch.args, ...options.args], {
+    const scoped = inSessionScope(launch.command, [...launch.args, ...options.args], options.env)
+    this.child = spawn(scoped.command, scoped.args, {
       cwd: options.cwd,
-      env: options.env,
+      env: scoped.env,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     })

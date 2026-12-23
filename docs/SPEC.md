@@ -63,6 +63,10 @@ Amendments, oldest first:
   their device codes (`/api/host-logins/:agent`).
 - **9 Dec 2026, heap.** The heap ceiling went to 1024 MB, from 256 on the installed
   service and 512 in the Docker image (rule 2 below).
+- **23 Dec 2026, session memory.** Each CLI and terminal got a memory limit of its own, in
+  a systemd scope outside the daemon's cgroup, after a runaway test froze the daemon for
+  several minutes ([install.md](install.md), Settings › Sessions). Hosts without a user
+  systemd keep the shared envelope.
 
 ### Docker: optional, not isolation
 

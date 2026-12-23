@@ -3,6 +3,7 @@ import type { AttachmentDto } from './api.js'
 import type { BrowserLaunchCode } from './browser.js'
 import type { DecisionSourceKind } from './decisions.js'
 import type { PullRequestEvent, PullRequestWatchIssue } from './pull-request-watch.js'
+import type { SessionMemoryReason } from './resources.js'
 import type { UsageLimitResumeReason } from './usage-limit-resume.js'
 
 /**
@@ -12,7 +13,7 @@ import type { UsageLimitResumeReason } from './usage-limit-resume.js'
  */
 
 /** Notification kinds, individually disableable by each account. */
-export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'pullRequest', 'storage', 'serverMemory', 'update', 'notice', 'browserSite', 'terminal'])
+export const notificationKindSchema = z.enum(['decision', 'cliRequest', 'turnCompleted', 'usageLimit', 'credentialExpiry', 'scheduleFailed', 'pullRequest', 'storage', 'serverMemory', 'sessionMemory', 'update', 'notice', 'browserSite', 'terminal'])
 export type NotificationKind = z.infer<typeof notificationKindSchema>
 
 export const notificationPrefsSchema = z.object({
@@ -26,6 +27,7 @@ export const notificationPrefsSchema = z.object({
   pullRequest: z.boolean().default(true),
   storage: z.boolean().default(true),
   serverMemory: z.boolean().default(true),
+  sessionMemory: z.boolean().default(true),
   update: z.boolean().default(true),
   notice: z.boolean().default(true),
   browserSite: z.boolean().default(true),
@@ -33,7 +35,7 @@ export const notificationPrefsSchema = z.object({
 })
 export type NotificationPrefs = z.infer<typeof notificationPrefsSchema>
 
-export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, pullRequest: true, storage: true, serverMemory: true, update: true, notice: true, browserSite: true, terminal: true }
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { decision: true, cliRequest: true, turnCompleted: true, usageLimit: true, credentialExpiry: true, scheduleFailed: true, pullRequest: true, storage: true, serverMemory: true, sessionMemory: true, update: true, notice: true, browserSite: true, terminal: true }
 
 /** What a CLI is waiting for, used in toast labels. */
 export type CliRequestKind = 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'browserSignin' | 'gitAccess'
@@ -61,6 +63,16 @@ export type InAppNotification =
       /** Administrators: the server filled its JavaScript heap and was restarted. */
       kind: 'serverMemory'
       limitMb: number
+    }
+  | {
+      /** The kernel ended a process of the session for memory, or is about to (`near`). */
+      kind: 'sessionMemory'
+      conversationId: string
+      projectId: string | null
+      conversationTitle: string
+      reason: SessionMemoryReason
+      /** The limit concerned; null when the machine itself ran out. */
+      limitMb: number | null
     }
   | {
       /** Administrators: a newer Sillage release is out. */

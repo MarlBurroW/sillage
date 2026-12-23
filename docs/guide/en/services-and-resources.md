@@ -5,7 +5,7 @@ summary: The Services page lists the processes Sillage started, with their ports
 who: Every account sees and stops the entries of the projects it can open (its own and shared ones) and of its personal discussions. Entries of unknown origin, processes outside Sillage and folder sizes are for administrators.
 editions: [desktop, server]
 where: ["{{ui:supervision.title > services.title}} | /services", "{{ui:supervision.title > resources.title}} | /resources"]
-keywords: [process, port, kill, stop, systemd, sillage-app, memory, cpu, processor, disk, network, load, swap, monitoring, out of memory, ceiling, detached]
+keywords: [process, port, kill, stop, systemd, sillage-app, memory, cpu, processor, disk, network, load, swap, monitoring, out of memory, ceiling, limit, killed, 137, detached]
 features: [services, resources]
 related: [terminals-and-actions, previews, storage-and-backup, consumption, worktrees]
 ---
@@ -45,10 +45,20 @@ The view follows process ancestry, not folders: only descendants of the Sillage 
 Open the {{ui:resources.title}} tab of {{ui:supervision.title}}. A line says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.
 
 - **{{ui:resources.machine}}**: gauges for {{ui:resources.cpu.title}}, {{ui:resources.memory.title}} (used, cache, free, swap), disk and {{ui:resources.network.title}} (received and sent), each with two minutes of history. Hover a graph for the value under the pointer.
-- **{{ui:resources.envelope.title}}**: the server, the CLIs and everything they start share one memory envelope. When it nears its ceiling, the system slows everything inside, agent shells included. A banner warns when the ceiling is close.
+- **{{ui:resources.envelope.sessions}}**: what the CLIs, the terminals and everything they start hold together, against [their limit](#limit-the-memory-of-sessions). A banner warns when it is close. Without a user systemd, the server shares one memory envelope with them and the block is called {{ui:resources.envelope.title}}: near its ceiling, the system slows everything inside, the server included.
 - **{{ui:resources.heap.title}}**: the memory of the server itself, without the agents, against the limit that restarts it. If Sillage ran out of it, a banner tells administrators when, and {{ui:resources.heap.raise}} gives the exact change for your installation, ready to copy. Desktop sets no limit of its own, so it only shows the figure.
 - **{{ui:resources.consumers.title}}**: each session counts its CLI and everything it started (shells, tests, browsers), next to apps, terminals and Sillage itself. Filter by {{ui:resources.consumers.sessions}}, {{ui:resources.consumers.apps}} or {{ui:resources.consumers.outside}}, and sort by clicking the {{ui:resources.consumers.memory}} or {{ui:resources.consumers.cpu}} column.
 
 A banner warns when the disk is almost full: keep room, since logs, backups and builds fail below the margin shown. Administrators get {{ui:resources.disk.see}}, which measures what fills the disk (Sillage's database, worktrees, attachments, installed CLIs, the largest folders of the home) and links to storage management; see [storage and backup](storage-and-backup.md).
+
+## Limit the memory of sessions
+
+On Linux with a user systemd (the one-line installation, and Desktop on most distributions), each CLI and each terminal has a memory limit, which covers everything it starts: tests, builds, dev servers. Past it, the system ends the process using the most memory in that session. The agent sees a command that stopped with code 137; Sillage and the other sessions go on. All the sessions together have a limit too, which keeps room for Sillage and the rest of the machine.
+
+The owner of the session gets a notification when it is close to its limit and when a process was ended, and the thread then says why. {{ui:push.prefs.sessionMemory}}, in the [notification settings](activity-and-notifications.md), turns the alert off.
+
+An administrator changes the two limits in {{ui:settings.title > settings.section.sessions}}: {{ui:sessions.memory.each}} and {{ui:sessions.memory.total}}. Empty fields follow the machine: a fifth of its memory for each session, 8 GB when that is less but never over half of it, and 65% together. A change applies at once, to running sessions too.
+
+Docker, macOS and Windows have no such limits, and {{ui:settings.section.sessions}} does not offer them. Permanent apps (`sillage-app-*`), agents' browsers and Docker containers run apart and are not counted.
 
 Per-session figures need Linux. Everyone sees the sessions and apps of projects they can open; {{ui:resources.consumers.outside}} (services of the host that Sillage did not start) and disk analysis are for administrators.

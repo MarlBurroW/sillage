@@ -51,10 +51,14 @@ export function parseNetDev(contents: string): Map<string, { rx: number; tx: num
   return interfaces
 }
 
-/** cgroup v2 `memory.stat`: `anon` is held memory, `file` the page cache charged to the group. */
-export function parseMemoryStat(contents: string): { anon: number; file: number } {
+/**
+ * cgroup v2 `memory.stat`: `anon` is held memory, `file` the page cache charged to the group.
+ * `shmem`, a part of `file`, is what was written to a tmpfs (`/dev/shm`, often `/tmp`): held too,
+ * until the files are deleted.
+ */
+export function parseMemoryStat(contents: string): { anon: number; file: number; shmem: number } {
   const value = (key: string) => Number(new RegExp(`^${key} (\\d+)`, 'm').exec(contents)?.[1] ?? 0)
-  return { anon: value('anon'), file: value('file') }
+  return { anon: value('anon'), file: value('file'), shmem: value('shmem') }
 }
 
 /** `some avg10` of a PSI file (`/proc/pressure/*`, `memory.pressure`). */
@@ -90,6 +94,7 @@ export function diskMargin(total: number): number {
 export interface CgroupReading {
   anon: number
   file: number
+  shmem: number
   /** Cumulated processor time, in seconds. */
   cpuSeconds: number
   processes: number

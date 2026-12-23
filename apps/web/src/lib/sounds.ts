@@ -50,6 +50,7 @@ const EVENT_OF: Record<NotificationKind, SoundEvent> = {
   terminal: 'attention',
   storage: 'problem',
   serverMemory: 'problem',
+  sessionMemory: 'problem',
   update: 'attention',
   notice: 'attention',
 }

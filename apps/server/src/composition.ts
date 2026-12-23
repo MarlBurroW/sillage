@@ -27,6 +27,10 @@ import { AutomationReceiver } from './automations/receiver.js'
 import { BoardSync } from './board/board-sync.js'
 import { BoardResponder } from './board/responder.js'
 import { AppEvents } from './events/app-events.js'
+import { processOrigins } from './services/origins.js'
+import { readSessionMemory } from './settings/app-settings.js'
+import { SessionScopes, sessionLimits, useSessionScopes } from './platform/session-scopes.js'
+import { sessionMemoryNotices } from './sessions/memory-notices.js'
 import { discardUnfinishedCopies, EventLog } from './events/event-log.js'
 import { JournalMedia } from './events/journal-media.js'
 import { JournalMediaMaintenance } from './events/journal-media-maintenance.js'
@@ -99,6 +103,8 @@ export interface Services {
   sqlite: SqliteHandle
   /** Held from before the first database write; the ordered stop releases it last. */
   lock: InstanceLock
+  /** A memory limit for each CLI and terminal, apart from the server's own; idle where systemd cannot give one. */
+  memoryScopes: SessionScopes
   /** Journal images as files beside the database, referenced by content hash. */
   journalMediaStore: JournalMedia
   log: EventLog
@@ -214,6 +220,10 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   await purgeExpiredSessions(db)
   purgeIdempotencyKeys(db)
   const ctx: AppContext = { db, config }
+  // Before any CLI or terminal starts: each gets a memory limit of its own where systemd allows it.
+  const memoryScopes = new SessionScopes({ dataDir: config.paths.data, limits: sessionLimits(readSessionMemory(db)), logger: child('memory') })
+  await memoryScopes.start()
+  useSessionScopes(memoryScopes)
 
   // Journal images live as files beside the database, referenced by content hash.
   const journalMediaStore = new JournalMedia(join(config.paths.data, 'journal-media'))
@@ -303,6 +313,8 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   // A terminal's bell while nobody watches it.
   const terminalLog = child('terminals')
   const terminals = new TerminalManager(config, { bell: notifyTerminalBells(ctx, notifications, terminalLog), logger: terminalLog })
+  const memoryNotice = sessionMemoryNotices({ db, log, origins: processOrigins(config.paths.data), notifications })
+  memoryScopes.onEvent((event) => detach(memoryNotice(event), 'session memory notice'))
   // Project buttons execute commands in terminals or systemd units.
   const actions = new ActionRunner(db, config, terminals)
   const recovered = sessions.recoverInterrupted()
@@ -377,7 +389,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   const scheduler = new Scheduler(child('scheduler'))
 
   const services: Services = {
-    config, logger, db, sqlite, lock, journalMediaStore, log, events, journalMedia, opencodeProviders, opencodeModels, registry,
+    config, logger, db, sqlite, lock, memoryScopes, journalMediaStore, log, events, journalMedia, opencodeProviders, opencodeModels, registry,
     secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers, parakeet,
     userBrowsers, mcpOAuth, sessions, browserSignins, previews, mockups, terminals, actions, webhooks, relay,
     worktreeStatus, decisions, usageLimits, pullRequests, reviewGuides, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
@@ -400,12 +412,14 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
  */
 function registerDaemonLifecycle(services: Services, boot: BootReport): void {
   const {
-    lifecycle, logger, db, events, config, attachments, notifications, previews, terminals, sessions, browsers, parakeet, accounts, webhooks, scheduler,
+    lifecycle, logger, db, events, config, attachments, notifications, previews, memoryScopes, terminals, sessions, browsers, parakeet, accounts, webhooks, scheduler,
     relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, pullRequests, reviewGuides, prices, storage, background, log,
   } = services
   lifecycle
     // Last of the daemon's to stop, just before HTTP: previews answer until the sessions behind them have stopped.
     .add({ name: 'previews', stop: () => previews?.close() })
+    // After every CLI and terminal: ends the commands they left running.
+    .add({ name: 'memoryScopes', stop: () => memoryScopes.stop() })
     .add({ name: 'terminals', start: () => terminals.startFlushing(), stop: () => terminals.shutdown() })
     // Stopped together: sessions slow to stop must not leave browsers to the deadline, their profiles unsaved.
     .together([

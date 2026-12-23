@@ -232,6 +232,7 @@ const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey
   { kind: 'pullRequest', label: 'push.prefs.pullRequest', hint: 'push.prefs.pullRequest.hint', group: 'messages' },
   { kind: 'scheduleFailed', label: 'push.prefs.scheduleFailed', hint: 'push.prefs.scheduleFailed.hint', group: 'messages' },
   { kind: 'usageLimit', label: 'push.prefs.usageLimit', hint: 'push.prefs.usageLimit.hint', group: 'messages' },
+  { kind: 'sessionMemory', label: 'push.prefs.sessionMemory', hint: 'push.prefs.sessionMemory.hint', group: 'messages' },
   { kind: 'browserSite', label: 'push.prefs.browserSite', hint: 'push.prefs.browserSite.hint', group: 'messages' },
   { kind: 'terminal', label: 'push.prefs.terminal', hint: 'push.prefs.terminal.hint', group: 'messages' },
   { kind: 'credentialExpiry', label: 'push.prefs.credentialExpiry', hint: 'push.prefs.credentialExpiry.hint', group: 'messages', admin: true },

@@ -43,8 +43,9 @@ never qualifies a process.
 There is one additional case: a shell may exit after starting a background job,
 leaving an orphan. When Sillage is the main process of a dedicated systemd service
 with `KillMode=control-group` or `mixed`, a process remaining in that same cgroup
-still depends on the service and is included. A shared SSH/session/test cgroup is
-not sufficient. Without this evidence, detached processes are omitted.
+still depends on the service and is included. So does one in a memory scope of the
+sessions (`platform/session-scopes.ts`), which the server ends as it stops. A shared
+SSH/session/test cgroup is not sufficient. Without this evidence, detached processes are omitted.
 
 Linked processes are then folded (`foldProcesses` in `services/processes.ts`): a
 direct child of the server is a *launcher* (agent or terminal); a launcher's child

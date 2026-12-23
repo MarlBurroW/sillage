@@ -466,6 +466,9 @@ The periodic cleanup removes expired, revoked and orphaned files.
   network with two minutes of history. On Linux it also says who uses what: each session
   counts its CLI and everything it started, next to apps, Sillage itself and, for
   administrators, the services outside Sillage and the folders that fill the disk.
+- **A memory limit per session.** On Linux with a user systemd, a runaway test or build
+  ends alone: each CLI and terminal has its own limit, and so do all of them together. The
+  session's owner is told when it gets close and when a process was ended.
 - **Storage.** **Settings › Storage** shows administrators the database's size, what
   fills it and its heaviest sessions. Images are kept as files, once each. Optional rules
   lighten archived sessions or delete them after a delay, both off by default, and

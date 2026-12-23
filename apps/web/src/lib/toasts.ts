@@ -72,6 +72,7 @@ function keyOf(notification: ToastNotice, record?: NotificationRecordRef): strin
   if (notification.kind === 'scheduleFailed') return `schedule:${notification.taskId}`
   if (notification.kind === 'storage') return `storage:${notification.reason}`
   if (notification.kind === 'serverMemory') return 'server-memory'
+  if (notification.kind === 'sessionMemory') return `memory:${notification.conversationId}`
   if (notification.kind === 'update') return 'update'
   if (notification.kind === 'notice') return `notice:${record?.id ?? notification.taskId ?? notification.conversationId}`
   return `cli:${notification.conversationId}`

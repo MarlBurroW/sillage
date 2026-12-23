@@ -69,6 +69,7 @@ import { detach } from '../../detach.js'
 import { claudeCredentialOfEnv } from './credential.js'
 import { subsystemLogger, type Logger } from '../../logging/logger.js'
 import { screenText } from '../../terminals/screen-text.js'
+import { inSessionScope } from '../../platform/session-scopes.js'
 
 /**
  * Plan-approval continuations. IDs are Claude permission modes proposed/revalidated by this
@@ -265,6 +266,21 @@ export class ClaudeRunner implements AgentRunner {
     const cliVersion = await this.cliVersion().catch(() => null)
     this.mcpDelivery = mcpServersDelivery(cliVersion)
 
+    const executable = sdkExecutable(this.ctx.binary)
+    const env = {
+      // Changing a conversation's account is a Sillage setting, but since 2.1.341 the CLI can stop
+      // before resuming a session another account or API key started (rolling out). The variable
+      // rather than `--allow-account-switch`, which older CLIs reject as an unknown option.
+      CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: '1',
+      ...agentProcessEnv(this.ctx.processEnv),
+      // After the host environment, so the conversation's choice wins over a variable the daemon
+      // inherited. Read once at launch (2.1.349): a change restarts the session, see `applyConfig`.
+      ...(config.webSearchModel ? { CLAUDE_CODE_WEB_SEARCH_MODEL: config.webSearchModel } : {}),
+    }
+    // The SDK builds the arguments and runs a `.js` through Node itself: only the executable can be
+    // replaced. Not its `spawnClaudeCodeProcess`, which would lose the stderr it adds to an exit error.
+    const scoped = /\.[cm]?js$/.test(executable) ? { command: executable, env } : inSessionScope(executable, [], env)
+
     this.session = query({
       prompt: this.input,
       options: {
@@ -272,16 +288,7 @@ export class ClaudeRunner implements AgentRunner {
           ? { systemPrompt: { type: 'preset' as const, preset: 'claude_code' as const, append: overview } }
           : {}),
         cwd: this.ctx.cwd,
-        // Changing a conversation's account is a Sillage setting, but since 2.1.341 the CLI can stop
-        // before resuming a session another account or API key started (rolling out). The variable
-        // rather than `--allow-account-switch`, which older CLIs reject as an unknown option.
-        env: {
-          CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG: '1',
-          ...agentProcessEnv(this.ctx.processEnv),
-          // After the host environment, so the conversation's choice wins over a variable the daemon
-          // inherited. Read once at launch (2.1.349): a change restarts the session, see `applyConfig`.
-          ...(config.webSearchModel ? { CLAUDE_CODE_WEB_SEARCH_MODEL: config.webSearchModel } : {}),
-        },
+        env: scoped.env,
         model: this.cliModel(config.model),
         effort: config.effort,
         permissionMode: toPermissionMode(config.permissionMode),
@@ -369,7 +376,7 @@ export class ClaudeRunner implements AgentRunner {
         // Always supplied, never left to SDK. Internal resolution searches platform package
         // `@anthropic-ai/claude-agent-sdk-<os>-<arch>`, no longer shipped: omission causes “Native
         // CLI binary not found” instead of using system CLI.
-        pathToClaudeCodeExecutable: sdkExecutable(this.ctx.binary),
+        pathToClaudeCodeExecutable: scoped.command,
         canUseTool: this.handleToolRequest,
         onElicitation: this.handleElicitation,
         // Only channel delivering session scheduled tasks. Neither stream nor control channel

@@ -12,6 +12,7 @@ import { formatBytes } from '../../lib/format'
 import { formatDateTime, formatTime } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
 import { heapCommand } from '../../lib/heap-command'
+import { useCurrentUser } from '../../lib/session'
 import { useDiskUsage, useMeasureDisk, useResources } from '../../lib/resources'
 import { useMediaQuery } from '../../lib/viewport'
 
@@ -61,7 +62,7 @@ export function ResourcesPanel({ projectFilter = everyProject }: { projectFilter
         </Banner>
       ) : null}
       {ceilingTone !== 'normal' ? (
-        <Banner tone={ceilingTone === 'critical' ? 'critical' : 'caution'}>{t('resources.envelope.nearShort', { percent: percent(ceilingShare * 100) })}</Banner>
+        <Banner tone={ceilingTone === 'critical' ? 'critical' : 'caution'}>{t(envelope?.sessionCeiling ? 'resources.envelope.nearSessions' : 'resources.envelope.nearShort', { percent: percent(ceilingShare * 100) })}</Banner>
       ) : null}
 
       <section aria-label={t('resources.machine')} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -198,18 +199,30 @@ function NetworkTile({ network, intervalMs }: { network: NonNullable<ResourcesDt
 
 // ── Sillage's cgroup ──────────────────────────────────────────────────────────────────────────
 
-/** Sillage's own memory against its ceiling, on one line: the limit agent shells hit. */
+/**
+ * The sessions' memory against what they may hold together, on one line, with the limit each one
+ * has. Without limits of their own they share the server's envelope, which is then what it shows.
+ */
 function Envelope({ envelope, tone }: { envelope: NonNullable<ResourcesDto['envelope']>; tone: 'normal' | 'caution' | 'critical' }) {
   const t = useTranslate()
-  const { held, cache, ceiling, cpuPercent, processes, pressure } = envelope
+  const { data: me } = useCurrentUser()
+  const { held, cache, ceiling, sessionCeiling, cpuPercent, processes, pressure } = envelope
+  const title = t(sessionCeiling ? 'resources.envelope.sessions' : 'resources.envelope.title')
+  const hint = t(sessionCeiling ? 'resources.envelope.sessionsHint' : ceiling ? 'resources.envelope.description' : 'resources.envelope.descriptionNoCeiling')
   const color = tone === 'critical' ? 'bg-critical' : tone === 'caution' ? 'bg-caution' : 'bg-accent'
   // Without a ceiling the bar has no end: scale it on what the group holds.
   const scale = ceiling ?? held + cache
   return (
     <section aria-labelledby="resources-envelope" className="surface flex flex-col gap-2.5 rounded-lg border border-line p-4">
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
-        <h2 id="resources-envelope" className="text-sm font-medium">{t('resources.envelope.title')}</h2>
-        <InfoHint label={t('resources.envelope.title')} size={13}>{t(ceiling ? 'resources.envelope.description' : 'resources.envelope.descriptionNoCeiling')}</InfoHint>
+        <h2 id="resources-envelope" className="text-sm font-medium">{title}</h2>
+        <InfoHint label={title} size={13}>{hint}</InfoHint>
+        {sessionCeiling ? (
+          <span className="ml-1 whitespace-nowrap text-xs text-ink-faint">
+            {t('resources.envelope.each', { limit: formatBytes(sessionCeiling) })}
+            {me?.isAdmin ? <Link to="/settings/sessions" className="ml-1 rounded px-1 text-accent hover:underline">{t('resources.envelope.change')}</Link> : null}
+          </span>
+        ) : null}
         {pressure !== null && pressure > 5 ? <span className="ml-2 text-xs text-caution">{t('resources.envelope.pressure', { percent: percent(pressure) })}</span> : null}
         <Tooltip label={`${t('resources.envelope.cpu', { percent: percent(cpuPercent) })} · ${t('resources.envelope.processes', { count: processes })}`}>
           <span tabIndex={0} className="ml-auto cursor-help text-sm tabular-nums">
@@ -217,7 +230,7 @@ function Envelope({ envelope, tone }: { envelope: NonNullable<ResourcesDto['enve
           </span>
         </Tooltip>
       </div>
-      <Stacked label={t('resources.envelope.title')} total={scale} segments={[
+      <Stacked label={title} total={scale} segments={[
         { value: held, className: color, label: t('resources.envelope.held'), detail: '' },
         { value: Math.min(cache, Math.max(0, scale - held)), className: 'bg-accent/30', label: t('resources.memory.cache'), detail: t('resources.memory.cacheDetail') },
         { value: Math.max(0, scale - held - cache), className: 'bg-sunken', label: t('resources.envelope.room'), detail: '' },

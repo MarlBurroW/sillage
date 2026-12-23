@@ -19,12 +19,14 @@ Environment=PATH=%h/.local/bin:%h/.npm-global/bin:%h/.bun/bin:/usr/local/bin:/us
 Restart=on-failure
 RestartSec=5
 
-# Guardrail, not reservation: beyond this, kernel throttles service instead of
-# letting the whole machine run out of memory. Agents and their dev servers
-# (vite, bun: several GB each) are children. Fixed caps suit no machine: 2G,
-# then 12G on a 62 GB machine, froze daemon itself (D state) without killing
-# anything, making Sillage unreachable. Hence a share of installed RAM.
-# Override: `systemctl --user edit sillage`, then [Service] MemoryHigh=...
+# Guardrail, not reservation: beyond this, the kernel throttles the service instead of
+# letting the entire machine run out of memory. It covers the server and its helpers:
+# agent CLIs, terminals and what they start run in scopes with limits of their own
+# (Settings > Sessions). Where systemd cannot give them any, they are children of this
+# unit again, and throttling slows the server with them. Hence a share of installed RAM
+# rather than a cap for the server alone: at 2G, then 12G on a 62 GB machine, it froze
+# (D state) without anything being killed, making Sillage unreachable.
+# Override with `systemctl --user edit sillage`, then [Service] MemoryHigh=...
 MemoryHigh=75%
 
 # Use journal, not a file: `journalctl --user -u sillage` should suffice for

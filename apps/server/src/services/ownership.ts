@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
+import { sessionScopes } from '../platform/session-scopes.js'
 
 export interface ProcessNode {
   pid: number
@@ -15,6 +16,8 @@ export interface ProcessHost {
   /** Only units whose main process really is Sillage. */
   cgroup: string | null
   stopsWithService: boolean
+  /** Whether a cgroup is a memory scope of this daemon's sessions: out of its unit, still its own, and ended with it. */
+  ownsScope?: (cgroup: string | null) => boolean
 }
 
 export function unifiedCgroup(contents: string): string | null {
@@ -30,7 +33,8 @@ function unitPath(group: string | null): string | null {
 export function executionLink(pid: number, nodes: ReadonlyMap<number, ProcessNode>, host: ProcessHost): 'descendant' | 'service-group' | null {
   const first = nodes.get(pid)
   if (!first || pid === host.pid) return null
-  if (host.cgroup && unitPath(first.cgroup) && unitPath(first.cgroup) !== unitPath(host.cgroup)) return null
+  const scoped = host.ownsScope?.(first.cgroup) ?? false
+  if (!scoped && host.cgroup && unitPath(first.cgroup) && unitPath(first.cgroup) !== unitPath(host.cgroup)) return null
   const visited = new Set<number>()
   let current: ProcessNode | undefined = first
   while (current && current.pid !== host.pid && !visited.has(current.pid)) {
@@ -45,12 +49,17 @@ export function executionLink(pid: number, nodes: ReadonlyMap<number, ProcessNod
   }
   // Shells may disappear after 'command &'. Cgroups remain evidence only when
   // stopping the unit actually terminates their processes.
-  return host.stopsWithService && first.cgroup === host.cgroup ? 'service-group' : null
+  return stopsWithHost(first.cgroup, host) ? 'service-group' : null
+}
+
+/** Whether stopping Sillage ends what runs in this cgroup. */
+export function stopsWithHost(cgroup: string | null, host: ProcessHost): boolean {
+  return (host.stopsWithService && cgroup === host.cgroup) || (host.ownsScope?.(cgroup) ?? false)
 }
 
 /** Never fall back to shared SSH-session, test or container cgroups. */
 export async function readProcessHost(): Promise<ProcessHost> {
-  const host: ProcessHost = { pid: process.pid, cgroup: null, stopsWithService: false }
+  const host: ProcessHost = { pid: process.pid, cgroup: null, stopsWithService: false, ownsScope: (group) => sessionScopes()?.owns(group) ?? false }
   const cgroup = unifiedCgroup(await readFile('/proc/self/cgroup', 'utf8'))
   const unit = cgroup?.split('/').at(-1)
   if (!unit?.endsWith('.service')) return host

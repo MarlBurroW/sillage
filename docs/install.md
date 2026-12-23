@@ -118,9 +118,17 @@ the part of the server that wrote it (`subsystem`); the first, `starting`, lists
 settings in effect. `SILLAGE_LOG_LEVEL=debug` in a drop-in gives more. Every variable the
 server reads is listed in [the specification](SPEC.md#15-deployment).
 
-The service, agents and the dev servers they start included, may use up to 75% of
-the RAM before systemd slows it down. To change that, run `systemctl --user edit
-sillage` and set `MemoryHigh=` under `[Service]`: the override survives reinstalls.
+Each agent CLI and each terminal runs in a systemd scope of its own, with a memory limit
+that covers everything it starts: past it, the kernel ends the largest process of that
+session, and Sillage and the other sessions go on. By default each may use a fifth of
+the RAM (at least 8 GB, at most half of it), and all of them together 65%. Administrators
+change both in **Settings › Sessions**. The scopes sit in a slice per instance:
+`systemctl --user status 'sillage-*.slice'` shows them, `systemd-cgtop --user` what they use.
+
+Where the user systemd cannot give such limits (no memory controller delegated), sessions
+share the service's memory, as they did before: the unit's `MemoryHigh=75%` then slows
+everything down past that share of the RAM, the server included. `systemctl --user edit sillage`
+changes it, and the override survives reinstalls.
 
 The server process has its own limit on top, for its JavaScript memory alone: 1024 MB in
 the service, the launchd agent and the Docker image. It is a ceiling, not a reservation. A

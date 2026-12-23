@@ -27,7 +27,7 @@ The script installs under `~/.local/share/sillage`, sets up a systemd user servi
 Open `http://localhost:7317` in a browser on that host (or through your own route to it).
 
 - Logs: `journalctl --user -u sillage -f`.
-- Memory: the service and everything it starts may use up to 75% of the RAM before systemd slows it down. Change it with `systemctl --user edit sillage` and a `MemoryHigh=` line under `[Service]`; the override survives reinstalls.
+- Memory of the sessions: each CLI and terminal has a limit, and all of them together may use 65% of the RAM. An administrator changes both in {{ui:settings.title > settings.section.sessions}}; see [services and resources](services-and-resources.md#limit-the-memory-of-sessions).
 - Memory of the server alone: 1 GB, agents excluded; reaching it restarts Sillage. {{ui:resources.title}} shows the use and how to raise it. Installations older than this setting keep 256 MB until you run the script again: updating from the interface does not change it.
 
 ## macOS (Apple Silicon)

@@ -6,6 +6,7 @@ import { browserError, browserProfilePath } from '../../lib/browsers'
 import { openDecision } from '../../lib/decisions'
 import { formatDate } from '../../lib/dates'
 import { type MessageKey, type translate } from '../../lib/i18n'
+import { sessionMemoryText } from '../../lib/session-memory'
 import { describeUsageLimitStop } from '../../lib/usage-limit'
 import { toastQuestion } from '../decisions/decision-text'
 
@@ -74,6 +75,15 @@ export function describeNotification(notification: InAppNotification, t: typeof 
         detail: null,
         openLabel: t('toast.serverMemory.open'),
         target: { to: '/resources' },
+      }
+    case 'sessionMemory':
+      return {
+        icon: MemoryStick,
+        title: t(notification.reason === 'near' ? 'toast.sessionMemory.near' : 'toast.sessionMemory.killed'),
+        headline: notification.conversationTitle,
+        detail: sessionMemoryText(notification, t),
+        openLabel: t('toast.cli.open'),
+        target: { to: conversationPath({ projectId: notification.projectId, id: notification.conversationId }) },
       }
     case 'decision':
       return {

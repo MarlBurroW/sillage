@@ -26,6 +26,8 @@ const TITLES = {
     scheduleFailed: 'Une tâche planifiée échoue',
     storage: 'Stockage',
     serverMemory: 'Sillage a manqué de mémoire',
+    sessionMemory: 'Un processus a manqué de mémoire',
+    sessionMemoryNear: 'Session proche de sa limite mémoire',
     update: 'Mise à jour disponible',
     test: 'Notification de test',
   },
@@ -45,6 +47,8 @@ const TITLES = {
     scheduleFailed: 'A scheduled task is failing',
     storage: 'Storage',
     serverMemory: 'Sillage ran out of memory',
+    sessionMemory: 'A process ran out of memory',
+    sessionMemoryNear: 'Session close to its memory limit',
     update: 'Update available',
     test: 'Test notification',
   },
@@ -61,7 +65,7 @@ function language() {
 }
 
 function titleOf(payload) {
-  const kind = payload.siteState === 'unopened' ? 'browserProfile' : payload.kind
+  const kind = payload.siteState === 'unopened' ? 'browserProfile' : payload.memoryReason === 'near' ? 'sessionMemoryNear' : payload.kind
   return (kind && TITLES[language()][kind]) || payload.title
 }
 
@@ -112,6 +116,22 @@ function bodyOf(payload) {
     return french
       ? `Le serveur a atteint sa limite de ${payload.limitMb} Mo et a redémarré. Ressources montre comment l'augmenter.`
       : `The server reached its ${payload.limitMb} MB limit and restarted. Resources shows how to raise it.`
+  }
+  if (payload.kind === 'sessionMemory' && payload.memoryReason) {
+    const limit = typeof payload.limitMb === 'number' ? (french ? `${Math.round(payload.limitMb / 1024)} Go` : `${Math.round(payload.limitMb / 1024)} GB`) : ''
+    // The session's name leads: its title gave way to what happened.
+    const why = french ? {
+      near: `À ${limit}, le système arrêtera le processus le plus gourmand.`,
+      session: `Limite de ${limit} atteinte : le système a arrêté un de ses processus.`,
+      total: `L'ensemble des sessions a atteint ${limit} : le système a arrêté un de ses processus.`,
+      machine: "La machine n'avait plus de mémoire : le système a arrêté un de ses processus.",
+    } : {
+      near: `At ${limit}, the system will end the process using the most memory.`,
+      session: `${limit} limit reached: the system ended one of its processes.`,
+      total: `All the sessions together reached ${limit}: the system ended one of its processes.`,
+      machine: 'The machine had no memory left: the system ended one of its processes.',
+    }
+    return [payload.title, why[payload.memoryReason]].filter(Boolean).join('\n')
   }
   if (payload.siteState === 'unopened' && typeof payload.profileName === 'string') {
     return french ? `Ouvre le profil « ${payload.profileName} » dans Sillage pour voir pourquoi.` : `Open the profile “${payload.profileName}” in Sillage to see why.`

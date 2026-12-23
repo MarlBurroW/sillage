@@ -42,6 +42,12 @@ export interface AppSettingsDto {
    */
   maxConcurrentSessions: number
   /**
+   * Memory one CLI or terminal may hold with everything it starts, and all of them together, in
+   * GB. Null follows the machine (`sessionMemoryDefaults`).
+   */
+  sessionMemoryGb: number | null
+  totalMemoryGb: number | null
+  /**
    * Instance public root used in Sillage-generated links: webhooks, API responses, scheduled
    * tasks. Empty derives it from each request's `Host` header.
    */
@@ -62,6 +68,8 @@ export interface AppSettingsDto {
    * as the same system user.
    */
   outsideFiles: boolean
+  /** What the two memory limits are when unset. Null where sessions cannot have limits of their own (no user systemd): the settings are then not offered. Read only. */
+  sessionMemoryDefaults: { sessionGb: number; totalGb: number } | null
 }
 
 /** Result of a manually triggered archive pass. */
@@ -92,6 +100,9 @@ export const updateAppSettingsBodySchema = z.object({
    * GB.
    */
   maxConcurrentSessions: z.number().int().min(1).max(100).optional(),
+  /** At least what an idle CLI and its tools take; null follows the machine. */
+  sessionMemoryGb: z.number().int().min(1).max(4096).nullable().optional(),
+  totalMemoryGb: z.number().int().min(1).max(4096).nullable().optional(),
   /** Replaces the stored choices as a whole; omit a family to fall back to its default. */
   agentTools: agentToolSettingsSchema.optional(),
   /** Bare domain without scheme or wildcard; empty disables previews. */

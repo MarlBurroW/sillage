@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import type { ServiceKind, ServiceProcessSummary } from '@sillage/protocol'
 import { isShellCommand, summarizeCommand } from './command-line.js'
 import type { ProcessOrigins } from './origins.js'
-import { executionLink, readProcessHost, unifiedCgroup, type ProcessHost, type ProcessNode } from './ownership.js'
+import { executionLink, readProcessHost, stopsWithHost, unifiedCgroup, type ProcessHost, type ProcessNode } from './ownership.js'
 
 export interface ServiceProcess {
   id: string
@@ -232,7 +232,7 @@ export async function scanServiceProcesses(origins: ProcessOrigins): Promise<Ser
           command: summarizeCommand(node.argv),
           parentPid: node.parent, parentName: nodes.get(node.parent)?.name ?? null,
           launcherPid: entry.launcherPid,
-          stopsWithSillage: host.stopsWithService && node.cgroup === host.cgroup,
+          stopsWithSillage: stopsWithHost(node.cgroup, host),
           cwd, ports: [...ports].sort((a, b) => a - b),
           startedAt: Math.round(bootTime + Number(node.start) / hz * 1000),
           memoryBytes,

@@ -36,12 +36,18 @@ export interface ResourcesDto {
   } | null
   /** Bytes per second on physical interfaces; null where unreadable. */
   network: { rx: number; tx: number; rxHistory: number[]; txHistory: number[] } | null
-  /** The cgroup Sillage runs in: server, CLIs and everything they start share it. Linux with systemd only. */
+  /**
+   * The cgroup of the sessions: CLIs, terminals and everything they start. The server is in it too
+   * when they share its own (`sessionCeiling` null). Linux with systemd only.
+   */
   envelope: {
+    /** Programs' memory, and files on a tmpfs: only deleting them gives it back. */
     held: number
     cache: number
     /** `memory.high`, else `memory.max`; null without a limit. */
     ceiling: number | null
+    /** What one CLI or terminal may hold when each has a limit of its own, else null. */
+    sessionCeiling: number | null
     cpuPercent: number
     processes: number
     /** Share of the last 10 s where tasks waited for memory (`memory.pressure` some avg10); null when unreadable. */
@@ -65,6 +71,9 @@ export interface ServerHeapDto {
   /** Administrators: what to change on this installation, and the next sensible limit. Null where Sillage sets none. */
   raise: { how: 'systemd' | 'installer' | 'docker' | 'helm' | 'command'; toMb: number } | null
 }
+
+/** Why Sillage speaks of a session's memory: close to its own limit, or a process ended because the session, all of them, or the machine reached theirs. */
+export type SessionMemoryReason = 'near' | 'session' | 'total' | 'machine'
 
 export type ResourceConsumerKind = 'session' | 'terminal' | 'app' | 'sillage' | 'other'
 

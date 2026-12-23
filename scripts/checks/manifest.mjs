@@ -176,6 +176,7 @@ export const CHECKS = {
   'test:benchmark-concurrency-ui': { tier: 'local' },
   'test:benchmark-share-ui': { tier: 'local' },
   'test:consumption-ui': { tier: 'local' },
+  'test:session-memory-ui': { tier: 'local' },
   'test:resources-ui': { tier: 'local' },
   'test:services-ui': { tier: 'local' },
   'test:storage-ui': { tier: 'ci' },

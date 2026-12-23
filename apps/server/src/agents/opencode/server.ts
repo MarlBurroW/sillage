@@ -6,6 +6,7 @@ import type { Event } from '@sillage/opencode-bindings'
 import { assertSupportedOpencode, type OpencodeGeneration } from './version-guard.js'
 import { detach } from '../../detach.js'
 import { stopProcess, STOP_GRACE_MS } from '../../platform/process-tree.js'
+import { inSessionScope } from '../../platform/session-scopes.js'
 import { subsystemLogger } from '../../logging/logger.js'
 
 /**
@@ -92,19 +93,18 @@ export class OpencodeServer<E = Event> {
     await assertSupportedOpencode(options.binary)
     const password = randomBytes(24).toString('hex')
     const launch = launchOf(options.binary)
-    const serve = (port: number) => spawn(launch.command, [...launch.args, 'serve', '--port', String(port), '--hostname', '127.0.0.1'], {
-      windowsHide: true,
-      cwd: options.cwd,
-      env: {
-        ...(options.env ?? process.env),
-        OPENCODE_CONFIG_CONTENT: JSON.stringify(options.config),
-        // 1.x reads the first name, 2.x the second and ignores the first. Without its own password
-        // 2.x refuses every route, its OpenAPI document included (probed 2.4.1).
-        OPENCODE_SERVER_PASSWORD: password,
-        OPENCODE_PASSWORD: password,
-      },
-      stdio: ['pipe', 'pipe', 'pipe'],
-    })
+    const env = {
+      ...(options.env ?? process.env),
+      OPENCODE_CONFIG_CONTENT: JSON.stringify(options.config),
+      // 1.x reads the first name, 2.x the second and ignores the first. Without its own password
+      // 2.x refuses every route, its OpenAPI document included (probed 2.4.1).
+      OPENCODE_SERVER_PASSWORD: password,
+      OPENCODE_PASSWORD: password,
+    }
+    const serve = (port: number) => {
+      const scoped = inSessionScope(launch.command, [...launch.args, 'serve', '--port', String(port), '--hostname', '127.0.0.1'], env)
+      return spawn(scoped.command, scoped.args, { windowsHide: true, cwd: options.cwd, env: scoped.env, stdio: ['pipe', 'pipe', 'pipe'] })
+    }
 
     // The free port is released before opencode binds it, so another process can take it in
     // between (seen under load). Only that failure is worth another port.

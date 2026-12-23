@@ -13,6 +13,7 @@ import {
   type VoiceSettings,
 } from '@sillage/protocol'
 import type { Config } from '../config.js'
+import { defaultSessionLimits, sessionScopes, type SessionMemoryLimits } from '../platform/session-scopes.js'
 
 export type AppSettings = AppSettingsDto
 
@@ -36,6 +37,8 @@ export function readAppSettings(db: Db, config: Config): AppSettings {
       typeof maxSessions === 'number' && Number.isInteger(maxSessions) && maxSessions >= 1
         ? maxSessions
         : config.limits.maxConcurrentSessions,
+    ...readSessionMemory(db),
+    sessionMemoryDefaults: sessionScopes()?.active ? toGb(defaultSessionLimits()) : null,
     publicUrl: publicUrlOf(db, config),
     agentTools: sanitizeAgentToolSettings(readValue(db, 'agentTools')),
     previewDomain: previewDomainOf(db, config),
@@ -60,6 +63,17 @@ export function publicUrlOf(db: Db, config: Config): string {
   // configuration file specifies an address.
   return typeof publicUrl === 'string' ? publicUrl : config.server.publicUrl
 }
+
+/** The administrator's memory limits for sessions, null where the machine decides. Read before anything else at startup. */
+export function readSessionMemory(db: Db): Pick<AppSettings, 'sessionMemoryGb' | 'totalMemoryGb'> {
+  const gb = (key: string) => {
+    const value = readValue(db, key)
+    return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : null
+  }
+  return { sessionMemoryGb: gb('sessionMemoryGb'), totalMemoryGb: gb('totalMemoryGb') }
+}
+
+const toGb = ({ session, total }: SessionMemoryLimits) => ({ sessionGb: Math.round(session / 1024 ** 3), totalGb: Math.round(total / 1024 ** 3) })
 
 /** Who listens and speaks. Until something is saved here, what dictation alone used before voice had settings of its own. */
 export function readVoiceSettings(db: Db): VoiceSettings {

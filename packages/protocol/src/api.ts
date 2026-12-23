@@ -12,6 +12,7 @@ import { agentKindSchema, type AgentKind } from './events.js'
 import { mcpInstallScopeSchema, mcpServerNameSchema, mcpTransportSchema, type McpServer } from './mcp.js'
 import type { PullRequestEvent } from './pull-request-watch.js'
 import type { NotificationActionLabel } from './notifications.js'
+import type { SessionMemoryReason } from './resources.js'
 import { secretNameSchema } from './secrets.js'
 import { instructionsModeSchema, type InstructionsMode } from './instructions.js'
 import { memoryModeSchema, type MemoryMode } from './memory.js'
@@ -1168,7 +1169,7 @@ export interface PushPayload {
    * What the notification announces, so the service worker can compose a title in the device
    * language; `title` remains the fallback.
    */
-  kind?: 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'browserSignin' | 'gitAccess' | 'turnCompleted' | 'decision' | 'test' | 'usageLimit' | 'credentialExpiry' | 'scheduleFailed' | 'pullRequest' | 'storage' | 'serverMemory' | 'update' | 'notice' | 'browserSite' | 'terminal'
+  kind?: 'permission' | 'question' | 'elicitation' | 'plan' | 'mcpInstall' | 'skillInstall' | 'browserOffer' | 'browserSignin' | 'gitAccess' | 'turnCompleted' | 'decision' | 'test' | 'usageLimit' | 'credentialExpiry' | 'scheduleFailed' | 'pullRequest' | 'storage' | 'serverMemory' | 'sessionMemory' | 'update' | 'notice' | 'browserSite' | 'terminal'
   /** A pause and another event can occur on the same check. */
   pullEvents?: PullRequestEvent[]
   pullPaused?: boolean
@@ -1183,8 +1184,10 @@ export interface PushPayload {
   resumeAt?: number | null
   /** Pending decisions, for the installed app icon badge. */
   badge?: number
-  /** `serverMemory` only: the limit reached, for a body composed in the device language. */
+  /** `serverMemory` and `sessionMemory`: the limit reached, for a body composed in the device language. */
   limitMb?: number
+  /** `sessionMemory` only. */
+  memoryReason?: SessionMemoryReason
   /** `update` only: the new version, for a body composed in the device language. */
   version?: string
   /** The kept record, so a button pressed on the system notification opens Sillage on it. */

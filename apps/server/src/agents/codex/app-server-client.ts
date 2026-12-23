@@ -9,6 +9,7 @@ import type {
 } from '@sillage/codex-bindings'
 import { detach } from '../../detach.js'
 import { stopProcess, STOP_GRACE_MS } from '../../platform/process-tree.js'
+import { inSessionScope } from '../../platform/session-scopes.js'
 import { subsystemLogger } from '../../logging/logger.js'
 
 /**
@@ -81,9 +82,10 @@ export class CodexAppServerClient {
 
   constructor(private readonly options: CodexClientOptions) {
     const launch = launchOf(options.binary)
-    this.child = spawn(launch.command, [...launch.args, 'app-server'], {
+    const scoped = inSessionScope(launch.command, [...launch.args, 'app-server'], options.env)
+    this.child = spawn(scoped.command, scoped.args, {
       cwd: options.cwd,
-      env: options.env,
+      env: scoped.env,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     })

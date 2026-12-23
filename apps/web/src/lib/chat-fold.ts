@@ -1,8 +1,9 @@
 export * from '@sillage/protocol/chat-state'
 import { isAwaitingUser, type ChatState, type ChatItem, type NoticeItem, type ToolItem } from '@sillage/protocol/chat-state'
-import { DETACHED_WORK_EVICTED_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE } from '@sillage/protocol'
+import { DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE, type SessionMemoryReason } from '@sillage/protocol'
 import { formatCount, formatTokens } from './format'
 import { locale, translate, type MessageKey } from './i18n'
+import { sessionMemoryText } from './session-memory'
 import { describeUsageLimitStop, readUsageLimitDetails } from './usage-limit'
 
 /** Tokens in whole thousands: a size, where extra precision adds no useful information. */
@@ -194,6 +195,12 @@ export function noticeText(item: NoticeItem): string {
   if (item.code === DETACHED_WORK_EVICTED_NOTICE) {
     const details = item.details as { limit?: number } | null
     return translate('session.notice.detachedWorkEvicted', { limit: String(details?.limit ?? '') })
+  }
+  if (item.code === MEMORY_LIMIT_NOTICE) {
+    const details = item.details as { reason?: SessionMemoryReason; limitMb?: number | null } | null
+    return details?.reason
+      ? `${translate('toast.sessionMemory.killed')} · ${sessionMemoryText({ reason: details.reason, limitMb: details.limitMb ?? null }, translate)}`
+      : item.text
   }
   if (item.code === USAGE_LIMIT_STOP_NOTICE) {
     const details = readUsageLimitDetails(item.details)
