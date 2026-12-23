@@ -1,12 +1,12 @@
 ---
-source: ac144206527a
+source: 082ad2aa3b3d
 title: Suivre plusieurs sessions côte à côte
 nav: Mur de sessions
 summary: Regarde plusieurs sessions sur un seul mur avec les quotas de tes abonnements au-dessus, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.
-who: Chaque compte voit ses propres sessions, et celles des projets partagés qu’il peut lire. Les vues enregistrées et le bandeau d’indicateurs sont personnels et suivent le compte d’un appareil à l’autre.
+who: Chaque compte voit ses propres sessions, et celles des projets partagés qu’il peut lire. Les vues enregistrées, le bandeau d’indicateurs et les infos des tuiles sont personnels et suivent le compte d’un appareil à l’autre.
 editions: [desktop, server]
 where: ["{{ui:tour.step.rail.title > shell.overview.heading}} | /wall", "{{ui:wall.title}} | /wall"]
-keywords: [activité, mur, tuiles, parallèle, surveiller, tableau de bord, requête, filtre, vues, onglets, épingler, multitâche, quota, abonnement, indicateurs, mémoire, disque]
+keywords: [activité, mur, tuiles, parallèle, surveiller, tableau de bord, requête, filtre, vues, onglets, épingler, multitâche, quota, abonnement, indicateurs, mémoire, disque, modèle, coût, jetons, compte, logo]
 features: [activity]
 related: [activity-and-notifications, conversations, projects, interface-tour, find-your-work, usage-limits]
 ---
@@ -34,8 +34,8 @@ Les onglets du haut choisissent ce que le mur affiche :
 - Tes vues enregistrées, à commencer par une vue {{ui:wall.preset.recent}} fournie (les sessions
   actives dans les 30 dernières minutes).
 
-Le mur affiche 16 tuiles au plus. Le bouton {{ui:wall.layout.label}}, au bout de la ligne des
-onglets, propose {{ui:wall.layout.auto}}, 2, 3 ou 4 colonnes. {{ui:wall.empty.live}} s’affiche quand
+Le mur affiche 16 tuiles au plus. Le bouton {{ui:wall.display.label}}, au bout de la ligne des
+onglets, propose sous {{ui:wall.layout.label}} {{ui:wall.layout.auto}}, 2, 3 ou 4 colonnes. {{ui:wall.empty.live}} s’affiche quand
 rien n’attend ni ne tourne.
 
 ## Garder un œil sur tes quotas
@@ -55,20 +55,28 @@ abonnement Claude ajouté par jeton fait exception : le lire coûte un court tou
 même quota, donc le mur ne le lit jamais sans qu’on le lui demande. Sa jauge affiche un tiret
 jusqu’à ce qu’une session tourne dessus, ou que tu cliques dessus.
 
-{{ui:wall.indicators.configure}}, au bout du bandeau, choisit ce qu’il montre et dans quel ordre :
+{{ui:wall.display.label > wall.indicators.label}} choisit ce que montre le bandeau et dans quel ordre :
 {{ui:wall.indicator.quota.name}}, {{ui:wall.indicator.today.name}}, et la
 {{ui:wall.indicator.memory.name}} et le {{ui:wall.indicator.disk.name}} de la machine, qui mènent à
 {{ui:resources.title}}. Les jauges prennent le format {{ui:statusBar.format.bar}},
 {{ui:statusBar.format.ring}} ou {{ui:statusBar.format.text}}, et les quotas montrent la fenêtre
 {{ui:statusBar.windows.busiest}} ou {{ui:statusBar.windows.all}}. Sur un téléphone, le bandeau
-montre ce qui tient ; touche-le pour la liste complète.
+montre ce qui tient ; touche-le pour la liste complète. Tout éteint, le bandeau disparaît.
 
 ## Lire une tuile
 
-Une tuile est une petite conversation : son projet, son worktree et son titre, ta dernière demande,
-la fin de la réponse et, en bas, ce que fait la session et depuis quand. Une session qui t’attend
+Une tuile est une petite conversation : son projet avec son logo, son worktree, son CLI et son titre,
+ta dernière demande, la fin de la réponse et, en bas, ce que fait la session et depuis quand. Une session qui t’attend
 montre sa demande ({{ui:signal.awaiting}}) ; {{ui:wall.tile.decide}} ouvre une décision qu’elle te
 soumet.
+
+Une ligne sous la tuile ajoute ce que tu veux savoir de chaque session : au départ
+{{ui:wall.card.model}}, {{ui:wall.card.account}}, {{ui:wall.card.cost}} et
+{{ui:wall.card.tokens}}. {{ui:wall.display.label > wall.cards.settings.title}} choisit ce
+qu’elle montre et dans quel ordre, avec entre autres {{ui:wall.card.effort}},
+{{ui:wall.card.context}}, {{ui:wall.card.turns}}, {{ui:wall.card.gitStats}}, {{ui:wall.card.pr}} et
+{{ui:wall.card.cardTitle}}. Ce choix suit ton compte sur tous tes appareils. Ce qu’une session n’a
+pas reste caché : le compte, par exemple, quand son CLI n’en a qu’un.
 
 - Dans une vue enregistrée, {{ui:wall.tile.pin}} garde une tuile dans la vue même quand elle ne
   correspond plus. {{ui:wall.tile.unpin}} la libère.

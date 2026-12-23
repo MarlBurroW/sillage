@@ -69,7 +69,7 @@
           <button type="button" class="guide-card-toggle" aria-expanded="false" aria-controls="guide-facts"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Where to find it</span><span>Desktop and Server</span></button>
           <div id="guide-facts">
           <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">The rail: your spaces</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Activity</span></span></li><li><span class="ui-path"><span class="ui">Session wall</span></span></li></ul></div>
-          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Each account sees its own sessions, and the shared projects' sessions it can read. Saved views and the indicator band are personal and follow the account across devices.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
+          <dl class="guide-card-meta"><div><dt>Who</dt><dd>Each account sees its own sessions, and the shared projects' sessions it can read. Saved views, the indicator band and what tiles show are personal and follow the account across devices.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
           </div>
         </aside>
       </div>
@@ -100,8 +100,8 @@ beside the list: use <span class="ui-path"><span class="ui ui-long">See the sess
 <li>Your saved views, starting with a built-in <span class="ui-path"><span class="ui">Recent</span></span> view (sessions active in the
 last 30 minutes).</li>
 </ul>
-<p>The wall shows 16 tiles at most. The <span class="ui-path"><span class="ui">Columns</span></span> button, at the end of the tabs' row,
-offers <span class="ui-path"><span class="ui">Auto</span></span>, 2, 3 or 4 columns. <span class="ui-path"><span class="ui">All quiet</span></span> appears when nothing is
+<p>The wall shows 16 tiles at most. The <span class="ui-path"><span class="ui">Display</span></span> button, at the end of the tabs' row,
+offers under <span class="ui-path"><span class="ui">Columns</span></span> <span class="ui-path"><span class="ui">Auto</span></span>, 2, 3 or 4 columns. <span class="ui-path"><span class="ui">All quiet</span></span> appears when nothing is
 waiting or running.</p>
 <h2 id="keep-an-eye-on-your-quotas" data-alternate="garder-un-il-sur-tes-quotas">Keep an eye on your quotas<a class="anchor" href="#keep-an-eye-on-your-quotas" aria-label="Link to this section">#</a></h2>
 <p>A band under the tabs shows your subscription quotas while the sessions work: one gauge per
@@ -117,17 +117,25 @@ Antigravity accounts by itself, at most every few minutes while it is open. A Cl
 added with a token is the exception: reading it takes a short model turn on that same quota, so the
 wall never reads it unasked. Its gauge shows a dash until a session runs on it, or until you click
 it.</p>
-<p><span class="ui-path"><span class="ui">Customize indicators</span></span>, at the end of the band, chooses what it shows and in which order:
+<p><span class="ui-path"><span class="ui">Display</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Indicators</span></span> chooses what the band shows and in which order:
 <span class="ui-path"><span class="ui">Subscription quotas</span></span>, <span class="ui-path"><span class="ui">Today</span></span>, and the machine's
 <span class="ui-path"><span class="ui">Memory</span></span> and <span class="ui-path"><span class="ui">Disk</span></span>, which lead to
 <span class="ui-path"><span class="ui">Resources</span></span>. Gauges take the <span class="ui-path"><span class="ui">Bar</span></span>, <span class="ui-path"><span class="ui">Ring</span></span>
 or <span class="ui-path"><span class="ui">Text</span></span> format, and quotas show the <span class="ui-path"><span class="ui">Most used</span></span> window
-or <span class="ui-path"><span class="ui">All</span></span>. On a phone the band shows what fits; tap it for the full list.</p>
+or <span class="ui-path"><span class="ui">All</span></span>. On a phone the band shows what fits; tap it for the full list. With
+everything switched off, the band goes away.</p>
 <h2 id="read-a-tile" data-alternate="lire-une-tuile">Read a tile<a class="anchor" href="#read-a-tile" aria-label="Link to this section">#</a></h2>
-<p>A tile is a small conversation: its project, worktree and title, the last thing you asked, the end
-of the answer and, at the bottom, what the session is doing and since when. A session that waits on
+<p>A tile is a small conversation: its project with its logo, its worktree, its CLI and title, the last
+thing you asked, the end of the answer and, at the bottom, what the session is doing and since when. A session that waits on
 you shows its request (<span class="ui-path"><span class="ui">Waiting for you</span></span>); <span class="ui-path"><span class="ui">Answer</span></span> opens a decision it asked
 for.</p>
+<p>A line under the tile adds what you want to know of every session: at first its
+<span class="ui-path"><span class="ui">Model</span></span>, <span class="ui-path"><span class="ui">Account</span></span>, <span class="ui-path"><span class="ui">Cost</span></span> and
+<span class="ui-path"><span class="ui">Tokens</span></span>. <span class="ui-path"><span class="ui">Display</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">What the cards show</span></span> chooses what it
+shows and in which order, among others <span class="ui-path"><span class="ui">Effort</span></span>, <span class="ui-path"><span class="ui">Context used</span></span>,
+<span class="ui-path"><span class="ui">Turns</span></span>, <span class="ui-path"><span class="ui">Commits and files to merge</span></span>, <span class="ui-path"><span class="ui">Pull request</span></span> and
+<span class="ui-path"><span class="ui">Board card</span></span>. The choice follows your account on every device. What a session does not
+have stays hidden: the account, for instance, when its CLI has only one.</p>
 <ul>
 <li>In a saved view, <span class="ui-path"><span class="ui">Pin to this view</span></span> keeps a tile in the view even when it stops matching.
 <span class="ui-path"><span class="ui">Unpin</span></span> releases it.</li>

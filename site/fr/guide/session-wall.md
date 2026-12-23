@@ -4,7 +4,7 @@
 
 - Où : **Le rail : tes espaces › Activité** (adresse dans Sillage `/wall`)
 - Où : **Mur des sessions** (adresse dans Sillage `/wall`)
-- Qui : Chaque compte voit ses propres sessions, et celles des projets partagés qu’il peut lire. Les vues enregistrées et le bandeau d’indicateurs sont personnels et suivent le compte d’un appareil à l’autre.
+- Qui : Chaque compte voit ses propres sessions, et celles des projets partagés qu’il peut lire. Les vues enregistrées, le bandeau d’indicateurs et les infos des tuiles sont personnels et suivent le compte d’un appareil à l’autre.
 - Éditions : Desktop et Server
 
 Le mur de sessions est la page de l’Activité. Il affiche plusieurs conversations en tuiles, côte à
@@ -30,8 +30,8 @@ Les onglets du haut choisissent ce que le mur affiche :
 - Tes vues enregistrées, à commencer par une vue **Récentes** fournie (les sessions
   actives dans les 30 dernières minutes).
 
-Le mur affiche 16 tuiles au plus. Le bouton **Colonnes**, au bout de la ligne des
-onglets, propose **Auto**, 2, 3 ou 4 colonnes. **Tout est calme** s’affiche quand
+Le mur affiche 16 tuiles au plus. Le bouton **Affichage**, au bout de la ligne des
+onglets, propose sous **Colonnes** **Auto**, 2, 3 ou 4 colonnes. **Tout est calme** s’affiche quand
 rien n’attend ni ne tourne.
 
 ## Garder un œil sur tes quotas
@@ -51,20 +51,28 @@ abonnement Claude ajouté par jeton fait exception : le lire coûte un court tou
 même quota, donc le mur ne le lit jamais sans qu’on le lui demande. Sa jauge affiche un tiret
 jusqu’à ce qu’une session tourne dessus, ou que tu cliques dessus.
 
-**Personnaliser les indicateurs**, au bout du bandeau, choisit ce qu’il montre et dans quel ordre :
+**Affichage › Indicateurs** choisit ce que montre le bandeau et dans quel ordre :
 **Quotas des abonnements**, **Aujourd’hui**, et la
 **Mémoire** et le **Disque** de la machine, qui mènent à
 **Ressources**. Les jauges prennent le format **Barre**,
 **Anneau** ou **Texte**, et les quotas montrent la fenêtre
 **La plus chargée** ou **Toutes**. Sur un téléphone, le bandeau
-montre ce qui tient ; touche-le pour la liste complète.
+montre ce qui tient ; touche-le pour la liste complète. Tout éteint, le bandeau disparaît.
 
 ## Lire une tuile
 
-Une tuile est une petite conversation : son projet, son worktree et son titre, ta dernière demande,
-la fin de la réponse et, en bas, ce que fait la session et depuis quand. Une session qui t’attend
+Une tuile est une petite conversation : son projet avec son logo, son worktree, son CLI et son titre,
+ta dernière demande, la fin de la réponse et, en bas, ce que fait la session et depuis quand. Une session qui t’attend
 montre sa demande (**Attente de réponse**) ; **Répondre** ouvre une décision qu’elle te
 soumet.
+
+Une ligne sous la tuile ajoute ce que tu veux savoir de chaque session : au départ
+**Modèle**, **Compte**, **Coût** et
+**Jetons**. **Affichage › Infos des cartes** choisit ce
+qu’elle montre et dans quel ordre, avec entre autres **Effort**,
+**Contexte utilisé**, **Tours**, **Commits et fichiers à fusionner**, **Pull request** et
+**Carte du board**. Ce choix suit ton compte sur tous tes appareils. Ce qu’une session n’a
+pas reste caché : le compte, par exemple, quand son CLI n’en a qu’un.
 
 - Dans une vue enregistrée, **Épingler à cette vue** garde une tuile dans la vue même quand elle ne
   correspond plus. **Désépingler** la libère.

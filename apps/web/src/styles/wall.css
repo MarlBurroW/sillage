@@ -90,7 +90,12 @@
 
 /* The conversation header's two lines, at its own places and sizes: they hold still when the card opens. */
 .wall-tile-head { display: flex; flex-shrink: 0; align-items: center; gap: 12px; min-width: 0; height: calc(var(--header-height) + 1px); padding: 0 8px 0 16px; border-bottom: 1px solid var(--sg-line); background: var(--sg-gradient-surface); background-color: var(--sg-surface); }
-.wall-tile-agent { display: grid; flex-shrink: 0; place-items: center; width: 32px; height: 32px; color: var(--sg-ink); }
+/* The project's mark, in the box where the conversation has its agent's logo. That logo waits under it for the way there (card-picture.ts). */
+.wall-tile-logo { display: grid; flex-shrink: 0; place-items: center; width: 32px; height: 32px; }
+.wall-tile-logo > * { grid-area: 1 / 1; }
+.wall-tile-logo-window { display: none; place-items: center; width: 32px; height: 32px; color: var(--sg-ink); }
+/* Over the title's link, which covers the card, for its tooltip. */
+.wall-tile-cli { position: relative; z-index: 1; display: grid; flex-shrink: 0; place-items: center; color: var(--sg-ink); }
 .wall-tile-heading { flex: 1; min-width: 0; }
 .wall-tile-place { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-soft); white-space: nowrap; }
 .wall-tile-project { flex-shrink: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
@@ -169,6 +174,12 @@
 /* Its own, for the picture that takes it out of there. */
 .wall-tile-done { font-size: 0.75rem; color: var(--sg-ink-faint); }
 .wall-tile-since { flex-shrink: 0; font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
+/* What the account chose to read of each session, drawn by the session list's pieces (sidebar.css). */
+.wall-tile-info { display: flex; flex-shrink: 0; flex-wrap: wrap; gap: 2px 12px; min-width: 0; margin: -3px 14px 9px; font-size: 0.6875rem; line-height: 1rem; font-variant-numeric: tabular-nums; color: var(--sg-ink-faint); white-space: nowrap; }
+.wall-tile-info > * { max-width: 100%; }
+.wall-tile-info code { font-family: var(--font-mono); font-size: 0.65625rem; }
+.wall-cards-preview { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 56px; padding: 8px 12px; border: 1px solid var(--sg-line); border-radius: 8px; background: var(--sg-canvas); }
+.wall-cards-preview .wall-tile-info { margin: 0; }
 
 /*
  * A session in front of the wall, which stays in sight around it. No stacking order, containment or
@@ -240,7 +251,9 @@
 .wall-bed { position: absolute; top: 0; left: 0; }
 .wall-bed > .wall-tile-head { position: absolute; top: 0; left: 0; width: 100%; }
 .wall-bed > .wall-tile-foot { position: absolute; margin: 0; }
-/* These stay with the card: a long title has their room in the window. */
+/* These stay with the card: a long title has their room in the window, and starts where its logo was. */
+.wall-bed .wall-tile-cli { margin-right: -21px; }
+.wall-bed .wall-tile-logo-window { display: grid; }
 .wall-bed .wall-tile-unread-dot { margin-right: -13px; }
 .wall-bed .wall-tile-pinned { margin-right: -19px; }
 

@@ -260,15 +260,16 @@ export function drawPicture(host: HTMLElement, card: HTMLElement, { width, heigh
   const since = foot.lastElementChild!
   trace(sheet, since, live('.wall-tile-since'), tracing(still, HOME, LEAVING))
 
-  const decision = part('.wall-tile-decision')
-  if (decision) {
-    const own = live('.wall-tile-decision')
+  for (const only of ['.wall-tile-decision', '.wall-tile-info']) {
+    const copied = part(only)
+    if (!copied) continue
+    const own = live(only)
     const here = inHost(own)
     // At its own width, which the window has no place for.
-    decision.style.width = `${here.width}px`
-    bed.append(decision)
-    const laid = inHost(decision)
-    trace(sheet, decision, own, tracing({ x: here.x - frame.x - laid.x, y: here.y - frame.y - laid.y }, HOME, LEAVING))
+    copied.style.width = `${here.width}px`
+    bed.append(copied)
+    const laid = inHost(copied)
+    trace(sheet, copied, own, tracing({ x: here.x - frame.x - laid.x, y: here.y - frame.y - laid.y }, HOME, LEAVING))
   }
 
   const doingKey = working ? ACTIVITY : signalKey(doing)
@@ -290,7 +291,12 @@ export function drawPicture(host: HTMLElement, card: HTMLElement, { width, heigh
     const node = head.querySelector(selector)
     if (node) trace(into, node, live(selector), tracing(still, HOME, fade))
   }
-  draw(logo.sheet, '.wall-tile-agent')
+  // The card shows its project's mark where the conversation has its agent's logo: one gives way to
+  // the other, which leaves from the card's box as the mark does.
+  draw(logo.sheet, '.wall-tile-mark', LEAVING)
+  const [logoHere, logoThere] = [inHost(live('.wall-tile-logo')), inHost(head.querySelector('.wall-tile-logo')!)]
+  const logoAround = { ...HOME, x: onGrid(logoHere.x - logoThere.x), y: onGrid(logoHere.y - logoThere.y) }
+  trace(logo.sheet, head.querySelector('.wall-tile-logo-window')!, null, tracing(still, logoAround, COMING))
   draw(heading.sheet, '.wall-tile-project')
   const title = head.querySelector<HTMLElement>('.wall-tile-title')!
   const weight = getComputedStyle(live('.wall-tile-title')).fontWeight
@@ -300,7 +306,7 @@ export function drawPicture(host: HTMLElement, card: HTMLElement, { width, heigh
     title.style.fontWeight = weight
     draw(heading.sheet, '.wall-tile-title', LEAVING)
   }
-  for (const only of ['.wall-tile-tree', '.wall-tile-away-tag', '.wall-tile-unread-dot', '.wall-tile-pinned', '.wall-tile-actions']) draw(heading.sheet, only, LEAVING)
+  for (const only of ['.wall-tile-cli', '.wall-tile-tree', '.wall-tile-away-tag', '.wall-tile-unread-dot', '.wall-tile-pinned', '.wall-tile-actions']) draw(heading.sheet, only, LEAVING)
 
   prune(layers)
   host.replaceChildren(root.node)

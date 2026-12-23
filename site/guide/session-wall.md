@@ -4,7 +4,7 @@
 
 - Where: **The rail: your spaces › Activity** (address in Sillage `/wall`)
 - Where: **Session wall** (address in Sillage `/wall`)
-- Who: Each account sees its own sessions, and the shared projects' sessions it can read. Saved views and the indicator band are personal and follow the account across devices.
+- Who: Each account sees its own sessions, and the shared projects' sessions it can read. Saved views, the indicator band and what tiles show are personal and follow the account across devices.
 - Editions: Desktop and Server
 
 The session wall is Activity's page. It shows several conversations as tiles, side by side, each
@@ -28,8 +28,8 @@ The tabs at the top choose what the wall shows:
 - Your saved views, starting with a built-in **Recent** view (sessions active in the
   last 30 minutes).
 
-The wall shows 16 tiles at most. The **Columns** button, at the end of the tabs' row,
-offers **Auto**, 2, 3 or 4 columns. **All quiet** appears when nothing is
+The wall shows 16 tiles at most. The **Display** button, at the end of the tabs' row,
+offers under **Columns** **Auto**, 2, 3 or 4 columns. **All quiet** appears when nothing is
 waiting or running.
 
 ## Keep an eye on your quotas
@@ -49,19 +49,28 @@ added with a token is the exception: reading it takes a short model turn on that
 wall never reads it unasked. Its gauge shows a dash until a session runs on it, or until you click
 it.
 
-**Customize indicators**, at the end of the band, chooses what it shows and in which order:
+**Display › Indicators** chooses what the band shows and in which order:
 **Subscription quotas**, **Today**, and the machine's
 **Memory** and **Disk**, which lead to
 **Resources**. Gauges take the **Bar**, **Ring**
 or **Text** format, and quotas show the **Most used** window
-or **All**. On a phone the band shows what fits; tap it for the full list.
+or **All**. On a phone the band shows what fits; tap it for the full list. With
+everything switched off, the band goes away.
 
 ## Read a tile
 
-A tile is a small conversation: its project, worktree and title, the last thing you asked, the end
-of the answer and, at the bottom, what the session is doing and since when. A session that waits on
+A tile is a small conversation: its project with its logo, its worktree, its CLI and title, the last
+thing you asked, the end of the answer and, at the bottom, what the session is doing and since when. A session that waits on
 you shows its request (**Waiting for you**); **Answer** opens a decision it asked
 for.
+
+A line under the tile adds what you want to know of every session: at first its
+**Model**, **Account**, **Cost** and
+**Tokens**. **Display › What the cards show** chooses what it
+shows and in which order, among others **Effort**, **Context used**,
+**Turns**, **Commits and files to merge**, **Pull request** and
+**Board card**. The choice follows your account on every device. What a session does not
+have stays hidden: the account, for instance, when its CLI has only one.
 
 - In a saved view, **Pin to this view** keeps a tile in the view even when it stops matching.
   **Unpin** releases it.

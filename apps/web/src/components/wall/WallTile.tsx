@@ -1,6 +1,6 @@
-import { conversationPath, worktreeDisplayState, type ConversationDto, type DecisionDto, type SessionFacts, type WorktreeStatusDto } from '@sillage/protocol'
-import { EyeOff, MessageCircleQuestion, Pin, PinOff, X } from 'lucide-react'
-import { memo, useMemo, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { conversationPath, worktreeDisplayState, type ConversationDto, type DecisionDto, type ProjectDto, type SessionFacts, type WorktreeStatusDto } from '@sillage/protocol'
+import { EyeOff, MessageCircleQuestion, MessageSquare, Pin, PinOff, X } from 'lucide-react'
+import { memo, useMemo, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { opensHere } from '../../lib/activity'
 import { CardRefContext } from '../../lib/card-refs'
@@ -21,9 +21,11 @@ import { AgentIcon, AGENT_LABELS } from '../AgentIcon'
 import { ChatThread } from '../chat/ChatThread'
 import { SignalChip } from '../chat/Signals'
 import { TurnActivity } from '../chat/TurnActivity'
+import { ProjectMark } from '../ProjectMark'
 import { cx, IconButton } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
 import { WORKTREE_STATE_TEXT, WorktreeStateIcon } from '../WorktreeTag'
+import { WallTileInfo } from './WallTileInfo'
 
 /** Rows kept from the end: enough to fill a tall tile, few enough to stay light. */
 const TAIL_ROWS = 30
@@ -81,10 +83,20 @@ function ThreadScope({ conversation, workflowTasks, children }: {
   )
 }
 
+/** Side of a card's mark, in the box where the conversation has its agent's logo. */
+const MARK_SIZE = 28
+const PERSONAL_MARK = { '--mark-size': `${MARK_SIZE}px`, '--mark': 'var(--sg-ink-faint)' } as CSSProperties
+
+/** The project as the rail shows it; a discussion held outside any project wears the rail's icon for them. */
+function PlaceMark({ project }: { project: ProjectDto | null }) {
+  if (project) return <ProjectMark project={project} size={MARK_SIZE} className="wall-tile-mark" />
+  return <span aria-hidden style={PERSONAL_MARK} className="nav-project-mark wall-tile-mark"><MessageSquare size={15} /></span>
+}
+
 interface WallTileProps {
   conversation: ConversationDto
   facts: SessionFacts
-  projectName: string | null
+  project: ProjectDto | null
   tree: WorktreeStatusDto | null
   decision: DecisionDto | null
   index: number
@@ -105,7 +117,7 @@ interface WallTileProps {
  * end of its answer, drawn by the conversation's own components. It only shows; a click opens the
  * session in the foreground, where everything can be answered.
  */
-export const WallTile = memo(function WallTile({ conversation, facts, projectName, tree, decision, index, span, opened, away, pinned, onOpen, onPin, onDismiss }: WallTileProps) {
+export const WallTile = memo(function WallTile({ conversation, facts, project, tree, decision, index, span, opened, away, pinned, onOpen, onPin, onDismiss }: WallTileProps) {
   const t = useTranslate()
   const stream = useChatStream(conversation.id, conversation.status)
 
@@ -170,10 +182,17 @@ export const WallTile = memo(function WallTile({ conversation, facts, projectNam
       onPointerLeave={pointed}
     >
       <header className="wall-tile-head">
-        <span className="wall-tile-agent" role="img" aria-label={AGENT_LABELS[conversation.agent]}><AgentIcon agent={conversation.agent} size={20} /></span>
+        {/*
+         * Where the conversation has its agent's logo, the card shows whose project it is. That logo is
+         * there too, unseen, for the way into the conversation to turn one into the other (card-picture.ts).
+         */}
+        <span className="wall-tile-logo" aria-hidden>
+          <PlaceMark project={project} />
+          <span className="wall-tile-logo-window"><AgentIcon agent={conversation.agent} size={20} /></span>
+        </span>
         <div className="wall-tile-heading">
           <div className="wall-tile-place">
-            <span className="wall-tile-project">{projectName ?? t('discussions.title')}</span>
+            <span className="wall-tile-project">{project?.name ?? t('discussions.title')}</span>
             {tree && shown && worktreeLabel ? (
               <Tooltip label={`${tree.name} · ${worktreeLabel}`}>
                 <span className={cx('wall-tile-tree', WORKTREE_STATE_TEXT[shown])}><WorktreeStateIcon state={shown} size={12} /><span className="truncate">{tree.branch ?? tree.name}</span></span>
@@ -186,6 +205,10 @@ export const WallTile = memo(function WallTile({ conversation, facts, projectNam
             ) : null}
           </div>
           <div className="wall-tile-name">
+            {/* The agent stays in sight, as on each row of the session list. */}
+            <Tooltip label={AGENT_LABELS[conversation.agent]}>
+              <span className="wall-tile-cli" role="img" aria-label={AGENT_LABELS[conversation.agent]}><AgentIcon agent={conversation.agent} size={14} /></span>
+            </Tooltip>
             {/* Stretched over the whole card, so any click on it opens the session. */}
             <Link to={conversationPath(conversation)} onClick={open} className="wall-tile-title">{conversation.title}</Link>
             {facts.unread ? <span className="wall-tile-unread-dot" role="img" aria-label={t('wall.tile.unread')} /> : null}
@@ -229,6 +252,7 @@ export const WallTile = memo(function WallTile({ conversation, facts, projectNam
         {activity ? <TurnActivity label={activity} /> : signal ? <SignalChip signal={signal} /> : <span className="wall-tile-done">{t('sessionRows.idle')}</span>}
         <span className="wall-tile-since">{t(state === 'running' || state === 'attention' ? 'sessionRows.since' : 'sessionRows.ago', { time: since })}</span>
       </footer>
+      <WallTileInfo conversation={conversation} tree={tree} />
     </article>
   )
 })

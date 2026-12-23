@@ -11,7 +11,7 @@ import { registerUserSettingsRoutes } from '../src/http/routes/user-settings.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import type { AppContext } from '../src/http/context.js'
 
-test('the rail and toolbar layouts belong to the account, each on its own, and null brings back the default', async (t) => {
+test('the rail, toolbar and wall card layouts belong to the account, each on its own, and null brings back the default', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-toolbar-layout-'))
   const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
   runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
@@ -40,6 +40,10 @@ test('the rail and toolbar layouts belong to the account, each on its own, and n
   const rail = [{ key: 'radio', on: true }]
   assert.deepEqual((await patch({ railEntries: rail })).json().conversationToolbar, toolbar)
   assert.deepEqual((await read('owner')).railEntries, rail)
+  const cards = [{ key: 'cost', on: true }]
+  assert.equal(initial.wallCards, null)
+  assert.deepEqual((await patch({ wallCards: cards })).json().railEntries, rail)
+  assert.deepEqual((await read('owner')).wallCards, cards)
   // Another account, administrator included, keeps the defaults.
   assert.equal((await read('other')).conversationToolbar, null)
 

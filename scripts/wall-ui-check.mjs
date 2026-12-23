@@ -162,7 +162,44 @@ try {
   // Tiles come in the list's order: what waits first.
   assert.equal(await page.locator('article.wall-tile').first().getAttribute('data-conversation-id'), awaiting[0].id)
   await page.locator('.wall-tile .wall-tile-thread').first().locator('[data-seq], .sg-tool').first().waitFor({ timeout: 15_000 })
+  // Each tile wears its project's mark, and keeps its agent's logo in sight.
+  for (const tile of await page.locator('article.wall-tile').all()) {
+    await tile.locator('.wall-tile-mark').waitFor()
+    await tile.locator('.wall-tile-cli[role="img"]').waitFor()
+  }
   await page.screenshot({ path: join(shots, 'wall-live.png') })
+
+  // What tiles say of their session is the account's choice, applied to all of them at once.
+  const info = page.locator(`article.wall-tile[data-conversation-id="${running[0].id}"] [data-wall-tile-info]`)
+  const turns = `${running[0].metrics.turnCount} tour`
+  await page.locator('article.wall-tile [data-wall-tile-info]').first().waitFor()
+  assert.ok(!(await info.allInnerTexts()).join().includes(turns), 'turns are not shown at first')
+  // One menu holds all that changes how the wall looks; the band has no button of its own.
+  assert.equal(await page.locator('[data-wall-indicators]').getByRole('button', { name: /Personnaliser/ }).count(), 0)
+  const display = page.getByRole('button', { name: 'Affichage', exact: true })
+  await display.click()
+  await page.getByRole('menuitem', { name: '3 colonnes' }).waitFor()
+  await page.screenshot({ path: join(shots, 'wall-display-menu.png') })
+  await page.getByRole('menuitem', { name: 'Indicateurs' }).click()
+  const bandSettings = page.getByRole('dialog', { name: 'Indicateurs d’Activité' })
+  const onSwitches = bandSettings.getByRole('switch', { checked: true })
+  while (await onSwitches.count()) await onSwitches.first().click()
+  await page.locator('[data-wall-indicators]').waitFor({ state: 'detached' })
+  await bandSettings.getByRole('button', { name: 'Rétablir les défauts' }).click()
+  await page.locator('[data-wall-indicators]').waitFor({ state: 'attached' })
+  await bandSettings.getByRole('button', { name: 'Terminé' }).click()
+  await bandSettings.waitFor({ state: 'detached' })
+  await display.click()
+  await page.getByRole('menuitem', { name: 'Infos des cartes' }).click()
+  const cardSettings = page.getByRole('dialog', { name: 'Infos des cartes' })
+  const infoSaved = page.waitForResponse((response) => response.url().endsWith('/api/me/settings') && response.request().postDataJSON()?.wallCards !== undefined)
+  await cardSettings.locator('[data-wall-line-row="turns"]').getByRole('switch').click()
+  await cardSettings.locator('[data-wall-cards-preview]').getByText(/\d+ tours?/).waitFor()
+  assert.ok((await infoSaved).ok())
+  await page.screenshot({ path: join(shots, 'wall-card-settings.png') })
+  await cardSettings.getByRole('button', { name: 'Terminé' }).click()
+  await cardSettings.waitFor({ state: 'detached' })
+  await info.getByText(turns).waitFor()
 
   // A heading of the list fills the wall with its section; pressing it again returns to the live wall.
   await heading('unread').click()

@@ -128,7 +128,7 @@ function storeLine<K extends string>(items: LineItem<K>[]): StatusBarItem[] {
 export const storeStatusBar: (items: StatusItem[]) => StatusBarItem[] = storeLine
 
 /** The settings fields holding a configurable line. */
-type LineField = 'statusBar' | 'wallIndicators' | 'railEntries' | 'conversationToolbar'
+type LineField = 'statusBar' | 'wallIndicators' | 'wallCards' | 'railEntries' | 'conversationToolbar'
 
 /**
  * An account's line, and a way to change it. Applied immediately, like the composer layout: a

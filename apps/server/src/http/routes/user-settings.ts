@@ -79,6 +79,7 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
     if (body.interfaceLanguage) writeInterfaceLanguage(ctx.db, user.id, body.interfaceLanguage)
     if (body.statusBar !== undefined) writeStatusBar(ctx.db, user.id, body.statusBar)
     if (body.wallIndicators !== undefined) writeWallIndicators(ctx.db, user.id, body.wallIndicators)
+    if (body.wallCards !== undefined) writeToolbarLayout(ctx.db, user.id, 'wallCards', body.wallCards)
     if (body.railEntries !== undefined) writeToolbarLayout(ctx.db, user.id, 'railEntries', body.railEntries)
     if (body.conversationToolbar !== undefined) writeToolbarLayout(ctx.db, user.id, 'conversationToolbar', body.conversationToolbar)
     if (body.searchEngine) writeSearchEngine(ctx.db, user.id, body.searchEngine)

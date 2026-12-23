@@ -20,9 +20,16 @@ const CONFIGURE_WIDTH = 32
 interface StatusLineLabels {
   /** The whole line, for the touch button and the "+N" popover. */
   line: string
-  configure: string
   sheetTitle: string
-  customize: string
+}
+
+/** The line's own way into its settings; without it, something around the line leads there. */
+interface StatusLineConfigure {
+  /** Of the button at the end of the line. */
+  label: string
+  /** Of the button under the touch sheet. */
+  sheet: string
+  open: () => void
 }
 
 /**
@@ -49,9 +56,10 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
   const now = useNow(60_000)
   const pieces = items.flatMap((item) => statusPieces(item, data, { compact, t, locale, now }))
   return (
-    <StatusLine pieces={pieces} onConfigure={onConfigure} onOpen={onOpen} preview={preview} side="top"
+    <StatusLine pieces={pieces} onOpen={onOpen} preview={preview} side="top"
       className="px-1.5 pt-1" data-status-bar=""
-      labels={{ line: t('statusBar.label'), configure: t('statusBar.configure'), sheetTitle: t('statusBar.sheet.title'), customize: t('statusBar.sheet.customize') }} />
+      labels={{ line: t('statusBar.label'), sheetTitle: t('statusBar.sheet.title') }}
+      configure={{ label: t('statusBar.configure'), sheet: t('statusBar.sheet.customize'), open: onConfigure }} />
   )
 }
 
@@ -59,10 +67,10 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
  * Lays pieces out on one line, whatever they describe: the composer's status line and the
  * Activity wall's indicator band. `P` is where a piece leads when chosen.
  */
-export function StatusLine<P>({ pieces, labels, onConfigure, onOpen, preview = false, side, className, ...rest }: {
+export function StatusLine<P>({ pieces, labels, configure, onOpen, preview = false, side, className, ...rest }: {
   pieces: StatusPiece<P>[]
   labels: StatusLineLabels
-  onConfigure: () => void
+  configure?: StatusLineConfigure
   onOpen: (place: P) => void
   preview?: boolean
   /** Where the "+N" popover opens: away from the screen edge the line sits on. */
@@ -78,7 +86,7 @@ export function StatusLine<P>({ pieces, labels, onConfigure, onOpen, preview = f
   const [fit, setFit] = useState(ordered.length)
   const [sheet, setSheet] = useState(false)
   const [more, setMore] = useState(false)
-  const inlineConfigure = !touch && !preview
+  const inlineConfigure = !touch && !preview ? configure : undefined
 
   // Measured on every render: the turn clock, agents and quotas change widths as they move.
   useLayoutEffect(() => {
@@ -169,7 +177,7 @@ export function StatusLine<P>({ pieces, labels, onConfigure, onOpen, preview = f
           {tail.map(inline)}
           {inlineConfigure ? (
             <span className={cx('flex shrink-0', tail.length === 0 && 'ml-auto')}>
-              <IconButton label={labels.configure} size="sm" onClick={onConfigure}>
+              <IconButton label={inlineConfigure.label} size="sm" onClick={inlineConfigure.open}>
                 <SlidersHorizontal size={12} />
               </IconButton>
             </span>
@@ -190,12 +198,12 @@ export function StatusLine<P>({ pieces, labels, onConfigure, onOpen, preview = f
               {/* Everything, not only what overflowed: the line is a summary, this is the full view. */}
               <PieceList pieces={ordered.filter((piece) => !piece.end)} onOpen={(place) => { setSheet(false); open(place) }} />
             </div>
-            <footer className="shrink-0 border-t border-line p-2 pb-[max(0.5rem,var(--sg-safe-bottom))]">
-              <button type="button" onClick={() => { setSheet(false); onConfigure() }}
+            {configure ? <footer className="shrink-0 border-t border-line p-2 pb-[max(0.5rem,var(--sg-safe-bottom))]">
+              <button type="button" onClick={() => { setSheet(false); configure.open() }}
                 className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md text-sm text-ink-soft hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
-                <SlidersHorizontal size={15} />{labels.customize}
+                <SlidersHorizontal size={15} />{configure.sheet}
               </button>
-            </footer>
+            </footer> : null}
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

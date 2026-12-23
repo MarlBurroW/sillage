@@ -1,14 +1,16 @@
 import { evaluateSessionQuery, MAX_SESSION_VIEWS, type SessionFacts, type SessionView } from '@sillage/protocol'
-import { Activity, Check, Columns3, LayoutGrid, MoreHorizontal, Pencil, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
+import { Activity, Check, Gauge, LayoutGrid, MoreHorizontal, Pencil, Plus, RotateCcw, Save, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { MobileNavigationButton } from '../components/MobileNavigation'
-import { Button, ConfirmDialog, cx, EmptyState, Field, IconButton, Menu, MenuItem } from '../components/ui'
+import { Button, ConfirmDialog, cx, EmptyState, Field, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from '../components/ui'
 import { TooltipProvider } from '../components/ui/Tooltip'
 import { describeQuery } from '../components/wall/describe-query'
 import { NewViewDialog } from '../components/wall/NewViewDialog'
 import { QueryField } from '../components/wall/QueryField'
+import { WallCardSettings } from '../components/wall/WallCardSettings'
 import { WallFilters } from '../components/wall/WallFilters'
+import { WallIndicatorSettings } from '../components/wall/WallIndicatorSettings'
 import { WallIndicators } from '../components/wall/WallIndicators'
 import { isAhead, isMoving, useWallSession } from '../components/wall/use-wall-session'
 import { WallSession } from '../components/wall/WallSession'
@@ -208,10 +210,14 @@ export function WallPage() {
   }
 
   const [creating, setCreating] = useState(false)
+  const [customizing, setCustomizing] = useState<'cards' | 'indicators' | null>(null)
   const [renaming, setRenaming] = useState<SessionView | null>(null)
   const [deleting, setDeleting] = useState<SessionView | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
   const [draftName, setDraftName] = useState('')
+
+  /** The session its settings preview the cards on: the first one here, else the first there is. */
+  const sample = conversations.get(placed[0] ?? '') ?? conversations.values().next().value ?? null
 
   const summary = view ? describeQuery(result.tokens, projectList, t) : t(section ? SECTION_LABELS[section] : 'wall.section.liveHint')
   /** What a new view starts from: the query on screen, or the one the section stands for. */
@@ -261,14 +267,21 @@ export function WallPage() {
         ) : null}
         {/* Beside the tabs: a line that comes above the cards and goes would move them all. */}
         {outOfView && !view ? <span className="wall-out-of-view">{outOfView}</span> : null}
-        {/* A phone has one column whatever is chosen. */}
-        <span className="ml-auto max-md:hidden">
-          <Menu trigger={<IconButton size="sm" label={t('wall.layout.label')} data-wall-layout={layoutMode}><Columns3 size={16} className={cx(layoutMode !== 'auto' && 'text-accent')} /></IconButton>}>
-            {LAYOUTS.map((mode) => (
-              <MenuItem key={mode} icon={<Check size={14} className={cx(layoutMode === mode ? 'text-accent' : 'invisible')} />} onSelect={() => setLayout(mode)}>
-                {mode === 'auto' ? t('wall.layout.auto') : t('wall.layout.columns', { count: mode })}
-              </MenuItem>
-            ))}
+        {/* All that changes how the wall looks, in one place: its columns, its cards and the band above them. */}
+        <span className="ml-auto shrink-0">
+          <Menu trigger={<IconButton size="sm" label={t('wall.display.label')} data-wall-layout={layoutMode}><SlidersHorizontal size={16} /></IconButton>}>
+            {/* A phone has one column whatever is chosen. */}
+            <div className="max-md:hidden">
+              <MenuLabel>{t('wall.layout.label')}</MenuLabel>
+              {LAYOUTS.map((mode) => (
+                <MenuItem key={mode} icon={<Check size={14} className={cx(layoutMode === mode ? 'text-accent' : 'invisible')} />} onSelect={() => setLayout(mode)}>
+                  {mode === 'auto' ? t('wall.layout.auto') : t('wall.layout.columns', { count: mode })}
+                </MenuItem>
+              ))}
+              <MenuSeparator />
+            </div>
+            <MenuItem icon={<LayoutGrid size={14} />} onSelect={() => setCustomizing('cards')}>{t('wall.cards.settings.title')}</MenuItem>
+            <MenuItem icon={<Gauge size={14} />} onSelect={() => setCustomizing('indicators')}>{t('wall.indicators.label')}</MenuItem>
           </Menu>
         </span>
       </header>
@@ -312,7 +325,7 @@ export function WallPage() {
               if (!conversation || !fact) return null
               return (
                 <WallTile key={id} conversation={conversation} facts={fact} index={index} span={tileSpan(layout, index)}
-                  projectName={conversation.projectId ? projects.get(conversation.projectId)?.name ?? null : null}
+                  project={conversation.projectId ? projects.get(conversation.projectId) ?? null : null}
                   tree={trees.get(id) ?? null} decision={decisionByConversation.get(id) ?? null}
                   opened={windows.some((one) => one.id === id && one.phase !== 'left')} away={awaySet.has(id)} pinned={view?.pinned.includes(id) ?? false}
                   onOpen={openSession} onPin={view ? togglePin : undefined} onDismiss={dismissTile} />
@@ -327,6 +340,9 @@ export function WallPage() {
         const conversation = phase === 'left' ? undefined : conversations.get(id)
         return conversation ? <WallSession key={key} name={key} conversation={conversation} leaving={phase === 'leaving'} onArrived={sessionArrived} onClose={closeSession} onLeft={sessionLeft} /> : null
       })}
+
+      <WallIndicatorSettings open={customizing === 'indicators'} onOpenChange={(open) => { if (!open) setCustomizing(null) }} />
+      <WallCardSettings open={customizing === 'cards'} onOpenChange={(open) => { if (!open) setCustomizing(null) }} sample={sample} tree={sample ? trees.get(sample.id) ?? null : null} />
 
       <NewViewDialog open={creating} onOpenChange={setCreating} seed={seedQuery} facts={facts} now={now} projects={projectList}
         onCreate={(name, created) => {

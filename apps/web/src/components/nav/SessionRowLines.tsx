@@ -1,21 +1,14 @@
-import { agentConfigSchema, effortOf, worktreeDisplayState, type ConversationDto, type ConversationMetrics, type WorktreeStatusDto } from '@sillage/protocol'
-import { ArrowDown, ArrowRightLeft, ArrowUp, CalendarDays, CircleCheck, CircleX, Clock, GitFork, GitMerge, GitPullRequest, KeyRound, TriangleAlert, Zap } from 'lucide-react'
-import { Fragment, useMemo, type ReactNode } from 'react'
-import { formatCompactCount, formatUsd } from '../../lib/format'
-import { useAllConversations } from '../../lib/conversations'
-import { compactRelativeDate, formatShortDate } from '../../lib/dates'
-import { EFFORT_KEYS } from '../../lib/effort-labels'
-import { useLocale, useTranslate } from '../../lib/i18n'
+import { worktreeDisplayState, type ConversationDto, type ConversationMetrics, type WorktreeStatusDto } from '@sillage/protocol'
+import { Fragment, type ReactNode } from 'react'
+import { compactRelativeDate } from '../../lib/dates'
+import { useTranslate } from '../../lib/i18n'
 import type { SessionRowField } from '../../lib/session-rows'
 import { presentSignal, type Signal } from '../../lib/signals'
 import { useConversationWorktree } from '../../lib/worktrees'
-import { useSessionAccountName } from '../../lib/account-name'
-import { AGENT_LABELS } from '../AgentIcon'
 import { SignalChip } from '../chat/Signals'
-import { CRITICAL_RATIO, WARN_RATIO } from '../chat/ContextMeter'
-import { readContext } from '../../lib/context-usage'
 import { cx } from '../ui'
 import { WorktreeStateIcon } from '../WorktreeTag'
+import { useSessionPieces } from './session-pieces'
 
 /**
  * The lines a row shows under its title, from the fields of the reader's preset: A, what the
@@ -32,16 +25,12 @@ export function SessionRowLines({ conversation, fields, signals, metrics, unread
   unread: boolean
 }) {
   const t = useTranslate()
-  const locale = useLocale()
   const has = (field: SessionRowField) => fields.has(field)
   const tree = useConversationWorktree(conversation)
-  const account = useSessionAccountName(conversation, has('account'))
-  const related = conversation.handoffFromId ?? conversation.forkedFromId
-  const { data: all } = useAllConversations(has('origin') && related !== null)
-  const source = related ? all?.find((entry) => entry.id === related) : undefined
-  // Rows render on every status push: parse the configuration only when it changes.
-  const wantsEffort = has('effort')
-  const effort = useMemo(() => (wantsEffort ? configEffort(conversation.config) : null), [conversation.config, wantsEffort])
+  const pieces = useSessionPieces(conversation, metrics, tree, fields)
+  const add = (line: ReactNode[], ...keys: SessionRowField[]) => {
+    for (const key of keys) if (pieces.has(key)) line.push(pieces.get(key))
+  }
   // The row's own priority (`presentSignal`), then an armed loop, which waits rather than works.
   const lead = presentSignal(signals) ?? signals.find((signal) => signal.kind === 'loop') ?? null
 
@@ -61,72 +50,16 @@ export function SessionRowLines({ conversation, fields, signals, metrics, unread
     if (tree) lineA.push(<TreeItem key="tree" tree={tree} />)
     else if (conversation.worktreeId === null && lineA.length === 0) lineA.push(<span key="tree" className="sidebar-session-item">{t('sessionRows.projectTree')}</span>)
   }
-  if (has('gitStats') && tree) {
-    const files = tree.modified + tree.untracked
-    const counts = [
-      tree.ahead > 0 ? <span key="ahead" className="sidebar-session-item" aria-label={t(tree.ahead > 1 ? 'sessionRows.ahead.many' : 'sessionRows.ahead.one', { count: tree.ahead })}><ArrowUp size={11} aria-hidden />{tree.ahead}</span> : null,
-      tree.behind > 0 ? <span key="behind" className="sidebar-session-item" aria-label={t(tree.behind > 1 ? 'sessionRows.behind.many' : 'sessionRows.behind.one', { count: tree.behind })}><ArrowDown size={11} aria-hidden />{tree.behind}</span> : null,
-      files > 0 ? <span key="files" className="sidebar-session-item">{t(files > 1 ? 'sessionRows.files.many' : 'sessionRows.files.one', { count: files })}</span> : null,
-      tree.conflicts ? <span key="conflict" className="sidebar-session-item" data-tone="critical"><TriangleAlert size={11} aria-hidden />{t('sessionRows.conflict')}</span> : null,
-    ].filter(Boolean)
-    if (counts.length) lineA.push(<span key="counts" className="sidebar-session-item sidebar-session-counts">{counts}</span>)
-  }
-  if (has('pr') && tree?.pullRequest) {
-    const pull = tree.pullRequest
-    const merged = pull.state === 'merged'
-    const checks = merged || !pull.checks ? null : CHECKS[pull.checks]
-    lineA.push(
-      <span key="pr" className="sidebar-session-item" data-tone={merged ? 'positive' : undefined} aria-label={t('sessionRows.pr', { number: pull.number })}>
-        {merged ? <GitMerge size={11} aria-hidden /> : <GitPullRequest size={11} aria-hidden />}#{pull.number}
-        {pull.state === 'open' ? null : <span className="sidebar-session-since">{t(`sessionRows.pr.${pull.state}`)}</span>}
-        {checks ? <span className="sidebar-session-item" data-tone={checks.tone} aria-label={t(checks.label)}><checks.Icon size={11} aria-hidden /></span> : null}
-      </span>,
-    )
-  }
+  add(lineA, 'gitStats', 'pr')
 
   // B: where the session sits in the work.
   const lineB: ReactNode[] = []
-  if (has('cardTitle') && conversation.card) {
-    lineB.push(<span key="card" className="sidebar-session-item sidebar-session-grow"><span className="sidebar-session-card">#{conversation.card.number}</span><span>{conversation.card.title}</span></span>)
-  }
-  if (has('origin')) {
-    const origin = conversation.origin ? { Icon: Zap, text: t('shell.conversation.origin', { label: conversation.origin.label }) }
-      : conversation.handoffFromId ? { Icon: ArrowRightLeft, text: source ? t('sessionRows.origin.handoff', { agent: AGENT_LABELS[source.agent] }) : t('sessionRows.origin.handoffElsewhere') }
-        : conversation.forkedFromId ? { Icon: GitFork, text: source ? t('sessionRows.origin.fork', { title: source.title }) : t('sessionRows.origin.forkElsewhere') }
-          : null
-    if (origin) lineB.push(<span key="origin" className="sidebar-session-item sidebar-session-grow"><origin.Icon size={11} aria-hidden /><span>{origin.text}</span></span>)
-  }
-  if (has('owner') && !conversation.isOwner && conversation.ownerName) {
-    lineB.push(<span key="owner" className="sidebar-session-item" aria-label={t('sessionRows.owner', { name: conversation.ownerName })}><span className="sidebar-session-owner" aria-hidden>{initials(conversation.ownerName)}</span>{conversation.ownerName}</span>)
-  }
-  if (has('created')) {
-    lineB.push(<span key="created" className="sidebar-session-item"><CalendarDays size={11} aria-hidden />{t('sessionRows.created', { date: formatShortDate(conversation.createdAt) })}</span>)
-  }
+  add(lineB, 'cardTitle', 'origin', 'owner', 'created')
 
   // C: what it has used, then what runs it. In a narrow column the end fades first: token totals
   // and the long model name, after the cost, the context and the turns.
   const lineC: ReactNode[] = []
-  if (has('cost') && metrics.costUsd !== null) lineC.push(<span key="cost" className="sidebar-session-item" aria-label={t('sessionRows.cost', { cost: formatUsd(metrics.costUsd, locale) })}>{formatUsd(metrics.costUsd, locale)}</span>)
-  const context = has('context') ? readContext(metrics.context) : null
-  if (context) {
-    // Same reading as the composer's gauge: the percentage counts up to compaction when known.
-    const { ratio, fill, mark } = context
-    const tone = ratio >= CRITICAL_RATIO ? 'critical' : ratio >= WARN_RATIO ? 'caution' : undefined
-    const percent = Math.round(ratio * 100)
-    lineC.push(
-      <span key="context" className="sidebar-session-item" data-tone={tone} aria-label={t(mark === null ? 'sessionRows.context' : 'sessionRows.context.compact', { percent })}>
-        <span className="sidebar-session-gauge" data-tone={tone} aria-hidden>
-          <span style={{ width: `${Math.round(fill * 100)}%` }} />
-          {mark === null ? null : <i style={{ left: `${mark * 100}%` }} />}
-        </span>{percent} %
-      </span>,
-    )
-  }
-  if (has('turns')) lineC.push(<span key="turns" className="sidebar-session-item">{t(metrics.turnCount > 1 ? 'sessionRows.turns.many' : 'sessionRows.turns.one', { count: metrics.turnCount })}</span>)
-  if (has('tokens') && metrics.tokens !== null) lineC.push(<span key="tokens" className="sidebar-session-item">{t('sessionRows.tokens', { count: formatCompactCount(metrics.tokens, locale) })}</span>)
-  if (has('model') && metrics.model) lineC.push(<span key="model" className="sidebar-session-item sidebar-session-grow"><code>{metrics.model}</code></span>)
-  if (effort) lineC.push(<span key="effort" className="sidebar-session-item">{t('sessionRows.effort', { level: EFFORT_KEYS[effort] ? t(EFFORT_KEYS[effort]!) : effort })}</span>)
-  if (has('account') && account) lineC.push(<span key="account" className="sidebar-session-item sidebar-session-grow"><KeyRound size={11} aria-hidden /><span>{account}</span></span>)
+  add(lineC, 'cost', 'context', 'turns', 'tokens', 'model', 'effort', 'account')
 
   const excerpt = has('excerpt') && metrics.lastMessage ? (
     <span className="sidebar-session-excerpt">
@@ -149,20 +82,4 @@ function Line({ items }: { items: ReactNode[] }) {
 /** The worktree glyph and colour of the session's details, then its branch. */
 function TreeItem({ tree }: { tree: WorktreeStatusDto }) {
   return <span className={cx('sidebar-session-item sidebar-session-grow')}><WorktreeStateIcon state={worktreeDisplayState(tree)} size={12} /><code>{tree.branch || tree.name}</code></span>
-}
-
-const CHECKS = {
-  success: { Icon: CircleCheck, tone: 'positive', label: 'sessionRows.checks.success' },
-  failure: { Icon: CircleX, tone: 'critical', label: 'sessionRows.checks.failure' },
-  pending: { Icon: Clock, tone: 'caution', label: 'sessionRows.checks.pending' },
-} as const
-
-/** The effort a conversation runs at, as its CLI names it; null for the CLI's own default. */
-function configEffort(config: unknown): string | null {
-  const parsed = agentConfigSchema.safeParse(config)
-  return parsed.success ? effortOf(parsed.data) || null : null
-}
-
-function initials(name: string): string {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]!.toUpperCase()).join('')
 }
