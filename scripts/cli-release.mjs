@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
  * without a copy of each version in ci.yml, where every "Target Codex x" had to edit it.
  *
  *   node scripts/cli-release.mjs codex                 @openai/codex@0.179.0
- *   node scripts/cli-release.mjs opencode              @opencode/cli@2.6.6
+ *   node scripts/cli-release.mjs opencode              @opencode/cli@2.6.7
  *   node scripts/cli-release.mjs opencode --previous   opencode-ai@1.19.5
  *
  * `--previous` is the generation the target replaces and still supports: the package it
