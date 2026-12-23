@@ -22,7 +22,7 @@ test('a scope the request did not offer is recorded and applied as once', async 
   const interactions = new PendingInteractions({
     setStatus() {},
     emit: (event: SillageEvent) => events.push(event),
-  } as unknown as RunnerContext)
+  } as unknown as RunnerContext, () => true)
 
   const ask = (suggestions?: PermissionOption[]) => {
     let id = ''

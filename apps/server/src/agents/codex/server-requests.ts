@@ -83,7 +83,7 @@ export class CodexServerRequests {
   resolved(rpcId: RequestId): boolean {
     const requestId = this.prompts.get(rpcId)
     if (!requestId) return false
-    this.interactions.expire(requestId)
+    this.interactions.withdraw(requestId)
     this.prompts.delete(rpcId)
     return true
   }

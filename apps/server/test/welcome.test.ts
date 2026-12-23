@@ -326,7 +326,7 @@ test('Sillage\'s tools run without a card, anything else is refused without one'
     autoPermission: welcomeToolDecision,
     setStatus() {},
     emit: (event: { type: string }) => emitted.push(event.type),
-  } as unknown as RunnerContext)
+  } as unknown as RunnerContext, () => true)
   const decision = await new Promise<PermissionDecision | null>((done) => interactions.requestPermission({ toolName: 'Bash', input: { command: 'ls' } }, done))
   assert.equal(decision?.decision, 'denied')
   assert.deepEqual(emitted, [], 'no permission card')

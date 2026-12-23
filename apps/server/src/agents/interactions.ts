@@ -44,7 +44,7 @@ export interface ElicitationDetails {
   title: string | null
 }
 
-/** Pending user requests and their shared lifecycle. Permissions, questions, elicitations and plans emit `*.requested`, enter `awaiting_input` when blocking, retain native response callbacks, then emit `*.resolved`, respond and return to `running` once no blocking requests remain. Runner shutdown expires everything so CLIs never await impossible answers. Runners previously duplicated this except response payloads; now each supplies only `respond`. Null responses mean expiry without decisions. */
+/** Pending user requests and their shared lifecycle. Permissions, questions, elicitations and plans emit `*.requested`, enter `awaiting_input` when blocking, retain native response callbacks, then emit `*.resolved`, respond and return to `running` (`idle` with no turn open) once no blocking requests remain. Runner shutdown expires everything so CLIs never await impossible answers. Runners previously duplicated this except response payloads; now each supplies only `respond`. Null responses mean expiry without decisions. */
 export class PendingInteractions {
   /** Native callbacks, and whether the request offered an approval wider than once. */
   private readonly permissions = new Map<string, { respond: (decision: PermissionDecision | null) => void; widerScope: boolean }>()
@@ -54,15 +54,21 @@ export class PendingInteractions {
   private readonly elicitations = new Map<string, (answer: ElicitationAnswer | null) => void>()
   private readonly plans = new Map<string, (review: PlanReview | null) => void>()
 
-  constructor(private readonly ctx: RunnerContext) {}
+  /** `turnOpen`: whether the main thread is in a turn, which decides where an answer leaves the conversation. */
+  constructor(private readonly ctx: RunnerContext, private readonly turnOpen: () => boolean) {}
 
   get hasBlocking(): boolean {
     return this.permissions.size > 0 || this.elicitations.size > 0 || this.plans.size > 0 ||
       [...this.questions.keys()].some((id) => !this.nonBlocking.has(id))
   }
 
+  /**
+   * After a request is settled. Prompts can outlive the turn: a background sub-agent asks once the
+   * main thread rests, and `running` then had no `turn.completed` coming to clear it. Every message
+   * sent from there was queued, and steering refused it for want of a turn.
+   */
   private refreshStatus(): void {
-    this.ctx.setStatus(this.hasBlocking ? 'awaiting_input' : 'running')
+    this.ctx.setStatus(this.hasBlocking ? 'awaiting_input' : this.turnOpen() ? 'running' : 'idle')
   }
 
   requestPermission(
@@ -232,7 +238,18 @@ export class PendingInteractions {
     }
   }
 
-  /** Native cancellation closes only its own request, never neighboring requests. */
+  /**
+   * The CLI settled or cancelled this request itself while the session goes on: expires it, and the
+   * conversation stops awaiting an answer nobody is asked for anymore.
+   */
+  withdraw(requestId: string): boolean {
+    const blocking = this.hasBlocking
+    if (!this.expire(requestId)) return false
+    if (blocking) this.refreshStatus()
+    return true
+  }
+
+  /** Closes only its own request, never neighboring requests; the caller sets the status (a turn ending, a runner stopping). */
   expire(requestId: string): boolean {
     const question = this.questions.get(requestId)
     if (question) {

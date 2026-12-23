@@ -220,7 +220,7 @@ export class ClaudeRunner implements AgentRunner {
     private readonly cliVersion: () => Promise<string | null> = async () => null,
   ) {
     this.conversationId = ctx.conversationId
-    this.interactions = new PendingInteractions(ctx)
+    this.interactions = new PendingInteractions(ctx, () => this.stream.turnOpen)
     this.stream = new ClaudeStreamTranslator({
       get cwd() { return ctx.cwd },
       // Through `this.ctx` at call time: tests swap the context's callbacks after construction.
@@ -483,8 +483,10 @@ export class ClaudeRunner implements AgentRunner {
    * this the card stayed open, and an answer given later reached nobody.
    */
   private expireOnAbort(signal: AbortSignal, requestId: string): void {
-    if (signal.aborted) this.interactions.expire(requestId)
-    else signal.addEventListener('abort', () => this.interactions.expire(requestId), { once: true })
+    // A stopping runner expires what is left itself (`stop`), and has no status to give.
+    const withdraw = () => { if (!this.stopped) this.interactions.withdraw(requestId) }
+    if (signal.aborted) withdraw()
+    else signal.addEventListener('abort', withdraw, { once: true })
   }
 
   private requestPermission(

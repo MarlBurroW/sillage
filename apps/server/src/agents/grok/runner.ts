@@ -463,7 +463,7 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
     if (method === '_x.ai/mcp/elicit_complete') {
       const id = fields(params).elicitationId
       const requestId = typeof id === 'string' ? this.elicitations.get(id) : undefined
-      if (requestId) this.interactions.expire(requestId)
+      if (requestId) this.interactions.withdraw(requestId)
       return
     }
     if (NOISE.has(method)) return

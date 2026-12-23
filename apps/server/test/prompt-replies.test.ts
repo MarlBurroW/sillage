@@ -42,7 +42,7 @@ async function harness(t: TestContext) {
   log.thread.stop()
 
   // The runner side as the CLI runners hold it: the journal gets the prompts, the map the listeners.
-  let live: PendingInteractions | null = new PendingInteractions({ emit: (event: SillageEvent) => log.append('c', event), setStatus() {} } as unknown as RunnerContext)
+  let live: PendingInteractions | null = new PendingInteractions({ emit: (event: SillageEvent) => log.append('c', event), setStatus() {} } as unknown as RunnerContext, () => true)
   const reached: string[] = []
   const sessions = {
     resolvePermission: (_id: string, requestId: string, decision: Parameters<PendingInteractions['resolvePermission']>[1]) => { reached.push(requestId); return live?.resolvePermission(requestId, decision) ?? false },

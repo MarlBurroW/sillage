@@ -270,7 +270,7 @@ export class Opencode2Runner implements AgentRunner {
   ) {
     this.conversationId = ctx.conversationId
     this.config = ctx.config as OpencodeConfig
-    const interactions = new PendingInteractions(ctx)
+    const interactions = new PendingInteractions(ctx, () => this.turn.open)
     this.interactions = interactions
     // A turn closing expires what it asked, not what background subagents ask meanwhile.
     this.turn = new TurnLifecycle(ctx, {
@@ -928,8 +928,7 @@ export class Opencode2Runner implements AgentRunner {
     const request = this.nativeRequests.get(nativeId)
     if (!request) return
     this.settledNatively.add(nativeId)
-    this.interactions.expire(request.requestId)
-    if (this.turn.open) this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'running')
+    this.interactions.withdraw(request.requestId)
   }
 
   /** Expire the requests a session asked; null expires nothing. */

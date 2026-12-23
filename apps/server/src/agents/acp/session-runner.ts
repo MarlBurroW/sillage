@@ -65,7 +65,7 @@ export abstract class AcpSessionRunner<C extends AgentConfig> {
     this.conversationId = ctx.conversationId
     this.config = ctx.config as C
     this.sessionId = ctx.resumeSessionId
-    this.interactions = new PendingInteractions(ctx)
+    this.interactions = new PendingInteractions(ctx, () => this.turn.open)
     this.turn = new TurnLifecycle(ctx, this.interactions)
   }
 

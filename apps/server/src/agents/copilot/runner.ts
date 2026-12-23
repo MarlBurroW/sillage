@@ -655,7 +655,7 @@ export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements Ag
     // Its prompt would otherwise stay on screen, and the conversation awaiting input, until the
     // turn ends. Copilot ignores the late `cancelled` answer this sends.
     const prompt = update.status !== undefined && update.status !== 'pending' ? this.prompts.get(id) : undefined
-    if (prompt && this.interactions.expire(prompt) && this.turn.open) this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'running')
+    if (prompt) this.interactions.withdraw(prompt)
     let track = this.tools.get(id)
     const closing = update.status === 'completed' || update.status === 'failed'
     // A closing frame for a call Sillage never saw open (closed already, or announced before a

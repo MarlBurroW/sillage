@@ -157,7 +157,7 @@ export class OpencodeRunner implements AgentRunner {
   constructor(private readonly ctx: RunnerContext) {
     this.conversationId = ctx.conversationId
     this.config = ctx.config as OpencodeConfig
-    this.interactions = new PendingInteractions(ctx)
+    this.interactions = new PendingInteractions(ctx, () => this.turn.open)
     this.turn = new TurnLifecycle(ctx, this.interactions)
   }
 
@@ -416,8 +416,7 @@ export class OpencodeRunner implements AgentRunner {
         const requestId = this.nativeRequests.get(event.properties.requestID)
         if (!requestId) return
         this.settledNatively.add(event.properties.requestID)
-        this.interactions.expire(requestId)
-        if (this.turn.open) this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'running')
+        this.interactions.withdraw(requestId)
         return
       }
 

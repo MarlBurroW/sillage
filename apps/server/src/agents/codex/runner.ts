@@ -306,7 +306,7 @@ export class CodexRunner implements AgentRunner {
   constructor(private readonly ctx: RunnerContext) {
     this.conversationId = ctx.conversationId
     this.config = ctx.config as CodexConfig
-    this.interactions = new PendingInteractions(ctx)
+    this.interactions = new PendingInteractions(ctx, () => this.turn.open)
     this.asyncQuestions = new CodexAsyncQuestions(ctx)
     this.turn = new TurnLifecycle(ctx, this.interactions, { promptsOutliveTurn: true, awaitPromptsAfterTurn: true })
     // Through `this.ctx` at call time, as everywhere else in this runner.
@@ -811,9 +811,7 @@ export class CodexRunner implements AgentRunner {
 
       case 'serverRequest/resolved': {
         const p = params as ServerRequestResolvedNotification
-        if (this.requests.resolved(p.requestId) && this.turn.open) {
-          this.ctx.setStatus(this.interactions.hasBlocking ? 'awaiting_input' : 'running')
-        }
+        this.requests.resolved(p.requestId)
         return
       }
 

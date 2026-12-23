@@ -8,7 +8,7 @@ import { context } from './codex-support.js'
 function requests() {
   const state = context()
   const notices: string[] = []
-  const interactions = new PendingInteractions(state.ctx)
+  const interactions = new PendingInteractions(state.ctx, () => true)
   const handler = new CodexServerRequests(interactions, { threadId: 'root', notice: (code) => { notices.push(code) } })
   const expired = () => state.events.flatMap((event) => (event.type === 'permission.resolved' && event.decision === 'expired' ? [event.requestId] : []))
   const asked = () => state.events.flatMap((event) => (event.type === 'permission.requested' ? [event.requestId] : []))
