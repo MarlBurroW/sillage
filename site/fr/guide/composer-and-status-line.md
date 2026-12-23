@@ -92,7 +92,7 @@ Clique sur **Dicter un message** (le micro) et parle. Sur petit écran, le micro
 
 - **Envoyer sans arrêter d'abord** : appuie sur <kbd>Entrée</kbd>. Le message attend tes derniers mots, puis part.
 - **Continuer à la main** : tape. Le micro se ferme, et ce que tu as dit reste à sa place.
-- La barre sous le champ montre la durée et le niveau sonore. Si aucun son n'arrive, elle te dit de vérifier le micro.
+- La barre sous le champ montre la durée et, sauf quand c’est ton navigateur qui écoute, le niveau sonore. Si aucun son n'arrive, elle te dit de vérifier le micro.
 - Si la connexion tombe, continue à parler : Sillage garde le son, et écrit ce qui manque dès qu'elle revient.
 
 Les fournisseurs marqués **En direct** écrivent pendant que tu parles. Les autres écrivent tout quand tu arrêtes.
@@ -105,7 +105,7 @@ Ta voix va du navigateur au serveur Sillage, qui la transmet au fournisseur qui 
 
 ### Configurer la dictée
 
-Pour dicter, seul un **Service de transcription** est nécessaire. Un administrateur le configure pour toute l’instance. Les autres comptes voient à qui demander son activation.
+Pour dicter, seul un **Service de transcription** est nécessaire. Un administrateur le configure pour toute l’instance. Les autres comptes voient à qui demander son activation. Dans un navigateur capable d’écouter lui-même, tout compte peut aussi [dicter avec lui](#dicter-avec-ton-navigateur), sans rien configurer.
 
 1. Clique sur le micro du composeur. Sur une instance vierge, tu peux aussi ouvrir **Réglages › Voix** et choisir **Configurer la dictée**.
 2. Sillage propose Parakeet : gratuit et sans compte, il tourne sur la machine de Sillage et affiche le texte quand tu arrêtes le micro. Clique sur **Installer** et attends la fin du téléchargement. Pour voir tes mots pendant que tu parles, choisis un service marqué **En direct**.
@@ -118,5 +118,15 @@ La dictée fonctionne dès que la transcription est prête. Tu peux ajouter la l
 - **Langue parlée** : celle dans laquelle tu dictes, qui peut différer de celle de l'interface. Chaque compte règle la sienne.
 - **Transcription**, sous **Fournisseurs** : le fournisseur qui écrit ce que tu dis, le même pour la dictée et le mode vocal. Les administrateurs le choisissent.
 - **Correction**, au même endroit. Il faut Mistral, Google, ou un serveur à toi doté d'un modèle de chat, et la fin de chaque dictée prend un instant de plus.
+
+### Dicter avec ton navigateur
+
+Chrome, Edge et Safari savent écrire eux-mêmes ce que tu dis, gratuitement et pendant que tu parles. Dans la fenêtre de configuration, choisis **Ce navigateur**, puis **Utiliser ce navigateur**. Tu peux aussi activer **Dicter avec ce navigateur** dans **Réglages › Voix** à tout moment, même quand ce Sillage a un fournisseur.
+
+- Le choix ne vaut que pour cet appareil et ce navigateur. Un autre continue avec le fournisseur de ce Sillage.
+- Le son ne passe pas par Sillage : il va à l’éditeur du navigateur, nommé à côté de l’interrupteur (Google pour Chrome, Microsoft pour Edge, Apple pour Safari). Parakeet, lui, le garde sur la machine de Sillage.
+- La ponctuation et les termes techniques sont souvent moins bien écrits qu’avec un fournisseur.
+- Le [mode vocal](voice.md) garde le fournisseur de ce Sillage.
+- Si ce choix n’apparaît pas, le navigateur n’a pas de reconnaissance vocale : c’est le cas de Firefox par défaut et de la fenêtre de l’app Desktop. Certains navigateurs basés sur Chrome l’affichent sans avoir de service derrière : la dictée dit alors que le navigateur ne peut pas transcrire.
 
 Sur un serveur, ouvre Sillage en HTTPS : les navigateurs ne donnent pas le micro aux adresses HTTP simples.

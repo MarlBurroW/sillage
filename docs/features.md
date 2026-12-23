@@ -265,7 +265,8 @@ The periodic cleanup removes expired, revoked and orphaned files.
   toast, push, sound or unread mark, and only for you.
 - **Dictation** written in the message as you speak, then an optional correction by a
   chat model that knows the project's words: a lexicon read from the project itself, plus
-  the current branch. A connection lost on the way costs no word.
+  the current branch. A connection lost on the way costs no word. The browser's own
+  recognition can listen instead, chosen per device.
 - **Voice mode.** Talk to a session hands-free, while walking for instance: your words are
   written down as you say them, and the reply is read aloud as it streams, by an agent told
   that it is heard rather than read. Speak over it to interrupt, answer its permissions and

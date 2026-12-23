@@ -131,6 +131,7 @@
     "test:welcome-ui": "node scripts/welcome-ui-check.mjs",
     "test:discussions-ui": "node --import ./apps/server/node_modules/tsx/dist/loader.mjs scripts/discussions-ui-check.mjs",
     "test:voice-ui": "node scripts/voice-ui-check.mjs",
+    "test:browser-dictation-ui": "node scripts/browser-dictation-ui-check.mjs",
     "test:radio-ui": "node scripts/radio-ui-check.mjs",
     "test:request-cards-ui": "node scripts/request-cards-ui-check.mjs",
     "test:sidebar-resize-ui": "node scripts/sidebar-resize-ui-check.mjs",

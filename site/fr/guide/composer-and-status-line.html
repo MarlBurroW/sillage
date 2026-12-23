@@ -194,7 +194,7 @@
 <ul>
 <li><strong>Envoyer sans arrêter d'abord</strong> : appuie sur <kbd>Entrée</kbd>. Le message attend tes derniers mots, puis part.</li>
 <li><strong>Continuer à la main</strong> : tape. Le micro se ferme, et ce que tu as dit reste à sa place.</li>
-<li>La barre sous le champ montre la durée et le niveau sonore. Si aucun son n'arrive, elle te dit de vérifier le micro.</li>
+<li>La barre sous le champ montre la durée et, sauf quand c’est ton navigateur qui écoute, le niveau sonore. Si aucun son n'arrive, elle te dit de vérifier le micro.</li>
 <li>Si la connexion tombe, continue à parler : Sillage garde le son, et écrit ce qui manque dès qu'elle revient.</li>
 </ul>
 <p>Les fournisseurs marqués <span class="ui-path"><span class="ui">En direct</span></span> écrivent pendant que tu parles. Les autres écrivent tout quand tu arrêtes.</p>
@@ -202,7 +202,7 @@
 <p>Ton navigateur demande l'accès au micro la première fois ; si tu refuses, la dictée le signale.</p>
 <p>Ta voix va du navigateur au serveur Sillage, qui la transmet au fournisseur qui écoute. Quand <span class="ui-path"><span class="ui">Correction</span></span> est activée, un modèle de chat corrige ensuite les termes techniques et la ponctuation, une fois que tu as fini. Dans un projet, il reçoit la branche courante et un court glossaire (noms et termes techniques lus dans des fichiers comme <code>README.md</code>, <code>CLAUDE.md</code> ou <code>package.json</code>), pour que le vocabulaire de ton code soit bien écrit. Appuie une seconde fois sur <kbd>Entrée</kbd> pour envoyer sans l'attendre.</p>
 <h3 id="configurer-la-dictee" data-alternate="set-up-dictation">Configurer la dictée<a class="anchor" href="#configurer-la-dictee" aria-label="Lien vers cette section">#</a></h3>
-<p>Pour dicter, seul un <span class="ui-path"><span class="ui">Service de transcription</span></span> est nécessaire. Un administrateur le configure pour toute l’instance. Les autres comptes voient à qui demander son activation.</p>
+<p>Pour dicter, seul un <span class="ui-path"><span class="ui">Service de transcription</span></span> est nécessaire. Un administrateur le configure pour toute l’instance. Les autres comptes voient à qui demander son activation. Dans un navigateur capable d’écouter lui-même, tout compte peut aussi <a href="#dicter-avec-ton-navigateur">dicter avec lui</a>, sans rien configurer.</p>
 <ol>
 <li>Clique sur le micro du composeur. Sur une instance vierge, tu peux aussi ouvrir <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Voix</span></span> et choisir <span class="ui-path"><span class="ui">Configurer la dictée</span></span>.</li>
 <li>Sillage propose Parakeet : gratuit et sans compte, il tourne sur la machine de Sillage et affiche le texte quand tu arrêtes le micro. Clique sur <span class="ui-path"><span class="ui">Installer</span></span> et attends la fin du téléchargement. Pour voir tes mots pendant que tu parles, choisis un service marqué <span class="ui-path"><span class="ui">En direct</span></span>.</li>
@@ -214,6 +214,15 @@
 <li><span class="ui-path"><span class="ui">Langue parlée</span></span> : celle dans laquelle tu dictes, qui peut différer de celle de l'interface. Chaque compte règle la sienne.</li>
 <li><span class="ui-path"><span class="ui">Transcription</span></span>, sous <span class="ui-path"><span class="ui">Fournisseurs</span></span> : le fournisseur qui écrit ce que tu dis, le même pour la dictée et le mode vocal. Les administrateurs le choisissent.</li>
 <li><span class="ui-path"><span class="ui">Correction</span></span>, au même endroit. Il faut Mistral, Google, ou un serveur à toi doté d'un modèle de chat, et la fin de chaque dictée prend un instant de plus.</li>
+</ul>
+<h3 id="dicter-avec-ton-navigateur" data-alternate="dictate-with-your-browser">Dicter avec ton navigateur<a class="anchor" href="#dicter-avec-ton-navigateur" aria-label="Lien vers cette section">#</a></h3>
+<p>Chrome, Edge et Safari savent écrire eux-mêmes ce que tu dis, gratuitement et pendant que tu parles. Dans la fenêtre de configuration, choisis <span class="ui-path"><span class="ui">Ce navigateur</span></span>, puis <span class="ui-path"><span class="ui">Utiliser ce navigateur</span></span>. Tu peux aussi activer <span class="ui-path"><span class="ui">Dicter avec ce navigateur</span></span> dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Voix</span></span> à tout moment, même quand ce Sillage a un fournisseur.</p>
+<ul>
+<li>Le choix ne vaut que pour cet appareil et ce navigateur. Un autre continue avec le fournisseur de ce Sillage.</li>
+<li>Le son ne passe pas par Sillage : il va à l’éditeur du navigateur, nommé à côté de l’interrupteur (Google pour Chrome, Microsoft pour Edge, Apple pour Safari). Parakeet, lui, le garde sur la machine de Sillage.</li>
+<li>La ponctuation et les termes techniques sont souvent moins bien écrits qu’avec un fournisseur.</li>
+<li>Le <a href="voice.html">mode vocal</a> garde le fournisseur de ce Sillage.</li>
+<li>Si ce choix n’apparaît pas, le navigateur n’a pas de reconnaissance vocale : c’est le cas de Firefox par défaut et de la fenêtre de l’app Desktop. Certains navigateurs basés sur Chrome l’affichent sans avoir de service derrière : la dictée dit alors que le navigateur ne peut pas transcrire.</li>
 </ul>
 <p>Sur un serveur, ouvre Sillage en HTTPS : les navigateurs ne donnent pas le micro aux adresses HTTP simples.</p>
         </div>

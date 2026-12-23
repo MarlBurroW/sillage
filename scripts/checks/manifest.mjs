@@ -139,6 +139,7 @@ export const CHECKS = {
   'test:welcome-ui': { tier: 'local' },
   'test:discussions-ui': { tier: 'local' },
   'test:voice-ui': { tier: 'local' },
+  'test:browser-dictation-ui': { tier: 'local' },
   'test:radio-ui': { tier: 'local' },
   'test:request-cards-ui': { tier: 'local' },
   'test:sidebar-resize-ui': { tier: 'local' },

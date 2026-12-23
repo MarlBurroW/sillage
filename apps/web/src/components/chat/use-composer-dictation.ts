@@ -5,6 +5,7 @@ import { carrySlot, fillSlot, openSlot, slotWords, type DictationSlot } from '..
 import { useSpokenLanguage } from '../../lib/user-settings'
 import { useMediaQuery } from '../../lib/viewport'
 import { Dictation, type DictationState } from '../../lib/voice/dictation'
+import { browserDictates, useBrowserDictates } from '../../lib/voice/dictation-choice'
 
 interface Field {
   text: string
@@ -38,7 +39,8 @@ export function useComposerDictation({ text, setText, textarea, caret }: Field, 
   report.current = onError
 
   const listening = settings ? resolveVoiceJob(settings.voice, 'listening') : null
-  const live = listening !== null && liveModel(listening.provider) !== null
+  const browser = useBrowserDictates()
+  const live = browser || (listening !== null && liveModel(listening.provider) !== null)
 
   // Leaving the conversation closes the microphone. What was written by then is in the draft.
   useEffect(() => () => dictation.current?.cancel(), [])
@@ -61,13 +63,15 @@ export function useComposerDictation({ text, setText, textarea, caret }: Field, 
   }
 
   const start = ({ focus = true }: { /** Off for a keyboard that pressed the button: the same key stops. */ focus?: boolean } = {}) => {
-    if (dictation.current || !settings || !listening) return
+    // Asked now rather than at the last render: it may just have been chosen, in the setup window.
+    const browser = browserDictates()
+    if (dictation.current || !settings || !(browser || listening)) return
     const node = textarea.current
     const here = openSlot(text, node && document.activeElement === node ? node.selectionStart : caret.current ?? text.length)
     slot.current = here
     caret.current = here.end
     taken.current = false
-    const made = new Dictation({ live, corrected: resolveCleanup(settings.voice) !== null, language, projectId }, {
+    const made = new Dictation({ browser, live, corrected: resolveCleanup(settings.voice) !== null, language, projectId }, {
       onWords: write,
       onError: (message) => report.current(message),
       onState: (next) => {
@@ -119,8 +123,10 @@ export function useComposerDictation({ text, setText, textarea, caret }: Field, 
 
   return {
     state,
-    /** Someone on this instance listens; undefined until its settings are known. */
-    ready: settings && listening !== null,
+    /** Someone listens, this browser or the instance's provider; undefined until its settings are known. */
+    ready: settings && (browser || listening !== null),
+    /** Sound levels are known: a browser that listens by itself does not give them. */
+    metered: !browser,
     live,
     /** Those just written in the field, as long as they may change. */
     words: slot.current?.text === text ? slotWords(slot.current) : null,

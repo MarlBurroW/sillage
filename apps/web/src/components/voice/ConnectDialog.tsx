@@ -8,13 +8,16 @@ import { translateError, useTranslate } from '../../lib/i18n'
 import { useCapability } from '../../lib/instance'
 import { useCurrentUser } from '../../lib/session'
 import { jobNames, useUpdateVoice, type VoiceChange } from '../../lib/voice/api'
+import { chooseBrowserDictation, dictationBrowser } from '../../lib/voice/dictation-choice'
 import { UNSUPPORTED, useParakeet, useParakeetInstall } from '../../lib/voice/parakeet'
 import { FormDialog } from '../settings/SettingsKit'
 import { Banner, Button, ConfirmDialog, Field, PasswordField, Segmented, Select } from '../ui'
 import { ParakeetProgress } from './ParakeetProgress'
 
 const CUSTOM = 'custom'
-type Choice = VoiceProviderId | typeof CUSTOM
+/** Not a provider of the instance: this device alone. */
+const BROWSER = 'browser'
+type Choice = VoiceProviderId | typeof CUSTOM | typeof BROWSER
 
 // Free and without an account; the same next step whether setup continues here or resumes from Settings.
 const suggested = (job: VoiceJob, parakeet: boolean): VoiceProviderId => job === 'speaking' ? 'edge' : parakeet ? 'parakeet' : 'groq'
@@ -33,7 +36,9 @@ export interface ConnectDialogProps {
   /** What another server may be given to do; by default, what is needed. */
   jobs?: readonly VoiceJob[]
   /** The provider to connect, or whose key to change; left to choose otherwise. */
-  provider?: Choice
+  provider?: VoiceProviderId | typeof CUSTOM
+  /** For dictation alone: this browser may listen by itself, for this device only. */
+  device?: boolean
   /** Offered once it works: what the person wanted in the first place. Without it, the window closes by itself. */
   action?: { label: string; run: () => void }
 }
@@ -46,7 +51,22 @@ export interface ConnectDialogProps {
 export default function ConnectDialog(props: ConnectDialogProps) {
   const t = useTranslate()
   const { data: me } = useCurrentUser()
-  const { open, onOpenChange, needs } = props
+  const { open, onOpenChange, needs, action } = props
+  const browser = props.device ? dictationBrowser : null
+  if (me?.isAdmin !== true && browser) {
+    // Nothing of the instance's: no administrator needed.
+    return (
+      <ConfirmDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={t('voice.connect.title.dictation')}
+        confirmLabel={t('voice.browser.use')}
+        onConfirm={() => { chooseBrowserDictation(true); onOpenChange(false); action?.run() }}
+      >
+        <p>{t('voice.browser.offer', { company: browser })}</p>
+      </ConfirmDialog>
+    )
+  }
   if (me?.isAdmin !== true) {
     return (
       <ConfirmDialog
@@ -71,13 +91,14 @@ function AskMachine(props: ConnectDialogProps) {
   return isPending ? null : <Form {...props} parakeet={data} />
 }
 
-function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action, parakeet }: ConnectDialogProps & { parakeet: ParakeetStatusDto | undefined }) {
+function Form({ onOpenChange, needs, jobs: offered, provider: imposed, device, action, parakeet }: ConnectDialogProps & { parakeet: ParakeetStatusDto | undefined }) {
   const t = useTranslate()
   const shared = useCapability('passwordAuth')
   const { data: settings } = useAppSettings()
   const change = useUpdateVoice()
   const install = useParakeetInstall()
   const runs = parakeet !== undefined && !parakeet.unsupported
+  const browser = device ? dictationBrowser : null
   const installing = parakeet?.state === 'installing'
   const missing = (voice: VoiceSettings | undefined) => needs.filter((job) => {
     const target = voice && resolveVoiceJob(voice, job)
@@ -86,15 +107,16 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action, p
   const remaining = missing(settings?.voice)
   const jobs = offered ?? (remaining.length ? remaining : needs)
   const role = jobs.length === 1 ? jobs[0] : undefined
-  const [choice, setChoice] = useState<Choice>(imposed ?? suggested(jobs[0] ?? 'listening', runs))
+  const [choice, setChoice] = useState<Choice>(imposed ?? (browser && !runs ? BROWSER : suggested(jobs[0] ?? 'listening', runs)))
   const [job, setJob] = useState<VoiceJob>(jobs[0] ?? 'listening')
   const [apiKey, setApiKey] = useState('')
   const [server, setServer] = useState({ baseUrl: '', model: '', cleanupModel: '', voice: '' })
   const [step, setStep] = useState<'form' | 'done'>('form')
   const custom = choice === CUSTOM
-  const info = custom ? undefined : VOICE_PROVIDERS[choice]
+  const here = choice === BROWSER
+  const info = custom || here ? undefined : VOICE_PROVIDERS[choice]
   const [address, setAddress] = useState<string>()
-  const localUrl = address ?? (custom ? '' : settings?.voice.providers[choice]?.baseUrl ?? info!.baseUrl)
+  const localUrl = address ?? (custom || here ? '' : settings?.voice.providers[choice]?.baseUrl ?? info!.baseUrl)
   const choices = VOICE_PROVIDER_IDS.filter((id) => !role || offersVoiceJob(id, role))
     // The only one that asks for nothing comes first.
     .sort((a, b) => Number(b === 'parakeet') - Number(a === 'parakeet'))
@@ -126,7 +148,7 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action, p
     const left = missing(voice)
     if (left[0]) {
       setJob(left[0])
-      if (!imposed && !custom && !offersVoiceJob(choice, left[0])) {
+      if (!imposed && !custom && !here && !offersVoiceJob(choice, left[0])) {
         setChoice(suggested(left[0], runs))
         setAddress(undefined)
       }
@@ -145,6 +167,12 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action, p
   }, [arrived]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = () => {
+    if (here) {
+      chooseBrowserDictation(true)
+      onOpenChange(false)
+      action?.run()
+      return
+    }
     if (builtIn) {
       install.mutate({ takes: imposed ? needs.filter((each) => offersVoiceJob(choice, each)) : [] })
       if (alsoSpeaks) change.mutate({ kind: 'connect', provider: 'edge', apiKey: '', takes: [] })
@@ -203,7 +231,7 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action, p
     if (role === 'speaking' && info.listening) return info.speaking[0]?.name
     return t(`voice.provider.${id}`)
   }
-  const selectedHint = builtIn ? t('voice.parakeet.what', { size: formatBytes(parakeet?.total ?? 0) })
+  const selectedHint = here ? t('voice.browser.offer', { company: browser! }) : builtIn ? t('voice.parakeet.what', { size: formatBytes(parakeet?.total ?? 0) })
     : custom || imposed || !info?.keyUrl ? null
     : choice === 'groq' && !role ? t('voice.connect.groq.mode') : providerHint(choice)
   return (
@@ -211,8 +239,8 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action, p
       open
       onOpenChange={onOpenChange}
       title={title}
-      hint={t(custom ? 'voice.servers.hint' : builtIn ? 'voice.parakeet.hint' : info?.local ? 'voice.connect.local' : role ? `voice.connect.hint.${role}` : 'voice.connect.hint')}
-      submitLabel={t(builtIn ? 'voice.parakeet.install' : 'voice.connect.submit')}
+      hint={t(custom ? 'voice.servers.hint' : here ? 'voice.browser.hint' : builtIn ? 'voice.parakeet.hint' : info?.local ? 'voice.connect.local' : role ? `voice.connect.hint.${role}` : 'voice.connect.hint')}
+      submitLabel={t(here ? 'voice.browser.use' : builtIn ? 'voice.parakeet.install' : 'voice.connect.submit')}
       busy={change.isPending || install.isPending}
       footer={installing && builtIn ? (
         <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
@@ -220,7 +248,7 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action, p
           <Button type="button" size="sm" onClick={() => onOpenChange(false)}>{t('voice.parakeet.background')}</Button>
         </div>
       ) : undefined}
-      submitDisabled={builtIn ? !runs : custom ? !url.trim() || !urlValid || !server.model.trim()
+      submitDisabled={here ? false : builtIn ? !runs : custom ? !url.trim() || !urlValid || !server.model.trim()
         : info?.local ? !url.trim() || !urlValid : Boolean(info?.keyUrl && !apiKey.trim())}
       onSubmit={submit}
     >
@@ -243,6 +271,7 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, action, p
                   ? { disabled: true, hint: t(UNSUPPORTED[parakeet.unsupported]) }
                   : { hint: providerHint(id) }),
               })),
+              ...(browser ? [{ value: BROWSER as Choice, label: t('voice.browser.title'), hint: t('voice.browser.summary') }] : []),
               { value: CUSTOM, label: t('voice.provider.custom.title'), hint: t(role ? `voice.provider.custom.${role}` : 'voice.provider.custom') },
             ]}
           />

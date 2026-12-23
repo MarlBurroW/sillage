@@ -1,4 +1,4 @@
-import { AudioLines, Check, Drama, Ear, Fingerprint, Flame, Gauge, Hand, Hourglass, Languages, Loader, Mic, Music2, Play, RotateCcw, ScanFace, SlidersHorizontal, Sparkles, Square, Volume2, type LucideIcon } from 'lucide-react'
+import { AudioLines, Check, Drama, Ear, Fingerprint, Flame, Gauge, Globe, Hand, Hourglass, Languages, Loader, Mic, Music2, Play, RotateCcw, ScanFace, SlidersHorizontal, Sparkles, Square, Volume2, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   liveModel,
@@ -27,6 +27,7 @@ import { locale, useLocale, useTranslate, type MessageKey } from '../../lib/i18n
 import { useCurrentUser } from '../../lib/session'
 import { useVoicePrefs } from '../../lib/user-settings'
 import { useUpdateVoice, useVoices, useVoiceSetup } from '../../lib/voice/api'
+import { chooseBrowserDictation, dictationBrowser, useBrowserDictates } from '../../lib/voice/dictation-choice'
 import { PHRASES } from '../../lib/voice/phrases'
 import { CURRENT, playSetup, playVoice, stopSample, useSample } from '../../lib/voice/sample'
 import { SettingsRow } from '../settings/SettingsKit'
@@ -367,6 +368,23 @@ export function DictationStatusRow({ listening }: { listening: VoiceTarget }) {
       detail={[ownerOf(listening), t(liveModel(listening.provider) ? 'voice.provider.live' : 'voice.provider.afterDictation')].join(' · ')}
       status={<span className="flex items-center gap-1 text-positive"><Check size={14} aria-hidden />{t('voice.dictation.ready')}</span>}
     />
+  )
+}
+
+/** This device's own choice, whoever listens for the instance: any account may make it. */
+export function BrowserDictationRow() {
+  const t = useTranslate()
+  const chosen = useBrowserDictates()
+  if (!dictationBrowser) return null
+  return (
+    <SettingsRow
+      icon={<Globe size={16} />}
+      title={t('voice.browser.row')}
+      hint={t('voice.browser.hint')}
+      detail={<span className="block whitespace-normal">{t('voice.browser.detail', { company: dictationBrowser })}</span>}
+    >
+      <Switch label={t('voice.browser.row')} checked={chosen} onCheckedChange={chooseBrowserDictation} />
+    </SettingsRow>
   )
 }
 

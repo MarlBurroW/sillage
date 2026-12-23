@@ -15,8 +15,10 @@ const SILENCE_WARNING_MS = 3_000
  * rather than decoration: flat bars while speaking reveal a wrong device, and a warning says so.
  * The words themselves are in the field.
  */
-export function DictationStrip({ state, takeLevel, className }: {
+export function DictationStrip({ state, metered, takeLevel, className }: {
   state: DictationState
+  /** Off when the sound levels are unknown: flat bars would tell of a dead microphone. */
+  metered: boolean
   /** Loudest sound since the last call. */
   takeLevel: () => number
   className?: string
@@ -50,6 +52,8 @@ export function DictationStrip({ state, takeLevel, className }: {
         <span className="min-w-0 animate-[sg-voice-in_200ms_ease-out_400ms_both] truncate text-xs text-ink-soft">
           {t(state === 'correcting' ? 'composer.dictate.correcting' : 'composer.dictate.transcribing')}
         </span>
+      ) : !metered ? (
+        <span className="min-w-0 truncate text-xs text-ink-soft">{t('composer.dictate.listening')}</span>
       ) : !heard.current && elapsed >= SILENCE_WARNING_MS ? (
         <span className="min-w-0 truncate text-xs text-caution">{t('composer.dictate.silent')}</span>
       ) : (

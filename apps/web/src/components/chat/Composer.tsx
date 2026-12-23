@@ -1351,7 +1351,7 @@ export const Composer = memo(function Composer({
               )}
             </div>
             {separate ? null : preferences}
-            {dictating ? <DictationStrip state={dictation.state} takeLevel={dictation.takeLevel} className="min-w-16 flex-1" /> : null}
+            {dictating ? <DictationStrip state={dictation.state} metered={dictation.metered} takeLevel={dictation.takeLevel} className="min-w-16 flex-1" /> : null}
             <div ref={trail} className="ml-auto flex shrink-0 items-center gap-1">
               {showTalk && narrow ? talkButton : null}
               {/* Leave the right edge to Send even if the turn ends just before a click. */}

@@ -16,7 +16,7 @@ export function useConnect(needs: readonly VoiceJob[], action: { label: string; 
   const [open, setOpen] = useState(false)
   return {
     connect: () => setOpen(true),
-    dialog: open ? <ConnectWindow open onOpenChange={setOpen} needs={needs} action={action} /> : null,
+    dialog: open ? <ConnectWindow open onOpenChange={setOpen} needs={needs} device={!needs.includes('speaking')} action={action} /> : null,
   }
 }
 

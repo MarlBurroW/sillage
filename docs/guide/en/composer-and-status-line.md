@@ -94,7 +94,7 @@ Click {{ui:composer.dictate.start}} (the microphone) and speak. On small screens
 
 - **Send without stopping first**: press <kbd>Enter</kbd>. The message waits for your last words, then leaves.
 - **Go on by hand**: type. The microphone closes, and what you said stays in place.
-- The bar under the field shows the time and the sound level. If no sound arrives, it tells you to check the microphone.
+- The bar under the field shows the time and, unless your browser does the listening, the sound level. If no sound arrives, it tells you to check the microphone.
 - If the connection drops, keep talking: Sillage keeps the sound, and writes what is missing once it is back.
 
 Providers marked {{ui:voice.provider.live}} write as you speak. The others transcribe the whole dictation when you stop.
@@ -107,7 +107,7 @@ Your voice goes from the browser to the Sillage server, which passes it on to th
 
 ### Set up dictation
 
-Dictation only needs a {{ui:voice.connect.provider.listening}}. An administrator sets it up for the whole instance. Other accounts see whom to ask.
+Dictation only needs a {{ui:voice.connect.provider.listening}}. An administrator sets it up for the whole instance. Other accounts see whom to ask. In a browser that can listen by itself, any account may also [dictate with it](#dictate-with-your-browser), with nothing to set up.
 
 1. Click the microphone in the composer. If no provider is connected yet, you can also open {{ui:settings.title > settings.section.voice}} and choose {{ui:voice.connect.title.dictation}}.
 2. Sillage suggests Parakeet: free, without an account, it runs on Sillage's own machine and shows the text when you stop dictating. Click {{ui:voice.parakeet.install}} and wait for the download. To see the words as you speak, pick a provider marked {{ui:voice.provider.live}}.
@@ -120,5 +120,15 @@ You can dictate as soon as transcription is ready. Add spoken replies later to u
 - {{ui:voice.option.language}}: the one you dictate in, which may differ from the interface's. Each account sets its own.
 - {{ui:voice.job.listening}}, under {{ui:voice.tab.providers}}: the provider that writes what you say, the same for dictation and voice mode. Administrators choose it.
 - {{ui:voice.option.cleanup}}, in the same place. It needs Mistral, Google, or a server of yours with a chat model, and adds a moment at the end of each dictation.
+
+### Dictate with your browser
+
+Chrome, Edge and Safari can write down speech by themselves, free and as you speak. In the setup window, choose {{ui:voice.browser.title}}, then {{ui:voice.browser.use}}. You can also turn on {{ui:voice.browser.row}} in {{ui:settings.title > settings.section.voice}} at any time, even when this Sillage has a provider.
+
+- The choice holds for this device and this browser only. Another one goes on with the provider of this Sillage.
+- The sound does not go through Sillage: it goes to the browser's maker, named next to the switch (Google for Chrome, Microsoft for Edge, Apple for Safari). Parakeet keeps it on Sillage's machine instead.
+- Punctuation and technical terms often come out less well than with a provider.
+- [Voice mode](voice.md) keeps the provider of this Sillage.
+- Without this choice on screen, the browser has no recognition: Firefox by default, and the window of the Desktop app. Some browsers based on Chrome show it but have no service behind it: dictation then says that the browser cannot transcribe.
 
 On a server, open Sillage over HTTPS: browsers do not give the microphone to plain HTTP addresses.

@@ -1,10 +1,10 @@
-import { ApiRequestError } from '../api'
 import { translate } from '../i18n'
 import { correctText } from '../stt'
-import { loudness } from './audio-math'
 import { keepAwake } from './awake'
-import { openMicrophone, type Microphone } from './microphone'
-import { Scribe, type ScribeOptions } from './scribe'
+import { BrowserEar } from './browser-ear'
+import { EarError, type Ear } from './ear'
+import { RecordingEar } from './recording-ear'
+import type { ScribeOptions } from './scribe'
 
 export type DictationState =
   | 'idle'
@@ -22,6 +22,8 @@ const TAIL_MS = 200
 const CORRECTION_MS = 30_000
 
 interface DictationOptions extends ScribeOptions {
+  /** The browser listens, rather than the instance's provider. */
+  browser: boolean
   /** The instance has a model to correct dictated text. */
   corrected: boolean
 }
@@ -37,15 +39,13 @@ interface DictationEvents {
 /** One dictation, from the microphone to its text. It knows nothing of where the words go. */
 export class Dictation {
   private state: DictationState = 'idle'
-  private readonly scribe: Scribe
-  private context: AudioContext | null = null
-  private microphone: Microphone | null = null
+  private readonly ear: Ear
   private letSleep = () => {}
-  private peak = 0
   private over = false
 
   constructor(private readonly options: DictationOptions, private readonly events: DictationEvents) {
-    this.scribe = new Scribe(options, (words) => { if (!this.over) events.onWords(words) })
+    const onWords = (words: string) => { if (!this.over) events.onWords(words) }
+    this.ear = options.browser ? new BrowserEar(options.language, onWords) : new RecordingEar(options, onWords)
   }
 
   /** Must run inside the tap that asked for it. */
@@ -53,20 +53,13 @@ export class Dictation {
     // Browsers hide the microphone from pages served over plain HTTP: no permission was refused.
     if (!window.isSecureContext) return this.end(translate('composer.dictate.insecure'))
     this.set('starting')
-    // Created and resumed before awaiting anything: afterwards the tap no longer counts, and mobile
-    // Safari and Chrome Android leave the sound suspended.
-    const context = new AudioContext()
-    this.context = context
-    void context.resume().catch(() => {})
     try {
-      this.microphone = await openMicrophone(context, (frame) => this.hear(frame), () => void this.finish())
-    } catch {
-      if (!this.over) this.end(translate('composer.dictate.denied'))
+      await this.ear.open(() => void this.finish())
+    } catch (err) {
+      if (!this.over) this.end(reasonOf(err))
       return
     }
-    if (this.over) return this.release()
-    // A phone call or another app takes the sound away: what was said by then is kept.
-    context.onstatechange = () => { if (context.state !== 'running') void this.finish() }
+    if (this.over) return
     this.letSleep = keepAwake()
     this.set('recording')
   }
@@ -78,10 +71,14 @@ export class Dictation {
     await new Promise((resolve) => setTimeout(resolve, TAIL_MS))
     this.release()
     if (this.over) return
-    const words = await this.scribe.finish()
+    let words: string
+    try {
+      words = await this.ear.finish()
+    } catch (err) {
+      if (!this.over) this.end(reasonOf(err))
+      return
+    }
     if (this.over) return
-    const { error } = this.scribe
-    if (error) return this.end(error instanceof ApiRequestError ? error.message : translate('composer.dictate.failed'))
     if (words && this.options.corrected) {
       this.set('correcting')
       const { language, projectId } = this.options
@@ -104,27 +101,16 @@ export class Dictation {
   cancel(): void {
     this.over = true
     this.release()
-    this.scribe.close()
+    this.ear.close()
   }
 
   /** The loudest moment since the last call, 0 to 1. */
   takeLevel(): number {
-    const { peak } = this
-    this.peak = 0
-    return peak
-  }
-
-  private hear(frame: Float32Array): void {
-    this.peak = Math.max(this.peak, loudness(frame))
-    this.scribe.hear(frame)
+    return this.ear.takeLevel()
   }
 
   private release(): void {
-    this.microphone?.stop()
-    this.microphone = null
-    if (this.context) this.context.onstatechange = null
-    void this.context?.close().catch(() => {})
-    this.context = null
+    this.ear.release()
     this.letSleep()
     this.letSleep = () => {}
   }
@@ -141,3 +127,5 @@ export class Dictation {
     if (!this.over) this.events.onState(state)
   }
 }
+
+const reasonOf = (err: unknown): string => (err instanceof EarError ? err.message : translate('composer.dictate.failed'))

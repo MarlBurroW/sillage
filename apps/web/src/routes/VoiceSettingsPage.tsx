@@ -18,19 +18,20 @@ import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settin
 import { FeatureSwitch } from '../components/features/FeatureSwitch'
 import { Banner, Button, ConfirmDialog, cx, EmptyState, IconButton, Switch, Tabs } from '../components/ui'
 import type { ConnectDialogProps } from '../components/voice/ConnectDialog'
-import { CuesRow, DictationStatusRow, JobRow, ListeningModelRow, SpeechModelRow, SpokenLanguageRow, TurnRows, VoiceRows } from '../components/voice/VoiceControls'
+import { BrowserDictationRow, CuesRow, DictationStatusRow, JobRow, ListeningModelRow, SpeechModelRow, SpokenLanguageRow, TurnRows, VoiceRows } from '../components/voice/VoiceControls'
 import { useAppSettings } from '../lib/app-settings'
 import { useTranslate } from '../lib/i18n'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { useCurrentUser } from '../lib/session'
 import { jobNames, useUpdateVoice } from '../lib/voice/api'
+import { dictationBrowser, useBrowserDictates } from '../lib/voice/dictation-choice'
 import { useParakeet } from '../lib/voice/parakeet'
 
 const ConnectDialog = lazyWithReload(() => import('../components/voice/ConnectDialog'))
 
 type Section = 'mode' | 'providers'
 const SECTIONS: Section[] = ['mode', 'providers']
-type Connect = Pick<ConnectDialogProps, 'needs' | 'provider' | 'jobs'>
+type Connect = Pick<ConnectDialogProps, 'needs' | 'provider' | 'jobs' | 'device'>
 
 /**
  * Everything one says to Sillage and hears from it: voice mode, and the providers behind it and
@@ -41,6 +42,7 @@ export function VoiceSettingsPage() {
   const t = useTranslate()
   const { data: me } = useCurrentUser()
   const isAdmin = me?.isAdmin === true
+  const browserDictates = useBrowserDictates()
   const { data: settings } = useAppSettings()
   const [params, setParams] = useSearchParams()
   const [connect, setConnect] = useState<Connect & { open: boolean }>({ open: false, needs: [] })
@@ -60,23 +62,30 @@ export function VoiceSettingsPage() {
       <SettingsHeader title={t('settings.section.voice')} description={t('settings.section.voice.description')} hint={t('voice.connect.hint')} />
       <FeatureSwitch id="voice" />
 
-      {!hears && !speaks ? (
+      {!hears && !speaks ? <>
         <EmptyState
           icon={<AudioLines size={22} />}
           title={t(isAdmin ? 'voice.empty.title' : 'voice.unconfigured.title')}
           description={t(isAdmin ? 'voice.empty.body' : 'voice.unconfigured.body')}
           action={isAdmin ? (
             <div className="flex flex-wrap justify-center gap-2">
-              <Button size="sm" variant="secondary" icon={<Mic size={15} />} onClick={() => open({ needs: ['listening'] })}>{t('voice.connect.title.dictation')}</Button>
+              <Button size="sm" variant="secondary" icon={<Mic size={15} />} onClick={() => open({ needs: ['listening'], device: true })}>{t('voice.connect.title.dictation')}</Button>
               <Button size="sm" icon={<AudioLines size={15} />} onClick={() => open({ needs: VOICE_JOBS })}>{t('voice.connect.title.mode')}</Button>
             </div>
           ) : undefined}
         />
-      ) : (
+        {dictationBrowser ? (
+          <SettingsGroup>
+            <BrowserDictationRow />
+            {browserDictates ? <SpokenLanguageRow /> : null}
+          </SettingsGroup>
+        ) : null}
+      </> : (
         <>
           <SettingsGroup>
             <SpokenLanguageRow />
-            {listening && speaks && (!isAdmin || section === 'mode') ? <DictationStatusRow listening={listening} /> : null}
+            {listening && speaks && !browserDictates && (!isAdmin || section === 'mode') ? <DictationStatusRow listening={listening} /> : null}
+            <BrowserDictationRow />
           </SettingsGroup>
           {isAdmin ? (
             <Tabs<Section>

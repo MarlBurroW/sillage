@@ -113,7 +113,7 @@ try {
   const errors = []
   const signIn = async (browser, options, language = 'fr') => {
     const context = await browser.newContext({ locale: 'fr-FR', serviceWorkers: 'block', ...options })
-    await context.addInitScript((locale) => { localStorage.setItem('sillage.locale', locale); localStorage.setItem('sillage.theme', 'dark') }, language)
+    await context.addInitScript((locale) => { localStorage.setItem('sillage.locale', locale); localStorage.setItem('sillage.theme', 'dark'); delete window.webkitSpeechRecognition; delete window.SpeechRecognition }, language)
     assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
     assert.ok((await context.request.patch(`${base}/api/me/settings`, { data: { whatsNew: { lastSeenVersion: null, showAfterUpdate: false }, onboarding: { completedAt: Date.now() } } })).ok())
     const page = await context.newPage()
@@ -160,7 +160,8 @@ try {
   const project = (await (await page.request.get(`${base}/api/projects`)).json()).find((entry) => entry.name === 'Nimbus')
   const draft = `${base}/p/${project.id}/c/new?agent=claude`
 
-  // Another account is told whom to ask, with no form to fill.
+  // Another account is told whom to ask, with no form to fill. Its own browser could listen
+  // (browser-dictation-ui-check): here it cannot.
   const asMember = async (route) => {
     const response = await route.fetch()
     const body = await response.json()

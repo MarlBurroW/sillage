@@ -202,7 +202,7 @@
 <ul>
 <li><strong>Send without stopping first</strong>: press <kbd>Enter</kbd>. The message waits for your last words, then leaves.</li>
 <li><strong>Go on by hand</strong>: type. The microphone closes, and what you said stays in place.</li>
-<li>The bar under the field shows the time and the sound level. If no sound arrives, it tells you to check the microphone.</li>
+<li>The bar under the field shows the time and, unless your browser does the listening, the sound level. If no sound arrives, it tells you to check the microphone.</li>
 <li>If the connection drops, keep talking: Sillage keeps the sound, and writes what is missing once it is back.</li>
 </ul>
 <p>Providers marked <span class="ui-path"><span class="ui">Live</span></span> write as you speak. The others transcribe the whole dictation when you stop.</p>
@@ -210,7 +210,7 @@
 <p>Your browser asks for microphone access the first time; if you refuse, dictation reports it.</p>
 <p>Your voice goes from the browser to the Sillage server, which passes it on to the provider that listens. When <span class="ui-path"><span class="ui">Correction</span></span> is on, a chat model then sets technical terms and punctuation right, once you are done. In a project, it is given the current branch and a short glossary (names and technical terms read from files such as <code>README.md</code>, <code>CLAUDE.md</code> or <code>package.json</code>), so that your code's vocabulary comes out right. Press <kbd>Enter</kbd> a second time to send without waiting for it.</p>
 <h3 id="set-up-dictation" data-alternate="configurer-la-dictee">Set up dictation<a class="anchor" href="#set-up-dictation" aria-label="Link to this section">#</a></h3>
-<p>Dictation only needs a <span class="ui-path"><span class="ui">Speech-to-text provider</span></span>. An administrator sets it up for the whole instance. Other accounts see whom to ask.</p>
+<p>Dictation only needs a <span class="ui-path"><span class="ui">Speech-to-text provider</span></span>. An administrator sets it up for the whole instance. Other accounts see whom to ask. In a browser that can listen by itself, any account may also <a href="#dictate-with-your-browser">dictate with it</a>, with nothing to set up.</p>
 <ol>
 <li>Click the microphone in the composer. If no provider is connected yet, you can also open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Voice</span></span> and choose <span class="ui-path"><span class="ui">Set up dictation</span></span>.</li>
 <li>Sillage suggests Parakeet: free, without an account, it runs on Sillage's own machine and shows the text when you stop dictating. Click <span class="ui-path"><span class="ui">Install</span></span> and wait for the download. To see the words as you speak, pick a provider marked <span class="ui-path"><span class="ui">Live</span></span>.</li>
@@ -222,6 +222,15 @@
 <li><span class="ui-path"><span class="ui">Spoken language</span></span>: the one you dictate in, which may differ from the interface's. Each account sets its own.</li>
 <li><span class="ui-path"><span class="ui">Speech to text</span></span>, under <span class="ui-path"><span class="ui">Providers</span></span>: the provider that writes what you say, the same for dictation and voice mode. Administrators choose it.</li>
 <li><span class="ui-path"><span class="ui">Correction</span></span>, in the same place. It needs Mistral, Google, or a server of yours with a chat model, and adds a moment at the end of each dictation.</li>
+</ul>
+<h3 id="dictate-with-your-browser" data-alternate="dicter-avec-ton-navigateur">Dictate with your browser<a class="anchor" href="#dictate-with-your-browser" aria-label="Link to this section">#</a></h3>
+<p>Chrome, Edge and Safari can write down speech by themselves, free and as you speak. In the setup window, choose <span class="ui-path"><span class="ui">This browser</span></span>, then <span class="ui-path"><span class="ui">Use this browser</span></span>. You can also turn on <span class="ui-path"><span class="ui">Dictate with this browser</span></span> in <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Voice</span></span> at any time, even when this Sillage has a provider.</p>
+<ul>
+<li>The choice holds for this device and this browser only. Another one goes on with the provider of this Sillage.</li>
+<li>The sound does not go through Sillage: it goes to the browser's maker, named next to the switch (Google for Chrome, Microsoft for Edge, Apple for Safari). Parakeet keeps it on Sillage's machine instead.</li>
+<li>Punctuation and technical terms often come out less well than with a provider.</li>
+<li><a href="voice.html">Voice mode</a> keeps the provider of this Sillage.</li>
+<li>Without this choice on screen, the browser has no recognition: Firefox by default, and the window of the Desktop app. Some browsers based on Chrome show it but have no service behind it: dictation then says that the browser cannot transcribe.</li>
 </ul>
 <p>On a server, open Sillage over HTTPS: browsers do not give the microphone to plain HTTP addresses.</p>
         </div>
