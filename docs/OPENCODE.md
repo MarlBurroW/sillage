@@ -7,7 +7,7 @@ with an SSE stream. It speaks both OpenCode majors, which ship different servers
 |---|---|---|
 | Distribution | npm `opencode-ai` | npm `@opencode/cli` |
 | API | `/session/...`, stream `GET /event` | `/api/...`, stream `GET /api/event` |
-| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.6.6**) |
+| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.6.7**) |
 | Runner | `agents/opencode/runner.ts` | `agents/opencode/v2/runner.ts` |
 | Journal `rawFormat` | `opencode-server@v1` | `opencode-server@v2` |
 
@@ -20,7 +20,7 @@ session without restarting Sillage. Majors above 2 are rejected with
 Catalog, command and fork probes follow the same detection.
 
 Sillage installs and recommends OpenCode 2 (`PREFERRED_CLI_RELEASES`:
-`@opencode/cli` 2.6.6). 1.x stays supported (`alsoSupported`: no version
+`@opencode/cli` 2.6.7). 1.x stays supported (`alsoSupported`: no version
 warning), and Settings › OpenCode › General offers the update, with a note on the
 history migration below. Both packages claim the `opencode` command, so npm
 refuses to install one over the other (EEXIST): the installer first removes the
@@ -370,6 +370,18 @@ panel (2.x has no todo tool), and calls made inside Code Mode's `execute`, shown
 one call.
 
 ## Verification
+
+On December 23, 2026, OpenCode **2.6.7** (Linux x64, data directories isolated)
+removed experiments Sillage never turned on: environment secrets (`/api/experimental/secret`,
+`request_secret`, the `env_secret.updated` event), `idle_compaction` and the `wait` tool. The
+runner still ignores `env_secret.*`, which 2.5.1 to 2.6.6 can send. No new event, route or
+error kind. The `persistent` variant, so far limited to OpenAI's own provider, now comes with
+any Responses model whose catalog entry supports it; Sillage lists variants as they come, so
+it appears among the effort levels. It gives the model a 24-hour budget and tells it to use
+it. A provider behind a company identity (OpenID Connect) now always reports
+`experimental.status: needs_auth` on the integration until someone signs in; Sillage reads
+that status on connections only and shows such a provider as not connected. A real turn on
+the free `opencode/big-pickle` (edit, permission) emitted no event the runner does not know.
 
 On December 21, 2026, OpenCode **2.6.6** (Linux x64, data directories isolated)
 changed only the experimental GUI plugin route of the API (`GET /api/plugin/gui` takes

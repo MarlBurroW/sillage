@@ -116,7 +116,7 @@ const NOISE = [
   // Resume handle of a durable tool (2.4.5), kept for OpenCode's own restarts; the call's
   // input and result still arrive through called/success/failed.
   'session.tool.durable',
-  // Write-only environment secrets (2.5.1), behind a flag Sillage leaves off.
+  // Write-only environment secrets (2.5.1, removed in 2.6.7), behind a flag Sillage leaves off.
   'env_secret.',
   // Index of a session's images, videos and documents (2.6.0), behind the session_asset flag
   // Sillage leaves off; the files themselves still arrive with their tool results.

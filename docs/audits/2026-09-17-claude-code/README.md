@@ -967,3 +967,16 @@ end together; fast mode staying on for the rest of the turn after being switched
 message failing after a command printed NUL bytes (`find -print0`) behind some gateways; auto mode
 asking for reads through a symlink out of the working directories; `/usage` token totals counted
 two to three times.
+
+## December 23, 2026 addendum: target 2.1.357
+
+The scheduled watch bumps the target from 2.1.355 to 2.1.357 and the SDK to `^0.3.357`. The release
+notes of 2.1.356 and 2.1.357 only say "Bug fixes and reliability improvements", and `sdk.d.ts` and
+`sdk-tools.d.ts` are identical between SDK 0.3.355 and 0.3.357: no new setting, control request or
+stream message to map. The `mcpServersDelivery` and `settingsDelivery` floors are therefore
+unchanged (2.1.326 and 2.1.327). The host's native binary and the managed prefix are both 2.1.355.
+
+Probe: downloaded binaries 2.1.355 and 2.1.357 under `/var/tmp`, SDK 0.3.357, empty
+`CLAUDE_CONFIG_DIR`, a local fake Messages API, `permissionMode: 'default'` with a `canUseTool`
+callback. With both binaries `echo $HOME` reaches the callback and the turn completes, with the same
+stream messages and fields.

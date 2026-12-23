@@ -23,6 +23,7 @@ import type {
   AgentMessageDeltaNotification,
   AccountUpdatedNotification,
   ConfigReadResponse,
+  ConfigRequirementsReadResponse,
   DeprecationNoticeNotification,
   ReviewStartResponse,
   ReviewTarget,
@@ -120,11 +121,19 @@ type ExperimentalTurnStartParams = TurnStartParams & {
 interface CliDefaults {
   networkAccess: boolean
   serviceTier: string | null
-  /** config.toml's `approvals_reviewer`; null without one, where Codex reviews with the user. */
+  /**
+   * config.toml's `approvals_reviewer`, else the user; null when a managed requirement forbids that
+   * reviewer, which leaves the choice to Codex.
+   */
   approvalsReviewer: ApprovalsReviewer | null
 }
 
-const NO_CLI_DEFAULTS: CliDefaults = { networkAccess: false, serviceTier: null, approvalsReviewer: null }
+const NO_CLI_DEFAULTS: CliDefaults = { networkAccess: false, serviceTier: null, approvalsReviewer: 'user' }
+
+/** The experimental API returns the allowed reviewers (probed on 0.180.0), but generate-ts omits them. */
+type ExperimentalRequirements = ConfigRequirementsReadResponse['requirements'] & {
+  allowedApprovalsReviewers?: ApprovalsReviewer[] | null
+}
 
 /**
  * Codex's native code review (`/review` in its TUI), offered as a slash command: the message goes
@@ -284,17 +293,10 @@ export class CodexRunner implements AgentRunner {
   private goal: ThreadGoal | null = null
   /**
    * config.toml values as the CLI resolves them for this cwd and home, read once per process: what
-   * the `CLI_DEFAULT` network access and service tier apply. A promise so the read overlaps thread
-   * startup instead of delaying it; settled long before the first turn/start needs it.
+   * the `CLI_DEFAULT` network access, service tier and approvals reviewer apply. A promise so the
+   * read overlaps the rest of the startup; opening the thread waits for it (about 2 ms).
    */
   private cliDefaults: Promise<CliDefaults> = Promise.resolve(NO_CLI_DEFAULTS)
-  /** The reviewer the thread runs with, as thread/start, thread/resume and settings updates report it. */
-  private threadReviewer: ApprovalsReviewer | null = null
-  /**
-   * The reviewer Codex picks when told nothing: a fresh thread started without one reports it
-   * (managed requirements included); otherwise config.toml's, else `user`.
-   */
-  private cliReviewer: ApprovalsReviewer | null = null
 
   /** See AgentRunner: update this.config only after successful application. */
   get appliedConfig(): AgentConfig {
@@ -342,15 +344,15 @@ export class CodexRunner implements AgentRunner {
   }
 
   /**
-   * Reviewer sent on turn/start. Probed on codex-cli 0.178.0: the value applies to the thread from
-   * then on, persists in its rollout (a resume in a new process reports it), and an omitted or null
-   * field keeps it. So `CLI_DEFAULT` sends nothing while the thread already runs with the CLI's
-   * reviewer, and sends that reviewer explicitly to undo an earlier choice.
+   * Reviewer sent when the thread opens and on every turn, explicit for `CLI_DEFAULT` too. Left
+   * unset, Codex picks one itself, and that pick moves between releases: `auto_review` for
+   * workspace-write with on-request approvals in 0.175, `user` in 0.176, `auto_review` again in
+   * 0.180. A CLI update must not take the user's approvals away without them choosing it. Probed on
+   * codex-cli 0.178.0: the value persists in the thread and an omitted or null field keeps it, so
+   * sending it also undoes an earlier choice.
    */
   private async approvalsReviewer(): Promise<ApprovalsReviewer | null> {
-    if (this.config.approvalsReviewer) return this.config.approvalsReviewer
-    const cli = this.cliReviewer ?? (await this.cliDefaults).approvalsReviewer ?? 'user'
-    return this.threadReviewer !== null && this.threadReviewer !== cli ? cli : null
+    return this.config.approvalsReviewer || (await this.cliDefaults).approvalsReviewer
   }
 
   /**
@@ -388,19 +390,37 @@ export class CodexRunner implements AgentRunner {
   }
 
   /**
-   * Codex's own defaults when the read fails or a key is absent: no network, standard speed.
+   * Defaults when the read fails or a key is absent: no network, standard speed, the user reviews.
    * Passing cwd includes project layers, as the CLI would see them for this conversation.
    */
   private async readCliDefaults(client: CodexAppServerClient): Promise<CliDefaults> {
     try {
-      const { config } = await client.call<ConfigReadResponse, 'config/read'>('config/read', { cwd: this.ctx.cwd })
+      const [{ config }, allowed] = await Promise.all([
+        client.call<ConfigReadResponse, 'config/read'>('config/read', { cwd: this.ctx.cwd }),
+        this.allowedReviewers(client),
+      ])
+      const reviewer = config?.approvals_reviewer ?? 'user'
       return {
         networkAccess: config?.sandbox_workspace_write?.network_access === true,
         serviceTier: config?.service_tier || null,
-        approvalsReviewer: config?.approvals_reviewer ?? null,
+        approvalsReviewer: !allowed || allowed.includes(reviewer) ? reviewer : null,
       }
     } catch {
       return NO_CLI_DEFAULTS
+    }
+  }
+
+  /**
+   * Reviewers a managed requirement allows, null without one. Probed on codex-cli 0.180.0: a turn
+   * naming another reviewer is refused (« invalid thread settings override »), and config/read does
+   * not show the requirement.
+   */
+  private async allowedReviewers(client: CodexAppServerClient): Promise<ApprovalsReviewer[] | null> {
+    try {
+      const { requirements } = await client.call<ConfigRequirementsReadResponse, 'configRequirements/read'>('configRequirements/read', undefined)
+      return (requirements as ExperimentalRequirements | null)?.allowedApprovalsReviewers ?? null
+    } catch {
+      return null
     }
   }
 
@@ -490,12 +510,13 @@ export class CodexRunner implements AgentRunner {
     // carrying default runs in Default (and the reverse); the restored mode only applies to a turn
     // that omits the field. Sillage always sends it (see collaborationMode()), so the composer's
     // mode is the one that runs and there is no mismatch to align or report.
+    const approvalsReviewer = await this.approvalsReviewer()
     const started = this.ctx.resumeSessionId
       ? await this.client.call<ThreadResumeResponse, 'thread/resume'>('thread/resume', {
           threadId: this.ctx.resumeSessionId,
           cwd: this.ctx.cwd,
           approvalPolicy: this.approvalPolicy(),
-          approvalsReviewer: this.config.approvalsReviewer || null,
+          approvalsReviewer,
           sandbox: this.config.sandbox,
           model: this.config.model,
           config: threadConfig,
@@ -508,7 +529,7 @@ export class CodexRunner implements AgentRunner {
       : await this.client.call<ThreadStartResponse, 'thread/start'>('thread/start', {
           cwd: this.ctx.cwd,
           approvalPolicy: this.approvalPolicy(),
-          approvalsReviewer: this.config.approvalsReviewer || null,
+          approvalsReviewer,
           sandbox: this.config.sandbox,
           model: this.config.model,
           config: threadConfig,
@@ -517,9 +538,6 @@ export class CodexRunner implements AgentRunner {
 
     this.threadId = started.thread.id
     this.threadModel = started.model
-    this.threadReviewer = started.approvalsReviewer ?? null
-    // A resumed thread reports its own reviewer, which may be an earlier choice, not the CLI's.
-    if (!this.ctx.resumeSessionId && !this.config.approvalsReviewer) this.cliReviewer = started.approvalsReviewer ?? null
     this.ctx.setAgentSessionId(started.thread.id)
     this.ctx.emit(
       {
@@ -782,7 +800,6 @@ export class CodexRunner implements AgentRunner {
         const model = p.threadSettings.model
         if (this.threadModel && model !== this.threadModel) this.notice('codex_model_changed', `Codex model: ${model}`, 'info', { model })
         this.threadModel = model
-        this.threadReviewer = p.threadSettings.approvalsReviewer
         return
       }
 
@@ -1210,14 +1227,13 @@ export class CodexRunner implements AgentRunner {
     if (!this.client || !this.threadId) throw new Error('The Codex session is closed.')
     // Configuration travels per turn as defined by the protocol,
     // making setting changes immediate.
-    const approvalsReviewer = await this.approvalsReviewer()
     const turn = await this.client.callExperimental<TurnStartResponse>('turn/start', {
       threadId: this.threadId,
       clientUserMessageId,
       input,
       cwd: this.ctx.cwd,
       approvalPolicy: this.approvalPolicy(),
-      approvalsReviewer,
+      approvalsReviewer: await this.approvalsReviewer(),
       sandboxPolicy: await this.sandboxPolicy(),
       model: this.config.model,
       serviceTier: await this.serviceTier(),
@@ -1227,7 +1243,6 @@ export class CodexRunner implements AgentRunner {
       summary: 'auto',
       collaborationMode: this.collaborationMode(),
     } satisfies ExperimentalTurnStartParams)
-    if (approvalsReviewer) this.threadReviewer = approvalsReviewer
     // Notifications can precede RPC responses, including completion.
     if (turn.turn.status === 'inProgress' && !this.completedTurns.has(turn.turn.id)) {
       // Some versions respond without turn/started notifications.

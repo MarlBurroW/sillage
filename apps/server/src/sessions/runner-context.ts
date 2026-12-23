@@ -47,6 +47,7 @@ import { welcomePlan } from '../welcome/plan.js'
 import { BENCHMARK_RUN_NOTE } from '../benchmarks/run-note.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import { WELCOME_TOOLS_OFF, welcomeToolDecision } from '../welcome/policy.js'
+import { isReviewWriter, reviewToolDecision } from '../review-guides/policy.js'
 import { linkedWorktreePaths } from '../worktrees/linked.js'
 import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import type { SessionAccounts } from './session-accounts.js'
@@ -189,10 +190,12 @@ export class RunnerContextFactory {
     // Whether this launch's CLI holds the `sillage-browser` server, as its servers were last
     // resolved (at launch, and again when a live change adds it), and the browser note the agent
     // last got: a new one goes out whenever that changes, rather than once per launch (card #234).
+    // Reads a change to write its guide: its own two tools, and no question to the person.
+    const reviewing = isReviewWriter(this.db, conversationId)
     let browserGiven = false
     let browserNoteKey: string | null = null
     const agentBrowserNote = (): string | null => {
-      if (!this.browsers || conversation.welcome) return null
+      if (!this.browsers || conversation.welcome || reviewing) return null
       let key: string
       let text: () => string | null
       if (browserGiven) {
@@ -228,7 +231,7 @@ export class RunnerContextFactory {
     // The welcome conversation works with Sillage's tools alone (`welcome/policy.ts`), so no browser.
     // An account that switched the feature off is not even offered it.
     const userSettings = readUserSettings(this.db, conversation.userId)
-    const userBrowserTier: UserBrowserTier = !this.userBrowsers || !toolFamilies.userBrowser || conversation.benchmarkId || conversation.welcome
+    const userBrowserTier: UserBrowserTier = !this.userBrowsers || !toolFamilies.userBrowser || conversation.benchmarkId || conversation.welcome || reviewing
       || !featureOn(userSettings, 'userBrowser')
       ? 'off'
       : this.userBrowsers.hasDevices(conversation.userId) ? 'tools' : 'offer'
@@ -237,7 +240,7 @@ export class RunnerContextFactory {
     // same tools and context, so none.
     const capabilities = instanceCapabilities(INSTANCE_PROFILE)
     const requestable = conversation.benchmarkId ? [] : requestableFeatures(userSettings, capabilities)
-    const proposable = conversation.benchmarkId ? [] : proposableFeatures(userSettings, capabilities)
+    const proposable = conversation.benchmarkId || isReviewWriter(this.db, conversationId) ? [] : proposableFeatures(userSettings, capabilities)
     const memoryDir = () => {
       // Benchmark runs share nothing: a variant that read what the previous one wrote would
       // not be measured on the same prompt.
@@ -311,9 +314,10 @@ export class RunnerContextFactory {
           ],
           familyTable: families ? familyTableForMcp() : undefined,
           welcome: conversation.welcome,
+          review: reviewing,
         })
         // Other servers would only offer tools the welcome policy refuses, and crowd its plan.
-        if (conversation.welcome) {
+        if (conversation.welcome || reviewing) {
           this.browsers?.recordAgentTools(conversationId, false)
           return { servers: builtin ? [builtin] : [], failures: [] }
         }
@@ -506,7 +510,7 @@ export class RunnerContextFactory {
       },
 
       // The welcome conversation never asks: Sillage's tools run, the rest is refused.
-      ...(conversation.welcome ? { autoPermission: welcomeToolDecision } : {}),
+      ...(conversation.welcome ? { autoPermission: welcomeToolDecision } : reviewing ? { autoPermission: reviewToolDecision } : {}),
     }
   }
 }

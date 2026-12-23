@@ -1,3 +1,5 @@
+import { headStart } from './head.js'
+
 /**
  * Element picker injected into HTML pages of previews opened from Sillage (never public demo
  * links). Sillage's panel and the preview are different origins, so they talk by `postMessage`:
@@ -102,9 +104,6 @@ export const PICKER_SCRIPT = `(() => {
 const TAG = `<script src="${PICKER_PATH}"></script>`
 
 export function injectPicker(html: string): string {
-  const head = /<head[^>]*>/i.exec(html)
-  if (head) return html.slice(0, head.index + head[0].length) + TAG + html.slice(head.index + head[0].length)
-  const doctype = /<!doctype[^>]*>/i.exec(html)
-  if (doctype) return html.slice(0, doctype.index + doctype[0].length) + TAG + html.slice(doctype.index + doctype[0].length)
-  return TAG + html
+  const at = headStart(html) ?? 0
+  return html.slice(0, at) + TAG + html.slice(at)
 }

@@ -4,9 +4,11 @@ import { GitBranch, Loader, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { GitActionDto } from '@sillage/protocol'
 import type { TurnCheckpoint } from '../../lib/chat-fold'
+import { useConversation } from '../../lib/conversations'
+import { useReviewGuides } from '../../lib/review-guides'
 import { useGitAction, useGitStatus, useRefreshGit } from '../../lib/git'
 import { useTranslate } from '../../lib/i18n'
-import { clearCheckpoint, usePanelCheckpoint } from '../../lib/panel'
+import { clearCheckpoint, clearReviewGuide, usePanelCheckpoint, usePanelReviewGuide } from '../../lib/panel'
 import { RestoreCheckpointDialog } from '../chat/RestoreCheckpointDialog'
 import { Banner, Button, EmptyState, IconButton } from '../ui'
 import { BranchesSection } from './git/BranchesSection'
@@ -15,6 +17,7 @@ import { CommitsSection } from './git/CommitsSection'
 import { GitContext, type GitNotice } from './git/context'
 import { OperationBanner, RepoHeader } from './git/RepoHeader'
 import { StashesSection } from './git/StashesSection'
+import { ReviewGuideView } from './git/ReviewGuideView'
 import { TurnChangesView } from './git/TurnChangesView'
 
 /** Keep the graph in place while inspecting commits or preparing the next. */
@@ -42,6 +45,10 @@ export function GitPane({
   // Thread-selected turn if it belongs to this conversation.
   const checkpointKey = usePanelCheckpoint()
   const checkpoint = conversationId ? (checkpoints.find((entry) => entry.key === checkpointKey) ?? null) : null
+  const guideId = usePanelReviewGuide()
+  const { data: conversation } = useConversation(conversationId)
+  const { data: guides } = useReviewGuides(conversation)
+  const guide = guides?.find((entry) => entry.id === guideId) ?? null
   const [restoring, setRestoring] = useState<TurnCheckpoint | null>(null)
 
   // Completed turns may commit, switch branches, or rewrite everything: reread.
@@ -59,6 +66,17 @@ export function GitPane({
   }, [notice])
 
   const repo = status.data?.repo ?? null
+
+  // Before the repository's own state: a guide reads frozen trees, even once its worktree is gone.
+  if (guide && conversation) {
+    const { target } = guide
+    const opener = target.scope === 'turn' ? checkpoints.find((entry) => entry.key === target.turnKey)?.openerText : null
+    return (
+      <div className="@container flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pb-safe">
+        <ReviewGuideView key={guide.id} guide={guide} conversation={conversation} opener={opener?.replace(/\s+/g, ' ').trim().slice(0, 80) || null} onClose={clearReviewGuide} />
+      </div>
+    )
+  }
 
   return (
     <GitContext.Provider value={{ scope, notify: setNotice, openFile: onOpenFile }}>

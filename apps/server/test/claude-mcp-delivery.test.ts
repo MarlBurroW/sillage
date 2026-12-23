@@ -8,6 +8,7 @@ import { DEFAULT_CLAUDE_CONFIG, type ClaudeConfig, type CliOptions, type McpServ
 import { INITIALIZE_DELIVERY_MIN_VERSION, SETTINGS_INITIALIZE_MIN_VERSION, mcpServersDelivery, settingsDelivery } from '../src/agents/claude/mcp-delivery.js'
 import { ClaudeRunner } from '../src/agents/claude/runner.js'
 import type { RunnerContext } from '../src/agents/types.js'
+import { reviewToolDecision } from '../src/review-guides/policy.js'
 
 /** MCP secrets off the command line (SDK 0.3.326+), effective permission mode and relayed steering (2.1.332), card #83. */
 
@@ -29,7 +30,7 @@ const server: McpServer = {
 }
 const init = { type: 'system', subtype: 'init', uuid: 'u-init', session_id: 'fixture-session', permissionMode: 'default', cwd: '/', tools: [], model: 'x', mcp_servers: [], slash_commands: [] }
 
-async function setup(t: TestContext, options: { cliVersion?: string | null; env?: Record<string, string>; idle?: unknown[]; config?: Partial<ClaudeConfig>; outputsDir?: string; cliOptions?: CliOptions } = {}) {
+async function setup(t: TestContext, options: { cliVersion?: string | null; env?: Record<string, string>; idle?: unknown[]; config?: Partial<ClaudeConfig>; outputsDir?: string; cliOptions?: CliOptions; autoPermission?: RunnerContext['autoPermission'] } = {}) {
   const cwd = await mkdtemp(join(tmpdir(), 'sillage-claude-delivery-'))
   const traceFile = join(cwd, 'trace.jsonl')
   const events: SillageEvent[] = []
@@ -38,6 +39,7 @@ async function setup(t: TestContext, options: { cliVersion?: string | null; env?
     conversationId: 'test', cwd, config, resumeSessionId: null, attachmentsRoot: cwd,
     ...(options.outputsDir ? { outputsDir: options.outputsDir } : {}),
     ...(options.cliOptions ? { cliOptions: options.cliOptions } : {}),
+    ...(options.autoPermission ? { autoPermission: options.autoPermission } : {}),
     binary: fileURLToPath(new URL('./fixtures/claude-agent.mjs', import.meta.url)),
     processEnv: { CLAUDE_FIXTURE_TRACE: traceFile, CLAUDE_FIXTURE_IDLE_EVENTS: JSON.stringify(options.idle ?? []), ...options.env },
     projectOverview: () => null, maskedInstructionRoots: () => [], memoryDir: () => null,
@@ -93,6 +95,21 @@ test('the owner turning off Claude’s signature reaches the CLI with the launch
   const on = await setup(t, { cliVersion: '9.0.0', env: { CLAUDE_FIXTURE_MCP_APPLIED: 'true' }, cliOptions: { claude: { attribution: true } } })
   const settings = (await on.trace()).find((message) => message.request?.subtype === 'initialize')?.request.settings
   assert.equal('attribution' in (settings ?? {}), false)
+})
+
+test('a session whose permissions Sillage decides ignores the allow rules of local settings', async (t) => {
+  const sent = async (autoPermission?: RunnerContext['autoPermission']) => {
+    const f = await setup(t, { cliVersion: '9.0.0', env: { CLAUDE_FIXTURE_MCP_APPLIED: 'true' }, ...(autoPermission ? { autoPermission } : {}) })
+    const messages = await f.trace()
+    const args: string[] = messages.find((message) => message.type === 'launch')?.args ?? []
+    return { args, all: JSON.stringify(messages) }
+  }
+  const decided = await sent(reviewToolDecision)
+  assert.match(decided.all, /allowManagedPermissionRulesOnly/)
+  assert.ok(decided.args.includes('--setting-sources=user'), decided.args.join(' '))
+  const ordinary = await sent()
+  assert.doesNotMatch(ordinary.all, /allowManagedPermissionRulesOnly/)
+  assert.equal(ordinary.args.includes('--setting-sources=user'), false)
 })
 
 test('a recent CLI receives MCP servers over stdin, never on its command line', async (t) => {

@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { conversations, type Db } from '@sillage/db'
 import { conversationPath, type CliRequestKind, type SillageEvent } from '@sillage/protocol'
 import type { OutgoingNotification } from '../notifications/dispatcher.js'
+import { isReviewWriter } from '../review-guides/policy.js'
 import { subsystemLogger } from '../logging/logger.js'
 
 /** Notifiable events and their meanings. Explicit allowlist rather than implicit rules: notifying every event would make notifications unread. Retain only agent decision requests and turn completions users cannot infer remotely. */
@@ -79,6 +80,8 @@ export async function notifyIfAway(
     // twenty-four times daily. Decision requests always pass,
     // because runs remain blocked until someone responds.
     if (conversation.scheduleId && event.type === 'turn.completed') return
+    // A guided review announces itself, on the conversation it reviews.
+    if (event.type === 'turn.completed' && isReviewWriter(db, conversationId)) return
     const request = REQUEST_KINDS[event.type]
 
     // Visible target conversation: nothing. Visible elsewhere: request toasts only,

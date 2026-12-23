@@ -62,6 +62,7 @@ import { useThreadPositioning } from './conversation/use-thread-positioning'
 import { useThreadWindow } from './conversation/use-thread-window'
 import { useTurnNavigation } from './conversation/use-turn-navigation'
 import { queryKeys } from '../lib/query-keys'
+import { hasChanges } from '../lib/checkpoints'
 
 const VoiceMode = lazyWithReload(() => import('../components/voice/VoiceMode'))
 
@@ -386,6 +387,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
           canMove={canMove}
           canAskAside={canAskAside}
           turnOpen={turnOpen}
+          lastChangeKey={stream.state.checkpoints.findLast(hasChanges)?.key ?? null}
           compact={actions.compact}
           showCard={showCard}
           dialogs={dialogs}

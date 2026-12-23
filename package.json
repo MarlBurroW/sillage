@@ -114,6 +114,7 @@
     "test:update-prompt-ui": "node scripts/update-prompt-ui-check.mjs",
     "test:tool-styles-ui": "node scripts/tool-styles-ui-check.mjs",
     "test:thinking-ui": "node scripts/thinking-ui-check.mjs",
+    "test:review-guide-ui": "node scripts/review-guide-ui-check.mjs",
     "test:pr-watch-ui": "node scripts/pr-watch-ui-check.mjs",
     "test:worktrees-ui": "node scripts/worktree-status-ui-check.mjs",
     "test:workflow-progress-ui": "node scripts/workflow-progress-ui-check.mjs",

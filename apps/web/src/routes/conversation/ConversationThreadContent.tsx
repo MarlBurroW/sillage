@@ -13,6 +13,7 @@ import { Banner, EmptyState, cx } from '../../components/ui'
 import type { MessageItem, TurnCheckpoint } from '../../lib/chat-fold'
 import { useTranslate } from '../../lib/i18n'
 import { showCheckpoint } from '../../lib/panel'
+import { useReviewAction } from '../../lib/review-guides'
 import type { ThreadWindow } from '../../lib/thread-window'
 import type { ChatStream } from '../../lib/use-chat-stream'
 import { WorkflowTasksContext, type workflowTasksByToolCall } from '../../lib/workflows'
@@ -70,6 +71,7 @@ export function ConversationThreadContent({
   concentration: boolean
 }) {
   const t = useTranslate()
+  const review = useReviewAction(conversation)
 
   return (
     <div
@@ -125,6 +127,7 @@ export function ConversationThreadContent({
           anchors={turnAnchors}
           checkpoints={stream.state.checkpoints}
           onShowChanges={(checkpoint) => showCheckpoint(checkpoint.key)}
+          reviewOf={(checkpoint) => review({ scope: 'turn', turnKey: checkpoint.key })}
           onRestoreCheckpoint={isOwner && !stream.state.turnRunning ? (checkpoint, undo) => onRestoreCheckpoint({ checkpoint, undo }) : undefined}
         />
       </WorkflowTasksContext.Provider>

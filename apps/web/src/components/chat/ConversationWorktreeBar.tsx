@@ -1,9 +1,10 @@
-import { BrushCleaning, FileCheck, FolderGit2, GitBranch } from 'lucide-react'
+import { BrushCleaning, FileCheck, FolderGit2, GitBranch, ListChecks } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { worktreeDisplayState, type ConversationDto } from '@sillage/protocol'
 import { translate, useTranslate } from '../../lib/i18n'
 import { setPanelOpen, setPanelTab } from '../../lib/panel'
+import { useReviewAction } from '../../lib/review-guides'
 import { useConversationWorktree, useWorktreeStatuses } from '../../lib/worktrees'
 import { WatchButton } from '../pull-requests/WatchButton'
 import { WorktreeCleanupDialog } from '../WorktreeCleanupDialog'
@@ -18,6 +19,7 @@ export function ConversationWorktreeBar({ conversation, canClean }: { conversati
   const { data } = useWorktreeStatuses(conversation.projectId)
   const [cleaningPath, setCleaningPath] = useState<string | null>(null)
   const [reviewingPath, setReviewingPath] = useState<string | null>(null)
+  const reviewOf = useReviewAction(conversation)
   const base = data?.base ?? null
   const workingHere = tree?.conversations.some((entry) => entry.id === conversation.id && entry.link === 'worktree')
   // Deleted trees may remain session cwd: report even when absent from Git. Formerly edited-only
@@ -33,6 +35,8 @@ export function ConversationWorktreeBar({ conversation, canClean }: { conversati
       ].filter(Boolean).join(' · ')
     : t('worktrees.conversation.missing')
   const canOpenGit = workingHere && tree?.state !== 'missing'
+  // A merged or empty tree has nothing left to review, but its guide stays within reach.
+  const review = tree && tree.state !== 'missing' ? reviewOf({ scope: 'branch', path: tree.path }) : null
   return (
     <section
       aria-label={t('worktrees.conversation.label')}
@@ -48,6 +52,11 @@ export function ConversationWorktreeBar({ conversation, canClean }: { conversati
         <span className="max-w-full truncate text-[0.6875rem] text-ink-faint">{state}</span>
       </Link>
       <WatchButton conversation={conversation} pull={tree?.pullRequest} />
+      {review && (review.guide || shown === 'unmerged' || shown === 'dirty') ? (
+        <IconButton size="sm" label={t(review.guide ? 'review.open' : 'review.launch.action')} onClick={review.open}>
+          <ListChecks size={14} />
+        </IconButton>
+      ) : null}
       {canOpenGit ? (
         <IconButton size="sm" label={t('worktrees.conversation.git')} onClick={() => { setPanelTab('git'); setPanelOpen(true) }}>
           <GitBranch size={14} />

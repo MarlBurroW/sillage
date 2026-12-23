@@ -5,6 +5,7 @@ import {
   FolderPlus,
   GaugeCircle,
   Info,
+  ListChecks,
   MessageCircleQuestion,
   Search,
   Share2,
@@ -16,6 +17,8 @@ import type { ConversationDto, ConversationStatus } from '@sillage/protocol'
 import { interruptConversation } from '../../lib/conversations'
 import { useFeatures } from '../../lib/features'
 import { useTranslate } from '../../lib/i18n'
+import { useReviewAction } from '../../lib/review-guides'
+import { useConversationWorktree } from '../../lib/worktrees'
 import { usePublishSessionCommands } from '../../lib/session-commands'
 import type { ConversationDialogState } from './use-conversation-dialogs'
 
@@ -36,6 +39,7 @@ export function ConversationCommands({
   canMove,
   canAskAside,
   turnOpen,
+  lastChangeKey,
   compact,
   showCard,
   dialogs,
@@ -49,12 +53,20 @@ export function ConversationCommands({
   canMove: boolean
   canAskAside: boolean
   turnOpen: boolean
+  /** Latest turn that changed files, null when none is loaded. */
+  lastChangeKey: string | null
   compact: () => Promise<void>
   showCard: () => void
   dialogs: ConversationDialogState
 }) {
   const t = useTranslate()
   const features = useFeatures()
+  const reviewOf = useReviewAction(conversation)
+  const tree = useConversationWorktree(conversation)
+  // A worktree is reviewed whole; elsewhere, what the last turn did.
+  const review = tree?.state === 'dirty' || tree?.state === 'unmerged'
+    ? reviewOf({ scope: 'branch', path: tree.path })
+    : lastChangeKey ? reviewOf({ scope: 'turn', turnKey: lastChangeKey }) : null
   usePublishSessionCommands([
     { key: 'find', label: t('conversation.search'), icon: <Search size={15} />, run: () => dialogs.setFindOpen(true) },
     ...(canAskAside
@@ -68,6 +80,7 @@ export function ConversationCommands({
     ...(isOwner && turnOpen
       ? [{ key: 'interrupt', label: t('composer.interrupt'), icon: <Square size={13} />, run: () => void interruptConversation(conversationId) }]
       : []),
+    ...(review ? [{ key: 'review', label: t(review.guide ? 'review.open' : 'review.launch.action'), icon: <ListChecks size={15} />, run: review.open }] : []),
     ...(features('handoff') ? [{ key: 'handoff', label: t('conversation.handoff.menu'), icon: <ArrowRightLeft size={15} />, run: () => dialogs.setHandoffOpen(true) }] : []),
     ...(canMove ? [{ key: 'move', label: t('conversation.move.title'), icon: <FolderInput size={15} />, run: () => dialogs.setMoveProjectOpen(true) }] : []),
     ...(!conversation.projectId

@@ -103,6 +103,7 @@ import { registerTreeRoutes } from './routes/tree.js'
 import { registerUserSettingsRoutes } from './routes/user-settings.js'
 import { registerUserRoutes } from './routes/users.js'
 import { registerPullRequestRoutes } from './routes/pull-requests.js'
+import { registerReviewGuideRoutes } from './routes/review-guides.js'
 import { registerWorktreeRoutes } from './routes/worktrees.js'
 
 /**
@@ -296,6 +297,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   })
   registerWorktreeRoutes(app, ctx, worktreeStatus, worktreeCleanup)
   registerPullRequestRoutes(app, ctx, services.pullRequests)
+  registerReviewGuideRoutes(app, services.reviewGuides)
   registerCardRoutes(app, ctx, attachments, board)
   registerTopicRoutes(app, ctx, services)
   registerBoardLinkRoutes(app, ctx, board)

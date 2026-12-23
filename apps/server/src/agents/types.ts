@@ -109,7 +109,8 @@ export interface RunnerContext {
   accountSignedOut?(): Promise<void>
   /**
    * A decision Sillage takes for this conversation without asking anyone, or null to ask the
-   * person. Only the welcome conversation has one (`welcome/policy.ts`).
+   * person. Only the welcome conversation (`welcome/policy.ts`) and a guided
+   * review's reading session (`review-guides/policy.ts`) have one.
    */
   autoPermission?(toolName: string): PermissionDecision | null
 }

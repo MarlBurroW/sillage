@@ -1,28 +1,19 @@
 import { conversationPath } from '@sillage/protocol'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   agentKindSchema,
-  type AgentConfig,
-  type AgentKind,
   type ConversationDto,
 } from '@sillage/protocol'
-import { AGENT_LABELS, AGENT_META, AgentIcon } from '../AgentIcon'
-import { availabilityOf, catalogModel, unavailableReason, useAgentAvailability, useAgentModels } from '../../lib/agents'
-import { startingConfig } from '../../lib/card-launch'
+import { AGENT_LABELS } from '../AgentIcon'
 import { handoffConversation } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
-import { useProjects } from '../../lib/projects'
-import { useUserSettings } from '../../lib/user-settings'
 import { Banner, Button, ChoiceList, IconButton, Select, cx } from '../ui'
 import { AccountChoice } from './AccountChoice'
-import type { SettingGroup, SettingOption } from './ComposerSettings'
-import { isSearchableModels } from './SettingsPanel'
-import { contextMeta } from './agent-settings'
-import { ModelField } from '../schedule/GroupField'
+import { ModelChoice, useAgentChoice } from './agent-choice'
 import { queryKeys } from '../../lib/query-keys'
 
 /**
@@ -47,64 +38,14 @@ export function HandoffDialog({
   const t = useTranslate()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { data: availability } = useAgentAvailability()
-  const { data: projects } = useProjects()
-  const { data: userSettings } = useUserSettings()
 
-  const others = agentKindSchema.options.filter((agent) => agent !== source.agent)
-  const [chosen, setChosen] = useState<AgentKind | null>(null)
-  // Initially select the first other installed CLI rather than requiring extra clicks from a disabled option.
-  const agent =
-    chosen ??
-    others.find((candidate) => unavailableReason(availabilityOf(availability?.agents, candidate)) === null) ??
-    others[0]!
-
-  const { data: catalog, isPending: modelsPending } = useAgentModels(agent, open)
-  const project = projects?.find((entry) => entry.id === source.projectId)
-  const defaults = useMemo(() => startingConfig(project, userSettings, agent), [project, userSettings, agent])
-  // Like drafts, discard configuration when switching CLIs.
-  const [config, setConfig] = useState<AgentConfig | null>(null)
-  const effective = config?.agent === agent ? config : defaults
+  const others = agentKindSchema.options.filter((candidate) => candidate !== source.agent)
+  const choice = useAgentChoice(source, others, open)
+  const { agent, blocked } = choice
 
   const [budget, setBudget] = useState<number>(DEFAULT_BUDGET)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  const agentOptions = others.map((candidate) => {
-    const entry = availabilityOf(availability?.agents, candidate)
-    return {
-      value: candidate,
-      label: AGENT_LABELS[candidate],
-      hint: unavailableReason(entry) ?? AGENT_META[candidate].blurb,
-      icon: <AgentIcon agent={candidate} size={15} />,
-    }
-  })
-  const selectedAvailability = availabilityOf(availability?.agents, agent)
-  const blocked = unavailableReason(selectedAvailability)
-  // `blocked` stays null while availability loads: usage probes wait until the CLI is known to be
-  // installed, or a disabled one answers with refusals.
-  const usable = selectedAvailability?.installed === true
-
-  const models = catalog?.models ?? []
-  const modelOptions: SettingOption[] = models.map((model) => ({
-    value: model.value,
-    label: model.displayName,
-    hint: [model.description, model.isDefault ? t('composer.model.default') : null].filter(Boolean).join(' · ') || undefined,
-    group: model.group,
-    meta: contextMeta(model.contextWindow, t),
-  }))
-  const resolvedModel = effective.model || models.find((model) => model.isDefault)?.value || ''
-  if (resolvedModel && !catalogModel(models, resolvedModel)) {
-    modelOptions.push({ value: resolvedModel, label: resolvedModel, hint: t('composer.select.saved') })
-  }
-
-  const modelGroup: SettingGroup = {
-    key: 'model',
-    label: t('composer.setting.model'),
-    options: modelOptions,
-    value: resolvedModel,
-    onChange: (model) => setConfig({ ...effective, model } as AgentConfig),
-  }
 
   const budgetOptions = BUDGETS.map((value) => ({
     value: String(value),
@@ -118,7 +59,7 @@ export function HandoffDialog({
     try {
       const created = await handoffConversation(source.id, {
         agent,
-        config: { ...effective, model: resolvedModel } as AgentConfig,
+        config: choice.launchConfig,
         budgetTokens: budget,
       })
       void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
@@ -156,31 +97,14 @@ export function HandoffDialog({
           <ChoiceList
             label={t('conversation.handoff.agent')}
             value={agent}
-            options={agentOptions}
-            onChange={(value) => {
-              setChosen(value)
-              setConfig(null)
-            }}
+            options={choice.agentOptions}
+            onChange={choice.selectAgent}
           />
           {blocked ? <Banner>{blocked}</Banner> : null}
 
-          {isSearchableModels(modelGroup) ? (
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-sm font-medium text-ink-soft">{modelGroup.label}</span>
-              <ModelField group={modelGroup} disabled={blocked !== null} />
-            </div>
-          ) : (
-            <Select
-              label={modelGroup.label}
-              value={resolvedModel}
-              options={modelOptions}
-              placeholder={modelsPending ? t('conversation.handoff.modelsLoading') : undefined}
-              disabled={modelOptions.length === 0 || blocked !== null}
-              onChange={modelGroup.onChange}
-            />
-          )}
+          <ModelChoice choice={choice} />
 
-          <AccountChoice config={effective} onChange={setConfig} enabled={open && usable} />
+          <AccountChoice config={choice.config} onChange={choice.setConfig} enabled={open && choice.usable} />
 
           <Select
             label={t('conversation.handoff.budget.label')}

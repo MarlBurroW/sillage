@@ -132,7 +132,7 @@ export function DiffHunks({ hunks, path, citable = false }: { hunks: DiffHunk[];
  * never coexist. Multiline comments/templates may highlight imperfectly; ignoreIllegals makes this
  * harmless and acceptable for diffs.
  */
-function DiffCode({ text, language }: { text: string; language: string }) {
+export function DiffCode({ text, language }: { text: string; language: string }) {
   const rendered = highlight(text, language)
 
   return rendered.applied ? (

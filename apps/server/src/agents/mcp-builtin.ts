@@ -37,10 +37,15 @@ export interface BuiltinMcpParams {
   familyTable?: string
   /** The welcome conversation: the server offers its own tools (card 285). */
   welcome?: boolean
+  /** A guided review's reading session: the server lists its two tools and nothing else (card 361). */
+  review?: boolean
 }
 
 /** Marks the welcome conversation's server; Codex reads it to approve that server's tools in advance. */
 export const WELCOME_MCP_ENV = 'SILLAGE_MCP_WELCOME'
+
+/** Marks a guided review's reading session, whose tools Codex must not ask about either. */
+export const REVIEW_MCP_ENV = 'SILLAGE_MCP_REVIEW'
 
 /**
  * The configuration promises the CLI only the MCP servers it declares (Claude's `strictMcp`): no
@@ -83,6 +88,7 @@ export function builtinMcpServer(params: BuiltinMcpParams): McpServer | null {
         ...(params.disabledTools?.length ? { SILLAGE_MCP_TOOLS_OFF: params.disabledTools.join(',') } : {}),
         ...(params.familyTable ? { SILLAGE_MCP_TOOL_FAMILIES: params.familyTable } : {}),
         ...(params.welcome ? { [WELCOME_MCP_ENV]: '1' } : {}),
+        ...(params.review ? { [REVIEW_MCP_ENV]: '1' } : {}),
       },
     },
     createdAt: 0,

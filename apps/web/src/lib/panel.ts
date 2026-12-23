@@ -189,6 +189,7 @@ export function setPanelTab(next: PanelTab): void {
   // repository rather than the previously selected turn.
   subAgentId = null
   checkpointKey = null
+  reviewGuideId = null
   for (const listener of listeners) listener()
 }
 
@@ -198,6 +199,8 @@ export function setPanelTab(next: PanelTab): void {
  * select the turn.
  */
 let checkpointKey: string | null = null
+/** Guided review shown in the Git tab, selected the same way. One or the other, never both. */
+let reviewGuideId: string | null = null
 
 export function usePanelCheckpoint(): string | null {
   return useSyncExternalStore(
@@ -214,6 +217,28 @@ export function showCheckpoint(key: string): void {
   storeTab(tab)
   subAgentId = null
   checkpointKey = key
+  reviewGuideId = null
+  for (const listener of listeners) listener()
+}
+
+export function usePanelReviewGuide(): string | null {
+  return useSyncExternalStore(subscribe, () => reviewGuideId, () => null)
+}
+
+/** Show a guided review in the Git tab with the panel open. */
+export function showReviewGuide(id: string): void {
+  setPanelOpen(true)
+  tab = 'git'
+  storeTab(tab)
+  subAgentId = null
+  checkpointKey = null
+  reviewGuideId = id
+  for (const listener of listeners) listener()
+}
+
+export function clearReviewGuide(): void {
+  if (reviewGuideId === null) return
+  reviewGuideId = null
   for (const listener of listeners) listener()
 }
 
@@ -224,6 +249,7 @@ export function showBrowser(): void {
   storeTab(tab)
   subAgentId = null
   checkpointKey = null
+  reviewGuideId = null
   for (const listener of listeners) listener()
 }
 
@@ -244,6 +270,7 @@ export function showPreview(port: number, path: string | null = null): void {
   storeTab(tab)
   subAgentId = null
   checkpointKey = null
+  reviewGuideId = null
   // A new object each time: asking again for the same page must still take effect.
   previewRequest = { port, path }
   for (const listener of listeners) listener()
@@ -252,6 +279,7 @@ export function showPreview(port: number, path: string | null = null): void {
 export function clearCheckpoint(): void {
   if (checkpointKey === null) return
   checkpointKey = null
+  reviewGuideId = null
   for (const listener of listeners) listener()
 }
 

@@ -122,6 +122,7 @@ export const CHECKS = {
   'test:update-prompt-ui': { tier: 'local' },
   'test:tool-styles-ui': { tier: 'ci' },
   'test:thinking-ui': { tier: 'local' },
+  'test:review-guide-ui': { tier: 'local' },
   'test:pr-watch-ui': { tier: 'local' },
   'test:worktrees-ui': { tier: 'local' },
   'test:workflow-progress-ui': { tier: 'local' },

@@ -5,7 +5,7 @@ summary: The panel beside a conversation holds the file explorer, an editor that
 who: Anyone who can open the project, including members of a shared project. Turn checkpoints are switched on or off by the project's owner, and only the conversation's owner reverts one.
 editions: [desktop, server]
 where: ["{{ui:tour.step.panel.title > panel.tab.files}}", "{{ui:tour.step.panel.title > panel.tab.git}}", "{{ui:tour.step.panel.title > panel.tab.history}}", "{{ui:project.settings.title > project.section.general > project.settings.checkpoints}} | /p/:project?section=general"]
-keywords: [explorer, editor, diff, commit, branch, stash, push, pull, history, revert, undo, rollback, quick open, upload, download, symlink, code review]
+keywords: [explorer, editor, diff, commit, branch, stash, push, pull, history, revert, undo, rollback, quick open, upload, download, symlink, code review, guided review]
 features: [file-explorer, editor, git, checkpoints]
 related: [conversations, worktrees, projects, terminals-and-actions, secrets-and-git]
 ---
@@ -91,6 +91,23 @@ To ask about or comment on precise lines, cite them in your message instead of c
 - In the editor, select the lines and use {{ui:citations.citeSelection}} at the bottom.
 
 Each citation waits above the composer with a field for an optional comment: several commented citations make a review sent in one message. The message carries each reference (`src/app.ts:42-60`) with the lines as you saw them, then your comment.
+
+## Review a change step by step
+
+A guided review has a second agent read a change and order it into steps, most important first, so that you start with what matters rather than with the first file in the list. It works for one turn and for a whole worktree, with any of the six CLIs, in project conversations inside a Git repository.
+
+1. Click {{ui:review.title}} on the turn's line in the thread, or {{ui:review.launch.action}} in the worktree bar above it. For a worktree, the change is everything its branch adds to the default branch, uncommitted files included.
+2. Choose who reads: CLI, model and account. The review uses that account's quota, so Sillage never starts one by itself.
+3. The guide opens in the {{ui:panel.tab.git}} tab when it is ready, and you get a notification if you left the conversation.
+
+Each step says what it does and quotes the lines that carry it. The eye marks a step as “{{ui:review.attention}}”. The code always comes from Git, not from the agent, and files the agent forgot are listed in a last step. {{ui:review.file.whole}} unfolds the rest of a file, and {{ui:review.read.mark}} opens the next step.
+
+Click a line to write a remark. Remarks wait on this device until you send them, all in one message, to the conversation you are reviewing.
+
+The reader is a new session that did not write the change. Sillage refuses its edits, and any command its CLI asks permission for. With Claude Code this holds whatever your settings or the repository's already allow, and Codex reads in its read-only sandbox. With the other CLIs, a rule you added yourself to always allow a command may still let that command run. It is archived once the guide is published; {{ui:review.session.open}} brings you to it. If the branch moves on, the guide says so and offers {{ui:review.again}}.
+
+> [!NOTE]
+> Only the conversation's owner starts a review, marks steps and sends remarks. Other members of the project can read the guide.
 
 ## Checkpoints around each turn
 

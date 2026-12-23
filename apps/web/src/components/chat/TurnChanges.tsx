@@ -1,7 +1,8 @@
-import { GitCompare, Redo2, Undo2 } from 'lucide-react'
+import { GitCompare, ListChecks, Loader, Redo2, Undo2 } from 'lucide-react'
 import type { TurnCheckpoint } from '../../lib/chat-fold'
 import { hasChanges, sumLines } from '../../lib/checkpoints'
 import { useTranslate } from '../../lib/i18n'
+import type { ReviewGuideDto } from '@sillage/protocol'
 import { cx } from '../ui'
 
 /**
@@ -13,11 +14,14 @@ export function TurnChanges({
   checkpoint,
   onShow,
   onRestore,
+  review,
 }: {
   checkpoint: TurnCheckpoint
   onShow: (checkpoint: TurnCheckpoint) => void
   /** Absent for readers unable to modify repositories, such as shared conversations. `undo` asks to cancel the last restoration. */
   onRestore?: (checkpoint: TurnCheckpoint, undo: boolean) => void
+  /** Its guided review, or the offer of one. Absent where neither applies. */
+  review?: { guide: ReviewGuideDto | null; open: () => void } | null
 }) {
   const t = useTranslate()
   if (!hasChanges(checkpoint)) return null
@@ -49,6 +53,18 @@ export function TurnChanges({
         {removed > 0 ? <span className="font-mono text-[0.6875rem] text-critical">-{removed}</span> : null}
         {checkpoint.truncated ? <span>{t('checkpoint.summary.truncated')}</span> : null}
       </button>
+      {review ? (
+        <button
+          type="button"
+          onClick={review.open}
+          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-surface-high hover:text-ink pointer-coarse:min-h-11"
+          title={t(review.guide ? 'review.open' : 'review.launch.action')}
+        >
+          {review.guide?.state === 'writing' ? <Loader size={12} className="motion-safe:animate-spin" /> : <ListChecks size={12} />}
+          {t('review.title')}
+          {review.guide?.state === 'ready' ? <span className="tabular-nums">{review.guide.read.length}/{review.guide.steps.length}</span> : null}
+        </button>
+      ) : null}
       {checkpoint.restored ? (
         <span className="italic">{t('checkpoint.restored.badge')}</span>
       ) : null}
