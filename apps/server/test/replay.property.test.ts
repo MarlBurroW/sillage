@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
 import type { JournalEntry, SillageEvent } from '@sillage/protocol'
-import { deserializeChatState, emptyChatState, type ChatState } from '@sillage/protocol/chat-state'
+import { deserializeChatState, emptyChatState, isMessageOpen, type ChatState } from '@sillage/protocol/chat-state'
 import { coalesceDeltas } from '../src/events/coalesce.js'
 import type { EventLog } from '../src/events/event-log.js'
 import { ThreadProjection } from '../src/events/thread-projection.js'
@@ -112,7 +112,7 @@ test('property: the stored projection, built in batches and paged, is the folded
     const onPage = new Set(page.items.map((item) => `${item.kind} ${item.id}`))
     for (const item of whole.items) {
       const ongoing = ('status' in item && (item.status === 'pending' || item.status === 'running'))
-        || (item.kind === 'message' && (item.streamingText !== '' || item.streamingThinking !== ''))
+        || (item.kind === 'message' && isMessageOpen(item))
       if (ongoing) assert.ok(onPage.has(`${item.kind} ${item.id}`), `the latest page lacks ${item.kind} ${item.id}, still going on`)
     }
     for (const [key, task] of whole.tasks) if (!task.done) assert.ok(page.tasks.has(key), `the latest page lacks the unfinished task ${key}`)

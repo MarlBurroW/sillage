@@ -60,6 +60,12 @@ export interface MessageItem {
    * showed nothing while it thought. Cleared at the first text, completion, or the end of the turn.
    */
   thinkingPending?: boolean
+  /**
+   * The CLI dropped this message before completing it: its thread moved on to another one, or the
+   * turn ended. Codex abandons its current reasoning on every steer, without an end event. What
+   * streamed stays readable, but nothing more is expected. A late fragment clears it.
+   */
+  cutOff?: boolean
   /** Call that spawned the subagent authoring this message. Null for the main agent. */
   parentToolCallId: string | null
 }
@@ -763,6 +769,8 @@ function messageIndex(
   const existing = findLastIndex(state.items, (item) => item.kind === 'message' && item.id === id)
   if (existing !== -1) return existing
 
+  // A thread writes one message at a time. A user message proves nothing: Claude reasons on through a steer.
+  if (role === 'assistant') cutOffMessages(state, ts, parentToolCallId)
   appendItem(state, {
     kind: 'message',
     id,
@@ -794,7 +802,28 @@ function updateMessage(
   // followed by a `message.completed` carrying it. The first event naming a parent wins; never
   // discard a known parent, since transcript resynchronization emits null.
   const parent = current.parentToolCallId ?? parentToolCallId
-  replaceItem(state, index, { ...update(current), parentToolCallId: parent })
+  replaceItem(state, index, { ...update(reopen(current)), parentToolCallId: parent })
+}
+
+/** Still streaming: more fragments or a completion are expected. */
+export function isMessageOpen(message: MessageItem): boolean {
+  return !message.cutOff && !!(message.streamingText || message.streamingThinking || message.thinkingPending)
+}
+
+/** Settle messages their CLI will not complete, in one thread or, without `thread`, in all of them. */
+function cutOffMessages(state: ChatState, ts: number, thread?: string | null): void {
+  state.items.forEach((item, index) => {
+    if (item.kind !== 'message' || !isMessageOpen(item)) return
+    if (thread !== undefined && item.parentToolCallId !== thread) return
+    replaceItem(state, index, { ...endThinking(item, ts), cutOff: true })
+  })
+}
+
+/** A fragment for a message thought dropped: its reasoning end was a guess, unless text had followed. */
+function reopen(message: MessageItem): MessageItem {
+  if (!message.cutOff) return message
+  const { cutOff: _cutOff, thinkingEndedAt, ...open } = message
+  return thinkingEndedAt !== undefined && (message.streamingText || message.blocks.length) ? { ...open, thinkingEndedAt } : open
 }
 
 /**
@@ -856,23 +885,20 @@ function toolParent(state: ChatState, toolCallId: string): string | null {
   return item && item.kind === 'tool' ? item.parentToolCallId : null
 }
 
-function closeRunningTools(state: ChatState, preserveBackground = false): void {
+function closeRunningWork(state: ChatState, ts: number, preserveBackground = false): void {
   state.items.forEach((item, index) => {
     if (item.kind === 'tool' && item.status === 'running') {
       if (preserveBackground && state.background.some((task) => task.id === item.id)) return
       replaceItem(state, index, { ...item, status: 'interrupted' as const })
     }
-    // Reasoning cut off with the turn never gets its completion and would pulse forever.
-    if (item.kind === 'message' && item.thinkingPending) {
-      const { thinkingPending: _pending, ...settled } = item
-      replaceItem(state, index, settled)
-    }
   })
+  // A message cut off with the turn never gets its completion and would pulse forever.
+  cutOffMessages(state, ts)
 }
 
 /**
- * The task counterpart of `closeRunningTools` at session end. A backgrounded subagent's tool call
- * has already returned, so `closeRunningTools` misses it; its unreported task kept it displayed as
+ * The task counterpart of `closeRunningWork` at session end. A backgrounded subagent's tool call
+ * has already returned, so `closeRunningWork` misses it; its unreported task kept it displayed as
  * active. Without this closure it stayed active forever, including after reload, because no further
  * events would be written for it.
  */
@@ -1029,7 +1055,7 @@ export function applyEvent(
       state.turnRunning = false
       state.planId = null
       state.diffId = null
-      closeRunningTools(state, true)
+      closeRunningWork(state, ts, true)
       // Fallback: compaction ending without a boundary or error would otherwise leave the indicator
       // on until reload.
       state.compacting = false
@@ -1050,7 +1076,7 @@ export function applyEvent(
       // remain: they are log facts, not process state.
       state.background = []
       state.loops = []
-      closeRunningTools(state)
+      closeRunningWork(state, ts)
       closePendingTasks(state)
       break
     }
@@ -1616,7 +1642,7 @@ export function applyEvent(
         state.turnRunning = false
         state.background = []
         state.loops = []
-        closeRunningTools(state)
+        closeRunningWork(state, ts)
         closePendingTasks(state)
       }
       break
