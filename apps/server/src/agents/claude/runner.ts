@@ -285,6 +285,11 @@ export class ClaudeRunner implements AgentRunner {
         model: this.cliModel(config.model),
         effort: config.effort,
         permissionMode: toPermissionMode(config.permissionMode),
+        // Where Sillage answers in the person's place, a rule must not answer before it: an `allow` in
+        // the account's or the repository's settings ran its command without asking (probed on
+        // 2.1.355), so a branch could authorize the very session reviewing it. Nor may the
+        // repository's hooks, which can approve too; its CLAUDE.md goes with them.
+        ...(this.ctx.autoPermission ? { managedSettings: { allowManagedPermissionRulesOnly: true }, settingSources: ['user' as const] } : {}),
         // SDK requires this opt-in besides mode; do not depend on installed binary tolerance that
         // may change after updates.
         allowDangerouslySkipPermissions: config.permissionMode === 'bypassPermissions',

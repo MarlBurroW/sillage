@@ -133,6 +133,7 @@ test('list signals within 150 ms make one reread, which leaving drops', async ()
     queryKeys.conversations.root(), queryKeys.projects.root(), queryKeys.schedules.root(), queryKeys.actions.root(),
     queryKeys.worktreeStatus.root(), queryKeys.projectFolders.root(), queryKeys.cards.root(), queryKeys.cardTags.root(),
     queryKeys.topics.root(), queryKeys.conversation.root(), queryKeys.pullRequestWatches.root(), queryKeys.pullRequestPolicies.root(),
+    queryKeys.reviewGuides.root(),
   ])
 
   reread.length = 0
@@ -155,7 +156,7 @@ test('a burst rereads what its signals named, and everything once one names noth
   feed.onListsChanged()
   feed.onListsChanged(['actions'])
   mock.timers.tick(150)
-  assert.equal(reread.length, 12)
+  assert.equal(reread.length, 13)
 
   // The next burst starts from nothing again.
   reread.length = 0

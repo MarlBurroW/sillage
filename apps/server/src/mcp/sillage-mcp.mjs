@@ -14,6 +14,11 @@ const GLOBAL = !process.env.SILLAGE_MCP_PROJECT
 const PERSONAL = GLOBAL && process.env.SILLAGE_MCP_PERSONAL === '1'
 /** The welcome conversation (card 285): its tools are offered there only. Must match `WELCOME_MCP_ENV` in `agents/mcp-builtin.ts`. */
 const WELCOME = PERSONAL && process.env.SILLAGE_MCP_WELCOME === '1'
+/** A guided review's reading session (card 361). Must match `REVIEW_MCP_ENV` in `agents/mcp-builtin.ts`. */
+const REVIEW = process.env.SILLAGE_MCP_REVIEW === '1'
+/** Must match `@sillage/protocol` (`review-guide.ts`). */
+const MAX_REVIEW_STEPS = 12
+const MAX_REVIEW_EXCERPTS = 8
 /** Served project of conversation-mode processes; empty in global mode, where each call names its own. */
 const HOME_PROJECT_ID = process.env.SILLAGE_MCP_PROJECT ?? ''
 // Keep the reference prefix aligned with packages/protocol/src/session-references.ts.
@@ -196,6 +201,8 @@ const REQUEST_WAIT_MS = {
   reply_session: 20000,
   // `git worktree add` checks out the whole tree, taking seconds for large repositories.
   create_worktree: 60000,
+  read_review_change: 30000,
+  publish_review_guide: 60000,
   watch_pull_request: 15000,
   list_pull_request_watches: 15000,
   update_pull_request_watch: 15000,
@@ -881,6 +888,54 @@ const TOOLS = [
         topic: topicParam("Omit to use the card's topic, else your own session's."),
       },
       required: ['prompt'],
+    },
+  },
+  {
+    name: 'read_review_change',
+    description: 'Read the change this guided review is about. Without `path`, lists the changed files. With `path`, returns that file\'s diff with line numbers, to cite in publish_review_guide.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'A changed file, exactly as listed.' },
+        offset: { type: 'integer', description: 'Where to continue a long diff, as given by the previous call.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'publish_review_guide',
+    description: 'Publish the guide: ordered steps, most important first. Line numbers must be those of the diff. If a reference is wrong nothing is published: correct it and call again. Call once the whole change is read, then end your turn.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        steps: {
+          type: 'array', minItems: 1, maxItems: MAX_REVIEW_STEPS,
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string', maxLength: 140, description: 'What this part of the change does, in one short sentence.' },
+              summary: { type: 'string', maxLength: 1500, description: 'How it works and why, in one to three sentences.' },
+              attention: { type: 'string', maxLength: 600, description: 'A real point to check closely. Omit when there is none.' },
+              excerpts: {
+                type: 'array', maxItems: MAX_REVIEW_EXCERPTS,
+                items: {
+                  type: 'object',
+                  properties: {
+                    path: { type: 'string' },
+                    start: { type: 'integer', minimum: 1 },
+                    end: { type: 'integer', minimum: 1 },
+                    side: { type: 'string', enum: ['new', 'old'], description: 'Defaults to `new`; `old` for removed lines only.' },
+                  },
+                  required: ['path', 'start', 'end'], additionalProperties: false,
+                },
+              },
+              files: { type: 'array', items: { type: 'string' }, description: 'Other changed files this step covers.' },
+            },
+            required: ['title', 'summary'], additionalProperties: false,
+          },
+        },
+      },
+      required: ['steps'], additionalProperties: false,
     },
   },
   {
@@ -1792,6 +1847,8 @@ const SESSION_ONLY_TOOLS = new Set([
   'broadcast_session_message',
   'notify_when_done',
   'read_session_messages',
+  'read_review_change',
+  'publish_review_guide',
   'request_decision',
   'withdraw_decision',
   'notify_user',
@@ -1809,6 +1866,9 @@ const SESSION_ONLY_TOOLS = new Set([
   'apply_user_setting',
   'show_interface',
 ])
+
+/** A guided review's reading session has these tools and no other (`REVIEW`). Must match `REVIEW_TOOLS` in `review-guides/policy.ts`. */
+const REVIEW_TOOLS = new Set(['read_review_change', 'publish_review_guide'])
 
 /** The welcome conversation's own tools, offered there only (`WELCOME`). */
 const WELCOME_TOOLS = new Set(['show_welcome_card', 'apply_user_setting', 'show_interface'])
@@ -3980,6 +4040,8 @@ async function callTool(name, args) {
     name === 'steer_session' ||
     name === 'interrupt_session' ||
     name === 'reply_session' ||
+    name === 'read_review_change' ||
+    name === 'publish_review_guide' ||
     name === 'watch_pull_request' ||
     name === 'list_pull_request_watches' ||
     name === 'update_pull_request_watch' ||
@@ -4239,11 +4301,11 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
     const notices = noticesAllowed()
     // Without memory directories (native project mode), memory tools have nothing
     // to act on: omit them instead of returning errors.
-    const tools = [...(PERSONAL
+    const tools = REVIEW ? TOOLS.filter((tool) => REVIEW_TOOLS.has(tool.name)) : [...(PERSONAL
       ? personalTools()
       : GLOBAL
       ? globalTools()
-      : [LIST_PROJECTS, ...projectTools(TOOLS.filter((tool) => !WELCOME_TOOLS.has(tool.name) && (decisions || !DECISION_TOOLS.has(tool.name)) && (notices || !NOTICE_TOOLS.has(tool.name)) && (callScope().memoryDir || !MEMORY_TOOLS.has(tool.name))))]), ...GUIDE_TOOLS]
+      : [LIST_PROJECTS, ...projectTools(TOOLS.filter((tool) => !WELCOME_TOOLS.has(tool.name) && !REVIEW_TOOLS.has(tool.name) && (decisions || !DECISION_TOOLS.has(tool.name)) && (notices || !NOTICE_TOOLS.has(tool.name)) && (callScope().memoryDir || !MEMORY_TOOLS.has(tool.name))))]), ...GUIDE_TOOLS]
     send({ jsonrpc: '2.0', id: msg.id, result: { tools: tools.filter((tool) => !TOOLS_OFF.has(tool.name)) } })
     return
   }
@@ -4256,7 +4318,9 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       const args = msg.params?.arguments ?? {}
       let result
       try {
-        result = GUIDE_TOOL_NAMES.has(name)
+        result = REVIEW_TOOLS.has(name) !== REVIEW
+          ? { ...text(REVIEW ? `Tool ${name} is not available while writing a guided review.` : `Tool ${name} works in a guided review only.`), isError: true }
+          : GUIDE_TOOL_NAMES.has(name)
           ? guideTool(name, args)
           : TOOLS_OFF.has(name)
           ? { ...text(TOOL_FAMILY_OFF), isError: true }

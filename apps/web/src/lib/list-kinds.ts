@@ -32,6 +32,7 @@ const FAMILIES: Record<ListKind, readonly QueryKey[]> = {
   schedules: [queryKeys.schedules.root()],
   pullRequestWatches: [queryKeys.pullRequestWatches.root()],
   pullRequestPolicies: [queryKeys.pullRequestPolicies.root()],
+  reviewGuides: [queryKeys.reviewGuides.root()],
   actions: [queryKeys.actions.root()],
 }
 
@@ -40,6 +41,7 @@ const ALL: readonly QueryKey[] = [
   queryKeys.conversations.root(), queryKeys.projects.root(), queryKeys.schedules.root(), queryKeys.actions.root(),
   queryKeys.worktreeStatus.root(), queryKeys.projectFolders.root(), queryKeys.cards.root(), queryKeys.cardTags.root(),
   queryKeys.topics.root(), queryKeys.conversation.root(), queryKeys.pullRequestWatches.root(), queryKeys.pullRequestPolicies.root(),
+  queryKeys.reviewGuides.root(),
 ]
 
 /**

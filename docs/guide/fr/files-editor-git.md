@@ -1,12 +1,12 @@
 ---
-source: d2f826a0acb1
+source: f3e7d7a444e4
 title: Parcourir les fichiers, éditer le code et relire les changements Git
 nav: Fichiers, éditeur et Git
 summary: Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.
 who: Toute personne qui peut ouvrir le projet, y compris les membres d’un projet partagé. Les checkpoints sont activés ou coupés par le propriétaire du projet, et seul le propriétaire de la conversation en annule un.
 editions: [desktop, server]
 where: ["{{ui:tour.step.panel.title > panel.tab.files}}", "{{ui:tour.step.panel.title > panel.tab.git}}", "{{ui:tour.step.panel.title > panel.tab.history}}", "{{ui:project.settings.title > project.section.general > project.settings.checkpoints}} | /p/:project?section=general"]
-keywords: [explorateur, éditeur, diff, commit, branche, stash, push, pull, historique, annuler, revenir en arrière, ouverture rapide, téléverser, télécharger, lien symbolique, revue de code]
+keywords: [explorateur, éditeur, diff, commit, branche, stash, push, pull, historique, annuler, revenir en arrière, ouverture rapide, téléverser, télécharger, lien symbolique, revue de code, revue guidée]
 features: [file-explorer, editor, git, checkpoints]
 related: [conversations, worktrees, projects, terminals-and-actions, secrets-and-git]
 ---
@@ -92,6 +92,23 @@ Pour poser une question ou commenter des lignes précises, cite-les dans ton mes
 - Dans l’éditeur, sélectionne les lignes et utilise {{ui:citations.citeSelection}} en bas.
 
 Chaque citation attend au-dessus du composeur avec un champ pour un commentaire facultatif : plusieurs citations commentées forment une revue envoyée en un seul message. Le message porte chaque référence (`src/app.ts:42-60`) avec les lignes telles que tu les as vues, puis ton commentaire.
+
+## Relire un changement étape par étape
+
+Pour une revue guidée, un second agent lit un changement et le range en étapes, la plus importante d’abord : tu commences par ce qui compte, pas par le premier fichier de la liste. Elle marche pour un tour ou pour un worktree entier, avec chacun des six CLI, dans les conversations de projet d’un dépôt Git.
+
+1. Clique sur {{ui:review.title}} sur la ligne du tour dans le fil, ou sur {{ui:review.launch.action}} dans la barre du worktree au-dessus. Pour un worktree, le changement est tout ce que sa branche ajoute à la branche par défaut, fichiers non commités compris.
+2. Choisis qui lit : CLI, modèle et compte. La revue consomme le quota de ce compte, donc Sillage n’en lance jamais une de lui-même.
+3. Le guide s’ouvre dans l’onglet {{ui:panel.tab.git}} quand il est prêt, et tu reçois une notification si tu as quitté la conversation.
+
+Chaque étape dit ce qu’elle fait et cite les lignes qui la portent. L’œil marque une étape « {{ui:review.attention}} ». Le code vient toujours de Git, pas de l’agent, et les fichiers que l’agent a oubliés sont listés dans une dernière étape. {{ui:review.file.whole}} déplie le reste d’un fichier, et {{ui:review.read.mark}} ouvre l’étape suivante.
+
+Clique sur une ligne pour écrire une remarque. Les remarques attendent sur cet appareil jusqu’à ce que tu les envoies, toutes en un message, à la conversation que tu relis.
+
+Le lecteur est une nouvelle session, qui n’a pas écrit le changement. Sillage refuse ses modifications, et toute commande pour laquelle son CLI demande une permission. Avec Claude Code, cela vaut quoi qu’autorisent déjà tes réglages ou ceux du dépôt, et Codex lit dans son bac à sable en lecture seule. Avec les autres CLI, une règle que tu as ajoutée pour toujours autoriser une commande peut encore la laisser passer. Il est archivé une fois le guide publié ; {{ui:review.session.open}} t’y emmène. Si la branche avance, le guide le signale et propose {{ui:review.again}}.
+
+> [!NOTE]
+> Seul le propriétaire de la conversation lance une revue, marque les étapes et envoie les remarques. Les autres membres du projet peuvent lire le guide.
 
 ## Checkpoints autour de chaque tour
 

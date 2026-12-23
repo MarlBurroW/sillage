@@ -3,6 +3,8 @@ import { conversations, sessionMessages, sessionWatches, turnUsage, writeTransac
 import type { AttachmentStore } from '../attachments/store.js'
 import { dropConversation } from '../search/search-index.js'
 import { conversationChange, type ListEvents } from '../events/app-events.js'
+import { subsystemLogger } from '../logging/logger.js'
+import { deleteReviewRefs, reviewDirectory } from '../review-guides/change.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 
 /**
@@ -19,10 +21,11 @@ export async function deleteConversation(
   },
   id: string,
 ): Promise<void> {
-  const row = db.select({ projectId: conversations.projectId, userId: conversations.userId }).from(conversations).where(eq(conversations.id, id)).get()
+  const row = db.select().from(conversations).where(eq(conversations.id, id)).get()
   await sessions.terminate(id)
   // Remove git snapshots first while the row still identifies the repository.
   await sessions.dropCheckpoints(id)
+  if (row?.projectId) await deleteReviewRefs(reviewDirectory(db, row), id).catch((err: unknown) => subsystemLogger('review-guides', { conversationId: id }).warn({ err }, 'could not clean up'))
   // Remove files first: database cascades only delete rows.
   await attachments.removeForConversations([id])
   // The search index is a virtual table, unreachable by cascades.

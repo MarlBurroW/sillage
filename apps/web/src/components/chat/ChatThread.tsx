@@ -4,7 +4,7 @@ import { NoticeGroup } from './NoticeGroup'
 import { AutoReviewDenialNotice } from './AutoReviewDenialNotice'
 import { AUTO_REVIEW_DENIED_NOTICE } from '@sillage/protocol'
 import { DiffCard } from './DiffCard'
-import { Fragment, Suspense, type RefObject } from 'react'
+import { Fragment, Suspense, type ComponentProps, type RefObject } from 'react'
 import { noticeText, type MessageItem, type TurnCheckpoint } from '../../lib/chat-fold'
 import { MessageTurnContext, messageTurn, type MessageTurn } from '../../lib/file-excerpt'
 import type { ChatRow } from '../../lib/tool-rows'
@@ -81,6 +81,7 @@ export function ChatThread({
   turn = null,
   onShowChanges,
   onRestoreCheckpoint,
+  reviewOf,
 }: {
   rows: ChatRow[]
   conversationId: string
@@ -113,6 +114,8 @@ export function ChatThread({
   turn?: TurnCheckpoint | null
   onShowChanges?: (checkpoint: TurnCheckpoint) => void
   onRestoreCheckpoint?: (checkpoint: TurnCheckpoint, undo: boolean) => void
+  /** The guided review of a turn's changes, or null where none can be offered. */
+  reviewOf?: (checkpoint: TurnCheckpoint) => ComponentProps<typeof TurnChanges>['review']
 }) {
   const concentration = useConcentration()
 
@@ -136,6 +139,7 @@ export function ChatThread({
         checkpoint={checkpoint}
         onShow={onShowChanges}
         onRestore={onRestoreCheckpoint}
+        review={reviewOf?.(checkpoint)}
       />
     ) : null
 

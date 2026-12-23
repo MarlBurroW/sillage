@@ -1,8 +1,9 @@
-import { Suspense } from 'react'
+import { Suspense, useEffect } from 'react'
 import type { AgentConfig, ClaudeAccountDto, ConversationDto, HandoffDto, WorktreeDto } from '@sillage/protocol'
 import type { ChatState } from '@sillage/protocol/chat-state'
 import { CardLinkDialog } from '../../components/chat/CardLinkDialog'
 import { CreateProjectDialog } from '../../components/chat/CreateProjectDialog'
+import { requestReview, useReviewRequest } from '../../lib/review-guides'
 import { HandoffDialog } from '../../components/chat/HandoffDialog'
 import { MoveProjectDialog } from '../../components/chat/MoveProjectDialog'
 import { RestoreCheckpointDialog } from '../../components/chat/RestoreCheckpointDialog'
@@ -16,6 +17,7 @@ import { usageAccountOf } from '../../lib/usage'
 import { ConversationDetailsDialog } from './ConversationDetailsDialog'
 import type { ConversationDialogState } from './use-conversation-dialogs'
 
+const ReviewDialog = lazyWithReload(() => import('../../components/chat/ReviewDialog').then((module) => ({ default: module.ReviewDialog })))
 const ExportDialog = lazyWithReload(() => import('../../components/chat/ExportDialog'))
 
 /** Every dialog the conversation screen opens, in their original document order. */
@@ -56,6 +58,10 @@ export function ConversationDialogs({
 }) {
   const t = useTranslate()
   const { restoreTarget, setRestoreTarget } = dialogs
+
+  const reviewTarget = useReviewRequest()
+  // A request belongs to the conversation it was made in.
+  useEffect(() => () => requestReview(null), [conversationId])
 
   return (
     <>
@@ -117,6 +123,7 @@ export function ConversationDialogs({
       {dialogs.handoffOpen ? (
         <HandoffDialog open={dialogs.handoffOpen} onOpenChange={dialogs.setHandoffOpen} source={conversation} />
       ) : null}
+      {reviewTarget && isOwner ? <Suspense fallback={null}><ReviewDialog source={conversation} target={reviewTarget} onClose={() => requestReview(null)} /></Suspense> : null}
       {dialogs.moveProjectOpen ? <MoveProjectDialog source={conversation} onClose={() => dialogs.setMoveProjectOpen(false)} /> : null}
       {dialogs.exportOpen && <Suspense fallback={null}><ExportDialog source={conversation} onClose={() => dialogs.setExportOpen(false)} /></Suspense>}
     </>

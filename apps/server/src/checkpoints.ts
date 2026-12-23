@@ -14,7 +14,7 @@ const TIMEOUT_MS = 60_000
 export const MAX_UNTRACKED_BYTES = 5 * 1024 * 1024
 
 /** Beyond this size, file diffs are no longer useful to display. */
-const MAX_PATCH_BYTES = 512 * 1024
+export const MAX_PATCH_BYTES = 512 * 1024
 /** A thread excerpt shows a few dozen lines: the editor's own limit is generous enough. */
 const MAX_EXCERPT_FILE_BYTES = 2 * 1024 * 1024
 
@@ -34,7 +34,7 @@ export class CheckpointError extends Error {
  * at the user's real index (`ls-files`, `diff-index`) is a `read` and never locks it under an
  * agent's commit; only a restore writes that index, on purpose.
  */
-async function run(cwd: string, mode: GitMode, args: string[], env?: NodeJS.ProcessEnv, input?: string): Promise<GitRunResult> {
+export async function run(cwd: string, mode: GitMode, args: string[], env?: NodeJS.ProcessEnv, input?: string): Promise<GitRunResult> {
   try {
     return await runGit(cwd, args, { mode, timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, env, input })
   } catch (error) {
@@ -46,7 +46,7 @@ async function run(cwd: string, mode: GitMode, args: string[], env?: NodeJS.Proc
 }
 
 /** Command whose failure is an error: return output or throw. */
-async function checked(cwd: string, mode: GitMode, args: string[], env?: NodeJS.ProcessEnv, input?: string): Promise<string> {
+export async function checked(cwd: string, mode: GitMode, args: string[], env?: NodeJS.ProcessEnv, input?: string): Promise<string> {
   const result = await run(cwd, mode, args, env, input)
   if (result.code !== 0) {
     const detail = result.stderr.trim().split('\n').slice(0, 3).join(' ') || `git ${args[0]} exited with ${result.code}`
@@ -59,7 +59,7 @@ function splitZ(raw: string): string[] {
   return raw.split('\0').filter((field) => field.length > 0)
 }
 
-interface Repo {
+export interface Repo {
   /** Worktree root as resolved by git. */
   top: string
   /** Conversation directory relative to the root, with trailing `/`, or empty. */
@@ -69,7 +69,7 @@ interface Repo {
 }
 
 /** Repository location and conversation directory within it. Projects may target subdirectories: capture and restore then affect only that subtree and return relative paths like the rest of the panel. Null outside repositories because projects may point anywhere. The index path rides along in the same call: every git process costs tens of milliseconds on Windows, and capture runs before each turn. */
-async function locate(cwd: string): Promise<Repo | null> {
+export async function locate(cwd: string): Promise<Repo | null> {
   const result = await run(cwd, 'read', ['rev-parse', '--show-toplevel', '--show-prefix', '--git-path', 'index'])
   if (result.code !== 0) return null
   const [top, prefix, index] = result.stdout.split('\n')
@@ -78,11 +78,11 @@ async function locate(cwd: string): Promise<Repo | null> {
 }
 
 /** Pathspec limiting commands to the conversation directory. */
-function scopeOf(repo: Repo): string[] {
+export function scopeOf(repo: Repo): string[] {
   return repo.prefix ? ['--', repo.prefix] : []
 }
 
-function stripPrefix(repo: Repo, path: string): string {
+export function stripPrefix(repo: Repo, path: string): string {
   return repo.prefix && path.startsWith(repo.prefix) ? path.slice(repo.prefix.length) : path
 }
 
@@ -156,6 +156,18 @@ export async function captureSnapshot(cwd: string, ref: string): Promise<Snapsho
     await checked(repo.top, 'write', ['update-ref', ref, wrapper])
 
     return { ref, tree, indexTree, head }
+  } finally {
+    await rm(tmp, { recursive: true, force: true })
+  }
+}
+
+/** The working tree as a tree object, pinned by no ref: enough to compare it with an earlier one. */
+export async function currentTree(repo: Repo): Promise<string> {
+  const tmp = await mkdtemp(join(tmpdir(), 'sillage-tree-'))
+  try {
+    const index = join(tmp, 'work')
+    await cp(repo.index, index, { preserveTimestamps: true }).catch(() => {})
+    return await captureWorkTree(repo, index, scopeOf(repo))
   } finally {
     await rm(tmp, { recursive: true, force: true })
   }
@@ -247,6 +259,17 @@ function parseNameStatus(raw: string): CheckpointFile[] {
   return files
 }
 
+/** Files changed between two trees under the conversation directory, with their line counts, named from the repository root. */
+export async function changedFiles(repo: Repo, before: string, after: string): Promise<CheckpointFile[]> {
+  const scope = scopeOf(repo)
+  const [numstat, nameStatus] = await Promise.all([
+    checked(repo.top, 'read', ['diff-tree', '-r', '-M', '-z', '--numstat', before, after, ...scope]),
+    checked(repo.top, 'read', ['diff-tree', '-r', '-M', '-z', '--name-status', before, after, ...scope]),
+  ])
+  const counts = parseNumstat(numstat)
+  return parseNameStatus(nameStatus).map((file) => ({ ...file, ...counts.get(file.path) }))
+}
+
 export interface CheckpointDiff {
   files: CheckpointFile[]
   /** Files introduced by git during the turn (pull, merge, rebase), excluded from changes. */
@@ -277,11 +300,7 @@ export async function diffCheckpoint(
   }
 
   const scope = scopeOf(repo)
-  const [numstat, nameStatus] = await Promise.all([
-    checked(repo.top, 'read', ['diff-tree', '-r', '-M', '-z', '--numstat', before.tree, after.tree, ...scope]),
-    checked(repo.top, 'read', ['diff-tree', '-r', '-M', '-z', '--name-status', before.tree, after.tree, ...scope]),
-  ])
-  const counts = parseNumstat(numstat)
+  const changed = await changedFiles(repo, before.tree, after.tree)
 
   let broughtByGit = new Set<string>()
   if (before.head && after.head && before.head !== after.head) {
@@ -293,7 +312,7 @@ export async function diffCheckpoint(
 
   let excluded = 0
   const files: CheckpointFile[] = []
-  for (const file of parseNameStatus(nameStatus)) {
+  for (const file of changed) {
     const own = editedSet.has(file.path) || (file.oldPath !== null && editedSet.has(file.oldPath))
     if (!own && broughtByGit.has(file.path)) {
       excluded += 1
@@ -303,7 +322,6 @@ export async function diffCheckpoint(
       ...file,
       path: stripPrefix(repo, file.path),
       oldPath: file.oldPath === null ? null : stripPrefix(repo, file.oldPath),
-      ...counts.get(file.path),
     })
   }
   return { files, excluded }
@@ -485,7 +503,12 @@ export async function copyCheckpoints(cwd: string, fromId: string, toId: string)
 export async function deleteCheckpoints(cwd: string, conversationId: string): Promise<number> {
   const repo = await locate(cwd)
   if (!repo) return 0
-  const refs = (await checked(repo.top, 'read', ['for-each-ref', '--format=%(refname)', `${refBase(conversationId)}/`]))
+  return deleteRefs(repo, `${refBase(conversationId)}/`)
+}
+
+/** Deletes every ref under `prefix`, in one Git transaction. */
+export async function deleteRefs(repo: Repo, prefix: string): Promise<number> {
+  const refs = (await checked(repo.top, 'read', ['for-each-ref', '--format=%(refname)', prefix]))
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)

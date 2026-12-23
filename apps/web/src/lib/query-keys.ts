@@ -79,6 +79,14 @@ export const queryKeys = {
   pullRequestPolicies: family('pr-watch-settings', (root) => ({
     ofProject: (id: string) => [...root, id] as const,
   })),
+  /** Apart from the guides, whose announcements would reread it: a snapshot never changes. */
+  reviewFileDiffs: family('review-file-diffs', (root) => ({
+    file: (guideId: string, path: string) => [...root, guideId, path] as const,
+  })),
+  reviewGuides: family('review-guides', (root) => ({
+    ofConversation: (id: string) => [...root, 'list', id] as const,
+    detail: (id: string) => [...root, 'detail', id] as const,
+  })),
   actions: family('actions', () => ({})),
   benchmarks: family('benchmarks', () => ({})),
   terminals: family('terminals', (root) => ({

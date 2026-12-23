@@ -81,6 +81,8 @@ export const ALWAYS_ON_SILLAGE_TOOLS: readonly string[] = [
   'create_project', 'continue_in_project', 'delete_project', 'find_files', 'search_guide', 'read_guide', 'request_git_access',
   // The welcome conversation's own tools, offered there only.
   'show_welcome_card', 'apply_user_setting', 'show_interface',
+  // A guided review's reading session has these two and nothing else.
+  'read_review_change', 'publish_review_guide',
   // Offered only while a feature is off by the person's profile alone: the runner hides it otherwise.
   'propose_feature',
 ]

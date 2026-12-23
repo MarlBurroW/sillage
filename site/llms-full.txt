@@ -1659,6 +1659,23 @@ To ask about or comment on precise lines, cite them in your message instead of c
 
 Each citation waits above the composer with a field for an optional comment: several commented citations make a review sent in one message. The message carries each reference (`src/app.ts:42-60`) with the lines as you saw them, then your comment.
 
+### Review a change step by step
+
+A guided review has a second agent read a change and order it into steps, most important first, so that you start with what matters rather than with the first file in the list. It works for one turn and for a whole worktree, with any of the six CLIs, in project conversations inside a Git repository.
+
+1. Click **Guided review** on the turn's line in the thread, or **Start a guided review** in the worktree bar above it. For a worktree, the change is everything its branch adds to the default branch, uncommitted files included.
+2. Choose who reads: CLI, model and account. The review uses that account's quota, so Sillage never starts one by itself.
+3. The guide opens in the **Git** tab when it is ready, and you get a notification if you left the conversation.
+
+Each step says what it does and quotes the lines that carry it. The eye marks a step as “**Needs a closer look**”. The code always comes from Git, not from the agent, and files the agent forgot are listed in a last step. **Show the file's whole diff** unfolds the rest of a file, and **Mark as read** opens the next step.
+
+Click a line to write a remark. Remarks wait on this device until you send them, all in one message, to the conversation you are reviewing.
+
+The reader is a new session that did not write the change. Sillage refuses its edits, and any command its CLI asks permission for. With Claude Code this holds whatever your settings or the repository's already allow, and Codex reads in its read-only sandbox. With the other CLIs, a rule you added yourself to always allow a command may still let that command run. It is archived once the guide is published; **Open the reader's session** brings you to it. If the branch moves on, the guide says so and offers **Review again**.
+
+> [!NOTE]
+> Only the conversation's owner starts a review, marks steps and sends remarks. Other members of the project can read the guide.
+
 ### Checkpoints around each turn
 
 In a Git repository, Sillage captures the workspace before and after each agent turn, in hidden Git references: your branch, index and commits are not touched. Each turn that changed files gets a line under it in the thread, "N files changed in this turn", with the added and removed lines; its tooltip reads **Show what this turn changed in the repository**. A folder that is not a Git repository has no checkpoints.

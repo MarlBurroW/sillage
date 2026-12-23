@@ -9,6 +9,7 @@ import type {
   StoredCardRelationKind,
   CardNotePublication,
   CardNoteMove,
+  CheckpointFile,
   DecisionSourceKind,
   DecisionStatus,
   InstructionsMode, MemoryMode,
@@ -18,6 +19,9 @@ import type {
   PullRequestHistoryItem,
   PullRequestWatchState,
   PullRequestWatchIssue,
+  ReviewGuideState,
+  ReviewStep,
+  ReviewTarget,
   UsageLimitResumeReason,
   UsageLimitResumeStatus,
 } from '@sillage/protocol'
@@ -769,6 +773,9 @@ export const agentRequests = sqliteTable(
         'show_interface',
         // Offers to turn on a feature the person's profile left out of their interface (card 285).
         'propose_feature',
+        // A guided review's reading session: the change it reads and the guide it writes (card 361).
+        'read_review_change',
+        'publish_review_guide',
       ],
     }).notNull(),
     /** Tool arguments as JSON, exactly as supplied by the agent. */
@@ -2689,3 +2696,30 @@ export const pullRequestWatches = sqliteTable(
   ],
 )
 export type PullRequestWatchRow = typeof pullRequestWatches.$inferSelect
+
+/** Guided reviews (card 361). The two trees are pinned by refs under the conversation's checkpoints, so they go with it. */
+export const reviewGuides = sqliteTable(
+  'review_guides',
+  {
+    id: text('id').primaryKey(),
+    /** The conversation whose changes are reviewed, and which receives the remarks. */
+    conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
+    /** The reading session. No reference: the row is written first, so the session starts knowing its role. */
+    writerId: text('writer_id').notNull(),
+    target: text('target', { mode: 'json' }).$type<ReviewTarget>().notNull(),
+    branch: text('branch'),
+    base: text('base'),
+    agent: text('agent').$type<AgentKind>().notNull(),
+    model: text('model').notNull(),
+    state: text('state').$type<ReviewGuideState>().notNull(),
+    error: text('error'),
+    beforeTree: text('before_tree').notNull(),
+    afterTree: text('after_tree').notNull(),
+    files: text('files', { mode: 'json' }).$type<CheckpointFile[]>().notNull(),
+    steps: text('steps', { mode: 'json' }).$type<ReviewStep[]>().notNull(),
+    read: text('read', { mode: 'json' }).$type<number[]>().notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('review_guides_conversation').on(t.conversationId, t.createdAt), uniqueIndex('review_guides_writer').on(t.writerId)],
+)
+export type ReviewGuideRow = typeof reviewGuides.$inferSelect

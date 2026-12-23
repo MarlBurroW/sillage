@@ -8,6 +8,7 @@ const EVERYTHING = [
   queryKeys.conversations.root(), queryKeys.projects.root(), queryKeys.schedules.root(), queryKeys.actions.root(),
   queryKeys.worktreeStatus.root(), queryKeys.projectFolders.root(), queryKeys.cards.root(), queryKeys.cardTags.root(),
   queryKeys.topics.root(), queryKeys.conversation.root(), queryKeys.pullRequestWatches.root(), queryKeys.pullRequestPolicies.root(),
+  queryKeys.reviewGuides.root(),
 ]
 
 test('a change named by its kind rereads the views that show that data, and only them', () => {
@@ -17,6 +18,8 @@ test('a change named by its kind rereads the views that show that data, and only
   assert.deepEqual(listFamilies(['schedules']), [queryKeys.schedules.root()])
   assert.deepEqual(listFamilies(['pullRequestWatches']), [queryKeys.pullRequestWatches.root()])
   assert.deepEqual(listFamilies(['pullRequestPolicies']), [queryKeys.pullRequestPolicies.root()])
+  // Not the diffs it quotes: they come from frozen trees.
+  assert.deepEqual(listFamilies(['reviewGuides']), [queryKeys.reviewGuides.root()])
   assert.deepEqual(listFamilies(['actions']), [queryKeys.actions.root()])
   // Cards list their sessions and projects count them: a session's change reaches both, and the
   // tags, which name the session that created them by its current title.

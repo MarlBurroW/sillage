@@ -91,6 +91,23 @@ Pour poser une question ou commenter des lignes précises, cite-les dans ton mes
 
 Chaque citation attend au-dessus du composeur avec un champ pour un commentaire facultatif : plusieurs citations commentées forment une revue envoyée en un seul message. Le message porte chaque référence (`src/app.ts:42-60`) avec les lignes telles que tu les as vues, puis ton commentaire.
 
+## Relire un changement étape par étape
+
+Pour une revue guidée, un second agent lit un changement et le range en étapes, la plus importante d’abord : tu commences par ce qui compte, pas par le premier fichier de la liste. Elle marche pour un tour ou pour un worktree entier, avec chacun des six CLI, dans les conversations de projet d’un dépôt Git.
+
+1. Clique sur **Revue guidée** sur la ligne du tour dans le fil, ou sur **Lancer une revue guidée** dans la barre du worktree au-dessus. Pour un worktree, le changement est tout ce que sa branche ajoute à la branche par défaut, fichiers non commités compris.
+2. Choisis qui lit : CLI, modèle et compte. La revue consomme le quota de ce compte, donc Sillage n’en lance jamais une de lui-même.
+3. Le guide s’ouvre dans l’onglet **Git** quand il est prêt, et tu reçois une notification si tu as quitté la conversation.
+
+Chaque étape dit ce qu’elle fait et cite les lignes qui la portent. L’œil marque une étape « **À regarder de près** ». Le code vient toujours de Git, pas de l’agent, et les fichiers que l’agent a oubliés sont listés dans une dernière étape. **Voir tout le diff du fichier** déplie le reste d’un fichier, et **Marquer comme lu** ouvre l’étape suivante.
+
+Clique sur une ligne pour écrire une remarque. Les remarques attendent sur cet appareil jusqu’à ce que tu les envoies, toutes en un message, à la conversation que tu relis.
+
+Le lecteur est une nouvelle session, qui n’a pas écrit le changement. Sillage refuse ses modifications, et toute commande pour laquelle son CLI demande une permission. Avec Claude Code, cela vaut quoi qu’autorisent déjà tes réglages ou ceux du dépôt, et Codex lit dans son bac à sable en lecture seule. Avec les autres CLI, une règle que tu as ajoutée pour toujours autoriser une commande peut encore la laisser passer. Il est archivé une fois le guide publié ; **Ouvrir la session du lecteur** t’y emmène. Si la branche avance, le guide le signale et propose **Refaire la revue**.
+
+> [!NOTE]
+> Seul le propriétaire de la conversation lance une revue, marque les étapes et envoie les remarques. Les autres membres du projet peuvent lire le guide.
+
 ## Checkpoints autour de chaque tour
 
 Dans un dépôt Git, Sillage capture le workspace avant et après chaque tour de l’agent, dans des références Git cachées : ta branche, ton index et tes commits ne sont pas touchés. Chaque tour qui a changé des fichiers reçoit une ligne sous lui dans le fil, « N fichiers changés par ce tour », avec les lignes ajoutées et retirées ; son info-bulle indique **Voir ce que ce tour a changé dans le dépôt**. Un dossier qui n’est pas un dépôt Git n’a pas de checkpoints.

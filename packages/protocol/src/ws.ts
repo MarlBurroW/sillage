@@ -37,6 +37,8 @@ export const LIST_KINDS = [
   /** Personal watches and the project policy they use. */
   'pullRequestWatches',
   'pullRequestPolicies',
+  /** Guided reviews of a conversation's changes. */
+  'reviewGuides',
   /** Project actions (buttons). */
   'actions',
 ] as const

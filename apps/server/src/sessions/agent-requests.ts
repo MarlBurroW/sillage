@@ -68,6 +68,7 @@ import { ScheduleRequests } from './agent-requests-schedules.js'
 import { SessionOperations } from './agent-requests-sessions.js'
 import { describeError, Refusal, topicParam, type Requester } from './agent-requests-shared.js'
 import { describePreview } from './agent-requests-previews.js'
+import type { ReviewGuideService } from '../review-guides/service.js'
 import type { PullRequestWatchService } from '../pull-requests/service.js'
 import { pullRequestTool } from './agent-requests-pulls.js'
 import { WorktreeRequests } from './agent-requests-worktrees.js'
@@ -111,6 +112,8 @@ export interface AgentRequestServices {
   /** Worktree progress; absent means `list_worktrees` is rejected. */
   worktreeStatus?: WorktreeStatusService
   pullRequests?: PullRequestWatchService
+  /** Guided reviews; absent means their reading sessions' tools are rejected. */
+  reviewGuides?: ReviewGuideService
   /** With the terminals, `delete_project` of a personal discussion; absent means it is rejected. */
   attachments?: AttachmentStore
   terminals?: TerminalManager
@@ -162,6 +165,7 @@ export class AgentRequests {
   private readonly configs: LaunchConfigs
   private readonly launches: SessionLaunches
   private readonly pullRequests?: PullRequestWatchService
+  private readonly reviewGuides?: ReviewGuideService
   private readonly worktreeRequests: WorktreeRequests
   private readonly schedules: ScheduleRequests
   private readonly cards: CardRequests
@@ -191,6 +195,7 @@ export class AgentRequests {
     this.configs = new LaunchConfigs(ctx, registry, sessions)
     this.launches = new SessionLaunches(ctx, sessions, events, this.configs, worktreeStatus)
     this.pullRequests = services.pullRequests
+    this.reviewGuides = services.reviewGuides
     this.worktreeRequests = new WorktreeRequests(ctx, worktreeStatus, services.worktreeCleanup)
     this.schedules = new ScheduleRequests(ctx, events, this.configs, services.encryptionKey, services.tasks)
     this.cards = new CardRequests(ctx, events, services.board)
@@ -314,6 +319,11 @@ export class AgentRequests {
         this.settle(request.id, topic.name
           ? `Your session is under topic “${topic.name}”${topic.created ? ', created for it' : ''}.`
           : 'Your session is outside every topic.', false)
+        return
+      }
+      if (request.kind === 'read_review_change' || request.kind === 'publish_review_guide') {
+        if (!conversation || !this.reviewGuides) throw new Refusal('This tool belongs to a guided review started from Sillage.')
+        this.settle(request.id, await this.reviewGuides.tool(conversation.id, request.kind, payload), false)
         return
       }
       if (request.kind === 'describe_preview') {
