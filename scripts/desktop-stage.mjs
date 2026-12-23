@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto'
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { shipRuntimeDlls, visualStudioRedist } from './windows-runtime.mjs'
 
 const runtimeArg = process.argv[2]
 if (!runtimeArg) {
@@ -57,6 +58,12 @@ for (const sources of ['node-pty/deps', 'node-pty/third_party', 'better-sqlite3/
 }
 // Windows node-pty debug symbols weigh more than its binaries.
 keepOnly(join(modules, 'node-pty/prebuilds', target), (entry) => !entry.endsWith('.pdb'))
+
+if (windows) {
+  let redist
+  const copied = shipRuntimeDlls(modules, () => (redist ??= visualStudioRedist()))
+  console.log(`runtime Visual C++ livré : ${copied.join(', ') || 'aucun module ne le demande'}`)
+}
 
 const version = process.version
 const name = `node-${version}-${windows ? 'win' : process.platform}-${process.arch}`
@@ -109,13 +116,19 @@ try {
   }
 
   // Important check after trimming: under bundled Node, database opens and terminal
-  // starts, as release archive verification does.
+  // starts, as release archive verification does. On Windows, argon2 must also run on the
+  // Visual C++ runtime we ship: this machine has its own, which would hide a missing copy.
+  // Windows lists loaded files with a `\\?\` prefix, hence `includes`.
   const shell = windows ? '["cmd.exe", ["/d", "/c", "exit 3"]]' : '["/bin/sh", ["-c", "exit 3"]]'
   execFileSync(
     join(node, windows ? 'node.exe' : 'bin/node'),
     [
       '-e',
-      `require("better-sqlite3")(":memory:").prepare("select 1").get()
+      `require("@node-rs/argon2").hashSync("check")
+       const strays = process.platform !== "win32" ? [] : process.report.getReport().sharedObjects.filter(
+         (file) => /\\\\(vcruntime|msvcp|concrt|vcomp)140[^\\\\]*$/i.test(file) && !file.toLowerCase().includes(process.cwd().toLowerCase()))
+       if (strays.length) throw new Error("Visual C++ runtime loaded from outside the app: " + strays.join(", "))
+       require("better-sqlite3")(":memory:").prepare("select 1").get()
        const [file, args] = ${shell}
        const shell = require("node-pty").spawn(file, args, {})
        shell.onExit(({ exitCode }) => process.exit(exitCode === 3 ? 0 : 1))

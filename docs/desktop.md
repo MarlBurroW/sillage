@@ -202,6 +202,11 @@ hand, over the open app and over a process left running from its folder. The wor
 runs it with `update-check`, on two versions it packages for the purpose; the CI does so
 on Linux and Windows.
 
+The Windows package carries the Visual C++ runtime DLLs its native modules need, because a
+clean Windows has none: `scripts/windows-runtime.mjs` copies them from the installed Visual
+Studio, beside each module that asks for one. Staging fails if a module loads them from the
+system instead.
+
 The Windows installer is electron-builder's, with our own check for what still runs from
 the installation folder (`apps/desktop/resources/installer.nsh`, which says why).
 
