@@ -188,7 +188,7 @@ export const MessageBubble = memo(function MessageBubble({
       {reasoningShown ? (
         <ThinkingBlock
           text={reasoning}
-          live={!thinking && !liveText}
+          live={!thinking && !liveText && !message.cutOff}
           display={thinkingDisplay}
           reveal={reveal}
           durationMs={message.thinkingEndedAt === undefined ? null : message.thinkingEndedAt - message.ts}

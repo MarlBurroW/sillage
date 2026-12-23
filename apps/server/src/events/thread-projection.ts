@@ -2,7 +2,7 @@ import { setImmediate as yieldLoop } from 'node:timers/promises'
 import { sql } from 'drizzle-orm'
 import { writeTransaction, type Db } from '@sillage/db'
 import {
-  applyEvent, emptyChatState, serializeChatState, deserializeChatState, eventItemKeys,
+  applyEvent, emptyChatState, serializeChatState, deserializeChatState, eventItemKeys, isMessageOpen,
   type ChatItem, type ChatState, type SerializedChatState, type ThreadPage,
 } from '@sillage/protocol/chat-state'
 import type { EventLog } from './event-log.js'
@@ -10,7 +10,7 @@ import { coalesceDeltas } from './coalesce.js'
 import { detach } from '../detach.js'
 
 /** Bump whenever fold semantics or the stored projection format change. */
-export const THREAD_PROJECTION_VERSION = 7
+export const THREAD_PROJECTION_VERSION = 8
 const PAGE_ITEMS = 200
 const PAGE_BYTES = 512 * 1024
 const BATCH_ROWS = 256
@@ -216,7 +216,7 @@ function describeRow(category: Row['category'], value: unknown): { key: string; 
     return { key: item.id, kind: item.kind === 'message' ? item.role : item.kind,
       related: 'parentToolCallId' in item ? item.parentToolCallId : null,
       live: Number(('status' in item && (item.status === 'pending' || item.status === 'running')) ||
-        (item.kind === 'message' && !!(item.streamingText || item.streamingThinking || item.thinkingPending))) }
+        (item.kind === 'message' && isMessageOpen(item))) }
   }
   if (category === 'task') {
     const task = value as ChatState['tasks'] extends Map<string, infer T> ? T : never

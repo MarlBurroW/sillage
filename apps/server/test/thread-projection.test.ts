@@ -178,3 +178,28 @@ test('a denial allowed in a later batch reads back as allowed, and one from an e
   assert.deepEqual(denials.map((details) => autoReviewDenialStale(details, state.agentSessionId)), [false, true])
   sqlite.close()
 })
+
+test('messages dropped by a steer or an interruption stay in their own page', () => {
+  const f = fixture()
+  try {
+    f.add({ type: 'turn.started' })
+    f.add({ type: 'thinking.delta', messageId: 'steered', text: 'Dropped idea', parentToolCallId: null })
+    f.add(message('steer', 'user', 'Also this'))
+    f.add(message('next', 'assistant', 'Sure'))
+    f.add({ type: 'message.delta', messageId: 'interrupted', text: 'Half a sen', parentToolCallId: null })
+    f.add({ type: 'turn.completed', stopReason: 'interrupted', costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 })
+    for (let turn = 0; turn < 300; turn++) {
+      f.add(message(`user-${turn}`, 'user', `Request ${turn}`))
+      f.add(message(`reply-${turn}`, 'assistant', 'Answer'))
+    }
+    // Running reasoning still comes with the latest page.
+    f.add({ type: 'thinking.delta', messageId: 'running', text: 'Now', parentToolCallId: null })
+    const projection = f.build()
+    const latest = projection.page('c')
+    if (latest.building) throw Error('not ready')
+    const ids = deserializeChatState(latest.state).items.map((item) => item.id)
+    assert.ok(!ids.includes('steered') && !ids.includes('interrupted'), ids.slice(0, 3).join())
+    assert.ok(ids.includes('running'))
+    assert.deepEqual(wire(all(projection).state), wire(f.reference()))
+  } finally { f.sqlite.close() }
+})

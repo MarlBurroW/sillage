@@ -101,3 +101,21 @@ test('Codex: reasoning opened by its item start lasts until its summary, which c
   const cut = fold(journal([[1000, thinks('r2', '')], [2000, { type: 'session.ended', reason: 'interrupted' }]]))
   assert.deepEqual(pending(cut), [])
 })
+
+test('reasoning dropped by a steer closes when its thread moves on, and a late fragment reopens it', () => {
+  const steered: [number, SillageEvent][] = [
+    [1000, thinks('r1', '')],
+    [2000, thinks('r1', '**Updating logic**')],
+    [2500, thinks('sub', 'Sub idea', 'spawn')],
+    [3000, { type: 'message.completed', messageId: 'u1', role: 'user', blocks: [{ type: 'text', text: 'Also this' }], parentToolCallId: null }],
+  ]
+  const cut = (state: ChatState) => state.items.flatMap((item) => item.kind === 'message' && item.cutOff ? [item.id] : [])
+  // The steer alone proves nothing: Claude reasons on through it.
+  assert.deepEqual(cut(fold(journal(steered))), [])
+  const moved = fold(journal([...steered, [4000, thinks('r2', '')]]))
+  assert.deepEqual(cut(moved), ['r1'])
+  assert.deepEqual(spans(moved), { r1: 3000, sub: undefined, u1: undefined, r2: undefined })
+  const late = fold(journal([...steered, [4000, thinks('r2', '')], [6000, completes('r1', [{ type: 'thinking', text: '**Updating logic**' }])]]))
+  assert.deepEqual(cut(late), [])
+  assert.equal(spans(late).r1, 5000)
+})
