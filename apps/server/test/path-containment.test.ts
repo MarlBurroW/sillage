@@ -28,7 +28,7 @@ test('repository-relative paths use slashes on Windows only', () => {
 test('directories named in Bash commands are found in Windows and Git Bash forms', () => {
   const bash = (command: string): SillageEvent => ({ type: 'tool.started', toolCallId: 't', name: 'Bash', input: { command }, parentToolCallId: null })
   assert.deepEqual(touchedPaths(bash('cd "C:\\Users\\me\\worktrees\\feat" && git status'), 'win32'), ['C:\\Users\\me\\worktrees\\feat'])
-  assert.deepEqual(touchedPaths(bash('git -C C:/Users/me/repo log'), 'win32'), ['C:/Users/me/repo'])
+  assert.deepEqual(touchedPaths(bash('git -C C:/Users/me/repo commit'), 'win32'), ['C:/Users/me/repo'])
   // Git Bash writes the drive as a directory: it must name the same tree as its Windows path.
   const gitBash = touchedPaths(bash('cd /c/Users/me/worktrees/feat'), 'win32')
   assert.deepEqual(gitBash, ['C:/Users/me/worktrees/feat'])

@@ -455,11 +455,30 @@ test('les chemins révélés par un événement : éditions hors cwd, dossiers c
   const bash = (command: string) =>
     touchedPaths({ type: 'tool.started', toolCallId: 't', name: 'Bash', input: { command }, parentToolCallId: null })
   assert.deepEqual(bash('cd /home/u/projects/x-feature && pnpm test'), ['/home/u/projects/x-feature'])
-  assert.deepEqual(bash('git -C /home/u/projects/x-feature/ status'), ['/home/u/projects/x-feature'])
+  assert.deepEqual(bash('git -C /home/u/projects/x-feature/ commit -m x'), ['/home/u/projects/x-feature'])
   assert.deepEqual(bash('git worktree add -b feat/x /home/u/projects/x-feature main'), ['/home/u/projects/x-feature'])
   assert.deepEqual(bash("cd '/home/u/my dir'; ls"), ['/home/u/my dir'])
   assert.deepEqual(bash('cd apps/web && ls /usr/bin'), [])
   assert.deepEqual(touchedPaths({ type: 'tool.started', toolCallId: 't', name: 'Read', input: { file_path: '/etc/hosts' }, parentToolCallId: null }), [])
+})
+
+test('a git command that only reads another tree does not attach the session to it', () => {
+  const tree = '/home/u/projects/x-feature'
+  const bash = (command: string) =>
+    touchedPaths({ type: 'tool.started', toolCallId: 't', name: 'Bash', input: { command }, parentToolCallId: null })
+  for (const read of [
+    'status --short packages/db | head', 'status', 'log -1 --oneline', 'diff HEAD --stat', 'show HEAD:a.ts',
+    '--no-pager log', '-c core.quotepath=off diff', 'worktree list', 'stash list', 'branch --show-current',
+  ]) assert.deepEqual(bash(`git -C ${tree} ${read}`), [], read)
+  assert.deepEqual(bash(`git -C "${tree}" status; echo`), [])
+  assert.deepEqual(bash(`echo "$(git -C ${tree} status)"`), [])
+
+  for (const write of [
+    'add -A', 'commit -m "log status"', 'merge main', 'apply x.patch', 'checkout -- a.ts', 'stash pop', 'stash',
+    'worktree add ../y', 'branch -D old', '-c user.name=x commit -m y', 'log-custom', '"$SUB"',
+  ]) assert.deepEqual(bash(`git -C ${tree} ${write}`), [tree], write)
+  // One write among reads is enough.
+  assert.deepEqual(bash(`git -C ${tree} status && git -C ${tree} commit -am x`), [tree])
 })
 
 test('le service réconcilie git et la base, et rattache les sessions', async (t) => {
@@ -512,7 +531,7 @@ test('le service réconcilie git et la base, et rattache les sessions', async (t
   log.append('c-root', { type: 'file.edited', toolCallId: 't4', path: join(external, 'src/x.ts'), action: 'modified' })
 
   // One-command batches: cursors cross conversations without losing entries.
-  log.append('c-direct', { type: 'tool.started', toolCallId: 't5', name: 'Bash', input: { command: `git -C ${known} status` }, parentToolCallId: null })
+  log.append('c-direct', { type: 'tool.started', toolCallId: 't5', name: 'Bash', input: { command: `git -C ${known} commit -am x` }, parentToolCallId: null })
   db.delete(conversationPaths).run()
   db.run(sql`DELETE FROM app_settings WHERE key = 'worktree_paths_backfill'`)
   assert.equal(backfillCommandPaths(db, 1), 2)
