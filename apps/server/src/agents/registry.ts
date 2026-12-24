@@ -2,6 +2,7 @@ import { AntigravityAdapter } from './antigravity/adapter.js'
 import { CopilotAdapter } from './copilot/adapter.js'
 import {
   isAcpAgent,
+  type AcpAgentKey,
   type AgentCapabilities,
   type AgentConfig,
   type AgentKind,
@@ -131,16 +132,26 @@ export async function installedModels(adapter: AgentAdapter, credential?: string
   return adapter.models(credential, force)
 }
 
+/** The agents an administrator added (`AcpAgents`). They come and go while the server runs, so they are asked for at each call. */
+export interface AddedAgents {
+  /** Those a person can start, by name. */
+  enabled(): AgentAdapter[]
+  /** Any key gets one: where nothing can start, it reads the agent's journals and refuses the rest. */
+  adapter(key: AcpAgentKey): AgentAdapter
+}
+
+const NONE_ADDED: AddedAgents = { enabled: () => [], adapter: (key) => { throw agentNotFound(key) } }
+
 export class AgentRegistry {
   private readonly adapters: ReadonlyMap<AgentKind, AgentAdapter>
 
-  constructor(adapters: AgentAdapter[]) {
+  constructor(adapters: AgentAdapter[], private readonly added: AddedAgents = NONE_ADDED) {
     this.adapters = new Map(adapters.map((adapter) => [adapter.kind, adapter]))
   }
 
   adapter(kind: AgentKind): AgentAdapter {
+    if (isAcpAgent(kind)) return this.added.adapter(kind)
     const adapter = this.adapters.get(kind)
-    if (!adapter && isAcpAgent(kind)) throw agentNotFound()
     // Impossible while every built-in CLI is registered; this guard turns missing
     // registrations into explicit failures rather than silent ones.
     if (!adapter) throw new Error(`Aucun adaptateur inscrit pour le CLI « ${kind} ».`)
@@ -149,16 +160,17 @@ export class AgentRegistry {
 
   /** Tolerant URL-parameter lookup for client-provided names. */
   find(kind: string): AgentAdapter | null {
+    if (isAcpAgent(kind)) return this.added.adapter(kind)
     return this.adapters.get(kind as AgentKind) ?? null
   }
 
-  /** All registered adapters including configuration-disabled CLIs, whose state must still display. */
+  /** All registered adapters including configuration-disabled CLIs, whose state must still display, then the added agents that can start. */
   all(): AgentAdapter[] {
-    return [...this.adapters.values()]
+    return [...this.adapters.values(), ...this.added.enabled()]
   }
 }
 
-export function createAgentRegistry(config: Config, stores: { opencode?: OpencodeStores } = {}): AgentRegistry {
+export function createAgentRegistry(config: Config, stores: { opencode?: OpencodeStores } = {}, added?: AddedAgents): AgentRegistry {
   const adapters: AgentAdapter[] = [
     new ClaudeAdapter(config),
     new CodexAdapter(config),
@@ -170,5 +182,5 @@ export function createAgentRegistry(config: Config, stores: { opencode?: Opencod
   // A CLI that changed under Sillage (its own updater, a newer system copy taking over) must not
   // keep serving what the previous version listed: new models come with CLI releases.
   for (const adapter of adapters) adapter.cli.onChange(() => adapter.invalidateCatalogs?.())
-  return new AgentRegistry(adapters)
+  return new AgentRegistry(adapters, added)
 }

@@ -1029,7 +1029,11 @@ export interface AgentModelsDto {
   fastMode: FastModeAvailabilityDto | null
   /** Named sub-agents the CLI can launch; empty if unreported. */
   agents: AgentInfoDto[]
-  /** What else an added agent lets a session choose, beyond model, effort and mode; absent for the built-in CLIs. */
+  /**
+   * Everything an added agent lets a session choose, model, effort and mode included, as its last
+   * check read it: its settings are built from this alone. `models` and `modes` repeat two of them
+   * for the screens every agent shares, without the value in force. Absent for the built-in CLIs.
+   */
   options?: AcpOption[]
   /**
    * The requesting account's latest models with this CLI, most recent first, from its own

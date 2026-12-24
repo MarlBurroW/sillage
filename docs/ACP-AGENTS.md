@@ -423,22 +423,28 @@ Before any recursive delete, the resolved path must be strictly inside
   any other unknown value. `resolveDefaults` keeps `''`.
 
 **Who writes the handshake.** A check, in the empty folder with no option set and no MCP server,
-writes all of it. A session start writes identity, version, abilities and outcome only: its commands,
-options and current values belong to a project and to a person, and go to its own journal. A check
-follows by itself after an install, an edit, a sign-in or a restoration, and once when a session
-reports another version of the agent or opens while the stored outcome was not `ready`. One check runs
-per agent; later callers join it.
+writes all of it; one the agent answered by asking for a sign-in opened no session, and leaves the
+options and commands of the last one that did. Options are read from the answer that opens the
+session alone: older Copilot builds sent stale ones before it. A session start writes identity,
+version, abilities and outcome only: its commands, options and current values belong to a project and
+to a person, and go to its own journal. A check follows by itself after a creation, an install, an
+edit, a changed secret, a sign-in or a restoration, and once when a session reports another version
+of the agent or opens while the stored outcome was not `ready`. One check runs per agent; later
+callers join it, and those of a definition edited meanwhile get the answer of the new one.
 
 **Edit, turn off, remove.**
 
 - An edit releases idle sessions; a running turn finishes on the definition it started with. So does
-  replacing or deleting a secret the agent refers to (`SecretStore` tells its listeners).
-- Turning off refuses new work at once and stops idle processes. A running turn finishes, then its
-  process stops.
+  replacing or deleting a secret the agent refers to (`SecretStore` tells its listeners). Both raise
+  the revision and erase the last failure, which was the former definition's.
+- Turning off refuses new work at once and stops idle processes and a running check. A running turn
+  finishes, then its process stops.
 - Removal goes through `CliGate.prepareUpdate`, with its conditions: `409 agent_busy` during a turn,
   a start, a queued message, background work, a check, an install or a sign-in. Otherwise the idle
   processes are stopped, **their exit is awaited**, and only then the row is emptied and the folder
-  deleted. Secrets created for this agent alone (see below) go with it.
+  deleted. Secrets created for this agent alone go with it: those it refers to under its own prefix
+  (`ACP_GOOSE_…`, see below) that no other agent nor MCP server refers to. The agent cannot be
+  restored before its folder is gone.
 
 ### Launch environment
 
@@ -528,12 +534,14 @@ For an added agent `binary` is `''` and `path` is null for every reader: the com
 the admin route. Listing added agents starts none of them, `?refresh=1` included. `unchecked` and
 `check_failed` can still be used: the session itself gives the real answer.
 
-`GET /api/agents/:agent/models` answers from the stored handshake: `models` from the `model`
-option, `modes` from `mode`, and a new optional `options: AcpOption[]` for the rest. Every model
-row carries the same `efforts`, since an agent only describes the current model. This serves drafts,
-defaults and forms; an open conversation reads its own `agent_options.updated`. `?refresh=1` runs a
-check, for an administrator only. `GET /api/projects/:id/commands` answers the handshake's commands,
-which are those of no project.
+`GET /api/agents/:agent/models` answers from the stored handshake: `models` from the `model` option,
+`modes` from `mode`, and a new optional `options: AcpOption[]`, which holds **every** option, those
+two included: `models` and `modes` cannot say which mode is in force, nor hold an effort without a
+model. The settings of an added agent are built from `options` alone, as from
+`agent_options.updated`. Every model row carries the same `efforts`, since an agent only describes
+the current model. This serves drafts, defaults and forms; an open conversation reads its own
+`agent_options.updated`. `?refresh=1` runs a check, for an administrator only. `GET
+/api/projects/:id/commands` answers the handshake's commands, which are those of no project.
 
 ### `/api/acp-agents` (administrator)
 
@@ -970,7 +978,7 @@ theme.
 | `acp_protocol_unsupported` | journal | Version other than 1 | {agent} speaks a version of the protocol that Sillage does not support. |
 | `acp_start_failed` | journal | Any other failure before the session opens | {agent} could not start. Try again, or ask an administrator. |
 | `acp_turn_failed` | journal | The prompt was answered with an error | {agent} could not answer: {agent's own words, redacted} |
-| `agent_busy` | 409 | Removal while the agent is used | |
+| `agent_busy` | 409 | Removal while the agent is used, restoration while its folder is being deleted | |
 | `agent_restorable` | 409 | Same registry ID or slug as a removed agent | |
 | `agent_secret_exists` | 409 | A secret of that name is stored and `replaceSecrets` does not list it | |
 | `agent_command_unsupported`, `agent_secret_in_clear`, `agent_secret_in_args` | 400 | Save | |
@@ -1259,7 +1267,9 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 
 - **Files:** `S/acp-agents/{service,store,tombstone}.ts`, `S/agents/acp/generic/{adapter,binary}.ts`,
   `S/agents/registry.ts`, `S/agents/start-error.ts` (new), `S/secrets/store.ts` (listeners),
-  `S/composition.ts`, `S/sessions/{cli-gate,session-manager}.ts`, `T/acp-agents-service.test.ts`.
+  `S/composition.ts`, `S/sessions/session-manager.ts`, `S/acp-agents/known.ts` and
+  `S/http/routes/agents.ts` (the agent's own code instead of a 502), `T/composition-support.ts`,
+  `T/acp-agents-service.test.ts`.
 - **Work:** the only writer of the table, slugs, revisions, tombstones and restoration, adapters
   built from rows, the registry that follows them, turning off, removal through the gate, the rule on
   who writes the handshake. `AgentStartError` carries the code and the member's sentence, for the API
@@ -1271,7 +1281,9 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
   waits for the exit of an idle process before it deletes anything; restoration counts; removed,
   disabled and unknown keys refuse with their codes, never a 500; the edits route answers for a
   conversation of a removed agent; a session's commands and options never reach the handshake; an edit
-  or a changed secret releases idle sessions only; one unreadable row leaves the others.
+  or a changed secret releases idle sessions only; one unreadable row leaves the others; a check stopped
+  by a turning off counts for nothing; no restoration while the folder is being deleted; no secret in
+  what an agent lists.
 - **Accepted when** `/api/agents` on an instance without a row is byte-identical.
 
 ### Lot 7. Scripted agent, environment, handshake and options
@@ -1356,10 +1368,10 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
   and answering that nothing is there, so that lots 16 and 18 do not meet in `app.ts`),
   `S/http/routes/{agents,secrets}.ts`, `S/http/{app,redact}.ts`, `S/acp-agents/service.ts`, `S/composition.ts`,
   `T/{acp-agents-routes,acp-agents-secrets}.test.ts`.
-- **Work:** list, create, edit, remove, restore, test and check (the service receives the real check of
-  lot 7), for `source: 'command'`; the `custom`
-  and `retired` fields; `failure` and `withheldEnv`; secrets created, refused or replaced; `usedBy`. The
-  `registry` branch answers `agent_registry_unavailable` until lot 19.
+- **Work:** list, create, edit, remove, restore, test and check, for `source: 'command'`; the
+  `custom` and `retired` fields, agents turned off included; `?refresh=1` on their models; `failure`
+  and `withheldEnv`; secrets created, refused or replaced; `usedBy`. The `registry` branch answers
+  `agent_registry_unavailable` until lot 19.
 - **Tests:** every route as a member (403) and anonymous (401); no response holds a secret or, for a
   member, a command, a path or a failure; `/test` stores nothing; an existing secret is never replaced
   without its name in `replaceSecrets`, an MCP server's included; `--api-key x`, `--api-key=x` and a
@@ -1416,9 +1428,9 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 
 ### Lot 16. Sign-in (server)
 
-- **Files:** `S/acp-agents/{sign-in,callback-relay}.ts`, `S/antigravity-accounts/login.ts` (uses the
+- **Files:** `S/acp-agents/{sign-in,callback-relay,service}.ts`, `S/antigravity-accounts/login.ts` (uses the
   shared relay), `S/http/routes/acp-sign-in.ts`, `T/acp-sign-in.test.ts`.
-- **Work:** the attempt, its pty and its five methods.
+- **Work:** the attempt, its pty and its five methods; a removal is refused while one is open.
 - **Tests:** each method on the scripted agent: the exact command line of the standard form, of
   `_meta` alone, of both together, and of a `.mjs` command under a simulated `win32`; a value typed for
   `OPENAI_API_KEY` leaves an MCP server's secret of that name alone; an agent that was already ready
@@ -1452,7 +1464,7 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
   environment) and `S/agents/cli-install.ts`, `S/http/routes/{acp-agents,acp-registry}.ts`, `apps/server/package.json`
   (`tar`, `semver`), the lockfile, `Dockerfile`, `T/{acp-archive,acp-installer}.test.ts`.
 - **Work:** everything under [Registry](#registry) that writes to the disk, the install plan and
-  its Node warning, and the sweep at start.
+  its Node warning, the sweep at start, and a removal refused during an install.
 - **Tests:** a digest that differs from the registry's, then from the one accepted before; `..`,
   absolute and escaping links; a bomb; an interrupted install; no consent; a delete whose path leaves
   the agent's folder is refused; a second install of the same version while a session runs the first,

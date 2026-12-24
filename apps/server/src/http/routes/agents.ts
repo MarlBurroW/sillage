@@ -6,6 +6,7 @@ import { PREFERRED_CLI_RELEASES, agentKindSchema, cliRelease, compareCliVersions
 import type { CliDescription } from '../../agents/cli-binary.js'
 import type { CliInstaller } from '../../agents/cli-install.js'
 import { installedModels, type AgentAdapter } from '../../agents/registry.js'
+import { AgentStartError } from '../../agents/start-error.js'
 import type { PriceCatalog } from '../../pricing/catalog.js'
 import type { QuotaBoard } from '../../quotas/board.js'
 import type { AccountProviders } from '../../agents/accounts.js'
@@ -36,6 +37,8 @@ function cliUnavailable(
   message: string,
   err: unknown,
 ): DomainError {
+  // Nothing was probed: the agent an administrator added is removed, turned off or unknown.
+  if (err instanceof AgentStartError) return err
   return new DomainError(code, message, {
     status: 502,
     params: { label: adapter.label, error: err instanceof Error ? err.message : String(err) },

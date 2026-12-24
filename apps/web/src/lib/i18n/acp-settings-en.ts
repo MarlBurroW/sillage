@@ -2,7 +2,7 @@ import type { AcpSettingsErrorCode } from '@sillage/protocol'
 
 /** Settings › Agents, for the agents an administrator adds. */
 export const acpSettingsEn = {
-  'error.agent_busy': '{agent} is in use (running turns: {turns}). Wait for it to finish, then remove it.',
+  'error.agent_busy': '{agent} is in use (running turns: {turns}). Wait for it to finish, then try again.',
   'error.agent_restorable': '{agent} was removed from this server. Restore it instead of adding it again, so that its conversations open too.',
   'error.agent_secret_exists': 'A secret already has this name: {names}. Replace it, or choose another name.',
   'error.agent_command_unsupported': 'On Windows, Sillage starts the .cmd files npm writes, and no other script. Give the program itself.',

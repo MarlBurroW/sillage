@@ -23,6 +23,7 @@ import { checkpointBeforeProjectMove } from '../conversations/project-transfer.j
 import type { SecretStore } from '../secrets/store.js'
 import type { AccountProviders } from '../agents/accounts.js'
 import type {
+  AgentRunner,
   ElicitationAnswer,
   OutgoingAttachment,
   OutgoingMention,
@@ -102,6 +103,8 @@ export class SessionManager {
   private readonly queue: MessageQueue
   private readonly restoring = new Map<string, Promise<RestoreResult>>()
   private readonly compacting = new Set<string>()
+  /** Runners whose agent was edited or turned off since they started: each stops as soon as nothing is lost. */
+  private readonly outdated = new WeakSet<AgentRunner>()
   /** `conversation:reviewId` of approvals in flight: a double click would add the approval twice. */
   private readonly allowing = new Set<string>()
   private readonly turnCheckpoints: TurnCheckpoints
@@ -274,6 +277,7 @@ export class SessionManager {
       .run()
 
     this.broadcastStatus(conversationId, managed.status, true)
+    if (this.outdated.has(managed.runner)) detach(this.stopOutdated(conversationId), 'stopping an outdated runner')
   }
 
   /** Current number of background tasks for this conversation. */
@@ -403,8 +407,15 @@ export class SessionManager {
       await this.liveConfig.restart(conversationId, reason)
       return
     }
+    // What is queued then starts a process of the new definition, or is refused if there is none.
+    if (managed && this.outdated.has(managed.runner)) await this.stopOutdated(conversationId)
 
     await this.flushQueue(conversationId)
+  }
+
+  private async stopOutdated(conversationId: string): Promise<void> {
+    if (!this.isQuiescent(conversationId) || this.hasDetachedWork(conversationId)) return
+    await this.pool.stop(conversationId, { keepQueue: true })
   }
 
   /** Agents request their own move during a turn; acknowledge it before stopping their MCP process. */
@@ -521,6 +532,17 @@ export class SessionManager {
       if (config.agent !== agent || configAccount(config)) continue
       await this.releaseRunner(id).catch(() => false)
     }
+  }
+
+  /**
+   * After an added agent was edited or turned off: its idle processes are stopped, and the next
+   * message starts what the agent has become. The others finish what they do, turn and background
+   * work alike, on the definition they started with, then stop.
+   */
+  async releaseAgent(agent: AgentKind): Promise<void> {
+    const concerned = [...this.runners].filter(([, { runner }]) => runner.appliedConfig.agent === agent)
+    for (const [, { runner }] of concerned) this.outdated.add(runner)
+    await Promise.all(concerned.map(([id]) => this.stopOutdated(id)))
   }
 
   /**

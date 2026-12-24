@@ -1,9 +1,9 @@
 import { acpAgents, type Db } from '@sillage/db'
 import { isAcpAgent } from '@sillage/protocol'
-import { notFound } from '../errors.js'
+import { AgentStartError } from '../agents/start-error.js'
 
 /** Validation only checks the form of an added agent's key: this server may have no such agent. */
-export const agentNotFound = () => notFound('agent_not_found', 'This agent does not exist on this server.')
+export const agentNotFound = (key: string) => new AgentStartError('agent_not_found', key)
 
 /**
  * For settings, which name agents without starting them: refuses an added agent this server never
@@ -16,5 +16,6 @@ export function assertKnownAgents(db: Db, named: readonly string[], stored: read
   const added = named.filter((agent) => isAcpAgent(agent) && !stored.includes(agent))
   if (added.length === 0) return
   const known = new Set<string>(db.select({ key: acpAgents.key }).from(acpAgents).all().map((row) => row.key))
-  if (!added.every((agent) => known.has(agent))) throw agentNotFound()
+  const unknown = added.find((agent) => !known.has(agent))
+  if (unknown) throw agentNotFound(unknown)
 }
