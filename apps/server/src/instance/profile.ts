@@ -17,6 +17,7 @@ export function instanceCapabilities(profile: InstanceProfile): InstanceCapabili
     publicConversationSharing: !desktop,
     previewProxy: !desktop,
     remoteAccess: desktop,
+    automaticRestartResume: !desktop,
   }
 }
 

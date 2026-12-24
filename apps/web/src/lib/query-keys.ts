@@ -154,6 +154,7 @@ export const queryKeys = {
   decisions: family('decisions', (root) => ({
     byStatus: (status: 'pending' | 'all') => [...root, status] as const,
   })),
+  restartResumes: family('restart-resumes', (root) => ({ mine: () => [...root, 'mine'] as const })),
   palette: family('palette', (root) => ({
     catalog: () => [...root, 'catalog'] as const,
     files: (query: string, conversationId: string | null, scopeId: string | null) =>

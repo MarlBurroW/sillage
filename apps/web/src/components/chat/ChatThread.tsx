@@ -28,6 +28,7 @@ import { UsageResumeNudge } from './UsageResumeNudge'
 import { ErrorBoundary, ItemCrash } from '../ErrorBoundary'
 import { HostSignInFix } from '../ClaudeGuidedLogin'
 import { HostLoginFix } from '../HostCliLogin'
+import { RestartResume } from './RestartResume'
 import { USAGE_LIMIT_STOP_NOTICE, hostAuthFailureAgent } from '@sillage/protocol'
 import { lazyWithReload } from '../../lib/lazy-reload'
 
@@ -118,6 +119,9 @@ export function ChatThread({
   reviewOf?: (checkpoint: TurnCheckpoint) => ComponentProps<typeof TurnChanges>['review']
 }) {
   const concentration = useConcentration()
+  // Earlier restarts keep their notice; only one nobody wrote after can still be resumed.
+  const lastWord = rows.findLast((row) => row.kind === 'item' && ((row.item.kind === 'error' && row.item.code === 'daemon_restarted') || (row.item.kind === 'message' && row.item.role === 'user' && !row.item.parentToolCallId)))
+  const lastCut = lastWord?.kind === 'item' && lastWord.item.kind === 'error' ? lastWord.item.id : null
 
   // Place turn markers at their ends, before the next user message or after the final item.
   // Identify turns by their opening message.
@@ -290,6 +294,7 @@ export function ChatThread({
                 {title && message ? <br /> : null}
                 {message ? <span className="whitespace-pre-wrap break-words">{message}</span> : null}
                 {hostFix(item.code)}
+                {item.id === lastCut && canDecide ? <RestartResume conversationId={conversationId} /> : null}
               </Banner>
             )
           }

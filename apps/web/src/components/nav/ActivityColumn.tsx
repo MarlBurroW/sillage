@@ -1,10 +1,11 @@
 import { benchmarkPath, conversationPath, type BenchmarkDto } from '@sillage/protocol'
 import type { ConversationDto, DecisionDto, ProjectDto } from '@sillage/protocol'
-import { CircleHelp, FlaskConical, LayoutGrid } from 'lucide-react'
+import { CircleHelp, FlaskConical, LayoutGrid, RotateCcw } from 'lucide-react'
 import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { activitySectionOf, activityWallPath, openOverWall, wallSessionPath, type ActivityEntry, type ActivitySection } from '../../lib/activity'
 import type { WaitingRun } from '../../lib/benchmarks'
 import { openDecision } from '../../lib/decisions'
+import { openRestartResumes } from '../../lib/restart-resume'
 import { useTranslate } from '../../lib/i18n'
 import { shadowedBySection, useSessionViews, viewName } from '../../lib/session-views'
 import { decisionQuestion } from '../decisions/decision-text'
@@ -23,7 +24,7 @@ import { SessionRow, type FavoriteMutation } from './SessionRow'
  * session over it. In a phone drawer the wall cannot stand beside the list, so rows open their
  * conversation and headings lead to the wall.
  */
-export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRuns, unread, decisions, favorites, projects, toggleFavorite }: {
+export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRuns, unread, decisions, cutSessions, favorites, projects, toggleFavorite }: {
   awaiting: ActivityEntry[]
   running: ActivityEntry[]
   runningBenchmarks: BenchmarkDto[]
@@ -31,6 +32,8 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
   waitingRuns: WaitingRun[]
   unread: ActivityEntry[]
   decisions: DecisionDto[]
+  /** Sessions a restart cut that wait to be resumed: one row for all, answered in a dialog. */
+  cutSessions: number
   /** Account bookmarks across projects, archived threads included: archiving must not hide them. */
   favorites: ConversationDto[]
   projects: ProjectDto[]
@@ -61,7 +64,7 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
     current: shownSection === section,
     onClick: onNavigate,
   })
-  const blocked = awaiting.length + decisions.length + waitingRuns.length
+  const blocked = awaiting.length + decisions.length + waitingRuns.length + (cutSessions ? 1 : 0)
   const runningCount = running.length + runningBenchmarks.length
   const quiet = blocked === 0 && runningCount === 0 && unread.length === 0
 
@@ -82,6 +85,15 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
         {blocked > 0 ? <section aria-label={t('shell.activity.awaiting')} data-activity-section="awaiting">
           <ColumnHeading label={t('shell.activity.awaiting')} count={blocked} tone="caution" link={heading('awaiting')} />
           <ul className="flex flex-col gap-px">
+            {cutSessions > 0 ? <li className="sidebar-session sidebar-session-wide" data-activity-cut-sessions>
+              <button type="button" className="sidebar-session-link" onClick={() => { openRestartResumes(true); onNavigate() }}>
+                <RotateCcw size={16} className="text-caution" />
+                <span className="sidebar-session-text">
+                  <span className="sidebar-session-title">{t(cutSessions === 1 ? 'restartResume.activity.one' : 'restartResume.activity.many', { count: cutSessions })}</span>
+                  <span className="sidebar-session-project"><span>{t('restartResume.activity.cause')}</span></span>
+                </span>
+              </button>
+            </li> : null}
             {decisions.map((decision) => (
               <li key={decision.id} className="sidebar-session sidebar-session-wide">
                 <button type="button" className="sidebar-session-link" onClick={() => { openDecision(decision.id); onNavigate() }}>

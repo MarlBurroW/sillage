@@ -94,7 +94,7 @@
 </ol>
 <p>L’icône de curseurs sur une ligne ouvre les réglages propres à la fonctionnalité, qui restent dans <span class="ui-path"><span class="ui">Réglages</span></span> quand elle est éteinte. Quand ces réglages sont les tiens (voix, radio, veille, accès git, ton navigateur, notifications, limites d’usage), leur page porte le même interrupteur.</p>
 <h2 id="ce-qu-un-interrupteur-retire" data-alternate="what-a-switch-removes">Ce qu’un interrupteur retire<a class="anchor" href="#ce-qu-un-interrupteur-retire" aria-label="Lien vers cette section">#</a></h2>
-<p>Les agents gardent leurs outils quand tu masques une fonction. Quatre interrupteurs arrêtent aussi des actions en ton nom. Ils contrôlent <span class="ui-path"><span class="ui">Ton navigateur</span></span>, <span class="ui-path"><span class="ui ui-long">Notifications sur tes appareils</span></span>, <span class="ui-path"><span class="ui ui-long">Reprise après une limite d’usage</span></span> et <span class="ui-path"><span class="ui">Suivi des pull requests</span></span>.</p>
+<p>Les agents gardent leurs outils quand tu masques une fonction. Cinq interrupteurs arrêtent aussi des actions en ton nom. Ils contrôlent <span class="ui-path"><span class="ui">Ton navigateur</span></span>, <span class="ui-path"><span class="ui ui-long">Notifications sur tes appareils</span></span>, <span class="ui-path"><span class="ui ui-long">Reprise après une limite d’usage</span></span>, <span class="ui-path"><span class="ui">Reprise après un redémarrage</span></span> et <span class="ui-path"><span class="ui">Suivi des pull requests</span></span>.</p>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -159,9 +159,13 @@
 <th scope="row"><span class="ui-path"><span class="ui ui-long">Reprise après une limite d’usage</span></span></th>
 <td>Une session arrêtée par une limite d’usage attend que tu la relances.</td>
 </tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Reprise après un redémarrage</span></span></th>
+<td>Une session coupée par un redémarrage t’attend dans <span class="ui-path"><span class="ui">Activité</span></span>. Voir <a href="updates-and-release-notes.html">mises à jour</a>.</td>
+</tr>
 </tbody>
 </table></div>
-<p>Sur Desktop, <span class="ui-path"><span class="ui ui-long">Notifications sur tes appareils</span></span> n’apparaît pas : les notifications push n’existent que sur Server.</p>
+<p>Sur Desktop, <span class="ui-path"><span class="ui ui-long">Notifications sur tes appareils</span></span> et <span class="ui-path"><span class="ui">Reprise après un redémarrage</span></span> n’apparaissent pas : les notifications push n’existent que sur Server, et Desktop demande toujours avant de reprendre des sessions.</p>
 <h2 id="configurer-une-fonctionnalite-quand-tu-l-allumes" data-alternate="set-up-a-feature-when-you-turn-it-on">Configurer une fonctionnalité quand tu l’allumes<a class="anchor" href="#configurer-une-fonctionnalite-quand-tu-l-allumes" aria-label="Lien vers cette section">#</a></h2>
 <p>Certaines fonctionnalités ont besoin de quelque chose pour marcher. Quand tu en allumes une sans ça, une fenêtre te le demande tout de suite. Ferme-la pour le faire plus tard : <span class="ui-path"><span class="ui">À configurer</span></span> sur la ligne de la fonctionnalité la rouvre.</p>
 <div class="table-scroll"><table>

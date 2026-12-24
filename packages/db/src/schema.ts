@@ -24,6 +24,8 @@ import type {
   ReviewTarget,
   UsageLimitResumeReason,
   UsageLimitResumeStatus,
+  RestartResumeReason,
+  RestartResumeStatus,
 } from '@sillage/protocol'
 import { sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import {
@@ -1891,6 +1893,39 @@ export const usageLimitResumes = sqliteTable(
     index('idx_usage_limit_resumes_conversation').on(t.conversationId, t.createdAt),
   ],
 )
+
+/**
+ * Sessions a restart or a crash cut mid-turn, and what Sillage did about each. Written as the daemon
+ * stops or, after a crash, at recovery; decided at the next start. One undecided row per
+ * conversation; settled ones stay, since a crash resume counts until someone writes.
+ */
+export const restartResumes = sqliteTable(
+  'restart_resumes',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    status: text('status').$type<RestartResumeStatus>().notNull(),
+    /** Why it waits for its owner; NULL otherwise. */
+    reason: text('reason').$type<RestartResumeReason>(),
+    /** It was waiting for an answer, lost with its CLI: the agent is told to ask again. */
+    awaiting: integer('awaiting', { mode: 'boolean' }).notNull().default(false),
+    /** Its message never reached the CLI and waits in the queue, with its own button. */
+    undelivered: integer('undelivered', { mode: 'boolean' }).notNull().default(false),
+    /** The cut came from a crash rather than an orderly stop. */
+    afterCrash: integer('after_crash', { mode: 'boolean' }).notNull().default(false),
+    createdAt: timestamp('created_at').notNull(),
+    resolvedAt: timestamp('resolved_at'),
+    /** Set on a resumed row once a person writes: a later crash may resume the session again. */
+    supersededAt: timestamp('superseded_at'),
+  },
+  (t) => [
+    index('idx_restart_resumes_status').on(t.status, t.createdAt),
+    index('idx_restart_resumes_conversation').on(t.conversationId, t.createdAt),
+  ],
+)
+export type RestartResumeRow = typeof restartResumes.$inferSelect
 
 /**
  * Instance settings: values shared by everyone that an administrator can change without editing

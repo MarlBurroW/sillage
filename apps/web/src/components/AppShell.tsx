@@ -18,6 +18,7 @@ import { useMediaQuery, useVisualViewport } from '../lib/viewport'
 import { lazyWithReload } from '../lib/lazy-reload'
 import '../styles/concentration.css'
 import '../styles/sidebar.css'
+import { RestartResumeDialog } from './RestartResumeDialog'
 import { DecisionDialog } from './decisions/DecisionDialog'
 import { DesktopTitleSearch } from './DesktopTitleBar'
 import { Logo } from './Logo'
@@ -225,6 +226,7 @@ export function AppShell() {
       </div>
       {/* Outside the main column so decisions and toasts overlay every view including sidebar. */}
       <DecisionDialog />
+      <RestartResumeDialog />
       <RadioPlayer />
       <WelcomeLive />
       <WhatsNew />

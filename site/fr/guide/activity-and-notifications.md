@@ -24,8 +24,9 @@ réponse de ce qui t’informe seulement, pour que tu puisses partir et revenir 
 Choisis **Activité** dans le rail. Sa colonne regroupe les conversations de tous
 les projets :
 
-- **À débloquer** : les sessions bloquées sur une demande, les décisions à prendre et
-  les exécutions de benchmark bloquées sur une demande. Réponds depuis la conversation ; la ligne
+- **À débloquer** : les sessions bloquées sur une demande, les décisions à prendre,
+  les exécutions de benchmark bloquées sur une demande et les sessions coupées par un redémarrage que
+  tu peux reprendre. Réponds depuis la conversation ; la ligne
   quitte la liste une fois traitée.
 - **En cours** : les sessions qui travaillent.
 - **Non lues** : les conversations qui ont changé pendant que tu étais ailleurs.

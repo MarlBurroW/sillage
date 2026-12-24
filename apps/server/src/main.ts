@@ -14,11 +14,13 @@ import { INSTANCE_PROFILE } from './instance/profile.js'
 import { onShutdownRequest, requestShutdown } from './instance/shutdown.js'
 import { installCredentialLauncher } from './git-credential/helper.js'
 import { upgradeCredentialHelpers } from './git-credential/migrate.js'
+import { markOrderlyStop } from './restart-resume/cuts.js'
 import { ServerHeap } from './instance/heap.js'
 import { detectChannel } from './update/channel.js'
 
 /** Below the Desktop launcher's 15 s grace and systemd's TimeoutStopSec, so the process ends on its own terms. */
 const SHUTDOWN_DEADLINE_MS = 12_000
+const FAULT = 'uncaughtException'
 
 async function main(): Promise<void> {
   // Installed first so a rejection during boot is logged too. Until the services exist, a fatal
@@ -111,6 +113,11 @@ async function main(): Promise<void> {
     if (stopping) return
     stopping = true
     log.info({ signal }, 'shutting down')
+    // A fault's exit stays a crash for the next start, which then resumes sessions more carefully.
+    // The code does not tell them apart: a restart asked from the interface exits with 1.
+    if (signal !== FAULT) {
+      try { markOrderlyStop(db) } catch (err) { log.warn({ err }, 'orderly stop not recorded') }
+    }
     // A step that hangs (a client socket that never closes, a CLI that ignores its signal) must
     // not keep the process alive until systemd kills it: the Desktop launcher gives it 15 s.
     // pino writes what it holds as the process exits. The steps still stopping are what held it.
@@ -126,7 +133,7 @@ async function main(): Promise<void> {
     await stopServices(services, app)
     process.exit(code)
   }
-  stopForFault = () => shutdown('uncaughtException', 1)
+  stopForFault = () => shutdown(FAULT, 1)
   // Signals, the launcher and restarts without systemd all come through here (instance/shutdown.ts).
   onShutdownRequest(shutdown)
   process.on('SIGINT', () => detach(requestShutdown('SIGINT'), 'shutdown'))

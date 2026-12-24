@@ -84,6 +84,7 @@ import { registerHealthRoutes } from './routes/health.js'
 import { registerPaletteRoutes } from './routes/palette.js'
 import { registerProjectRoutes } from './routes/projects.js'
 import { registerPushRoutes } from './routes/push.js'
+import { registerRestartResumeRoutes } from './routes/restart-resumes.js'
 import { registerDecisionRoutes } from './routes/decisions.js'
 import { registerNotificationRoutes } from './routes/notifications.js'
 import { NotificationActions } from '../notifications/actions.js'
@@ -307,6 +308,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerAttachmentRoutes(app, attachments, ctx)
   registerPushRoutes(app, push)
   registerDecisionRoutes(app, decisions)
+  registerRestartResumeRoutes(app, services.restartResumes)
   registerNotificationRoutes(app, ctx, notifications, new NotificationActions(ctx, notifications, decisions, tasks, actions))
   registerSearchRoutes(app, ctx)
   registerPaletteRoutes(app, ctx, skillLibrary)

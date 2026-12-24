@@ -8,7 +8,7 @@ const EVERYTHING = [
   queryKeys.conversations.root(), queryKeys.projects.root(), queryKeys.schedules.root(), queryKeys.actions.root(),
   queryKeys.worktreeStatus.root(), queryKeys.projectFolders.root(), queryKeys.cards.root(), queryKeys.cardTags.root(),
   queryKeys.topics.root(), queryKeys.conversation.root(), queryKeys.pullRequestWatches.root(), queryKeys.pullRequestPolicies.root(),
-  queryKeys.reviewGuides.root(),
+  queryKeys.reviewGuides.root(), queryKeys.restartResumes.root(),
 ]
 
 test('a change named by its kind rereads the views that show that data, and only them', () => {
@@ -26,6 +26,7 @@ test('a change named by its kind rereads the views that show that data, and only
   assert.deepEqual(listFamilies(['conversations']), [
     queryKeys.conversations.root(), queryKeys.conversation.root(), queryKeys.worktreeStatus.root(),
     queryKeys.cards.root(), queryKeys.cardTags.root(), queryKeys.projects.root(),
+    queryKeys.restartResumes.root(),
   ])
   // Sessions name their card and projects count cards per column.
   assert.deepEqual(listFamilies(['cards']), [
@@ -37,7 +38,8 @@ test('a change named by its kind rereads the views that show that data, and only
 test('several kinds reread each family once', () => {
   assert.deepEqual(listFamilies(['cards', 'conversations', 'topics']), [
     queryKeys.cards.root(), queryKeys.cardTags.root(), queryKeys.conversations.root(),
-    queryKeys.conversation.root(), queryKeys.projects.root(), queryKeys.worktreeStatus.root(), queryKeys.topics.root(),
+    queryKeys.conversation.root(), queryKeys.projects.root(), queryKeys.worktreeStatus.root(),
+    queryKeys.restartResumes.root(), queryKeys.topics.root(),
   ])
 })
 

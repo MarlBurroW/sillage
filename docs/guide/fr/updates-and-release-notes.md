@@ -1,5 +1,5 @@
 ---
-source: 2d1ea9ca248c
+source: cc684f940e7a
 title: Garder Sillage à jour et lire ce qui change
 nav: Mises à jour et notes de version
 summary: Comment Server et Desktop apprennent qu’une mise à jour existe et l’appliquent, et où lire ce qu’apporte chaque version.
@@ -23,7 +23,7 @@ Sur Server, Sillage vérifie toutes les heures. Les administrateurs reçoivent u
 
 La façon de faire dépend de la manière dont Sillage a été installé. {{ui:settings.title > settings.section.about}} sait laquelle, et montre la bonne action.
 
-- **Script ou installation macOS** : un administrateur clique sur le bouton « Mettre à jour vers <version> » et confirme avec {{ui:about.confirm.action}}. Sillage télécharge et passe à la nouvelle version, puis redémarre ; la page se recharge toute seule quand la nouvelle version répond. La boîte de dialogue indique combien de sessions travaillent à cet instant. Les conversations en cours sont interrompues et reprennent au message suivant, et le service est indisponible quelques secondes. En cas d’échec, la page montre le journal et {{ui:about.retry}}. Relancer le script d’installation fonctionne aussi.
+- **Script ou installation macOS** : un administrateur clique sur le bouton « Mettre à jour vers <version> » et confirme avec {{ui:about.confirm.action}}. Sillage télécharge et passe à la nouvelle version, puis redémarre ; la page se recharge toute seule quand la nouvelle version répond. La boîte de dialogue indique combien de sessions travaillent à cet instant. Les conversations en cours sont interrompues, puis [reprennent toutes seules](#apres-un-redemarrage-ou-un-crash), et le service est indisponible quelques secondes. En cas d’échec, la page montre le journal et {{ui:about.retry}}. Relancer le script d’installation fonctionne aussi.
 - **Docker** : la page affiche la commande de récupération, `docker pull ghcr.io/marlburrow/sillage:<version>` ; récupère la nouvelle image, puis recrée le conteneur.
 - **Kubernetes** : le chart fait tourner la même image, donc la page affiche les consignes Docker. Mets plutôt le chart à jour, avec `helm upgrade sillage ./deploy/helm/sillage --reuse-values --set image.tag=<version>`. Les migrations s’exécutent au démarrage.
 - **Autres installations** (un dépôt cloné, une disposition manuelle) : récupère la nouvelle version sur GitHub. La page le dit.
@@ -35,7 +35,7 @@ Les comptes qui ne sont pas administrateurs voient {{ui:about.update.askAdmin}}.
 
 ## Mettre Desktop à jour
 
-L’app cherche des mises à jour au démarrage puis toutes les quatre heures, et télécharge une nouvelle version en arrière-plan. {{ui:settings.title > settings.section.about}} montre le téléchargement, puis la version prête. Si une version plus récente sort pendant qu’une autre attend, l’app la télécharge à sa place : elle continue de vérifier toutes les quatre heures, et tout de suite quand {{ui:settings.title > settings.section.about}} affiche une version plus récente. Clique sur {{ui:about.desktop.install}} et confirme : Sillage se ferme, installe et se rouvre. Les conversations en cours sont interrompues et reprennent au message suivant ; tes données restent où elles sont.
+L’app cherche des mises à jour au démarrage puis toutes les quatre heures, et télécharge une nouvelle version en arrière-plan. {{ui:settings.title > settings.section.about}} montre le téléchargement, puis la version prête. Si une version plus récente sort pendant qu’une autre attend, l’app la télécharge à sa place : elle continue de vérifier toutes les quatre heures, et tout de suite quand {{ui:settings.title > settings.section.about}} affiche une version plus récente. Clique sur {{ui:about.desktop.install}} et confirme : Sillage se ferme, installe et se rouvre. Les conversations en cours sont interrompues, et Sillage [propose de les reprendre](#apres-un-redemarrage-ou-un-crash) ; tes données restent où elles sont.
 
 - **Windows** : la version ne s’installe que depuis ce bouton, pas à la fermeture, avec une fenêtre d’installation visible.
 - **macOS** : Sillage se remplace lui-même dans le dossier Applications. Lancé depuis l’image disque ou un autre dossier, il ne peut pas, et la page le dit. Si macOS refuse, autorise Sillage dans Réglages Système, Confidentialité et sécurité, Gestion des apps.
@@ -44,6 +44,21 @@ L’app cherche des mises à jour au démarrage puis toutes les quatre heures, e
 Sur macOS et avec l’AppImage, une version téléchargée s’installe aussi quand tu quittes Sillage.
 
 Si l’app ne peut pas se mettre à jour elle-même, la page renvoie vers la nouvelle version sur GitHub : télécharge-la et installe-la par-dessus l’actuelle. Si une version est publiée mais que son paquet n’est pas encore sur GitHub, la page le dit ; réessaie quelques minutes plus tard.
+
+## Après un redémarrage ou un crash
+
+Un redémarrage arrête les agents avec Sillage. La suite, pour une session coupée en plein travail, dépend de l’édition :
+
+- **Server** la reprend tout seul, à partir d’une quinzaine de secondes après le redémarrage, quelques sessions à la fois. L’agent est prévenu de ce qui s’est passé et vérifie d’abord où en est son travail, pour ne pas relancer une commande déjà terminée. S’il attendait ta réponse, il repose sa question. Le fil affiche {{ui:restartResume.notice}}.
+- **Desktop** demande d’abord, pour qu’ouvrir l’app ne dépense pas ton quota : {{ui:shell.overview.heading}} montre les sessions à reprendre. Choisis-les une par une, ou clique sur {{ui:restartResume.resumeAll}}. {{ui:restartResume.dismiss}} les retire de la liste.
+
+Server demande de la même façon, au lieu de reprendre, quand :
+
+- tu as éteint {{ui:features.restartResume}} dans {{ui:settings.title > features.title}} ;
+- Sillage a planté au moins deux fois en une demi-heure ;
+- Sillage avait déjà repris la session après un crash, a replanté, et personne n’y a écrit entre-temps.
+
+Les exécutions planifiées, celles des benchmarks et les tâches lancées par l’API ne sont pas reprises : elles sont signalées en échec. Un message que l’agent n’avait pas encore reçu reste dans la file jusqu’à ce que tu l’envoies.
 
 ## Recharger une page ouverte
 

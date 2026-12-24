@@ -124,7 +124,7 @@ function trackTimers(): Timers {
  */
 export const DAEMON_ORDER = [
   ['previews'], ['memoryScopes'], ['terminals'], ['sessions', 'browsers', 'parakeet'], ['accountLogins'],
-  ['webhooks', 'scheduler', 'relay', 'agentRequests', 'tasks', 'benchmarks', 'board', 'decisions', 'usageLimits', 'pullRequests', 'reviewGuides', 'prices', 'storage', 'background', 'journalCopies'],
+  ['webhooks', 'scheduler', 'relay', 'agentRequests', 'tasks', 'benchmarks', 'board', 'decisions', 'usageLimits', 'restartResumes', 'pullRequests', 'reviewGuides', 'prices', 'storage', 'background', 'journalCopies'],
 ]
 export const HTTP_ORDER = [
   ['loopDelay'], ['exports'], ['cliInstaller'], ['quotas'], ['claudeHostStatus'], ['opencodeProviders'], ['mcpBridge'],

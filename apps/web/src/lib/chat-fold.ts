@@ -1,6 +1,6 @@
 export * from '@sillage/protocol/chat-state'
 import { isAwaitingUser, type ChatState, type ChatItem, type NoticeItem, type ToolItem } from '@sillage/protocol/chat-state'
-import { DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE, type SessionMemoryReason } from '@sillage/protocol'
+import { DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, RESTART_RESUMED_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE, type SessionMemoryReason } from '@sillage/protocol'
 import { formatCount, formatTokens } from './format'
 import { locale, translate, type MessageKey } from './i18n'
 import { sessionMemoryText } from './session-memory'
@@ -191,6 +191,7 @@ export function noticeText(item: NoticeItem): string {
   if (item.code === 'portable_fork') return translate('antigravity.fork.notice')
   if (item.code === 'additional_directories_unsupported') return translate('antigravity.directories.notice')
   if (item.code === 'antigravity_sandbox_unavailable') return translate('antigravity.sandbox.notice')
+  if (item.code === RESTART_RESUMED_NOTICE) return translate('restartResume.notice')
   if (item.code === USAGE_LIMIT_RESUMED_NOTICE) return translate('usageLimit.notice.resumed')
   if (item.code === DETACHED_WORK_EVICTED_NOTICE) {
     const details = item.details as { limit?: number } | null

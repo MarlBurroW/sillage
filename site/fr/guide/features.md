@@ -33,7 +33,7 @@ L’icône de curseurs sur une ligne ouvre les réglages propres à la fonctionn
 
 ## Ce qu’un interrupteur retire
 
-Les agents gardent leurs outils quand tu masques une fonction. Quatre interrupteurs arrêtent aussi des actions en ton nom. Ils contrôlent **Ton navigateur**, **Notifications sur tes appareils**, **Reprise après une limite d’usage** et **Suivi des pull requests**.
+Les agents gardent leurs outils quand tu masques une fonction. Cinq interrupteurs arrêtent aussi des actions en ton nom. Ils contrôlent **Ton navigateur**, **Notifications sur tes appareils**, **Reprise après une limite d’usage**, **Reprise après un redémarrage** et **Suivi des pull requests**.
 
 | Fonctionnalité | Quand elle est éteinte |
 | --- | --- |
@@ -51,8 +51,9 @@ Les agents gardent leurs outils quand tu masques une fonction. Quatre interrupte
 | **Notifications sur tes appareils** | Tes appareils ne reçoivent plus de notifications système. Les notifications dans Sillage restent. |
 | **Suivi des pull requests** | Tes suivis de PR GitHub se mettent en pause. Sillage cesse les contrôles, les réveils et les demandes de fusion. Tu peux reprendre les [suivis existants](pull-requests.md) après réactivation. |
 | **Reprise après une limite d’usage** | Une session arrêtée par une limite d’usage attend que tu la relances. |
+| **Reprise après un redémarrage** | Une session coupée par un redémarrage t’attend dans **Activité**. Voir [mises à jour](updates-and-release-notes.md). |
 
-Sur Desktop, **Notifications sur tes appareils** n’apparaît pas : les notifications push n’existent que sur Server.
+Sur Desktop, **Notifications sur tes appareils** et **Reprise après un redémarrage** n’apparaissent pas : les notifications push n’existent que sur Server, et Desktop demande toujours avant de reprendre des sessions.
 
 ## Configurer une fonctionnalité quand tu l’allumes
 

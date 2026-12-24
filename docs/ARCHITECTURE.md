@@ -217,7 +217,7 @@ session lightened by the Settings › Storage rule (`storage/retention.ts`) lose
   and loop counts (`SessionManager.setActivity`), then notifications, checkpoints and title
   adoption.
 - **Channels.** After the commit, `append` emits on the conversation's channel (the WebSocket hub)
-  and on the cross-conversation one (`subscribeAll`: webhooks, usage-limit resumes, the quota board,
+  and on the cross-conversation one (`subscribeAll`: webhooks, usage-limit and restart resumes, the quota board,
   mockups, worktree status).
 - **Imports stay off the cross-conversation channel.** A Claude transcript import or resync and an
   adopted native session's history (`sessions/history-import.ts`, batches bounded by `IMPORT_BATCH`)

@@ -36,7 +36,7 @@ The sliders icon on a line opens the feature's own settings, which stay in {{ui:
 
 ## What a switch removes
 
-Agents keep their tools when you hide a feature. Four switches also stop work on your behalf. They control {{ui:features.userBrowser}}, {{ui:features.phoneNotifications}}, {{ui:features.usageResume}} and {{ui:features.pullRequestWatch}}.
+Agents keep their tools when you hide a feature. Five switches also stop work on your behalf. They control {{ui:features.userBrowser}}, {{ui:features.phoneNotifications}}, {{ui:features.usageResume}}, {{ui:features.restartResume}} and {{ui:features.pullRequestWatch}}.
 
 | Feature | When it is off |
 | --- | --- |
@@ -54,8 +54,9 @@ Agents keep their tools when you hide a feature. Four switches also stop work on
 | {{ui:features.phoneNotifications}} | Your devices no longer get system notifications. Notifications inside Sillage stay. |
 | {{ui:features.pullRequestWatch}} | Your GitHub PR watches pause. Sillage stops checking PRs, waking agents and requesting merges. [Existing watches](pull-requests.md) can be resumed once you turn it back on. |
 | {{ui:features.usageResume}} | A session stopped by a usage limit waits for you to resume it. |
+| {{ui:features.restartResume}} | A session cut by a restart waits for you in {{ui:shell.overview.heading}}. See [updates](updates-and-release-notes.md). |
 
-On Desktop, {{ui:features.phoneNotifications}} is not listed: push notifications exist on Server only.
+On Desktop, {{ui:features.phoneNotifications}} and {{ui:features.restartResume}} are not listed: push notifications exist on Server only, and Desktop always asks before resuming sessions.
 
 ## Set up a feature when you turn it on
 

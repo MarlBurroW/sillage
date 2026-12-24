@@ -96,6 +96,8 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
   const recent = visits.map((visit) => visit.projectId)
 
   const pending = activity.decisions
+  // One question, however many sessions the restart cut.
+  const cutSessions = activity.cutSessions.length
   const countsOf = (projectId: string): ActivityCounts => {
     const counts = activity.ofProject(projectId)
     const waiting = pending.filter((decision) => decision.projectId === projectId).length
@@ -107,7 +109,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
   const waitingRuns = useWaitingRuns(benchmarks)
   // Its own entry only: runs are not followed sessions, so Activity's total leaves them out.
   const { data: schedules } = useSchedules()
-  const total: ActivityCounts = { awaiting: activity.awaiting.length + pending.length + waitingRuns.length, running: activity.running.length + runningBenchmarks.length, unread: activity.unread.length }
+  const total: ActivityCounts = { awaiting: activity.awaiting.length + pending.length + waitingRuns.length + (cutSessions ? 1 : 0), running: activity.running.length + runningBenchmarks.length, unread: activity.unread.length }
   const openId = openProjectThread ?? openDiscussion
   useTabTitle({ awaiting: total.awaiting, title: conversations?.find((entry) => entry.id === openId)?.title ?? null, openId })
   const unseen = (projects ?? []).filter((project) => !rail.isKept(project.id) && project.id !== rail.visiting?.id).map((project) => countsOf(project.id))
@@ -208,7 +210,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
               <span className="mt-1 flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => { if (toggleFavorite.variables) toggleFavorite.mutate(toggleFavorite.variables) }}>{t('editor.retry')}</Button><IconButton size="sm" label={t('common.close')} onClick={() => toggleFavorite.reset()}><X size={14} /></IconButton></span>
             </Banner></div>}
             {listed === 'activity' ? (
-              <ActivityColumn runningBenchmarks={runningBenchmarks} waitingRuns={waitingRuns} awaiting={activity.awaiting} running={activity.running} unread={activity.unread} decisions={pending} favorites={activity.favorites} projects={projects ?? []} toggleFavorite={toggleFavorite} />
+              <ActivityColumn runningBenchmarks={runningBenchmarks} waitingRuns={waitingRuns} awaiting={activity.awaiting} running={activity.running} unread={activity.unread} decisions={pending} cutSessions={cutSessions} favorites={activity.favorites} projects={projects ?? []} toggleFavorite={toggleFavorite} />
             ) : listed === 'notifications' ? (
               <NotificationsColumn unread={messages.length} />
             ) : listed === 'discussions' ? (

@@ -24,8 +24,8 @@ only informs you, so you can leave and come back at the right moment.
 Choose {{ui:shell.overview.heading}} in the rail. Its column groups conversations across all
 projects:
 
-- {{ui:shell.activity.awaiting}}: sessions blocked on a request, decisions to make, and benchmark
-  runs blocked on a request. Answer from the conversation; the row leaves the list once handled.
+- {{ui:shell.activity.awaiting}}: sessions blocked on a request, decisions to make, benchmark
+  runs blocked on a request, and sessions a restart cut that you can resume. Answer from the conversation; the row leaves the list once handled.
 - {{ui:shell.activity.running}}: sessions that are working.
 - {{ui:shell.activity.unread}}: conversations that changed while you were elsewhere.
 - {{ui:shell.favorites.heading}} and your saved {{ui:shell.activity.views}}.

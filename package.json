@@ -78,6 +78,7 @@
     "test:composer-ui": "node scripts/composer-ui-check.mjs",
     "test:composer-picker-ui": "node scripts/composer-picker-ui-check.mjs",
     "test:usage-resets-ui": "node scripts/usage-resets-ui-check.mjs",
+    "test:restart-resume-ui": "node scripts/restart-resume-ui-check.mjs",
     "test:usage-limit-ui": "node scripts/usage-limit-ui-check.mjs",
     "test:qol-ui": "node scripts/qol-ui-check.mjs",
     "test:status-bar-ui": "node scripts/status-bar-ui-check.mjs",

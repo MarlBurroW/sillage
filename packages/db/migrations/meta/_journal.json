@@ -736,6 +736,13 @@
       "when": 1797976807918,
       "tag": "0104_worthless_jack_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "6",
+      "when": 1798107616921,
+      "tag": "0105_narrow_mephistopheles",
+      "breakpoints": true
     }
   ]
 }

@@ -50,6 +50,8 @@ import { PushService } from './push/push-service.js'
 import { Notifications } from './notifications/dispatcher.js'
 import { PresencePort } from './notifications/presence.js'
 import { DecisionService } from './decisions/service.js'
+import { beginServerRun } from './restart-resume/cuts.js'
+import { RestartResumeService } from './restart-resume/service.js'
 import { UsageLimitResumeService } from './usage-limits/resume-service.js'
 import { registerMaintenanceJobs } from './scheduler/jobs.js'
 import { Scheduler } from './scheduler/scheduler.js'
@@ -155,6 +157,7 @@ export interface Services {
   pullRequests: PullRequestWatchService
   reviewGuides: ReviewGuideService
   usageLimits: UsageLimitResumeService
+  restartResumes: RestartResumeService
   worktreeCleanup: WorktreeCleanup
   board: BoardSync
   /** Shared by the skills page and agents' skill proposals. */
@@ -317,6 +320,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   memoryScopes.onEvent((event) => detach(memoryNotice(event), 'session memory notice'))
   // Project buttons execute commands in terminals or systemd units.
   const actions = new ActionRunner(db, config, terminals)
+  const previousRun = beginServerRun(db)
   const recovered = sessions.recoverInterrupted()
   const webhooks = new WebhookService(db, log, sessions, config.server.publicUrl, child('webhooks'))
   // Construct before the application whose routes deliver or dismiss held messages; it starts
@@ -334,6 +338,8 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   // Sessions stopped by a usage limit: one notification, and a resume after the reset when the
   // account allows it.
   const usageLimits = new UsageLimitResumeService(db, log, sessions, notifications, child('usage-limits'))
+  // Sessions the previous process cut mid-turn, resumed a few at a time or offered to their owner.
+  const restartResumes = new RestartResumeService(db, log, sessions, events, instanceCapabilities(INSTANCE_PROFILE), previousRun, child('restart-resume'))
   // Cleaning work closes terminals and archives sessions; detected merges
   // propose cleanup in 'To decide'.
   const worktreeCleanup = new WorktreeCleanup(db, events, config.paths.data, worktreeStatus, terminals, (id) => sessions.dropCheckpoints(id))
@@ -392,7 +398,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
     config, logger, db, sqlite, lock, memoryScopes, journalMediaStore, log, events, journalMedia, opencodeProviders, opencodeModels, registry,
     secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers, parakeet,
     userBrowsers, mcpOAuth, sessions, browserSignins, previews, mockups, terminals, actions, webhooks, relay,
-    worktreeStatus, decisions, usageLimits, pullRequests, reviewGuides, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
+    worktreeStatus, decisions, usageLimits, restartResumes, pullRequests, reviewGuides, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
     agentRequests, benchmarkRunner, storage, automations, scheduler,
     background: new BackgroundJobs(child('background')), lifecycle: new LifecycleRegistry(child('lifecycle')),
   }
@@ -413,7 +419,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
 function registerDaemonLifecycle(services: Services, boot: BootReport): void {
   const {
     lifecycle, logger, db, events, config, attachments, notifications, previews, memoryScopes, terminals, sessions, browsers, parakeet, accounts, webhooks, scheduler,
-    relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, pullRequests, reviewGuides, prices, storage, background, log,
+    relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, restartResumes, pullRequests, reviewGuides, prices, storage, background, log,
   } = services
   lifecycle
     // Last of the daemon's to stop, just before HTTP: previews answer until the sessions behind them have stopped.
@@ -462,6 +468,8 @@ function registerDaemonLifecycle(services: Services, boot: BootReport): void {
       running('board', board),
       running('decisions', decisions),
       running('usageLimits', usageLimits),
+      // Decides on what `recoverInterrupted` and the previous stop noted.
+      running('restartResumes', restartResumes),
       running('pullRequests', pullRequests),
       running('reviewGuides', reviewGuides),
       running('prices', prices),

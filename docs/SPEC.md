@@ -268,7 +268,7 @@ entries in order and stops them in reverse, each stop on its own step so one fai
 does not skip the next (`apps/server/src/lifecycle/`). The daemon's registry holds,
 in start order, previews, terminals, sessions with browsers, account sign-ins, then
 every producer of work (webhooks, housekeeping, relay, agent requests, tasks,
-benchmarks, board, decisions, usage-limit resumes, prices, storage, background
+benchmarks, board, decisions, usage-limit resumes, restart resumes, prices, storage, background
 jobs, fork copies in progress); the HTTP application's registry starts after it
 and stops after it, the server first, then what only HTTP uses. Producers stop
 together, before the runners.

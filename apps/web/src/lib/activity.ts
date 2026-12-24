@@ -4,6 +4,7 @@ import type { ConversationDto, ConversationStatus, DecisionDto } from '@sillage/
 import { useAllConversations } from './conversations'
 import { liveBackground, liveSeq, liveStatus, subscribeStatus } from './conversation-status'
 import { useDecisions } from './decisions'
+import { useOfferedResumes } from './restart-resume'
 import { isUnread } from './reads'
 
 export type ActivityEntry = {
@@ -85,20 +86,21 @@ const NO_DECISIONS: DecisionDto[] = []
 export function useFollowedActivity(openId: string | undefined) {
   const { data: conversations } = useAllConversations()
   const { data: decisions } = useDecisions('pending')
+  const cutSessions = useOfferedResumes()
   // Scheduled and benchmark runs are not followed sessions: their own pages report state.
   const attended = useMemo(() => (conversations ?? []).filter((entry) => !entry.scheduleId && !entry.benchmarkId), [conversations])
   const activity = useActivity(attended, openId)
   /** Account bookmarks across projects, archived threads included: archiving must not hide them. */
   const favorites = useMemo(() => (conversations ?? []).filter((entry) => entry.favorite), [conversations])
-  return useMemo(() => ({ ...activity, favorites, decisions: decisions ?? NO_DECISIONS }), [activity, favorites, decisions])
+  return useMemo(() => ({ ...activity, favorites, decisions: decisions ?? NO_DECISIONS, cutSessions }), [activity, favorites, decisions, cutSessions])
 }
 
 type FollowedActivity = ReturnType<typeof useFollowedActivity>
 
 /** Sessions of one section in list order; without a section, what is live: waiting, then working. */
 export function activitySectionIds(followed: FollowedActivity, section: ActivitySection | null): string[] {
-  // A pending decision waits on the user like a permission does.
-  const awaiting = [...followed.decisions.map((decision) => decision.conversationId), ...followed.awaiting.map((entry) => entry.conversation.id)]
+  // A pending decision waits on the user like a permission does, and so does a session a restart cut.
+  const awaiting = [...followed.cutSessions.map((session) => session.conversationId), ...followed.decisions.map((decision) => decision.conversationId), ...followed.awaiting.map((entry) => entry.conversation.id)]
   const running = followed.running.map((entry) => entry.conversation.id)
   const ids = section === 'awaiting' ? awaiting
     : section === 'running' ? running

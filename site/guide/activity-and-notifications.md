@@ -24,8 +24,8 @@ only informs you, so you can leave and come back at the right moment.
 Choose **Activity** in the rail. Its column groups conversations across all
 projects:
 
-- **Needs input**: sessions blocked on a request, decisions to make, and benchmark
-  runs blocked on a request. Answer from the conversation; the row leaves the list once handled.
+- **Needs input**: sessions blocked on a request, decisions to make, benchmark
+  runs blocked on a request, and sessions a restart cut that you can resume. Answer from the conversation; the row leaves the list once handled.
 - **Running**: sessions that are working.
 - **Unread**: conversations that changed while you were elsewhere.
 - **Favorites** and your saved **Views**.

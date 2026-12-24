@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
 // A Claude CLI for the session memory check: no credentials, no model. FILL-MEMORY starts a
-// command that takes memory until something stops it, START-SERVER leaves a small server running;
-// anything else answers with its own PID, which says whether the CLI is still the same process.
+// command that takes memory until something stops it, START-SERVER leaves a small server running, WORK-FOREVER never ends its
+// turn; anything else answers with its own PID, which says whether the CLI is still the same process.
 if (process.argv.includes('--version')) {
   console.log('2.1.337 (Claude Code)')
   process.exit(0)
@@ -25,9 +25,11 @@ const serve = () => new Promise((resolve) => {
   child.stdout.once('data', (port) => resolve(`Serving ${child.pid} ${String(port).trim()}`))
 })
 
+const forever = () => new Promise(() => {})
+
 async function answer(prompt) {
   send({ type: 'system', subtype: 'init', uuid: crypto.randomUUID(), session_id: sessionId, permissionMode: 'default', cwd: process.cwd(), tools: ['Bash'], model, mcp_servers: [], slash_commands: [], apiKeySource: 'none', output_style: 'default', skills: [], plugins: [] })
-  const text = prompt.includes('FILL-MEMORY') ? await fill() : prompt.includes('START-SERVER') ? await serve() : `Still here ${process.pid}`
+  const text = prompt.includes('FILL-MEMORY') ? await fill() : prompt.includes('START-SERVER') ? await serve() : prompt.includes('WORK-FOREVER') ? await forever() : `Still here ${process.pid}`
   send({ type: 'assistant', session_id: sessionId, parent_tool_use_id: null, uuid: crypto.randomUUID(),
     message: { id: `msg_${crypto.randomUUID()}`, type: 'message', role: 'assistant', model, content: [{ type: 'text', text }], usage } })
   send({ type: 'result', subtype: 'success', is_error: false, result: '', session_id: sessionId, uuid: crypto.randomUUID(), total_cost_usd: 0, num_turns: 1, duration_ms: 1, duration_api_ms: 1, usage, modelUsage: {}, permission_denials: [] })

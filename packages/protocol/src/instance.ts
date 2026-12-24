@@ -46,6 +46,11 @@ export interface InstanceCapabilities {
    * a server is already reached through its own address and reverse proxy.
    */
   remoteAccess: boolean
+  /**
+   * Resuming by itself the sessions a restart cut. Not on Desktop, where the server stops with the
+   * app: it offers them instead, so that opening the app later does not spend quota unasked.
+   */
+  automaticRestartResume: boolean
 }
 
 export interface InstanceInfo {

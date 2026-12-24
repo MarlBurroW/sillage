@@ -3,6 +3,7 @@ import { statusPatch } from '../conversations/status-change.js'
 import { conversations, messageDeliveries, type Db } from '@sillage/db'
 import type { ConversationMetrics, TurnOutcome } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
+import { recordRestartCut } from '../restart-resume/cuts.js'
 import { conversationMetrics } from '../conversations/metrics.js'
 import type { PriceCatalog } from '../pricing/catalog.js'
 import { usageSummary } from '../pricing/conversation-usage.js'
@@ -106,7 +107,8 @@ export function closeOpenTurn(log: EventLog, conversationId: string, outcome: Ex
 }
 
 /** What a turn cut by the daemon leaves in the journal and the row, as `recoverInterrupted` writes it after a crash. */
-export function closeInterruptedTurn(db: Db, log: EventLog, conversationId: string, message: string): void {
+export function closeInterruptedTurn(db: Db, log: EventLog, conversationId: string, message: string, awaiting: boolean): void {
+  recordRestartCut(db, conversationId, awaiting)
   log.append(conversationId, { type: 'error', code: 'daemon_restarted', message, recoverable: true })
   expireOpenPrompts(log, conversationId)
   expireLegacyQueuedMessages(db, log, conversationId)
@@ -139,7 +141,9 @@ export function recoverInterrupted(db: Db, log: EventLog): string[] {
       .map((row) => [row.id, row.loops > 0]),
   )
 
+  const asked = new Set(awaiting.map((row) => row.id))
   for (const row of [...stale, ...awaiting]) {
+    recordRestartCut(db, row.id, asked.has(row.id))
     log.append(row.id, {
       type: 'error',
       code: 'daemon_restarted',

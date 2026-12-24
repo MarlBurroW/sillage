@@ -86,6 +86,7 @@ export const CHECKS = {
   'test:composer-ui': { tier: 'ci' },
   'test:composer-picker-ui': { tier: 'local' },
   'test:usage-resets-ui': { tier: 'local' },
+  'test:restart-resume-ui': { tier: 'local' },
   'test:usage-limit-ui': { tier: 'local' },
   'test:qol-ui': { tier: 'local' },
   'test:status-bar-ui': { tier: 'local' },

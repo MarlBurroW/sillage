@@ -17,6 +17,8 @@ const FAMILIES: Record<ListKind, readonly QueryKey[]> = {
     // A tag names the session that created it by its current title, or not at all once deleted.
     queryKeys.cardTags.root(),
     queryKeys.projects.root(),
+    // One resumed, or written in, no longer waits to be resumed.
+    queryKeys.restartResumes.root(),
   ],
   projects: [queryKeys.projects.root()],
   folders: [queryKeys.projectFolders.root()],
@@ -41,7 +43,7 @@ const ALL: readonly QueryKey[] = [
   queryKeys.conversations.root(), queryKeys.projects.root(), queryKeys.schedules.root(), queryKeys.actions.root(),
   queryKeys.worktreeStatus.root(), queryKeys.projectFolders.root(), queryKeys.cards.root(), queryKeys.cardTags.root(),
   queryKeys.topics.root(), queryKeys.conversation.root(), queryKeys.pullRequestWatches.root(), queryKeys.pullRequestPolicies.root(),
-  queryKeys.reviewGuides.root(),
+  queryKeys.reviewGuides.root(), queryKeys.restartResumes.root(),
 ]
 
 /**

@@ -1,5 +1,5 @@
 ---
-source: 0e39ac79e2bc
+source: 7f11699149a5
 title: Choisir les fonctionnalités de ton interface
 nav: Fonctionnalités
 summary: Choisis les fonctionnalités qui apparaissent dans ton interface, à partir du profil que tu as donné, et configure celles qui ont besoin de quelque chose quand tu les allumes.
@@ -37,7 +37,7 @@ L’icône de curseurs sur une ligne ouvre les réglages propres à la fonctionn
 
 ## Ce qu’un interrupteur retire
 
-Les agents gardent leurs outils quand tu masques une fonction. Quatre interrupteurs arrêtent aussi des actions en ton nom. Ils contrôlent {{ui:features.userBrowser}}, {{ui:features.phoneNotifications}}, {{ui:features.usageResume}} et {{ui:features.pullRequestWatch}}.
+Les agents gardent leurs outils quand tu masques une fonction. Cinq interrupteurs arrêtent aussi des actions en ton nom. Ils contrôlent {{ui:features.userBrowser}}, {{ui:features.phoneNotifications}}, {{ui:features.usageResume}}, {{ui:features.restartResume}} et {{ui:features.pullRequestWatch}}.
 
 | Fonctionnalité | Quand elle est éteinte |
 | --- | --- |
@@ -55,8 +55,9 @@ Les agents gardent leurs outils quand tu masques une fonction. Quatre interrupte
 | {{ui:features.phoneNotifications}} | Tes appareils ne reçoivent plus de notifications système. Les notifications dans Sillage restent. |
 | {{ui:features.pullRequestWatch}} | Tes suivis de PR GitHub se mettent en pause. Sillage cesse les contrôles, les réveils et les demandes de fusion. Tu peux reprendre les [suivis existants](pull-requests.md) après réactivation. |
 | {{ui:features.usageResume}} | Une session arrêtée par une limite d’usage attend que tu la relances. |
+| {{ui:features.restartResume}} | Une session coupée par un redémarrage t’attend dans {{ui:shell.overview.heading}}. Voir [mises à jour](updates-and-release-notes.md). |
 
-Sur Desktop, {{ui:features.phoneNotifications}} n’apparaît pas : les notifications push n’existent que sur Server.
+Sur Desktop, {{ui:features.phoneNotifications}} et {{ui:features.restartResume}} n’apparaissent pas : les notifications push n’existent que sur Server, et Desktop demande toujours avant de reprendre des sessions.
 
 ## Configurer une fonctionnalité quand tu l’allumes
 

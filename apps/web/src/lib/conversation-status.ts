@@ -246,6 +246,8 @@ export function statusFeed(queryClient: QueryClient): StatusWatcher & { dispose:
       emit()
       void queryClient.invalidateQueries({ queryKey: queryKeys.projectFolders.root() })
       void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+      // The connection often dropped because the server restarted: what it cut is news.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.restartResumes.root() })
     },
     onListsChanged: (kinds) => {
       if (listKinds) {

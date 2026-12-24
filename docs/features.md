@@ -233,6 +233,9 @@ The periodic cleanup removes expired, revoked and orphaned files.
   **Settings › Usage limits** and the session gets a resume message after the
   reset, once per limit, unless someone wrote or interrupted it in between, or
   the limit lifts later than your threshold. Scheduled runs are only reported.
+- **Resume after a restart.** Sessions a restart or a crash of Sillage cut mid-turn
+  resume by themselves, a few at a time, told to check their work first. Desktop
+  offers them in Activity instead, and so does a server that keeps crashing.
 - **Shared instructions and memory.** One set of instructions and one project
   memory for all six CLIs, stored by Sillage rather than in your repository,
   editable from the interface, which agents can read and rewrite.

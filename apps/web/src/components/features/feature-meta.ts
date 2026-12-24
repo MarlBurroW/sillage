@@ -23,6 +23,7 @@ import {
   Shrink,
   SquareKanban,
   SquareTerminal,
+  RotateCcw,
   TimerReset,
   type LucideIcon,
 } from 'lucide-react'
@@ -52,6 +53,7 @@ export const FEATURE_ICONS: Record<FeatureId, LucideIcon> = {
   terminals: SquareTerminal,
   worktrees: FolderGit2,
   usageResume: TimerReset,
+  restartResume: RotateCcw,
   pullRequestWatch: GitPullRequest,
   phoneNotifications: Bell,
   userBrowser: AppWindow,

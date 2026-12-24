@@ -1,5 +1,5 @@
 ---
-source: 455f53de91c1
+source: 40b04347f03b
 title: Savoir quand Sillage a besoin de toi
 nav: Activité et notifications
 summary: Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.
@@ -25,8 +25,9 @@ réponse de ce qui t’informe seulement, pour que tu puisses partir et revenir 
 Choisis {{ui:shell.overview.heading}} dans le rail. Sa colonne regroupe les conversations de tous
 les projets :
 
-- {{ui:shell.activity.awaiting}} : les sessions bloquées sur une demande, les décisions à prendre et
-  les exécutions de benchmark bloquées sur une demande. Réponds depuis la conversation ; la ligne
+- {{ui:shell.activity.awaiting}} : les sessions bloquées sur une demande, les décisions à prendre,
+  les exécutions de benchmark bloquées sur une demande et les sessions coupées par un redémarrage que
+  tu peux reprendre. Réponds depuis la conversation ; la ligne
   quitte la liste une fois traitée.
 - {{ui:shell.activity.running}} : les sessions qui travaillent.
 - {{ui:shell.activity.unread}} : les conversations qui ont changé pendant que tu étais ailleurs.

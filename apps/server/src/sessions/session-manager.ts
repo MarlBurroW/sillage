@@ -1007,7 +1007,7 @@ export class SessionManager {
       const phase = this.phase(conversationId)
       if (phase !== 'running' && phase !== 'awaiting' && phase !== 'delivering') continue
       try {
-        closeInterruptedTurn(this.db, this.log, conversationId, 'The daemon stopped during this conversation. The agent was interrupted.')
+        closeInterruptedTurn(this.db, this.log, conversationId, 'The daemon stopped during this conversation. The agent was interrupted.', phase === 'awaiting')
         const delivery = this.pendingDeliveries.get(conversationId)
         // A CLI that comes up after this snapshot is stopped by `deliver` instead of receiving the message.
         if (delivery && !delivery.handing) delivery.cancel = 'shutdown'

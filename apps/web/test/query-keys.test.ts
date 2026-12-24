@@ -43,6 +43,7 @@ const { useInstance } = await import('../src/lib/instance')
 const { useProjectContributors, useReleaseHistory, useUpdateStatus, useVersionInfo } = await import('../src/lib/system')
 const { useNews } = await import('../src/lib/news')
 const { useDecisions } = await import('../src/lib/decisions')
+const { useRestartResumes } = await import('../src/lib/restart-resume')
 const { usePaletteCatalog, usePaletteFiles } = await import('../src/lib/palette')
 const { useConversationActions } = await import('../src/routes/conversation/use-conversation-actions')
 
@@ -134,6 +135,7 @@ test('the queries are keyed with the builders other modules invalidate them with
     useProjectContributors()
     useNews()
     useDecisions('pending')
+    useRestartResumes()
     usePaletteCatalog(true)
     usePaletteFiles('ab', null, null)
   })
@@ -188,6 +190,7 @@ test('the queries are keyed with the builders other modules invalidate them with
     ['version, update, releases, contributors', queryKeys.system.root(), [['system', 'instance'], ['system', 'version'], ['system', 'update'], ['system', 'releases'], ['system', 'contributors']]],
     ['news', queryKeys.news.root(), [['news']]],
     ['decisions', queryKeys.decisions.root(), [['decisions', 'pending']]],
+    ['sessions a restart cut', queryKeys.restartResumes.root(), [['restart-resumes', 'mine']]],
     ['the palette catalog', queryKeys.palette.catalog(), [['palette', 'catalog']]],
     ['palette files', queryKeys.palette.root(), [['palette', 'catalog'], ['palette', 'files', 'ab', null, null]]],
   ]
