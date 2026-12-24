@@ -19,11 +19,15 @@ import {
 } from '@sillage/protocol'
 import { useCallback, useMemo } from 'react'
 import { translate, translateError, useTranslate, type MessageKey } from './i18n'
+import { agentLabel, rememberAgents } from './agent-identities'
 import { api } from './api'
 import { EFFORT_KEYS } from './effort-labels'
 import { useCurrentUser } from './session'
 import { useUpdateHiddenAgents, useUserSettings } from './user-settings'
 import { queryKeys, isProjectCommandsOf } from './query-keys'
+
+/** How long a screen shows what the server said of its machine before asking again. */
+const AVAILABILITY_STALE_MS = 60 * 1000
 
 /**
  * CLI presence and versions on the server machine. Sillage no longer bundles binaries: omit agents
@@ -32,9 +36,11 @@ import { queryKeys, isProjectCommandsOf } from './query-keys'
 async function readAvailability(client: QueryClient, force = false, signal?: AbortSignal) {
   const previous = client.getQueryData<AgentAvailabilityListDto>(queryKeys.agents.availability())
   const next = await api.get<AgentAvailabilityListDto>(`/api/agents${force ? '?refresh=1' : ''}`, signal)
+  rememberAgents(next)
   for (const entry of next.agents) {
     const before = availabilityOf(previous?.agents, entry.agent)
-    if (before && (before.version !== entry.version || before.path !== entry.path ||
+    // An added agent has no path here: its state follows the check that fills its lists.
+    if (before && (before.version !== entry.version || before.path !== entry.path || before.custom?.state !== entry.custom?.state ||
       (entry.install.status === 'idle' && (before.install.status === 'running' || before.install.status === 'queued')))) {
       // Invalidate every account, including inactive queries kept for other conversations.
       void client.invalidateQueries({ queryKey: queryKeys.agents.ofAgent(entry.agent) })
@@ -49,7 +55,7 @@ export function useAgentAvailability(enabled = true) {
   return useQuery({
     queryKey: queryKeys.agents.availability(),
     queryFn: ({ signal }) => readAvailability(client, false, signal),
-    staleTime: 60 * 1000,
+    staleTime: AVAILABILITY_STALE_MS,
     enabled,
     refetchInterval: (query) => query.state.data?.agents.some((a) =>
       a.install.status === 'running' || a.install.status === 'queued') ? 2000 : false,
@@ -128,10 +134,14 @@ export function cliNeedsUpdate(entry: AgentAvailabilityDto): boolean {
     (compareCliVersions(entry.version, entry.preferredVersion) ?? 0) < 0
 }
 
-/** Mounted with navigation so version checks also run when users never open settings. */
+/**
+ * Mounted with navigation so version checks also run when users never open settings. Every account
+ * reads the list, though only an administrator updates: it names the agents added to this server,
+ * which any screen may show (`rememberAgents`).
+ */
 export function useCliUpdateNotice(): boolean {
   const { data: user } = useCurrentUser()
-  const { data } = useAgentAvailability(user?.isAdmin === true)
+  const { data } = useAgentAvailability(Boolean(user))
   return user?.isAdmin === true && (data?.agents.some(cliNeedsUpdate) ?? false)
 }
 
@@ -237,6 +247,8 @@ export function hiddenAgent(entry: BuiltinAvailability, hidden: BuiltinAgent[]):
 /** Displayable reason why an agent cannot be selected, or null when selectable. */
 export function unavailableReason(entry: AgentAvailabilityDto | undefined): string | null {
   if (!entry || entry.installed) return null
+  // Its command stays between administrators: a member reads that it is off or missing, not where it was sought.
+  if (entry.custom) return translate(entry.custom.state === 'disabled' ? 'error.agent_disabled' : 'error.agent_not_installed', { agent: entry.custom.label })
   switch (entry.reason) {
     case 'disabled':
       return translate('agent.unavailable.disabled')
@@ -258,6 +270,43 @@ export function versionMismatch(entry: AgentAvailabilityDto | undefined): string
   // `null` means unreadable, with nothing to report: only a confirmed false warrants a warning.
   if (!release || isCompatibleCliVersion(release, entry.version) !== false) return null
   return translate('agent.version.mismatch', { installed: entry.version, preferred: release.version })
+}
+
+/**
+ * Why a conversation cannot start with `agent`, or null: it can, or the list is still loading. The
+ * list is whole: an agent it lacks was removed, or never was on this server (an old link).
+ */
+export function startRefusal(list: AgentAvailabilityListDto | undefined, agent: AgentKind): string | null {
+  const entry = availabilityOf(list?.agents, agent)
+  if (!list || entry) return unavailableReason(entry)
+  const removed = availabilityOf(list.retired, agent)
+  return translate(removed ? 'error.agent_removed' : 'error.agent_not_found', { agent: agentLabel(agent) })
+}
+
+/**
+ * What the last check of an added agent found against using it, null otherwise. Like a version
+ * mismatch it blocks nothing: only a session gives the real answer.
+ */
+export function checkWarning(entry: AgentAvailabilityDto | undefined): string | null {
+  switch (entry?.custom?.state) {
+    case 'sign_in_required':
+      return translate('error.acp_sign_in_required', { agent: entry.custom.label })
+    case 'check_failed':
+      return translate('error.acp_start_failed', { agent: entry.custom.label })
+    default:
+      return null
+  }
+}
+
+/**
+ * What a conversation knows of its own agent: the reason it takes no message, and whether its lists
+ * can be asked for. An agent an administrator added can be turned off or removed while its
+ * conversations stay, and would only refuse; a built-in CLI answers for itself.
+ */
+export function useConversationAgent(agent: AgentKind | undefined): { refusal: string | null; usable: boolean } {
+  const { data } = useAgentAvailability()
+  if (!agent || !isAcpAgent(agent)) return { refusal: null, usable: agent !== undefined }
+  return { refusal: startRefusal(data, agent), usable: availabilityOf(data?.agents, agent)?.installed === true }
 }
 
 const modelsPath = (agent: AgentKind, account: string | null, refresh: boolean) => {
@@ -296,7 +345,8 @@ export function agentModelsQuery(agent: AgentKind, enabled = true, account: stri
     queryKey: queryKeys.agents.models(agent, account),
     queryFn: () => api.get<AgentModelsDto>(modelsPath(agent, account, false)),
     // The probe starts a CLI: do not rerun it on every composer mount or for conversations using another agent.
-    staleTime: 60 * 60 * 1000,
+    // An added agent starts nothing here: the server answers what its last check read, which any check changes.
+    staleTime: isAcpAgent(agent) ? AVAILABILITY_STALE_MS : 60 * 60 * 1000,
     retry: false,
     enabled,
   }
@@ -310,8 +360,13 @@ export function agentModelsQuery(agent: AgentKind, enabled = true, account: stri
 export function useRefreshAgentModels(agent: AgentKind, account: string | null = null) {
   const queryClient = useQueryClient()
   return useCallback(async () => {
-    const fresh = await api.get<AgentModelsDto>(modelsPath(agent, account, true))
-    queryClient.setQueryData(queryKeys.agents.models(agent, account), fresh)
+    try {
+      const fresh = await api.get<AgentModelsDto>(modelsPath(agent, account, true))
+      queryClient.setQueryData(queryKeys.agents.models(agent, account), fresh)
+    } finally {
+      // For an added agent this was a check, and what it found, a failure included, is its state.
+      if (isAcpAgent(agent)) void queryClient.invalidateQueries({ queryKey: queryKeys.agents.availability() })
+    }
   }, [queryClient, agent, account])
 }
 

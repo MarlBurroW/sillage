@@ -15,9 +15,9 @@ import { ConversationMinimap } from '../components/chat/ConversationMinimap'
 import { ConversationWorktreeBar } from '../components/chat/ConversationWorktreeBar'
 import { ThreadSearch } from '../components/chat/ThreadSearch'
 import { SideQuestionPanel } from '../components/chat/SideQuestionPanel'
-import { useAgentCapabilities, useAgentModels, useMentionableAgents } from '../lib/agents'
+import { useAgentCapabilities, useAgentModels, useConversationAgent, useMentionableAgents } from '../lib/agents'
 import { syncClaudeConversation } from '../lib/claude-sessions'
-import { cx } from '../components/ui'
+import { Banner, cx } from '../components/ui'
 import {
   useHandoff,
   interruptConversation,
@@ -128,7 +128,8 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // The catalog carries account type, determining whether a monetary amount is meaningful.
   // Like all hooks, keep this before the first early return. Probing starts the CLI
   // server-side, so only probe the conversation's agent.
-  const { data: catalog } = useAgentModels(conversation?.agent ?? 'claude', Boolean(conversation))
+  const { refusal, usable } = useConversationAgent(conversation?.agent)
+  const { data: catalog } = useAgentModels(conversation?.agent ?? 'claude', usable)
   const mentionable = useMentionableAgents(conversation?.agent ?? 'claude', Boolean(conversation))
   const capabilities = useAgentCapabilities(conversation?.agent)
   const { data: worktrees } = useWorktrees(conversation?.projectId)
@@ -569,6 +570,12 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
               <AgentDefaultOfferBar conversationId={conversationId} />
             </div>
           ) : null}
+          {/* The field stays open: the server decides, and what is typed is not lost. */}
+          {isOwner && refusal ? (
+            <div className="px-3 pb-2">
+              <div className="mx-auto sg-conversation-width px-1.5"><Banner tone="caution">{refusal}</Banner></div>
+            </div>
+          ) : null}
 
           <Composer
             key={conversationId}
@@ -577,6 +584,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             config={config}
             status={stream.status}
             disabled={!isOwner}
+            probeModels={usable}
             context={contextInBar ? null : stream.state.context}
             plain={plain || novice}
             onSteer={canSteer ? actions.steer : undefined}
@@ -591,6 +599,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             commands={stream.state.commands}
             skills={stream.state.skills}
             appliedConfig={stream.appliedConfig}
+            agentOptions={stream.state.agentOptions}
             projectId={conversation.projectId}
             worktreeId={conversation.worktreeId}
             history={history}

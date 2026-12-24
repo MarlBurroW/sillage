@@ -8,6 +8,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   DEFAULT_CONFIGS,
   defaultConfigFor,
+  type AcpAgentConfig,
+  type AcpOption,
   type AgentConfig,
   type AgentEffortDto,
   type AgentModelDto,
@@ -45,10 +47,12 @@ const { queryKeys } = await import('../src/lib/query-keys')
  * code before its per-CLI branches were split into a table: any difference is a change of the UI
  * or of what a choice saves, to be made on purpose.
  *
+ * An agent an administrator added (docs/ACP-AGENTS.md) has a snapshot of its own, so that a change
+ * of theirs never touches the one of the six.
+ *
  * `UPDATE_SNAPSHOTS=1 pnpm --filter @sillage/web test` rewrites the snapshot.
  */
 
-const SNAPSHOT = new URL('./agent-settings.snapshot.json', import.meta.url)
 const UPDATE = process.env.UPDATE_SNAPSHOTS === '1'
 
 const realFetch = globalThis.fetch
@@ -126,10 +130,10 @@ const MCP_SERVERS = [
   { id: 'elsewhere', name: 'Elsewhere', projectId: 'project-b' },
 ] as unknown as McpServer[]
 
-interface Scenario {
+interface Scenario<C extends AgentConfig = AgentConfig> {
   name: string
-  config: BuiltinAgentConfig
-  applied?: BuiltinAgentConfig | null
+  config: C
+  applied?: C | null
   /** Seeds the CLI's model list; false leaves it unanswered, as a draft whose CLI is not usable yet. */
   catalog?: boolean
   /** The instance delivers the skill library. */
@@ -149,7 +153,7 @@ const grok = (fields: Partial<Extract<BuiltinAgentConfig, { agent: 'grok' }>> = 
 const antigravity = (fields: Partial<Extract<BuiltinAgentConfig, { agent: 'antigravity' }>> = {}): BuiltinAgentConfig => ({ ...DEFAULT_CONFIGS.antigravity, ...fields } as BuiltinAgentConfig)
 const copilot = (fields: Partial<Extract<BuiltinAgentConfig, { agent: 'copilot' }>> = {}): BuiltinAgentConfig => ({ ...DEFAULT_CONFIGS.copilot, ...fields } as BuiltinAgentConfig)
 
-const SCENARIOS: Scenario[] = [
+const SCENARIOS: Scenario<BuiltinAgentConfig>[] = [
   { name: 'claude defaults', config: claude(), accounts: true, projectId: 'project-a' },
   {
     name: 'claude everything set, waiting for a restart',
@@ -234,7 +238,65 @@ const SCENARIOS: Scenario[] = [
   { name: 'copilot before the catalog answers', config: copilot(), catalog: false, library: false },
 ]
 
-function seed(scenario: Scenario): QueryClient {
+const choice = (value: string, name = value, fields: Partial<AcpOption['choices'][number]> = {}) => ({ value, name, description: null, group: null, ...fields })
+const option = (fields: Partial<AcpOption> & Pick<AcpOption, 'id'>): AcpOption => ({
+  role: 'other', source: 'config', name: fields.id, description: null, type: 'select', current: '', choices: [], ...fields,
+})
+/** Out of order on purpose: the composer has its own. */
+const EVERY_KIND: AcpOption[] = [
+  option({ id: 'web', name: 'Web search', type: 'boolean', current: true }),
+  option({ id: 'mode', role: 'mode', source: 'legacy-mode', name: 'Mode', current: 'auto', choices: [choice('auto', 'Auto', { description: 'Edits without asking' }), choice('plan', 'Plan')] }),
+  option({ id: 'verbosity', name: 'Verbosity', current: 'short', choices: [choice('short', 'Short'), choice('long', 'Long')] }),
+  option({ id: 'thought', role: 'effort', name: 'Thinking', current: 'high', choices: [choice('low', 'low'), choice('high', 'high'), choice('turbo', 'Turbo')] }),
+  option({ id: 'model', role: 'model', name: 'Model', current: 'kimi/k3', choices: [choice('kimi/k3', 'Kimi K3', { group: 'Moonshot', description: 'Long context' }), choice('zai/glm-6', 'GLM 6', { group: 'Z.ai' })] }),
+]
+/** What another folder's session offers: no effort, another mode in force, a list of its own. */
+const IN_SESSION: AcpOption[] = [
+  option({ id: 'model', role: 'model', name: 'Model', current: 'local/llama', choices: [choice('local/llama', 'Llama')] }),
+  option({ id: 'mode', role: 'mode', name: 'Mode', current: 'review', choices: [choice('review', 'Review'), choice('plan', 'Plan')] }),
+]
+const goose = (fields: Partial<AcpAgentConfig> = {}): AcpAgentConfig => ({ ...(defaultConfigFor('acp-goose') as AcpAgentConfig), ...fields })
+
+interface AddedScenario extends Scenario<AcpAgentConfig> {
+  /** What the last check read; undefined leaves the question unanswered. */
+  checked?: AcpOption[]
+  /** What the conversation's session reported. */
+  inSession?: AcpOption[]
+  /** Only an administrator rereads the lists: it starts the agent. */
+  admin?: boolean
+}
+
+const ADDED_SCENARIOS: AddedScenario[] = [
+  { name: 'one option of each kind, all left to the agent', config: goose(), checked: EVERY_KIND, projectId: 'project-a', admin: true },
+  {
+    name: 'one option of each kind, all chosen',
+    config: goose({ model: 'zai/glm-6', effort: 'low', mode: 'plan', options: { web: false, verbosity: 'long' }, mcpServers: ['global'] }),
+    checked: EVERY_KIND,
+  },
+  {
+    name: 'saved values the agent no longer lists',
+    config: goose({ model: 'kimi/k2', effort: 'max', mode: 'yolo', options: { verbosity: 'verbose', gone: 'x' } }),
+    checked: EVERY_KIND,
+  },
+  { name: 'an agent without any option', config: goose({ model: 'kimi/k2' }), checked: [] },
+  { name: 'before the last check answers', config: goose() },
+  { name: 'a conversation whose session offers other lists', config: goose(), checked: EVERY_KIND, inSession: IN_SESSION, admin: true },
+  { name: 'the same conversation once a mode is chosen', config: goose({ mode: 'plan' }), checked: EVERY_KIND, inSession: IN_SESSION },
+  { name: 'a session that offers nothing', config: goose(), checked: EVERY_KIND, inSession: [] },
+]
+
+function seedAdded({ config, checked, admin = false }: AddedScenario): QueryClient {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (checked) {
+    const models = checked.find(({ role }) => role === 'model')?.choices.map(({ value, name }) => model({ value, displayName: name, contextWindow: value === 'kimi/k3' ? 256_000 : null })) ?? []
+    client.setQueryData(queryKeys.agents.models(config.agent, null), catalogOf({ models, options: checked }))
+  }
+  client.setQueryData(['mcp', 'servers'], { servers: MCP_SERVERS, sillageServer: true, connections: {} })
+  client.setQueryData(queryKeys.auth.me(), { id: 'me', isAdmin: admin })
+  return client
+}
+
+function seed(scenario: Scenario<BuiltinAgentConfig>): QueryClient {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const { agent } = scenario.config
   if (scenario.catalog !== false) {
@@ -255,7 +317,7 @@ function seed(scenario: Scenario): QueryClient {
 
 type Settings = ReturnType<typeof useAgentSettings>
 
-function render(scenario: Scenario): { settings: Settings; writes: AgentConfig[] } {
+function render(scenario: Scenario | AddedScenario, client: QueryClient): { settings: Settings; writes: AgentConfig[] } {
   const writes: AgentConfig[] = []
   let settings: Settings | undefined
   function Probe() {
@@ -263,6 +325,7 @@ function render(scenario: Scenario): { settings: Settings; writes: AgentConfig[]
       config: scenario.config,
       onConfigChange: (next) => { writes.push(next) },
       appliedConfig: scenario.applied ?? null,
+      agentOptions: 'inSession' in scenario ? scenario.inSession : undefined,
       mcpInventory: scenario.inventory,
       disabled: scenario.disabled,
       probeModels: scenario.catalog !== false,
@@ -270,7 +333,7 @@ function render(scenario: Scenario): { settings: Settings; writes: AgentConfig[]
     })
     return null
   }
-  renderToStaticMarkup(createElement(QueryClientProvider, { client: seed(scenario) }, createElement(Probe)))
+  renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(Probe)))
   return { settings: settings!, writes }
 }
 
@@ -311,7 +374,7 @@ function describeGroup(group: SettingGroup, scenario: Scenario, writes: AgentCon
 
 function describeMcp(control: ReactElement<McpControlProps> | null, scenario: Scenario, writes: AgentConfig[]) {
   if (!control) return null
-  const { servers, inventory, selected, sillage, strict, disabled, onSelectedChange, onSillageChange, onStrictChange } = control.props
+  const { servers, inventory, selected, sillage, strict, unconfirmed, disabled, onSelectedChange, onSillageChange, onStrictChange } = control.props
   return {
     servers: servers.map((server) => server.id),
     inventory: inventory.length,
@@ -319,6 +382,7 @@ function describeMcp(control: ReactElement<McpControlProps> | null, scenario: Sc
     sillage,
     strict,
     disabled: disabled ?? false,
+    ...(unconfirmed ? { unconfirmed } : {}),
     writes: {
       selected: writeOf(scenario, writes, () => onSelectedChange(['here'])),
       sillage: writeOf(scenario, writes, () => onSillageChange(false)),
@@ -327,10 +391,10 @@ function describeMcp(control: ReactElement<McpControlProps> | null, scenario: Sc
   }
 }
 
-function describe(scenario: Scenario) {
+function describe<S extends Scenario>(scenario: S, client: QueryClient) {
   // A hook reads what the cache holds: nothing reaches the network.
   globalThis.fetch = (async () => { throw new Error('No network in this test.') }) as typeof fetch
-  const { settings, writes } = render(scenario)
+  const { settings, writes } = render(scenario, client)
   assert.equal(writes.length, 0, 'rendering saves nothing')
   const panel = settings.mcpPanel as ReactElement<McpControlProps & { presentation?: string }> | null
   return {
@@ -353,25 +417,33 @@ function readable(value: unknown, indent = ''): string {
   return Array.isArray(value) ? `[\n${entries.join(',\n')}\n${indent}]` : `{\n${entries.join(',\n')}\n${indent}}`
 }
 
-test('every CLI shows the settings it showed, and each choice saves what it saved', () => {
-  const actual = Object.fromEntries(SCENARIOS.map((scenario) => [scenario.name, JSON.parse(JSON.stringify(describe(scenario)))]))
+function matchSnapshot<S extends Scenario>(file: string, scenarios: S[], seeded: (scenario: S) => QueryClient) {
+  const snapshot = new URL(file, import.meta.url)
+  const actual = Object.fromEntries(scenarios.map((scenario) => [scenario.name, JSON.parse(JSON.stringify(describe(scenario, seeded(scenario))))]))
   if (UPDATE) {
-    writeFileSync(SNAPSHOT, `${readable(actual)}\n`)
+    writeFileSync(snapshot, `${readable(actual)}\n`)
     return
   }
-  const expected = JSON.parse(readFileSync(SNAPSHOT, 'utf8')) as Record<string, unknown>
+  const expected = JSON.parse(readFileSync(snapshot, 'utf8')) as Record<string, unknown>
   assert.deepEqual(Object.keys(actual), Object.keys(expected), 'scenarios changed: rerun with UPDATE_SNAPSHOTS=1')
   for (const name of Object.keys(expected)) assert.deepEqual(actual[name], expected[name], name)
+}
+
+test('every CLI shows the settings it showed, and each choice saves what it saved', () => {
+  matchSnapshot('./agent-settings.snapshot.json', SCENARIOS, seed)
 })
 
-test('an added agent shows none of the settings of the six', () => {
-  let settings: Settings | undefined
-  function Probe() {
-    settings = useAgentSettings({ config: defaultConfigFor('acp-goose'), onConfigChange: () => {}, probeModels: false })
-    return null
+test('an added agent shows the options it reports and nothing else, and each choice saves its own', () => {
+  matchSnapshot('./acp-settings.snapshot.json', ADDED_SCENARIOS, seedAdded)
+})
+
+test('an option left to an added agent again gives back its defaults', () => {
+  for (const [key, config] of [['mode', goose({ mode: 'plan' })], ['option:verbosity', goose({ options: { verbosity: 'long' } })], ['option:web', goose({ options: { web: false } })]] as const) {
+    const scenario: AddedScenario = { name: key, config, checked: EVERY_KIND }
+    const { settings, writes } = render(scenario, seedAdded(scenario))
+    settings.groups.find((group) => group.key === key)!.onChange('cli-default')
+    assert.deepEqual(writes, [goose()], key)
   }
-  renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Probe)))
-  assert.deepEqual([settings!.groups, settings!.summary], [[], []])
 })
 
 test('the scenarios cover every CLI', () => {

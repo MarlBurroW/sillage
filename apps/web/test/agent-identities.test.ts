@@ -1,17 +1,35 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { afterEach, test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { AGENT_MARKS, builtinAgentSchema, type AgentKind } from '@sillage/protocol'
+import { AGENT_MARKS, builtinAgentSchema, NO_CAPABILITIES, type AgentAvailabilityDto, type AgentKind, type AgentMark } from '@sillage/protocol'
 import './helpers/storage'
 import { AgentIcon } from '../src/components/AgentIcon'
-import { agentLabel, agentMeta, useAgentList } from '../src/lib/agent-identities'
+import { agentLabel, agentMeta, rememberAgents, useAgentList } from '../src/lib/agent-identities'
 import { TOKEN_AGENTS } from '../src/lib/api-tokens'
 
 /** What a newer server, or a database a newer Sillage wrote, may name (docs/ACP-AGENTS.md). */
 const UNKNOWN = 'acp-goose' as AgentKind
 
-const icon = (agent: AgentKind, color?: string) => renderToStaticMarkup(createElement(AgentIcon, { agent, size: 20, color }))
+afterEach(() => rememberAgents({ agents: [] }))
+
+/** An entry of `/api/agents` for an agent an administrator added. */
+const added = (agent: AgentKind, custom: Partial<NonNullable<AgentAvailabilityDto['custom']>> = {}, enabled = true): AgentAvailabilityDto => ({
+  agent, binary: '', enabled, installed: enabled, managed: false, installable: false, path: null, version: null, reason: null,
+  preferredVersion: null, install: { status: 'idle' }, capabilities: NO_CAPABILITIES,
+  custom: { label: agent, vendor: null, description: null, mark: null, source: 'command', state: 'ready', abilities: null, ...custom },
+})
+
+function agentList(): readonly AgentKind[] {
+  let listed: readonly AgentKind[] = []
+  renderToStaticMarkup(createElement(() => {
+    listed = useAgentList()
+    return null
+  }))
+  return listed
+}
+
+const icon = (agent: AgentKind, color?: string, size = 20) => renderToStaticMarkup(createElement(AgentIcon, { agent, size, color }))
 
 test('each built-in CLI has its name, vendor, description and own mark', () => {
   assert.deepEqual(Object.fromEntries(builtinAgentSchema.options.map((agent) => [agent, agentLabel(agent)])), {
@@ -40,12 +58,49 @@ test('an agent this build does not know shows its key and a neutral mark', () =>
 })
 
 test('a person can choose among the built-in CLIs, in the order of the protocol', () => {
-  let listed: readonly AgentKind[] = []
-  renderToStaticMarkup(createElement(() => {
-    listed = useAgentList()
-    return null
-  }))
-  assert.deepEqual(listed, builtinAgentSchema.options)
+  assert.deepEqual(agentList(), builtinAgentSchema.options)
+})
+
+const DRAWN: AgentMark = {
+  viewBox: '0 0 24 24', color: null,
+  paths: [{ d: 'M1 1h4z', opacity: 1, fillRule: 'evenodd' }, { d: 'M2 2h9', opacity: 0.5, strokeWidth: 2 }],
+}
+
+test('an added agent has the name and mark the server gives, outside React too, and comes after the six', () => {
+  rememberAgents({ agents: [added('acp-goose', { label: 'Goose', vendor: 'Block', description: 'Open agent', mark: DRAWN }), added('acp-kimi', { label: 'kimi code' })] })
+  assert.equal(agentLabel('acp-goose'), 'Goose')
+  assert.deepEqual(agentMeta('acp-goose'), { label: 'Goose', vendor: 'Block', blurb: 'Open agent', mark: DRAWN, initials: 'G' })
+  assert.deepEqual(agentList(), [...builtinAgentSchema.options, 'acp-goose', 'acp-kimi'])
+  // Renamed by the administrator.
+  rememberAgents({ agents: [added('acp-goose', { label: 'Goose 2' })] })
+  assert.equal(agentLabel('acp-goose'), 'Goose 2')
+  assert.deepEqual(agentList(), [...builtinAgentSchema.options, 'acp-goose'])
+})
+
+test('one turned off or removed keeps its name and mark, and nobody is offered it', () => {
+  rememberAgents({ agents: [added('acp-goose', { label: 'Goose', state: 'disabled' }, false)], retired: [{ agent: 'acp-kimi', label: 'Kimi', vendor: null, mark: DRAWN }] })
+  assert.deepEqual([agentLabel('acp-goose'), agentLabel('acp-kimi')], ['Goose', 'Kimi'])
+  assert.ok(icon('acp-kimi').includes('<svg'))
+  assert.deepEqual(agentList(), builtinAgentSchema.options)
+})
+
+test('a mark is drawn with its fill rules and lines, in the ink of the place', () => {
+  rememberAgents({ agents: [added('acp-goose', { label: 'Goose', mark: DRAWN })] })
+  const html = icon('acp-goose')
+  assert.match(html, /<svg [^>]*fill="currentColor"/)
+  assert.ok(html.includes('<path d="M1 1h4z" opacity="1" fill-rule="evenodd"></path>'), html)
+  assert.ok(html.includes('<path d="M2 2h9" opacity="0.5" fill="none" stroke="currentColor" stroke-width="2"></path>'), html)
+  assert.match(icon('acp-goose', 'red'), /stroke="red"/)
+})
+
+test('without a mark its initials stand in, two at most, and one where two would be unreadable', () => {
+  const long = 'Agent of the platform team for reviews of very long branches'
+  assert.equal(long.length, 60)
+  rememberAgents({ agents: [added('acp-goose', { label: 'goose' }), added('acp-long', { label: long }), added('acp-emoji', { label: '🪿 Goose' })] })
+  const drawn = (agent: AgentKind, size?: number) => /<text [^>]*>(.*)<\/text>/.exec(icon(agent, undefined, size))?.[1]
+  assert.deepEqual([drawn('acp-goose'), drawn('acp-long'), drawn('acp-emoji')], ['G', 'AO', '🪿G'])
+  assert.deepEqual([drawn('acp-long', 14), drawn('acp-emoji', 14)], ['A', '🪿'])
+  assert.match(icon('acp-long'), new RegExp(`^<span aria-label="${long}"`))
 })
 
 test('the forms of an API token list every built-in CLI', () => {

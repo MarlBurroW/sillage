@@ -30,13 +30,14 @@ import { useMcpServers } from '../lib/mcp'
 import {
   availabilityOf,
   builtinEntries,
+  checkWarning,
   hiddenAgent,
   useAgentAvailability,
   useAgentCapabilities,
   useAgentInstall,
   useHiddenAgents,
   useMentionableAgents,
-  unavailableReason,
+  startRefusal,
   versionMismatch,
   type BuiltinAvailability,
 } from '../lib/agents'
@@ -154,11 +155,9 @@ export function DraftConversationPage() {
   // Never replace an explicit choice, whether a click or URL `?agent=`:
   // switching under someone who just selected a CLI would be worse
   // than letting them see it is missing.
-  const installed = (kind: AgentKind) =>
-    availabilityOf(availability?.agents, kind)?.installed !== false
   const fallback = availability?.agents.find((a) => a.installed)?.agent
   const agent =
-    chosenAgent ?? (requested.success || installed(suggested) ? suggested : (fallback ?? suggested))
+    chosenAgent ?? (requested.success || startRefusal(availability, suggested) === null ? suggested : (fallback ?? suggested))
 
   // Last activity per CLI where this draft starts (the project, or project-less discussions):
   // tells which agent this work usually goes to, from the list already loaded.
@@ -173,11 +172,13 @@ export function DraftConversationPage() {
 
   const selectedAvailability = availabilityOf(availability?.agents, agent)
   const capabilities = useAgentCapabilities(agent)
-  const blocked = unavailableReason(selectedAvailability)
+  const blocked = startRefusal(availability, agent)
   // Model and usage probes launch the CLI server-side: wait until it is known to be installed,
   // otherwise a disabled or missing CLI only answers with refusals shown under its banner.
   const usable = selectedAvailability?.installed === true
   const selectedVersionNotice = versionMismatch(selectedAvailability)
+  const warning = checkWarning(selectedAvailability)
+  const selectedWarning = warning ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{warning}</p> : null
 
   // Arriving from the board does not count: neither a card launch carrying its
   // reference nor the board's explicitly marked new-conversation button.
@@ -404,8 +405,9 @@ export function DraftConversationPage() {
               </Button>
             </div>
           ) : null}
-          {/* The reason the field refuses input, whatever is folded. */}
+          {/* The reason the field refuses input, or the agent may not answer, whatever is folded. */}
           {simple && blocked ? <Banner>{blocked}</Banner> : null}
+          {simple ? selectedWarning : null}
 
           {/* Native radio buttons inside the tiles: arrow keys move between agents. */}
           {simple ? null : <fieldset className="flex flex-col gap-1.5">
@@ -421,6 +423,7 @@ export function DraftConversationPage() {
             {selectedVersionNotice ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{selectedVersionNotice}{' '}
               <Link className="underline hover:text-ink" to={cliSettingsPath(agent)}>{t('cliUpdates.manage')}</Link>
             </p> : null}
+            {selectedWarning}
             {/*
              * No installed CLI, or `?agent=` naming a missing one: options alone would not
              * explain why the composer refuses input.

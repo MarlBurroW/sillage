@@ -4,7 +4,7 @@ import { AgentIcon } from './AgentIcon'
 import { cx } from './ui'
 import { Tooltip } from './ui/Tooltip'
 import { agentMeta } from '../lib/agent-identities'
-import { availabilityOf, unavailableReason, versionMismatch } from '../lib/agents'
+import { availabilityOf, checkWarning, unavailableReason, versionMismatch } from '../lib/agents'
 import { relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
 
@@ -50,7 +50,7 @@ export function AgentTiles({
           // Unavailable only once the server says so: disabling while probing would flash on
           // every opening and block valid choices if the route failed.
           const unavailable = unavailableReason(entry)
-          const outdated = versionMismatch(entry)
+          const warning = versionMismatch(entry) ?? checkWarning(entry)
           const checked = agent === value
           const last = lastUsed[agent]
           const tile = (
@@ -76,7 +76,7 @@ export function AgentTiles({
                 // Covers the whole tile, invisible: a click anywhere lands on the radio itself.
                 className="absolute inset-0 z-10 m-0 size-full cursor-[inherit] appearance-none rounded-xl opacity-0"
               />
-              {outdated && !unavailable ? (
+              {warning && !unavailable ? (
                 <span aria-hidden className="absolute top-2 right-2 size-1.5 rounded-full bg-caution" />
               ) : null}
               <span className={checked ? 'text-[var(--tile-brand)]' : 'text-ink-soft'}>
@@ -92,10 +92,10 @@ export function AgentTiles({
               key={agent}
               label={
                 <span className="flex flex-col gap-0.5">
-                  <span className="font-medium">{meta.label} <span className="font-normal text-ink-faint">· {meta.vendor}</span></span>
-                  {unavailable ? <span>{unavailable}</span> : <span className="text-ink-soft">{meta.blurb}</span>}
+                  <span className="font-medium">{meta.label}{meta.vendor ? <span className="font-normal text-ink-faint"> · {meta.vendor}</span> : null}</span>
+                  {unavailable ? <span>{unavailable}</span> : meta.blurb ? <span className="text-ink-soft">{meta.blurb}</span> : null}
                   {entry?.version ? <span className="text-ink-faint">{t('draft.agent.version', { version: entry.version })}</span> : null}
-                  {outdated ? <span className="text-ink-faint">{outdated}</span> : null}
+                  {warning ? <span className="text-ink-faint">{warning}</span> : null}
                   {!unavailable ? (
                     <span className="text-ink-faint">
                       {last ? t('draft.agent.lastUsed', { age: relativeDate(last) }) : t('draft.agent.neverUsed')}
@@ -115,7 +115,7 @@ export function AgentTiles({
             <AgentIcon agent={value} size={13} color="currentColor" />
           </span>
           <span className="font-medium text-ink">{agentMeta(value).label}</span>
-          <span>{agentMeta(value).vendor}</span>
+          {agentMeta(value).vendor ? <span>{agentMeta(value).vendor}</span> : null}
         </span>
         {selected?.version ? <span className="font-mono text-[0.6875rem]">v{selected.version}</span> : null}
         {selected?.installed !== false ? (

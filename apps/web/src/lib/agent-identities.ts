@@ -1,5 +1,13 @@
-import { AGENT_MARKS, builtinAgentSchema, builtinRow, type AgentKind, type AgentMark, type BuiltinAgent } from '@sillage/protocol'
-import { translate } from './i18n'
+import {
+  AGENT_MARKS,
+  builtinAgentSchema,
+  builtinRow,
+  type AgentAvailabilityListDto,
+  type AgentKind,
+  type AgentMark,
+  type BuiltinAgent,
+} from '@sillage/protocol'
+import { textsChanged, translate, useTranslate } from './i18n'
 
 /** What screens show of an agent. Every agent has a name; the rest is absent when nobody gave it. */
 interface AgentMeta {
@@ -15,6 +23,8 @@ interface AgentMeta {
   brand?: string
   /** Drawn by `AgentIcon`, which has a neutral mark for an agent without one. */
   mark?: AgentMark
+  /** Drawn instead for an added agent whose mark nobody gave: its name tells it from another. */
+  initials?: string
 }
 
 /**
@@ -57,12 +67,43 @@ const BUILTIN_META: Record<BuiltinAgent, AgentMeta> = {
   },
 }
 
+/** The agents an administrator added, removed ones included, as the server last described them. */
+let added: ReadonlyMap<AgentKind, AgentMeta> = new Map()
+let choosable: readonly AgentKind[] = builtinAgentSchema.options
+let described = '[]'
+
+const initialsOf = (name: string) =>
+  name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0] ?? '').join('').toLocaleUpperCase()
+
 /**
- * Identity of any agent. One this build does not know, which a newer server or a database a newer
- * version wrote may name, shows its key and a neutral mark: session lists show every agent.
+ * Keeps what `/api/agents` says of the agents an administrator added (docs/ACP-AGENTS.md). Outside
+ * React, because an export, a notification or a list row asks for a name with no query at hand; a
+ * change therefore writes every text on screen again, as a new date format does.
+ */
+export function rememberAgents({ agents, retired = [] }: AgentAvailabilityListDto): void {
+  const entries = [
+    // Turned off is turned off for everyone: the agent keeps its name, and nobody is offered it.
+    ...agents.flatMap(({ agent, enabled, custom }) => (custom ? [{ ...custom, agent, offered: enabled }] : [])),
+    ...retired.map((entry) => ({ ...entry, description: null, offered: false })),
+  ].map(({ agent, offered, label, vendor, description, mark }) => ({
+    agent,
+    offered,
+    meta: { label, vendor: vendor ?? undefined, blurb: description ?? undefined, mark: mark ?? undefined, initials: initialsOf(label) },
+  }))
+  const next = JSON.stringify(entries)
+  if (next === described) return
+  described = next
+  added = new Map(entries.map(({ agent, meta }) => [agent, meta]))
+  choosable = [...builtinAgentSchema.options, ...entries.filter(({ offered }) => offered).map(({ agent }) => agent)]
+  textsChanged()
+}
+
+/**
+ * Identity of any agent. One nobody described, which a newer server or a database a newer version
+ * wrote may name, shows its key and a neutral mark: session lists show every agent.
  */
 export function agentMeta(agent: AgentKind): AgentMeta {
-  return builtinRow(BUILTIN_META, agent) ?? { label: agent }
+  return builtinRow(BUILTIN_META, agent) ?? added.get(agent) ?? { label: agent }
 }
 
 /** Name of any agent, outside React too. */
@@ -71,10 +112,12 @@ export function agentLabel(agent: AgentKind): string {
 }
 
 /**
- * The agents a person can choose from, in display order. A hook because those an administrator adds
- * will come from the server (docs/ACP-AGENTS.md); code that means the CLIs Sillage ships an adapter
- * for reads `builtinAgentSchema.options`.
+ * The agents a person can choose from, in display order: the CLIs Sillage ships an adapter for,
+ * then those an administrator added. Code that means the first ones reads
+ * `builtinAgentSchema.options`.
  */
 export function useAgentList(): readonly AgentKind[] {
-  return builtinAgentSchema.options
+  // `rememberAgents` announces a change with the texts it writes again.
+  useTranslate()
+  return choosable
 }

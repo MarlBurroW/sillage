@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import type { AgentConfig, AgentKind, ConversationDto } from '@sillage/protocol'
+import { isAcpConfig, type AgentConfig, type AgentKind, type ConversationDto } from '@sillage/protocol'
 import { AgentIcon } from '../AgentIcon'
 import { agentLabel, agentMeta } from '../../lib/agent-identities'
-import { availabilityOf, catalogModel, unavailableReason, useAgentAvailability, useAgentModels } from '../../lib/agents'
+import { availabilityOf, catalogModel, checkWarning, unavailableReason, useAgentAvailability, useAgentModels } from '../../lib/agents'
 import { startingConfig } from '../../lib/card-launch'
 import { useTranslate } from '../../lib/i18n'
 import { useProjects } from '../../lib/projects'
@@ -11,6 +11,7 @@ import { Select } from '../ui'
 import type { SettingGroup, SettingOption } from './ComposerSettings'
 import { isSearchableModels } from './SettingsPanel'
 import { contextMeta } from './agent-settings'
+import { acpSettings } from './cli-settings/acp'
 import { ModelField } from '../schedule/GroupField'
 
 /** CLI, model and account for a session started from another one: a handoff, a guided review. */
@@ -39,7 +40,7 @@ export function useAgentChoice(source: ConversationDto, candidates: readonly Age
     return {
       value: candidate,
       label: agentLabel(candidate),
-      hint: unavailableReason(entry) ?? agentMeta(candidate).blurb,
+      hint: unavailableReason(entry) ?? checkWarning(entry) ?? agentMeta(candidate).blurb,
       icon: <AgentIcon agent={candidate} size={15} />,
     }
   })
@@ -57,13 +58,17 @@ export function useAgentChoice(source: ConversationDto, candidates: readonly Age
   if (model && !catalogModel(models, model)) {
     modelOptions.push({ value: model, label: model, hint: t('composer.select.saved') })
   }
-  const modelGroup: SettingGroup = {
-    key: 'model',
-    label: t('composer.setting.model'),
-    options: modelOptions,
-    value: model,
-    onChange: (next) => setConfig({ ...effective, model: next } as AgentConfig),
-  }
+  // An added agent may have no model to offer, and one left to its choice stays so: nothing here
+  // knows which it would take.
+  const modelGroup: SettingGroup | null = isAcpConfig(effective)
+    ? acpSettings({ config: effective, change: setConfig, t, catalog }).groups.find((group) => group.key === 'model') ?? null
+    : {
+        key: 'model',
+        label: t('composer.setting.model'),
+        options: modelOptions,
+        value: model,
+        onChange: (next) => setConfig({ ...effective, model: next } as AgentConfig),
+      }
 
   return {
     agent,
@@ -80,17 +85,18 @@ export function useAgentChoice(source: ConversationDto, candidates: readonly Age
     modelsPending,
     config: effective,
     setConfig,
-    /** What to launch: the shown default model is written out. */
-    launchConfig: { ...effective, model } as AgentConfig,
+    /** What to launch: the shown default model of a built-in CLI is written out. */
+    launchConfig: isAcpConfig(effective) ? effective : { ...effective, model } as AgentConfig,
   }
 }
 
 export type AgentChoice = ReturnType<typeof useAgentChoice>
 
-/** Searchable where the catalog is long, a plain list otherwise. */
+/** Searchable where the catalog is long, a plain list otherwise, absent for an agent without one. */
 export function ModelChoice({ choice }: { choice: AgentChoice }) {
   const t = useTranslate()
   const { modelGroup, blocked, modelsPending } = choice
+  if (!modelGroup) return null
   return isSearchableModels(modelGroup) ? (
     <div className="flex min-w-0 flex-col gap-1.5">
       <span className="text-sm font-medium text-ink-soft">{modelGroup.label}</span>

@@ -155,6 +155,20 @@
         "reason": "Claude renews its host sign-in through its own dialog (HostSignInFix); the others through the device-code flow of HOST_LOGIN_AGENTS (HostLoginFix). The comparison narrows hostAuthFailureAgent's result to those."
       }
     ],
+    "apps/web/src/components/chat/agent-choice.tsx": [
+      {
+        "comparison": "isAcpConfig(effective)",
+        "count": 2,
+        "reason": "The built-in CLIs say which model they take by default, written out at launch; an added agent's choice is unknown and stays left to it, and it may have no model to offer."
+      }
+    ],
+    "apps/web/src/components/chat/agent-settings.tsx": [
+      {
+        "comparison": "isAcpConfig(config)",
+        "count": 2,
+        "reason": "The settings of the built-in CLIs are one table row each; those of an added agent are read from the options it reports, and the check narrows the configuration to theirs. In a conversation its session reports them, so a list that cannot be read matters to nobody."
+      }
+    ],
     "apps/web/src/components/chat/cli-settings/claude.tsx": [
       {
         "comparison": "config.agent !== 'claude'",
@@ -176,6 +190,11 @@
         "comparison": "agent === 'opencode'",
         "count": 2,
         "reason": "Only OpenCode delegates when a message @-mentions one of its sub-agents (@explore). Candidate for a capability once a second CLI does."
+      },
+      {
+        "comparison": "isAcpAgent(agent)",
+        "count": 3,
+        "reason": "The lists of an added agent are what its last check read: asking for them starts nothing, and reading them again is a check, which changes its state. It can also be turned off or removed while its conversations stay, which no built-in CLI is."
       },
       {
         "comparison": "isAcpAgent(entry.agent)",

@@ -1,0 +1,474 @@
+{
+  "one option of each kind, all left to the agent": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: Kimi K3","short":"Kimi K3"},
+          {
+            "value": "kimi/k3",
+            "label": "Kimi K3",
+            "hint": "Long context",
+            "group": "Moonshot",
+            "meta": {"text":"256k","label":"Context window: 256,000 tokens"}
+          },
+          {"value":"zai/glm-6","label":"GLM 6","group":"Z.ai"}
+        ],
+        "value": "cli-default",
+        "fixed": false,
+        "icon": "Sparkles",
+        "refresh": {"busy":false},
+        "writes": {"cli-default":{},"kimi/k3":{"model":"kimi/k3"},"zai/glm-6":{"model":"zai/glm-6"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: High","short":"High"},
+          {"value":"low","label":"Low"},
+          {"value":"high","label":"High"},
+          {"value":"turbo","label":"Turbo"}
+        ],
+        "value": "cli-default",
+        "fixed": false,
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "low": {"effort":"low"},
+          "high": {"effort":"high"},
+          "turbo": {"effort":"turbo"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: Auto","short":"Auto"},
+          {"value":"auto","label":"Auto","hint":"Edits without asking"},
+          {"value":"plan","label":"Plan"}
+        ],
+        "value": "cli-default",
+        "fixed": true,
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"cli-default":{},"auto":{"mode":"auto"},"plan":{"mode":"plan"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "option:web",
+        "label": "Web search",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: On","short":"Web search: On"},
+          {"value":"true","label":"On","short":"Web search: On"},
+          {"value":"false","label":"Off","short":"Web search: Off"}
+        ],
+        "value": "cli-default",
+        "fixed": false,
+        "icon": "Settings2",
+        "refresh": null,
+        "writes": {"cli-default":{},"true":{"options":{"web":true}},"false":{"options":{"web":false}},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "option:verbosity",
+        "label": "Verbosity",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: Short","short":"Short"},
+          {"value":"short","label":"Short"},
+          {"value":"long","label":"Long"}
+        ],
+        "value": "cli-default",
+        "fixed": false,
+        "icon": "Settings2",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "short": {"options":{"verbosity":"short"}},
+          "long": {"options":{"verbosity":"long"}},
+          "__not-offered__": "nothing"
+        }
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"Agent’s choice: Kimi K3"},
+      {"key":"effort","label":"Agent’s choice: High"},
+      {"key":"mode","label":"Agent’s choice: Auto"}
+    ],
+    "mcp": {
+      "servers": ["global","here"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "unconfirmed": true,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "one option of each kind, all chosen": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: Kimi K3","short":"Kimi K3"},
+          {
+            "value": "kimi/k3",
+            "label": "Kimi K3",
+            "hint": "Long context",
+            "group": "Moonshot",
+            "meta": {"text":"256k","label":"Context window: 256,000 tokens"}
+          },
+          {"value":"zai/glm-6","label":"GLM 6","group":"Z.ai"}
+        ],
+        "value": "zai/glm-6",
+        "fixed": false,
+        "icon": "Sparkles",
+        "refresh": null,
+        "writes": {"cli-default":{"model":""},"kimi/k3":{"model":"kimi/k3"},"zai/glm-6":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: High","short":"High"},
+          {"value":"low","label":"Low"},
+          {"value":"high","label":"High"},
+          {"value":"turbo","label":"Turbo"}
+        ],
+        "value": "low",
+        "fixed": false,
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {"cli-default":{"effort":""},"low":{},"high":{"effort":"high"},"turbo":{"effort":"turbo"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: Auto","short":"Auto"},
+          {"value":"auto","label":"Auto","hint":"Edits without asking"},
+          {"value":"plan","label":"Plan"}
+        ],
+        "value": "plan",
+        "fixed": true,
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"cli-default":{"mode":""},"auto":{"mode":"auto"},"plan":{},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "option:web",
+        "label": "Web search",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: On","short":"Web search: On"},
+          {"value":"true","label":"On","short":"Web search: On"},
+          {"value":"false","label":"Off","short":"Web search: Off"}
+        ],
+        "value": "false",
+        "fixed": false,
+        "icon": "Settings2",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"options":{"verbosity":"long"}},
+          "true": {"options":{"verbosity":"long","web":true}},
+          "false": {"options":{"verbosity":"long","web":false}},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "option:verbosity",
+        "label": "Verbosity",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: Short","short":"Short"},
+          {"value":"short","label":"Short"},
+          {"value":"long","label":"Long"}
+        ],
+        "value": "long",
+        "fixed": false,
+        "icon": "Settings2",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"options":{"web":false}},
+          "short": {"options":{"web":false,"verbosity":"short"}},
+          "long": {},
+          "__not-offered__": "nothing"
+        }
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"GLM 6"},
+      {"key":"effort","label":"Low"},
+      {"key":"mode","label":"Plan"},
+      {"key":"option:web","label":"Web search: Off"},
+      {"key":"option:verbosity","label":"Verbosity: Long"}
+    ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": ["global"],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "unconfirmed": true,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":["global"]},
+    "catalogError": null
+  },
+  "saved values the agent no longer lists": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: Kimi K3","short":"Kimi K3"},
+          {"value":"kimi/k2","label":"kimi/k2","hint":"Saved setting"},
+          {
+            "value": "kimi/k3",
+            "label": "Kimi K3",
+            "hint": "Long context",
+            "group": "Moonshot",
+            "meta": {"text":"256k","label":"Context window: 256,000 tokens"}
+          },
+          {"value":"zai/glm-6","label":"GLM 6","group":"Z.ai"}
+        ],
+        "value": "kimi/k2",
+        "fixed": false,
+        "icon": "Sparkles",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"model":""},
+          "kimi/k2": {},
+          "kimi/k3": {"model":"kimi/k3"},
+          "zai/glm-6": {"model":"zai/glm-6"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "effort",
+        "label": "Thinking effort",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: High","short":"High"},
+          {"value":"max","label":"max","hint":"Saved setting"},
+          {"value":"low","label":"Low"},
+          {"value":"high","label":"High"},
+          {"value":"turbo","label":"Turbo"}
+        ],
+        "value": "max",
+        "fixed": false,
+        "icon": "Brain",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"effort":""},
+          "max": {},
+          "low": {"effort":"low"},
+          "high": {"effort":"high"},
+          "turbo": {"effort":"turbo"},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: Auto","short":"Auto"},
+          {"value":"yolo","label":"yolo","hint":"Saved setting"},
+          {"value":"auto","label":"Auto","hint":"Edits without asking"},
+          {"value":"plan","label":"Plan"}
+        ],
+        "value": "yolo",
+        "fixed": true,
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"cli-default":{"mode":""},"yolo":{},"auto":{"mode":"auto"},"plan":{"mode":"plan"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "option:web",
+        "label": "Web search",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: On","short":"Web search: On"},
+          {"value":"true","label":"On","short":"Web search: On"},
+          {"value":"false","label":"Off","short":"Web search: Off"}
+        ],
+        "value": "cli-default",
+        "fixed": false,
+        "icon": "Settings2",
+        "refresh": null,
+        "writes": {
+          "cli-default": {},
+          "true": {"options":{"verbosity":"verbose","gone":"x","web":true}},
+          "false": {"options":{"verbosity":"verbose","gone":"x","web":false}},
+          "__not-offered__": "nothing"
+        }
+      },
+      {
+        "key": "option:verbosity",
+        "label": "Verbosity",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: Short","short":"Short"},
+          {"value":"verbose","label":"verbose","hint":"Saved setting"},
+          {"value":"short","label":"Short"},
+          {"value":"long","label":"Long"}
+        ],
+        "value": "verbose",
+        "fixed": false,
+        "icon": "Settings2",
+        "refresh": null,
+        "writes": {
+          "cli-default": {"options":{"gone":"x"}},
+          "verbose": {"options":{"gone":"x","verbosity":"verbose"}},
+          "short": {"options":{"gone":"x","verbosity":"short"}},
+          "long": {"options":{"gone":"x","verbosity":"long"}},
+          "__not-offered__": "nothing"
+        }
+      }
+    ],
+    "summary": [
+      {"key":"model","label":"kimi/k2"},
+      {"key":"effort","label":"max"},
+      {"key":"mode","label":"yolo"},
+      {"key":"option:verbosity","label":"Verbosity: verbose"}
+    ],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "unconfirmed": true,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "an agent without any option": {
+    "groups": [],
+    "summary": [],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "unconfirmed": true,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "before the last check answers": {
+    "groups": [],
+    "summary": [],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "unconfirmed": true,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "a conversation whose session offers other lists": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [{"value":"cli-default","label":"Agent’s choice: Llama","short":"Llama"},{"value":"local/llama","label":"Llama"}],
+        "value": "cli-default",
+        "fixed": false,
+        "icon": "Sparkles",
+        "refresh": null,
+        "writes": {"cli-default":{},"local/llama":{"model":"local/llama"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [
+          {"value":"cli-default","label":"Agent’s choice: Review","short":"Review"},
+          {"value":"review","label":"Review"},
+          {"value":"plan","label":"Plan"}
+        ],
+        "value": "cli-default",
+        "fixed": true,
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"cli-default":{},"review":{"mode":"review"},"plan":{"mode":"plan"},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Agent’s choice: Llama"},{"key":"mode","label":"Agent’s choice: Review"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "unconfirmed": true,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "the same conversation once a mode is chosen": {
+    "groups": [
+      {
+        "key": "model",
+        "label": "Model",
+        "options": [{"value":"cli-default","label":"Agent’s choice: Llama","short":"Llama"},{"value":"local/llama","label":"Llama"}],
+        "value": "cli-default",
+        "fixed": false,
+        "icon": "Sparkles",
+        "refresh": null,
+        "writes": {"cli-default":{},"local/llama":{"model":"local/llama"},"__not-offered__":"nothing"}
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "options": [{"value":"cli-default","label":"Agent’s choice"},{"value":"review","label":"Review"},{"value":"plan","label":"Plan"}],
+        "value": "plan",
+        "fixed": true,
+        "icon": "Compass",
+        "refresh": null,
+        "writes": {"cli-default":{"mode":""},"review":{"mode":"review"},"plan":{},"__not-offered__":"nothing"}
+      }
+    ],
+    "summary": [{"key":"model","label":"Agent’s choice: Llama"},{"key":"mode","label":"Plan"}],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "unconfirmed": true,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  },
+  "a session that offers nothing": {
+    "groups": [],
+    "summary": [],
+    "mcp": {
+      "servers": ["global"],
+      "inventory": 0,
+      "selected": [],
+      "sillage": true,
+      "strict": null,
+      "disabled": false,
+      "unconfirmed": true,
+      "writes": {"selected":{"mcpServers":["here"]},"sillage":{"sillageMcp":false},"strict":"nothing"}
+    },
+    "mcpPanel": {"presentation":"panel","selected":[]},
+    "catalogError": null
+  }
+}

@@ -11,7 +11,7 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; steps A, B and C (lots 1 to 5) are built and reviewed, the others are to do.** It
+**Status: contract; steps A to D (lots 1 to 7 and 13) are built and reviewed, the others are to do.** It
 binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
 `packages/db/src/`, `S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
 
@@ -698,7 +698,7 @@ omitted, never sent as `false`:
 | `elicitation.form` | Shown as question or form cards |
 | `elicitation.url` | Link cards, and the address of a sign-in; an agent must not send one unannounced |
 | `auth.terminal`, `_meta['terminal-auth']: true` | Standard and earlier form of terminal sign-in |
-| `session.configOptions.boolean` | Boolean options are shown as a switch |
+| `session.configOptions.boolean` | Boolean options are shown as a list of three: the agent's choice, on, off |
 
 `fs` and `terminal` are omitted: the agent works on the server's disk with its own tools.
 `session.notices` and `session.compaction` wait until they are handled.
@@ -1029,7 +1029,7 @@ An instance without added agents shows one new thing: an entry in the administra
 | Place | Added agents |
 | --- | --- |
 | Draft tiles, new session, handoff, card launch, schedules, automations, benchmarks | After the six, by name. Tiles wrap; long names are cut with a tooltip |
-| Composer | `A/components/chat/cli-settings/acp.tsx`: model, effort, mode, then one group per other option. The mode is always visible. A saved value that is no longer listed stays, marked "saved" |
+| Composer | `A/components/chat/cli-settings/acp.tsx`: model, effort, mode, then one group per other option. The mode is always visible, in the simplified composer too. A saved value that is no longer listed stays, marked "saved". Above it, that the agent is turned off or was removed, and it is then asked nothing; in a draft, also that its last check failed or asked for a sign-in |
 | MCP control | Shown like for the others; a server the agent cannot take is reported failed, one it has not confirmed is shown as given |
 | Skills control | Skills picked by the person only. The agent has no channel to discover the library, so nothing says it does |
 | Session lists, wall, search, history, exports, shared pages, notifications | Name and mark, removed agents included; an unknown key shows itself with a neutral mark |
@@ -1401,12 +1401,16 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 
 - **Files:** `A/lib/{agent-identities,agents,agent-defaults}.ts`,
   `A/components/{AgentIcon,AgentTiles}.tsx`, `A/components/chat/cli-settings/{acp,shared}.tsx`,
-  `A/components/chat/{agent-settings,agent-choice,McpControl,Composer}.tsx`,
-  `A/routes/DraftConversationPage.tsx`, matching tests.
+  `A/components/chat/{agent-settings,agent-choice,McpControl,Composer,ComposerSettings,SettingsPanel}.tsx`,
+  `A/components/{mcp-server-state,panel/McpPane}.tsx`, `acp-settings-{en,fr}.ts`,
+  `A/routes/{Draft,}ConversationPage.tsx`, matching tests, `scripts/added-agents-ui-check.mjs`
+  (`pnpm test:added-agents-ui`), `scripts/site-guide.mjs` (reads the split catalogs).
 - **Work:** the store fed by `/api/agents`, the shared list, the settings model of an added agent, fed by
   the handshake in a draft and by `agent_options.updated` in a conversation, the draft page.
 - **Tests:** a snapshot of the composer model for each kind of option; a saved value no longer listed; an
-  agent without any option; a conversation whose lists differ from the draft's; names of 60 characters.
+  agent without any option; a conversation whose lists differ from the draft's; names of 60 characters;
+  in a browser, as an administrator and as a member on a phone, the draft and the conversation of an
+  agent that needs a sign-in and of a removed one.
 - **Accepted when** the six composers' snapshots are unchanged, and a list with an added agent (test
   data, the server does not send one yet) fills the tiles and the composer.
 
