@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { projects, worktrees } from '@sillage/db'
 import {
-  EFFORT_FIELD,
+  effortFieldOf,
   parseAgentConfig,
   type TaskAgentDto,
   type TaskProjectDto,
@@ -92,7 +92,7 @@ export function registerDiscoveryRoutes(
           agent: adapter.kind,
           label: adapter.label,
           available: false,
-          effortField: EFFORT_FIELD[adapter.kind],
+          effortField: effortFieldOf(adapter.kind),
           models: [],
           outputStyles: [],
         }

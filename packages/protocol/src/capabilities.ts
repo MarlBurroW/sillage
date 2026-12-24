@@ -1,5 +1,5 @@
 import type { AgentConfig } from './agent-config.js'
-import type { AgentKind } from './events.js'
+import type { AgentKind, BuiltinAgent } from './events.js'
 
 /**
  * What each CLI can do beyond the shared contract.
@@ -81,7 +81,7 @@ export interface AgentCapabilities {
   mcpReconnect: boolean
 }
 
-export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
+export const AGENT_CAPABILITIES: Record<BuiltinAgent, AgentCapabilities> = {
   // The only CLI with a dollar cap per session (`maxBudgetUsd`, Agent SDK). Its command list mixes
   // skills with commands. The SDK reconnects one MCP server, or takes a new server list, mid-session.
   claude: {
@@ -211,6 +211,11 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
   },
 }
 
+/** What an agent can do before its adapter adjusts it to the installed release. */
+export function staticCapabilities(agent: AgentKind): AgentCapabilities {
+  return AGENT_CAPABILITIES[agent]
+}
+
 /** Configurations of the CLIs with a dollar cap per session. */
 export type BudgetCappedConfig = Extract<AgentConfig, { maxBudgetUsd: number | null }>
 
@@ -219,5 +224,5 @@ export type BudgetCappedConfig = Extract<AgentConfig, { maxBudgetUsd: number | n
  * carrying `maxBudgetUsd`. A protocol test keeps the capability and the field in agreement.
  */
 export function hasBudgetCap(config: AgentConfig): config is BudgetCappedConfig {
-  return AGENT_CAPABILITIES[config.agent].budgetCap
+  return staticCapabilities(config.agent).budgetCap
 }

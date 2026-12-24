@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
-import { agentKindSchema, compareCliVersions, parseAgentConfig, PREFERRED_CLI_RELEASES, type AgentAvailabilityDto, type AgentAvailabilityListDto, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
+import { agentKindSchema, cliRelease, compareCliVersions, parseAgentConfig, type AgentAvailabilityDto, type AgentAvailabilityListDto, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
 import type { CliDescription } from '../../agents/cli-binary.js'
 import type { CliInstaller } from '../../agents/cli-install.js'
 import { installedModels, type AgentAdapter } from '../../agents/registry.js'
@@ -94,7 +94,7 @@ export function registerAgentRoutes(
         const description = await describe(adapter, force)
         return {
           ...description,
-          preferredVersion: PREFERRED_CLI_RELEASES[adapter.kind].version,
+          preferredVersion: cliRelease(adapter.kind).version,
           install: installer.state(adapter.kind),
           // From the same version the screen shows, so what it offers matches the release it names.
           capabilities: adapter.capabilities(description.version),
@@ -112,7 +112,7 @@ export function registerAgentRoutes(
       throw conflict('cli_install_unmanaged', 'This CLI is disabled or uses a custom executable. Update it outside Sillage.')
     }
     const installed = await describe(adapter)
-    if (installed.version && (compareCliVersions(installed.version, PREFERRED_CLI_RELEASES[adapter.kind].version) ?? 0) > 0) {
+    if (installed.version && (compareCliVersions(installed.version, cliRelease(adapter.kind).version) ?? 0) > 0) {
       throw conflict('cli_newer_version', 'A newer version is already installed. Sillage will not downgrade it.')
     }
 

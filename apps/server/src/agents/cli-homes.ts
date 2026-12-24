@@ -1,4 +1,4 @@
-import type { AgentKind } from '@sillage/protocol'
+import type { BuiltinAgent } from '@sillage/protocol'
 
 /**
  * Where each CLI keeps the machine's sign-in, relative to HOME, when its own variable
@@ -17,4 +17,4 @@ export const CLI_HOME_DIRS = {
   grok: '.grok',
   copilot: '.copilot',
   antigravity: '.gemini',
-} as const satisfies Record<AgentKind, string>
+} as const satisfies Record<BuiltinAgent, string>

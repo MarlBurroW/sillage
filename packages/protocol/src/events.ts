@@ -16,7 +16,12 @@ import { toolPresentationSchema } from './tools.js'
  * `events.raw` for specialized renderers.
  */
 
-export const agentKindSchema = z.enum(['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'])
+/** The CLIs Sillage ships an adapter for. Code that lists them, or keeps a row for each, names these. */
+export const builtinAgentSchema = z.enum(['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'])
+export type BuiltinAgent = z.infer<typeof builtinAgentSchema>
+
+/** Whatever can hold a conversation: only the built-in CLIs until docs/ACP-AGENTS.md adds others. */
+export const agentKindSchema = builtinAgentSchema
 export type AgentKind = z.infer<typeof agentKindSchema>
 
 export const planStatusSchema = z.enum(['pending', 'in_progress', 'completed'])

@@ -4,12 +4,12 @@ import { join, relative, sep } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { agentKindSchema } from '@sillage/protocol'
+import { builtinAgentSchema } from '@sillage/protocol'
 
 /**
  * Differences between CLIs belong in data that typecheck holds complete: a capability
  * (`AGENT_CAPABILITIES`, adjusted by the adapter to the installed release), a descriptor
- * (`config-descriptors.ts`, `ACCOUNT_SOURCES`) or a `Record<AgentKind, …>` table. A literal
+ * (`config-descriptors.ts`, `ACCOUNT_SOURCES`) or a `Record<BuiltinAgent, …>` table. A literal
  * comparison of agent names compiles whatever CLI is added next, which then silently takes the
  * other branch (card 330). The adapters (`apps/server/src/agents/`) name their own CLI by design;
  * everywhere else, each comparison left is listed in the allowlist with its reason, so a new one
@@ -21,7 +21,7 @@ import { agentKindSchema } from '@sillage/protocol'
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const ALLOWLIST = fileURLToPath(new URL('./agent-name-comparisons.allowlist.json', import.meta.url))
 const ALLOWLIST_PATH = relative(ROOT, ALLOWLIST).split(sep).join('/')
-const KINDS: ReadonlySet<string> = new Set(agentKindSchema.options)
+const KINDS: ReadonlySet<string> = new Set(builtinAgentSchema.options)
 const SOURCE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/
 const MEMBERSHIP = new Set(['includes', 'has', 'indexOf', 'lastIndexOf'])
 /** Where naming the CLI is the point: each adapter and runner is one CLI's own code. */
@@ -130,7 +130,7 @@ function inventory(): Map<string, Map<string, number[]>> {
 const ADVICE = [
   'Read the difference from data instead: a capability (`AGENT_CAPABILITIES` through `installedCapabilities`',
   'on the server, `useAgentCapabilities` on the web), a descriptor (`config-descriptors.ts`, `ACCOUNT_SOURCES`)',
-  'or a `Record<AgentKind, …>` table, so the next CLI has to fill in its entry. If naming the CLI is really the',
+  'or a `Record<BuiltinAgent, …>` table, so the next CLI has to fill in its entry. If naming the CLI is really the',
   `point (a feature only it has, or narrowing a configuration to read its own fields), add the comparison to`,
   `${ALLOWLIST_PATH} with the reason.`,
 ].join('\n')

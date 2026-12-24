@@ -7,7 +7,7 @@ import {
   OVERRIDABLE_CONFIG_FIELDS,
   PERMISSION_POSTURE,
   agentConfigSchema,
-  agentKindSchema,
+  builtinAgentSchema,
   defaultVariantLabel,
   effortOf,
   hasBudgetCap,
@@ -210,9 +210,9 @@ test('Codex: an asking policy without the sandbox still asks, yet needs tasks:au
 })
 
 test('every CLI has a posture row, and its default configuration asks', () => {
-  assert.deepEqual(Object.keys(PERMISSION_POSTURE).sort(), [...agentKindSchema.options].sort())
+  assert.deepEqual(Object.keys(PERMISSION_POSTURE).sort(), [...builtinAgentSchema.options].sort())
   // Sillage starts every CLI on the mode that asks before writing or executing.
-  for (const agent of agentKindSchema.options) assert.equal(permissionPosture(DEFAULT_CONFIGS[agent]), 'asks', agent)
+  for (const agent of builtinAgentSchema.options) assert.equal(permissionPosture(DEFAULT_CONFIGS[agent]), 'asks', agent)
 })
 
 test('Antigravity: default asks, auto_edit is partial, yolo is autonomous', () => {
@@ -226,7 +226,7 @@ test('Antigravity: default asks, auto_edit is partial, yolo is autonomous', () =
 
 /** Each CLI at the CLI's own effort (Claude has none: its levels are an enum) and at set levels. */
 function effortConfigs(): AgentConfig[] {
-  return agentKindSchema.options.flatMap((agent) =>
+  return builtinAgentSchema.options.flatMap((agent) =>
     ['', 'low', 'high', 'max'].flatMap((effort) => {
       const parsed = agentConfigSchema.safeParse(legacyWithEffort(DEFAULT_CONFIGS[agent], effort))
       return parsed.success ? [parsed.data] : []
@@ -239,7 +239,7 @@ test('effortOf reads what every former reader read', () => {
     // Benchmarks, the session rows and the composer treated an empty effort as none.
     assert.equal(effortOf(config) || null, legacyVariantEffort(config), label(config))
   }
-  for (const agent of agentKindSchema.options) {
+  for (const agent of builtinAgentSchema.options) {
     assert.equal(effortOf(DEFAULT_CONFIGS[agent]), legacyEffortOf(DEFAULT_CONFIGS[agent]), agent)
     assert.equal(defaultVariantLabel({ ...DEFAULT_CONFIGS[agent], model: 'm' }), legacyVariantEffort(DEFAULT_CONFIGS[agent]) ? `m · ${legacyVariantEffort(DEFAULT_CONFIGS[agent])}` : 'm')
   }
@@ -255,7 +255,7 @@ test('withEffort writes where the former writer wrote, and only there', () => {
 })
 
 test('EFFORT_FIELD names a field each CLI configuration has', () => {
-  for (const agent of agentKindSchema.options) {
+  for (const agent of builtinAgentSchema.options) {
     assert.ok(EFFORT_FIELD[agent] in DEFAULT_CONFIGS[agent], agent)
     assert.equal(typeof (DEFAULT_CONFIGS[agent] as Record<string, unknown>)[EFFORT_FIELD[agent]], 'string', agent)
     // Callers of the task API may choose the effort, under its native name.
@@ -266,7 +266,7 @@ test('EFFORT_FIELD names a field each CLI configuration has', () => {
 // ---- Caps a request may only lower -------------------------------------------------------------
 
 test('LOWER_ONLY_CONFIG_FIELDS: overridable caps, the budget where the CLI has one', () => {
-  for (const agent of agentKindSchema.options) {
+  for (const agent of builtinAgentSchema.options) {
     const fields: readonly string[] = LOWER_ONLY_CONFIG_FIELDS[agent]
     for (const field of fields) {
       assert.ok(OVERRIDABLE_CONFIG_FIELDS[agent].includes(field), `${agent}.${field}`)
@@ -290,7 +290,7 @@ test('mergeAgentConfig answers as before for every CLI', () => {
     { maxBudgetUsd: 1, maxTurns: 30 },
     { permissionMode: 'bypassPermissions' },
   ]
-  const bases: AgentConfig[] = agentKindSchema.options.map((agent) => DEFAULT_CONFIGS[agent])
+  const bases: AgentConfig[] = builtinAgentSchema.options.map((agent) => DEFAULT_CONFIGS[agent])
   bases.push(
     agentConfigSchema.parse({ ...DEFAULT_CONFIGS.claude, maxBudgetUsd: 5, maxTurns: 10 }),
     agentConfigSchema.parse({ ...DEFAULT_CONFIGS.claude, maxBudgetUsd: 5 }),

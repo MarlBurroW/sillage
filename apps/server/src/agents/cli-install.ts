@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
 import {
   PREFERRED_CLI_RELEASES,
-  type AgentKind,
+  type BuiltinAgent,
   type CliInstallStateDto,
 } from '@sillage/protocol'
 import { DomainError } from '../errors.js'
@@ -38,25 +38,25 @@ const ERROR_LINE = /^npm (?:error|ERR!)\b/
 
 interface InstallHooks {
   /** Hold off new turns and release idle processes before touching executable files (Windows locks them). */
-  acquire?: (kind: AgentKind) => Promise<(() => void) | null>
+  acquire?: (kind: BuiltinAgent) => Promise<(() => void) | null>
   /** Verify the new binary and invalidate all account catalogs before reporting completion. */
-  onInstalled?: (kind: AgentKind) => Promise<void>
+  onInstalled?: (kind: BuiltinAgent) => Promise<void>
 }
 
 export class CliInstaller {
-  private readonly states = new Map<AgentKind, CliInstallStateDto>()
+  private readonly states = new Map<BuiltinAgent, CliInstallStateDto>()
   private draining = false
   private timer: NodeJS.Timeout | null = null
   private closed = false
 
   constructor(private readonly prefix: string, private readonly hooks: InstallHooks = {}) {}
 
-  state(kind: AgentKind): CliInstallStateDto {
+  state(kind: BuiltinAgent): CliInstallStateDto {
     return this.states.get(kind) ?? { status: 'idle' }
   }
 
   /** All agents share an npm prefix: serialize installs, including requests from different users. */
-  start(kind: AgentKind): boolean {
+  start(kind: BuiltinAgent): boolean {
     const status = this.state(kind).status
     if (this.closed || status === 'running' || status === 'queued') return false
     this.states.set(kind, { status: 'queued', version: PREFERRED_CLI_RELEASES[kind].version, reason: 'installation' })
@@ -64,7 +64,7 @@ export class CliInstaller {
     return true
   }
 
-  cancel(kind: AgentKind): boolean {
+  cancel(kind: BuiltinAgent): boolean {
     if (this.state(kind).status !== 'queued') return false
     this.states.set(kind, { status: 'idle' })
     return true
@@ -113,7 +113,7 @@ export class CliInstaller {
     }
   }
 
-  protected async install(kind: AgentKind, version: string): Promise<void> {
+  protected async install(kind: BuiltinAgent, version: string): Promise<void> {
     await mkdir(this.prefix, { recursive: true })
     if (kind === 'antigravity') {
       await installAntigravity(this.prefix, version, (message) => this.progress(kind, message))
@@ -130,7 +130,7 @@ export class CliInstaller {
   }
 
   /** Record another registry request so interface shows progress. */
-  private progress(kind: AgentKind, url: string): void {
+  private progress(kind: BuiltinAgent, url: string): void {
     const state = this.states.get(kind)
     if (state?.status !== 'running') return
     // Filename suffices: full registry URL adds nothing and does not fit interface line.
@@ -138,7 +138,7 @@ export class CliInstaller {
     this.states.set(kind, { ...state, fetched: state.fetched + 1, current })
   }
 
-  private npm(kind: AgentKind, args: string[]): Promise<void> {
+  private npm(kind: BuiltinAgent, args: string[]): Promise<void> {
     return new Promise((resolve, reject) => {
       // Use --prefix instead of user npm config: install in Sillage storage without moving system
       // packages. --no-fund/--no-audit suppress unread output. --loglevel=http reports downloads

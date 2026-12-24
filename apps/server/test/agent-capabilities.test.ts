@@ -6,8 +6,8 @@ import { test, type TestContext } from 'node:test'
 import Fastify from 'fastify'
 import {
   AGENT_CAPABILITIES,
-  agentKindSchema,
   apiAgentPermissionSchema,
+  builtinAgentSchema,
   defaultConfigFor,
   hasBudgetCap,
   PREFERRED_CLI_RELEASES,
@@ -117,7 +117,7 @@ test('/api/agents serves each CLI capabilities for the version it shows', async 
   const response = await app.inject({ method: 'GET', url: '/api/agents' })
   assert.equal(response.statusCode, 200, response.body)
   const { agents } = response.json<AgentAvailabilityListDto>()
-  assert.deepEqual(agents.map((entry) => entry.agent).sort(), [...agentKindSchema.options].sort())
+  assert.deepEqual(agents.map((entry) => entry.agent).sort(), [...builtinAgentSchema.options].sort())
   const served = (kind: AgentKind) => agents.find((entry) => entry.agent === kind)!
   for (const entry of agents) {
     assert.equal(entry.version, versions[entry.agent])
@@ -129,7 +129,7 @@ test('/api/agents serves each CLI capabilities for the version it shows', async 
 })
 
 test('protocol: a CLI takes a dollar cap exactly when its configuration has the field', () => {
-  for (const kind of agentKindSchema.options) {
+  for (const kind of builtinAgentSchema.options) {
     const config = defaultConfigFor(kind)
     assert.equal(AGENT_CAPABILITIES[kind].budgetCap, 'maxBudgetUsd' in config, kind)
     assert.equal(hasBudgetCap(config), AGENT_CAPABILITIES[kind].budgetCap, kind)
@@ -140,18 +140,18 @@ test('protocol: a CLI takes a dollar cap exactly when its configuration has the 
 })
 
 test('protocol: a CLI has Sillage accounts exactly when its configuration names one', () => {
-  for (const kind of agentKindSchema.options) {
+  for (const kind of builtinAgentSchema.options) {
     assert.equal(AGENT_CAPABILITIES[kind].accounts, 'account' in defaultConfigFor(kind), kind)
   }
 })
 
 test('a CLI without mcpReconnect has a runner that refuses every reconnection', async () => {
   // The MCP panel's reconnect button follows the flag; it used to be a hand-written set of these two.
-  assert.deepEqual(agentKindSchema.options.filter((kind) => AGENT_CAPABILITIES[kind].mcpReconnect), ['claude', 'opencode'])
+  assert.deepEqual(builtinAgentSchema.options.filter((kind) => AGENT_CAPABILITIES[kind].mcpReconnect), ['claude', 'opencode'])
   const refusing: Partial<Record<AgentKind, { prototype: { reconnectMcpServer(name: string): Promise<boolean> } }>> = {
     codex: CodexRunner, grok: GrokRunner, antigravity: AntigravityRunner, copilot: CopilotRunner,
   }
-  for (const kind of agentKindSchema.options) {
+  for (const kind of builtinAgentSchema.options) {
     if (AGENT_CAPABILITIES[kind].mcpReconnect) continue
     const runner = refusing[kind]
     assert.ok(runner, `${kind} has no mcpReconnect: list its runner here`)

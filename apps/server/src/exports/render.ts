@@ -1,12 +1,12 @@
 import MarkdownIt from 'markdown-it'
-import { EXPORT_MAX_BYTES, type AgentKind } from '@sillage/protocol'
+import { EXPORT_MAX_BYTES, type AgentKind, type BuiltinAgent } from '@sillage/protocol'
 import { badRequest } from '../errors.js'
 import { exportText } from './labels.js'
 import { toolCategory, type ExportDocument } from './source.js'
 
 export const EXPORT_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
 export const EXPORT_SANDBOX = 'sandbox allow-popups allow-popups-to-escape-sandbox'
-export const agents: Record<AgentKind, string> = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', grok: 'Grok Build', antigravity: 'Antigravity', copilot: 'GitHub Copilot' }
+export const agents: Record<BuiltinAgent, string> = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', grok: 'Grok Build', antigravity: 'Antigravity', copilot: 'GitHub Copilot' }
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, value => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[value]!)
 }

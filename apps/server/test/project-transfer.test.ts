@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { conversationHandoffs, conversationProjectMoves, conversations, events, openDatabase, projects, runMigrations, users } from '@sillage/db'
-import { AGENT_CAPABILITIES, defaultConfigFor, agentKindSchema } from '@sillage/protocol'
+import { AGENT_CAPABILITIES, builtinAgentSchema, defaultConfigFor } from '@sillage/protocol'
 import { AgentRegistry, type AgentAdapter } from '../src/agents/registry.js'
 import type { RunnerContext } from '../src/agents/types.js'
 import { loadConfig } from '../src/config.js'
@@ -49,7 +49,7 @@ async function harness(t: TestContext) {
   const contexts: RunnerContext[] = []
   const sent: string[] = []
   let stops = 0
-  const registry = new AgentRegistry(agentKindSchema.options.map(kind => ({
+  const registry = new AgentRegistry(builtinAgentSchema.options.map(kind => ({
     kind, label: kind, binary: 'sillage-test-no-cli', rawFormat: 'test',
     cli: fakeCli(config.paths.agents),
     capabilities: () => AGENT_CAPABILITIES[kind],
@@ -65,7 +65,7 @@ async function harness(t: TestContext) {
   const log = new EventLog(db)
   const manager = () => makeSessionManager({ db, log, config, registry })
   const sessions = manager()
-  const create = (id = 'session', userId = 'owner', agent = 'codex' as typeof agentKindSchema.options[number]) => {
+  const create = (id = 'session', userId = 'owner', agent = 'codex' as typeof builtinAgentSchema.options[number]) => {
     db.insert(conversations).values({ id, projectId: 'source', userId, agent, config: JSON.stringify(defaultConfigFor(agent)), title: id, status: 'idle', createdAt: 1, updatedAt: 1 }).run()
     return id
   }
@@ -98,7 +98,7 @@ async function harness(t: TestContext) {
 
 test('moves preserve the same journal and resume every CLI with the destination cwd and portable context', async t => {
   const h = await harness(t)
-  for (const agent of agentKindSchema.options) {
+  for (const agent of builtinAgentSchema.options) {
     const id = h.create(agent, 'owner', agent)
     const expected = h.sent.length + 1
     await h.sessions.sendMessage(id, 'first-' + agent, 'Keep the warm beige office')

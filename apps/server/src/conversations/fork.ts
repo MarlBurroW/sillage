@@ -7,7 +7,7 @@ import {
   type ConversationRow,
   type Db,
 } from '@sillage/db'
-import { AGENT_CAPABILITIES } from '@sillage/protocol'
+import { staticCapabilities } from '@sillage/protocol'
 import { ForkError } from '../agents/registry.js'
 import { conversationChange, type ListEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
@@ -44,7 +44,7 @@ export async function forkConversation(
   const moves = db.select().from(conversationProjectMoves).where(and(eq(conversationProjectMoves.conversationId, id), isNotNull(conversationProjectMoves.throughSeq))).all()
   try {
     // A moved session has several native histories. Its normalized journal alone covers every cut point.
-    portable = !AGENT_CAPABILITIES[source.agent].nativeFork || moves.length > 0
+    portable = !staticCapabilities(source.agent).nativeFork || moves.length > 0
       ? buildHandoff(readHandoffItems(log, id, throughSeq), { id, title: source.title, agent: source.agent }, source.agent, clampHandoffTokens(undefined), handoff?.fromConversationId === id ? undefined : handoff)
       : null
     agentSessionId = portable ? null : await sessions.forkSession(id, throughSeq)

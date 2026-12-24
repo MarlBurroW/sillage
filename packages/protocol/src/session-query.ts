@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { WorktreeDisplayState } from './api.js'
 import { slugifyProjectName } from './api.js'
 import type { AgentKind } from './events.js'
-import { agentKindSchema } from './events.js'
+import { builtinAgentSchema } from './events.js'
 import { foldForMatch } from './fuzzy.js'
 
 /**
@@ -24,7 +24,7 @@ export const SESSION_QUERY_VALUES = {
   active: ['15m', '30m', '1h', '2h', '1d'],
   sort: ['activity', 'created', 'title'],
   limit: ['4', '6', '8', '12'],
-  cli: agentKindSchema.options,
+  cli: builtinAgentSchema.options,
 } as const
 
 export const SESSION_QUERY_KEYS = ['is', 'project', 'cli', 'worktree', 'active', 'sort', 'limit'] as const

@@ -47,7 +47,7 @@ import {
   REPO_INSTRUCTION_FILES,
   PERSONAL_INSTRUCTIONS_PREFIX,
   TOPIC_NAME_MAX,
-  agentKindSchema,
+  builtinAgentSchema,
   cardColumnSchema,
   cardRelationKindSchema,
   memoryFileSchema,
@@ -202,7 +202,7 @@ test('CLI and board column enums in the MCP server list the protocol values', ()
   // Each tool schema writes its own copy: one stale copy refuses a CLI or a column in that tool only.
   const agents = literalArraysWith('claude')
   assert.ok(agents.length > 0)
-  for (const values of agents) assert.deepEqual(values, [...agentKindSchema.options])
+  for (const values of agents) assert.deepEqual(values, [...builtinAgentSchema.options])
   const columns = literalArraysWith('in_progress')
   assert.ok(columns.length > 0)
   for (const values of columns) assert.deepEqual(values, [...cardColumnSchema.options])

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import {
+  AGENT_MARKS,
   agentMarkSvg,
   compareVariants,
   deliverableKind,
@@ -205,7 +206,7 @@ export function renderBenchmarkSlides(page: SharePage): string {
   /** What stands in the place of the name until then. */
   const named = (c: Contestant, html: string, placeholder: string) =>
     blind ? `<sg-conceal data-at="${c.revealAt}">${placeholder}</sg-conceal>${revealed(c, html)}` : html
-  const mark = (c: Contestant, size: number) => `<span class="mark">${agentMarkSvg(c.agent, size)}</span>`
+  const mark = (c: Contestant, size: number) => `<span class="mark">${agentMarkSvg(AGENT_MARKS[c.agent], size)}</span>`
   const letterBadge = (c: Contestant) => `<span class="letter">${e(c.letter)}</span>`
   const variantWord = (c: Contestant) => fill(t('export.bench.variant'), { letter: c.letter })
   const nameOf = (c: Contestant) => e(c.variant.label)

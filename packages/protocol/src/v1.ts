@@ -3,7 +3,7 @@ import { agentConfigSchema, type AgentConfig } from './agent-config.js'
 import { permissionPosture, type AgentConfigOf } from './config-descriptors.js'
 import { conversationStatusSchema } from './api.js'
 import { elicitationActionSchema, elicitationContentSchema } from './elicitation.js'
-import { agentKindSchema, type AgentKind, type SillageEvent } from './events.js'
+import { agentKindSchema, type AgentKind, type BuiltinAgent, type SillageEvent } from './events.js'
 import type { TurnOutcome } from './turn-outcome.js'
 
 /**
@@ -276,7 +276,7 @@ export interface WebhookPayload {
  * account's resources, not the caller's, so remain token settings. Budget caps work the other
  * way, only reducing task spending, so callers may set them.
  */
-export const OVERRIDABLE_CONFIG_FIELDS: Record<AgentKind, readonly string[]> = {
+export const OVERRIDABLE_CONFIG_FIELDS: Record<BuiltinAgent, readonly string[]> = {
   claude: ['model', 'effort', 'outputStyle', 'maxBudgetUsd', 'maxTurns'],
   codex: ['model', 'reasoningEffort', 'collaborationMode'],
   opencode: ['model', 'variant', 'primaryAgent'],
@@ -290,7 +290,7 @@ export const OVERRIDABLE_CONFIG_FIELDS: Record<AgentKind, readonly string[]> = {
  * cap the token or project set cannot be erased or raised by a request, only tightened; without
  * one, the request may set any.
  */
-export const LOWER_ONLY_CONFIG_FIELDS: { [K in AgentKind]: readonly (keyof AgentConfigOf<K> & string)[] } = {
+export const LOWER_ONLY_CONFIG_FIELDS: { [K in BuiltinAgent]: readonly (keyof AgentConfigOf<K> & string)[] } = {
   claude: ['maxBudgetUsd', 'maxTurns'],
   codex: [],
   opencode: [],

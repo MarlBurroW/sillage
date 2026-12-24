@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import {
+  AGENT_MARKS,
   agentMarkSvg,
   deliverableKind,
   niceCeiling,
@@ -558,7 +559,7 @@ export function renderBenchmarkShare(page: SharePage): string {
     return named(tag, real, ' ')
   }
   // Marks cannot be swapped like text, so a blind page carries none.
-  const mark = (index: number, size: number) => (options.blind ? '' : `<span class="mark">${agentMarkSvg(variantAgent(variants[index]!), size)}</span>`)
+  const mark = (index: number, size: number) => (options.blind ? '' : `<span class="mark">${agentMarkSvg(AGENT_MARKS[variantAgent(variants[index]!)], size)}</span>`)
 
   const repetitions = [...new Set(page.runs.map((item) => item.run.repetition))].sort((a, b) => a - b)
   const runOf = (variant: BenchmarkVariantDto, repetition: number) =>

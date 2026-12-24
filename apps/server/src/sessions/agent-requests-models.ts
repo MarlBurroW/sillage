@@ -1,9 +1,10 @@
 import type { ApiTokenRow, ProjectRow } from '@sillage/db'
 import {
-  EFFORT_FIELD,
   agentConfigSchema,
   agentKindSchema,
+  builtinAgentSchema,
   defaultConfigFor,
+  effortFieldOf,
   effortOf,
   permissionPosture,
   readProjectDefaults,
@@ -11,6 +12,7 @@ import {
   type AgentConfig,
   type AgentKind,
   type AgentModelDto,
+  type BuiltinAgent,
 } from '@sillage/protocol'
 import { installedModels, type AgentRegistry } from '../agents/registry.js'
 import { readExecutionPolicy } from '../auth/api-tokens.js'
@@ -48,7 +50,7 @@ export class LaunchConfigs {
     if (value === undefined || value === null || value === '') return fallback
     const parsed = agentKindSchema.safeParse(typeof value === 'string' ? value.toLowerCase() : value)
     if (!parsed.success) {
-      throw new Refusal(`Unknown CLI “${String(value)}”. Available values: ${agentKindSchema.options.join(', ')}.`)
+      throw new Refusal(`Unknown CLI “${String(value)}”. Available values: ${builtinAgentSchema.options.join(', ')}.`)
     }
     return parsed.data
   }
@@ -65,7 +67,7 @@ export class LaunchConfigs {
       if (!project) throw new Refusal('Select a target project for this API token.')
       const override: Record<string, unknown> = {}
       if (payload.model !== undefined) override.model = payload.model
-      if (payload.effort !== undefined) override[EFFORT_FIELD[agent]] = payload.effort
+      if (payload.effort !== undefined) override[effortFieldOf(agent)] = payload.effort
       return (await resolveTaskConfig(this.registry, token, project, {
         prompt: '', agent, config: override, worktreeId: null,
       }, readUserSettings(this.ctx.db, userId).agentDefaults, (config) => this.sessions.modelsFor(userId, config))).config
@@ -136,7 +138,7 @@ export class LaunchConfigs {
   ): Promise<string> {
     const agents: AgentKind[] =
       payload.agent === undefined || payload.agent === null || payload.agent === ''
-        ? [...agentKindSchema.options]
+        ? [...builtinAgentSchema.options]
         : [this.parseAgent(payload.agent, requester.agent)]
 
     const policy = requester.apiToken ? readExecutionPolicy(requester.apiToken) : null
@@ -203,7 +205,7 @@ export function describeEffort(config: AgentConfig): string {
 }
 
 /** What each CLI asks a person about, in the words a launching agent reads. */
-const ASKS_BEFORE: Record<AgentKind, string> = {
+const ASKS_BEFORE: Record<BuiltinAgent, string> = {
   claude: 'Permissions are manual, following project defaults: it will pause to ask the user before acting.',
   codex: 'It will ask for user approval outside its sandbox, following project defaults.',
   opencode: 'It will ask for user permission before writing or executing, following project defaults.',

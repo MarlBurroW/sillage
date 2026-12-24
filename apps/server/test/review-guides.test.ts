@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import { conversations, openDatabase, projects, reviewGuides, runMigrations, users } from '@sillage/db'
 import {
-  DEFAULT_CLAUDE_CONFIG, DEFAULT_CONFIGS, MAX_REVIEW_EXCERPT_LINES, agentConfigSchema, agentKindSchema, type CheckpointFile, type SillageEvent,
+  DEFAULT_CLAUDE_CONFIG, DEFAULT_CONFIGS, MAX_REVIEW_EXCERPT_LINES, agentConfigSchema, builtinAgentSchema, type CheckpointFile, type SillageEvent,
 } from '@sillage/protocol'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import { captureSnapshot, checkpointRef, deleteCheckpoints, diffCheckpoint } from '../src/checkpoints.js'
@@ -66,7 +66,7 @@ test('a guide with a wrong reference is sent back, and a forgotten file is never
 })
 
 test('the reader cannot act on any of the six CLIs, only use its two tools', () => {
-  for (const agent of agentKindSchema.options) {
+  for (const agent of builtinAgentSchema.options) {
     const config = DEFAULT_CONFIGS[agent]
     const reading = reviewConfig(config)
     assert.deepEqual(agentConfigSchema.parse(reading), reading, agent)

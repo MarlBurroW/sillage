@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { agentKindSchema } from '@sillage/protocol'
+import { builtinAgentSchema } from '@sillage/protocol'
 import { CLI_HOME_DIRS } from '../src/agents/cli-homes.js'
 
 // A CLI whose sign-in directory is not on a volume works until the first image update or pod
@@ -32,7 +32,7 @@ function helmDirs(): Set<string> {
 }
 
 test('every CLI has a sign-in directory declared', () => {
-  assert.deepEqual(Object.keys(CLI_HOME_DIRS).sort(), [...agentKindSchema.options].sort())
+  assert.deepEqual(Object.keys(CLI_HOME_DIRS).sort(), [...builtinAgentSchema.options].sort())
 })
 
 for (const [where, dirs] of [['the image', imageDirs], ['the compose example', composeDirs], ['the Helm chart', helmDirs]] as const) {

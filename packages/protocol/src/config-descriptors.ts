@@ -4,7 +4,7 @@ import type {
   ClaudePermissionMode,
   GrokPermissionMode,
 } from './agent-config.js'
-import type { AgentKind } from './events.js'
+import type { AgentKind, BuiltinAgent } from './events.js'
 
 /**
  * Notions every CLI's configuration carries under its own vocabulary: the effort, and how far a
@@ -39,11 +39,16 @@ export const EFFORT_FIELD = {
   grok: 'reasoningEffort',
   antigravity: 'reasoningEffort',
   copilot: 'reasoningEffort',
-} as const satisfies { [K in AgentKind]: StringFieldOf<K> }
+} as const satisfies { [K in BuiltinAgent]: StringFieldOf<K> }
+
+/** Name of the field holding the effort in an agent's configuration, for callers that write it by name. */
+export function effortFieldOf(agent: AgentKind): string {
+  return EFFORT_FIELD[agent]
+}
 
 /** The effort a configuration asks for, in its CLI's words; empty when the CLI chooses (`CLI_DEFAULT`). */
 export function effortOf(config: AgentConfig): string {
-  return (config as Record<string, unknown>)[EFFORT_FIELD[config.agent]] as string
+  return (config as Record<string, unknown>)[effortFieldOf(config.agent)] as string
 }
 
 /**
@@ -52,7 +57,7 @@ export function effortOf(config: AgentConfig): string {
  * the caller can say why.
  */
 export function withEffort<C extends AgentConfig>(config: C, effort: string): C {
-  return { ...config, [EFFORT_FIELD[config.agent]]: effort }
+  return { ...config, [effortFieldOf(config.agent)]: effort }
 }
 
 /**
@@ -106,7 +111,7 @@ const ANTIGRAVITY_POSTURE: Record<AntigravityPermissionMode, PermissionPosture> 
   yolo: 'autonomous',
 }
 
-export const PERMISSION_POSTURE: { [K in AgentKind]: (config: AgentConfigOf<K>) => PermissionPosture } = {
+export const PERMISSION_POSTURE: { [K in BuiltinAgent]: (config: AgentConfigOf<K>) => PermissionPosture } = {
   claude: (config) => CLAUDE_POSTURE[config.permissionMode],
   codex: ({ askForApproval, sandbox }) => {
     if (askForApproval === 'never') return 'autonomous'

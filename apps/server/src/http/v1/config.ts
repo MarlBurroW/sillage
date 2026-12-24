@@ -1,6 +1,6 @@
 import type { ApiTokenRow, ProjectRow } from '@sillage/db'
 import {
-  EFFORT_FIELD,
+  effortFieldOf,
   effortOf,
   hasBudgetCap,
   mergeAgentConfig,
@@ -45,7 +45,7 @@ export async function resolveTaskConfig(
     // Explicit policies still apply when a CLI catalog is unavailable.
   }
   const override = { ...body.config }
-  const effortField = EFFORT_FIELD[agent]
+  const effortField = effortFieldOf(agent)
   if (body.model !== undefined) override.model = body.model
   if (body.effort !== undefined) override[effortField] = body.effort
   const requestedModel = override.model

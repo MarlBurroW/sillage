@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { openDatabase, runMigrations, users, type ConversationRow } from '@sillage/db'
-import { AGENT_CAPABILITIES, agentKindSchema, defaultConfigFor, type AgentConfig, type AgentKind, type SillageEvent } from '@sillage/protocol'
+import { AGENT_CAPABILITIES, builtinAgentSchema, defaultConfigFor, type AgentConfig, type AgentKind, type SillageEvent } from '@sillage/protocol'
 import { createAccountKits } from '../src/agents/account-kits.js'
 import { AccountProviders, NoAccountProvider, type AccountProvider } from '../src/agents/accounts.js'
 import type { EventLog } from '../src/events/event-log.js'
@@ -90,7 +90,7 @@ test('every agent type has an account provider, and a missing account resolves t
     copilot: { code: 'copilot_account_missing', refused: false },
   }
 
-  for (const agent of agentKindSchema.options) {
+  for (const agent of builtinAgentSchema.options) {
     const provider = providers.get(agent)
     assert.equal(provider.agent, agent)
     const resolved = provider.resolve('owner', 'no-such-account')
@@ -118,10 +118,10 @@ test('every agent type has an account provider, and a missing account resolves t
   }
 
   // The kinds the protocol lists are all registered, and nothing else is.
-  assert.deepEqual(providers.all().map((provider) => provider.agent).sort(), [...agentKindSchema.options].sort())
+  assert.deepEqual(providers.all().map((provider) => provider.agent).sort(), [...builtinAgentSchema.options].sort())
 
   // Screens offer accounts by the `accounts` capability: exactly the CLIs with a provider of their own.
-  for (const agent of agentKindSchema.options) {
+  for (const agent of builtinAgentSchema.options) {
     assert.equal(!(providers.get(agent) instanceof NoAccountProvider), AGENT_CAPABILITIES[agent].accounts, agent)
   }
 })

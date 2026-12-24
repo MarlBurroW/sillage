@@ -1,4 +1,4 @@
-import type { AgentKind, QuotaReadCost } from '@sillage/protocol'
+import type { AgentKind, BuiltinAgent, QuotaReadCost } from '@sillage/protocol'
 import type { HostLoginProvider } from '../host-logins.js'
 import { notFound } from '../errors.js'
 
@@ -81,7 +81,7 @@ export interface AccountProvider {
   readonly hostLogin?: HostLoginProvider
 }
 
-export type AccountProviderMap = Partial<Record<AgentKind, AccountProvider>>
+export type AccountProviderMap = Partial<Record<BuiltinAgent, AccountProvider>>
 
 /**
  * The registered providers. `kits` keeps each one's own type, so the routes specific to a CLI

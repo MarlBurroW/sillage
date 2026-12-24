@@ -1,4 +1,4 @@
-import { turnOutcome, type AgentKind, type JournalEntry, type SillageEvent, type TurnOutcome } from '@sillage/protocol'
+import { turnOutcome, type AgentKind, type BuiltinAgent, type JournalEntry, type SillageEvent, type TurnOutcome } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 
 /** Conversation handoff to another CLI. A budgeted history selection inspired by T3 Code's portable handoffs rather than an agent-written summary: retained messages keep their full text, order and roles; omitted content is referenced for rereading with Sillage MCP's `read_conversation`. Selection uses the normalized journal without knowing the source CLI. Inject text into each CLI's instruction channel (Claude system prompt, Codex `developerInstructions`, opencode `system`) for the conversation lifetime, like ordinary history. The user's new request is the first message and is never shortened. */
@@ -228,7 +228,7 @@ export function selectHandoff(items: HandoffItem[], budgetBytes: number): Handof
   return { head, tail, omitted, omittedTools }
 }
 
-const AGENT_NAMES: Record<AgentKind, string> = {
+const AGENT_NAMES: Record<BuiltinAgent, string> = {
   claude: 'Claude Code',
   codex: 'Codex',
   opencode: 'opencode',
