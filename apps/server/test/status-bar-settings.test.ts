@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { openDatabase, runMigrations, users } from '@sillage/db'
+import { openDatabase, runMigrations, users, userSettings } from '@sillage/db'
 import { registerUserSettingsRoutes } from '../src/http/routes/user-settings.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import type { AppContext } from '../src/http/context.js'
@@ -68,4 +68,8 @@ test('the defaults offer is remembered per CLI, apart from the defaults themselv
   const saved = await patch({ agentDefault: initial.agentDefaults.codex })
   assert.deepEqual(saved.json().agentDefaultsOffered, ['claude'])
   assert.equal((await patch({ agentDefaultsOffered: ['nope'] })).statusCode, 400)
+
+  // Back from a newer version, an agent only that one knows goes alone: the next setting saved writes the list again.
+  db.update(userSettings).set({ data: JSON.stringify({ agentDefaultsOffered: ['claude', 'nextcli', 'codex'] }) }).run()
+  assert.deepEqual((await patch({ collapsedTopics: [] })).json().agentDefaultsOffered, ['claude', 'codex'])
 })

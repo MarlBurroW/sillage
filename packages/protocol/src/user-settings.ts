@@ -476,6 +476,13 @@ const radioUrlSchema = z.string().trim().max(MAX_RADIO_URL_CHARS)
 export const interfaceLanguageSchema = z.enum(['en', 'fr'])
 export type InterfaceLanguage = z.infer<typeof interfaceLanguageSchema>
 
+/**
+ * The agents this version can name. One that only a newer version knows is dropped alone: a list
+ * read all or nothing would come back empty, and the next setting saved would store it so.
+ */
+const storedAgentsSchema = z.array(z.unknown())
+  .transform((agents) => agents.filter((agent): agent is AgentKind => agentKindSchema.safeParse(agent).success))
+
 export const storedUserSettingsSchema = z
   .object({
     news: newsPreferencesSchema.default(DEFAULT_NEWS_PREFERENCES).catch(DEFAULT_NEWS_PREFERENCES),
@@ -487,7 +494,7 @@ export const storedUserSettingsSchema = z
     collapsedTopics: z.array(z.string()).default([]).catch([]),
     hiddenAgents: z.array(agentKindSchema).default([]).catch([]),
     cliOptions: cliOptionsSchema.default(DEFAULT_CLI_OPTIONS).catch(DEFAULT_CLI_OPTIONS),
-    agentDefaultsOffered: z.array(agentKindSchema).default([]).catch([]),
+    agentDefaultsOffered: storedAgentsSchema.default([]).catch([]),
     boardOrder: z.record(z.string(), boardOrderSchema).default({}).catch({}),
     projectsDir: z.string().nullable().default(null).catch(null),
     appearance: appearancePrefsSchema.nullable().default(null).catch(null),

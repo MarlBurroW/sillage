@@ -370,6 +370,11 @@ they should ship in a release of their own first, and the release notes must nam
 version able to reopen the database. Refusing to start on a newer schema was rejected: it turns
 one unreadable conversation into an instance that does not start.
 
+That release rewrites settings without what it cannot name, as any older version does. The first
+setting an account saves on it drops its defaults, its composer layout and its answered offer for added
+agents; the first preset saved in a project drops the presets of added agents. Nothing is lost for the
+built-in CLIs, and an added agent then starts from its own defaults again.
+
 ## Files and directories
 
 | Path | Content |
@@ -1104,7 +1109,7 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 
 ### Lot 1. Lists that survive an unreadable row
 
-- **Files:** `P/{agent-config,api-tokens}.ts`, `S/conversations/stored-config.ts` (new),
+- **Files:** `P/{agent-config,api-tokens,user-settings}.ts`, `S/conversations/stored-config.ts` (new),
   `S/http/routes/{conversations,schedules,benchmarks,api-tokens,mcp}.ts`, `S/http/require-user.ts`,
   `S/http/v1/{access,mcp,task-view,tasks}.ts`, `S/auth/api-tokens.ts`,
   `S/scheduler/{tasks,task-scheduler}.ts`, `S/benchmarks/runner.ts`,
@@ -1129,7 +1134,8 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
   version. A one-shot schedule has no next date: it stays due. A webhook call that was queued for
   such a schedule is logged `launch_failed`, since it would otherwise launch days later. A token
   whose policy **or** default configuration does not parse is listed with `unreadable: true`, can be
-  revoked, and is refused by every call, MCP included, with `token_unreadable`.
+  revoked, and is refused by every call, MCP included, with `token_unreadable`. `agentDefaultsOffered`,
+  in the account's settings, drops the agents it does not know one by one instead of coming back empty.
 
   Sillage itself sends messages too (a resume after a restart or a usage limit, a watched pull
   request, a card's answer, a session's message). `prepareSend` therefore refuses an unreadable
