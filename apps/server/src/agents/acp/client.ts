@@ -1,8 +1,9 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { launchOf } from '../launch.js'
+import { exitsWithin, groupEmptiesWithin, killTree } from '../../platform/process-tree.js'
 import { inSessionScope } from '../../platform/session-scopes.js'
-import { createInterface, type Interface } from 'node:readline'
 import { Socket } from 'node:net'
+import type { Readable } from 'node:stream'
 import type { InitializeRequest, InitializeResponse } from '@agentclientprotocol/sdk'
 import { RunnerExitTimeout } from '../session-close.js'
 import { detach } from '../../detach.js'
@@ -13,9 +14,15 @@ import { subsystemLogger, type Logger } from '../../logging/logger.js'
 /** Default request timeout; turn-long `session/prompt` has none. */
 const REQUEST_TIMEOUT_MS = 30_000
 
+/** A stop, counted from the end of the agent's input: SIGTERM, SIGKILL, then its exit is given up on. */
+const TERM_AFTER_MS = 2_000
+const KILL_AFTER_MS = 5_000
+const GIVE_UP_AFTER_MS = 7_000
+
 /** Retains RPC codes: agent rejections are not transport failures. */
 export class AcpRpcError extends Error {
-  constructor(message: string, readonly code: number, readonly data?: unknown) {
+  /** `codeSent` is false when the agent's error held no code: `code` then only stands in for it. */
+  constructor(message: string, readonly code: number, readonly data?: unknown, readonly codeSent = true) {
     super(message)
     this.name = 'AcpRpcError'
   }
@@ -45,6 +52,18 @@ export interface AcpClientOptions {
   onExit?: (code: number | null, stderrTail: string) => void
   /** Login services consume OAuth URLs privately instead of logging them. */
   onStderr?: (text: string) => void
+  /**
+   * Hides secrets in what the agent writes outside the protocol: its stderr, hence the exit reason and
+   * what `onStderr` and `onExit` receive, and the output lines that are no frame. It is given whole
+   * lines, since a value can be cut between two chunks. Frames are left to whoever reads them, the
+   * errors the agent answers included.
+   */
+  redact?: (text: string) => string
+  /**
+   * The agent leads a process group, and a stop that has to signal it ends that group: a signal to the
+   * agent alone orphans what a launcher such as npx started. Windows has no groups and walks the tree.
+   */
+  group?: boolean
 }
 
 /** Retained stderr explaining startup deaths. */
@@ -59,13 +78,36 @@ export function exitReason(stderrTail: string): string {
   return stderrTail.trim().split('\n').map((line) => line.trim()).filter(Boolean).slice(-3).join('\n').slice(-600)
 }
 
+/**
+ * Hands over the whole lines of `stream`, and what follows the last one once it ends; returns what
+ * stops it. Cut at `\n` alone: from Node 24 on, `readline` also cuts at U+2028 and U+2029, which JSON
+ * allows inside a string, and a frame holding one was lost.
+ */
+function readLines(stream: Readable, onLines: (lines: string[]) => void): () => void {
+  let rest = ''
+  const onData = (text: string) => {
+    // Only the new text is searched: a large frame comes in hundreds of chunks.
+    const lines = text.split('\n')
+    lines[0] = rest + lines[0]
+    rest = lines.pop()!
+    if (lines.length > 0) onLines(lines)
+  }
+  const onEnd = () => { if (rest) onLines([rest]) }
+  // The stream decodes, so that a character cut between two chunks stays whole.
+  stream.setEncoding('utf8').on('data', onData).on('end', onEnd)
+  return () => { stream.off('data', onData).off('end', onEnd) }
+}
+
 export class AcpClient {
   private readonly child: ChildProcessWithoutNullStreams
-  private readonly reader: Interface
+  private readonly exited: Promise<void>
+  private readonly stopReading: (() => void)[] = []
   private readonly pending = new Map<number, PendingCall>()
   private nextId = 1
   private closed = false
   private waitingForExit: Promise<void> | null = null
+  /** Whether the group was signalled: from then on, the agent's own exit no longer ends the stop. */
+  private groupSignalled = false
   private stderrTail = ''
   /** Under the client's label (`grok`, `antigravity-catalog`…): its stderr and protocol oddities. */
   private readonly logger: Logger
@@ -79,17 +121,18 @@ export class AcpClient {
       env: scoped.env,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
+      // On Windows this would open a console, and `taskkill /T` needs no group.
+      detached: options.group === true && process.platform !== 'win32',
     })
+    this.exited = new Promise((resolve) => this.child.once('exit', () => resolve()))
 
-    this.child.stderr.on('data', (chunk: Buffer) => {
-      const text = chunk.toString()
-      this.stderrTail = (this.stderrTail + text).slice(-STDERR_TAIL_CHARS)
-      if (options.onStderr) options.onStderr(text)
-      else this.logger.info({ stderr: text.trimEnd() }, 'CLI stderr')
-    })
+    const { redact } = options
+    if (redact) this.stopReading.push(readLines(this.child.stderr, (lines) => this.keepStderr(`${redact(lines.join('\n'))}\n`)))
+    else this.child.stderr.on('data', (chunk: Buffer) => this.keepStderr(chunk.toString()))
 
-    this.reader = createInterface({ input: this.child.stdout, crlfDelay: Infinity })
-    this.reader.on('line', (line) => this.handleLine(line))
+    this.stopReading.push(readLines(this.child.stdout, (lines) => {
+      for (const line of lines) this.handleLine(line)
+    }))
 
     this.child.on('exit', (code) => {
       // A login service keeps its stderr private (it carries OAuth URLs), so its reason stays out.
@@ -104,8 +147,14 @@ export class AcpClient {
     return this.child.pid
   }
 
+  private keepStderr(text: string): void {
+    this.stderrTail = (this.stderrTail + text).slice(-STDERR_TAIL_CHARS)
+    if (this.options.onStderr) this.options.onStderr(text)
+    else this.logger.info({ stderr: text.trimEnd() }, 'CLI stderr')
+  }
+
   private releaseOutput(): void {
-    this.reader.close()
+    for (const stop of this.stopReading) stop()
     this.child.stderr.removeAllListeners('data')
     // A surviving service can still write the inherited pipes. Drain them without keeping
     // this Node instance or its session callbacks alive for the lifetime of the service.
@@ -119,7 +168,9 @@ export class AcpClient {
     if (this.closed) return
     this.closed = true
     this.releaseOutput()
-    this.child.kill()
+    // When it exited, there is nothing to end; when its input broke, that is the end of input a stop starts with.
+    if (this.options.group) detach(this.endGroup(), 'stopping an ACP agent')
+    else this.child.kill()
     this.rejectAll(error)
     this.options.onExit?.(code, this.stderrTail)
   }
@@ -134,7 +185,8 @@ export class AcpClient {
       message = parsed as typeof message
       if (message.method !== undefined && typeof message.method !== 'string') throw new Error('Invalid RPC method')
     } catch {
-      this.logger.warn({ line: line.slice(0, 200) }, 'ignored non-JSON line')
+      const text = line.trimEnd()
+      this.logger.warn({ line: (this.options.redact?.(text) ?? text).slice(0, 200) }, 'ignored non-JSON line')
       return
     }
 
@@ -148,7 +200,7 @@ export class AcpClient {
       if (message.error !== undefined) {
         const error = message.error as { message?: string; code?: number; data?: unknown } | null
         call.reject(new AcpRpcError(
-          error?.message ?? JSON.stringify(message.error), error?.code ?? -32000, error?.data,
+          error?.message ?? JSON.stringify(message.error), error?.code ?? -32000, error?.data, typeof error?.code === 'number',
         ))
       } else call.resolve(message.result ?? null)
       return
@@ -212,14 +264,19 @@ export class AcpClient {
   /**
    * Handshake advertises neither filesystem nor terminals: agents retain native tools on the same server disk Sillage would access, avoiding redundant delegation round trips.
    * `capabilities` adds what one agent needs announced (forms it may send, vendor `_meta`).
+   * With `exact` it is the whole announcement: an unknown agent may read `terminal: false` as support (deepagents does).
    */
-  initialize(clientInfo: { name: string; title?: string; version: string }, capabilities: Record<string, unknown> = {}): Promise<InitializeResponse> {
+  initialize(
+    clientInfo: { name: string; title?: string; version: string },
+    capabilities: Record<string, unknown> = {},
+    { exact = false, timeoutMs }: { exact?: boolean; timeoutMs?: number } = {},
+  ): Promise<InitializeResponse> {
     const params: InitializeRequest = {
       protocolVersion: 1,
-      clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, ...capabilities },
+      clientCapabilities: exact ? capabilities : { fs: { readTextFile: false, writeTextFile: false }, terminal: false, ...capabilities },
       clientInfo,
     }
-    return this.request<InitializeResponse>('initialize', params)
+    return this.request<InitializeResponse>('initialize', params, timeoutMs)
   }
 
   private rejectAll(error: Error): void {
@@ -236,15 +293,22 @@ export class AcpClient {
     this.releaseOutput()
     // EOF gives the CLI time to commit native history before it is signalled.
     this.child.stdin.end()
-    const child = this.child
-    setTimeout(() => {
-      if (child.exitCode === null && child.signalCode === null) child.kill()
-    }, 2_000).unref()
+    if (this.options.group) detach(this.endGroup(), 'stopping an ACP agent')
+    else {
+      const child = this.child
+      setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) child.kill()
+      }, TERM_AFTER_MS).unref()
+    }
     this.rejectAll(new Error(`Client ${this.options.label} fermé.`))
   }
 
   /** Native SQLite histories must be closed before another account resumes them. */
   async closeAndWait(): Promise<void> {
+    if (this.options.group) {
+      this.close()
+      return this.endGroup()
+    }
     if (!this.child.pid || this.child.exitCode !== null || this.child.signalCode !== null) {
       this.close()
       return
@@ -254,11 +318,11 @@ export class AcpClient {
     // which its SQLite handles are gone. Never signal unrelated work holding its stdio.
     const child = this.child
     this.waitingForExit = new Promise<void>((resolve, reject) => {
-      const force = setTimeout(() => child.kill('SIGKILL'), 5_000)
+      const force = setTimeout(() => child.kill('SIGKILL'), KILL_AFTER_MS)
       const deadline = setTimeout(() => {
         cleanup()
-        reject(new RunnerExitTimeout(`Could not confirm that ${this.options.label} (PID ${child.pid}) stopped.`))
-      }, 7_000)
+        reject(this.exitTimeout())
+      }, GIVE_UP_AFTER_MS)
       const onExit = () => { cleanup(); resolve() }
       function cleanup() {
         clearTimeout(force)
@@ -269,5 +333,45 @@ export class AcpClient {
       this.close()
     }).finally(() => { this.waitingForExit = null })
     return this.waitingForExit
+  }
+
+  private exitTimeout(): RunnerExitTimeout {
+    return new RunnerExitTimeout(`Could not confirm that ${this.options.label} (PID ${this.child.pid}) stopped.`)
+  }
+
+  /**
+   * Ends the group once, whoever asks first. Only an end that was not confirmed can be asked for
+   * again: the PID of a group that has ended may belong to someone else.
+   */
+  private endGroup(): Promise<void> {
+    this.waitingForExit ??= this.stopGroup().then((ended) => {
+      if (ended) return
+      this.waitingForExit = null
+      throw this.exitTimeout()
+    })
+    return this.waitingForExit
+  }
+
+  /**
+   * Ends an agent whose input has ended, with everything in its group, and tells whether nothing is
+   * left. When the end of input was enough nothing is signalled: a server the agent left running on
+   * purpose survives.
+   */
+  private async stopGroup(): Promise<boolean> {
+    const { pid } = this.child
+    if (pid === undefined) return true
+    // `taskkill` has no gentle signal: there, the agent gets the whole wait to leave by itself.
+    const windows = process.platform === 'win32'
+    if (!this.groupSignalled) {
+      if (await exitsWithin(this.exited, windows ? KILL_AFTER_MS : TERM_AFTER_MS)) return true
+      this.groupSignalled = true
+      if (!windows) {
+        killTree(pid, 'SIGTERM')
+        if (await groupEmptiesWithin(pid, KILL_AFTER_MS - TERM_AFTER_MS)) return true
+      }
+    }
+    killTree(pid, 'SIGKILL')
+    const left = GIVE_UP_AFTER_MS - KILL_AFTER_MS
+    return windows ? exitsWithin(this.exited, left) : groupEmptiesWithin(pid, left)
   }
 }
