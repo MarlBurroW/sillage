@@ -1,9 +1,10 @@
 import { and, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { boardLinks, cardIssues, cards, users, writeTransaction, type ProjectRow } from '@sillage/db'
+import { boardLinks, cardIssues, cards, users, writeTransaction, type BoardLinkRow, type ProjectRow } from '@sillage/db'
 import {
   agentConfigSchema,
+  agentKindSchema,
   boardLinkSettingsSchema,
   type AgentConfig,
   type BoardLinkDto,
@@ -32,6 +33,16 @@ function readSessionConfig(value: string | null): AgentConfig | null {
   } catch {
     return null
   }
+}
+
+const settingsWithoutAgent = boardLinkSettingsSchema.innerType().omit({ sessionAgent: true, sessionConfig: true })
+
+/** The columns a save writes. An agent only a newer version knows, sent back by the form, stays with the settings this one cannot read. */
+function readSettings(body: unknown, link: BoardLinkRow | undefined) {
+  const sent = (body as { sessionAgent?: unknown } | null)?.sessionAgent
+  if (link && sent === link.sessionAgent && !agentKindSchema.safeParse(sent).success) return settingsWithoutAgent.parse(body)
+  const { sessionConfig, ...settings } = boardLinkSettingsSchema.parse(body)
+  return { ...settings, sessionConfig: sessionConfig ? JSON.stringify(sessionConfig) : null }
 }
 
 /** GitHub repository from the project's `origin`, used to prefill the connection. */
@@ -116,9 +127,8 @@ export function registerBoardLinkRoutes(app: FastifyInstance, ctx: AppContext, b
     const { id } = request.params as { id: string }
     const project = loadProject(id, user.id)
     requireOwner(project, user.id)
-    const { sessionConfig, ...parsed } = boardLinkSettingsSchema.parse(request.body)
-    const settings = { ...parsed, sessionConfig: sessionConfig ? JSON.stringify(sessionConfig) : null }
     const existing = board.link(id)
+    const settings = readSettings(request.body, existing)
     const now = Date.now()
 
     if (!existing) {

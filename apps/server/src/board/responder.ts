@@ -85,6 +85,8 @@ export class BoardResponder implements Responder {
       return 'messaged'
     }
 
+    // First: an agent this version does not know fails here, before it leaves a worktree or a session that will never exist.
+    const config = await this.config(link, project)
     const id = randomUUID()
     const worktreeId = link.workspace === 'worktree' ? await this.worktree(project, link.userId, issue.number) : null
     // Set before launch: session MCP reads maintenance status for decision tools
@@ -95,7 +97,7 @@ export class BoardResponder implements Responder {
       projectId: link.projectId,
       userId: link.userId,
       agent: link.sessionAgent,
-      config: await this.config(link, project),
+      config,
       worktreeId,
       // Attach without advancing cards: columns describe GitHub issue state,
       // and agents change them only when instructed.
