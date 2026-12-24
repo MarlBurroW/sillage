@@ -1,9 +1,9 @@
 import { Download, GitCommitHorizontal } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { DEFAULT_CLI_OPTIONS, type AgentKind } from '@sillage/protocol'
-import { AGENT_LABELS } from '../AgentIcon'
 import { SettingsGroup, SettingsRow } from '../settings/SettingsKit'
 import { Banner, Switch } from '../ui'
+import { agentLabel } from '../../lib/agent-identities'
 import { availabilityOf, installOffered, useAgentAvailability, useHiddenAgents } from '../../lib/agents'
 import { useTranslate } from '../../lib/i18n'
 import { useCurrentUser } from '../../lib/session'
@@ -48,7 +48,7 @@ function OfferInstallRow({ agent }: { agent: AgentKind }) {
   const offered = !hidden.hidden.includes(agent)
   return (
     <SettingsRow icon={<Download size={16} />} title={t('cliSettings.offerInstall.title')} hint={t('cliSettings.offerInstall.hint')}>
-      <Switch label={t('cliSettings.offerInstall.label', { label: AGENT_LABELS[agent] })} checked={offered} disabled={hidden.pending}
+      <Switch label={t('cliSettings.offerInstall.label', { label: agentLabel(agent) })} checked={offered} disabled={hidden.pending}
         onCheckedChange={(next) => (next ? hidden.show(agent) : hidden.hide(agent))} />
     </SettingsRow>
   )

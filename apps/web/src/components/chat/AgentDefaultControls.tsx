@@ -1,8 +1,8 @@
 import { BookmarkCheck, Check, X } from 'lucide-react'
 import type { AgentConfig } from '@sillage/protocol'
 import { useAgentDefault, useAgentDefaultOffer } from '../../lib/agent-defaults'
+import { agentLabel } from '../../lib/agent-identities'
 import { useTranslate } from '../../lib/i18n'
-import { AGENT_LABELS } from '../AgentIcon'
 import { Hint, InfoHint, cx } from '../ui'
 import { TooltipButton } from '../ui/Tooltip'
 
@@ -13,7 +13,7 @@ import { TooltipButton } from '../ui/Tooltip'
 export function SaveAgentDefault({ config, projectId, disabled }: { config: AgentConfig; projectId?: string | null; disabled?: boolean }) {
   const t = useTranslate()
   const state = useAgentDefault(config, projectId)
-  const label = AGENT_LABELS[config.agent]
+  const label = agentLabel(config.agent)
   if (!state.ready) return <span />
   const details = (
     <>
@@ -53,7 +53,7 @@ export function AgentDefaultOfferBar({ conversationId }: { conversationId: strin
   const t = useTranslate()
   const offer = useAgentDefaultOffer(conversationId)
   if (!offer) return null
-  const label = AGENT_LABELS[offer.agent]
+  const label = agentLabel(offer.agent)
   return (
     // Actions wrap under the question on phones rather than squeezing it into a narrow column.
     <div role="status" className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm">

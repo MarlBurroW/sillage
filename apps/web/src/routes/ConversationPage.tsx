@@ -1,11 +1,11 @@
 import { isNotFound, PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
 import { conversationPath, newConversationPath, type ConversationDto } from '@sillage/protocol'
+import { agentLabel } from '../lib/agent-identities'
 import { useConcentration } from '../lib/concentration'
 import { ThreadLoading } from '../components/ThreadLoading'
 import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { AGENT_LABELS } from '../components/AgentIcon'
 import { ApiRequestError } from '../lib/api'
 import { refreshFileLinks } from '../lib/file-links'
 import { Composer } from '../components/chat/Composer'
@@ -510,7 +510,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             <ConversationMinimap
               turns={turns}
               visibleIds={visibleTurns}
-              agentLabel={AGENT_LABELS[conversation.agent]}
+              agentLabel={agentLabel(conversation.agent)}
               onJump={jumpToTurn}
             />
           ) : null}

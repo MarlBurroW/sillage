@@ -2,6 +2,7 @@ import { PageLoading, PageLoadError, PageNotFound } from '../components/PageLoad
 import { cliSettingsPath, configAccount, conversationPath } from '@sillage/protocol'
 import { EyeOff, History, SquareKanban, X } from 'lucide-react'
 import { Suspense, useEffect, useMemo, useState } from 'react'
+import { agentLabel, useAgentList } from '../lib/agent-identities'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -12,7 +13,7 @@ import {
   type AgentAvailabilityDto,
 } from '@sillage/protocol'
 import type { AgentSkillDto, McpServerStatus, SlashCommandDto } from '@sillage/protocol'
-import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
+import { AgentIcon } from '../components/AgentIcon'
 import { AgentTiles } from '../components/AgentTiles'
 import { AgentInstallProgress } from '../components/AgentInstallProgress'
 import { useConcentration } from '../lib/concentration'
@@ -62,9 +63,6 @@ const SidePanel = lazyWithReload(() =>
 
 const VoiceMode = lazyWithReload(() => import('../components/voice/VoiceMode'))
 
-/** Choice tiles follow the protocol enum: newly added CLIs appear automatically. */
-const AGENTS = agentKindSchema.options
-
 /** Short date and time: enough to locate a session without consuming the row. */
 function formatDay(ts: number): string {
   return formatDateTime(ts, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -88,7 +86,7 @@ const NO_THREAD = emptyChatState()
  */
 function InstallRow({ entry, onDismiss }: { entry: AgentAvailabilityDto; onDismiss: () => void }) {
   const t = useTranslate()
-  const label = AGENT_LABELS[entry.agent]
+  const label = agentLabel(entry.agent)
   const install = useAgentInstall(entry, label)
   if (install.progress) {
     return (
@@ -136,6 +134,7 @@ export function DraftConversationPage() {
     ? requested.data
     : (conversations?.find((c) => c.projectId === (projectId ?? null))?.agent ?? (novice ? lastAgent : undefined) ?? 'claude')
 
+  const agents = useAgentList()
   const [chosenAgent, setChosenAgent] = useState<AgentKind | null>(null)
   const { data: availability } = useAgentAvailability()
   const t = useTranslate()
@@ -396,7 +395,7 @@ export function DraftConversationPage() {
                 {simple ? (
                   <>
                     <AgentIcon agent={agent} size={16} />
-                    <span className="truncate">{t('draft.simple.agent', { agent: AGENT_LABELS[agent] })}</span>
+                    <span className="truncate">{t('draft.simple.agent', { agent: agentLabel(agent) })}</span>
                   </>
                 ) : null}
               </span>
@@ -413,7 +412,7 @@ export function DraftConversationPage() {
             <legend className="mb-1.5 text-xs font-medium text-ink-soft">{t('draft.cli.legend')}</legend>
             <AgentTiles
               name="draft-agent"
-              agents={AGENTS.filter((option) => !availabilityOf(hiddenRows, option))}
+              agents={agents.filter((option) => !availabilityOf(hiddenRows, option))}
               value={agent}
               onChange={setChosenAgent}
               availability={availability?.agents}
@@ -443,7 +442,7 @@ export function DraftConversationPage() {
              */}
             {hiddenRows.length > 0 ? (
               <p className="text-xs text-ink-faint">
-                {t('agent.install.hidden', { labels: hiddenRows.map((entry) => AGENT_LABELS[entry.agent]).join(', ') })}{' '}
+                {t('agent.install.hidden', { labels: hiddenRows.map((entry) => agentLabel(entry.agent)).join(', ') })}{' '}
                 <button type="button" className="underline hover:text-ink" onClick={hiddenAgents.reveal}>
                   {t('agent.install.reveal')}
                 </button>
@@ -547,7 +546,7 @@ export function DraftConversationPage() {
           {capabilities.cliSessions && cliSessionList.length > 0 && !simple ? (
             <details className="rounded-lg border border-line px-3 pb-2">
               <summary className="cursor-pointer py-3 text-xs font-medium text-ink-soft">
-                {t('draft.cliSessions.title', { label: AGENT_LABELS[agent] })}
+                {t('draft.cliSessions.title', { label: agentLabel(agent) })}
               </summary>
               <p className="mb-2 text-xs leading-snug text-ink-faint">
                 {t('draft.cliSessions.description')}

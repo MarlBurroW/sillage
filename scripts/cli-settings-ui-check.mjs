@@ -19,7 +19,7 @@ await mkdir(shots, { recursive: true })
 // Transitions finished: the list entry just left fades out over 150 ms and would still look selected.
 const shoot = (page, name) => page.screenshot({ path: join(shots, name), animations: 'disabled' })
 
-/** agentKindSchema's order (packages/protocol/src/events.ts), with AGENT_META's names and vendors. */
+/** builtinAgentSchema's order (packages/protocol/src/events.ts), with agentMeta's names and vendors. */
 const CLIS = [
   { agent: 'claude', label: 'Claude Code', vendor: 'Anthropic', state: 'current' },
   { agent: 'codex', label: 'Codex', vendor: 'OpenAI', state: 'outdated', installed: '0.150.0' },

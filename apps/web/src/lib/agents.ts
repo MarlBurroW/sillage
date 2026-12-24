@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
-  AGENT_CAPABILITIES,
   PREFERRED_CLI_RELEASES,
   compareCliVersions,
   type CliInstallStateDto,
   isCompatibleCliVersion,
+  staticCapabilities,
   type AgentAvailabilityDto,
   type AgentCapabilities,
   type AgentAvailabilityListDto,
@@ -110,8 +110,8 @@ export function capabilitiesOf(
   agent: AgentKind | null | undefined,
 ): AgentCapabilities {
   if (!agent) return NO_CAPABILITIES
-  // `Record` lookups are typed as always present; a kind from a newer server is not.
-  const known = AGENT_CAPABILITIES[agent] as AgentCapabilities | undefined
+  // Typed as always present; the row of a kind from a newer server is not.
+  const known = staticCapabilities(agent) as AgentCapabilities | undefined
   const served = availabilityOf(agents, agent)?.capabilities
   return served ? { ...(known ?? NO_CAPABILITIES), ...served } : (known ?? NO_CAPABILITIES)
 }

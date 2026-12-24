@@ -26,8 +26,8 @@ import { ManagePresetsDialog, SavePresetDialog } from '../components/benchmark/P
 import { PresetsMenu } from '../components/benchmark/PresetsMenu'
 import { RunSettingsFields, parseRunSettings, runSettingsDraft, type RunSettingsDraft } from '../components/benchmark/RunSettingsFields'
 import { MobileNavigationButton } from '../components/MobileNavigation'
-import { AGENT_LABELS } from '../components/AgentIcon'
 import { Banner, Button, Field, IconButton, InfoHint, cx } from '../components/ui'
+import { agentLabel } from '../lib/agent-identities'
 import { availabilityOf, unavailableReason, useAgentAvailability } from '../lib/agents'
 import { discardAttachment, uploadAttachment } from '../lib/attachments'
 import {
@@ -263,7 +263,7 @@ export function NewBenchmarkPage() {
   const defaultPresetName = (() => {
     const counts = new Map<AgentKind, number>()
     for (const row of validRows) counts.set(row.agent, (counts.get(row.agent) ?? 0) + 1)
-    return [...counts.entries()].map(([agent, count]) => (count > 1 ? `${AGENT_LABELS[agent]} ×${count}` : AGENT_LABELS[agent])).join(' + ')
+    return [...counts.entries()].map(([agent, count]) => (count > 1 ? `${agentLabel(agent)} ×${count}` : agentLabel(agent))).join(' + ')
   })()
   const presetSettings = run ?? { repetitions: 1, concurrency: 1, maxDurationMinutes: DEFAULT_BENCHMARK_DURATION_MINUTES }
   const hasScript = form.checkScript.trim() !== ''

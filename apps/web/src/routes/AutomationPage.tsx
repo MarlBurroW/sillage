@@ -22,7 +22,6 @@ import {
   MAX_SCHEDULE_DURATION_MINUTES,
   MAX_SCHEDULE_NAME_CHARS,
   MIN_SCHEDULE_DURATION_MINUTES,
-  agentKindSchema,
   evaluateConditions,
   valueText,
   type AgentConfig,
@@ -36,7 +35,7 @@ import {
   type WebhookSettings,
   type WebhookVerification,
 } from '@sillage/protocol'
-import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
+import { AgentIcon } from '../components/AgentIcon'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { useAgentSettings } from '../components/chat/agent-settings'
 import { ConditionsEditor } from '../components/automation/ConditionsEditor'
@@ -45,6 +44,7 @@ import { AutomationJournal, TestBench, type BenchCall } from '../components/auto
 import { GroupField } from '../components/schedule/GroupField'
 import { DecisionSettingsField, decisionSettingsValid } from '../components/decisions/DecisionSettingsField'
 import { Badge, Banner, Button, Card, CardBody, CardHeader, ConfirmDialog, EmptyState, Field, IconButton, Select, cx } from '../components/ui'
+import { agentLabel, useAgentList } from '../lib/agent-identities'
 import { automationSamples } from '../lib/automation-samples'
 import { startingConfig } from '../lib/card-launch'
 import {
@@ -523,6 +523,7 @@ function SessionCard({
 }) {
   const t = useTranslate()
   const { data: userSettings } = useUserSettings()
+  const agents = useAgentList()
   const { groups, catalogError } = useAgentSettings({ config: session.config, onConfigChange: (config) => onChange({ config }) })
 
   return (
@@ -534,9 +535,9 @@ function SessionCard({
           value={session.agent}
           // Switching CLIs starts from its defaults: configurations cannot be converted.
           onChange={(agent) => onChange({ agent, config: startingConfig(project, userSettings, agent) })}
-          options={agentKindSchema.options.map((value) => ({
+          options={agents.map((value) => ({
             value,
-            label: AGENT_LABELS[value],
+            label: agentLabel(value),
             icon: <AgentIcon agent={value} size={16} />,
           }))}
         />

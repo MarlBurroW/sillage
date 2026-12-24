@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Loader, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'
 import type { AgentKind, UsageResetCredits, UsageResetOutcome } from '@sillage/protocol'
-import { AGENT_LABELS } from '../AgentIcon'
+import { agentLabel } from '../../lib/agent-identities'
 import { formatDate, formatDateTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { useCurrentUser } from '../../lib/session'
@@ -105,7 +105,7 @@ function UsageContent({ agent, account, accountLabel }: { agent: AgentKind; acco
       <header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 pt-safe">
         <div className="min-w-0 flex-1">
           <Dialog.Title className="text-sm font-semibold">
-            {t('usage.title', { agent: AGENT_LABELS[agent] })}
+            {t('usage.title', { agent: agentLabel(agent) })}
           </Dialog.Title>
           {accountLabel ? <p className="truncate text-xs text-ink-soft">{accountLabel}</p> : null}
         </div>

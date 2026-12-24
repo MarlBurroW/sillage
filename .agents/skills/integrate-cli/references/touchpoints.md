@@ -54,7 +54,7 @@ First add the kind to `agentKindSchema` in `packages/protocol/src/events.ts`. Th
 | `apps/server/src/sessions/agent-requests-models.ts` | `ASKS_BEFORE` | The sentence a launching agent reads when the session will ask (`asks` posture). |
 | `apps/server/src/agents/account-kits.ts` | `createAccountKits` (`satisfies Record<AgentKind, AccountProvider>`) | The CLI's account provider, even without accounts (`NoAccountProvider`); a home per account is in `platform.md` § Accounts. `AccountProviders.get` throws for a kind without one rather than lending it another CLI's accounts. |
 | `packages/protocol/src/agent-marks.ts` | `AGENT_MARKS` | The SVG mark, shared with the server-rendered shared pages. |
-| `apps/web/src/components/AgentIcon.tsx` | `AGENT_META` | Label, short label, vendor, brand colour and blurb key. The label also names the CLI's entry in Settings and heads its settings page, above the vendor. Put new entries after an entry's doc comment, not inside it. |
+| `apps/web/src/lib/agent-identities.ts` | `BUILTIN_META` | Label, short label, vendor, brand colour and blurb key. The label also names the CLI's entry in Settings and heads its settings page, above the vendor. Put new entries after an entry's doc comment, not inside it. |
 | `packages/protocol/src/permission-choice.ts` | `withPermissionChoice` | The onboarding permission choice in the CLI's vocabulary, for the first-run screens and the welcome conversation. An exhaustive `switch`: its return type asks for the case. |
 | `apps/web/src/components/onboarding/AgentsStep.tsx` | `CLI_LOGIN` | Login hint. Its `EXTRA_LABEL` follows once the kind has accounts (§3). |
 | `apps/web/src/lib/cli-settings.ts` | `CLI_PAGE_LAYOUT` | What sets the CLI's settings page apart: the tabs only an administrator gets, the Accounts tab's label, the line under the CLI's entry in Settings, and `keywords`, the words that find the page in the settings search and the palette beyond its name and vendor (the plans and services its accounts come from, a `settings.section.cliPage.keywords.<kind>` key). A row is `{ ...ACCOUNTS, keywords }` for a CLI whose Accounts tab holds accounts; OpenCode's, `{ ...PROVIDERS, keywords }`, renames the tab and adds Endpoints and Models. |
@@ -138,7 +138,8 @@ Web:
   Antigravity only today.
 - `routes/ApiTokensSettingsPage.tsx`, `components/ApiTokenPermissionsEditor.tsx`,
   `ApiExecutionPolicyEditor.tsx`: the permission select for each CLI. The `tasks:autonomous`
-  auto-scope follows `isPermissiveConfig`.
+  auto-scope follows `isPermissiveConfig`. Their list of CLIs is `TOKEN_AGENTS`
+  (`lib/api-tokens.ts`): `agent-identities.test.ts` fails until it holds the new one.
 - `lib/chat-fold.ts` `noticeText`: notice codes that need a translation.
 - `lib/consumption.ts` `SERIES_AGENTS` **and** `styles/consumption.css`: one
   `--series-<kind>` variable per CLI, light and dark, taken in order from the reference
@@ -244,10 +245,10 @@ model if the CLI can refuse servers it was not given. The MCP control is built b
   for settings the CLI reads only at launch.
 
 **Generic, nothing to add:**
-- draft agent cards (`agentKindSchema.options`);
+- draft agent cards and the other CLI pickers (`useAgentList`, `lib/agent-identities.ts`);
 - the CLI's settings page, `/settings/<kind>` (`routes/CliSettingsPage.tsx`): `App.tsx` routes
   and the settings list (`SECTIONS` in `routes/SettingsPage.tsx`) map over
-  `agentKindSchema.options`, with the name and icon of `AGENT_META`, and `cliSettingsTabs`
+  `builtinAgentSchema.options`, with the name and icon of `agentMeta`, and `cliSettingsTabs`
   (`lib/cli-settings.ts`) gives it General, Defaults and Accounts, selected by `?section=`,
   then the administrator's tabs of its `CLI_PAGE_LAYOUT` row (§1).
   General (`components/cli-settings/GeneralTab.tsx`) holds the version row of `CliVersion.tsx`

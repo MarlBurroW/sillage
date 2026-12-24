@@ -1,6 +1,7 @@
-import { agentKindSchema, defaultConfigFor, type AgentConfig, type AgentKind } from '@sillage/protocol'
+import { defaultConfigFor, type AgentConfig, type AgentKind } from '@sillage/protocol'
+import { agentLabel, useAgentList } from '../../lib/agent-identities'
 import { useTranslate } from '../../lib/i18n'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import type { SettingGroup } from '../chat/ComposerSettings'
 import { GroupField } from '../schedule/GroupField'
 import { Banner, Select } from '../ui'
@@ -32,6 +33,7 @@ export function VariantFields({
   defaults: (agent: AgentKind) => AgentConfig | undefined
 }) {
   const t = useTranslate()
+  const agents = useAgentList()
   const varied = groups.filter((group) => VARIED_KEYS.has(group.key))
   return (
     <div className="@container/variant flex flex-col gap-3">
@@ -41,9 +43,9 @@ export function VariantFields({
           label={t('draft.cli.legend')}
           value={config.agent}
           onChange={(agent) => onChange(defaults(agent) ?? defaultConfigFor(agent))}
-          options={agentKindSchema.options.map((value) => ({
+          options={agents.map((value) => ({
             value,
-            label: AGENT_LABELS[value],
+            label: agentLabel(value),
             icon: <AgentIcon agent={value} size={16} />,
           }))}
         />

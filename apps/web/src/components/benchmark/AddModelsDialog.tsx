@@ -2,12 +2,13 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { defaultConfigFor, shortModelName, type AgentAvailabilityDto, type AgentConfig, type AgentKind } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { useAgentModels } from '../../lib/agents'
 import { formatListPrice, newRowKey, withCatalogModel, type LineupRow } from '../../lib/benchmark-lineup'
 import { locale, useTranslate } from '../../lib/i18n'
 import { matchesModelQuery } from '../../lib/model-search'
 import { formatContextWindow, formatCount } from '../../lib/format'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { Banner, Button, IconButton, Segmented, cx } from '../ui'
 
 /** Short catalogs read at a glance; past this a search field helps. */
@@ -83,7 +84,7 @@ export function AddModelsDialog({ rows, availability, remaining, defaults, onAdd
                 label={t('draft.cli.legend')}
                 value={agent}
                 onChange={change}
-                options={installed.map((value) => ({ value, label: AGENT_LABELS[value], icon: <AgentIcon agent={value} size={15} />, text: AGENT_LABELS[value] }))}
+                options={installed.map((value) => ({ value, label: agentLabel(value), icon: <AgentIcon agent={value} size={15} />, text: agentLabel(value) }))}
               />
             ) : null}
             {none ? <Banner tone="caution">{t('benchmark.lineup.addModels.noCli')}</Banner>

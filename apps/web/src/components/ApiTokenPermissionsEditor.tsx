@@ -1,18 +1,18 @@
 import { useState } from 'react'
-import { DEFAULT_CONFIGS, agentConfigSchema, configAccount, effortOf, withEffort, type AgentConfig, type ApiExecutionPolicy, type ApiTokenDto, type AgentKind } from '@sillage/protocol'
+import { DEFAULT_CONFIGS, agentConfigSchema, configAccount, effortOf, withEffort, type AgentConfig, type ApiExecutionPolicy, type ApiTokenDto } from '@sillage/protocol'
 import { ApiExecutionPolicyEditor, unrestrictedAgent } from './ApiExecutionPolicyEditor'
-import { AGENT_LABELS } from './AgentIcon'
 import { Banner, Button, InfoHint, Select } from './ui'
+import { agentLabel } from '../lib/agent-identities'
 import { useAgentModels, effortLabel, effortsFor } from '../lib/agents'
 import { useCatalogAccount } from '../lib/agent-accounts'
-import { useUpdateApiTokenPermissions } from '../lib/api-tokens'
+import { TOKEN_AGENTS, useUpdateApiTokenPermissions } from '../lib/api-tokens'
 import { useTranslate } from '../lib/i18n'
 
 /** Editing limits keeps the secret and preserves unrelated CLI safeguards. */
 export function ApiTokenPermissionsEditor({ token, onDone }: { token: ApiTokenDto; onDone: () => void }) {
   const t = useTranslate()
   const update = useUpdateApiTokenPermissions()
-  const [policy, setPolicy] = useState<ApiExecutionPolicy>(token.executionPolicy ?? { agents: (Object.keys(AGENT_LABELS) as AgentKind[]).map(unrestrictedAgent) })
+  const [policy, setPolicy] = useState<ApiExecutionPolicy>(token.executionPolicy ?? { agents: TOKEN_AGENTS.map(unrestrictedAgent) })
   const [config, setConfig] = useState(() => agentConfigSchema.parse(token.config))
   const { data: catalog } = useAgentModels(config.agent, true, useCatalogAccount(config.agent, configAccount(config)))
   const rule = policy.agents.find((entry) => entry.agent === config.agent)
@@ -41,7 +41,7 @@ export function ApiTokenPermissionsEditor({ token, onDone }: { token: ApiTokenDt
         <InfoHint label={t('apiTokens.defaults.title')} size={13}>{t('apiTokens.defaults.hint')}</InfoHint>
       </legend>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Select label={t('apiTokens.agent.label')} value={config.agent} options={policy.agents.map((entry) => ({ value: entry.agent, label: AGENT_LABELS[entry.agent] }))}
+        <Select label={t('apiTokens.agent.label')} value={config.agent} options={policy.agents.map((entry) => ({ value: entry.agent, label: agentLabel(entry.agent) }))}
           onChange={(agent) => setConfig(fit(agent === token.agent ? agentConfigSchema.parse(token.config) : DEFAULT_CONFIGS[agent], policy))} />
         <Select label={t('apiTokens.model.label')} value={config.model} onChange={(model) => setConfig({ ...config, model })}
           options={[...(!rule?.models ? [{ value: '', label: t('apiTokens.model.default') }] : []), ...[...new Set([...modelValues, ...(config.model ? [config.model] : [])])].map((value) => ({ value, label: models.find((model) => model.value === value)?.displayName ?? value }))]} />

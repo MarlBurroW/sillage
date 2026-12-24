@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import { Bot, FilePen, Flame, Globe, Snowflake, Timer, TriangleAlert, Wrench } from 'lucide-react'
 import { worktreeDisplayState, type StatusBarFormat, type UsageWindow } from '@sillage/protocol'
-import { AGENT_LABELS, AgentIcon } from '../../AgentIcon'
+import { AgentIcon } from '../../AgentIcon'
 import { WORKTREE_STATE_TEXT, WorktreeStateIcon } from '../../WorktreeTag'
 import { cx } from '../../ui'
+import { agentLabel } from '../../../lib/agent-identities'
 import type { Locale, MessageKey, MessageParams } from '../../../lib/i18n'
 import { useNow } from '../../../lib/now'
 import type { StatusData } from '../../../lib/status-data'
@@ -144,9 +145,9 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
             {data.warm === null ? null : <span className="flex items-center gap-1">{icon}{compact ? null : state}</span>}
           </span>
         ),
-        name: AGENT_LABELS[data.agent],
+        name: agentLabel(data.agent),
         value: data.warm === null ? '' : <span className="flex items-center gap-1">{icon}{state}</span>,
-        detail: data.warm === null ? AGENT_LABELS[data.agent] : t(warm ? 'composer.status.warm.title' : 'composer.status.cold.title'),
+        detail: data.warm === null ? agentLabel(data.agent) : t(warm ? 'composer.status.warm.title' : 'composer.status.cold.title'),
       }]
     }
     case 'quota': {

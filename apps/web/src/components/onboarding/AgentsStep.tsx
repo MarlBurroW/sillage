@@ -2,6 +2,7 @@ import { Check, ChevronDown, Download, KeyRound, Loader, Plus, TerminalSquare, W
 import { useState, type ReactNode } from 'react'
 import type { AgentAvailabilityDto, AgentKind } from '@sillage/protocol'
 import { isExtraAccountAgent, isHomeAccountAgent } from '../../lib/agent-accounts'
+import { agentLabel } from '../../lib/agent-identities'
 import { useAgentAvailability, useAgentCapabilities, useAgentInstall } from '../../lib/agents'
 import { useExtraAccounts, type ExtraAccountAgent } from '../../lib/extra-accounts'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
@@ -9,7 +10,7 @@ import { useAgentsUsage } from '../../lib/usage'
 import { useFirstRunAgent } from '../../lib/welcome'
 import { AddAccountCard as ClaudeAddAccountCard } from '../cli-settings/ClaudeAccountsTab'
 import { LoginControls } from '../AccountLogin'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { AgentInstallProgress } from '../AgentInstallProgress'
 import { InstanceAgentTools } from '../agent-tools/AgentTools'
 import { Badge, Banner, Button, Card, InfoHint, Select, cx } from '../ui'
@@ -95,7 +96,7 @@ export function AgentsStep({ nav, profile, isAdmin, state, setAnswers }: StepPro
             placeholder={t('onboarding.agents.welcome')}
             value={welcome.agent}
             onChange={(agent) => setAnswers({ welcomeAgent: agent })}
-            options={welcome.agents.map((agent) => ({ value: agent, label: AGENT_LABELS[agent], icon: <AgentIcon agent={agent} size={14} /> }))}
+            options={welcome.agents.map((agent) => ({ value: agent, label: agentLabel(agent), icon: <AgentIcon agent={agent} size={14} /> }))}
             className="w-48"
           />
         </div>
@@ -138,7 +139,7 @@ function AgentToolsSection() {
 function AgentRow({ entry, plan, checking, opensItself }: { entry: AgentAvailabilityDto; plan: string | null; checking: boolean; opensItself: boolean }) {
   const t = useTranslate()
   const agent = entry.agent
-  const label = AGENT_LABELS[agent]
+  const label = agentLabel(agent)
   const install = useAgentInstall(entry, label)
   // A CLI without Sillage accounts (OpenCode logs into its providers through its own CLI): the
   // sign-in sentence must not point at an account section that is not there. The capability says

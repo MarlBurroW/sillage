@@ -4,10 +4,10 @@ import { BookOpen, Search } from 'lucide-react'
 import { useState, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import type { AgentConfig, AgentSkillDto, SlashCommandDto } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { useTranslate } from '../../lib/i18n'
 import { useSkillLibrary } from '../../lib/skill-library'
 import { useAgentCapabilities } from '../../lib/agents'
-import { AGENT_LABELS } from '../AgentIcon'
 import { SettingsSurface } from './ComposerSettings'
 import { SettingsHeading } from './SettingsPanel'
 import { toolButtonClass } from './composer-buttons'
@@ -77,8 +77,8 @@ function SkillsInventory({ projectId, config, skills, commands, onClose }: Omit<
           scope={t(skill.scope === 'project' ? 'composer.skills.project' : 'composer.skills.global')} />)}
         {libraryEnabled && visibleLibrary.length === 0 ? <p className="py-3 text-sm text-ink-faint">{t('composer.skills.empty')}</p> : null}
       </section> : <section>
-        <h3 className="pt-3 text-xs font-semibold text-ink-soft">{listsSkillsAsCommands ? t('composer.skills.commands', { cli: AGENT_LABELS[config.agent] }) : t('composer.skills.reported')}</h3>
-        <p className="py-3 text-xs text-ink-faint">{listsSkillsAsCommands ? t('composer.skills.commandsHint', { cli: AGENT_LABELS[config.agent] }) : t('composer.skills.reportedHint')}</p>
+        <h3 className="pt-3 text-xs font-semibold text-ink-soft">{listsSkillsAsCommands ? t('composer.skills.commands', { cli: agentLabel(config.agent) }) : t('composer.skills.reported')}</h3>
+        <p className="py-3 text-xs text-ink-faint">{listsSkillsAsCommands ? t('composer.skills.commandsHint', { cli: agentLabel(config.agent) }) : t('composer.skills.reportedHint')}</p>
         {visibleReported.map((skill) => <InventoryRow key={skill.name} name={skill.name} description={skill.description} />)}
         {visibleReported.length === 0 ? <p className="py-3 text-sm text-ink-faint">{t(reported.length === 0 ? 'composer.skills.notReported' : 'composer.skills.empty')}</p> : null}
       </section>}

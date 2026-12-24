@@ -1,7 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { useMemo } from 'react'
-import { agentKindSchema, type ConversationDto, type ReviewTarget } from '@sillage/protocol'
+import { builtinAgentSchema, type ConversationDto, type ReviewTarget } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
 import { useCreateReviewGuide } from '../../lib/review-guides'
 import { Banner, Button, ChoiceList, IconButton, InfoHint, cx } from '../ui'
@@ -12,7 +12,7 @@ import { ModelChoice, useAgentChoice } from './agent-choice'
 export function ReviewDialog({ source, target, onClose }: { source: ConversationDto; target: ReviewTarget; onClose: () => void }) {
   const t = useTranslate()
   // The conversation's own CLI first: signed in, for sure. Any other may give the second opinion.
-  const agents = useMemo(() => [source.agent, ...agentKindSchema.options.filter((agent) => agent !== source.agent)], [source.agent])
+  const agents = useMemo(() => [source.agent, ...builtinAgentSchema.options.filter((agent) => agent !== source.agent)], [source.agent])
   const choice = useAgentChoice(source, agents, true)
   const create = useCreateReviewGuide(source.id)
 

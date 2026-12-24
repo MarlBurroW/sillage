@@ -1,10 +1,10 @@
 import { Download, Package, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { compareCliVersions, type AgentAvailabilityDto, type AgentKind } from '@sillage/protocol'
-import { AGENT_LABELS } from '../AgentIcon'
 import { AgentInstallProgress } from '../AgentInstallProgress'
 import { SettingsGroup } from '../settings/SettingsKit'
 import { Badge, Banner, Button, IconButton } from '../ui'
+import { agentLabel } from '../../lib/agent-identities'
 import { availabilityOf, cliNeedsUpdate, useAgentAvailability, useAgentInstall, useCancelAgentInstall, useRefreshAgentAvailability } from '../../lib/agents'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useInstance } from '../../lib/instance'
@@ -73,7 +73,7 @@ export function cliStatusKey(entry: AgentAvailabilityDto): MessageKey {
  */
 export function CliVersionRow({ entry, canManage }: { entry: AgentAvailabilityDto; canManage: boolean }) {
   const t = useTranslate()
-  const label = AGENT_LABELS[entry.agent]
+  const label = agentLabel(entry.agent)
   const install = useAgentInstall(entry, label)
   const cancel = useCancelAgentInstall()
   const outdated = cliNeedsUpdate(entry)

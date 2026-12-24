@@ -1,9 +1,9 @@
 import type { AgentKind, ConsumptionReport } from '@sillage/protocol'
 import { useId, useState, type KeyboardEvent } from 'react'
+import { agentLabel } from '../../lib/agent-identities'
 import { SERIES_AGENTS, formatBucket, totalTokens } from '../../lib/consumption'
 import { formatCompactCount, formatUsd } from '../../lib/format'
 import { locale, useTranslate } from '../../lib/i18n'
-import { AGENT_LABELS } from '../AgentIcon'
 import { cx } from '../ui'
 
 export type ChartMetric = 'cost' | 'tokens'
@@ -58,7 +58,7 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
       {present.length > 1 ? (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft" aria-label={t('consumption.chart.legend')}>
           {present.map((agent) => (
-            <li key={agent} className="flex items-center gap-1.5"><Swatch agent={agent} />{AGENT_LABELS[agent]}</li>
+            <li key={agent} className="flex items-center gap-1.5"><Swatch agent={agent} />{agentLabel(agent)}</li>
           ))}
         </ul>
       ) : null}
@@ -113,7 +113,7 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
                   <ul className="mt-1.5 flex flex-col gap-1">
                     {[...shown.parts].reverse().map((part) => (
                       <li key={part.agent} className="flex items-center gap-1.5 text-ink-soft">
-                        <Swatch agent={part.agent} />{AGENT_LABELS[part.agent]}
+                        <Swatch agent={part.agent} />{agentLabel(part.agent)}
                         <span className="ml-auto pl-4 tabular-nums text-ink">{format(part.value)}</span>
                       </li>
                     ))}

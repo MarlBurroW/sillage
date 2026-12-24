@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { AgentKind, CliSettingsTab } from '@sillage/protocol'
-import { AGENT_LABELS, AGENT_META, AgentIcon } from '../components/AgentIcon'
+import { AgentIcon } from '../components/AgentIcon'
 import { ClaudeAccountsTab } from '../components/cli-settings/ClaudeAccountsTab'
 import { cliStatusKey } from '../components/cli-settings/CliVersion'
 import { DefaultsTab } from '../components/cli-settings/DefaultsTab'
@@ -10,6 +10,7 @@ import { HomeAccountsTab } from '../components/cli-settings/HomeAccountsTab'
 import { OpencodeAdminOnly, OpencodeEndpointsTab, OpencodeModelsTab, OpencodeProvidersTab } from '../components/cli-settings/OpencodeProvidersTabs'
 import { SettingsHeader } from '../components/settings/SettingsKit'
 import { Badge, Tabs } from '../components/ui'
+import { agentLabel, agentMeta } from '../lib/agent-identities'
 import { availabilityOf, cliNeedsUpdate, useAgentAvailability } from '../lib/agents'
 import { CLI_PAGE_LAYOUT, cliSettingsTabs } from '../lib/cli-settings'
 import { useTranslate, type MessageKey } from '../lib/i18n'
@@ -37,7 +38,7 @@ export function CliSettingsPage({ agent }: { agent: AgentKind }) {
   // The header says at a glance whether the CLI is there and which version runs; the badge only
   // when something needs doing, since every other state is the normal one.
   const description = [
-    AGENT_META[agent].vendor,
+    agentMeta(agent).vendor,
     entry?.installed && entry.version ? t('cliSettings.header.version', { version: entry.version }) : null,
   ].filter(Boolean).join(' · ')
   const attention = entry !== undefined && (!entry.installed || !entry.enabled || cliNeedsUpdate(entry)) ? entry : null
@@ -46,12 +47,12 @@ export function CliSettingsPage({ agent }: { agent: AgentKind }) {
     <div className="flex flex-col gap-4">
       <SettingsHeader
         icon={<AgentIcon agent={agent} size={20} />}
-        title={AGENT_LABELS[agent]}
+        title={agentLabel(agent)}
         description={description}
         badge={attention ? <Badge tone={cliNeedsUpdate(attention) ? 'caution' : 'neutral'}>{t(cliStatusKey(attention))}</Badge> : undefined}
       />
       <Tabs<CliSettingsTab>
-        label={AGENT_LABELS[agent]}
+        label={agentLabel(agent)}
         pinned={false}
         value={tab}
         // General is the page's own address, the one cliSettingsPath writes.

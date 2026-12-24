@@ -1,6 +1,7 @@
 import { useCliSignInLabel } from '../../lib/account-name'
 import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { configAccount, type AgentConfig, type AgentConfigOf, type AgentKind, type McpServerStatus } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { useAgentModels, useRefreshAgentModels } from '../../lib/agents'
 import { useClaudeSandboxSupport, useRefreshClaudeSandboxSupport } from '../../lib/claude-sandbox'
 import { isExtraAccountAgent, useAgentAccounts, useCatalogAccount } from '../../lib/agent-accounts'
@@ -9,7 +10,6 @@ import { useSkillLibrary } from '../../lib/skill-library'
 import { useTranslate } from '../../lib/i18n'
 import type { SettingChoice, SettingGroup, SummarySegment } from './ComposerSettings'
 import { McpControl, type McpControlProps } from './McpControl'
-import { AGENT_LABELS } from '../AgentIcon'
 import { antigravitySettings } from './cli-settings/antigravity'
 import { claudeSettings } from './cli-settings/claude'
 import { codexSettings } from './cli-settings/codex'
@@ -151,7 +151,7 @@ export function useAgentSettings({
     const accounts = (accountList ?? []).filter((account) => account.ready)
     if (accounts.length === 0 && !chosen) return []
     const known: SettingChoice<string>[] = [
-      { value: CLI_DEFAULT_CHOICE, label: cliSignIn, hint: t('composer.account.cli.hint', { cli: AGENT_LABELS[config.agent] }) },
+      { value: CLI_DEFAULT_CHOICE, label: cliSignIn, hint: t('composer.account.cli.hint', { cli: agentLabel(config.agent) }) },
       ...accounts.map((account) => ({ value: account.id, label: account.label })),
     ]
     // For deleted accounts still referenced by conversations, the server falls back to CLI login;

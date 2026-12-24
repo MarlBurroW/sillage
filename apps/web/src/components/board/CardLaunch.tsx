@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CornerDownLeft, GitBranch, Play } from 'lucide-react'
 import { newConversationPath, type AgentConfig, type AgentKind, type CardDto } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { availabilityOf, useAgentAvailability, unavailableReason } from '../../lib/agents'
 import { cardTreeName, cardWorktree, startingConfig, useCardLaunch, useLaunchMemory, type LaunchPlace } from '../../lib/card-launch'
 import { useTranslate } from '../../lib/i18n'
@@ -11,7 +12,7 @@ import { TopicMark } from '../TopicMark'
 import { pushToast } from '../../lib/toasts'
 import { useUserSettings } from '../../lib/user-settings'
 import { uuidv4 } from '../../lib/uuid'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { useAgentSettings } from '../chat/agent-settings'
 import { ComposerQuickSettings, ComposerSettingsButton, SettingsSurface } from '../chat/ComposerSettings'
 import { SettingsHeading } from '../chat/SettingsPanel'
@@ -148,7 +149,7 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
               label={t('board.launch.agent')}
               value={agent}
               onChange={(next) => setChosenAgent(next)}
-              options={installed.map((kind) => ({ value: kind, label: AGENT_LABELS[kind], icon: <AgentIcon agent={kind} size={15} /> }))}
+              options={installed.map((kind) => ({ value: kind, label: agentLabel(kind), icon: <AgentIcon agent={kind} size={15} /> }))}
             />
           ) : null}
           {/* The composer's own controls: same catalog, same effort slider, same full panel. */}

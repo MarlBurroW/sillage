@@ -1,7 +1,8 @@
 import { ChartColumn, HardDrive, MemoryStick } from 'lucide-react'
 import type { AgentKind, ConsumptionReport, QuotaSubject, ResourcesDto, UsageWindow } from '@sillage/protocol'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { cx } from '../ui'
+import { agentLabel } from '../../lib/agent-identities'
 import { totalTokens, useTodayConsumption } from '../../lib/consumption'
 import { formatBytes, formatCompactCount, formatUsd } from '../../lib/format'
 import { useLocale, useTranslate } from '../../lib/i18n'
@@ -30,17 +31,17 @@ type Measured = UsageWindow & { utilization: number }
 
 /** The account's own name, or the CLI's for its login: the icon beside it already says which CLI. */
 function subjectLabel(subject: QuotaSubject): string {
-  return subject.label ?? AGENT_LABELS[subject.agent]
+  return subject.label ?? agentLabel(subject.agent)
 }
 
 /** In the full list, which has no icons: the CLI alone is its login, an account adds its name. */
 function subjectName(subject: QuotaSubject): string {
-  return subject.label ? `${AGENT_LABELS[subject.agent]} · ${subject.label}` : AGENT_LABELS[subject.agent]
+  return subject.label ? `${agentLabel(subject.agent)} · ${subject.label}` : agentLabel(subject.agent)
 }
 
 /** Heads the tooltip, saying in words which login it is. */
 function subjectTitle(subject: QuotaSubject, t: PieceContext['t']): string {
-  return `${AGENT_LABELS[subject.agent]} · ${subject.label ?? t('composer.account.cli')}`
+  return `${agentLabel(subject.agent)} · ${subject.label ?? t('composer.account.cli')}`
 }
 
 /** Every line of a quota's hover detail: one per window, then where the figure comes from. */

@@ -3,7 +3,8 @@ import type { AgentKind } from '@sillage/protocol'
 import { ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { StrictMode, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AGENT_LABELS, AgentIcon } from '../../../apps/web/src/components/AgentIcon'
+import { AgentIcon } from '../../../apps/web/src/components/AgentIcon'
+import { agentLabel } from '../../../apps/web/src/lib/agent-identities'
 import { Segmented, cx } from '../../../apps/web/src/components/ui'
 import { TooltipProvider } from '../../../apps/web/src/components/ui/Tooltip'
 import { useMediaQuery } from '../../../apps/web/src/lib/viewport'
@@ -179,7 +180,7 @@ function Study(props: {
       <Group title="CLI de la session">
         {AGENTS.map((kind) => (
           <button key={kind} type="button" onClick={() => props.setAgent(kind)} className={choice(props.agent === kind)}>
-            <AgentIcon agent={kind} size={14} />{AGENT_LABELS[kind]}
+            <AgentIcon agent={kind} size={14} />{agentLabel(kind)}
           </button>
         ))}
       </Group>

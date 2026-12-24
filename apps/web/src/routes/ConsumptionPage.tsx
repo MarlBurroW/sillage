@@ -3,10 +3,11 @@ import { conversationPath } from '@sillage/protocol'
 import { ChartColumn, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
+import { AgentIcon } from '../components/AgentIcon'
 import { ConsumptionChart, Swatch, type ChartMetric } from '../components/consumption/ConsumptionChart'
 import { SupervisionHeader } from '../components/supervision/SupervisionHeader'
 import { Banner, Button, Card, EmptyState, Segmented, Select, Tabs } from '../components/ui'
+import { agentLabel } from '../lib/agent-identities'
 import { CONSUMPTION_PERIODS, PERIOD_LABELS, totalTokens, useConsumption, useRefreshPrices, type ConsumptionPeriod } from '../lib/consumption'
 import { formatCompactCount, formatCount, formatUsd } from '../lib/format'
 import { formatDate, formatDateTime } from '../lib/dates'
@@ -138,7 +139,7 @@ function BreakdownTable({ report, breakdown }: { report: ConsumptionReport; brea
   const rate = (value: number) => formatUsd(value, lang)
 
   const rows: Row[] = breakdown === 'agents'
-    ? report.agents.map((row) => ({ ...row, key: row.agent, name: <span className="flex items-center gap-2"><Swatch agent={row.agent} /><AgentIcon agent={row.agent} size={15} />{AGENT_LABELS[row.agent]}</span> }))
+    ? report.agents.map((row) => ({ ...row, key: row.agent, name: <span className="flex items-center gap-2"><Swatch agent={row.agent} /><AgentIcon agent={row.agent} size={15} />{agentLabel(row.agent)}</span> }))
     : breakdown === 'models'
       ? report.models.map((row) => ({
           ...row,

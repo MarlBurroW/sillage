@@ -14,7 +14,7 @@ import { DraftConversationPage } from './routes/DraftConversationPage'
 import { HomePage } from './routes/HomePage'
 import { LoginPage } from './routes/LoginPage'
 import { LinkBrowserPage } from './routes/LinkBrowserPage'
-import { agentKindSchema, newConversationPath, USER_BROWSER_LINK_BROWSER_PATH, type AgentKind } from '@sillage/protocol'
+import { builtinAgentSchema, newConversationPath, USER_BROWSER_LINK_BROWSER_PATH, type AgentKind } from '@sillage/protocol'
 import { BoardPage } from './routes/BoardPage'
 import { ProjectPage } from './routes/ProjectPage'
 import { NewProjectPage } from './routes/NewProjectPage'
@@ -229,7 +229,7 @@ export function App() {
             <Route path="navigateurs-sillage" element={<Suspense fallback={null}><BrowserProfilesSettingsPage /></Suspense>} />
             <Route path="notifications" element={<Suspense fallback={null}><NotificationsSection /></Suspense>} />
             {/* One page per CLI, keyed so a dialog or a pending choice never carries over to another CLI. */}
-            {agentKindSchema.options.map((agent) => (
+            {builtinAgentSchema.options.map((agent) => (
               <Route key={agent} path={agent} element={<Suspense fallback={null}><CliSettingsPage key={agent} agent={agent} /></Suspense>} />
             ))}
             {/* Where CLI settings lived before each CLI had its page: links in notifications, guides and bookmarks. */}

@@ -1,11 +1,12 @@
 import { LoaderCircle, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ConversationDto, ExportItemDto, ExportItemsDto, ExportOptions, ExportSelectionDto } from '@sillage/protocol'
+import { agentLabel } from '../../../lib/agent-identities'
 import { exportUrl, exportImageUrl } from '../../../lib/conversation-export'
 import { api } from '../../../lib/api'
 import { useTranslate } from '../../../lib/i18n'
 import { useMediaQuery } from '../../../lib/viewport'
-import { AgentIcon, AGENT_LABELS } from '../../AgentIcon'
+import { AgentIcon } from '../../AgentIcon'
 import { Banner, Button, Field, IconButton, Select, cx } from '../../ui'
 import { CheckField, textareaClass } from './controls'
 type ToolOptions = ExportOptions['tools']
@@ -116,7 +117,7 @@ export function ContentSelection({ draftId, source, options, setOptions, total, 
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex items-center gap-2 text-xs font-medium text-ink-faint">
                     {item.role === 'assistant' && <AgentIcon agent={source.agent} size={14} />}
-                    {item.kind === 'tool' ? t('export.page.activity') : item.role === 'user' ? t('export.page.author') : AGENT_LABELS[source.agent]}
+                    {item.kind === 'tool' ? t('export.page.activity') : item.role === 'user' ? t('export.page.author') : agentLabel(source.agent)}
                   </div>
                   <p id={'export-item-' + item.id} className="line-clamp-4 whitespace-pre-wrap break-words text-sm leading-relaxed">{item.text}</p>
                   {hidden && <p className="mt-1 text-xs text-ink-faint">{t('export.tools.omitted')}</p>}

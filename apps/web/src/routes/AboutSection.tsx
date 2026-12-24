@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Calendar, ChevronRight, ExternalLink, Code2, Globe, Gauge, MessageCircleHeart, Package, Play, RefreshCw, ScrollText, Sparkles } from 'lucide-react'
+import { agentLabel } from '../lib/agent-identities'
 import { useStartWelcome, useWelcomeAgents } from '../lib/welcome'
-import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
+import { AgentIcon } from '../components/AgentIcon'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { compareVersions, type AgentKind, type DesktopUpdateUnsupportedReason, type UpdatePhase } from '@sillage/protocol'
 import { ReleaseNote } from '../components/ReleaseNote'
@@ -229,13 +230,13 @@ export function AboutSection() {
                 placeholder={t('about.tour.welcomeAgent')}
                 value={welcomeAgent}
                 onChange={setWelcomeAgent}
-                options={welcomeAgents.map((agent) => ({ value: agent, label: AGENT_LABELS[agent], icon: <AgentIcon agent={agent} size={14} /> }))}
+                options={welcomeAgents.map((agent) => ({ value: agent, label: agentLabel(agent), icon: <AgentIcon agent={agent} size={14} /> }))}
                 className="w-44"
               />
             ) : null}
             <IconButton
               size="sm"
-              label={welcomeAgent ? t('about.tour.welcomeWith', { agent: AGENT_LABELS[welcomeAgent] }) : t('about.tour.welcome')}
+              label={welcomeAgent ? t('about.tour.welcomeWith', { agent: agentLabel(welcomeAgent) }) : t('about.tour.welcome')}
               disabled={!welcomeAgent || startWelcome.isPending}
               onClick={() => welcomeAgent && startWelcome.mutate(welcomeAgent)}
               data-start-welcome

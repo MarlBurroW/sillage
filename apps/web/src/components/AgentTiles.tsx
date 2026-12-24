@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react'
 import type { AgentAvailabilityDto, AgentKind } from '@sillage/protocol'
-import { AGENT_META, AgentIcon } from './AgentIcon'
+import { AgentIcon } from './AgentIcon'
 import { cx } from './ui'
 import { Tooltip } from './ui/Tooltip'
+import { agentMeta } from '../lib/agent-identities'
 import { availabilityOf, unavailableReason, versionMismatch } from '../lib/agents'
 import { relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
@@ -44,7 +45,7 @@ export function AgentTiles({
     <>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         {agents.map((agent) => {
-          const meta = AGENT_META[agent]
+          const meta = agentMeta(agent)
           const entry = entryOf(agent)
           // Unavailable only once the server says so: disabling while probing would flash on
           // every opening and block valid choices if the route failed.
@@ -110,11 +111,11 @@ export function AgentTiles({
       </div>
       <p className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-faint">
         <span className="flex items-center gap-1.5">
-          <span style={{ color: AGENT_META[value].brand ?? 'var(--sg-ink)' }}>
+          <span style={{ color: agentMeta(value).brand ?? 'var(--sg-ink)' }}>
             <AgentIcon agent={value} size={13} color="currentColor" />
           </span>
-          <span className="font-medium text-ink">{AGENT_META[value].label}</span>
-          <span>{AGENT_META[value].vendor}</span>
+          <span className="font-medium text-ink">{agentMeta(value).label}</span>
+          <span>{agentMeta(value).vendor}</span>
         </span>
         {selected?.version ? <span className="font-mono text-[0.6875rem]">v{selected.version}</span> : null}
         {selected?.installed !== false ? (

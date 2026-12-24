@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import type { ApiAgentPermission, ApiExecutionPolicy, AgentKind } from '@sillage/protocol'
-import { AGENT_LABELS, AgentIcon } from './AgentIcon'
+import { AgentIcon } from './AgentIcon'
 import { Field, Select, cx } from './ui'
+import { agentLabel } from '../lib/agent-identities'
 import { effortLabel, useAgentCapabilities, useAgentModels } from '../lib/agents'
+import { TOKEN_AGENTS } from '../lib/api-tokens'
 import { useTranslate } from '../lib/i18n'
 
 export const unrestrictedAgent = (agent: AgentKind): ApiAgentPermission => ({ agent, models: null, efforts: null, maxBudgetUsd: null })
@@ -13,12 +15,12 @@ export function ApiExecutionPolicyEditor({ value, onChange }: { value: ApiExecut
     <legend className="text-sm font-semibold text-ink">{t('apiTokens.policy.title')}</legend>
     <p className="max-w-prose text-sm text-ink-soft">{t('apiTokens.policy.hint')}</p>
     <div className="divide-y divide-line rounded-lg border border-line">
-      {(Object.keys(AGENT_LABELS) as AgentKind[]).map((agent) => {
+      {TOKEN_AGENTS.map((agent) => {
         const rule = value.agents.find((entry) => entry.agent === agent)
         return <div key={agent} className={cx('p-4', rule && 'bg-surface')}>
           <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
             <input type="checkbox" className="size-4 accent-accent" checked={!!rule} onChange={() => onChange({ agents: rule ? value.agents.filter((entry) => entry.agent !== agent) : [...value.agents, unrestrictedAgent(agent)] })} />
-            <AgentIcon agent={agent} size={17} />{AGENT_LABELS[agent]}
+            <AgentIcon agent={agent} size={17} />{agentLabel(agent)}
             <span className="ml-auto text-xs font-normal text-ink-faint">{rule ? t('apiTokens.policy.allowed') : t('apiTokens.policy.denied')}</span>
           </label>
           {rule ? <RuleFields rule={rule} onChange={(next) => onChange({ agents: value.agents.map((entry) => entry.agent === agent ? next : entry) })} /> : null}

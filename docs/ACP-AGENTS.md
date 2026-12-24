@@ -11,7 +11,7 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; step A (lots 1 to 3) is built.** It binds the lots at the end. Paths are shortened:
+**Status: contract; steps A and B (lots 1 to 4) are built.** It binds the lots at the end. Paths are shortened:
 `P/` is `packages/protocol/src/`, `D/` `packages/db/src/`, `S/` `apps/server/src/`, `T/`
 `apps/server/test/`, `A/` `apps/web/src/`.
 
@@ -192,9 +192,9 @@ probes, cline's 302 models).
   (null for an added agent).
 - `withPermissionChoice`, `welcomeConfig` and `reviewConfig` take the configuration of a built-in
   agent, so that each caller has to refuse the others.
-- `AGENT_LABELS`, `AGENT_META` and `AGENT_ORDER` are no longer exported by the web app. JSX
-  renders `undefined` as nothing, so an indexed read would fail silently. `agentLabel(agent)`,
-  `agentMeta(agent)` and `useAgentList()` replace them.
+- `AGENT_LABELS` and `AGENT_META` are no longer exported by the web app. JSX renders `undefined` as
+  nothing, so an indexed read would fail silently. `agentLabel(agent)` and `agentMeta(agent)`
+  replace them; `useAgentList()` gives the agents a person can choose.
 - `T/agent-name-comparisons.test.ts` keeps the six names and also reports `isAcpAgent(` and
   the literal `'acp-'` outside `S/agents/`, `S/acp-agents/` and `P/`, with the same allowlist.
 
@@ -1176,12 +1176,21 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 ### Lot 4. Name the six (web)
 
 - **Files:** `A/components/AgentIcon.tsx`, `A/lib/agent-identities.ts` (new), every web file that
-  imports `AGENT_LABELS`, `AGENT_META`, `AGENT_ORDER` (46 files) or reads
-  `agentKindSchema.options` or `AGENT_CAPABILITIES`, and their tests.
+  imported `AGENT_LABELS` or `AGENT_META` or read `agentKindSchema.options` or `AGENT_CAPABILITIES`,
+  their tests, `docs/prototypes/status-bar/`, and
+  `.agents/skills/integrate-cli/references/touchpoints.md`.
 - **Work:** replace the exports with `agentLabel`, `agentMeta` and `useAgentList()`, which return
-  the six for now. Mechanical, in one lot because the exports disappear together.
-- **Tests:** existing ones; an unknown key gives itself and a neutral mark.
-- **Accepted when** the three constants are no longer exported,
+  the six for now. Mechanical, in one lot because the exports disappear together. A list where a
+  person chooses an agent reads `useAgentList()`; one that means the six (sign-in, settings pages,
+  onboarding, guided review, status bar) reads `builtinAgentSchema.options`. The token forms keep
+  their own order in `TOKEN_AGENTS` (`A/lib/api-tokens.ts`).
+
+  The maintenance form of a board linked to GitHub reads the starting settings of its agent, and an
+  agent it does not know has none: it names the agent and lets another be chosen
+  (`A/components/board/BoardLinkDialog.tsx`).
+- **Tests:** existing ones; an unknown key gives itself and a neutral mark; the maintenance form of a
+  board whose agent is unknown.
+- **Accepted when** the two constants are no longer exported,
   `node scripts/ui-checks.mjs --tier ci` passes without a changed expectation, and the wall, search,
   consumption, automations, benchmarks, board and token pages open on the database of lot 1.
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { AgentConfig, AgentKind, ConversationDto } from '@sillage/protocol'
-import { AGENT_LABELS, AGENT_META, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
+import { agentLabel, agentMeta } from '../../lib/agent-identities'
 import { availabilityOf, catalogModel, unavailableReason, useAgentAvailability, useAgentModels } from '../../lib/agents'
 import { startingConfig } from '../../lib/card-launch'
 import { useTranslate } from '../../lib/i18n'
@@ -37,8 +38,8 @@ export function useAgentChoice(source: ConversationDto, candidates: readonly Age
     const entry = availabilityOf(availability?.agents, candidate)
     return {
       value: candidate,
-      label: AGENT_LABELS[candidate],
-      hint: unavailableReason(entry) ?? AGENT_META[candidate].blurb,
+      label: agentLabel(candidate),
+      hint: unavailableReason(entry) ?? agentMeta(candidate).blurb,
       icon: <AgentIcon agent={candidate} size={15} />,
     }
   })

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import {
   DEFAULT_CONFIGS,
   agentConfigSchema,
-  agentKindSchema,
+  builtinAgentSchema,
   claudeEffortSchema,
   type AgentConfig,
   type AgentModelDto,
@@ -68,7 +68,7 @@ test('withCatalogModel keeps or replaces the effort as before, for every CLI', (
     model('next', ['low', 'high'], null),
   ]
   let compared = 0
-  for (const agent of agentKindSchema.options) {
+  for (const agent of builtinAgentSchema.options) {
     for (const effort of ['', 'low', 'medium', 'high', 'max']) {
       for (const extra of [{}, { fastMode: true, ultracode: true }]) {
         const field = agent === 'claude' ? 'effort' : agent === 'opencode' ? 'variant' : 'reasoningEffort'

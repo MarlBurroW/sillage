@@ -3,6 +3,7 @@ import { EyeOff, MessageCircleQuestion, MessageSquare, Pin, PinOff, X } from 'lu
 import { memo, useMemo, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { opensHere } from '../../lib/activity'
+import { agentLabel } from '../../lib/agent-identities'
 import { CardRefContext } from '../../lib/card-refs'
 import { describeActivity, isAwaitingUser } from '../../lib/chat-fold'
 import { compactRelativeDate } from '../../lib/dates'
@@ -17,7 +18,7 @@ import { useRunningToolLabel } from '../../lib/tool-style'
 import { useThinkingShown } from '../../lib/thinking-display'
 import { useChatStream } from '../../lib/use-chat-stream'
 import { WorkflowTasksContext, workflowTasksByToolCall } from '../../lib/workflows'
-import { AgentIcon, AGENT_LABELS } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { ChatThread } from '../chat/ChatThread'
 import { SignalChip } from '../chat/Signals'
 import { TurnActivity } from '../chat/TurnActivity'
@@ -206,8 +207,8 @@ export const WallTile = memo(function WallTile({ conversation, facts, project, t
           </div>
           <div className="wall-tile-name">
             {/* The agent stays in sight, as on each row of the session list. */}
-            <Tooltip label={AGENT_LABELS[conversation.agent]}>
-              <span className="wall-tile-cli" role="img" aria-label={AGENT_LABELS[conversation.agent]}><AgentIcon agent={conversation.agent} size={14} /></span>
+            <Tooltip label={agentLabel(conversation.agent)}>
+              <span className="wall-tile-cli" role="img" aria-label={agentLabel(conversation.agent)}><AgentIcon agent={conversation.agent} size={14} /></span>
             </Tooltip>
             {/* Stretched over the whole card, so any click on it opens the session. */}
             <Link to={conversationPath(conversation)} onClick={open} className="wall-tile-title">{conversation.title}</Link>

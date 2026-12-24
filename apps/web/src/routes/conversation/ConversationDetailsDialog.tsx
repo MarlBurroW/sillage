@@ -9,9 +9,10 @@ import {
   type WorktreeDto,
 } from '@sillage/protocol'
 import type { ChatState } from '@sillage/protocol/chat-state'
-import { AGENT_LABELS, AgentIcon } from '../../components/AgentIcon'
+import { AgentIcon } from '../../components/AgentIcon'
 import { UsageSummary } from '../../components/chat/UsageSummary'
 import { IconButton } from '../../components/ui'
+import { agentLabel } from '../../lib/agent-identities'
 import { sessionVersionGap } from '../../lib/session-version'
 import { useTranslate } from '../../lib/i18n'
 
@@ -58,8 +59,8 @@ export function ConversationDetailsDialog({
           </div>
           <p className="mb-3 break-words text-sm text-ink-soft">{conversation.title}</p>
           <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
-            <Meta title={AGENT_LABELS[conversation.agent]}>
-              {state.model ?? AGENT_LABELS[conversation.agent]}
+            <Meta title={agentLabel(conversation.agent)}>
+              {state.model ?? agentLabel(conversation.agent)}
             </Meta>
 
             {/*
@@ -70,7 +71,7 @@ export function ConversationDetailsDialog({
             {state.cliVersion ? (
               <Meta
                 icon={versionGap ? <TriangleAlert size={10} className="text-caution" /> : undefined}
-                title={versionGap ?? t('conversation.meta.cliVersion', { agent: AGENT_LABELS[conversation.agent] })}
+                title={versionGap ?? t('conversation.meta.cliVersion', { agent: agentLabel(conversation.agent) })}
               >
                 {state.cliVersion}
               </Meta>
@@ -111,7 +112,7 @@ export function ConversationDetailsDialog({
               <Link
                 to={conversationPath(continued)}
                 className="flex shrink-0 items-center gap-1 rounded-full bg-surface-high px-1.5 py-0.5 hover:text-ink"
-                title={t('conversation.meta.continues', { title: continued.title, agent: AGENT_LABELS[continued.agent] })}
+                title={t('conversation.meta.continues', { title: continued.title, agent: agentLabel(continued.agent) })}
               >
                 <AgentIcon agent={continued.agent} size={10} />
                 <span className="max-w-32 truncate">{continued.title}</span>

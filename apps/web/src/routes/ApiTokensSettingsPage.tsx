@@ -34,10 +34,12 @@ import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../compo
 import { ApiTokenPermissionsEditor } from '../components/ApiTokenPermissionsEditor'
 import { ApiExecutionPolicyEditor, unrestrictedAgent } from '../components/ApiExecutionPolicyEditor'
 import { AccountChoice } from '../components/chat/AccountChoice'
-import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
+import { AgentIcon } from '../components/AgentIcon'
+import { agentLabel } from '../lib/agent-identities'
 import { ApiRequestError } from '../lib/api'
 import { useAgentModels, effortLabel, effortsFor } from '../lib/agents'
 import {
+  TOKEN_AGENTS,
   useApiTokens,
   useCreateApiToken,
   useDeleteApiToken,
@@ -95,7 +97,6 @@ const GROK_PERMISSION_MODE_KEYS = {
   auto: { label: 'composer.permission.auto', hint: 'composer.grokPermission.auto.hint' },
   bypassPermissions: { label: 'composer.permission.bypass', hint: 'composer.permission.bypass.hint' },
 } as const
-const AGENTS = Object.keys(AGENT_LABELS) as AgentKind[]
 
 /** Token purpose determines initially selected scopes and displayed fields. */
 const DEFAULT_SCOPES: ApiScope[] = ['projects:read', 'tasks:read', 'tasks:write', 'mcp']
@@ -547,9 +548,9 @@ function CreateTokenDialog({
                     setModel(next?.models?.[0] ?? '')
                     setEffort(next?.efforts?.[0] ?? '')
                   }}
-                  options={AGENTS.filter((kind) => policy.agents.some((entry) => entry.agent === kind)).map((kind) => ({
+                  options={TOKEN_AGENTS.filter((kind) => policy.agents.some((entry) => entry.agent === kind)).map((kind) => ({
                     value: kind,
-                    label: AGENT_LABELS[kind],
+                    label: agentLabel(kind),
                     icon: <AgentIcon agent={kind} size={13} />,
                   }))}
                 />
@@ -684,7 +685,7 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
       hint={<div className="flex flex-col gap-2">
         <p>{token.scopes.map((scope) => t(SCOPE_LABEL_KEYS[scope])).join(', ')}</p>
         {token.executionPolicy ? token.executionPolicy.agents.map((rule) => <p key={rule.agent}>
-          <span className="font-medium">{AGENT_LABELS[rule.agent]}</span>
+          <span className="font-medium">{agentLabel(rule.agent)}</span>
           {' · '}{rule.models?.join(', ') ?? t('apiTokens.policy.allModels')}
           {' · '}{t('apiTokens.policy.efforts')}: {rule.efforts?.join(', ') ?? t('apiTokens.policy.allEfforts')}
           {rule.maxBudgetUsd !== null ? <>{' · '}{t('apiTokens.policy.cap', { value: rule.maxBudgetUsd })}</> : null}

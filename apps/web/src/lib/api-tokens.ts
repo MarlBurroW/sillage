@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { AgentConfig, ApiExecutionPolicy, AgentKind, ApiScope, ApiTokenDto, CreatedApiTokenDto } from '@sillage/protocol'
+import type { AgentConfig, ApiExecutionPolicy, AgentKind, ApiScope, ApiTokenDto, BuiltinAgent, CreatedApiTokenDto } from '@sillage/protocol'
 import { api } from './api'
 
 /**
@@ -8,6 +8,12 @@ import { api } from './api'
  */
 
 const TOKENS_KEY = ['api-tokens']
+
+/**
+ * The CLIs a token without rules may use, in the order its forms list them. The built-in ones only:
+ * its author agreed to these programs, not to whatever an administrator adds later.
+ */
+export const TOKEN_AGENTS: readonly BuiltinAgent[] = ['claude', 'codex', 'opencode', 'antigravity', 'copilot', 'grok']
 
 export function useApiTokens() {
   return useQuery({
