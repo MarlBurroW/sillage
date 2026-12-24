@@ -980,3 +980,19 @@ Probe: downloaded binaries 2.1.355 and 2.1.357 under `/var/tmp`, SDK 0.3.357, em
 `CLAUDE_CONFIG_DIR`, a local fake Messages API, `permissionMode: 'default'` with a `canUseTool`
 callback. With both binaries `echo $HOME` reaches the callback and the turn completes, with the same
 stream messages and fields.
+
+## December 24, 2026 addendum: target 2.1.358
+
+The scheduled watch bumps the target from 2.1.357 to 2.1.358 and the SDK to `^0.3.358`. The type
+definitions are identical between SDK 0.3.357 and 0.3.358, so the `mcpServersDelivery` and
+`settingsDelivery` floors stay at 2.1.326 and 2.1.327. The host's native binary and the managed
+prefix are both 2.1.355.
+
+| Native surface | Integration decision | Verification |
+| --- | --- | --- |
+| Windows: auto mode checks an `rm` in Git Bash whose target isn't written out (`cd out && rm -rf *`) instead of asking or refusing | Nothing to change: the CLI decides before Sillage is asked, so Sillage on Windows gets fewer permission cards in auto mode | Changelog only, not probed on Windows |
+
+Probe: downloaded binaries 2.1.357 and 2.1.358 under `/var/tmp`, SDK 0.3.358, empty
+`CLAUDE_CONFIG_DIR`, a local fake Messages API, `permissionMode: 'default'` with a `canUseTool`
+callback. With both binaries `echo $HOME` reaches the callback and the turn completes, with the same
+stream messages and fields.
