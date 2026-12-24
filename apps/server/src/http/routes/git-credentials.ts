@@ -18,6 +18,7 @@ import { DomainError, badRequest, forbidden, notFound } from '../errors.js'
 import { parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 import { canReadConversation } from '../../conversations/access.js'
+import { readStoredConfig } from '../../conversations/stored-config.js'
 
 const reposQuerySchema = z.object({ q: z.string().optional() })
 
@@ -121,8 +122,9 @@ export function registerGitAccessRoutes(
     const user = requireUser(request)
     const body = resolveGitAccessBodySchema.parse(request.body)
     if (!canReadConversation(ctx.db, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
-    const conversation = ctx.db.select({ userId: conversations.userId, agent: conversations.agent }).from(conversations).where(eq(conversations.id, request.params.id)).get()
+    const conversation = ctx.db.select({ userId: conversations.userId, agent: conversations.agent, config: conversations.config }).from(conversations).where(eq(conversations.id, request.params.id)).get()
     if (!conversation || conversation.userId !== user.id) throw forbidden('conversation_write_forbidden', 'Only the conversation owner can write to it.')
+    readStoredConfig('conversation', conversation.config)
     const pending = pendingGitAccess(log, request.params.id)
     if (!pending || pending.requestId !== request.params.requestId) throw notFound('git_access_not_found', 'This request is no longer open.')
     if (body.outcome === 'added') {

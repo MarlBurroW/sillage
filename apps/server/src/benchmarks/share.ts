@@ -366,7 +366,7 @@ export class BenchmarkShares {
   }
 
   async revoke(benchmarkId: string, shareId: string, userId: string): Promise<void> {
-    this.runner.load(benchmarkId, userId)
+    this.runner.owned(benchmarkId, userId)
     const row = this.ctx.db
       .select({ id: benchmarkShares.id })
       .from(benchmarkShares)

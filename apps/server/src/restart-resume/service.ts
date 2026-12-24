@@ -136,6 +136,8 @@ export class RestartResumeService {
       .innerJoin(conversations, eq(conversations.id, restartResumes.conversationId))
       .where(and(eq(conversations.userId, userId), inArray(restartResumes.status, ['scheduled', 'offered']), eq(conversations.status, 'interrupted'), isNull(conversations.archivedAt)))
       .orderBy(asc(restartResumes.createdAt)).all()
+      // One a newer version offered stays its offer: this one can neither open nor resume the session.
+      .filter(({ conversation }) => tryParseAgentConfig(conversation.config))
   }
 
   /** The owner asks for these offered sessions, or for all of them: the first start at once, the others with the next passes. */

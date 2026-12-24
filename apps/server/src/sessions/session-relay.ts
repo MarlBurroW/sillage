@@ -9,7 +9,7 @@ import {
   type Db,
   type SessionMessageRow,
 } from '@sillage/db'
-import { formatSessionMessage } from '@sillage/protocol'
+import { formatSessionMessage, tryParseAgentConfig } from '@sillage/protocol'
 import { acceptsDelivery, deliverMessage } from '../conversations/send.js'
 import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
@@ -92,6 +92,7 @@ export class SessionRelay {
             this.settle(message.id, message.kind === 'broadcast' ? 'skipped' : 'expired')
             continue
           }
+          if (this.unreadable(message.toConversationId)) continue
           await this.attempt(message, false)
         } catch (err) {
           this.logger.error({ err, message: message.id }, 'inter-session message sweep failed')
@@ -181,6 +182,7 @@ export class SessionRelay {
       .all()
 
     for (const message of closed) {
+      if (this.unreadable(message.toConversationId)) continue
       const via = message.deliveredVia
       // A deleted recipient has no thread to close the notice in. Appending would throw at
       // every sweep, and `heldAt` would keep the row selected forever.
@@ -376,12 +378,22 @@ and(eq(events.conversationId, conversationId), eq(events.type, 'message.complete
     return null
   }
 
+  /**
+   * A newer version saved this recipient: its mailbox and its open notices wait for that version. Here
+   * a delivery would fail and be lost, and a held message would write in a journal this version leaves alone.
+   */
+  private unreadable(conversationId: string): boolean {
+    const recipient = this.conversation(conversationId)
+    return recipient !== undefined && !tryParseAgentConfig(recipient.config)
+  }
+
   private conversation(id: string) {
     return this.db
       .select({
         id: conversations.id,
         title: conversations.title,
         agent: conversations.agent,
+        config: conversations.config,
         projectId: conversations.projectId,
         status: conversations.status,
         archivedAt: conversations.archivedAt,

@@ -805,8 +805,8 @@ export const worktreeBulkCleanupBodySchema = z.object({
   stopServices: z.boolean().default(true),
 })
 
-/** Why a selected tree was left in place: it no longer exists, it now holds work, or a session is working in it. */
-export type WorktreeBulkSkipReason = 'not_found' | 'changed' | 'busy'
+/** Why a selected tree was left in place: it no longer exists, it now holds work, a session is working in it, or one a newer version of Sillage saved lives in it. */
+export type WorktreeBulkSkipReason = 'not_found' | 'changed' | 'busy' | 'unreadable'
 
 export type WorktreeBulkCleanupItemDto =
   | ({ path: string; name: string; outcome: 'removed' } & WorktreeCleanupResultDto)

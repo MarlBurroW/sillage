@@ -95,22 +95,34 @@ test('what something else answers for is left alone', async (t) => {
 
 test('a cut session a newer version saved is left as it is, for that version to decide', async (t) => {
   const h = await harness(t)
-  for (const id of ['cut', 'scheduled']) h.add(id, { config: '{"agent":"claude","model":7}' })
+  const unreadable = ['cut', 'scheduled', 'offered']
+  for (const id of unreadable) h.add(id, { config: '{"agent":"claude","model":7}' })
   h.add('good')
   await h.boot()
-  const written = () => ['cut', 'scheduled'].map((id) => h.log.read(id, 0, 100).length)
+  const written = () => unreadable.map((id) => h.log.read(id, 0, 100).length)
   const before = written()
-  // The newer version had already decided this one, and was replaced before it resumed it.
+  // The newer version had already decided these two, and was replaced before it resumed them.
   h.db.update(restartResumes).set({ status: 'scheduled' }).where(eq(restartResumes.conversationId, 'scheduled')).run()
-  await (await h.boot()).tick()
+  h.db.update(restartResumes).set({ status: 'offered', reason: 'manual' }).where(eq(restartResumes.conversationId, 'offered')).run()
+  const offer = h.last('offered')
+  const service = await h.boot()
+  await service.tick()
+  // Its owner is offered nothing this version could not do, by name or among all.
+  assert.deepEqual(service.list('owner'), [])
+  service.request('owner')
+  service.request('owner', ['offered'])
+  await settled()
+  service.dismiss('owner')
   assert.deepEqual(h.sent.map((entry) => entry.to), ['good'])
-  assert.deepEqual([h.last('cut')!.status, h.last('scheduled')!.status, written()], ['cut', 'cut', before])
+  assert.deepEqual([h.last('cut')!.status, h.last('scheduled')!.status, h.last('offered'), written()], ['cut', 'cut', offer, before])
 
   // That version is back.
   h.setStatus('good', 'idle')
   h.db.update(conversations).set({ config: JSON.stringify(DEFAULT_CLAUDE_CONFIG) }).run()
-  await (await h.boot()).tick()
+  const back = await h.boot()
+  await back.tick()
   assert.deepEqual(h.sent.map((entry) => entry.to), ['good', 'cut', 'scheduled'])
+  assert.deepEqual(back.list('owner').map((entry) => entry.conversationId), ['offered'])
 })
 
 test('after a crash a session resumes once until someone writes; an orderly restart has no such limit', async (t) => {

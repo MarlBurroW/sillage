@@ -15,7 +15,7 @@ import { assessWorktree, defaultBase, listWorktrees, parseWorktreeList, Worktree
 import { backfillCommandPaths } from '../src/worktrees/backfill.js'
 import { WorktreeCleanup } from '../src/worktrees/cleanup.js'
 import { WorktreeStatusService } from '../src/worktrees/status-service.js'
-import { worktreeDisplayState, type WorktreePullRequest } from '@sillage/protocol'
+import { DEFAULT_CLAUDE_CONFIG, worktreeDisplayState, type WorktreePullRequest } from '@sillage/protocol'
 import { githubRepoFromRemote as githubRepository } from '../src/git-credentials/github.js'
 import { selectPullRequest, WorktreeRemoteStatus } from '../src/worktrees/remote-status.js'
 
@@ -903,13 +903,16 @@ test('nettoyage groupé : fusionnés et introuvables partent, le reste est laiss
   write(wip, 'draft.ts', 'wip\n')
   const gone = tree('feat/gone', 'wt-gone')
   rmSync(gone, { recursive: true, force: true })
+  const newer = tree('feat/newer', 'wt-newer')
 
-  const conversation = (id: string, worktreeId: string | null, status: 'idle' | 'running') => ({
-    id, projectId: 'project', userId: 'owner', title: id, agent: 'claude' as const, config: '{}', status, worktreeId, createdAt: 1, updatedAt: 1,
+  const conversation = (id: string, worktreeId: string | null, status: 'idle' | 'running', config: object = DEFAULT_CLAUDE_CONFIG) => ({
+    id, projectId: 'project', userId: 'owner', title: id, agent: 'claude' as const, config: JSON.stringify(config), status, worktreeId, createdAt: 1, updatedAt: 1,
   })
   db.insert(conversations).values([
     conversation('lived', 'wt-done', 'idle'),
     conversation('working', 'wt-busy', 'running'),
+    // Saved by a newer version of Sillage: in no list, so the confirmation could not name it.
+    conversation('unlisted', 'wt-newer', 'idle', { agent: 'claude', model: 7 }),
     // A running supervisor at the root that wrote in the merged tree: neither blocks nor gets archived.
     conversation('supervisor', null, 'running'),
   ]).run()
@@ -928,7 +931,7 @@ test('nettoyage groupé : fusionnés et introuvables partent, le reste est laiss
   write(late, 'new.ts', 'new\n')
 
   const { items } = await cleanup.runMany(projectRow, {
-    paths: [done, busy, wip, gone, late, join(trees, 'nowhere')],
+    paths: [done, busy, wip, gone, newer, late, join(trees, 'nowhere')],
     deleteBranch: true, archiveSessions: true, stopServices: false,
   })
   const outcome = Object.fromEntries(items.map((item) => [item.name, item.outcome === 'skipped' ? `skipped:${item.reason}` : item.outcome]))
@@ -937,6 +940,7 @@ test('nettoyage groupé : fusionnés et introuvables partent, le reste est laiss
     'feat/busy': 'skipped:busy',
     'feat/wip': 'skipped:changed',
     'feat/gone': 'removed',
+    'feat/newer': 'skipped:unreadable',
     'feat/late': 'skipped:changed',
     [join(trees, 'nowhere')]: 'skipped:not_found',
   })
@@ -945,14 +949,15 @@ test('nettoyage groupé : fusionnés et introuvables partent, le reste est laiss
   // The one tree whose session got archived.
   assert.deepEqual(changes, [{ reach: 'shared', kinds: ['conversations'] }])
 
-  assert.ok(!existsSync(done) && existsSync(busy) && existsSync(wip) && existsSync(late))
+  assert.ok(!existsSync(done) && existsSync(busy) && existsSync(wip) && existsSync(newer) && existsSync(late))
   assert.equal(git(repo, 'branch', '--list', 'feat/done'), '')
-  assert.deepEqual((await listWorktrees(repo)).map((entry) => entry.path).sort(), [repo, busy, wip, late].sort())
+  assert.deepEqual((await listWorktrees(repo)).map((entry) => entry.path).sort(), [repo, busy, wip, newer, late].sort())
   for (const id of ['wt-done', 'wt-gone']) assert.ok(db.select().from(worktrees).where(sqlEq(worktrees.id, id)).get()?.removedAt)
   assert.ok(db.select().from(conversations).where(sqlEq(conversations.id, 'lived')).get()?.archivedAt)
   assert.equal(db.select().from(conversations).where(sqlEq(conversations.id, 'supervisor')).get()?.archivedAt, null)
   assert.equal(db.select().from(conversations).where(sqlEq(conversations.id, 'working')).get()?.archivedAt, null)
-  assert.deepEqual((await status.get(projectRow)).worktrees.map((entry) => entry.name).sort(), ['feat/busy', 'feat/late', 'feat/wip'])
+  assert.equal(db.select().from(conversations).where(sqlEq(conversations.id, 'unlisted')).get()?.archivedAt, null)
+  assert.deepEqual((await status.get(projectRow)).worktrees.map((entry) => entry.name).sort(), ['feat/busy', 'feat/late', 'feat/newer', 'feat/wip'])
 })
 
 test('a decision reads the tree as git has it now, not as cached before a commit and merge', async (t) => {

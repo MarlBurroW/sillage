@@ -106,6 +106,7 @@
     "test:notifications-ui": "node scripts/notifications-ui-check.mjs",
     "test:schedule-check-ui": "node scripts/schedule-check-ui-check.mjs",
     "test:automations-overview-ui": "node scripts/automations-overview-ui-check.mjs",
+    "test:unreadable-ui": "node scripts/unreadable-ui-check.mjs",
     "test:automation-cards-ui": "node scripts/automation-cards-ui-check.mjs",
     "test:schedule-ui": "node scripts/schedule-ui-check.mjs",
     "test:schedule-windows-ui": "node scripts/schedule-windows-ui-check.mjs",

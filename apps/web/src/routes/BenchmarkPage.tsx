@@ -50,6 +50,7 @@ import { formatBytes, formatMinutes } from '../lib/format'
 import { downloadText } from '../lib/download'
 import { relativeDate } from '../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
+import { useUnreadableNotice } from '../lib/unreadable'
 
 // Only people who share, continue or compare pay for these: they stay out of the page's chunk.
 const BenchmarkShareDialog = lazyWithReload(() => import('../components/benchmark/BenchmarkShareDialog'))
@@ -91,6 +92,7 @@ function BenchmarkView({ id }: { id: string }) {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { data: benchmarks, isPending, isError } = useBenchmarks()
+  const unreadable = useUnreadableNotice('benchmarks')
   const cancel = useCancelBenchmark()
   const updateSettings = useUpdateBenchmarkSettings()
   // Null while the dialog is closed: the draft is taken from the benchmark each time it opens.
@@ -159,7 +161,7 @@ function BenchmarkView({ id }: { id: string }) {
     return (
       <EmptyState
         icon={<FlaskConical size={22} />}
-        title={t('benchmark.notFound')}
+        title={unreadable ?? t('benchmark.notFound')}
         action={<Link to="/benchmarks"><Button size="sm" variant="secondary">{t('benchmark.back')}</Button></Link>}
       />
     )

@@ -11,9 +11,9 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; steps A and B (lots 1 to 4) are built.** It binds the lots at the end. Paths are shortened:
-`P/` is `packages/protocol/src/`, `D/` `packages/db/src/`, `S/` `apps/server/src/`, `T/`
-`apps/server/test/`, `A/` `apps/web/src/`.
+**Status: contract; steps A and B (lots 1 to 4) are built and reviewed, the others are to do.** It
+binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
+`packages/db/src/`, `S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
 
 Five rules decide every point the text leaves open:
 
@@ -469,7 +469,9 @@ agents too.
 
 Everything Sillage shows or logs from an agent's stderr, exit reason, stray output or errors first
 replaces the resolved values, and those of the MCP servers it was given, with `{{secret.NAME}}` or
-`[redacted]`. The transport applies it on whole lines, since a value can be cut between two chunks.
+`[redacted]`. The transport applies it on whole lines, since a value can be cut between two chunks. The
+lines of one value can still come apart: a value of several lines (a private key, a JSON credential) is
+replaced line by line, each of its lines being recognised alone.
 
 ### Command resolution
 
@@ -1108,34 +1110,44 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
   `S/scheduler/{tasks,task-scheduler}.ts`, `S/benchmarks/runner.ts`,
   `S/sessions/{agent-requests-schedules,agent-requests-sessions,live-config,session-manager}.ts`,
   `S/{restart-resume,pull-requests,exports}/service.ts`, `S/usage-limits/resume-service.ts`,
-  `S/browser/agent-access.ts`,
+  `S/browser/{agent-access,routes}.ts`, `S/user-browser/routes.ts`, `S/benchmarks/share.ts`,
+  `S/sessions/{session-relay,project-moves}.ts`, `S/worktrees/cleanup.ts`, `P/api.ts`,
+  `S/http/routes/{skill-installs,git-credentials,feature-proposals,welcome,session-messages}.ts`,
   `A/lib/{api,unreadable,conversations,schedules,benchmarks}.ts`,
-  `A/components/nav/{Navigation,AutomationsColumn,BenchmarksColumn}.tsx`,
-  `A/routes/ApiTokensSettingsPage.tsx`, both catalogs, `T/unreadable-rows.test.ts`, the web app's
-  `unreadable.test.ts`, `docs/api.md`.
+  `A/components/nav/{Navigation,ProjectColumn,DiscussionsColumn,AutomationsColumn,BenchmarksColumn}.tsx`,
+  `A/routes/{ApiTokensSettings,Schedule,Automation,Benchmarks,Benchmark}Page.tsx`, both catalogs,
+  `T/unreadable-rows.test.ts` and the tests of the files above, the web app's `unreadable.test.ts`,
+  `scripts/unreadable-ui-check.mjs`, `docs/api.md`.
 - **Work:** a conversation, schedule or benchmark whose configuration does not parse is left out of
   its list. The lists being bare arrays, the number left out goes in the response header
-  `x-sillage-unreadable`, absent when zero, and one line of the sidebar or page says it. Reading or
-  acting on such a row answers `conversation_unreadable`, `schedule_unreadable` or
-  `benchmark_unreadable`, never a 500. Loops over rows (the scheduler, the benchmark queue,
-  `reloadMcpServer`) skip it and go on: a schedule's next date advances, nothing runs, nothing is
-  announced, and it stays enabled for the newer version. A one-shot schedule has no next date: it
-  stays due. A webhook call that was queued for such a schedule is logged `launch_failed`, since it
-  would otherwise launch days later. A token whose policy **or** default configuration does not parse
-  is listed with `unreadable: true`, can be revoked, and is refused by every call, MCP included, with
-  `token_unreadable`.
+  `x-sillage-unreadable`, absent when zero, and one line of the sidebar or page says it, in place of
+  the text of an empty list or of a page not found. The line of the conversations counts those of
+  every project and of the discussions, and says so. Reading or acting on such a row answers
+  `conversation_unreadable`, `schedule_unreadable` or `benchmark_unreadable`, never a 500. Loops
+  over rows (the scheduler, the benchmark queue, `reloadMcpServer`) skip it and go on: a schedule's
+  next date advances, nothing runs, nothing is announced, and it stays enabled for the newer
+  version. A one-shot schedule has no next date: it stays due. A webhook call that was queued for
+  such a schedule is logged `launch_failed`, since it would otherwise launch days later. A token
+  whose policy **or** default configuration does not parse is listed with `unreadable: true`, can be
+  revoked, and is refused by every call, MCP included, with `token_unreadable`.
 
   Sillage itself sends messages too (a resume after a restart or a usage limit, a watched pull
   request, a card's answer, a session's message). `prepareSend` therefore refuses an unreadable
-  conversation before anything is journaled, whoever sends; the resumes and the watches leave their
-  row as it is, for the newer version to act on.
+  conversation before anything is journaled, whoever sends. What writes before it sends checks first:
+  the answer to a card is refused like a message; the resumes, offered ones included, and the watches
+  leave their row as it is, for the newer version to act on, and so do a pending move to another project
+  and the messages of other sessions, which wait in the mailbox (a day at most, as any message). The
+  bulk cleanup of worktrees leaves the tree of such a session in place, with its reason: no list could
+  name the session before archiving it.
 
   What does not read the configuration keeps answering for such a conversation: its statistics, topic,
   review guides, files, git and browser routes, and its public exports, which must stay revocable. Only
-  a new export is refused.
+  a new export is refused. The public links of a benchmark stay revocable too; deleting the row itself is
+  refused, for a benchmark as for a conversation or a schedule.
 - **Tests:** one broken row of each kind among valid ones, on every list route and on the agents'
   `list_schedules`; a due broken schedule beside a due valid one; a broken policy never means "no
-  policy"; every sender leaves the journal of a broken conversation as it was.
+  policy"; every sender leaves the journal of a broken conversation as it was; the line in each column
+  and page, on a phone too, and its removal once the rows read again (`pnpm test:unreadable-ui`).
 - **Accepted when** every list of a database holding a conversation, a schedule, a benchmark variant
   and a token with `agent = 'acp-x'` opens on this commit, and responses without a broken row are
   byte-identical, headers included.
@@ -1153,13 +1165,15 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
   [Interrupt and stop](#interrupt-and-stop). A wait for an empty group in `process-tree.ts`.
 - **Tests:** U+2028 and U+2029 inside a frame, a frame cut across chunks and inside a UTF-8
   character; a secret cut between two writes of stderr, in the log, in the exit reason and on a
-  non-JSON line; a child that ignores the end of input and SIGTERM, with a grandchild; an agent that
-  leaves on the end of input keeps the child it left in its group.
+  non-JSON line; the last line of an agent that dies while a child still holds its stderr; a child that
+  ignores the end of input and SIGTERM, with a grandchild; an agent that leaves on the end of input keeps
+  the child it left in its group; a stop asked for again signals nothing once the group is gone.
 - **Accepted when** Grok, Antigravity and Copilot tests pass unchanged with the default options.
 
 ### Lot 3. Name the six (protocol and server)
 
 - **Files:** `P/{events,capabilities,config-descriptors,agent-marks,cli-versions,session-query,quotas,api-tokens,v1}.ts`,
+  `P/markup.ts` (new, the escaping it shares with `P/session-message.ts`),
   `S/agents/{account-kits,accounts,cli-binary,cli-homes,cli-install}.ts`,
   `S/conversations/{handoff,fork}.ts`, `S/exports/render.ts`, `S/benchmarks/{share-page,share-slides}.ts`,
   `S/welcome/settings.ts`, `S/sessions/agent-requests-models.ts`,
@@ -1177,7 +1191,7 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 
 - **Files:** `A/components/AgentIcon.tsx`, `A/lib/agent-identities.ts` (new), every web file that
   imported `AGENT_LABELS` or `AGENT_META` or read `agentKindSchema.options` or `AGENT_CAPABILITIES`,
-  their tests, `docs/prototypes/status-bar/`, and
+  their tests, `S/http/routes/board-link.ts`, `S/board/responder.ts`, `docs/prototypes/status-bar/`, and
   `.agents/skills/integrate-cli/references/touchpoints.md`.
 - **Work:** replace the exports with `agentLabel`, `agentMeta` and `useAgentList()`, which return
   the six for now. Mechanical, in one lot because the exports disappear together. A list where a
@@ -1187,9 +1201,10 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 
   The maintenance form of a board linked to GitHub reads the starting settings of its agent, and an
   agent it does not know has none: it names the agent and lets another be chosen
-  (`A/components/board/BoardLinkDialog.tsx`).
+  (`A/components/board/BoardLinkDialog.tsx`). As long as nobody does, saving the other settings of the
+  board keeps that agent and its settings, and an issue opens neither a worktree nor a session for it.
 - **Tests:** existing ones; an unknown key gives itself and a neutral mark; the maintenance form of a
-  board whose agent is unknown.
+  board whose agent is unknown, its save, and an issue that would start that agent.
 - **Accepted when** the two constants are no longer exported,
   `node scripts/ui-checks.mjs --tier ci` passes without a changed expectation, and the wall, search,
   consumption, automations, benchmarks, board and token pages open on the database of lot 1.
@@ -1255,7 +1270,8 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
   fail the first prompt, a `session/list` that ignores its filter, import history.
 - **Tests:** the four outcomes and each stage; the environment order, a withheld key, `passEnv`;
   `GH_TOKEN` with the server holding one or not and the switch on or off; secrets redacted from messages
-  and stderr, MCP values included; a duplicated mode list; two passes at most.
+  and stderr, MCP values included, and one of several lines written line by line; a duplicated mode list;
+  two passes at most.
 - **Accepted when** the handshake of glm-acp-agent and kimi-code, run by hand from `/var/tmp`, matches
   the probes: ready, and sign-in.
 

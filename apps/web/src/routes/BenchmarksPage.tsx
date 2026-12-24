@@ -5,6 +5,7 @@ import { MobileNavigationButton } from '../components/MobileNavigation'
 import { Banner, Button, EmptyState } from '../components/ui'
 import { useBenchmarks } from '../lib/benchmarks'
 import { useTranslate } from '../lib/i18n'
+import { useUnreadableNotice } from '../lib/unreadable'
 
 /**
  * The benchmarks space has no list of its own: the navigation column is the list. Entering the
@@ -13,6 +14,7 @@ import { useTranslate } from '../lib/i18n'
 export function BenchmarksPage() {
   const t = useTranslate()
   const { data: benchmarks, isPending, isError } = useBenchmarks()
+  const unreadable = useUnreadableNotice('benchmarks')
 
   if (benchmarks?.[0]) return <Navigate to={benchmarkPath(benchmarks[0].id)} replace />
 
@@ -29,7 +31,7 @@ export function BenchmarksPage() {
         ) : (
           <EmptyState
             icon={<FlaskConical size={22} />}
-            title={t('benchmark.empty')}
+            title={unreadable ?? t('benchmark.empty')}
             description={t('benchmark.emptyHint')}
             action={<Link to="/benchmarks/new"><Button size="sm" icon={<Plus size={15} />}>{t('benchmark.new')}</Button></Link>}
           />

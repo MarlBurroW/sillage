@@ -8,10 +8,12 @@ import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import Fastify, { type InjectOptions } from 'fastify'
 import {
+  apiIdempotency,
   apiTokens,
   automationDeliveries,
   benchmarkRuns,
   benchmarks,
+  benchmarkShares,
   conversations,
   events,
   messageDeliveries,
@@ -28,6 +30,7 @@ import { AttachmentStore } from '../src/attachments/store.js'
 import { bearerSecret, createApiToken, resolveApiToken } from '../src/auth/api-tokens.js'
 import { AutomationReceiver } from '../src/automations/receiver.js'
 import { BenchmarkRunner } from '../src/benchmarks/runner.js'
+import { registerBrowserRoutes } from '../src/browser/routes.js'
 import type { Config } from '../src/config.js'
 import { AppEvents } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
@@ -38,8 +41,13 @@ import { registerApiTokenRoutes } from '../src/http/routes/api-tokens.js'
 import { registerAutomationRoutes } from '../src/http/routes/automations.js'
 import { registerBenchmarkRoutes } from '../src/http/routes/benchmarks.js'
 import { registerConversationRoutes } from '../src/http/routes/conversations.js'
+import { registerFeatureProposalRoutes } from '../src/http/routes/feature-proposals.js'
+import { registerGitAccessRoutes } from '../src/http/routes/git-credentials.js'
 import { registerMcpRoutes } from '../src/http/routes/mcp.js'
 import { registerScheduleRoutes } from '../src/http/routes/schedules.js'
+import { registerSessionMessageRoutes } from '../src/http/routes/session-messages.js'
+import { registerSkillInstallRoutes } from '../src/http/routes/skill-installs.js'
+import { registerWelcomeRoutes } from '../src/http/routes/welcome.js'
 import { registerV1Routes } from '../src/http/v1/index.js'
 import { LifecycleRegistry } from '../src/lifecycle/registry.js'
 import type { Notifications, OutgoingNotification } from '../src/notifications/dispatcher.js'
@@ -50,6 +58,7 @@ import { ScheduleRequests } from '../src/sessions/agent-requests-schedules.js'
 import { SessionOperations } from '../src/sessions/agent-requests-sessions.js'
 import { LiveConfig } from '../src/sessions/live-config.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
+import { registerUserBrowserSettingsRoutes } from '../src/user-browser/routes.js'
 import type { WebhookService } from '../src/webhooks/service.js'
 import { until } from './opencode-support.js'
 import { makeSessionManager } from './session-support.js'
@@ -147,6 +156,14 @@ async function harness(t: TestContext) {
   registerBenchmarkRoutes(app, ctx, runner)
   registerApiTokenRoutes(app, ctx, registry)
   registerMcpRoutes(app, ctx, undefined, { log, secrets: {} as SecretStore, sessions })
+  // The other cards someone answers, refused before anything behind them is asked.
+  registerSkillInstallRoutes(app, ctx, {} as never)
+  registerGitAccessRoutes(app, ctx, {} as never)
+  registerFeatureProposalRoutes(app, ctx, {} as never)
+  registerWelcomeRoutes(app, ctx, {} as never)
+  registerSessionMessageRoutes(app, ctx, {} as never)
+  registerBrowserRoutes(app, ctx, {} as never)
+  registerUserBrowserSettingsRoutes(app, ctx, {} as never, {} as never)
   const lifecycle = new LifecycleRegistry(app.log)
   registerV1Routes(app, ctx, services, lifecycle)
   t.after(async () => {
@@ -156,11 +173,11 @@ async function harness(t: TestContext) {
     await rm(dir, { recursive: true, force: true })
   })
 
-  const call = (method: InjectOptions['method'], url: string, payload?: object, secret = client.secret) =>
-    app.inject({ method, url, payload, headers: url.startsWith('/api/v1/') ? { authorization: `Bearer ${secret}` } : {} })
+  const call = (method: InjectOptions['method'], url: string, payload?: object, secret = client.secret, headers = {}) =>
+    app.inject({ method, url, payload, headers: url.startsWith('/api/v1/') ? { ...headers, authorization: `Bearer ${secret}` } : headers })
   const taskRow = (id: string) => db.select().from(scheduledTasks).where(eq(scheduledTasks.id, id)).get()!
   const benchmarkRun = (id: string) => db.select().from(benchmarkRuns).where(eq(benchmarkRuns.id, id)).get()!
-  return { db, ctx, log, tasks, runner, sent, announced, conversation, schedule, benchmark, token, call, taskRow, benchmarkRun }
+  return { db, ctx, log, tasks, runner, sent, announced, conversation, schedule, benchmark, client, token, call, taskRow, benchmarkRun }
 }
 
 test('one unreadable row leaves its list readable, and the header counts it', async (t) => {
@@ -198,7 +215,7 @@ test('reading or acting on an unreadable row says why, and changes nothing', asy
   h.schedule('bad', NEWER_AGENT, NEWER_CONFIG)
   h.benchmark('bad', NEWER_VARIANTS)
   h.db.insert(benchmarkRuns).values({ id: 'pending', benchmarkId: 'bad', variantId: 'v1', repetition: 1, status: 'pending' }).run()
-  const stored = () => [conversations, scheduledTasks, benchmarks, benchmarkRuns].map((table) => h.db.select().from(table).all())
+  const stored = () => [conversations, events, scheduledTasks, benchmarks, benchmarkRuns].map((table) => h.db.select().from(table).all())
   const before = stored()
 
   const cases: [NonNullable<InjectOptions['method']>, string, object?][] = [
@@ -210,6 +227,14 @@ test('reading or acting on an unreadable row says why, and changes nothing', asy
     ['POST', '/api/conversations/bad/fork', { throughSeq: 1 }],
     ['POST', '/api/conversations/bad/interrupt'],
     ['POST', '/api/conversations/bad/mcp-installs/request', { decision: 'declined' }],
+    ['POST', '/api/conversations/bad/skill-installs/request', { decision: 'declined' }],
+    ['POST', '/api/conversations/bad/git-access/request', { outcome: 'dismissed' }],
+    ['POST', '/api/conversations/bad/browser/signin/request', { outcome: 'dismissed' }],
+    ['POST', '/api/conversations/bad/user-browser-offers/request/dismiss'],
+    ['POST', '/api/conversations/bad/feature-proposals/request', { outcome: 'declined' }],
+    ['POST', '/api/conversations/bad/welcome/request', { outcome: 'skipped' }],
+    ['POST', '/api/conversations/bad/session-messages/message/release'],
+    ['DELETE', '/api/conversations/bad/session-messages/message'],
     ['DELETE', '/api/conversations/bad'],
     ['GET', '/api/v1/tasks/bad'],
     ['GET', '/api/v1/tasks/bad/events'],
@@ -233,8 +258,21 @@ test('reading or acting on an unreadable row says why, and changes nothing', asy
     assert.equal(response.statusCode, 409, `${method} ${url}: ${response.body}`)
     assert.equal((response.json() as { error: { code: string } }).error.code, `${kind}_unreadable`, `${method} ${url}`)
   }
+  // An API client asking again for the task it created.
+  h.db.insert(apiIdempotency).values({ tokenId: h.client.row.id, key: 'key', conversationId: 'bad', createdAt: 1 }).run()
+  const replayed = await h.call('POST', '/api/v1/projects/project/tasks', { prompt: 'Hello' }, h.client.secret, { 'idempotency-key': 'key' })
+  assert.equal((replayed.json() as { error: { code: string } }).error?.code, 'conversation_unreadable', replayed.body)
   assert.deepEqual(stored(), before)
   assert.deepEqual(h.sent, [])
+})
+
+test('the public link of an unreadable benchmark can still be revoked', async (t) => {
+  const h = await harness(t)
+  h.benchmark('bad', NEWER_VARIANTS)
+  h.db.insert(benchmarkShares).values({ id: 'link', benchmarkId: 'bad', userId: 'owner', title: 'Shared', createdAt: 1 }).run()
+  const revoked = await h.call('DELETE', '/api/benchmarks/bad/share/link')
+  assert.equal(revoked.statusCode, 204, revoked.body)
+  assert.ok(h.db.select().from(benchmarkShares).get()!.revokedAt)
 })
 
 test('no message enters an unreadable conversation, whoever sends it, and no copy of it is made', async (t) => {

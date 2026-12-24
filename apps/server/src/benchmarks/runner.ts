@@ -1106,9 +1106,15 @@ export class BenchmarkRunner {
 
   /** The account's own benchmark; one a newer version saved answers `benchmark_unreadable`. */
   load(id: string, userId: string): BenchmarkRow {
+    const row = this.owned(id, userId)
+    readVariants(row.variants)
+    return row
+  }
+
+  /** The same without reading its variants: whoever saved the benchmark, its public links can be revoked. */
+  owned(id: string, userId: string): BenchmarkRow {
     const row = this.ctx.db.select().from(benchmarks).where(and(eq(benchmarks.id, id), eq(benchmarks.userId, userId))).get()
     if (!row) throw notFound('benchmark_not_found', 'Benchmark not found.')
-    readVariants(row.variants)
     return row
   }
 }

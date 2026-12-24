@@ -66,6 +66,7 @@ import { useTranslate, type MessageKey } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
 import { useAutomationPaths, useSchedules, useUpdateSchedule } from '../lib/schedules'
 import { ScheduleTaskPage } from './SchedulePage'
+import { useUnreadableNotice } from '../lib/unreadable'
 import { useUserSettings } from '../lib/user-settings'
 import { NotificationMuteToggle } from '../components/notifications/NotificationMuteToggle'
 
@@ -142,6 +143,7 @@ export function AutomationPage() {
   const t = useTranslate()
   const paths = useAutomationPaths()
   const { data: schedules, isPending } = useSchedules()
+  const unreadable = useUnreadableNotice('schedules')
   const task = schedules?.find((entry) => entry.id === taskId)
 
   if (isPending) return <p className="p-6 text-sm text-ink-faint">{t('schedule.loading')}</p>
@@ -150,7 +152,7 @@ export function AutomationPage() {
       <div className="p-6">
         <EmptyState
           icon={<Webhook size={22} />}
-          title={t('automation.notFound')}
+          title={unreadable ?? t('automation.notFound')}
           action={<Link className="text-sm text-accent hover:underline" to={paths.list}>{t('automation.back')}</Link>}
         />
       </div>

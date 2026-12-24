@@ -232,8 +232,8 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
               // A dead project link must not claim there are no projects at all.
               <p className="px-4 py-4 text-sm text-ink-faint">{t(projects.length === 0 ? 'shell.projects.empty' : 'project.notFound')}</p>
             )}
-            {/* Counted over every conversation: which project a missing one belongs to is not told. */}
-            {unreadable && (listed === 'discussions' || project) ? <p role="status" className="shrink-0 px-5 py-3 text-xs text-ink-faint">{unreadable}</p> : null}
+            {/* One count for every project and the discussions, as the line says: where a missing one belongs is not told. */}
+            {unreadable && (listed === 'discussions' || project) ? <p role="status" className="shrink-0 px-5 pt-3 pb-[max(0.75rem,var(--sg-safe-bottom))] text-xs text-ink-faint">{unreadable}</p> : null}
           </nav>
         ) : null}
       </div>

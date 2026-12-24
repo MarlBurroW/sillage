@@ -192,6 +192,23 @@ test('pending moves survive recovery, reject lost access, and never apply twice'
   assert.ok(h.db.select().from(conversationProjectMoves).all().find(move => move.conversationId === 'other')?.error)
 })
 
+test('a pending move of a session a newer version saved waits for that version', async t => {
+  const h = await harness(t)
+  await requestProjectMove(h.db, 'session', 'owner', 'target')
+  const { config } = h.row()
+  h.db.update(conversations).set({ config: '{"agent":"codex","model":7}' }).run()
+  const stored = () => [conversations, conversationProjectMoves, events].map(table => h.db.select().from(table).all())
+  const before = stored()
+  await assert.rejects(h.sessions.sendMessage('session', 'message', 'Go on'), { code: 'conversation_unreadable' })
+  await h.sessions.applyPendingProjectMoves()
+  assert.deepEqual(stored(), before)
+  assert.equal(h.stops(), 0)
+
+  h.db.update(conversations).set({ config }).run()
+  await h.sessions.applyPendingProjectMoves()
+  assert.equal(h.row().projectId, 'target')
+})
+
 test('old screenshots stay readable, old checkpoints cannot restore into the new project, and stale editors cannot overwrite it', async t => {
   const h = await harness(t)
   const image = join(h.root, 'source', 'photo.png')
