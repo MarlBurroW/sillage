@@ -106,6 +106,18 @@ test('an agent whose input broke is ended with its group', posix, async (t) => {
   assert.deepEqual([client.pid!, ...children].filter(running), [])
 })
 
+test('an agent that breaks its input as it leaves is reported by its exit', posix, async (t) => {
+  let left!: (last: [code: number | null, stderr: string]) => void
+  const exit = new Promise((resolve) => { left = resolve })
+  const { client } = await agent(t, `
+    require('node:fs').closeSync(0)
+    setTimeout(() => process.stderr.write('no licence', () => process.exit(7)), 100)
+    ready()
+  `, { redact: (text) => text, onExit: (...last) => left(last) })
+  await assert.rejects(client.request('session/new', {}), { message: 'test stopped (code 7): no licence' })
+  assert.deepEqual(await exit, [7, 'no licence\n'])
+})
+
 test('a group whose end is not confirmed rejects the stop, which can be asked for again', posix, async (t) => {
   const logs = captureProcessLogs(t)
   const { client, children } = await agent(t, `${LINGER}; ready(await start(${JSON.stringify(`${IGNORE_SIGTERM};${LINGER}`)}))`)

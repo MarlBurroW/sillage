@@ -44,6 +44,8 @@ const MEMORY_ROOT = GLOBAL && DB_PATH ? (PERSONAL ? process.env.SILLAGE_MCP_MEMO
 /** Global write identity: configured username or the database's sole account. */
 const USER_NAME = process.env.SILLAGE_MCP_USER ?? ''
 const API_TOKEN_ID = process.env.SILLAGE_MCP_TOKEN_ID ?? ''
+/** Set for an agent an administrator added: it may accept this server and never start it, so the server says that it was. */
+const ANNOUNCE = process.env.SILLAGE_MCP_ANNOUNCE === '1'
 /**
  * Tools of the families switched off for this session's project (`AgentToolFamily` in
  * `packages/protocol/src/agent-tools.ts`), computed by the daemon so this file needs no copy of the
@@ -203,6 +205,7 @@ const REQUEST_WAIT_MS = {
   create_worktree: 60000,
   read_review_change: 30000,
   publish_review_guide: 60000,
+  mcp_started: 15000,
   watch_pull_request: 15000,
   list_pull_request_watches: 15000,
   update_pull_request_watch: 15000,
@@ -4291,6 +4294,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
         serverInfo: { name: 'sillage', version: '1' },
       },
     })
+    if (ANNOUNCE) requestDaemon('mcp_started', {}).catch((err) => log(`announcing the start failed: ${err.message}`))
     return
   }
 

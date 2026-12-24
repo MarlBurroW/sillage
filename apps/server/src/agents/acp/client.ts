@@ -19,6 +19,9 @@ const TERM_AFTER_MS = 2_000
 const KILL_AFTER_MS = 5_000
 const GIVE_UP_AFTER_MS = 7_000
 
+/** How long a broken input waits for the exit it most often comes from. */
+const EXIT_AFTER_BROKEN_INPUT_MS = 1_000
+
 /** Retains RPC codes: agent rejections are not transport failures. */
 export class AcpRpcError extends Error {
   /** `codeSent` is false when the agent's error held no code: `code` then only stands in for it. */
@@ -55,9 +58,9 @@ export interface AcpClientOptions {
   /**
    * Hides secrets in what the agent writes outside the protocol: its stderr, hence the exit reason and
    * what `onStderr` and `onExit` receive, and the output lines that are no frame. It is given whole
-   * lines, since a value can be cut between two chunks, but not always all of those a value spans: one
-   * of several lines (a private key) has to be recognised by each of them. Frames are left to whoever
-   * reads them, the errors the agent answers included.
+   * lines, since a value can be cut between two chunks, and at the end what follows the last one; but
+   * not always all the lines a value spans: one of several (a private key) has to be recognised by each
+   * of them. Frames are left to whoever reads them, the errors the agent answers included.
    */
   redact?: (text: string) => string
   /**
@@ -133,7 +136,8 @@ export class AcpClient {
 
     const { redact } = options
     const stderr = redact ? readLines(this.child.stderr, (lines) => this.keepStderr(`${redact(lines.join('\n'))}\n`)) : null
-    if (stderr) this.stopReading.push(stderr.stop)
+    // The last words of an agent may have no line end, where a frame cut short is worth nothing.
+    if (stderr) this.stopReading.push(() => { stderr.flush(); stderr.stop() })
     else this.child.stderr.on('data', (chunk: Buffer) => this.keepStderr(chunk.toString()))
 
     this.stopReading.push(readLines(this.child.stdout, (lines) => {
@@ -148,7 +152,11 @@ export class AcpClient {
       this.fail(new Error(`${options.label} stopped (code ${code ?? 'unknown'})${reason ? `: ${reason}` : '.'}`), code)
     })
     this.child.on('error', (error) => this.fail(error))
-    this.child.stdin.on('error', (error) => this.fail(error))
+    this.child.stdin.on('error', (error) => {
+      if (!options.group) this.fail(error)
+      // The exit says more than EPIPE does: its code, and what the agent wrote before it left.
+      else detach(exitsWithin(this.exited, EXIT_AFTER_BROKEN_INPUT_MS).then(() => this.fail(error)), 'waiting for the exit of an ACP agent')
+    })
   }
 
   get pid(): number | undefined {

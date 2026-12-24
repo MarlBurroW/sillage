@@ -779,6 +779,8 @@ export const agentRequests = sqliteTable(
         // A guided review's reading session: the change it reads and the guide it writes (card 361).
         'read_review_change',
         'publish_review_guide',
+        // Not a tool: the server says that the agent it was given to started it (docs/ACP-AGENTS.md).
+        'mcp_started',
       ],
     }).notNull(),
     /** Tool arguments as JSON, exactly as supplied by the agent. */

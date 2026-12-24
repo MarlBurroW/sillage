@@ -14,11 +14,12 @@ import {
 } from '@sillage/db'
 import {
   ACP_AGENT_KEY, NO_CAPABILITIES, defaultConfigFor,
-  type AcpAgentKey, type AcpHandshake, type AcpInstall, type AcpLaunch, type AcpOption, type AgentKind, type SillageEvent,
+  type AcpAgentKey, type AcpHandshake, type AcpInstall, type AcpLaunch, type AcpOption, type AgentKind, type AgentModelsDto, type ProjectCommandsDto, type SillageEvent,
 } from '@sillage/protocol'
 import { AcpAgents, type AcpCheck, type AcpCheckLaunch, type AcpCheckResult, type AcpSignInForm } from '../src/acp-agents/service.js'
 import { AcpAdapter } from '../src/agents/acp/generic/adapter.js'
 import { GenericAcpBinary } from '../src/agents/acp/generic/binary.js'
+import { checkAgent } from '../src/agents/acp/generic/handshake.js'
 import { CliInstaller } from '../src/agents/cli-install.js'
 import { createAgentRegistry, type AddedAgents } from '../src/agents/registry.js'
 import { RunnerExitTimeout } from '../src/agents/session-close.js'
@@ -303,6 +304,51 @@ test('a check that fails says why and keeps the last answer', async (t) => {
     h.fake.calls.at(-1)!.answer(ready(agent!.revision))
     await check
   }
+})
+
+test('what the scripted agent answers the real check is stored whole, and served to everyone', async (t) => {
+  const h = await harness(t, { fake: { calls: [], check: checkAgent } })
+  const scenario = join(h.dir, 'scenario.json')
+  const answers = (says: object) => writeFile(scenario, JSON.stringify({
+    initialize: { agentInfo: { name: 'goose', version: '1.64.0' }, agentCapabilities: { loadSession: true, sessionCapabilities: { list: {} } }, authMethods: [{ id: 'login', name: 'Log in', type: 'terminal', args: ['login'] }] }, ...says,
+  }))
+  await answers({
+    session: {
+      configOptions: [
+        { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: 'small', options: [{ name: 'Cloud', options: [{ value: 'small', name: 'Small', description: 'Fast, on sk-live-0123456789' }, { value: 'large', name: 'Large' }] }] },
+        { id: 'web', name: 'Web search', type: 'boolean', currentValue: true },
+      ],
+      modes: { currentModeId: 'auto', availableModes: [{ id: 'auto', name: 'Auto' }, { id: 'approve', name: 'Approve' }] },
+    },
+    commands: [{ name: 'plan', description: 'Plans on sk-live-0123456789', input: { hint: '<goal>' } }],
+  })
+  h.secrets.put('KEY', 'sk-live-0123456789')
+  const launch = { ...LAUNCH, args: [fileURLToPath(new URL('./fixtures/acp-agent.mjs', import.meta.url)), scenario], env: { KEY: '{{secret.KEY}}' } }
+  h.agents.create('Goose', launch)
+  assert.equal((await h.agents.check(GOOSE)).outcome, 'ready')
+
+  const { models, modes, options } = (await h.call('GET', `/api/agents/${GOOSE}/models`)).json<AgentModelsDto>()
+  assert.deepEqual(models.map(({ value, displayName, isDefault, group }) => [value, displayName, isDefault, group]), [['small', 'Small', true, 'Cloud'], ['large', 'Large', false, 'Cloud']])
+  assert.equal(options![0]!.choices[0]!.description, 'Fast, on {{secret.KEY}}')
+  assert.deepEqual(modes.map(({ mode, label }) => [mode, label]), [['auto', 'Auto'], ['approve', 'Approve']])
+  assert.deepEqual(options!.map(({ id, role, source, current }) => [id, role, source, current]), [['model', 'model', 'config', 'small'], ['web', 'other', 'config', true], ['legacy-mode', 'mode', 'legacy-mode', 'auto']])
+  const { commands } = (await h.call('GET', `/api/projects/p/commands?agent=${GOOSE}`)).json<ProjectCommandsDto>()
+  assert.deepEqual(commands, [{ name: 'plan', description: 'Plans on {{secret.KEY}}', argumentHint: '<goal>', aliases: [] }])
+  const [agent] = h.agents.list()
+  assert.deepEqual([h.agents.state(agent!), agent!.unreadable, agent!.signInForms], ['ready', false, [{ methodId: 'login', command: null, args: ['login'], env: {} }]])
+
+  // No session, no lists: those of the last one stay.
+  await answers({ signIn: { error: { code: -32000, message: 'Authentication required' }, variable: 'NEVER_SET' } })
+  assert.equal((await h.agents.check(GOOSE)).outcome, 'sign_in')
+  const refused = h.agents.list()[0]!
+  assert.deepEqual([h.agents.state(refused), refused.handshake!.options, refused.handshake!.commands], ['sign_in_required', options, commands])
+  await answers({ stderr: 'sk-live-0123456789 refused\n', exit: 3 })
+  assert.equal((await h.agents.check(GOOSE)).outcome, 'failed')
+  assert.deepEqual([h.agents.state(h.agents.list()[0]!), h.agents.list()[0]!.failure?.stderr], ['check_failed', '{{secret.KEY}} refused'])
+  assert.doesNotMatch(JSON.stringify(h.row()), /sk-live/u, 'a secret the agent repeats is not stored')
+  h.secrets.delete('KEY')
+  await h.agents.check(GOOSE)
+  assert.deepEqual([h.agents.list()[0]!.failure?.code, h.agents.list()[0]!.failure?.stage], ['agent_secret_missing', 'command'])
 })
 
 test('an edit replaces the check in progress, whose callers get the answer of the new definition', async (t) => {

@@ -123,7 +123,7 @@ function trackTimers(): Timers {
  * in reverse, the daemon's first. Compared whole, so a service added, dropped or moved shows here.
  */
 export const DAEMON_ORDER = [
-  ['previews'], ['memoryScopes'], ['terminals'], ['sessions', 'browsers', 'parakeet'], ['accountLogins'],
+  ['previews'], ['memoryScopes'], ['terminals'], ['sessions', 'browsers', 'parakeet'], ['accountLogins'], ['acpAgents'],
   ['webhooks', 'scheduler', 'relay', 'agentRequests', 'tasks', 'benchmarks', 'board', 'decisions', 'usageLimits', 'restartResumes', 'pullRequests', 'reviewGuides', 'prices', 'storage', 'background', 'journalCopies'],
 ]
 export const HTTP_ORDER = [

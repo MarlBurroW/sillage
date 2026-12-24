@@ -595,8 +595,9 @@ export class AgentRequests {
         // Written by `sillage-mcp.mjs`, outside the type graph, or by another daemon version: an
         // unknown kind says so. It used to fall through to the model catalog, which read as a
         // tool silently returning the wrong answer. `webhook_launch` rows are written settled by the
-        // scheduler and never come here; a new kind without a branch above fails to compile.
-        const unhandled: 'webhook_launch' = request.kind
+        // scheduler and never come here, and no session asks its server for `mcp_started` yet; a new
+        // kind without a branch above fails to compile.
+        const unhandled: 'webhook_launch' | 'mcp_started' = request.kind
         throw new Refusal(`Sillage does not handle “${String(unhandled)}” requests. It may need updating.`)
       }
     } catch (err) {

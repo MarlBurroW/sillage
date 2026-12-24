@@ -491,9 +491,13 @@ agents too.
 
 Everything Sillage shows or logs from an agent's stderr, exit reason, stray output or errors first
 replaces the resolved values, and those of the MCP servers it was given, with `{{secret.NAME}}` or
-`[redacted]`. The transport applies it on whole lines, since a value can be cut between two chunks. The
-lines of one value can still come apart: a value of several lines (a private key, a JSON credential) is
-replaced line by line, each of its lines being recognised alone.
+`[redacted]`. A resolved MCP server no longer says which of its values was a secret: all are
+replaced, except those under 8 characters whose name and form say nothing of a credential (`1`,
+`true`). The transport applies it on whole lines, since a value can be cut between two chunks. The
+lines of one value can still come apart: a value of several lines (a private key, a JSON credential)
+is replaced line by line, each of its lines being recognised alone. The words of what an agent lists
+(names, descriptions, groups) are replaced too, before they are stored or journaled; its IDs and values
+are kept as they are, since they go back to it.
 
 ### Command resolution
 
@@ -734,12 +738,15 @@ What counts as applied depends on what can be read back:
   `current_mode_update` says otherwise.
 
 When the agent refuses a value, or reports another one, the conversation's configuration takes the
-value really in force and a notice says so with the agent's reason
-(`acp_option_not_applied`: "Goose kept Auto; it did not switch to Approve"). The composer never
-shows a mode that does not apply. `''` stays `''`, with the current value beside it ("Agent's
-choice: Auto"): in a conversation, the one its session reported; in a draft, the one of the last
-check. Options are applied again after each reopening, and live between turns. A change
-of MCP servers, skills or folders restarts the process before the next turn.
+value really in force and a notice says so with the agent's reason (`acp_option_not_applied`: "Goose
+kept Auto; it did not switch to Approve"). So does a value the option no longer lists. An option the
+session does not have at all is left as chosen, without a notice: it may come back with another
+model. The composer never shows a mode that does not apply. `''` stays `''`, with the current value
+beside it ("Agent's choice: Auto"): in a conversation, the one its session reported; in a draft, the
+one of the last check. A chip shows the value alone, which a phone would otherwise cut; its tooltip,
+its accessible name and the menus say whose choice it is. Options are applied again after each
+reopening, and live between turns. A change of MCP servers, skills or folders restarts the process
+before the next turn.
 
 Setting an option may change the agent's own default on the machine; that is the agent's choice,
 not verified, and the page says so.
@@ -1184,15 +1191,18 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 - **Work:** split frames on `\n` only. Optional `initialize` timeout and capability set (for a
   caller that omits `fs` and `terminal`). Optional `redact(text)`, applied to whole lines of stderr
   before they are logged or kept, to the exit reason and to the non-JSON lines of the output. With it,
-  `onStderr` receives whole lines only: a sign-in address printed without a line end waits for one
-  (lot 16). The errors an agent answers are not redacted here but by whoever reads them (lots 7 and 8).
-  An `AcpRpcError` says whether the agent really sent its code. Optional group stop, as described under
-  [Interrupt and stop](#interrupt-and-stop). A wait for an empty group in `process-tree.ts`.
+  `onStderr` receives whole lines, then what follows the last one when the client closes or the agent
+  exits: a sign-in address printed without a line end waits until then (lot 16). The errors an agent
+  answers are not redacted here but by whoever reads them (lots 7 and 8). An `AcpRpcError` says whether
+  the agent really sent its code. Optional group stop, as described under
+  [Interrupt and stop](#interrupt-and-stop); with it, an input the agent broke waits 1 s for its exit,
+  which says why. A wait for an empty group in `process-tree.ts`.
 - **Tests:** U+2028 and U+2029 inside a frame, a frame cut across chunks and inside a UTF-8
   character; a secret cut between two writes of stderr, in the log, in the exit reason and on a
-  non-JSON line; the last line of an agent that dies while a child still holds its stderr; a child that
-  ignores the end of input and SIGTERM, with a grandchild; an agent that leaves on the end of input keeps
-  the child it left in its group; a stop asked for again signals nothing once the group is gone.
+  non-JSON line; a last line without an end; the last line of an agent that dies while a child still
+  holds its stderr; an agent that breaks its input as it leaves; a child that ignores the end of input
+  and SIGTERM, with a grandchild; an agent that leaves on the end of input keeps the child it left in
+  its group; a stop asked for again signals nothing once the group is gone.
 - **Accepted when** Grok, Antigravity and Copilot tests pass unchanged with the default options.
 
 ### Lot 3. Name the six (protocol and server)
@@ -1275,7 +1285,7 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
   who writes the handshake. `AgentStartError` carries the code and the member's sentence, for the API
   as for the journal. The check itself is a function given to the service, `(launch, signal) => Promise<AcpCheckResult>` (the `AcpCheckDto` and the sign-in forms that stay
   on the server; the type is in `service.ts`): its tests use a fake one while lot 7 writes the real one,
-  and lot 12 joins them. `createRunner` throws until lot 8.
+  which `composition.ts` gives it and one test runs through it. `createRunner` throws until lot 8.
 - **Tests:** collisions; rename keeps the key; removal erases command, environment, installation,
   handshake and failure; it is refused for a turn, a start, a queued message and background work, and
   waits for the exit of an idle process before it deletes anything; restoration counts; removed,
@@ -1289,7 +1299,9 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 ### Lot 7. Scripted agent, environment, handshake and options
 
 - **Files:** `T/fixtures/acp-agent.mjs`, `S/agents/acp/generic/{launch-env,handshake,options,redact}.ts`,
-  `S/mcp/sillage-mcp.mjs` (announces its `initialize` when its environment asks for it),
+  `S/mcp/sillage-mcp.mjs` (announces its `initialize` with `SILLAGE_MCP_ANNOUNCE=1`), the request kind
+  it sends, `mcp_started`, in `D/schema.ts` and `S/sessions/agent-requests.ts`,
+  `S/agents/acp/{content,client}.ts` (the last lines of an agent that leaves) with the client's tests,
   `T/{acp-handshake,acp-options,acp-launch-env,acp-redact}.test.ts`.
 - **Work:** pure modules that take a resolved launch and return a value, the check with the signature
   given in lot 6; no database. The fixture is
@@ -1302,7 +1314,8 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
   fail the first prompt, a `session/list` that ignores its filter, import history.
 - **Tests:** the four outcomes and each stage; the environment order, a withheld key, `passEnv`;
   `GH_TOKEN` with the server holding one or not and the switch on or off; secrets redacted from messages
-  and stderr, MCP values included, and one of several lines written line by line; a duplicated mode list;
+  and stderr, MCP values included, and one of several lines written line by line, and from the words of
+  what it lists; the last line of stderr without an end; a duplicated mode list;
   two passes at most.
 - **Accepted when** the handshake of glm-acp-agent and kimi-code, run by hand from `/var/tmp`, matches
   the probes: ready, and sign-in.
@@ -1318,7 +1331,11 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 - **Work:** everything under [Runner](#runner) except reopening and automatic resume: a session that
   cannot be reopened fails with `acp_start_failed` until lot 9. `overviewParts()` and the digests per
   part; start errors journaled as they are by `MessageDelivery` and the queue; `ghReceivesSillageToken`
-  decided by the switch.
+  decided by the switch; `sessionGitEnv` given to `launchEnv` as its `session` callback, on the
+  environment it receives; `SILLAGE_MCP_ANNOUNCE=1` for the `sillage` server of an added agent, and the
+  `mcp_started` request it sends, which the daemon refuses until then. As in the check, stderr is read
+  one turn of the event loop after a refused request, then the client closed, or its last lines are
+  missing; `redactWords` passes over the options, commands and identity a session journals or reports.
 - **Tests:** the runner contract with `'acp'` in its ten steps; each frame of the table; the exact text
   of a reply that follows a mode change and an opening banner; instructions sent once, again on a
   changed digest, never with a command, and **not** after a memory write between two messages; servers

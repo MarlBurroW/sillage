@@ -179,7 +179,7 @@ test('the last line of a launcher that dies is kept while its child still holds 
   assert.equal(logs.map((line) => line.stderr).filter(Boolean).join('\n'), tail.trimEnd())
 })
 
-test('a sign-in client receives its stderr redacted, and a closed one drops the line it was reading', async (t) => {
+test('a sign-in client receives its stderr redacted, the line a stop cuts short included, and nothing after', async (t) => {
   const logs = captureProcessLogs(t)
   const agent = `
     process.stdin.on('end', () => process.stderr.write(' and the rest', () => process.exit())).resume()
@@ -191,7 +191,7 @@ test('a sign-in client receives its stderr redacted, and a closed one drops the 
     client = new AcpClient({ label: 'login', binary: process.execPath, args: ['-e', agent], redact, onStderr: (text) => { heard += text }, onNotification: () => resolve() })
   })
   await client.closeAndWait()
-  assert.equal(heard, 'using [redacted]\n')
+  assert.equal(heard, 'using [redacted]\nunfinished\n')
   assert.deepEqual(logs, [])
 })
 
