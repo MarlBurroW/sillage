@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 import { AcpClient, type AcpClientOptions } from '../src/agents/acp/client.js'
 import { RunnerExitTimeout } from '../src/agents/session-close.js'
 import { captureProcessLogs } from './log-support.js'
@@ -46,6 +47,18 @@ async function agent(t: TestContext, script: string, options: Partial<AcpClientO
   })
   killAfter(t, client.pid!, ...children)
   return { client, children }
+}
+
+/** Waits until nobody has this PID, or this group when negative, once killed: a zombie still holds both. */
+async function forgotten(pid: number): Promise<void> {
+  try {
+    for (;;) {
+      process.kill(pid, 0)
+      await delay(10)
+    }
+  } catch {
+    // Free for someone else.
+  }
 }
 
 test('a stop ends the whole group, and only then resolves', posix, async (t) => {
@@ -119,6 +132,25 @@ test('a group whose end is not confirmed rejects the stop, which can be asked fo
   after.mock.restore()
 })
 
+test('a group that ended since its stop gave up is not signalled again', posix, async (t) => {
+  captureProcessLogs(t)
+  const { client } = await agent(t, `${IGNORE_SIGTERM}; ${LINGER}; ready()`)
+  const kill = process.kill.bind(process)
+  const stuck = t.mock.method(process, 'kill', (pid: number, signal?: string | number) => signal === 'SIGKILL' ? true : kill(pid, signal))
+  await assert.rejects(client.closeAndWait(), RunnerExitTimeout)
+  stuck.mock.restore()
+
+  kill(client.pid!, 'SIGKILL')
+  await forgotten(-client.pid!)
+  const signals: unknown[] = []
+  t.mock.method(process, 'kill', (pid: number, signal?: string | number) => {
+    if (signal !== 0) signals.push([pid, signal])
+    return kill(pid, signal)
+  })
+  await client.closeAndWait()
+  assert.deepEqual(signals, [], 'its PID may belong to someone else')
+})
+
 test('on Windows the tree is ended by taskkill, once the agent had time to leave', posix, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-acp-taskkill-'))
   const { platform, env: { PATH } } = process
@@ -143,4 +175,14 @@ test('on Windows the tree is ended by taskkill, once the agent had time to leave
   assert.ok(performance.now() - started >= 4_900)
   assert.equal(existsSync(join(dir, 'signalled')), false)
   assert.equal(await readFile(join(dir, 'called'), 'utf8'), `/pid ${client.pid} /T /F\n`)
+
+  // One taskkill could not end, and which left by itself before the stop was asked for again.
+  await writeFile(join(dir, 'taskkill'), `#!/bin/sh\necho "$@" >> '${dir}/calls'\n`, { mode: 0o755 })
+  captureProcessLogs(t)
+  const { client: stuck } = await agent(t, `${LINGER}; ready()`)
+  await assert.rejects(stuck.closeAndWait(), RunnerExitTimeout)
+  process.kill(stuck.pid!, 'SIGKILL')
+  await forgotten(stuck.pid!)
+  await stuck.closeAndWait()
+  assert.equal(await readFile(join(dir, 'calls'), 'utf8'), `/pid ${stuck.pid} /T /F\n`)
 })

@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import { RunnerExitTimeout } from '../src/agents/session-close.js'
 import { AcpClient, AcpRpcError } from '../src/agents/acp/client.js'
 import { captureProcessLogs } from './log-support.js'
+import { killAfter } from './process-support.js'
 
 test('ACP shutdown waits for the CLI to flush while its descendant still owns the output pipes', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'sillage-acp-shutdown-'))
@@ -162,6 +163,20 @@ test('a secret cut between two writes leaves neither in the log nor in the exit 
   assert.equal(logs.map((line) => line.stderr).filter(Boolean).join('\n'), tail.trimEnd())
   assert.deepEqual(logs.map((line) => line.line).filter(Boolean), [`${'-'.repeat(190)}[redacted]`])
   assert.doesNotMatch(JSON.stringify(logs), /sk-|0123456789/u)
+})
+
+test('the last line of a launcher that dies is kept while its child still holds stderr', async (t) => {
+  const logs = captureProcessLogs(t)
+  const agent = `
+    const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30_000)'], { stdio: ['ignore', 'ignore', 'inherit'] })
+    process.stderr.write('child ' + child.pid + '\\nfatal: ${SECRET} was refused', () => process.exit(1))
+  `
+  let tail = ''
+  const client = new AcpClient({ label: 'test', binary: process.execPath, args: ['-e', agent], redact, onExit: (_code, stderr) => { tail = stderr } })
+  await assert.rejects(client.initialize({ name: 'test', version: '1' }), /^Error: test stopped \(code 1\): child \d+\nfatal: \[redacted\] was refused$/u)
+  killAfter(t, Number(/\d+/u.exec(tail)![0]))
+  assert.match(tail, /^child \d+\nfatal: \[redacted\] was refused\n$/u)
+  assert.equal(logs.map((line) => line.stderr).filter(Boolean).join('\n'), tail.trimEnd())
 })
 
 test('a sign-in client receives its stderr redacted, and a closed one drops the line it was reading', async (t) => {

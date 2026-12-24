@@ -55,8 +55,9 @@ export interface AcpClientOptions {
   /**
    * Hides secrets in what the agent writes outside the protocol: its stderr, hence the exit reason and
    * what `onStderr` and `onExit` receive, and the output lines that are no frame. It is given whole
-   * lines, since a value can be cut between two chunks. Frames are left to whoever reads them, the
-   * errors the agent answers included.
+   * lines, since a value can be cut between two chunks, but not always all of those a value spans: one
+   * of several lines (a private key) has to be recognised by each of them. Frames are left to whoever
+   * reads them, the errors the agent answers included.
    */
   redact?: (text: string) => string
   /**
@@ -79,11 +80,11 @@ export function exitReason(stderrTail: string): string {
 }
 
 /**
- * Hands over the whole lines of `stream`, and what follows the last one once it ends; returns what
- * stops it. Cut at `\n` alone: from Node 24 on, `readline` also cuts at U+2028 and U+2029, which JSON
- * allows inside a string, and a frame holding one was lost.
+ * Hands over the whole lines of `stream`, and what follows the last one once it ends or at a `flush`;
+ * a `stop` drops it. Cut at `\n` alone: from Node 24 on, `readline` also cuts at U+2028 and U+2029,
+ * which JSON allows inside a string, and a frame holding one was lost.
  */
-function readLines(stream: Readable, onLines: (lines: string[]) => void): () => void {
+function readLines(stream: Readable, onLines: (lines: string[]) => void): { flush: () => void; stop: () => void } {
   let rest = ''
   const onData = (text: string) => {
     // Only the new text is searched: a large frame comes in hundreds of chunks.
@@ -92,10 +93,14 @@ function readLines(stream: Readable, onLines: (lines: string[]) => void): () => 
     rest = lines.pop()!
     if (lines.length > 0) onLines(lines)
   }
-  const onEnd = () => { if (rest) onLines([rest]) }
+  const flush = () => {
+    const last = rest
+    rest = ''
+    if (last) onLines([last])
+  }
   // The stream decodes, so that a character cut between two chunks stays whole.
-  stream.setEncoding('utf8').on('data', onData).on('end', onEnd)
-  return () => { stream.off('data', onData).off('end', onEnd) }
+  stream.setEncoding('utf8').on('data', onData).on('end', flush)
+  return { flush, stop: () => { rest = ''; stream.off('data', onData).off('end', flush) } }
 }
 
 export class AcpClient {
@@ -127,14 +132,17 @@ export class AcpClient {
     this.exited = new Promise((resolve) => this.child.once('exit', () => resolve()))
 
     const { redact } = options
-    if (redact) this.stopReading.push(readLines(this.child.stderr, (lines) => this.keepStderr(`${redact(lines.join('\n'))}\n`)))
+    const stderr = redact ? readLines(this.child.stderr, (lines) => this.keepStderr(`${redact(lines.join('\n'))}\n`)) : null
+    if (stderr) this.stopReading.push(stderr.stop)
     else this.child.stderr.on('data', (chunk: Buffer) => this.keepStderr(chunk.toString()))
 
     this.stopReading.push(readLines(this.child.stdout, (lines) => {
       for (const line of lines) this.handleLine(line)
-    }))
+    }).stop)
 
     this.child.on('exit', (code) => {
+      // A child that inherited stderr keeps it open: its end would come after the reason given here.
+      stderr?.flush()
       // A login service keeps its stderr private (it carries OAuth URLs), so its reason stays out.
       const reason = options.onStderr ? '' : exitReason(this.stderrTail)
       this.fail(new Error(`${options.label} stopped (code ${code ?? 'unknown'})${reason ? `: ${reason}` : '.'}`), code)
@@ -362,16 +370,19 @@ export class AcpClient {
     if (pid === undefined) return true
     // `taskkill` has no gentle signal: there, the agent gets the whole wait to leave by itself.
     const windows = process.platform === 'win32'
-    if (!this.groupSignalled) {
+    const gone = (ms: number) => windows ? exitsWithin(this.exited, ms) : groupEmptiesWithin(pid, ms)
+    if (this.groupSignalled) {
+      // Asked again: what was stuck may have ended since, and its PID belong to someone else.
+      if (await gone(0)) return true
+    } else {
       if (await exitsWithin(this.exited, windows ? KILL_AFTER_MS : TERM_AFTER_MS)) return true
       this.groupSignalled = true
       if (!windows) {
         killTree(pid, 'SIGTERM')
-        if (await groupEmptiesWithin(pid, KILL_AFTER_MS - TERM_AFTER_MS)) return true
+        if (await gone(KILL_AFTER_MS - TERM_AFTER_MS)) return true
       }
     }
     killTree(pid, 'SIGKILL')
-    const left = GIVE_UP_AFTER_MS - KILL_AFTER_MS
-    return windows ? exitsWithin(this.exited, left) : groupEmptiesWithin(pid, left)
+    return gone(GIVE_UP_AFTER_MS - KILL_AFTER_MS)
   }
 }
