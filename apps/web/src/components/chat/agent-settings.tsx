@@ -1,6 +1,6 @@
 import { useCliSignInLabel } from '../../lib/account-name'
 import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { configAccount, type AgentConfig, type AgentConfigOf, type AgentKind, type McpServerStatus } from '@sillage/protocol'
+import { builtinRow, configAccount, type AgentConfig, type AgentConfigOf, type BuiltinAgent, type McpServerStatus } from '@sillage/protocol'
 import { agentLabel } from '../../lib/agent-identities'
 import { useAgentModels, useRefreshAgentModels } from '../../lib/agents'
 import { useClaudeSandboxSupport, useRefreshClaudeSandboxSupport } from '../../lib/claude-sandbox'
@@ -37,10 +37,10 @@ export { contextMeta } from './cli-settings/shared'
  */
 
 /**
- * Each CLI's settings, one row per CLI in `cli-settings/`. Exhaustive: a CLI added to `AgentKind`
+ * Each CLI's settings, one row per CLI in `cli-settings/`. Exhaustive: a CLI added to `BuiltinAgent`
  * fails compilation here until it has its row, where an if/else chain left it without settings.
  */
-const CLI_SETTINGS: { [K in AgentKind]: (ctx: SettingsContext<AgentConfigOf<K>>) => SettingsModel } = {
+const CLI_SETTINGS: { [K in BuiltinAgent]: (ctx: SettingsContext<AgentConfigOf<K>>) => SettingsModel } = {
   claude: claudeSettings,
   codex: codexSettings,
   opencode: opencodeSettings,
@@ -49,11 +49,11 @@ const CLI_SETTINGS: { [K in AgentKind]: (ctx: SettingsContext<AgentConfigOf<K>>)
   copilot: copilotSettings,
 }
 
-/** Null for a CLI a newer server knows but this build does not: it has no settings to show. */
+/** Null for an added agent, and for a CLI a newer server knows but this build does not: neither has a row to show. */
 function settingsFor(ctx: SettingsContext<AgentConfig>): SettingsModel | null {
-  if (!Object.hasOwn(CLI_SETTINGS, ctx.config.agent)) return null
   // TypeScript cannot tie the row to the configuration's own CLI; the mapped type above does.
-  return (CLI_SETTINGS[ctx.config.agent] as (ctx: SettingsContext<AgentConfig>) => SettingsModel)(ctx)
+  const rows = CLI_SETTINGS as Record<BuiltinAgent, (ctx: SettingsContext<AgentConfig>) => SettingsModel>
+  return builtinRow(rows, ctx.config.agent)?.(ctx) ?? null
 }
 
 interface AgentSettings {

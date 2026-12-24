@@ -53,6 +53,12 @@ test('portable forks and transfers retain inherited context without exceeding th
   assert.ok(bounded.bytes <= 1000)
 })
 
+test('an added agent is named by its key on both ends of a handoff', () => {
+  const { text } = buildHandoff([{ kind: 'user', seq: 1, text: 'Continue' }], { ...SOURCE, agent: 'acp-goose' }, 'acp-cline', 1000)
+  assert.ok(text.startsWith('# Continuing a conversation with acp-goose\n'))
+  assert.ok(text.includes('previously handled by acp-goose in Sillage and now by acp-cline.'))
+})
+
 test('repli : messages du fil principal, outils avec leur sortie, tours interrompus', () => {
   const items = collectHandoffItems(journal([
     user('u1', 'Corrige le cache'),

@@ -107,10 +107,12 @@ test('moves preserve the same journal and resume every CLI with the destination 
     previous.emit({ type: 'message.completed', messageId: agent, role: 'assistant', parentToolCallId: null, blocks: [{ type: 'text', text: 'The office is painted; next fix the niche.' }] })
     previous.setStatus('idle')
     const before = h.db.select().from(events).where(eq(events.conversationId, id)).all()
+    h.db.update(conversations).set({ instructionsSent: '{"instructions":"digest"}' }).where(eq(conversations.id, id)).run()
     await h.sessions.moveToProject(id, 'owner', 'target')
     assert.equal(h.row(id).id, id)
     assert.equal(h.row(id).projectId, 'target')
     assert.equal(h.row(id).agentSessionId, null)
+    assert.equal(h.row(id).instructionsSent, null, 'the next native session has read none of them')
     assert.deepEqual(h.db.select().from(events).where(eq(events.conversationId, id)).all().slice(0, before.length), before)
     const context = h.db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, id)).get()!.text
     assert.match(context, /warm beige office/)

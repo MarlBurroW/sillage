@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import {
-  AGENT_MARKS,
+  agentMarkOf,
   agentMarkSvg,
   deliverableKind,
   niceCeiling,
@@ -15,7 +15,7 @@ import {
   type BenchmarkVariantDto,
 } from '@sillage/protocol'
 import { exportText } from '../exports/labels.js'
-import { agents, escapeHtml } from '../exports/render.js'
+import { agentName, escapeHtml } from '../exports/render.js'
 import type { RunFile } from './exportability.js'
 import {
   FRAME_SANDBOX,
@@ -555,11 +555,11 @@ export function renderBenchmarkShare(page: SharePage): string {
   const detailLine = (index: number, tag = 'span') => {
     const variant = variants[index]!
     const technicalLabel = technical(variant)
-    const real = technicalLabel === variant.label ? agents[variantAgent(variant)] : `${agents[variantAgent(variant)]} · ${technicalLabel}`
+    const real = technicalLabel === variant.label ? agentName(variantAgent(variant)) : `${agentName(variantAgent(variant))} · ${technicalLabel}`
     return named(tag, real, ' ')
   }
   // Marks cannot be swapped like text, so a blind page carries none.
-  const mark = (index: number, size: number) => (options.blind ? '' : `<span class="mark">${agentMarkSvg(AGENT_MARKS[variantAgent(variants[index]!)], size)}</span>`)
+  const mark = (index: number, size: number) => (options.blind ? '' : `<span class="mark">${agentMarkSvg(agentMarkOf(variantAgent(variants[index]!)), size)}</span>`)
 
   const repetitions = [...new Set(page.runs.map((item) => item.run.repetition))].sort((a, b) => a - b)
   const runOf = (variant: BenchmarkVariantDto, repetition: number) =>

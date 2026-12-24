@@ -4,7 +4,7 @@ import { agentLabel } from '../lib/agent-identities'
 import { useStartWelcome, useWelcomeAgents } from '../lib/welcome'
 import { AgentIcon } from '../components/AgentIcon'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { compareVersions, type AgentKind, type DesktopUpdateUnsupportedReason, type UpdatePhase } from '@sillage/protocol'
+import { compareVersions, type BuiltinAgent, type DesktopUpdateUnsupportedReason, type UpdatePhase } from '@sillage/protocol'
 import { ReleaseNote } from '../components/ReleaseNote'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { Badge, Banner, Button, ConfirmDialog, IconButton, Select } from '../components/ui'
@@ -60,7 +60,7 @@ export function AboutSection() {
 
   const navigate = useNavigate()
   const welcomeAgents = useWelcomeAgents()
-  const [chosenWelcomeAgent, setWelcomeAgent] = useState<AgentKind | null>(null)
+  const [chosenWelcomeAgent, setWelcomeAgent] = useState<BuiltinAgent | null>(null)
   const welcomeAgent = chosenWelcomeAgent && welcomeAgents.includes(chosenWelcomeAgent) ? chosenWelcomeAgent : (welcomeAgents[0] ?? null)
   const startWelcome = useStartWelcome()
   const isAdmin = user?.isAdmin ?? false
@@ -226,7 +226,7 @@ export function AboutSection() {
         <SettingsRow icon={<MessageCircleHeart size={16} />} title={t('about.tour.welcome')}>
           <div className="flex items-center gap-2">
             {welcomeAgent && welcomeAgents.length > 1 ? (
-              <Select<AgentKind>
+              <Select<BuiltinAgent>
                 placeholder={t('about.tour.welcomeAgent')}
                 value={welcomeAgent}
                 onChange={setWelcomeAgent}

@@ -11,7 +11,7 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; steps A and B (lots 1 to 4) are built and reviewed, the others are to do.** It
+**Status: contract; steps A, B and C (lots 1 to 5) are built and reviewed, the others are to do.** It
 binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
 `packages/db/src/`, `S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
 
@@ -188,15 +188,18 @@ probes, cline's 302 models).
 
 - Tables with one row per CLI become `Record<BuiltinAgent, …>`. Code that holds any agent asks
   a function: `staticCapabilities(agent)`, `effortFieldOf(agent)`, `effortOf`, `withEffort`,
-  `permissionPosture`, `defaultConfigFor(agent)`, `agentMarkSvg(mark, size)`, `cliRelease(agent)`
-  (null for an added agent).
+  `permissionPosture`, `defaultConfigFor(agent)`, `agentDefaultOf(defaults, agent)`,
+  `agentMarkOf(agent)`, `cliRelease(agent)` (null for an added agent). Any other table is read
+  through `builtinRow(table, agent)`, `undefined` for an agent that is not one of the six: the caller
+  says what holds then.
 - `withPermissionChoice`, `welcomeConfig` and `reviewConfig` take the configuration of a built-in
   agent, so that each caller has to refuse the others.
 - `AGENT_LABELS` and `AGENT_META` are no longer exported by the web app. JSX renders `undefined` as
   nothing, so an indexed read would fail silently. `agentLabel(agent)` and `agentMeta(agent)`
   replace them; `useAgentList()` gives the agents a person can choose.
-- `T/agent-name-comparisons.test.ts` keeps the six names and also reports `isAcpAgent(` and
-  the literal `'acp-'` outside `S/agents/`, `S/acp-agents/` and `P/`, with the same allowlist.
+- `T/agent-name-comparisons.test.ts` keeps the six names and also reports `isAcpAgent(`,
+  `isAcpConfig(` (the same question asked of a configuration) and the literal `'acp-'` outside
+  `S/agents/`, `S/acp-agents/` and `P/`, with the same allowlist.
 
 `P/agent-config.ts`:
 
@@ -221,10 +224,11 @@ export type AcpAgentConfig = z.infer<typeof acpConfigSchema>
 through as they are: messages for the six stay byte-identical. A plain `z.union` would replace
 them with "Invalid input".
 
-`agentRecord(valueSchema)` types the per-agent settings (`agentDefaults`, project defaults,
-`composerLayout`). A broken `acp-*` entry is dropped alone; without added agents the stored JSON
-is byte-identical. `serializeProjectDefaults` keeps a preset as soon as **any** entry is set, not
-one of six named fields. `hiddenAgents` and `welcomeAgent` stay limited to the six.
+`agentRecord(builtin, added)` reads the per-agent settings (`agentDefaults`, project defaults,
+`composerLayout`): the fields of the six, then an entry per added agent. A broken `acp-*` entry, or
+one filed under another agent's key, is dropped alone; without added agents the stored JSON is
+byte-identical. `serializeProjectDefaults` keeps a preset as soon as **any** entry is set, not one of
+six named fields. `hiddenAgents` and `welcomeAgent` stay limited to the six.
 
 `P/acp-agents.ts` holds everything specific:
 
@@ -235,7 +239,7 @@ export const acpLaunchSchema = z.object({
   /** Registry agent: added after the registry's own arguments. */
   args: z.array(z.string().max(4096)).max(100).default([]),
   /** Plain text, or exactly one `{{secret.NAME}}`. */
-  env: z.record(envNameSchema, z.string().max(8192)).default({}),
+  env: z.record(envNameSchema, envValueSchema).default({}),
   /** Names passed through from the server's environment although they look like secrets; also to the installer. */
   passEnv: z.array(envNameSchema).max(50).default([]),
   /** Lets `gh` act with the project's git access. Git itself never needs it. */
@@ -401,11 +405,18 @@ Before any recursive delete, the resolved path must be strictly inside
 
 - It builds one `AcpAdapter` per live row and rebuilds it when the row changes. `AgentRegistry`
   asks it at each call: `all()` is the six, then enabled added agents by name; `adapter(key)`
-  returns a tombstone adapter for a removed, disabled or unknown key. The plain `Error` thrown
-  today would surface as a 500.
+  returns a tombstone adapter for a removed, disabled or unknown key. Until then, a key without an
+  adapter answers `agent_not_found`.
+- Settings name an agent without starting it: a board's maintenance, a project's preset, an account's
+  defaults, a token's rules, a benchmark preset. `assertKnownAgents` (`S/acp-agents/known.ts`) refuses
+  there a key without a row, or a token could allow today an agent nobody added yet. Every route that
+  stores an agent it does not start calls it. A removed or disabled agent passes, since its sessions
+  refuse by themselves, and so does a key the setting already names: forms send settings back whole,
+  and a database restored without the row must not block the rest.
 - The tombstone adapter reads journals exactly like a live one (`describeEdit` from the stored
   frames, `forkCut`, portable fork), describes itself, and refuses to create a runner, a catalog or
-  a check with the matching code.
+  a check with the matching code. Its `resolveDefaults` refuses too: it is what stops a schedule, a
+  benchmark, a handoff or a token's default before anything is written.
 - `CliBinary` gains a subclass that resolves the file and never runs `--version`: many agents
   start a session on an unknown flag. The version shown is `agentInfo.version`.
 - `AccountProviders.get` answers `NoAccountProvider` for a valid `acp-*` key and still throws for
@@ -949,7 +960,7 @@ theme.
 
 | Code | HTTP | When | A member reads |
 | --- | --- | --- | --- |
-| `agent_not_found` | 404 | Unknown key | This agent does not exist on this server. |
+| `agent_not_found` | 404 | Unknown key, to start or in a setting | This agent does not exist on this server. |
 | `agent_removed` | 409 | Tombstone | {agent} was removed from this server. Continue with another agent, or ask an administrator to add it back. |
 | `agent_disabled` | 409 | Disabled | {agent} is turned off on this server. |
 | `agent_not_installed` | 409 | Command or installation missing | {agent} is not installed on this server. |
@@ -1217,39 +1228,42 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 
 ### Lot 5. The new agent value
 
-- **Files:** `P/{events,agent-config,config-descriptors,capabilities,permission-choice,project-defaults,user-settings,api-tokens,agent-marks,restart-resume,api}.ts`,
-  `P/acp-agents.ts` (new), `P/index.ts`, `S/http/routes/conversations.ts`, `D/schema.ts`,
-  `packages/db/migrations/*` (next number after `main`), `S/config.ts` (path),
-  `S/conversations/project-transfer.ts` (clears the digests), `S/review-guides/{policy,service}.ts`,
-  `S/welcome/{policy,cards}.ts`, the eight `acp-*-{en,fr}.ts` catalog files and their import in both
-  catalogs, `T/{acp-identity,acp-sensitive-names,agent-name-comparisons,project-defaults,review-guides}.test.ts`,
+- **Files:** `P/{events,agent-config,config-descriptors,capabilities,permission-choice,project-defaults,user-settings,agent-marks,restart-resume,api}.ts`,
+  `P/{chat-state,cli-versions,session-query,v1}.ts`, `P/{acp-agents,chosen-schema}.ts` (new), `P/index.ts`,
+  `D/schema.ts`, `packages/db/migrations/*` (next number after `main`), `S/config.ts` (path),
+  `S/conversations/{fork,project-transfer}.ts` (clear the digests),
+  `S/events/{superseded,thread-projection}.ts`, `S/agents/{accounts,registry}.ts`,
+  `S/review-guides/{policy,service}.ts`, `S/welcome/{policy,cards}.ts`, `S/acp-agents/known.ts` (new) and
+  its callers `S/http/routes/{board-link,user-settings,api-tokens}.ts`, `S/projects/update.ts` and
+  `S/benchmarks/presets.ts`, the eight `acp-*-{en,fr}.ts` catalog files and their import in both catalogs,
+  `T/{acp-identity,acp-unknown-agents,acp-sensitive-names,agent-name-comparisons,project-defaults,review-guides}.test.ts`,
   and the lines of server and web that no longer compile.
 - **Work:** widen `AgentKind`; schemas, DTOs, `agentRecord`, `isSensitiveName`, the mark's schema, the
-  `agent_options.updated` event, posture `unknown`; the table and column; the refusal
-  `agent_builtin_only`. All error, notice and reason codes of this document get their two translations
-  here, so that later lots do not meet in the same file. Where a compile error needs a real answer for
-  an added agent, give the neutral one (nothing listed, `null`), not a cast. What compiles without
-  being right is read one by one from the list "Silent: no type error" of
+  `agent_options.updated` event and the version of the stored threads that fold it, posture `unknown`;
+  the table and column; `NoAccountProvider` for added agents; the refusals `agent_builtin_only`, and
+  `agent_not_found` for a key nobody added. All error, notice and reason codes of this document
+  get their two translations here, so that later lots do not meet in the same file. Where a compile
+  error needs a real answer for an added agent, give the neutral one (nothing listed, `null`), not a
+  cast. What compiles without being right is read one by one from the list "Silent: no type error" of
   `.agents/skills/integrate-cli/references/touchpoints.md`.
 - **Tests:** validation errors of the six identical to a stored snapshot; settings with a broken
   `acp-*` entry lose that entry only; settings without one are byte-identical; a project whose only
   preset is an added agent's keeps it; both lists of names; the migration on a copy of a database that
   already has `main`'s last one, then `main`'s tables still there; a policy absent or empty; a guided
-  review and a welcome conversation refused over HTTP.
+  review and a welcome conversation refused over HTTP; a key nobody added refused by every route that
+  starts or stores an agent, with nothing written.
 - **Accepted when** a conversation with `agent = 'acp-x'` can be inserted, listed and exported in a
   test, and nothing changes for the six.
 
 ### Lot 6. The `AcpAgents` service
 
 - **Files:** `S/acp-agents/{service,store,tombstone}.ts`, `S/agents/acp/generic/{adapter,binary}.ts`,
-  `S/agents/{registry,accounts,account-kits}.ts`, `S/agents/start-error.ts` (new), `S/secrets/store.ts`
-  (listeners), `S/composition.ts`,
-  `S/sessions/{cli-gate,session-manager}.ts`, `T/acp-agents-service.test.ts`.
+  `S/agents/registry.ts`, `S/agents/start-error.ts` (new), `S/secrets/store.ts` (listeners),
+  `S/composition.ts`, `S/sessions/{cli-gate,session-manager}.ts`, `T/acp-agents-service.test.ts`.
 - **Work:** the only writer of the table, slugs, revisions, tombstones and restoration, adapters
-  built from rows, the registry that follows them, `NoAccountProvider` for added agents, turning off,
-  removal through the gate, the rule on who writes the handshake. `AgentStartError` carries the code and
-  the member's sentence, for the API as for the journal. The check itself is a function given to the
-  service, `(launch, signal) => Promise<AcpCheckResult>` (the `AcpCheckDto` and the sign-in forms that stay
+  built from rows, the registry that follows them, turning off, removal through the gate, the rule on
+  who writes the handshake. `AgentStartError` carries the code and the member's sentence, for the API
+  as for the journal. The check itself is a function given to the service, `(launch, signal) => Promise<AcpCheckResult>` (the `AcpCheckDto` and the sign-in forms that stay
   on the server; the type is in `service.ts`): its tests use a fake one while lot 7 writes the real one,
   and lot 12 joins them. `createRunner` throws until lot 8.
 - **Tests:** collisions; rename keeps the key; removal erases command, environment, installation,
@@ -1319,7 +1333,8 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 ### Lot 10. Tokens and task API
 
 - **Files:** `S/http/v1/{execution-policy,config,discovery,tool-operations}.ts`, `S/auth/api-tokens.ts`,
-  `P/v1.ts`, `T/{api-execution-policy,api-acp-agents}.test.ts`, `docs/api.md`.
+  `P/{v1,api-tokens}.ts` (what a token without a policy allows, said where the policy is declared),
+  `T/{api-execution-policy,api-acp-agents}.test.ts`, `docs/api.md`.
 - **Work:** the policy rule for added agents, discovery, overrides, `agentName`.
 - **Tests:** a token without a policy cannot see or start an added agent, except its own default; with
   a rule it can; `tasks:autonomous` is required; responses for the six are unchanged.

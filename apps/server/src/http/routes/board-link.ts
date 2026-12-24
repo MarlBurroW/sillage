@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { boardLinks, cardIssues, cards, users, writeTransaction, type BoardLinkRow, type ProjectRow } from '@sillage/db'
+import { boardLinks, cardIssues, cards, users, writeTransaction, type BoardLinkRow, type Db, type ProjectRow } from '@sillage/db'
 import {
   agentConfigSchema,
   agentKindSchema,
@@ -10,6 +10,7 @@ import {
   type BoardLinkDto,
   type BoardLinkStateDto,
 } from '@sillage/protocol'
+import { assertKnownAgents } from '../../acp-agents/known.js'
 import { hasLocalWork, parseHidden, type BoardSync } from '../../board/board-sync.js'
 import type { AppContext } from '../context.js'
 import { conflict, forbidden, notFound } from '../errors.js'
@@ -38,10 +39,11 @@ function readSessionConfig(value: string | null): AgentConfig | null {
 const settingsWithoutAgent = boardLinkSettingsSchema.innerType().omit({ sessionAgent: true, sessionConfig: true })
 
 /** The columns a save writes. An agent only a newer version knows, sent back by the form, stays with the settings this one cannot read. */
-function readSettings(body: unknown, link: BoardLinkRow | undefined) {
+function readSettings(db: Db, body: unknown, link: BoardLinkRow | undefined) {
   const sent = (body as { sessionAgent?: unknown } | null)?.sessionAgent
   if (link && sent === link.sessionAgent && !agentKindSchema.safeParse(sent).success) return settingsWithoutAgent.parse(body)
   const { sessionConfig, ...settings } = boardLinkSettingsSchema.parse(body)
+  assertKnownAgents(db, [settings.sessionAgent], link && [link.sessionAgent])
   return { ...settings, sessionConfig: sessionConfig ? JSON.stringify(sessionConfig) : null }
 }
 
@@ -128,7 +130,7 @@ export function registerBoardLinkRoutes(app: FastifyInstance, ctx: AppContext, b
     const project = loadProject(id, user.id)
     requireOwner(project, user.id)
     const existing = board.link(id)
-    const settings = readSettings(request.body, existing)
+    const settings = readSettings(ctx.db, request.body, existing)
     const now = Date.now()
 
     if (!existing) {

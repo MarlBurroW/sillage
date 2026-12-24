@@ -1,4 +1,4 @@
-import type { AgentKind, BuiltinAgent } from './events.js'
+import { builtinRow, type AgentKind, type BuiltinAgent } from './events.js'
 
 /**
  * Each CLI's distribution and the version targeted by this Sillage release.
@@ -43,9 +43,9 @@ export const PREFERRED_CLI_RELEASES: Record<BuiltinAgent, PreferredCliRelease> =
   copilot: { package: '@github/copilot', version: '1.0.129' },
 }
 
-/** The release Sillage targets for an agent. */
-export function cliRelease(agent: AgentKind): PreferredCliRelease {
-  return PREFERRED_CLI_RELEASES[agent]
+/** The release Sillage targets for an agent; null for one an administrator added, who chooses its version. */
+export function cliRelease(agent: AgentKind): PreferredCliRelease | null {
+  return builtinRow(PREFERRED_CLI_RELEASES, agent) ?? null
 }
 
 interface Parsed {

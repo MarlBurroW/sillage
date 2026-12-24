@@ -1,9 +1,9 @@
 import type { SillageEvent } from '@sillage/protocol'
 
-/** Entries made obsolete by later journal events during replay. Largest conversations spend most bytes on immediately superseded state: 73 of 102 MB, comprising 47 MB `tool.output_delta` replaced by final `tool.completed` output and 26 MB cumulative `diff.updated` patches where only the last displays. Filtering preserves identical fold state, verified by five largest conversations and `replay.test.ts`: omit tool deltas followed by completion of that call, respecting sequence positions so reused IDs do not erase active calls; omit intermediate diffs but retain first for card placement and last for contents, including mid-turn reconnects; retain only latest wholesale lists (`commands.updated`, `skills.updated`, `mcp.updated`). Every omission has a retained successor delivered later. Journals remain intact and live streaming bypasses filtering. */
+/** Entries made obsolete by later journal events during replay. Largest conversations spend most bytes on immediately superseded state: 73 of 102 MB, comprising 47 MB `tool.output_delta` replaced by final `tool.completed` output and 26 MB cumulative `diff.updated` patches where only the last displays. Filtering preserves identical fold state, verified by five largest conversations and `replay.test.ts`: omit tool deltas followed by completion of that call, respecting sequence positions so reused IDs do not erase active calls; omit intermediate diffs but retain first for card placement and last for contents, including mid-turn reconnects; retain only latest wholesale lists (`commands.updated`, `skills.updated`, `agent_options.updated`, `mcp.updated`). Every omission has a retained successor delivered later. Journals remain intact and live streaming bypasses filtering. */
 
 /** Wholesale replacement lists: only the latest matters. */
-const REPLACED = new Set<string>(['commands.updated', 'skills.updated', 'mcp.updated'])
+const REPLACED = new Set<string>(['commands.updated', 'skills.updated', 'agent_options.updated', 'mcp.updated'])
 
 /** Events after which folds open new diff cards (`diffId`). */
 const DIFF_BOUNDARIES = new Set<string>(['turn.started', 'turn.completed'])
@@ -16,6 +16,7 @@ export const INDEXED_TYPES: SillageEvent['type'][] = [
   'turn.completed',
   'commands.updated',
   'skills.updated',
+  'agent_options.updated',
   'mcp.updated',
 ]
 

@@ -176,6 +176,15 @@ test('a CLI switched off cannot open it', async (t) => {
   assert.notEqual(refused.statusCode, 201)
 })
 
+test('an added agent cannot open it: nobody can promise that it only reads', async (t) => {
+  const { app, db, sent } = await harness(t)
+  const before = db.select().from(conversations).all()
+  const refused = await app.inject({ method: 'POST', url: '/api/welcome', payload: { agent: 'acp-goose', title: 'Bienvenue' } })
+  assert.equal(refused.statusCode, 400)
+  assert.deepEqual([refused.json().error.code, refused.json().error.params], ['agent_builtin_only', { agent: 'acp-goose' }])
+  assert.deepEqual([db.select().from(conversations).all(), sent], [before, []])
+})
+
 test('answering a card sends the message to the agent and closes it; only the owner answers, once', async (t) => {
   const { app, log, sent, start, cards } = await harness(t)
   const { id } = await start()

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { DEFAULT_CONFIGS, agentConfigSchema, configAccount, effortOf, withEffort, type AgentConfig, type ApiExecutionPolicy, type ApiTokenDto } from '@sillage/protocol'
+import { agentConfigSchema, configAccount, defaultConfigFor, effortOf, withEffort, type AgentConfig, type ApiExecutionPolicy, type ApiTokenDto } from '@sillage/protocol'
 import { ApiExecutionPolicyEditor, unrestrictedAgent } from './ApiExecutionPolicyEditor'
 import { Banner, Button, InfoHint, Select } from './ui'
 import { agentLabel } from '../lib/agent-identities'
@@ -24,7 +24,7 @@ export function ApiTokenPermissionsEditor({ token, onDone }: { token: ApiTokenDt
   const fit = (base: AgentConfig, next: ApiExecutionPolicy) => {
     const allowed = next.agents.find((entry) => entry.agent === base.agent) ?? next.agents[0]
     if (!allowed) return base
-    let result = base.agent === allowed.agent ? { ...base } : { ...DEFAULT_CONFIGS[allowed.agent] }
+    let result = base.agent === allowed.agent ? { ...base } : { ...defaultConfigFor(allowed.agent) }
     if (allowed.models && !allowed.models.includes(result.model)) result.model = allowed.models[0] ?? ''
     if (allowed.efforts && !allowed.efforts.includes(effortOf(result))) result = withEffort(result, allowed.efforts[0] ?? '')
     return result
@@ -42,7 +42,7 @@ export function ApiTokenPermissionsEditor({ token, onDone }: { token: ApiTokenDt
       </legend>
       <div className="grid gap-3 sm:grid-cols-2">
         <Select label={t('apiTokens.agent.label')} value={config.agent} options={policy.agents.map((entry) => ({ value: entry.agent, label: agentLabel(entry.agent) }))}
-          onChange={(agent) => setConfig(fit(agent === token.agent ? agentConfigSchema.parse(token.config) : DEFAULT_CONFIGS[agent], policy))} />
+          onChange={(agent) => setConfig(fit(agent === token.agent ? agentConfigSchema.parse(token.config) : defaultConfigFor(agent), policy))} />
         <Select label={t('apiTokens.model.label')} value={config.model} onChange={(model) => setConfig({ ...config, model })}
           options={[...(!rule?.models ? [{ value: '', label: t('apiTokens.model.default') }] : []), ...[...new Set([...modelValues, ...(config.model ? [config.model] : [])])].map((value) => ({ value, label: models.find((model) => model.value === value)?.displayName ?? value }))]} />
         <Select label={t('apiTokens.effort.label')} value={effort} onChange={(value) => setConfig(withEffort(config, value))}

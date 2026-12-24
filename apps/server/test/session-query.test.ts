@@ -97,6 +97,11 @@ test('invalid tokens are flagged and ignored rather than emptying the result', (
   assert.deepEqual(result.ids, ['wall'])
 })
 
+test('an added agent is filtered by its key, whether or not it is still there', () => {
+  assert.deepEqual(parseSessionQuery('cli:acp-goose cli:acp-Goose cli:claudette').map((token) => token.problem), [null, 'invalid_value', 'invalid_value'])
+  assert.deepEqual(evaluateSessionQuery('cli:acp-goose', [...sessions, session('added', { agent: 'acp-goose' })], NOW).ids, ['added'])
+})
+
 test('filter buttons only rewrite the text', () => {
   // The states share a token: either one.
   let query = toggleQueryValue('', 'is', 'running', SESSION_STATES)

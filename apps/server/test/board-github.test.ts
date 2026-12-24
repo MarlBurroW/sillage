@@ -508,13 +508,13 @@ test('a maintenance agent only a newer version knows: the board keeps it, and no
   const put = (settings: object) => app.inject({ method: 'PUT', url: '/api/projects/project/board-link', payload: settings })
   await put(LINK)
   await board.syncNow('project')
-  const newer = { sessionAgent: 'acp-x' as AgentKind, sessionConfig: '{"agent":"acp-x","model":"best"}' }
+  const newer = { sessionAgent: 'nextcli' as AgentKind, sessionConfig: '{"agent":"nextcli","model":"best"}' }
   db.update(boardLinks).set(newer).run()
   const link = () => db.select().from(boardLinks).get()!
   const chosen = () => ({ sessionAgent: link().sessionAgent, sessionConfig: link().sessionConfig })
 
   const responder = new BoardResponder({ db, config: {} as Config }, {} as SessionManager, new AppEvents(), new AgentRegistry([]))
-  await assert.rejects(responder.respond({ kind: 'issue', link: link(), issue: db.select().from(cardIssues).get()! }), /acp-x/)
+  await assert.rejects(responder.respond({ kind: 'issue', link: link(), issue: db.select().from(cardIssues).get()! }), /nextcli/)
   assert.equal(db.select().from(cardIssues).get()!.responderId, null)
   assert.deepEqual([db.select().from(worktrees).all(), db.select().from(conversations).all()], [[], []])
 
@@ -525,7 +525,8 @@ test('a maintenance agent only a newer version knows: the board keeps it, and no
   assert.equal(saved.statusCode, 200, saved.body)
   assert.deepEqual([link().closedDays, chosen()], [30, newer])
 
-  assert.equal((await put({ ...settings, sessionAgent: 'acp-y' })).statusCode, 400, 'only the one already there')
+  assert.equal((await put({ ...settings, sessionAgent: 'othercli' })).statusCode, 400, 'only the one already there')
+  assert.equal((await put({ ...settings, sessionAgent: 'acp-y' })).json().error.code, 'agent_not_found', 'nor an added agent this server never had')
   assert.equal((await put({ ...settings, closedDays: -1 })).statusCode, 400)
   assert.equal((await put({ ...settings, sessionAgent: 'claude', sessionConfig: DEFAULT_CLAUDE_CONFIG })).statusCode, 200)
   assert.deepEqual(chosen(), { sessionAgent: 'claude', sessionConfig: JSON.stringify(DEFAULT_CLAUDE_CONFIG) })

@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
 import {
   PREFERRED_CLI_RELEASES,
+  type AgentKind,
   type BuiltinAgent,
   type CliInstallStateDto,
 } from '@sillage/protocol'
@@ -51,8 +52,10 @@ export class CliInstaller {
 
   constructor(private readonly prefix: string, private readonly hooks: InstallHooks = {}) {}
 
-  state(kind: BuiltinAgent): CliInstallStateDto {
-    return this.states.get(kind) ?? { status: 'idle' }
+  /** Of any agent: one Sillage does not install this way is idle. */
+  state(kind: AgentKind): CliInstallStateDto {
+    const states: ReadonlyMap<AgentKind, CliInstallStateDto> = this.states
+    return states.get(kind) ?? { status: 'idle' }
   }
 
   /** All agents share an npm prefix: serialize installs, including requests from different users. */

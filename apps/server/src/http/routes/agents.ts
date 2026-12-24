@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
-import { agentKindSchema, cliRelease, compareCliVersions, parseAgentConfig, type AgentAvailabilityDto, type AgentAvailabilityListDto, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
+import { PREFERRED_CLI_RELEASES, agentKindSchema, cliRelease, compareCliVersions, isAcpAgent, parseAgentConfig, type AgentAvailabilityDto, type AgentAvailabilityListDto, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
 import type { CliDescription } from '../../agents/cli-binary.js'
 import type { CliInstaller } from '../../agents/cli-install.js'
 import { installedModels, type AgentAdapter } from '../../agents/registry.js'
@@ -94,7 +94,7 @@ export function registerAgentRoutes(
         const description = await describe(adapter, force)
         return {
           ...description,
-          preferredVersion: cliRelease(adapter.kind).version,
+          preferredVersion: cliRelease(adapter.kind)?.version ?? null,
           install: installer.state(adapter.kind),
           // From the same version the screen shows, so what it offers matches the release it names.
           capabilities: adapter.capabilities(description.version),
@@ -108,11 +108,11 @@ export function registerAgentRoutes(
   app.post('/api/agents/:agent/install', async (request, reply) => {
     requireAdmin(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
-    if (!adapter.cli.installable) {
+    if (isAcpAgent(adapter.kind) || !adapter.cli.installable) {
       throw conflict('cli_install_unmanaged', 'This CLI is disabled or uses a custom executable. Update it outside Sillage.')
     }
     const installed = await describe(adapter)
-    if (installed.version && (compareCliVersions(installed.version, cliRelease(adapter.kind).version) ?? 0) > 0) {
+    if (installed.version && (compareCliVersions(installed.version, PREFERRED_CLI_RELEASES[adapter.kind].version) ?? 0) > 0) {
       throw conflict('cli_newer_version', 'A newer version is already installed. Sillage will not downgrade it.')
     }
 
@@ -129,7 +129,7 @@ export function registerAgentRoutes(
   app.delete('/api/agents/:agent/install', async (request, reply) => {
     requireAdmin(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
-    if (!installer.cancel(adapter.kind)) {
+    if (isAcpAgent(adapter.kind) || !installer.cancel(adapter.kind)) {
       throw conflict('cli_install_not_queued', 'Only a waiting installation can be cancelled.')
     }
     return reply.status(204).send()

@@ -10,7 +10,6 @@ import {
   cardBranchName,
   type AgentConfig,
   type AgentKind,
-  type AgentAvailabilityDto,
 } from '@sillage/protocol'
 import type { AgentSkillDto, McpServerStatus, SlashCommandDto } from '@sillage/protocol'
 import { AgentIcon } from '../components/AgentIcon'
@@ -30,6 +29,7 @@ import { offerAgentDefault } from '../lib/agent-defaults'
 import { useMcpServers } from '../lib/mcp'
 import {
   availabilityOf,
+  builtinEntries,
   hiddenAgent,
   useAgentAvailability,
   useAgentCapabilities,
@@ -38,6 +38,7 @@ import {
   useMentionableAgents,
   unavailableReason,
   versionMismatch,
+  type BuiltinAvailability,
 } from '../lib/agents'
 import { useCliSessions, useImportCliSession } from '../lib/claude-sessions'
 import { useProjectCommands } from '../lib/commands'
@@ -84,7 +85,7 @@ const NO_THREAD = emptyChatState()
  * Missing CLI: availability, install button and option to stop suggesting it. During
  * installation, the row becomes its progress display.
  */
-function InstallRow({ entry, onDismiss }: { entry: AgentAvailabilityDto; onDismiss: () => void }) {
+function InstallRow({ entry, onDismiss }: { entry: BuiltinAvailability; onDismiss: () => void }) {
   const t = useTranslate()
   const label = agentLabel(entry.agent)
   const install = useAgentInstall(entry, label)
@@ -142,9 +143,8 @@ export function DraftConversationPage() {
   // Account-hidden CLIs are neither offered for installation nor selectable while
   // missing: Claude-only users should not have to skip past them.
   const hiddenAgents = useHiddenAgents()
-  const hiddenRows = (availability?.agents ?? []).filter(
-    (entry) => entry.reason !== 'disabled' && hiddenAgent(entry, hiddenAgents.hidden),
-  )
+  const missingClis = builtinEntries(availability?.agents).filter((entry) => !entry.installed && entry.reason !== 'disabled')
+  const hiddenRows = missingClis.filter((entry) => hiddenAgent(entry, hiddenAgents.hidden))
 
   // Suggested CLI falls back to an installed one. Otherwise the form would open on
   // a disabled card yet still allow sending, since disabling only blocks clicks:
@@ -431,8 +431,8 @@ export function DraftConversationPage() {
              * One row per missing CLI. Disabled CLIs are a configuration issue; installation
              * would not resolve their unavailability.
              */}
-            {availability?.agents
-              .filter((entry) => !entry.installed && entry.reason !== 'disabled' && !hiddenAgent(entry, hiddenAgents.hidden))
+            {missingClis
+              .filter((entry) => !hiddenAgent(entry, hiddenAgents.hidden))
               .map((entry) => (
                 <InstallRow key={entry.agent} entry={entry} onDismiss={() => hiddenAgents.hide(entry.agent)} />
               ))}

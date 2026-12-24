@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { projects, worktrees } from '@sillage/db'
 import {
+  agentDefaultOf,
   effortFieldOf,
   parseAgentConfig,
   type TaskAgentDto,
@@ -98,7 +99,7 @@ export function registerDiscoveryRoutes(
         }
 
         try {
-          const config = token.agent === adapter.kind ? parseAgentConfig(token.config) : readUserSettings(ctx.db, user.id).agentDefaults[adapter.kind]
+          const config = token.agent === adapter.kind ? parseAgentConfig(token.config) : agentDefaultOf(readUserSettings(ctx.db, user.id).agentDefaults, adapter.kind)
           const catalog = await sessions.modelsFor(user.id, config)
           return {
             ...base,

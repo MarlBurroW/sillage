@@ -7,6 +7,8 @@ import { slashCommandSchema } from './commands.js'
 import { agentSkillSchema } from './skills.js'
 import { turnOutcomeSchema } from './turn-outcome.js'
 import { toolPresentationSchema } from './tools.js'
+import { acpOptionSchema } from './acp-agents.js'
+import { ChosenSchema } from './chosen-schema.js'
 
 /**
  * Normalized event schema (spec invariant I3).
@@ -20,9 +22,35 @@ import { toolPresentationSchema } from './tools.js'
 export const builtinAgentSchema = z.enum(['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'])
 export type BuiltinAgent = z.infer<typeof builtinAgentSchema>
 
-/** Whatever can hold a conversation: only the built-in CLIs until docs/ACP-AGENTS.md adds others. */
-export const agentKindSchema = builtinAgentSchema
-export type AgentKind = z.infer<typeof agentKindSchema>
+/**
+ * An agent an administrator added (docs/ACP-AGENTS.md): `acp-` and a slug, valid as a file name, a CSS
+ * identifier and a URL segment on every system. The key never changes and is never reused.
+ */
+export const ACP_AGENT_KEY = /^acp-[a-z0-9][a-z0-9-]{0,39}$/
+export type AcpAgentKey = `acp-${string}`
+
+/** Whatever can hold a conversation. */
+export type AgentKind = BuiltinAgent | AcpAgentKey
+
+export const isAcpAgent = (agent: string): agent is AcpAgentKey => ACP_AGENT_KEY.test(agent)
+
+export const acpAgentKeySchema = z.custom<AcpAgentKey>((value) => typeof value === 'string' && isAcpAgent(value))
+
+/**
+ * Accepts both. An unknown value reports the built-in enum's own issue. No `.options`: a list of six
+ * that calls itself every agent must not compile, `builtinAgentSchema.options` says what it is.
+ */
+export const agentKindSchema: z.ZodType<AgentKind, z.ZodTypeDef, unknown> = new ChosenSchema<AgentKind, unknown>(
+  (value) => (typeof value === 'string' && isAcpAgent(value) ? acpAgentKeySchema : builtinAgentSchema),
+)
+
+/**
+ * The row of a table about the built-in CLIs. Undefined for any other agent, so the caller has to
+ * say what holds for one nobody described; indexing such a table directly does not compile.
+ */
+export function builtinRow<Row>(table: Partial<Record<BuiltinAgent, Row>>, agent: AgentKind): Row | undefined {
+  return isAcpAgent(agent) || !Object.hasOwn(table, agent) ? undefined : table[agent]
+}
 
 export const planStatusSchema = z.enum(['pending', 'in_progress', 'completed'])
 
@@ -902,6 +930,16 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('skills.updated'),
     skills: z.array(agentSkillSchema),
+  }),
+
+  /**
+   * What an added agent lets this session choose, with the values in force: the settings its composer
+   * shows. Same replacement semantics as `commands.updated`, journaled when the list or a current
+   * value changed. The built-in CLIs describe their settings through their catalog instead.
+   */
+  z.object({
+    type: z.literal('agent_options.updated'),
+    options: z.array(acpOptionSchema),
   }),
 
   /**

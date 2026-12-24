@@ -1,4 +1,4 @@
-import type { AgentKind } from '@sillage/protocol'
+import type { BuiltinAgent } from '@sillage/protocol'
 
 /**
  * The order a welcome conversation offers the installed CLIs in, the first being its default: the
@@ -6,7 +6,7 @@ import type { AgentKind } from '@sillage/protocol'
  * the instance's order. A plan proves a sign-in; its absence proves nothing (an API key has none),
  * so those CLIs stay offered.
  */
-export function welcomeAgentOrder(installed: readonly AgentKind[], last: AgentKind | null, signedIn: readonly AgentKind[] = []): AgentKind[] {
-  const rank = (agent: AgentKind) => (agent === last ? 0 : signedIn.includes(agent) ? 1 : 2)
+export function welcomeAgentOrder(installed: readonly BuiltinAgent[], last: BuiltinAgent | null, signedIn: readonly BuiltinAgent[] = []): BuiltinAgent[] {
+  const rank = (agent: BuiltinAgent) => (agent === last ? 0 : signedIn.includes(agent) ? 1 : 2)
   return [...installed].sort((a, b) => rank(a) - rank(b))
 }

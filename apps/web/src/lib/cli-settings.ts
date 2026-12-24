@@ -1,4 +1,4 @@
-import type { AgentKind, CliSettingsTab } from '@sillage/protocol'
+import type { BuiltinAgent, CliSettingsTab } from '@sillage/protocol'
 import type { MessageKey } from './i18n'
 
 /**
@@ -32,7 +32,7 @@ const PROVIDERS: Omit<CliPageLayout, 'keywords'> = {
   description: 'settings.section.cliPage.opencode',
 }
 
-export const CLI_PAGE_LAYOUT: Record<AgentKind, CliPageLayout> = {
+export const CLI_PAGE_LAYOUT: Record<BuiltinAgent, CliPageLayout> = {
   claude: { ...ACCOUNTS, keywords: 'settings.section.cliPage.keywords.claude' },
   codex: { ...ACCOUNTS, keywords: 'settings.section.cliPage.keywords.codex' },
   opencode: { ...PROVIDERS, keywords: 'settings.section.cliPage.keywords.opencode' },
@@ -42,6 +42,6 @@ export const CLI_PAGE_LAYOUT: Record<AgentKind, CliPageLayout> = {
 }
 
 /** The tabs a CLI's settings page shows, in order. */
-export function cliSettingsTabs(agent: AgentKind, isAdmin: boolean): CliSettingsTab[] {
+export function cliSettingsTabs(agent: BuiltinAgent, isAdmin: boolean): CliSettingsTab[] {
   return ['general', 'defaults', 'accounts', ...(isAdmin ? CLI_PAGE_LAYOUT[agent].adminTabs : [])]
 }

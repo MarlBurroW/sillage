@@ -2,6 +2,7 @@ import { AUTO_REVIEW_ALLOWED_NOTICE, AUTO_REVIEW_DENIED_NOTICE, DETACHED_WORK_EV
 import { RESTART_RESUMED_NOTICE } from './restart-resume.js'
 import { USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE } from './usage-limit-resume.js'
 import type {
+  AcpOption,
   AgentQuestion,
   AgentSkillDto,
   BackgroundTask,
@@ -525,6 +526,11 @@ export interface ChatState {
    * `commands`. Published only by Codex: Claude includes its skills among commands.
    */
   skills: AgentSkillDto[]
+  /**
+   * Settings an added agent offers in this session, replaced like `commands`. Absent until it said,
+   * so the threads of the built-in CLIs stay what they were.
+   */
+  agentOptions?: AcpOption[]
   /**
    * The next message predicted by the CLI after the latest turn. Replaced rather than appended to:
    * a suggestion applies only to the next turn. Cleared whenever a turn starts, including one
@@ -1688,6 +1694,11 @@ export function applyEvent(
 
     case 'skills.updated': {
       state.skills = event.skills
+      break
+    }
+
+    case 'agent_options.updated': {
+      state.agentOptions = event.options
       break
     }
 

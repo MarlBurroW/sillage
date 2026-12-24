@@ -7,12 +7,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   DEFAULT_CONFIGS,
+  defaultConfigFor,
   type AgentConfig,
   type AgentEffortDto,
-  type AgentKind,
   type AgentModelDto,
   type AgentModelsDto,
   type AntigravityAccount,
+  type BuiltinAgent,
+  type BuiltinAgentConfig,
   type ClaudeAccount,
   type ClaudeSandboxSupportDto,
   type CodexAccount,
@@ -62,7 +64,7 @@ const catalogOf = (fields: Partial<AgentModelsDto> & Pick<AgentModelsDto, 'model
 
 const CLAUDE_EFFORTS = [effort('low', 'Low'), effort('medium', 'Medium'), effort('high', 'High'), effort('xhigh', 'Extra high'), effort('max', 'Max')]
 
-const CATALOGS: Record<AgentKind, AgentModelsDto> = {
+const CATALOGS: Record<BuiltinAgent, AgentModelsDto> = {
   claude: catalogOf({
     models: [
       model({ value: 'default', displayName: 'Default (recommended)', description: 'Use the default model', hint: 'claude-opus-5-5', isDefault: true, efforts: CLAUDE_EFFORTS, defaultEffort: 'high', supportsFastMode: true, contextWindow: 1_000_000 }),
@@ -110,7 +112,7 @@ const CATALOGS: Record<AgentKind, AgentModelsDto> = {
 }
 
 const stamp = { createdAt: 1, updatedAt: 2 }
-const ACCOUNTS: Record<Exclude<AgentKind, 'opencode'>, unknown[]> = {
+const ACCOUNTS: Record<Exclude<BuiltinAgent, 'opencode'>, unknown[]> = {
   claude: [{ ...stamp, id: 'work', label: 'Work', kind: 'oauth' }, { ...stamp, id: 'key', label: 'Key', kind: 'apiKey' }] satisfies ClaudeAccount[],
   codex: [{ ...stamp, id: 'work', label: 'Work', status: 'ready', authMode: 'chatgpt', email: null, planType: null }, { ...stamp, id: 'pending', label: 'Pending', status: 'pending', authMode: null, email: null, planType: null }] satisfies CodexAccount[],
   grok: [{ ...stamp, id: 'work', label: 'Work', status: 'ready', authMode: 'grok', email: null, plan: null }] satisfies GrokAccount[],
@@ -126,8 +128,8 @@ const MCP_SERVERS = [
 
 interface Scenario {
   name: string
-  config: AgentConfig
-  applied?: AgentConfig | null
+  config: BuiltinAgentConfig
+  applied?: BuiltinAgentConfig | null
   /** Seeds the CLI's model list; false leaves it unanswered, as a draft whose CLI is not usable yet. */
   catalog?: boolean
   /** The instance delivers the skill library. */
@@ -140,12 +142,12 @@ interface Scenario {
   inventory?: McpServerStatus[]
 }
 
-const claude = (fields: Partial<Extract<AgentConfig, { agent: 'claude' }>> = {}): AgentConfig => ({ ...DEFAULT_CONFIGS.claude, ...fields } as AgentConfig)
-const codex = (fields: Partial<Extract<AgentConfig, { agent: 'codex' }>> = {}): AgentConfig => ({ ...DEFAULT_CONFIGS.codex, ...fields } as AgentConfig)
-const opencode = (fields: Partial<Extract<AgentConfig, { agent: 'opencode' }>> = {}): AgentConfig => ({ ...DEFAULT_CONFIGS.opencode, ...fields } as AgentConfig)
-const grok = (fields: Partial<Extract<AgentConfig, { agent: 'grok' }>> = {}): AgentConfig => ({ ...DEFAULT_CONFIGS.grok, ...fields } as AgentConfig)
-const antigravity = (fields: Partial<Extract<AgentConfig, { agent: 'antigravity' }>> = {}): AgentConfig => ({ ...DEFAULT_CONFIGS.antigravity, ...fields } as AgentConfig)
-const copilot = (fields: Partial<Extract<AgentConfig, { agent: 'copilot' }>> = {}): AgentConfig => ({ ...DEFAULT_CONFIGS.copilot, ...fields } as AgentConfig)
+const claude = (fields: Partial<Extract<BuiltinAgentConfig, { agent: 'claude' }>> = {}): BuiltinAgentConfig => ({ ...DEFAULT_CONFIGS.claude, ...fields } as BuiltinAgentConfig)
+const codex = (fields: Partial<Extract<BuiltinAgentConfig, { agent: 'codex' }>> = {}): BuiltinAgentConfig => ({ ...DEFAULT_CONFIGS.codex, ...fields } as BuiltinAgentConfig)
+const opencode = (fields: Partial<Extract<BuiltinAgentConfig, { agent: 'opencode' }>> = {}): BuiltinAgentConfig => ({ ...DEFAULT_CONFIGS.opencode, ...fields } as BuiltinAgentConfig)
+const grok = (fields: Partial<Extract<BuiltinAgentConfig, { agent: 'grok' }>> = {}): BuiltinAgentConfig => ({ ...DEFAULT_CONFIGS.grok, ...fields } as BuiltinAgentConfig)
+const antigravity = (fields: Partial<Extract<BuiltinAgentConfig, { agent: 'antigravity' }>> = {}): BuiltinAgentConfig => ({ ...DEFAULT_CONFIGS.antigravity, ...fields } as BuiltinAgentConfig)
+const copilot = (fields: Partial<Extract<BuiltinAgentConfig, { agent: 'copilot' }>> = {}): BuiltinAgentConfig => ({ ...DEFAULT_CONFIGS.copilot, ...fields } as BuiltinAgentConfig)
 
 const SCENARIOS: Scenario[] = [
   { name: 'claude defaults', config: claude(), accounts: true, projectId: 'project-a' },
@@ -360,6 +362,16 @@ test('every CLI shows the settings it showed, and each choice saves what it save
   const expected = JSON.parse(readFileSync(SNAPSHOT, 'utf8')) as Record<string, unknown>
   assert.deepEqual(Object.keys(actual), Object.keys(expected), 'scenarios changed: rerun with UPDATE_SNAPSHOTS=1')
   for (const name of Object.keys(expected)) assert.deepEqual(actual[name], expected[name], name)
+})
+
+test('an added agent shows none of the settings of the six', () => {
+  let settings: Settings | undefined
+  function Probe() {
+    settings = useAgentSettings({ config: defaultConfigFor('acp-goose'), onConfigChange: () => {}, probeModels: false })
+    return null
+  }
+  renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Probe)))
+  assert.deepEqual([settings!.groups, settings!.summary], [[], []])
 })
 
 test('the scenarios cover every CLI', () => {

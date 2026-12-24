@@ -203,3 +203,18 @@ test('messages dropped by a steer or an interruption stay in their own page', ()
     assert.deepEqual(wire(all(projection).state), wire(f.reference()))
   } finally { f.sqlite.close() }
 })
+
+test('a projection stored before the fold knew an added agent’s options is rebuilt with them', () => {
+  const f = fixture()
+  try {
+    f.add({ type: 'agent_options.updated', options: [{ id: 'mode', role: 'mode', source: 'config', name: 'Mode', description: null, type: 'select', current: 'ask', choices: [] }] })
+    f.add(message('m', 'user', 'Hello'))
+    const projection = f.build()
+    const { agentOptions, ...before } = wire(f.reference())
+    assert.equal(agentOptions[0].current, 'ask')
+    // What version 8 left when it went over the same journal: everything read, the options unnoticed.
+    f.sqlite.prepare('update thread_projections set version = 8, state = ?').run(JSON.stringify({ ...before, items: [] }))
+    assert.equal(projection.page('c').building, true)
+    assert.deepEqual(wire(all(f.build()).state), wire(f.reference()))
+  } finally { f.sqlite.close() }
+})

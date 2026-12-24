@@ -1,5 +1,6 @@
 import type { ApiTokenRow, ProjectRow } from '@sillage/db'
 import {
+  agentDefaultOf,
   effortFieldOf,
   effortOf,
   hasBudgetCap,
@@ -111,5 +112,5 @@ function baseConfigFor(
 ): AgentConfig {
   if (agent === token.agent) return parseAgentConfig(token.config)
 
-  return readProjectDefaults(project.defaultConfig)[agent] ?? defaults[agent]
+  return readProjectDefaults(project.defaultConfig)[agent] ?? agentDefaultOf(defaults, agent)
 }

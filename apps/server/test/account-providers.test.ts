@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { openDatabase, runMigrations, users, type ConversationRow } from '@sillage/db'
-import { AGENT_CAPABILITIES, builtinAgentSchema, defaultConfigFor, type AgentConfig, type AgentKind, type SillageEvent } from '@sillage/protocol'
+import { AGENT_CAPABILITIES, builtinAgentSchema, defaultConfigFor, type AgentConfig, type AgentKind, type BuiltinAgent, type SillageEvent } from '@sillage/protocol'
 import { createAccountKits } from '../src/agents/account-kits.js'
 import { AccountProviders, NoAccountProvider, type AccountProvider } from '../src/agents/accounts.js'
 import type { EventLog } from '../src/events/event-log.js'
@@ -81,7 +81,7 @@ test('every agent type has an account provider, and a missing account resolves t
   // Codes `SessionAccounts.accountEnv` produced before providers (main 33df2244cd). Antigravity
   // refused the start with a 404 instead of a notice; OpenCode configurations carry no account,
   // and its usage, catalog and command routes answered an account with this same 404 code.
-  const missing: Record<AgentKind, { code: string; refused: boolean }> = {
+  const missing: Record<BuiltinAgent, { code: string; refused: boolean }> = {
     claude: { code: 'claude_account_missing', refused: false },
     codex: { code: 'codex_account_missing', refused: false },
     opencode: { code: 'agent_account_not_found', refused: true },
@@ -154,6 +154,13 @@ test('an agent type nobody registered throws instead of falling back on Codex ac
   assert.throws(() => accounts.accountEnv(conversation, configOn('codex', null)), /No account provider is registered for the CLI "codex"/)
   assert.throws(() => accounts.catalogCredential('owner', configOn('copilot', null)), /No account provider is registered for the CLI "copilot"/)
   assert.deepEqual(notices, [], 'No codex_account_missing notice')
+  assert.deepEqual(accounts.accountEnv(conversation, configOn('claude', null)), {})
+})
+
+test('an added agent has no accounts of its own, whichever are registered', async (t) => {
+  const { kits, configOn, conversation } = await harness(t)
+  const accounts = new SessionAccounts({ append() {} } as unknown as EventLog, new AccountProviders({ claude: kits.claude }))
+  assert.deepEqual(accounts.accountEnv(conversation, defaultConfigFor('acp-goose')), {})
   assert.deepEqual(accounts.accountEnv(conversation, configOn('claude', null)), {})
 })
 

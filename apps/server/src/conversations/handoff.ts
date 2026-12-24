@@ -1,4 +1,4 @@
-import { turnOutcome, type AgentKind, type BuiltinAgent, type JournalEntry, type SillageEvent, type TurnOutcome } from '@sillage/protocol'
+import { builtinRow, turnOutcome, type AgentKind, type BuiltinAgent, type JournalEntry, type SillageEvent, type TurnOutcome } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 
 /** Conversation handoff to another CLI. A budgeted history selection inspired by T3 Code's portable handoffs rather than an agent-written summary: retained messages keep their full text, order and roles; omitted content is referenced for rereading with Sillage MCP's `read_conversation`. Selection uses the normalized journal without knowing the source CLI. Inject text into each CLI's instruction channel (Claude system prompt, Codex `developerInstructions`, opencode `system`) for the conversation lifetime, like ordinary history. The user's new request is the first message and is never shortened. */
@@ -236,6 +236,8 @@ const AGENT_NAMES: Record<BuiltinAgent, string> = {
   antigravity: 'Google Antigravity',
   copilot: 'GitHub Copilot CLI',
 }
+/** Name of an agent in a handoff; its key for one an administrator added. */
+const agentName = (agent: AgentKind): string => builtinRow(AGENT_NAMES, agent) ?? agent
 
 function renderItem(item: HandoffItem): string {
   switch (item.kind) {
@@ -259,9 +261,9 @@ function renderItem(item: HandoffItem): string {
 /** Header identifying the source conversation and how to reread omissions. */
 export function renderHandoffHeader(source: HandoffSource, target: AgentKind): string {
   return [
-    `# Continuing a conversation with ${AGENT_NAMES[source.agent]}`,
+    `# Continuing a conversation with ${agentName(source.agent)}`,
     '',
-    `This conversation continues “${source.title}” (id ${source.id}), previously handled by ${AGENT_NAMES[source.agent]} in Sillage and now by ${AGENT_NAMES[target]}. Below are original messages, in full and in order, with tool calls that fit; this is not a summary. Reasoning, tool state and attachments are not transferred. Omitted sections include references: read them using the \`sillage\` MCP server's \`read_conversation\` tool (\`id\` and \`before\` parameters) whenever details are missing, rather than guessing.`,
+    `This conversation continues “${source.title}” (id ${source.id}), previously handled by ${agentName(source.agent)} in Sillage and now by ${agentName(target)}. Below are original messages, in full and in order, with tool calls that fit; this is not a summary. Reasoning, tool state and attachments are not transferred. Omitted sections include references: read them using the \`sillage\` MCP server's \`read_conversation\` tool (\`id\` and \`before\` parameters) whenever details are missing, rather than guessing.`,
     '',
     "The request to handle is the first message in this conversation after this block: it takes precedence, and the thread below is context only. If project memory or another session contradicts this thread, you are continuing this thread: report the contradiction rather than silently choosing a side.",
   ].join('\n')

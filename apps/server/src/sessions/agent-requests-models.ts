@@ -1,9 +1,10 @@
 import type { ApiTokenRow, ProjectRow } from '@sillage/db'
 import {
   agentConfigSchema,
+  agentDefaultOf,
   agentKindSchema,
   builtinAgentSchema,
-  defaultConfigFor,
+  builtinRow,
   effortFieldOf,
   effortOf,
   permissionPosture,
@@ -74,8 +75,7 @@ export class LaunchConfigs {
     }
     const base =
       readProjectDefaults(project?.defaultConfig ?? null)[agent] ??
-      readUserSettings(this.ctx.db, userId).agentDefaults[agent] ??
-      defaultConfigFor(agent)
+      agentDefaultOf(readUserSettings(this.ctx.db, userId).agentDefaults, agent)
 
     const requestedModel = typeof payload.model === 'string' ? payload.model.trim() : ''
     const requestedEffort = typeof payload.effort === 'string' ? payload.effort.trim().toLowerCase() : ''
@@ -144,7 +144,7 @@ export class LaunchConfigs {
     const policy = requester.apiToken ? readExecutionPolicy(requester.apiToken) : null
     if (payload.agent) for (const agent of agents) assertAgentAllowed(policy, agent)
     // CLIs the user hid or the instance disabled are not probed: an explicit `agent` still names them so the answer explains their absence.
-    const hidden = new Set(readUserSettings(this.ctx.db, requester.userId).hiddenAgents)
+    const hidden = new Set<AgentKind>(readUserSettings(this.ctx.db, requester.userId).hiddenAgents)
     const listed = agents.filter((kind) => !policy || policy.agents.some((rule) => rule.agent === kind))
     // Each cold catalog boots a CLI: probing in sequence summed their startups and outran the caller's wait. Independent probes run together.
     const sections = await Promise.all(listed.map(async (agent) => {
@@ -222,5 +222,5 @@ const ASKS_BEFORE: Record<BuiltinAgent, string> = {
  */
 export function describePermissions(config: AgentConfig): string | null {
   const posture = permissionPosture(config)
-  return posture === 'asks' || posture === 'unsandboxed' ? ASKS_BEFORE[config.agent] : null
+  return (posture === 'asks' || posture === 'unsandboxed') ? builtinRow(ASKS_BEFORE, config.agent) ?? null : null
 }

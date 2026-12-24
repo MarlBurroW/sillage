@@ -27,15 +27,17 @@ git show --stat 2eface80f   # managed CLI updates
 literal comparison of agent names outside the adapters (`===`, `!==`, `case`, and membership in a
 hand-written list of names) and holds them to `agent-name-comparisons.allowlist.json`, where each
 has its reason. A new one fails `pnpm test`. Read it from a capability, a descriptor or a
-`Record<AgentKind, …>` table instead, or add it to the allowlist with the reason a reviewer will
+`Record<BuiltinAgent, …>` table instead, or add it to the allowlist with the reason a reviewer will
 read. The allowlist is also the list of silent places to read for a new CLI: each entry says what
 the named CLI does differently, and the new one may need the same (§1, Remaining comparisons).
 
 ## 1. Declare the kind
 
-First add the kind to `agentKindSchema` in `packages/protocol/src/events.ts`. Then run
-`NODE_ENV=development pnpm typecheck`. Every `Record<AgentKind, …>` and every exhaustive
-`switch` then reports an error until it has an entry.
+First add the kind to `builtinAgentSchema` in `packages/protocol/src/events.ts`. Then run
+`NODE_ENV=development pnpm typecheck`. Every `Record<BuiltinAgent, …>` and every exhaustive
+`switch` then reports an error until it has an entry. `AgentKind` also covers the agents an
+administrator adds (docs/ACP-AGENTS.md), which have no row anywhere: code that holds any agent
+reads these tables through `builtinRow` or a function built on it.
 
 **Forced by typecheck** (as of this writing):
 
@@ -45,14 +47,14 @@ First add the kind to `agentKindSchema` in `packages/protocol/src/events.ts`. Th
 | `packages/protocol/src/cli-versions.ts` | `PREFERRED_CLI_RELEASES` | `{package, version}`. Compatibility uses caret rules, and a newer install is never downgraded. |
 | `packages/protocol/src/agent-config.ts` | `DEFAULT_CONFIGS` | Default config (see §2). |
 | `packages/protocol/src/user-settings.ts` | `ComposerLayout`, `AgentDefaults` interfaces | Composer layout and the user's defaults. |
-| `packages/protocol/src/config-descriptors.ts` | `EFFORT_FIELD`, `PERMISSION_POSTURE` | The effort field name, which `effortOf` and `withEffort` read and write for every caller. Whether a configuration `asks`, runs `autonomous`, is `mixed`, or is `unsandboxed` (it asks, but lifts the CLI's sandbox: Codex `danger-full-access` with an asking policy): `isPermissiveConfig` (the `tasks:autonomous` scope, also in the token form) counts `autonomous` and `unsandboxed`, and `describePermissions` warns for `asks` and `unsandboxed`; both derive from it. Permission modes go through tables, so a mode added to an enum fails compilation too. |
+| `packages/protocol/src/config-descriptors.ts` | `EFFORT_FIELD`, `PERMISSION_POSTURE` | The effort field name, which `effortOf` and `withEffort` read and write for every caller. Whether a configuration `asks`, runs `autonomous`, is `mixed`, or is `unsandboxed` (it asks, but lifts the CLI's sandbox: Codex `danger-full-access` with an asking policy): `isPermissiveConfig` (the `tasks:autonomous` scope, also in the token form) counts `autonomous`, `unsandboxed` and the `unknown` of added agents, and `describePermissions` warns for `asks` and `unsandboxed`; both derive from it. Permission modes go through tables, so a mode added to an enum fails compilation too. |
 | `packages/protocol/src/v1.ts` | `OVERRIDABLE_CONFIG_FIELDS`, `LOWER_ONLY_CONFIG_FIELDS` | Which fields API callers may override, and which of those are caps a request may only lower (a `budgetCap` CLI lists `maxBudgetUsd`). |
 | `apps/server/src/agents/cli-binary.ts` | `names` in `installable` | Default executable name. |
 | `apps/server/src/agents/cli-homes.ts` | `CLI_HOME_DIRS` | The sign-in directory under HOME. Then add it to the `mkdir` of `Dockerfile`, the volumes of `deploy/docker-compose.example.yml` and the `home` subPath mounts of `deploy/helm/sillage/templates/deployment.yaml` (plus the comment in `values.yaml` and the chart README): `deploy-mounts.test.ts` fails until all three mount it. |
 | `apps/server/src/conversations/handoff.ts` | `AGENT_NAMES` | Display name used in handoff context. |
-| `apps/server/src/exports/render.ts` | `agents` | Name in HTML exports. |
+| `apps/server/src/exports/render.ts` | `AGENT_NAMES` | Name in HTML exports. |
 | `apps/server/src/sessions/agent-requests-models.ts` | `ASKS_BEFORE` | The sentence a launching agent reads when the session will ask (`asks` posture). |
-| `apps/server/src/agents/account-kits.ts` | `createAccountKits` (`satisfies Record<AgentKind, AccountProvider>`) | The CLI's account provider, even without accounts (`NoAccountProvider`); a home per account is in `platform.md` § Accounts. `AccountProviders.get` throws for a kind without one rather than lending it another CLI's accounts. |
+| `apps/server/src/agents/account-kits.ts` | `createAccountKits` (`satisfies Record<BuiltinAgent, AccountProvider>`) | The CLI's account provider, even without accounts (`NoAccountProvider`); a home per account is in `platform.md` § Accounts. `AccountProviders.get` throws for a kind without one rather than lending it another CLI's accounts. |
 | `packages/protocol/src/agent-marks.ts` | `AGENT_MARKS` | The SVG mark, shared with the server-rendered shared pages. |
 | `apps/web/src/lib/agent-identities.ts` | `BUILTIN_META` | Label, short label, vendor, brand colour and blurb key. The label also names the CLI's entry in Settings and heads its settings page, above the vendor. Put new entries after an entry's doc comment, not inside it. |
 | `packages/protocol/src/permission-choice.ts` | `withPermissionChoice` | The onboarding permission choice in the CLI's vocabulary, for the first-run screens and the welcome conversation. An exhaustive `switch`: its return type asks for the case. |
@@ -69,9 +71,7 @@ Protocol:
   - every field needs `.default()`, because stored rows from older versions must still parse
     (`parseAgentConfig`).
 - `project-defaults.ts`:
-  - the interface, `NO_PROJECT_DEFAULTS`, and a schema with `.nullable().default(null).catch(null)`;
-  - the `!defaults.x && …` chain in `serializeProjectDefaults`. If you miss it, a preset set
-    only for the new CLI serializes to `null`.
+  - the interface, `NO_PROJECT_DEFAULTS`, and a schema with `.nullable().default(null).catch(null)`.
 - `user-settings.ts` schemas: use `.default(DEFAULT).catch(DEFAULT)`, not `.catch` alone,
   because stored settings don't have the key.
 - `index.ts`: export `<kind>-accounts.ts` if the CLI has accounts.
@@ -112,7 +112,7 @@ Server:
   description, and the enums of `start_session`, `schedule_task`, `update_schedule` and
   `list_models`.
   - It is plain JS outside the module graph, so neither typecheck nor lint checks it.
-  - `mcp-parity.test.ts` fails while an enum differs from `agentKindSchema`; the description
+  - `mcp-parity.test.ts` fails while an enum differs from `builtinAgentSchema`; the description
     is prose, so update it by hand. The other constants it duplicates from
     `packages/protocol` must stay in agreement too, as its comments say.
 - `http/routes/home-accounts.ts`: a `<kind>AccountRoutes` spec, added to

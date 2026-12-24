@@ -81,6 +81,8 @@ import { recallStep, type Recall } from '../../lib/composer-history'
 const NARROW_BAR_PX = 480
 /** Toolbar gap-1 spacing used to measure pinned settings. */
 const BAR_GAP_PX = 4
+/** An added agent whose layout nobody changed. One array, because the toolbar is measured again when its pins change. */
+const NO_PINS: string[] = []
 
 interface MentionToken {
   query: string
@@ -372,7 +374,7 @@ export const Composer = memo(function Composer({
   const { data: userSettings } = useUserSettings()
   const layout = userSettings?.composerLayout ?? DEFAULT_COMPOSER_LAYOUT
   const updateLayout = useUpdateComposerLayout()
-  const pinned = layout[config.agent]
+  const pinned = layout[config.agent] ?? NO_PINS
   const setPinned = (next: string[]) => updateLayout.mutate({ ...layout, [config.agent]: next })
 
   // Measure toolbar width rather than window width, which ignores sidebar and panel: below this

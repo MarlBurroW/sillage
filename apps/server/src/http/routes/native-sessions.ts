@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { conversations, type ProjectRow } from '@sillage/db'
-import { readProjectDefaults, type AgentConfig, type AgentKind, type ClaudeSessionsDto } from '@sillage/protocol'
+import { agentDefaultOf, readProjectDefaults, type AgentConfig, type AgentKind, type ClaudeSessionsDto } from '@sillage/protocol'
 import type { AgentRegistry, NativeSessionSource } from '../../agents/registry.js'
 import { createConversation } from '../../conversations/create.js'
 import { discardFailedImport } from '../../conversations/delete.js'
@@ -58,7 +58,7 @@ function registerImportRoutes(app: FastifyInstance, ctx: AppContext, { sessions,
   }
   /** Project presets first, then the person's, as for a conversation started in the interface. */
   const configFor = (project: ProjectRow, userId: string, account: string | null | undefined): AgentConfig => {
-    const defaults = readProjectDefaults(project.defaultConfig)[agent] ?? readUserSettings(ctx.db, userId).agentDefaults[agent]
+    const defaults = readProjectDefaults(project.defaultConfig)[agent] ?? agentDefaultOf(readUserSettings(ctx.db, userId).agentDefaults, agent)
     // A per-account CLI has `account` in its configuration, which the union type cannot tell.
     return account === undefined ? defaults : { ...defaults, account } as AgentConfig
   }

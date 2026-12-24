@@ -194,8 +194,10 @@ Differences between CLIs are data, not `agent === 'x'` branches:
 | `CLI_SETTINGS`, `ACCOUNT_SOURCES` | `apps/web/src/components/chat/agent-settings.tsx`, `apps/web/src/lib/agent-accounts.ts` | Each CLI's settings model; how its extra accounts sign in and what they pay with |
 
 Every table but `ACCOUNT_SOURCES`, which lists only the CLIs with extra accounts, is keyed by
-`AgentKind` (`agentKindSchema`, protocol `events.ts`) and exhaustive: a new CLI fails compilation
-until it has every row. `agent-name-comparisons.test.ts` (server) fails on a new literal comparison
+`BuiltinAgent` (`builtinAgentSchema`, protocol `events.ts`) and exhaustive: a new CLI fails compilation
+until it has every row. `AgentKind` is wider, since an administrator can add agents
+([ACP-AGENTS.md](ACP-AGENTS.md)): `builtinRow` reads such a table for any agent, and answers nothing
+for one of those. `agent-name-comparisons.test.ts` (server) fails on a new literal comparison
 of CLI names outside the adapters; the ones left are listed with a reason in its allowlist.
 
 ## 6. The journal

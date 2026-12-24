@@ -1,4 +1,4 @@
-import type { AgentConfig } from './agent-config.js'
+import type { BuiltinAgentConfig } from './agent-config.js'
 import type { OnboardingAnswers } from './user-settings.js'
 
 /** How much agents ask before acting, as the first-run choices name it. */
@@ -8,9 +8,10 @@ export type PermissionChoice = OnboardingAnswers['permission']
  * Selected permission policy in each CLI's vocabulary. The four policies come from Claude; other
  * CLIs use the nearest available safeguard rather than an invented mode. Shared by the first-run
  * screens, which write account defaults, and the server, which starts the welcome conversation
- * and applies the welcome agent's choice.
+ * and applies the welcome agent's choice. For the built-in CLIs only: nobody can say which mode of
+ * another agent asks before acting.
  */
-export function withPermissionChoice(config: AgentConfig, choice: PermissionChoice): AgentConfig {
+export function withPermissionChoice(config: BuiltinAgentConfig, choice: PermissionChoice): BuiltinAgentConfig {
   switch (config.agent) {
     case 'claude':
       return {

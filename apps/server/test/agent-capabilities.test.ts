@@ -8,11 +8,14 @@ import {
   AGENT_CAPABILITIES,
   apiAgentPermissionSchema,
   builtinAgentSchema,
+  builtinRow,
+  cliRelease,
   defaultConfigFor,
   hasBudgetCap,
-  PREFERRED_CLI_RELEASES,
+  staticCapabilities,
   type AgentAvailabilityListDto,
   type AgentKind,
+  type BuiltinAgent,
 } from '@sillage/protocol'
 import { AntigravityRunner } from '../src/agents/antigravity/runner.js'
 import type { CliDescription } from '../src/agents/cli-binary.js'
@@ -49,7 +52,7 @@ function installed(adapter: AgentAdapter, version: string | null): void {
 
 test('the static row describes the release Sillage targets, for every CLI', async (t) => {
   for (const adapter of (await registry(t)).all()) {
-    assert.deepEqual(adapter.capabilities(PREFERRED_CLI_RELEASES[adapter.kind].version), AGENT_CAPABILITIES[adapter.kind], adapter.kind)
+    assert.deepEqual(adapter.capabilities(cliRelease(adapter.kind)!.version), staticCapabilities(adapter.kind), adapter.kind)
   }
 })
 
@@ -103,10 +106,10 @@ test('server checks read the version the binary probe reported', async (t) => {
 
 test('/api/agents serves each CLI capabilities for the version it shows', async (t) => {
   const all = await registry(t)
-  const versions: Record<AgentKind, string | null> = {
+  const versions: Record<BuiltinAgent, string | null> = {
     claude: '2.1.353', codex: '0.179.0', opencode: '1.19.5', grok: '1.0.116', antigravity: null, copilot: '1.0.123',
   }
-  for (const adapter of all.all()) installed(adapter, versions[adapter.kind])
+  for (const adapter of all.all()) installed(adapter, builtinRow(versions, adapter.kind)!)
   const installer = new CliInstaller('/unused', { acquire: async () => null })
   const app = Fastify()
   app.addHook('preHandler', async (request) => { request.user = { id: 'user', isAdmin: false } as never })
@@ -120,7 +123,7 @@ test('/api/agents serves each CLI capabilities for the version it shows', async 
   assert.deepEqual(agents.map((entry) => entry.agent).sort(), [...builtinAgentSchema.options].sort())
   const served = (kind: AgentKind) => agents.find((entry) => entry.agent === kind)!
   for (const entry of agents) {
-    assert.equal(entry.version, versions[entry.agent])
+    assert.equal(entry.version, builtinRow(versions, entry.agent))
     assert.deepEqual(entry.capabilities, all.adapter(entry.agent).capabilities(entry.version), entry.agent)
   }
   assert.equal(served('opencode').capabilities.sideQuestion, false)
@@ -148,7 +151,7 @@ test('protocol: a CLI has Sillage accounts exactly when its configuration names 
 test('a CLI without mcpReconnect has a runner that refuses every reconnection', async () => {
   // The MCP panel's reconnect button follows the flag; it used to be a hand-written set of these two.
   assert.deepEqual(builtinAgentSchema.options.filter((kind) => AGENT_CAPABILITIES[kind].mcpReconnect), ['claude', 'opencode'])
-  const refusing: Partial<Record<AgentKind, { prototype: { reconnectMcpServer(name: string): Promise<boolean> } }>> = {
+  const refusing: Partial<Record<BuiltinAgent, { prototype: { reconnectMcpServer(name: string): Promise<boolean> } }>> = {
     codex: CodexRunner, grok: GrokRunner, antigravity: AntigravityRunner, copilot: CopilotRunner,
   }
   for (const kind of builtinAgentSchema.options) {

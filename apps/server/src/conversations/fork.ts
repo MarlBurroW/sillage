@@ -64,6 +64,7 @@ export async function forkConversation(
     titleSetByUser: title !== undefined,
     titleSetByAgent: false,
     agentSessionId,
+    instructionsSent: null,
     forkedFromId: source.id,
     // People open forks through the interface: inheriting source origin markers
     // would incorrectly attribute them to an unrelated token.

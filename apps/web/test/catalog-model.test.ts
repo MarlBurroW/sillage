@@ -5,8 +5,8 @@ import {
   agentConfigSchema,
   builtinAgentSchema,
   claudeEffortSchema,
-  type AgentConfig,
   type AgentModelDto,
+  type BuiltinAgentConfig,
 } from '@sillage/protocol'
 import './helpers/storage'
 
@@ -19,7 +19,7 @@ const { withCatalogModel } = await import('../src/lib/benchmark-lineup')
  * protocol's `withEffort`. The legacy function is the code it replaced, as it stood at ca5664848f;
  * the new one must answer the same for every CLI.
  */
-function legacyVariantEffort(config: AgentConfig): string | null {
+function legacyVariantEffort(config: BuiltinAgentConfig): string | null {
   switch (config.agent) {
     case 'claude':
       return config.effort
@@ -30,7 +30,7 @@ function legacyVariantEffort(config: AgentConfig): string | null {
   }
 }
 
-function legacyWithCatalogModel(config: AgentConfig, entry: AgentModelDto): AgentConfig {
+function legacyWithCatalogModel(config: BuiltinAgentConfig, entry: AgentModelDto): BuiltinAgentConfig {
   const current = legacyVariantEffort(config)
   const offered = entry.efforts.map((effort) => effort.value)
   const effort = current && (offered.length === 0 || offered.includes(current)) ? current : (entry.defaultEffort ?? current ?? '')
@@ -75,7 +75,7 @@ test('withCatalogModel keeps or replaces the effort as before, for every CLI', (
         const parsed = agentConfigSchema.safeParse({ ...DEFAULT_CONFIGS[agent], model: 'current', [field]: effort, ...(agent === 'claude' ? extra : {}) })
         if (!parsed.success) continue
         for (const entry of entries) {
-          assert.deepEqual(withCatalogModel(parsed.data, entry), legacyWithCatalogModel(parsed.data, entry), `${agent} ${effort} → ${JSON.stringify(entry.efforts)}`)
+          assert.deepEqual(withCatalogModel(parsed.data, entry), legacyWithCatalogModel(parsed.data as BuiltinAgentConfig, entry), `${agent} ${effort} → ${JSON.stringify(entry.efforts)}`)
           compared += 1
         }
       }

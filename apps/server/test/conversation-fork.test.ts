@@ -89,13 +89,14 @@ test('a native fork belongs to the member who forks, keeps the journal up to the
 
 test('a CLI without native forks gets the retained journal as portable context, under the title asked for', async (t) => {
   const h = await harness(t)
-  h.create('source', 'copilot')
+  h.create('source', 'copilot', { instructionsSent: '{"instructions":"digest"}' })
   const cut = h.seqs('source')[0]!
 
   const fork = await forkConversation(h.deps, h.row('source'), 'owner', { throughSeq: cut, title: 'Try blue' })
 
   assert.deepEqual(h.cuts, [])
   assert.equal(fork.agentSessionId, null)
+  assert.equal(h.row(fork.id).instructionsSent, null, 'its own session has read none of them')
   assert.equal(fork.title, 'Try blue')
   assert.equal(fork.titleSetByUser, true)
   const handoff = h.db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, fork.id)).get()!

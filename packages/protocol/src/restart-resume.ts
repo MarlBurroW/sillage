@@ -16,6 +16,10 @@ export const restartResumeReasonSchema = z.enum([
   'already_resumed',
   /** Sillage tried and could not send the message. */
   'failed',
+  /** The added agent cannot start now: turned off, removed, not installed, or missing a secret or a sign-in. */
+  'agent_unavailable',
+  /** The added agent cannot reopen a session: resuming would send it the whole conversation again. */
+  'conversation_resent',
 ])
 export type RestartResumeReason = z.infer<typeof restartResumeReasonSchema>
 

@@ -14,7 +14,7 @@ import {
 } from '@sillage/db'
 import {
   agentConfigSchema,
-  defaultConfigFor,
+  agentDefaultOf,
   readProjectDefaults,
   sessionMarker,
   type AgentConfig,
@@ -131,8 +131,7 @@ export class BoardResponder implements Responder {
     const base =
       (chosen?.success && chosen.data.agent === agent ? chosen.data : undefined) ??
       readProjectDefaults(project.defaultConfig)[agent] ??
-      readUserSettings(this.ctx.db, link.userId).agentDefaults[agent] ??
-      defaultConfigFor(agent)
+      agentDefaultOf(readUserSettings(this.ctx.db, link.userId).agentDefaults, agent)
     return this.registry.adapter(agent).resolveDefaults(base)
   }
 

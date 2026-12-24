@@ -1,4 +1,4 @@
-import { AGENT_MARKS, builtinAgentSchema, type AgentKind, type AgentMark, type BuiltinAgent } from '@sillage/protocol'
+import { AGENT_MARKS, builtinAgentSchema, builtinRow, type AgentKind, type AgentMark, type BuiltinAgent } from '@sillage/protocol'
 import { translate } from './i18n'
 
 /** What screens show of an agent. Every agent has a name; the rest is absent when nobody gave it. */
@@ -62,8 +62,7 @@ const BUILTIN_META: Record<BuiltinAgent, AgentMeta> = {
  * version wrote may name, shows its key and a neutral mark: session lists show every agent.
  */
 export function agentMeta(agent: AgentKind): AgentMeta {
-  // `Record` lookups are typed as always present; such a key is not.
-  return (BUILTIN_META[agent] as AgentMeta | undefined) ?? { label: agent }
+  return builtinRow(BUILTIN_META, agent) ?? { label: agent }
 }
 
 /** Name of any agent, outside React too. */

@@ -6,6 +6,10 @@
  * change keys. Keep keys flat: nested objects complicate diffs and completeness checks. Parameters
  * use `{name}` and are substituted by `t()`.
  */
+import { acpErrorsEn } from './acp-errors-en'
+import { acpRegistryEn } from './acp-registry-en'
+import { acpSettingsEn } from './acp-settings-en'
+import { acpSignInEn } from './acp-sign-in-en'
 import { exportEn } from './export-en'
 
 export const en = {
@@ -172,6 +176,10 @@ export const en = {
   'wall.help.text': 'Searches titles',
   'wall.help.keyboard': 'Keyboard: / goes to the query, 1 to 9 open a session, Escape closes it.',
   ...exportEn,
+  ...acpErrorsEn,
+  ...acpSettingsEn,
+  ...acpRegistryEn,
+  ...acpSignInEn,
   "concentration.enter": "Enter focus mode",
   "concentration.exit": "Exit focus mode",
   "concentration.actions": "Message actions",
@@ -4926,6 +4934,8 @@ export const en = {
   'restartResume.reason.crash_loop': "Sillage crashed several times in a row: nothing resumed by itself.",
   'restartResume.reason.already_resumed': "Sillage crashed again after resuming it.",
   'restartResume.reason.failed': "The automatic resume failed.",
+  'restartResume.reason.agent_unavailable': "Its agent cannot start on this server right now.",
+  'restartResume.reason.conversation_resent': "Its agent cannot reopen a session: resuming sends it the whole conversation again.",
   'usageLimit.stop.resume': 'lifts at {reset} · Sillage resumes this session at {resume}',
   'usageLimit.stop.noResume': 'lifts at {reset} · no automatic resume: {reason}',
   'usageLimit.stop.unknown': 'no automatic resume: {reason}',

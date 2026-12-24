@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import type { ModeKind } from '@sillage/codex-bindings'
 import type { AskForApproval, SandboxMode } from '@sillage/codex-bindings/v2'
+import { ChosenSchema } from './chosen-schema.js'
+import { acpAgentKeySchema, isAcpAgent, type AcpAgentKey, type AgentKind, type BuiltinAgent } from './events.js'
 
 /**
  * Conversation settings, per CLI.
@@ -392,7 +394,25 @@ export const copilotConfigSchema = z.object({
 })
 export type CopilotConfig = z.infer<typeof copilotConfigSchema>
 
-export const agentConfigSchema = z.discriminatedUnion('agent', [
+/**
+ * An agent an administrator added. Its vocabulary is its own and only known once it answered
+ * (`AcpOption`), so values are free strings, and `''` (`CLI_DEFAULT`) lets the agent decide.
+ */
+export const acpConfigSchema = z.object({
+  agent: acpAgentKeySchema,
+  model: z.string().default(''),
+  effort: z.string().default(''),
+  mode: z.string().default(''),
+  /** The agent's other options, by option ID. */
+  options: z.record(z.union([z.string(), z.boolean()])).default({}),
+  additionalDirectories: z.array(z.string()).default([]),
+  mcpServers: z.array(z.string()).default([]),
+  sillageMcp: sillageMcpSchema,
+  skillLibrary: skillLibrarySchema,
+})
+export type AcpAgentConfig = z.infer<typeof acpConfigSchema>
+
+const builtinConfigSchema = z.discriminatedUnion('agent', [
   claudeConfigSchema,
   codexConfigSchema,
   opencodeConfigSchema,
@@ -400,7 +420,21 @@ export const agentConfigSchema = z.discriminatedUnion('agent', [
   antigravityConfigSchema,
   copilotConfigSchema,
 ])
+/** Configuration of a CLI Sillage ships an adapter for: what vouches for its permission modes. */
+export type BuiltinAgentConfig = z.infer<typeof builtinConfigSchema>
+
+/** Any agent's configuration. What the six are refused for keeps the discriminated union's words. */
+export const agentConfigSchema = new ChosenSchema<
+  BuiltinAgentConfig | AcpAgentConfig,
+  z.input<typeof builtinConfigSchema> | z.input<typeof acpConfigSchema>
+>((value) => {
+  const agent = (value as { agent?: unknown } | null | undefined)?.agent
+  return typeof agent === 'string' && isAcpAgent(agent) ? acpConfigSchema : builtinConfigSchema
+})
 export type AgentConfig = z.infer<typeof agentConfigSchema>
+
+/** `agent` alone does not narrow the union: the key of an added agent is a pattern, not a literal. */
+export const isAcpConfig = (config: AgentConfig): config is AcpAgentConfig => isAcpAgent(config.agent)
 
 /**
  * Empty string = “let the CLI decide”. At conversation creation, the server replaces it with
@@ -543,7 +577,7 @@ export const DEFAULT_COPILOT_CONFIG: CopilotConfig = {
   sillageMcp: true, skillLibrary: true, account: null,
 }
 
-export const DEFAULT_CONFIGS: Record<AgentConfig['agent'], AgentConfig> = {
+export const DEFAULT_CONFIGS: Record<BuiltinAgent, BuiltinAgentConfig> = {
   claude: DEFAULT_CLAUDE_CONFIG,
   codex: DEFAULT_CODEX_CONFIG,
   opencode: DEFAULT_OPENCODE_CONFIG,
@@ -557,7 +591,30 @@ export function configAccount(config: AgentConfig): string | null {
   return 'account' in config ? config.account : null
 }
 
-export function defaultConfigFor(agent: AgentConfig['agent']): AgentConfig {
-  return DEFAULT_CONFIGS[agent]
+/** Where a configuration starts. An added agent decides everything until someone chooses for it. */
+export function defaultConfigFor(agent: AgentKind): AgentConfig {
+  return isAcpAgent(agent) ? acpConfigSchema.parse({ agent }) : DEFAULT_CONFIGS[agent]
 }
+
+/**
+ * Settings kept per agent: the built-in CLIs' fields as `builtin` reads them, then an entry per
+ * added agent. A broken entry of an added agent is dropped alone, and without any the result is
+ * what `z.object(builtin)` gives.
+ */
+export function agentRecord<Shape extends z.ZodRawShape, Value>(
+  builtin: Shape,
+  added: (agent: AcpAgentKey) => z.ZodType<Value, z.ZodTypeDef, unknown>,
+): z.ZodType<z.output<z.ZodObject<Shape>> & Record<AcpAgentKey, Value>, z.ZodTypeDef, unknown> {
+  return z.object(builtin).passthrough().transform((stored) => {
+    const entries = Object.entries(stored).flatMap(([key, value]): [string, unknown][] => {
+      if (Object.hasOwn(builtin, key)) return [[key, value]]
+      const entry = isAcpAgent(key) ? added(key).safeParse(value) : null
+      return entry?.success ? [[key, entry.data]] : []
+    })
+    return Object.fromEntries(entries) as z.output<z.ZodObject<Shape>> & Record<AcpAgentKey, Value>
+  })
+}
+
+/** An added agent's entry in such settings. Filed under another agent's key, it would start that other one. */
+export const acpConfigOf = (agent: AcpAgentKey) => acpConfigSchema.extend({ agent: z.literal(agent) })
 

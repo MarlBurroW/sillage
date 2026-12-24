@@ -1,17 +1,19 @@
 import { AntigravityAdapter } from './antigravity/adapter.js'
 import { CopilotAdapter } from './copilot/adapter.js'
-import type {
-  AgentCapabilities,
-  AgentConfig,
-  AgentKind,
-  AgentModelsDto,
-  AgentUsage,
-  UsageResetOutcome,
-  ClaudeSessionDto,
-  EditDiffDto,
-  ProjectCommandsDto,
+import {
+  isAcpAgent,
+  type AgentCapabilities,
+  type AgentConfig,
+  type AgentKind,
+  type AgentModelsDto,
+  type AgentUsage,
+  type UsageResetOutcome,
+  type ClaudeSessionDto,
+  type EditDiffDto,
+  type ProjectCommandsDto,
 } from '@sillage/protocol'
 import type { ZodType } from 'zod'
+import { agentNotFound } from '../acp-agents/known.js'
 import type { Config } from '../config.js'
 import type { EventLog } from '../events/event-log.js'
 import { ClaudeAdapter } from './claude/adapter.js'
@@ -138,7 +140,8 @@ export class AgentRegistry {
 
   adapter(kind: AgentKind): AgentAdapter {
     const adapter = this.adapters.get(kind)
-    // Impossible while the registry covers AgentKind; this guard turns missing
+    if (!adapter && isAcpAgent(kind)) throw agentNotFound()
+    // Impossible while every built-in CLI is registered; this guard turns missing
     // registrations into explicit failures rather than silent ones.
     if (!adapter) throw new Error(`Aucun adaptateur inscrit pour le CLI « ${kind} ».`)
     return adapter

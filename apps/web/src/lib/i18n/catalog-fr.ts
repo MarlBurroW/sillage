@@ -1,4 +1,8 @@
 import type { Catalog } from './catalog-en'
+import { acpErrorsFr } from './acp-errors-fr'
+import { acpRegistryFr } from './acp-registry-fr'
+import { acpSettingsFr } from './acp-settings-fr'
+import { acpSignInFr } from './acp-sign-in-fr'
 import { exportFr } from './export-fr'
 
 /** French catalog. Typed from English so missing keys fail the build. */
@@ -166,6 +170,10 @@ export const fr: Catalog = {
   'wall.help.text': 'Cherche dans les titres',
   'wall.help.keyboard': 'Clavier : / va dans la requête, 1 à 9 ouvrent une session, Échap la referme.',
   ...exportFr,
+  ...acpErrorsFr,
+  ...acpSettingsFr,
+  ...acpRegistryFr,
+  ...acpSignInFr,
   "concentration.enter": "Activer le mode concentration",
   "concentration.exit": "Quitter le mode concentration",
   "concentration.actions": "Actions du message",
@@ -4916,6 +4924,8 @@ export const fr: Catalog = {
   'restartResume.reason.crash_loop': "Sillage a planté plusieurs fois de suite : rien n’a repris tout seul.",
   'restartResume.reason.already_resumed': "Sillage a replanté après l’avoir reprise.",
   'restartResume.reason.failed': "La reprise automatique a échoué.",
+  'restartResume.reason.agent_unavailable': "Son agent ne peut pas démarrer sur ce serveur pour l’instant.",
+  'restartResume.reason.conversation_resent': "Son agent ne sait pas rouvrir une session : la reprise lui renvoie toute la conversation.",
   'usageLimit.stop.resume': 'levée à {reset} · Sillage reprend cette session à {resume}',
   'usageLimit.stop.noResume': 'levée à {reset} · pas de reprise automatique : {reason}',
   'usageLimit.stop.unknown': 'pas de reprise automatique : {reason}',

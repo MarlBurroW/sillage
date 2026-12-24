@@ -1,5 +1,5 @@
 import type { AgentConfig } from './agent-config.js'
-import type { AgentKind, BuiltinAgent } from './events.js'
+import { builtinRow, type AgentKind, type BuiltinAgent } from './events.js'
 
 /**
  * What each CLI can do beyond the shared contract.
@@ -211,9 +211,30 @@ export const AGENT_CAPABILITIES: Record<BuiltinAgent, AgentCapabilities> = {
   },
 }
 
+/**
+ * Nothing beyond the shared contract: an agent an administrator added, until its adapter turns on
+ * what it announced, and an agent this build does not know.
+ */
+export const NO_CAPABILITIES: AgentCapabilities = {
+  steer: false,
+  compact: false,
+  resyncSessions: false,
+  planReview: false,
+  cliSessions: false,
+  stopBackgroundTask: false,
+  readBackgroundOutput: false,
+  draftCommands: false,
+  nativeFork: false,
+  sideQuestion: false,
+  skillsAsCommands: false,
+  accounts: false,
+  budgetCap: false,
+  mcpReconnect: false,
+}
+
 /** What an agent can do before its adapter adjusts it to the installed release. */
 export function staticCapabilities(agent: AgentKind): AgentCapabilities {
-  return AGENT_CAPABILITIES[agent]
+  return builtinRow(AGENT_CAPABILITIES, agent) ?? NO_CAPABILITIES
 }
 
 /** Configurations of the CLIs with a dollar cap per session. */

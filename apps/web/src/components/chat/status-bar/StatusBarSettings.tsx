@@ -5,7 +5,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical, X } from 'lucide-react'
 import { useState } from 'react'
-import { builtinAgentSchema, type AgentKind, type StatusBarFormat, type StatusBarWindows } from '@sillage/protocol'
+import { builtinAgentSchema, type AgentKind, type BuiltinAgent, type StatusBarFormat, type StatusBarWindows } from '@sillage/protocol'
 import { AgentIcon } from '../../AgentIcon'
 import { Button, IconButton, Segmented, Switch, cx } from '../../ui'
 import { agentLabel } from '../../../lib/agent-identities'
@@ -41,7 +41,7 @@ export const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
  * clock show too. Live values only exist for the open session's CLI; the preview must show the
  * others as well, and keeps what each CLI does not report empty, as a session would.
  */
-function sampleData(agent: AgentKind, now: number): StatusData {
+function sampleData(agent: BuiltinAgent, now: number): StatusData {
   const windows = {
     claude: [
       { id: 'five_hour', label: 'five_hour', utilization: 0.42, resetsAt: now + 80 * MINUTE },
@@ -88,12 +88,13 @@ function sampleData(agent: AgentKind, now: number): StatusData {
 export function StatusBarSettings({ open, onOpenChange, agent }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The open session's CLI, previewed first. */
+  /** The open session's agent, previewed first when it is one of the CLIs with samples. */
   agent: AgentKind
 }) {
   const t = useTranslate()
   const { items, save } = useStatusBar()
-  const [previewAgent, setPreviewAgent] = useState<AgentKind>(agent)
+  const sessionAgent = AGENTS.find((candidate) => candidate === agent) ?? AGENTS[0]
+  const [previewAgent, setPreviewAgent] = useState<BuiltinAgent>(sessionAgent)
   const [now] = useState(() => Date.now())
   const narrow = useMediaQuery('(max-width: 639px)')
   const sensors = useSensors(
@@ -110,7 +111,7 @@ export function StatusBarSettings({ open, onOpenChange, agent }: {
   const absent = items.filter((item) => item.on && !(statusItemSpec(item.key).agents?.includes(previewAgent) ?? true))
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { if (next) setPreviewAgent(agent); onOpenChange(next) }}>
+    <Dialog.Root open={open} onOpenChange={(next) => { if (next) setPreviewAgent(sessionAgent); onOpenChange(next) }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
         <Dialog.Content aria-describedby={undefined}

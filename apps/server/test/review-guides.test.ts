@@ -7,9 +7,10 @@ import { join } from 'node:path'
 import { after, test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
+import Fastify from 'fastify'
 import { conversations, openDatabase, projects, reviewGuides, runMigrations, users } from '@sillage/db'
 import {
-  DEFAULT_CLAUDE_CONFIG, DEFAULT_CONFIGS, MAX_REVIEW_EXCERPT_LINES, agentConfigSchema, builtinAgentSchema, type CheckpointFile, type SillageEvent,
+  DEFAULT_CLAUDE_CONFIG, DEFAULT_CONFIGS, MAX_REVIEW_EXCERPT_LINES, agentConfigSchema, builtinAgentSchema, defaultConfigFor, type CheckpointFile, type SillageEvent,
 } from '@sillage/protocol'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import { captureSnapshot, checkpointRef, deleteCheckpoints, diffCheckpoint } from '../src/checkpoints.js'
@@ -17,6 +18,8 @@ import type { AppContext } from '../src/context.js'
 import { DomainError } from '../src/errors.js'
 import { AppEvents } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
+import { registerErrorHandler } from '../src/http/errors.js'
+import { registerReviewGuideRoutes } from '../src/http/routes/review-guides.js'
 import type { OutgoingNotification } from '../src/notifications/dispatcher.js'
 import { deleteReviewRefs } from '../src/review-guides/change.js'
 import { acceptGuide, clampExcerpt, numberedPatch, patchLines } from '../src/review-guides/guide.js'
@@ -181,6 +184,25 @@ test('a turn is reviewed from its snapshot by a fresh session, then the reader i
   assert.equal(service.list('source', 'user').length, 2)
   await service.tool(second.writerId!, 'publish_review_guide', { steps: [{ title: 'All', summary: 'Both.', files: ['a.ts', 'b.ts'] }] })
   assert.deepEqual(service.list('source', 'user').map((entry) => entry.id), [second.id])
+})
+
+test('an added agent is refused before anything is prepared: nobody can promise that it only reads', async (t) => {
+  const { db, service, sent, turn } = setup(t)
+  await turn()
+  const app = Fastify()
+  app.addHook('onRequest', async (request) => { request.user = db.select().from(users).where(eq(users.id, 'user')).get() })
+  registerErrorHandler(app)
+  registerReviewGuideRoutes(app, service)
+  t.after(() => app.close())
+  const ask = (config: object) => app.inject({
+    method: 'POST', url: '/api/conversations/source/review-guides', payload: { target: { scope: 'turn', turnKey: TURN }, config, title: 'Guided review' },
+  })
+
+  const refused = await ask(defaultConfigFor('acp-goose'))
+  assert.equal(refused.statusCode, 400)
+  assert.deepEqual([refused.json().error.code, refused.json().error.params], ['agent_builtin_only', { agent: 'acp-goose' }])
+  assert.deepEqual([db.select().from(reviewGuides).all(), db.select().from(conversations).all().length, sent], [[], 1, []])
+  assert.equal((await ask(DEFAULT_CLAUDE_CONFIG)).statusCode, 201, 'the same request with a built-in one')
 })
 
 test('a branch is reviewed with its uncommitted files, and says when it moved', async (t) => {

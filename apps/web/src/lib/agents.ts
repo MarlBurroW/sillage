@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
-  PREFERRED_CLI_RELEASES,
+  NO_CAPABILITIES,
+  cliRelease,
   compareCliVersions,
+  isAcpAgent,
   type CliInstallStateDto,
   isCompatibleCliVersion,
   staticCapabilities,
@@ -13,6 +15,7 @@ import {
   type AgentKind,
   type AgentModelDto,
   type AgentModelsDto,
+  type BuiltinAgent,
 } from '@sillage/protocol'
 import { useCallback, useMemo } from 'react'
 import { translate, translateError, useTranslate, type MessageKey } from './i18n'
@@ -74,30 +77,23 @@ export function availabilityOf<T extends { agent: AgentKind }>(
   return agent ? list?.find((entry) => entry.agent === agent) : undefined
 }
 
+/** A built-in CLI in an availability list: Sillage targets a version of each. */
+export type BuiltinAvailability = AgentAvailabilityDto & { agent: BuiltinAgent; preferredVersion: string }
+
+/**
+ * The CLIs Sillage ships an adapter for, among those a server lists: only they are installed from
+ * here, hidden while missing, or able to hold a conversation that promises not to write.
+ */
+export function builtinEntries(agents: readonly AgentAvailabilityDto[] | undefined): BuiltinAvailability[] {
+  return (agents ?? []).filter((entry): entry is BuiltinAvailability => !isAcpAgent(entry.agent))
+}
+
 export function useRefreshAgentAvailability() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: () => readAvailability(client, true),
     onSuccess: (data) => client.setQueryData(queryKeys.agents.availability(), data),
   })
-}
-
-/** For a CLI this build does not know, which a newer server may list: nothing beyond the shared contract. */
-const NO_CAPABILITIES: AgentCapabilities = {
-  steer: false,
-  compact: false,
-  resyncSessions: false,
-  planReview: false,
-  cliSessions: false,
-  stopBackgroundTask: false,
-  readBackgroundOutput: false,
-  draftCommands: false,
-  nativeFork: false,
-  sideQuestion: false,
-  skillsAsCommands: false,
-  accounts: false,
-  budgetCap: false,
-  mcpReconnect: false,
 }
 
 /**
@@ -110,10 +106,9 @@ export function capabilitiesOf(
   agent: AgentKind | null | undefined,
 ): AgentCapabilities {
   if (!agent) return NO_CAPABILITIES
-  // Typed as always present; the row of a kind from a newer server is not.
-  const known = staticCapabilities(agent) as AgentCapabilities | undefined
+  const known = staticCapabilities(agent)
   const served = availabilityOf(agents, agent)?.capabilities
-  return served ? { ...(known ?? NO_CAPABILITIES), ...served } : (known ?? NO_CAPABILITIES)
+  return served ? { ...known, ...served } : known
 }
 
 /**
@@ -129,7 +124,7 @@ export function useAgentCapabilities(agent: AgentKind | null | undefined): Agent
 
 /** Only older releases need updates. Newer or unknown versions are never labelled out of date. */
 export function cliNeedsUpdate(entry: AgentAvailabilityDto): boolean {
-  return entry.enabled && entry.installed && entry.version !== null &&
+  return entry.enabled && entry.installed && entry.version !== null && entry.preferredVersion !== null &&
     (compareCliVersions(entry.version, entry.preferredVersion) ?? 0) < 0
 }
 
@@ -146,7 +141,7 @@ function useInstallAgent() {
   return useMutation({
     mutationFn: (agent: AgentKind) => api.post<CliInstallStateDto>(`/api/agents/${agent}/install`, {}),
     onSuccess: (install, agent) => client.setQueryData<AgentAvailabilityListDto>(queryKeys.agents.availability(), (data) =>
-      data && ({ agents: data.agents.map((entry) => entry.agent === agent ? { ...entry, install } : entry) })),
+      data && ({ ...data, agents: data.agents.map((entry) => entry.agent === agent ? { ...entry, install } : entry) })),
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.agents.availability() }),
   })
 }
@@ -227,16 +222,16 @@ export function useHiddenAgents() {
   const hidden = useMemo(() => settings?.hiddenAgents ?? [], [settings?.hiddenAgents])
   return {
     hidden,
-    hide: (agent: AgentKind) => update.mutate([...hidden, agent]),
-    show: (agent: AgentKind) => update.mutate(hidden.filter((entry) => entry !== agent)),
+    hide: (agent: BuiltinAgent) => update.mutate([...hidden, agent]),
+    show: (agent: BuiltinAgent) => update.mutate(hidden.filter((entry) => entry !== agent)),
     reveal: () => update.mutate([]),
     pending: update.isPending,
   }
 }
 
 /** A CLI to omit: hidden by the account and still missing. */
-export function hiddenAgent(entry: AgentAvailabilityDto | undefined, hidden: AgentKind[]): boolean {
-  return entry !== undefined && !entry.installed && hidden.includes(entry.agent)
+export function hiddenAgent(entry: BuiltinAvailability, hidden: BuiltinAgent[]): boolean {
+  return !entry.installed && hidden.includes(entry.agent)
 }
 
 /** Displayable reason why an agent cannot be selected, or null when selectable. */
@@ -259,11 +254,10 @@ export function unavailableReason(entry: AgentAvailabilityDto | undefined): stri
  */
 export function versionMismatch(entry: AgentAvailabilityDto | undefined): string | null {
   if (!entry?.installed || !entry.version) return null
-  const release = PREFERRED_CLI_RELEASES[entry.agent]
-  const preferred = release.version
+  const release = cliRelease(entry.agent)
   // `null` means unreadable, with nothing to report: only a confirmed false warrants a warning.
-  if (isCompatibleCliVersion(release, entry.version) !== false) return null
-  return translate('agent.version.mismatch', { installed: entry.version, preferred })
+  if (!release || isCompatibleCliVersion(release, entry.version) !== false) return null
+  return translate('agent.version.mismatch', { installed: entry.version, preferred: release.version })
 }
 
 const modelsPath = (agent: AgentKind, account: string | null, refresh: boolean) => {

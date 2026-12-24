@@ -2,11 +2,11 @@ import { ProjectSelector } from '../components/ProjectSelector'
 import { BookOpen, Check, Copy, KeyRound, List, Pencil, Plug, Plus, Terminal, Trash2, Unplug } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import {
-  DEFAULT_CONFIGS,
   DEFAULT_ANTIGRAVITY_CONFIG,
   DEFAULT_CLAUDE_CONFIG,
   DEFAULT_GROK_CONFIG,
   apiScopeSchema,
+  defaultConfigFor,
   isPermissiveConfig,
   withEffort,
   type AgentConfig,
@@ -440,7 +440,7 @@ function CreateTokenDialog({
   const submit = () => {
     // Send a complete configuration built from CLI defaults: the form exposes only
     // what a caller might change; everything else retains its known value.
-    let config: AgentConfig = { ...(agent === 'antigravity' ? google : DEFAULT_CONFIGS[agent]), model }
+    let config: AgentConfig = { ...(agent === 'antigravity' ? google : defaultConfigFor(agent)), model }
     if (effort) config = withEffort(config, effort)
     if (config.agent === 'claude') config = { ...config, permissionMode }
     if (config.agent === 'grok') config = { ...config, permissionMode: grokPermissionMode }

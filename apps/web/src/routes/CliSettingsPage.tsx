@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import type { AgentKind, CliSettingsTab } from '@sillage/protocol'
+import type { BuiltinAgent, CliSettingsTab } from '@sillage/protocol'
 import { AgentIcon } from '../components/AgentIcon'
 import { ClaudeAccountsTab } from '../components/cli-settings/ClaudeAccountsTab'
 import { cliStatusKey } from '../components/cli-settings/CliVersion'
@@ -11,7 +11,7 @@ import { OpencodeAdminOnly, OpencodeEndpointsTab, OpencodeModelsTab, OpencodePro
 import { SettingsHeader } from '../components/settings/SettingsKit'
 import { Badge, Tabs } from '../components/ui'
 import { agentLabel, agentMeta } from '../lib/agent-identities'
-import { availabilityOf, cliNeedsUpdate, useAgentAvailability } from '../lib/agents'
+import { availabilityOf, builtinEntries, cliNeedsUpdate, useAgentAvailability } from '../lib/agents'
 import { CLI_PAGE_LAYOUT, cliSettingsTabs } from '../lib/cli-settings'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
@@ -25,13 +25,13 @@ import { useCurrentUser } from '../lib/session'
  * Tabs live in `?section=`, like the voice and instructions pages: a notification or a composer
  * link opens the right one, and switching tabs replaces the history entry instead of stacking.
  */
-export function CliSettingsPage({ agent }: { agent: AgentKind }) {
+export function CliSettingsPage({ agent }: { agent: BuiltinAgent }) {
   const t = useTranslate()
   const { data: me } = useCurrentUser()
   const isAdmin = me?.isAdmin === true
   const [params, setParams] = useSearchParams()
   const { data } = useAgentAvailability()
-  const entry = availabilityOf(data?.agents, agent)
+  const entry = availabilityOf(builtinEntries(data?.agents), agent)
   const tabs = cliSettingsTabs(agent, isAdmin)
   const tab = tabs.find((value) => value === params.get('section')) ?? 'general'
 
@@ -77,7 +77,7 @@ const TAB_LABELS: Record<CliSettingsTab, MessageKey> = {
  * Who each CLI signs in as: Claude's API keys and subscriptions, OpenCode's model providers (an
  * administrator's), an account home of its own for the others.
  */
-const ACCOUNTS_TABS: Record<AgentKind, (isAdmin: boolean) => ReactNode> = {
+const ACCOUNTS_TABS: Record<BuiltinAgent, (isAdmin: boolean) => ReactNode> = {
   claude: () => <ClaudeAccountsTab />,
   codex: () => <HomeAccountsTab agent="codex" />,
   opencode: (isAdmin) => (isAdmin ? <OpencodeProvidersTab /> : <OpencodeAdminOnly />),
@@ -86,7 +86,7 @@ const ACCOUNTS_TABS: Record<AgentKind, (isAdmin: boolean) => ReactNode> = {
   copilot: () => <HomeAccountsTab agent="copilot" />,
 }
 
-function TabPanel({ agent, tab, isAdmin }: { agent: AgentKind; tab: CliSettingsTab; isAdmin: boolean }) {
+function TabPanel({ agent, tab, isAdmin }: { agent: BuiltinAgent; tab: CliSettingsTab; isAdmin: boolean }) {
   switch (tab) {
     case 'general':
       return <GeneralTab agent={agent} />
