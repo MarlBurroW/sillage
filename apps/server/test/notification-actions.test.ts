@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { conversations, decisions, notificationRecords, openDatabase, projects, runMigrations, scheduledTasks, users } from '@sillage/db'
-import type { InAppNotification, NotificationDto, NotificationRecordRef, PushPayload, UpdateStatus, VersionInfo } from '@sillage/protocol'
+import { DEFAULT_CLAUDE_CONFIG, type InAppNotification, type NotificationDto, type NotificationRecordRef, type PushPayload, type UpdateStatus, type VersionInfo } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import { DecisionService } from '../src/decisions/service.js'
 import { registerErrorHandler } from '../src/http/errors.js'
@@ -32,7 +32,7 @@ async function harness(t: TestContext) {
   db.insert(projects).values({ id: 'project', name: 'Nimbus', workspacePath: dir, ownerId: 'owner', visibility: 'shared', createdAt: 1 }).run()
   const now = Date.now()
   const task = (id: string, userId: string) => db.insert(scheduledTasks).values({
-    id, projectId: 'project', userId, name: `Veille ${id}`, agent: 'claude', config: '{}', prompt: 'p',
+    id, projectId: 'project', userId, name: `Veille ${id}`, agent: 'claude', config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), prompt: 'p',
     cadence: JSON.stringify({ kind: 'interval', minutes: 60 }), executionMode: 'fresh', overlapPolicy: 'skip', maxDurationMinutes: 30,
     enabled: true, decisionsEnabled: true, createdAt: now, updatedAt: now,
   }).run()

@@ -11,6 +11,7 @@ import {
 import type { AppContext } from '../context.js'
 import { DomainError, badRequest, forbidden, notFound } from '../errors.js'
 import { readableConversation } from '../conversations/access.js'
+import { readStoredConfig } from '../conversations/stored-config.js'
 import type { EventLog } from '../events/event-log.js'
 import { publicShareRoot } from './public-root.js'
 import { instanceCapabilities, INSTANCE_PROFILE } from '../instance/profile.js'
@@ -93,6 +94,7 @@ export class ConversationExports {
 
   create(conversationId: string, userId: string, locale: 'en' | 'fr'): ExportDraftDto {
     const source = this.owner(conversationId, userId)
+    readStoredConfig('conversation', source.config)
     const active = [...this.drafts.values()].filter(draft => draft.expiresAt > Date.now())
     if (active.length >= 8 || active.filter(draft => draft.userId === userId).length >= 2) throw badRequest('export_busy', 'Another export is already active.')
     const draft: Draft = {

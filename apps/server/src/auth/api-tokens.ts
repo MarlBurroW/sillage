@@ -4,12 +4,13 @@ import { apiIdempotency, apiTokens, users, type ApiTokenRow, type Db, type UserR
 import {
   API_TOKEN_PREFIX,
   type AgentKind,
-  agentConfigSchema,
   type ApiExecutionPolicy,
   apiExecutionPolicySchema,
   type ApiScope,
   type ApiTokenDto,
+  tryParseAgentConfig,
 } from '@sillage/protocol'
+import { forbidden } from '../errors.js'
 
 /** Secrets contain 32 random bytes: enough entropy for SHA-256 where passwords need Argon2, following the session-token rationale. */
 const SECRET_BYTES = 32
@@ -35,12 +36,32 @@ export interface ApiTokenIdentity {
  * token list would otherwise fail whole, and no key of it could be revoked there.
  */
 function tokenConfig(stored: string): unknown {
-  const raw: unknown = JSON.parse(stored)
-  const parsed = agentConfigSchema.safeParse(raw)
-  return parsed.success ? parsed.data : raw
+  const config = tryParseAgentConfig(stored)
+  if (config) return config
+  try {
+    return JSON.parse(stored)
+  } catch {
+    return stored
+  }
+}
+
+/** Whether this version understands both what the token may launch and what it launches by default. */
+function isTokenReadable(token: Pick<ApiTokenRow, 'config' | 'executionPolicy'>): boolean {
+  try {
+    readExecutionPolicy(token)
+  } catch {
+    return false
+  }
+  return tryParseAgentConfig(token.config) !== null
+}
+
+/** Checked before every call a token makes and every edit of its limits: a policy nobody can read must not pass for none. */
+export function assertTokenReadable(token: Pick<ApiTokenRow, 'config' | 'executionPolicy'>): void {
+  if (!isTokenReadable(token)) throw forbidden('token_unreadable', 'This token was saved by a newer version of Sillage.')
 }
 
 export function apiTokenToDto(row: ApiTokenRow): ApiTokenDto {
+  const readable = isTokenReadable(row)
   return {
     id: row.id,
     label: row.label,
@@ -49,7 +70,8 @@ export function apiTokenToDto(row: ApiTokenRow): ApiTokenDto {
     projectIds: JSON.parse(row.projectIds) as string[],
     agent: row.agent,
     config: tokenConfig(row.config),
-    executionPolicy: readExecutionPolicy(row),
+    executionPolicy: readable ? readExecutionPolicy(row) : null,
+    ...(readable ? {} : { unreadable: true }),
     webhookUrl: row.webhookUrl,
     createdAt: row.createdAt,
     lastUsedAt: row.lastUsedAt,

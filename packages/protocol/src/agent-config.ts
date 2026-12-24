@@ -511,6 +511,22 @@ export function parseAgentConfig(stored: string): AgentConfig {
 }
 
 /**
+ * Same reading, or null when this version cannot make sense of it: a database opened by a newer
+ * Sillage may hold a CLI or a setting this one does not know. For loops and lists, which skip that
+ * row rather than fail for all the others.
+ */
+export function tryParseAgentConfig(stored: string): AgentConfig | null {
+  try {
+    return parseAgentConfig(stored)
+  } catch {
+    return null
+  }
+}
+
+/** Response header of a list: how many rows it left out because a newer version saved them. Absent when none. */
+export const UNREADABLE_HEADER = 'x-sillage-unreadable'
+
+/**
  * A table instead of a ternary: adding a CLI to the enum without a row here fails compilation,
  * whereas a binary ternary would silently give it Codex defaults.
  */

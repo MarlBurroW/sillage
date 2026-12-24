@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { BENCHMARK_STATE_LABELS, benchmarkProgress, benchmarkState, useBenchmarks, useWaitingRuns, type BenchmarkState } from '../../lib/benchmarks'
 import { useTranslate } from '../../lib/i18n'
+import { useUnreadableNotice } from '../../lib/unreadable'
 import { Tooltip } from '../ui/Tooltip'
 import { IconButton, cx } from '../ui'
 import { ColumnHead, ColumnHeading, useNavChrome } from './chrome'
@@ -23,6 +24,7 @@ export function BenchmarksColumn() {
   const t = useTranslate()
   const { onNavigate } = useNavChrome()
   const { data: benchmarks } = useBenchmarks()
+  const unreadable = useUnreadableNotice('benchmarks')
   const list = benchmarks ?? []
   const waiting = new Set(useWaitingRuns(benchmarks).map((entry) => entry.benchmark.id))
   const [filterOpen, setFilterOpen] = useState(false)
@@ -70,8 +72,9 @@ export function BenchmarksColumn() {
               </li>
             )
           })}
-          {!list.length ? <li className="px-3 py-3 text-xs text-ink-faint">{t('benchmark.empty')}</li> : null}
+          {!list.length && !unreadable ? <li className="px-3 py-3 text-xs text-ink-faint">{t('benchmark.empty')}</li> : null}
           {query && list.length > 0 && !matching.length ? <li role="status" className="px-3 py-3 text-xs text-ink-faint">{t('benchmark.noResults')}</li> : null}
+          {unreadable ? <li role="status" className="px-3 py-3 text-xs text-ink-faint">{unreadable}</li> : null}
         </ul>
       </div>
     </>

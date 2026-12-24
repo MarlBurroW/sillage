@@ -12,13 +12,14 @@ import type {
 } from '@sillage/protocol'
 import { api } from './api'
 import { queryKeys } from './query-keys'
+import { setUnreadable } from './unreadable'
 
 /** All visible conversations for the sidebar. One query rather than one per project. */
 export function useAllConversations(enabled = true) {
   return useQuery({
     queryKey: queryKeys.conversations.visible(),
     enabled,
-    queryFn: () => api.get<ConversationDto[]>('/api/conversations'),
+    queryFn: () => api.list<ConversationDto>('/api/conversations', (count) => setUnreadable('conversations', count)),
     staleTime: 10_000,
   })
 }

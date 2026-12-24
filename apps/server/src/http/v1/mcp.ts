@@ -7,7 +7,7 @@ import type { LifecycleRegistry } from '../../lifecycle/registry.js'
 import { resolveEntry } from '../../agents/mcp-builtin.js'
 import type { AppContext } from '../context.js'
 import { DomainError, badRequest, notFound, unauthorized, forbidden } from '../errors.js'
-import { apiTokenToDto } from '../../auth/api-tokens.js'
+import { apiTokenToDto, assertTokenReadable } from '../../auth/api-tokens.js'
 import { TOOL_OPERATIONS, callOperation, operationTools } from './tool-operations.js'
 import { allowedProjectIds } from './access.js'
 
@@ -194,6 +194,7 @@ export class McpBridge {
 
 function requireToken(request: FastifyRequest) {
   if (!request.apiToken || !request.user) throw unauthorized()
+  assertTokenReadable(request.apiToken)
   return { token: request.apiToken, user: request.user }
 }
 

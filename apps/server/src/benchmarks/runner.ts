@@ -57,6 +57,7 @@ import { isInlineImage, type AttachmentStore } from '../attachments/store.js'
 import { createConversation } from '../conversations/create.js'
 import { deleteConversation } from '../conversations/delete.js'
 import { createPersonalWorkspace, personalWorkspaceRoot } from '../conversations/personal-workspaces.js'
+import { listReadable, UnreadableRow } from '../conversations/stored-config.js'
 import type { AppEvents } from '../events/app-events.js'
 import { EventLog } from '../events/event-log.js'
 import type { AppContext } from '../context.js'
@@ -87,8 +88,19 @@ const LIVE_TOKEN_MS = 12 * 60 * 60 * 1000
 /** Answers longer than this are rare and stay whole in the run's conversation. */
 const MAX_RESPONSE_CHARS = 20000
 
+/** The lineup, or null when a newer version saved one this version cannot run. */
+function tryReadVariants(raw: string): BenchmarkVariant[] | null {
+  try {
+    return benchmarkVariantsSchema.parse(JSON.parse(raw))
+  } catch {
+    return null
+  }
+}
+
 export function readVariants(raw: string): BenchmarkVariant[] {
-  return benchmarkVariantsSchema.parse(JSON.parse(raw))
+  const variants = tryReadVariants(raw)
+  if (!variants) throw new UnreadableRow('benchmark')
+  return variants
 }
 
 function readInputs(raw: string): BenchmarkInput[] {
@@ -795,6 +807,8 @@ export class BenchmarkRunner {
       .where(eq(benchmarkRuns.status, 'pending'))
       .orderBy(asc(benchmarks.createdAt), asc(benchmarkRuns.variantId), asc(benchmarkRuns.repetition))
       .all()
+      // The runs of a benchmark a newer version saved stay pending for that version.
+      .filter(({ benchmark }) => tryReadVariants(benchmark.variants))
     if (pending.length === 0) return
 
     // A run under check still occupies its slot: the script competes for the machine like the
@@ -924,6 +938,8 @@ export class BenchmarkRunner {
       .all()
 
     for (const { run, benchmark } of open) {
+      // A run the newer version left open: it settles it itself.
+      if (!tryReadVariants(benchmark.variants)) continue
       const thread = run.conversationId
         ? this.ctx.db
             .select({ status: conversations.status, background: conversations.backgroundCount, loops: conversations.loopCount })
@@ -1077,9 +1093,10 @@ export class BenchmarkRunner {
 
   // --- Reads ---------------------------------------------------------------------
 
-  list(userId: string): BenchmarkDto[] {
+  /** The account's benchmarks, newest first; `leftOut` receives how many a newer version saved. */
+  list(userId: string, leftOut?: (count: number) => void): BenchmarkDto[] {
     const rows = this.ctx.db.select().from(benchmarks).where(eq(benchmarks.userId, userId)).orderBy(desc(benchmarks.createdAt)).all()
-    return benchmarksToDto(this.ctx.db, rows, this.prices)
+    return listReadable(rows, (row) => this.dto(row), leftOut)
   }
 
   /** One benchmark as the interface, the exports and the share pages read it. */
@@ -1087,9 +1104,11 @@ export class BenchmarkRunner {
     return benchmarksToDto(this.ctx.db, [row], this.prices)[0]!
   }
 
+  /** The account's own benchmark; one a newer version saved answers `benchmark_unreadable`. */
   load(id: string, userId: string): BenchmarkRow {
     const row = this.ctx.db.select().from(benchmarks).where(and(eq(benchmarks.id, id), eq(benchmarks.userId, userId))).get()
     if (!row) throw notFound('benchmark_not_found', 'Benchmark not found.')
+    readVariants(row.variants)
     return row
   }
 }

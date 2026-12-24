@@ -17,6 +17,7 @@ import {
   type SillageEvent,
 } from '@sillage/protocol'
 import { installedCapabilities, installedModels, type AgentRegistry } from '../agents/registry.js'
+import { readStoredConfig } from '../conversations/stored-config.js'
 import { adoptSessionTitle } from '../conversations/title.js'
 import { checkpointBeforeProjectMove } from '../conversations/project-transfer.js'
 import type { SecretStore } from '../secrets/store.js'
@@ -643,6 +644,8 @@ export class SessionManager {
   /** Synchronous part of a send: the conversation, the CLI lock and the mentions. Invalid mentions must reject sends rather than leave launched sessions with lost messages. */
   private prepareSend(conversationId: string, mentions: string[]): { conversation: ConversationRow; release: () => void; resolved: OutgoingMention[] } {
     const conversation = this.loadConversation(conversationId)
+    // Whoever sends, Sillage itself included: refused here, nothing is written in a conversation only a newer version can go on with.
+    readStoredConfig('conversation', conversation.config)
     const release = this.useCli(conversation.agent)
     try {
       return { conversation, release, resolved: this.resolveMentions(this.resolveCwd(conversation), mentions) }

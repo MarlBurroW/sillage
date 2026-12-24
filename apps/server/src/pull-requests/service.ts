@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { and, eq, isNull, lte, notExists, or } from 'drizzle-orm'
 import { conversations, messageDeliveries, projects, pullRequestWatches as watches, usageLimitResumes, type Db, type PullRequestWatchRow as Watch } from '@sillage/db'
 import {
-  conversationPath, findSessionMarkers, type JournalEntry, type PullRequestEvent, type PullRequestHistoryItem,
+  conversationPath, findSessionMarkers, tryParseAgentConfig, type JournalEntry, type PullRequestEvent, type PullRequestHistoryItem,
   type PullRequestProjectDto, type PullRequestWatchAction, type PullRequestWatchIssue,
 } from '@sillage/protocol'
 import { GitHubError, type FetchLike } from '../git-credentials/github-client.js'
@@ -177,6 +177,9 @@ export class PullRequestWatchService {
     // without holding up every other account when a forge request times out.
     const accounts = new Map<string, Watch[]>()
     for (const row of rows) {
+      // Only the newer version that saved the session can wake it: what happens meanwhile stays for it to see.
+      const session = this.conversation(row.conversationId)
+      if (session && !tryParseAgentConfig(session.config)) continue
       if (!accounts.has(row.userId)) accounts.set(row.userId, [])
       accounts.get(row.userId)!.push(row)
     }

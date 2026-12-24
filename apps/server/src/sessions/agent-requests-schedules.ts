@@ -33,6 +33,7 @@ import {
 } from '@sillage/protocol'
 import { createWebhook, readSettings, revealSecret, webhookUrl } from '../automations/webhooks.js'
 import type { AppContext } from '../context.js'
+import { listReadable, readStoredConfig } from '../conversations/stored-config.js'
 import type { AppEvents } from '../events/app-events.js'
 import { DomainError } from '../errors.js'
 import { assertTokenExecution } from '../http/v1/execution-policy.js'
@@ -187,9 +188,10 @@ export class ScheduleRequests {
       return `No scheduled task or automation ${scope}. schedule_task creates one when the user asks for recurring work.`
     }
     const date = (ts: number | null) => (ts ? new Date(ts).toISOString() : 'never')
-    const entries = rows.map((row) => {
+    let unreadable = 0
+    const entries = listReadable(rows, (row) => {
       const cadence = readCadence(row.cadence)
-      const config = parseAgentConfig(row.config)
+      const config = readStoredConfig('schedule', row.config)
       const state = row.enabled ? 'active' : cadence.kind === 'once' && row.lastRunAt ? 'done' : 'paused'
       const writable = canChange(row, project, requester.userId)
       const prompt = row.prompt.replace(/\s+/g, ' ')
@@ -199,8 +201,13 @@ export class ScheduleRequests {
         `  Runs: CLI ${row.agent}, model ${describeModel(config)}, effort ${describeEffort(config)}, at most ${row.maxDurationMinutes} min, ${row.overlapPolicy === 'wait' ? 'waits for' : 'skips while'} a previous run${row.checkScript ? `, check script ${row.checkApprovedAt ? 'approved' : 'awaiting approval'}` : ''}.`,
         `  Prompt: ${prompt.length > 300 ? `${prompt.slice(0, 300)}…` : prompt}`,
       ].join('\n')
-    })
-    return [`${rows.length} task(s) ${scope}:`, ...entries, `update_schedule changes a task; the user also manages them in ${placeOf(project)}.`].join('\n')
+    }, (count) => { unreadable = count })
+    return [
+      `${entries.length} task(s) ${scope}:`,
+      ...entries,
+      unreadable > 0 ? `${unreadable} more, saved by a newer version of Sillage, cannot be read, changed or run by this one.` : null,
+      `update_schedule changes a task; the user also manages them in ${placeOf(project)}.`,
+    ].filter(Boolean).join('\n')
   }
 
   /**
@@ -231,6 +238,7 @@ export class ScheduleRequests {
     if (!canChange(task, project, requester.userId)) {
       throw new Refusal(`Refused: only the creator of “${task.name}” or the project owner can change it. Tell the user what you would change.`)
     }
+    const currentConfig = readStoredConfig('schedule', task.config)
     const current = readCadence(task.cadence)
     const webhook = current.kind === 'webhook'
     const patch: Partial<ScheduledTaskInput> = {}
@@ -275,7 +283,7 @@ export class ScheduleRequests {
       const resolved = await this.configs.launchConfig(agent, project, requester.userId, { model: payload.model, effort: payload.effort }, requester.apiToken)
       if (agent === task.agent) {
         // Only what was asked moves: the task's permissions and other settings stay.
-        let next = parseAgentConfig(task.config)
+        let next = currentConfig
         if (given('model')) next = { ...next, model: resolved.model }
         if (given('effort')) next = withEffort(next, effortOf(resolved))
         patch.config = next
@@ -345,6 +353,7 @@ export class ScheduleRequests {
     if (!canChange(task, project, requester.userId)) {
       throw new Refusal(`Refused: only the creator of “${task.name}” or the project owner can run it by hand. Tell the user they can click “Run now” on the task.`)
     }
+    const config = readStoredConfig('schedule', task.config)
     if (readCadence(task.cadence).kind === 'webhook') {
       throw new Refusal(`“${task.name}” is a webhook automation: a received call starts it. The user can replay a call from its log in ${placeOf(project)}.`)
     }
@@ -355,7 +364,6 @@ export class ScheduleRequests {
     if (task.checkScript && !task.checkApprovedAt && !skipCheck) {
       throw new Refusal(`The check script of “${task.name}” awaits user approval, so a run would start nothing. Ask the user to approve it (below the call that proposed it, or in ${placeOf(project)}), or pass \`skip_check: true\` to test the prompt without the script.`)
     }
-    const config = parseAgentConfig(task.config)
     // A key launches only what its policy allows, whoever set up the task.
     if (requester.apiToken) assertTokenExecution(requester.apiToken, config)
 

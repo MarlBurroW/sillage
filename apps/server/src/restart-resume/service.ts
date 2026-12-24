@@ -6,6 +6,7 @@ import {
   featureOn,
   parsePullRequestWake,
   RESTART_RESUMED_NOTICE,
+  tryParseAgentConfig,
   type ContentBlock,
   type InstanceCapabilities,
   type JournalEntry,
@@ -81,6 +82,11 @@ export class RestartResumeService {
       .where(inArray(restartResumes.status, ['cut', 'scheduled'])).all()
     let scheduled = 0
     for (const { row, conversation } of rows) {
+      // Saved by a newer version: its cut waits, undecided, for that version.
+      if (!tryParseAgentConfig(conversation.config)) {
+        this.update(row, { status: 'cut' })
+        continue
+      }
       const afterCrash = this.previous.crashed
       if (!this.resumable(row, conversation)) {
         this.update(row, { status: 'skipped', afterCrash, resolvedAt: Date.now() })

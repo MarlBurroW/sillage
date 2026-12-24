@@ -32,23 +32,23 @@ import type { ListEvents } from '../events/app-events.js'
 import { scheduleChange } from './schedule-change.js'
 import { removeMutes, resolveNotifications } from '../notifications/store.js'
 import { createPersonalWorkspace, personalWorkspaceRoot } from '../conversations/personal-workspaces.js'
+import { readStoredConfig } from '../conversations/stored-config.js'
 import { requireReadableProject } from '../projects/access.js'
 
 /**
  * A task this account may see, with its project. A project task follows its project's read rule;
  * a personal one is its creator's alone, admins included, and answers as missing to anyone else,
- * as a personal discussion does.
+ * as a personal discussion does. One a newer version saved answers `schedule_unreadable`.
  */
 export function readableTask(db: Db, taskId: string, userId: string): { task: ScheduledTaskRow; project: ProjectRow | null } {
   const task = db.select().from(scheduledTasks).where(eq(scheduledTasks.id, taskId)).get()
   if (!task) throw notFound('schedule_not_found', 'Scheduled task not found.')
-  if (task.projectId === null) {
-    if (task.userId !== userId) throw notFound('schedule_not_found', 'Scheduled task not found.')
-    return { task, project: null }
-  }
+  if (task.projectId === null && task.userId !== userId) throw notFound('schedule_not_found', 'Scheduled task not found.')
   // Archived projects included: the scheduler skips their timed runs, but their tasks can still
   // be edited and run by hand.
-  return { task, project: requireReadableProject(db, task.projectId, userId, { archived: 'include' }) }
+  const project = task.projectId === null ? null : requireReadableProject(db, task.projectId, userId, { archived: 'include' })
+  readStoredConfig('schedule', task.config)
+  return { task, project }
 }
 
 /** A task this account may change or run by hand: the task's creator or the project's owner. */
@@ -187,7 +187,7 @@ export function tasksToDto(db: Db, rows: ScheduledTaskRow[], publicUrl: string):
       userId: row.userId,
       name: row.name,
       agent: row.agent,
-      config: parseAgentConfig(row.config),
+      config: readStoredConfig('schedule', row.config),
       prompt: row.prompt,
       cadence: readCadence(row.cadence),
       executionMode: row.executionMode,

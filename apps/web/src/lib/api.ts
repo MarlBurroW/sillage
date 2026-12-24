@@ -1,4 +1,4 @@
-import type { ApiError } from '@sillage/protocol'
+import { UNREADABLE_HEADER, type ApiError } from '@sillage/protocol'
 import { translate, translateError } from './i18n'
 
 /**
@@ -17,7 +17,7 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, onHeaders?: (headers: Headers) => void): Promise<T> {
   const response = await fetch(path, {
     method,
     credentials: 'same-origin',
@@ -46,11 +46,15 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
     )
   }
 
+  onHeaders?.(response.headers)
   return parsed as T
 }
 
 export const api = {
   get: <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal),
+  /** A list that leaves out the rows a newer version saved: every answer gives their number to `leftOut`, zero included. */
+  list: <T>(path: string, leftOut: (count: number) => void) =>
+    request<T[]>('GET', path, undefined, undefined, (headers) => leftOut(Number(headers.get(UNREADABLE_HEADER) ?? 0))),
   post: <T>(path: string, body?: unknown, signal?: AbortSignal) => request<T>('POST', path, body, signal),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),

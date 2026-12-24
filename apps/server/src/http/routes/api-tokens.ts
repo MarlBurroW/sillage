@@ -10,6 +10,7 @@ import {
 import type { AgentRegistry } from '../../agents/registry.js'
 import {
   apiTokenToDto,
+  assertTokenReadable,
   createApiToken,
   findApiToken,
   listApiTokens,
@@ -112,6 +113,8 @@ export function registerApiTokenRoutes(
     }
 
     if ('executionPolicy' in body) {
+      // New limits would erase what the newer version saved: this one only revokes.
+      assertTokenReadable(row)
       if (body.config.agent !== body.agent) throw badRequest('config_agent_mismatch', 'The configuration does not match the selected CLI.')
       const config = await registry.adapter(body.agent).resolveDefaults(body.config)
       if (isPermissiveConfig(config) && !(JSON.parse(row.scopes) as string[]).includes('tasks:autonomous')) {

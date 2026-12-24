@@ -7,6 +7,7 @@ import { publicUrlOf } from '../../settings/app-settings.js'
 import { automationWebhooks, projects, scheduledRuns, scheduledTasks, type ProjectRow, type ScheduledTaskRow } from '@sillage/db'
 import {
   AUTOMATION_TEMPLATES,
+  UNREADABLE_HEADER,
   approveScheduleCheckBodySchema,
   createScheduledTaskBodySchema,
   runScheduleBodySchema,
@@ -16,6 +17,7 @@ import {
   type ScheduledTaskDto,
 } from '@sillage/protocol'
 import { createWebhook } from '../../automations/webhooks.js'
+import { listReadable } from '../../conversations/stored-config.js'
 import { checkStateDir } from '../../scheduler/check.js'
 import {
   approveScheduleCheck,
@@ -49,7 +51,7 @@ export function registerScheduleRoutes(
   const one = (row: ScheduledTaskRow): ScheduledTaskDto => tasksToDto(ctx.db, [row], publicUrl())[0]!
 
   /** All visible tasks across projects, and this account's personal ones; the Automations space groups them. */
-  app.get('/api/schedules', async (request): Promise<ScheduledTaskDto[]> => {
+  app.get('/api/schedules', async (request, reply): Promise<ScheduledTaskDto[]> => {
     const user = requireUser(request)
     const rows = ctx.db
       .select({ task: scheduledTasks })
@@ -62,11 +64,7 @@ export function registerScheduleRoutes(
       ))
       .orderBy(asc(scheduledTasks.createdAt))
       .all()
-    return tasksToDto(
-      ctx.db,
-      rows.map((row) => row.task),
-      publicUrl(),
-    )
+    return listReadable(rows, (row) => one(row.task), (count) => reply.header(UNREADABLE_HEADER, count))
   })
 
   const create = async (owner: TaskOwner, raw: unknown): Promise<ScheduledTaskDto> => {

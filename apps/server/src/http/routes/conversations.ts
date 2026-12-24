@@ -4,7 +4,7 @@ import { personalWorkspaceRoot } from '../../conversations/personal-workspaces.j
 import { readableConversation, readableConversationFilter } from '../../conversations/access.js'
 import { createHash } from 'node:crypto'
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
-import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import {
   cards,
@@ -17,6 +17,7 @@ import {
   type ConversationRow,
 } from '@sillage/db'
 import {
+  UNREADABLE_HEADER,
   createConversationBodySchema,
   editDiffQuerySchema,
   eventBodyRefSchema,
@@ -28,7 +29,6 @@ import {
   permissionDecisionBodySchema,
   planDecisionBodySchema,
   questionAnswerBodySchema,
-  parseAgentConfig,
   reorderConversationsBodySchema,
   resumeQueuedBodySchema,
   sendMessageBodySchema,
@@ -50,6 +50,7 @@ import { createConversation } from '../../conversations/create.js'
 import { deleteConversation } from '../../conversations/delete.js'
 import { forkConversation } from '../../conversations/fork.js'
 import { reorderConversations, setFavorite } from '../../conversations/lists.js'
+import { listReadable, readStoredConfig } from '../../conversations/stored-config.js'
 import { updateConversation } from '../../conversations/update.js'
 import {
   buildHandoff,
@@ -122,7 +123,7 @@ export function conversationToDto(
     agent: row.agent,
     forkedFromId: row.forkedFromId,
     handoffFromId: row.handoffFromId,
-    config: parseAgentConfig(row.config),
+    config: readStoredConfig('conversation', row.config),
     status: row.status,
     lastSeq: row.lastSeq,
     lastNotableSeq: row.lastNotableSeq,
@@ -208,8 +209,12 @@ export function registerConversationRoutes(
       )
       .get() !== undefined
 
-  /** Read: project owner or shared project. Write: conversation owner. */
-  const loadReadable = async (conversationId: string, userId: string) => readableConversation(ctx.db, conversationId, userId)
+  /** Read: project owner or shared project. Write: conversation owner. One a newer version saved is refused to both. */
+  const loadReadable = async (conversationId: string, userId: string) => {
+    const conversation = readableConversation(ctx.db, conversationId, userId)
+    readStoredConfig('conversation', conversation.config)
+    return conversation
+  }
 
   const loadWritable = async (conversationId: string, userId: string) => {
     const conversation = await loadReadable(conversationId, userId)
@@ -223,18 +228,19 @@ export function registerConversationRoutes(
   const listedDtos = (
     rows: { conversation: ConversationRow; ownerName: string | null; lastReadSeq: number | null; favoritedAt: number | null; card: CardLinkDto | null }[],
     userId: string,
+    reply: FastifyReply,
   ): ConversationDto[] => {
     const usage = prices ? conversationsUsage(ctx.db, prices, rows.map((row) => row.conversation.id)) : new Map<string, UsageSummary>()
-    return rows.map((row) =>
+    return listReadable(rows, (row) =>
       conversationToDto(row.conversation, userId, row.lastReadSeq ?? 0, row.card, row.favoritedAt !== null, {
         ownerName: row.ownerName,
         usage: usage.get(row.conversation.id) ?? null,
       }),
-    )
+    (count) => reply.header(UNREADABLE_HEADER, count))
   }
 
   /** All visible conversations across projects. The sidebar groups them by project; one request replaces one per project. */
-  app.get('/api/conversations', async (request) => {
+  app.get('/api/conversations', async (request, reply) => {
     const user = requireUser(request)
 
     const rows = ctx.db
@@ -275,10 +281,10 @@ export function registerConversationRoutes(
       .orderBy(desc(conversations.pinned), asc(conversations.position))
       .all()
 
-    return listedDtos(rows, user.id)
+    return listedDtos(rows, user.id, reply)
   })
 
-  app.get('/api/projects/:id/conversations', async (request) => {
+  app.get('/api/projects/:id/conversations', async (request, reply) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     const includeArchived = parseQuery(archivedQuerySchema, request).archived
@@ -323,7 +329,7 @@ export function registerConversationRoutes(
       .orderBy(desc(conversations.pinned), asc(conversations.position))
       .all()
 
-    return listedDtos(rows, user.id)
+    return listedDtos(rows, user.id, reply)
   })
 
   const creatingDrafts = new Map<string, Promise<ConversationRow>>()

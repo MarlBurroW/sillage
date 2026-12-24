@@ -108,6 +108,12 @@ steering and replies check the task's stored settings the same way: a Claude tas
 saved before budgets existed has none, so a key with a budget cap refuses it with
 `token_budget_denied`.
 
+After a return to an older version of Sillage, a task or a key may hold settings that
+version does not know. Such a task is left out of the task lists, whose
+`x-sillage-unreadable` response header then gives the number left out, and its own
+routes answer `409` `conversation_unreadable`. Such a key answers `403`
+`token_unreadable` everywhere, until Sillage is updated again.
+
 Server and Desktop use the same checks. Desktop still listens only on loopback;
 its keys connect clients on that computer and do not expose the app remotely.
 

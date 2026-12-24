@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { agentConfigSchema } from './agent-config.js'
-import { AGENT_CAPABILITIES } from './capabilities.js'
+import { staticCapabilities } from './capabilities.js'
 import { agentKindSchema, type AgentKind } from './events.js'
 
 /**
@@ -41,7 +41,7 @@ export const apiAgentPermissionSchema = z.object({
   efforts: z.array(z.string().trim().min(1)).min(1).nullable().default(null),
   /** Per-session spending cap, for the CLIs that enforce one (`budgetCap`). */
   maxBudgetUsd: z.number().positive().nullable().default(null),
-}).strict().refine((rule) => AGENT_CAPABILITIES[rule.agent].budgetCap || rule.maxBudgetUsd === null, {
+}).strict().refine((rule) => staticCapabilities(rule.agent).budgetCap || rule.maxBudgetUsd === null, {
   message: 'Dollar budgets are supported only by Claude.',
 })
 export const apiExecutionPolicySchema = z.object({
@@ -62,8 +62,13 @@ export interface ApiTokenDto {
   projectIds: string[]
   agent: AgentKind
   config: unknown
-  /** Null preserves unrestricted CLI/model/effort access for existing tokens. */
+  /** Null preserves unrestricted CLI/model/effort access for existing tokens, unless `unreadable`. */
   executionPolicy: ApiExecutionPolicy | null
+  /**
+   * Set when a newer version saved this token's policy or default configuration: `config` is then
+   * the stored value, the policy is not told, and the token can only be revoked.
+   */
+  unreadable?: true
   /** URL called on task events; null if the token requests none. */
   webhookUrl: string | null
   createdAt: number

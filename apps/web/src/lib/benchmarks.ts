@@ -31,6 +31,7 @@ import { toCsv } from './download'
 import { formatDuration, formatUsd } from './format'
 import type { MessageKey } from './i18n'
 import { queryKeys } from './query-keys'
+import { setUnreadable } from './unreadable'
 
 /** Not settled yet: waiting, working, or under its check script. */
 export function isOpenRun(run: BenchmarkRunDto): boolean {
@@ -48,7 +49,7 @@ function hasOpenRuns(benchmarks: BenchmarkDto[] | undefined): boolean {
 export function useBenchmarks() {
   return useQuery({
     queryKey: queryKeys.benchmarks.root(),
-    queryFn: () => api.get<BenchmarkDto[]>('/api/benchmarks'),
+    queryFn: () => api.list<BenchmarkDto>('/api/benchmarks', (count) => setUnreadable('benchmarks', count)),
     staleTime: 5_000,
     refetchInterval: (query) => (hasOpenRuns(query.state.data) ? 4_000 : false),
   })

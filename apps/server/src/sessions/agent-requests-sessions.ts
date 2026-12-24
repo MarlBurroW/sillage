@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, isNull } from 'drizzle-orm'
 import { conversations, type ConversationRow } from '@sillage/db'
-import { parseAgentConfig, taskReplyBodySchema } from '@sillage/protocol'
+import { taskReplyBodySchema } from '@sillage/protocol'
 import { deliverMessage } from '../conversations/send.js'
+import { readStoredConfig } from '../conversations/stored-config.js'
 import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
 import type { AppContext } from '../context.js'
@@ -62,7 +63,7 @@ export class SessionOperations {
       return `Turn of “${target.title}” interrupted. A message resumes it with its context.`
     }
 
-    if (requester.apiToken) assertTokenExecution(requester.apiToken, parseAgentConfig(target.config))
+    if (requester.apiToken) assertTokenExecution(requester.apiToken, readStoredConfig('conversation', target.config))
 
     if (kind === 'reply_session') return this.replyToSession(target, requester, payload)
 

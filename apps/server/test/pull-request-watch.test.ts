@@ -481,6 +481,22 @@ test('an occupied session is never interrupted and a resolved failure is not sen
   assert.equal(sent.length, 1)
 })
 
+test('a session a newer version saved is not woken, and its watch keeps what happened for that version', async (t) => {
+  const { startAuto, tick, row, status, fail, sent, notifications, state } = setup(t)
+  startAuto()
+  await tick()
+  fail('failure')
+  status({ config: JSON.stringify({ ...DEFAULT_CLAUDE_CONFIG, model: 7 }) })
+  const seen = () => [row(), state.reads, sent.length, notifications.length]
+  const before = seen()
+  await tick()
+  assert.deepEqual(seen(), before)
+
+  status({ config: JSON.stringify(DEFAULT_CLAUDE_CONFIG) })
+  await tick()
+  assert.equal(sent.length, 1)
+})
+
 test('a delivery receipt survives interruption between accepting the turn and storing the snapshot', async (t) => {
   const { db, startAuto, fail, row, boot, watch, tick, sent, read } = setup(t)
   startAuto()

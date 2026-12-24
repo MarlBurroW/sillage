@@ -23,6 +23,7 @@ import { ProjectColumnLoading } from './ProjectLoading'
 import { useCurrentUser, useLogout } from '../../lib/session'
 import { setNavColumnFolded, setSidebarWidth, useNavColumnFolded } from '../../lib/sidebar'
 import { useUpdateNotice } from '../../lib/system'
+import { useUnreadableNotice } from '../../lib/unreadable'
 import { PullToRefresh } from '../PullToRefresh'
 import { Banner, Button, IconButton, cx } from '../ui'
 import { ActivityColumn } from './ActivityColumn'
@@ -61,6 +62,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
   const { data: user } = useCurrentUser()
   const { data: projects, isPending: projectsPending, refetch: reloadProjects } = useProjects()
   const { data: conversations } = useAllConversations()
+  const unreadable = useUnreadableNotice('conversations')
   const { data: messages = [] } = useNotificationInbox()
   const toggleFavorite = useToggleFavorite()
   const reorderProjects = useReorderProjects()
@@ -230,6 +232,8 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
               // A dead project link must not claim there are no projects at all.
               <p className="px-4 py-4 text-sm text-ink-faint">{t(projects.length === 0 ? 'shell.projects.empty' : 'project.notFound')}</p>
             )}
+            {/* Counted over every conversation: which project a missing one belongs to is not told. */}
+            {unreadable && (listed === 'discussions' || project) ? <p role="status" className="shrink-0 px-5 py-3 text-xs text-ink-faint">{unreadable}</p> : null}
           </nav>
         ) : null}
       </div>

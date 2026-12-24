@@ -677,6 +677,7 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
         <span className="truncate">{token.label}</span>
         <code className="font-mono text-xs font-normal text-ink-faint">{t('apiTokens.hint', { hint: token.hint })}</code>
         {revoked ? <Badge tone="critical">{t('apiTokens.revoked')}</Badge> : null}
+        {token.unreadable ? <Badge tone="caution">{t('apiTokens.unreadable')}</Badge> : null}
       </>}
       hintLabel={token.label}
       // What the key may do, behind the info icon: the row keeps to who uses it and when.
@@ -687,7 +688,7 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
           {' · '}{rule.models?.join(', ') ?? t('apiTokens.policy.allModels')}
           {' · '}{t('apiTokens.policy.efforts')}: {rule.efforts?.join(', ') ?? t('apiTokens.policy.allEfforts')}
           {rule.maxBudgetUsd !== null ? <>{' · '}{t('apiTokens.policy.cap', { value: rule.maxBudgetUsd })}</> : null}
-        </p>) : <p>{t('apiTokens.policy.legacy')}</p>}
+        </p>) : <p>{t(token.unreadable ? 'apiTokens.unreadable.hint' : 'apiTokens.policy.legacy')}</p>}
       </div>}
       detail={[
         token.projectIds.length === 0 ? t('apiTokens.projects.all') : t('apiTokens.projects.count', { count: token.projectIds.length }),
@@ -700,7 +701,7 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
           <Trash2 size={15} />
         </IconButton>
       ) : <>
-        <IconButton label={t('apiTokens.edit.action')} onClick={() => setEditing(true)}><Pencil size={15} /></IconButton>
+        {token.unreadable ? null : <IconButton label={t('apiTokens.edit.action')} onClick={() => setEditing(true)}><Pencil size={15} /></IconButton>}
         <IconButton label={t('apiTokens.action.revoke')} onClick={() => setConfirming('revoke')} className="hover:text-critical">
           <Unplug size={15} />
         </IconButton>
