@@ -1,3 +1,5 @@
+import { escapeMarkup } from './markup.js'
+
 /**
  * Envelope of a message from one session to another.
  *
@@ -37,9 +39,6 @@ export interface SessionMessageEnvelope {
   body: string
 }
 
-const escape = (value: string) =>
-  value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-
 const unescape = (value: string) =>
   value.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')
 
@@ -52,9 +51,9 @@ const unescape = (value: string) =>
  */
 export function formatSessionMessage(envelope: SessionMessageEnvelope): string {
   const { kind, from, title, agent, project, messageId, body } = envelope
-  const origin = project === undefined ? '' : ` project="${escape(project)}"`
+  const origin = project === undefined ? '' : ` project="${escapeMarkup(project)}"`
   return [
-    `<${TAG} kind="${kind}" from="${escape(from)}" title="${escape(title)}" agent="${escape(agent)}"${origin} message="${escape(messageId)}">`,
+    `<${TAG} kind="${kind}" from="${escapeMarkup(from)}" title="${escapeMarkup(title)}" agent="${escapeMarkup(agent)}"${origin} message="${escapeMarkup(messageId)}">`,
     body,
     `</${TAG}>`,
     '',
