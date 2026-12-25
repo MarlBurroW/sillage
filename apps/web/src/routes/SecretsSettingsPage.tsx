@@ -42,11 +42,12 @@ export function SecretsSettingsPage() {
     )
   }
 
-  const openForm = () => {
+  // Nothing of a secret stays in the page once it is sent, or given up.
+  const close = () => {
+    setAdding(false)
     setName('')
     setValue('')
     putSecret.reset()
-    setAdding(true)
   }
 
   const secrets = data?.secrets ?? []
@@ -57,7 +58,7 @@ export function SecretsSettingsPage() {
         title={t('secrets.section.title')}
         description={t('secrets.section.description')}
         hint={t('secrets.banner')}
-        action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('secrets.create.open')}</Button>}
+        action={<Button size="sm" icon={<Plus size={15} />} onClick={() => setAdding(true)}>{t('secrets.create.open')}</Button>}
       />
 
       {secrets.length === 0 ? (
@@ -70,14 +71,14 @@ export function SecretsSettingsPage() {
 
       <FormDialog
         open={adding}
-        onOpenChange={setAdding}
+        onOpenChange={close}
         title={t('secrets.create.title')}
         // Said where the value is typed, not on the page: a secret is never read back.
         hint={t('secrets.writeOnly')}
         submitLabel={putSecret.isPending ? t('secrets.create.pending') : t('secrets.create.action')}
         busy={putSecret.isPending}
         submitDisabled={!name.trim() || !value}
-        onSubmit={() => putSecret.mutate({ name: name.trim(), value }, { onSuccess: () => setAdding(false) })}
+        onSubmit={() => putSecret.mutate({ name: name.trim(), value }, { onSuccess: close })}
       >
         <Field
           label={t('secrets.name.label')}
