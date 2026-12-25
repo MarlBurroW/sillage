@@ -254,7 +254,7 @@ export function FormDialog({
           {/* No form without a submit: a body with its own form (a sign-in) must not nest in one. */}
           <Body onSubmit={onSubmit ? submit : undefined}>
             <div className="flex items-center gap-1 border-b border-line px-5 py-3">
-              <Dialog.Title className="text-sm font-semibold">{title}</Dialog.Title>
+              <Dialog.Title className="min-w-0 text-sm font-semibold break-words">{title}</Dialog.Title>
               {hint ? <InfoHint label={title} size={13}>{hint}</InfoHint> : null}
               <Dialog.Close asChild><IconButton label={t('common.close')} className="ml-auto" disabled={busy}><X size={18} /></IconButton></Dialog.Close>
             </div>

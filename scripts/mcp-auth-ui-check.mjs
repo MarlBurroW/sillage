@@ -11,7 +11,7 @@ import { chromium } from 'playwright'
 import { t } from './checks/harness.mjs'
 
 // MCP registry Bearer helper: pasted token, stored secret, and reopening an existing header; then a local server
-// saved with Enter.
+// saved with Enter and the longest name.
 // Server and Desktop each use a disposable database; no real agent is launched.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
@@ -111,6 +111,18 @@ async function exercise(context, base, profile) {
   const local = page.waitForResponse(response => response.url().endsWith('/api/mcp/servers') && response.request().method() === 'POST')
   await args.last().press('Enter')
   assert.deepEqual((await (await local).json()).transport.args, ['--port', '4000'])
+
+  // The longest name stays in the title of its dialog on a phone, and the close button beside it.
+  const longest = 'M'.repeat(64)
+  assert.ok((await context.request.post(`${base}/api/mcp/servers`, { data: { name: longest, transport: { type: 'http', url: 'https://mcp.example.com/mcp' } } })).ok())
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`${base}/settings/mcp`)
+  await page.locator('li', { has: page.getByText(longest, { exact: true }) }).getByRole('button', { name: t('mcp.action.edit'), exact: true }).click()
+  const editing = page.getByRole('dialog')
+  for (const part of [editing.getByRole('heading', { name: longest }), editing.getByRole('button', { name: t('common.close'), exact: true })]) {
+    const { x, width } = await part.boundingBox()
+    assert.ok(x >= 0 && x + width <= 390, `${await part.innerText() || 'close'} reaches ${x + width}`)
+  }
   assert.deepEqual(errors, [])
   await context.close()
 }
