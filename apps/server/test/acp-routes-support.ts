@@ -10,7 +10,6 @@ import { eq } from 'drizzle-orm'
 import Fastify, { type InjectOptions } from 'fastify'
 import { acpAgents, conversations, openDatabase, runMigrations, secrets as secretRows, users } from '@sillage/db'
 import type { AcpLaunch, AgentKind } from '@sillage/protocol'
-import { AcpRegistry } from '../src/acp-agents/registry.js'
 import { AcpAgents } from '../src/acp-agents/service.js'
 import { checkAgent } from '../src/agents/acp/generic/handshake.js'
 import { CliInstaller } from '../src/agents/cli-install.js'
@@ -76,7 +75,9 @@ export async function acpRoutes(t: TestContext) {
   const secrets = new SecretStore(db, randomBytes(32))
   /** Agents whose idle sessions had to stop. */
   const released: AgentKind[] = []
-  const agents = new AcpAgents({ db, root, secrets, check: checkAgent, sessions: () => ({ releaseAgent: async (key) => { released.push(key) }, prepareCliUpdate: async () => () => {} }) })
+  /** Agents with a session that started before their last change. */
+  const outdated = new Set<AgentKind>()
+  const agents = new AcpAgents({ db, root, secrets, check: checkAgent, sessions: () => ({ releaseAgent: async (key) => { released.push(key) }, runsOutdated: (key) => outdated.has(key), prepareCliUpdate: async () => () => {} }) })
   const installer = new CliInstaller(config.paths.agents)
 
   const { logger, lines } = logCapture()
@@ -92,7 +93,7 @@ export async function acpRoutes(t: TestContext) {
   registerSecretRoutes(app, ctx, secrets)
   registerAcpAgentRoutes(app, agents)
   registerAcpSignInRoutes(app, agents)
-  registerAcpRegistryRoutes(app, new AcpRegistry(root), agents)
+  registerAcpRegistryRoutes(app, agents)
   t.after(async () => {
     await app.close()
     installer.close()
@@ -131,5 +132,5 @@ export async function acpRoutes(t: TestContext) {
     id: agent, projectId: null, userId: 'member', title: 'x', agent, config: '{}', status: 'idle', createdAt: 1, updatedAt: 1,
   }).run()
   const starts = () => traceIn(dir).filter((entry) => entry.launch).length
-  return { dir, root, db, secrets, agents, released, routes, lines, call, refusal, launch, add, stored, converse, starts, trace: () => traceIn(dir) }
+  return { dir, root, db, secrets, agents, released, outdated, routes, lines, call, refusal, launch, add, stored, converse, starts, trace: () => traceIn(dir) }
 }

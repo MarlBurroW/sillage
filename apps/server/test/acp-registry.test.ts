@@ -324,9 +324,9 @@ test('the route tells the built-in ones and those already installed apart', asyn
   assert.equal(distribution === null, unavailable !== null)
   assert.deepEqual(entries.filter(({ installed }) => installed), [])
 
-  // Nothing installs yet: the row is written by hand, and read again when it changes.
+  // Its row is written by hand, and read again when it changes.
   await h.add(await h.launch({}))
-  const installed = { version, distribution: 'binary', directory: 'acp-goose/one', command: 'goose', run: 'direct', args: [], env: {}, sha256: null, verified: true, consent: null, scripts: { packages: [], ran: false } }
+  const installed = { version, distribution: 'binary', directory: 'acp-goose/one', command: 'goose', run: 'direct', nodeArgs: [], args: [], env: {}, sha256: null, verified: true, consent: null, scripts: { packages: [], ran: false } }
   h.db.update(acpAgents).set({ source: 'registry', install: JSON.stringify({ registryId: 'goose', current: installed, previous: null }) }).where(eq(acpAgents.key, GOOSE)).run()
   assert.equal((await h.call<AcpAgentListDto>('PATCH', `/api/acp-agents/${GOOSE}`, { name: 'My goose' })).status, 200)
   played.names()

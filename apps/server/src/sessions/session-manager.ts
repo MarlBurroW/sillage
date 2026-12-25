@@ -551,6 +551,11 @@ export class SessionManager {
     await Promise.all(concerned.map(([id]) => this.stopOutdated(id)))
   }
 
+  /** Whether a process started before the last `releaseAgent` still runs: the files of what the agent was are in use. */
+  runsOutdated(agent: AgentKind): boolean {
+    return [...this.runners.values()].some(({ runner }) => runner.appliedConfig.agent === agent && this.outdated.has(runner))
+  }
+
   /**
    * Imports through the same event translator as live sessions, preserving tool metadata. The
    * history is journaled as an import, not as live work (`HistoryImport`): an old turn end

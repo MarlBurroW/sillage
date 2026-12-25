@@ -39,7 +39,6 @@ import { registerScheduleRoutes } from './routes/schedules.js'
 import { registerActionRoutes } from './routes/actions.js'
 import { HOOKS_PREFIX, registerAutomationRoutes } from './routes/automations.js'
 import { registerAgentRoutes } from './routes/agents.js'
-import { AcpRegistry } from '../acp-agents/registry.js'
 import { registerAcpAgentRoutes } from './routes/acp-agents.js'
 import { registerAcpRegistryRoutes } from './routes/acp-registry.js'
 import { registerAcpSignInRoutes } from './routes/acp-sign-in.js'
@@ -267,7 +266,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerAgentRoutes(app, ctx, { registry, installer: cliInstaller, acpAgents, accounts, prices, quotas })
   registerAcpAgentRoutes(app, acpAgents)
   registerAcpSignInRoutes(app, acpAgents)
-  registerAcpRegistryRoutes(app, new AcpRegistry(ctx.config.paths.acpAgents), acpAgents)
+  registerAcpRegistryRoutes(app, acpAgents)
   registerQuotaRoutes(app, ctx, quotas, accounts)
   registerMcpRoutes(app, ctx, (serverId, formerProjectId) => sessions.reloadMcpServer(serverId, formerProjectId), { log, secrets, sessions }, oauth)
   await registerMcpOAuthRoutes(app, ctx, oauth, secrets, (serverId) => sessions.reloadMcpServer(serverId))

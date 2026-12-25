@@ -1,16 +1,17 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import {
   createAcpAgentBodySchema,
+  installAcpAgentBodySchema,
   testAcpAgentBodySchema,
   updateAcpAgentBodySchema,
   type AcpAgentDto,
   type AcpAgentKey,
   type AcpAgentListDto,
   type AcpCheckDto,
+  type CliInstallStateDto,
 } from '@sillage/protocol'
 import type { AcpAgents } from '../../acp-agents/service.js'
 import { requireAdmin } from '../require-user.js'
-import { registryUnavailable } from './acp-registry.js'
 
 /**
  * The agents an administrator adds (docs/ACP-AGENTS.md).
@@ -21,11 +22,18 @@ import { registryUnavailable } from './acp-registry.js'
  */
 export function registerAcpAgentRoutes(app: FastifyInstance, agents: AcpAgents): void {
   const keyOf = (request: FastifyRequest) => (request.params as { key: AcpAgentKey }).key
-  /** A command of the machine: this server lists what the registry holds, and installs nothing from it. */
-  const commandOf = (request: FastifyRequest) => {
+  /** A new agent, or the removed one `restored`. One of the registry is there before it is installed. */
+  const add = async (request: FastifyRequest, reply: FastifyReply, restored?: AcpAgentKey): Promise<{ agent: AcpAgentDto }> => {
+    const user = requireAdmin(request)
     const body = createAcpAgentBodySchema.parse(request.body)
-    if (body.source === 'registry') throw registryUnavailable()
-    return body
+    if (body.source === 'registry') {
+      const agent = agents.addEntry(await agents.registry.entry(body.registryId, body.version), body, user.id, restored)
+      reply.status(202)
+      return { agent: agents.toDto(agent) }
+    }
+    const agent = restored ? agents.restore(restored, body.name, body.launch, body) : agents.create(body.name, body.launch, body.asNew, body)
+    reply.status(201)
+    return { agent: agents.toDto(agent) }
   }
 
   app.get('/api/acp-agents', async (request): Promise<AcpAgentListDto> => {
@@ -33,13 +41,7 @@ export function registerAcpAgentRoutes(app: FastifyInstance, agents: AcpAgents):
     return { agents: agents.list().map((agent) => agents.toDto(agent)), removed: agents.removed() }
   })
 
-  app.post('/api/acp-agents', async (request, reply): Promise<{ agent: AcpAgentDto }> => {
-    requireAdmin(request)
-    const body = commandOf(request)
-    const agent = agents.create(body.name, body.launch, body.asNew, body)
-    reply.status(201)
-    return { agent: agents.toDto(agent) }
-  })
+  app.post('/api/acp-agents', (request, reply) => add(request, reply))
 
   app.patch('/api/acp-agents/:key', async (request): Promise<{ agent: AcpAgentDto }> => {
     requireAdmin(request)
@@ -52,12 +54,25 @@ export function registerAcpAgentRoutes(app: FastifyInstance, agents: AcpAgents):
     return reply.status(204).send()
   })
 
-  app.post('/api/acp-agents/:key/restore', async (request, reply): Promise<{ agent: AcpAgentDto }> => {
+  app.post('/api/acp-agents/:key/restore', (request, reply) => add(request, reply, keyOf(request)))
+
+  /** Answers before it is over: `AcpAgentDto.installState` tells the rest. */
+  app.post('/api/acp-agents/:key/install', async (request, reply): Promise<CliInstallStateDto> => {
+    const user = requireAdmin(request)
+    const state = await agents.install(keyOf(request), installAcpAgentBodySchema.parse(request.body), user.id)
+    reply.status(202)
+    return state
+  })
+
+  app.delete('/api/acp-agents/:key/install', async (request, reply) => {
     requireAdmin(request)
-    const body = commandOf(request)
-    const agent = agents.restore(keyOf(request), body.name, body.launch, body)
-    reply.status(201)
-    return { agent: agents.toDto(agent) }
+    await agents.cancelInstall(keyOf(request))
+    return reply.status(204).send()
+  })
+
+  app.post('/api/acp-agents/:key/rollback', async (request): Promise<{ agent: AcpAgentDto }> => {
+    requireAdmin(request)
+    return { agent: agents.toDto(agents.rollback(keyOf(request))) }
   })
 
   /** A failed check answers 200 like the others: it did what was asked. */

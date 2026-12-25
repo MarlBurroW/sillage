@@ -11,9 +11,9 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; steps A to G (lots 1 to 16 and 18) are built and reviewed, the others are to
-do.** It binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
-`packages/db/src/`, `S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
+**Status: contract; steps A to H (lots 1 to 19) are built and reviewed, lots 20 to 22 are to do.** It
+binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/` `packages/db/src/`,
+`S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
 
 Five rules decide every point the text leaves open:
 
@@ -80,6 +80,9 @@ Facts checked for this contract, in this repository or by experiment:
   given. npm 12.2 runs none by default, **refuses that flag outside `-g`** (`EALLOWSCRIPTS`), and
   runs the packages listed in `allowScripts` of the folder's own `package.json`, which npm 10
   ignores. Both write `hasInstallScript` in `node_modules/.package-lock.json`.
+- npm 10.9 runs code of a dependency in a git repository **whatever `--ignore-scripts` says**: its
+  `prepare`, and the `git` its own `.npmrc` names. `--allow-git=none` only exists in npm 12, which
+  refuses such a dependency by itself.
 - uv 0.13 with `UV_TOOL_DIR`, `UV_TOOL_BIN_DIR`, `UV_PYTHON_INSTALL_DIR` and `UV_CACHE_DIR` inside
   one folder writes nothing in the home folder, interpreter (105 MB) included, and the tool still
   runs once the cache is deleted. Without them it leaves the interpreter in the home folder.
@@ -276,6 +279,8 @@ export interface AcpInstalledVersion {
   command: string
   /** Through this Node, or as it is: read from the installed file, not guessed from the registry. */
   run: 'node' | 'direct'
+  /** Options the first line of that file gives Node; empty for a program run as it is. */
+  nodeArgs: string[]
   args: string[]
   env: Record<string, string>
   /** Digest computed on the downloaded file; null for npm and uv, which verify their own. */
@@ -286,7 +291,13 @@ export interface AcpInstalledVersion {
   /** Packages that have an install script, as `name@version`; empty hides the second try. */
   scripts: { packages: string[]; ran: boolean }
 }
-export interface AcpInstall { registryId: string; current: AcpInstalledVersion; previous: AcpInstalledVersion | null }
+export interface AcpInstall {
+  registryId: string
+  /** Null until a first installation succeeds: the entry it comes from is known all the same. */
+  current: AcpInstalledVersion | null
+  /** Kept for "Go back". */
+  previous: AcpInstalledVersion | null
+}
 
 export interface AcpHandshake {
   /** Definition (`acp_agents.revision`) that answered. */
@@ -1043,12 +1054,12 @@ going; only "Stop the sign-in" ends it.
 
 ## Registry
 
-`S/acp-agents/registry.ts` fetches the registry when an administrator opens the page, keeps it an
-hour, and at most once a day if a registry agent is installed, to show an update badge (lot 19). Nothing
-is ever updated on its own. The request carries a generic client name and nothing about the
-instance, and follows no redirection. The file is limited to 1 MB (56 KB today) and 1,000 entries, and the
-page waits 15 s at most for it and its logos. An answer without one readable entry counts as none: the stored
-copy stays, shown `stale`.
+`S/acp-agents/registry.ts` fetches the registry when an administrator opens the page, keeps it an hour, and
+once a day if a registry agent is there, to show an update badge: again an hour later when it did not
+answer, and never when no such agent is there. Nothing is ever updated on its own. The request carries a
+generic client name and nothing about the instance, and follows no redirection. The file is limited to 1 MB
+(56 KB today) and 1,000 entries, and the page waits 15 s at most for it and its logos. An answer without one
+readable entry counts as none: the stored copy stays, shown `stale`.
 
 It is third-party input. An entry that does not validate is skipped, not the file: the ID like a slug, of
 which the first entry wins; a name without a character nobody sees; the version exact, `1.2.3` with the
@@ -1076,7 +1087,7 @@ interface AcpRegistryDto {
 }
 interface AcpInstallPlanDto {
   version: string; kind: 'binary' | 'npx' | 'uvx'; verified: boolean
-  /** Exact download address, or package name and its index. */
+  /** Exact download address, or package name and its index, as npm answers and as uv's variables name it. */
   from: string
   authors: string[]
   /** Read from the package's own manifest. A warning, not a refusal: npm itself only warns. */
@@ -1092,8 +1103,10 @@ way wins:
 
 1. **Binary whose digest the registry publishes.** The digest is checked before extraction. On a musl
    system, only a musl build is one.
-2. **npm**, exact version, `--ignore-scripts`, in the installation's folder. `npx` is never used,
-   since it can download at launch.
+2. **npm**, exact version, `--ignore-scripts`, in the installation's folder, its cache and its logs
+   included. `npx` is never used, since it can download at launch. A dependency in a git repository is
+   refused (`agent_package_refused`): `--git` and `--script-shell` name a folder, so that nothing of it
+   can run before the refusal. npm leaves out an optional one that fails, without a word: it is then missing.
 3. **Binary without a digest**: only with `unverified: true`, asked again for every version. The
    computed digest is stored and shown. When the same version is downloaded again and its digest
    differs, the install stops with `agent_digest_changed` and both values; going on takes
@@ -1102,35 +1115,46 @@ way wins:
    install it. Tools, commands, cache and the interpreter it may download all go inside the
    installation's folder; the cache is deleted at the end.
 
-**Which command of an npm package.** npx's own rule: the only target when all commands lead to one
-file, otherwise the command named like the package without its scope, otherwise the entry is refused
-with that reason. **How it runs** is read from the installed file at the end of the install, not
-assumed: through this Node for a JavaScript extension or a Node first line, with the options that line
-gives, directly for anything else. factory-droid's install script replaces its JavaScript launcher
-with a native program.
+**Which command of an npm package.** npx's own rule: the only target when all commands lead to one file,
+otherwise the command named like the package without its scope, otherwise the entry is refused with that
+reason. **How it runs** is read from the installed file at the end of the install, not assumed: a first line
+decides, through this Node with the options it gives when it names Node, directly otherwise; without one,
+through this Node for a JavaScript extension that is no native program. factory-droid's install script
+replaces its JavaScript launcher with a native program.
 
-**Install scripts are a second try, never a default.** The first install lists the packages that have
-one (`hasInstallScript`); without any, nothing is offered. "Reinstall with install scripts" names them,
-installs into a new folder whose `package.json` allows exactly these `name@version` in `allowScripts`
-(npm 12), and leaves out `--ignore-scripts` (npm 10 then runs them all, which are the same).
-`--allow-scripts` is never passed: npm 12 refuses it there. The same second try exists for a uv agent
-that needs a build.
+**Install scripts are a second try, never a default.** The first install lists the packages that have one
+(`hasInstallScript`); without any, nothing is offered. "Reinstall with install scripts" names them, installs
+into a new folder whose `package.json` allows exactly these `name@version` in `allowScripts`, with the very
+command of the first try, then runs `npm rebuild --no-ignore-scripts` there: npm 12 runs the listed ones, npm
+10 all of them, which are the same. `--allow-scripts` is never passed: npm 12 refuses it there. The second try
+starts from the lock file of the first, so that a dependency published since does not bring a script nobody
+read the name of, and no code of a git repository runs in it either. The same second try exists for a uv agent
+that needs a build: the first installs nothing and names what uv would have to build
+(`agent_build_required`), the second builds whatever else turns out to need it, and records it.
 
 Formats are recognised from the first bytes, not from the address, which may end in a query
 (muse-code): zip, tar.gz, tar.bz2 (through the system's `bzip2`, added to the Docker image), and
 programs (ELF, Mach-O, PE, `#!`), written under the name `cmd` gives with the execute permission.
+A compressed archive is read to its end, past the mark where `tar` stops: `bzip2`, still writing
+the padding, would die of a closed pipe as of a damaged file.
+A zip is read by the index at its end: a program that is a zip itself, or holds one, has marks of its own in
+the middle, and a file whose size comes after it says where it ends nowhere else. Each file must have the size
+and the checksum the index gives.
 Extraction refuses absolute paths, `..`, links that leave the folder, more than
-20,000 entries, 600 MB downloaded or 2 GB extracted, and stops when less than 2 GB stays free on
-the disk (`agent_disk_full`).
-Downloads are HTTPS only, redirections included. `cmd` accepts `/` and `\` and must stay inside
-the folder. musl entries are used on musl systems and never elsewhere.
+20,000 files and folders, those no entry names included, 600 MiB downloaded (muse-code weighs 575) or 2 GiB
+extracted, and stops when less than 2 GiB stays free on the disk (`agent_disk_full`). An installation has half
+an hour. What npm and uv say of their progress is redacted like their errors.
+Downloads are HTTPS only, redirections included, and asked for uncompressed: an answer with another
+`content-encoding` is refused, since its digest would be that of another file. `cmd` accepts `/` and `\` and
+must stay inside the folder. musl entries are used on musl systems and never elsewhere.
 
-An update installs beside the current version, runs a check, then switches. If the check is worse
-than the current state, nothing switches and the page says why. Running sessions keep their
+An update installs beside the current version, runs a check, then switches. If the check is worse than the
+current state, nothing switches and the page says why (`agent_update_refused`). Running sessions keep their
 folder. The previous installation stays for "Go back".
 
-Removing an agent deletes Sillage's folder only. The confirmation says that the agent's own
-settings and sign-in files, in the home directory, are left.
+An installation without install scripts writes nothing in the home directory. Removing an agent deletes
+Sillage's folder only. The confirmation says that the agent's own settings and sign-in files, in the home
+directory, are left: most agents write some at their first check.
 
 **Logos.** The registry's SVG is converted to path data (`AgentMark`) when the registry is read, since its
 page shows every entry; the mark is stored with the version it was drawn for, drawn again when that changes,
@@ -1156,7 +1180,7 @@ theme.
 | `acp_protocol_unsupported` | journal | Version other than 1 | {agent} speaks a version of the protocol that Sillage does not support. |
 | `acp_start_failed` | journal | Any other failure before the session opens | {agent} could not start. Try again, or ask an administrator. |
 | `acp_turn_failed` | journal | The prompt was answered with an error | {agent} could not answer: {agent's own words, redacted} |
-| `agent_busy` | 409 | Removal while the agent is used, restoration while its folder is being deleted | |
+| `agent_busy` | 409 | Removal while the agent is used or being installed, going back during an installation, restoration while its folder is being deleted | |
 | `agent_restorable` | 409 | Same registry ID or slug as a removed agent | |
 | `agent_secret_exists` | 409 | A secret of that name is stored and `replaceSecrets` does not list it | |
 | `agent_command_unsupported`, `agent_secret_in_clear`, `agent_secret_in_args` | 400 | Save, test | |
@@ -1164,7 +1188,7 @@ theme.
 | `agent_registry_unavailable` | 502 | No answer and no stored copy | |
 | `agent_registry_entry_unknown` | 404 | ID or version no longer listed | |
 | `agent_consent_required` | 409 | No digest and `unverified` false | |
-| `agent_digest_mismatch`, `agent_digest_changed`, `agent_archive_refused`, `agent_disk_full` | install state | Install | |
+| `agent_digest_mismatch`, `agent_digest_changed`, `agent_archive_refused`, `agent_package_refused`, `agent_build_required`, `agent_disk_full`, `agent_update_refused` | install state | Install | |
 | `agent_no_previous_version`, `agent_sign_in_running`, `sign_in_callback_invalid`, `agent_sessions_unsupported` | 409, 400 | As named | |
 | `conversation_unreadable`, `schedule_unreadable`, `benchmark_unreadable` | 409 | Lot 1 | This conversation (scheduled task, benchmark) was saved by a newer version of Sillage. |
 | `token_unreadable` | 403 | Lot 1 | This token was saved by a newer version of Sillage. |
@@ -1264,10 +1288,21 @@ agent; whether cline, pi-acp and deepagents start their MCP servers at the first
 sign-in; whether an option set by Sillage becomes the agent's own default. An agent that gives again, after
 a restart, the start of an earlier message as a title is not recognised, unless Sillage's words are in it.
 
-No agent was run on macOS, Windows, Desktop or musl, and 36 of the 46 registry entries were only read. The npm
-and uv rules above were tried with small packages on Linux, npm 10.9 and 12.2, uv 0.13: neither gemini's native
-modules without install scripts, nor factory-droid's script, nor any `tar.bz2` went through the installer, which
-does not exist yet.
+On 25 December 2026, on Linux with npm 10.9 and uv 0.13, the installer put eleven entries in place, checked
+them and removed them: gemini, glm-acp-agent, pi-acp and factory-droid, this one with its script too, from npm;
+fast-agent and minion-code from uv; goose (`tar.bz2`), poolside and stakpak (`tar.gz`), junie (zip) and sigit
+(a bare program). pi-acp opens no session without `pi` on the machine, and minion-code does not start with
+the library its package lets uv choose. gemini answers without the scripts of its native modules; what it does
+without them in a turn is not known. 31 of the 46 entries were only read, and no agent was run on macOS,
+Windows, Desktop or musl. A zip of each of the 18 publishers that have one was opened, those for macOS and
+Windows included, and every file compared by its checksum; none of the 139 addresses of programs answered with
+a `content-encoding`. The tests of the installer pass with npm 10.9.8 and 12.2.3.
+
+The same day, on a disposable server, glm-acp-agent 1.21.0 (npm), goose 1.63.0 (`tar.bz2`) and fast-agent
+0.10.65 (uv) were installed, updated to 1.21.1, 1.64.0 and 0.10.66, brought back, brought forward and removed.
+An install stopped half-way, and a server killed in the middle of an update of each, or of a first install of
+sigit, left neither a folder nor a process, and the version in use stayed. The former versions were written
+into the stored copy of the registry, and the updates came from the registry itself.
 
 ## Left to the owner of the project
 
@@ -1716,7 +1751,9 @@ parallel lots never meet in `catalog-en.ts`.
 
 - **Files:** `S/acp-agents/{installer,archive,service}.ts`, `S/agents/npm-run.ts` (extracted, takes an
   environment) and `S/agents/cli-install.ts`, `S/http/routes/{acp-agents,acp-registry}.ts`, `apps/server/package.json`
-  (`tar`, `semver`), the lockfile, `Dockerfile`, `T/{acp-archive,acp-installer}.test.ts`.
+  (`tar`, `semver`), the lockfile and `deploy/runtime/npm-shrinkwrap.json`, `Dockerfile`, `T/{acp-archive,acp-installer}.test.ts`,
+  `T/tar-support.ts`. Changed with them: `S/acp-agents/{registry,store}.ts`, `S/composition.ts` (`start`), `S/http/app.ts`,
+  `S/sessions/session-manager.ts` (`runsOutdated`), `P/acp-agents.ts`, and the strings of the new codes.
 - **Work:** everything under [Registry](#registry) that writes to the disk, the install plan and
   its Node warning, the sweep at start, a removal refused during an install, and the daily reading of the
   registry that fills `update`. Lot 18 refuses an empty `cmd` or a null character in it, and no more. The mark
@@ -1729,17 +1766,21 @@ parallel lots never meet in `catalog-en.ts`.
   fields of the registry's npm packages; a package whose script replaces its launcher with a program;
   an address ending in a query; a Node range that this Node does not meet; a worse update does not switch; `cmd` with mixed separators.
 - **Accepted when** one npm agent, one binary and one uv agent install in a disposable server, answer a
-  check, and leave nothing behind when removed, home folder included. The arguments of the six
-  built-in installs are unchanged.
+  check, and leave nothing behind when removed, home folder included, but what the agent itself wrote there.
+  The arguments of the six built-in installs are unchanged.
 
 ### Lot 20. Registry (web)
 
 - **Files:** `A/components/acp-agents/{RegistryDialog,InstallProgress,VersionSection}.tsx`,
-  `A/components/acp-agents/{AgentList,AgentGeneral}.tsx`, `A/routes/OtherAgentsPage.tsx`,
+  `A/components/acp-agents/{AgentList,AgentGeneral,CommandDialog}.tsx`, `A/routes/OtherAgentsPage.tsx`,
   `acp-registry-{en,fr}.ts`.
 - **Work:** search, entries that cannot be installed here with their reason, the plan and its Node
-  warning, consent, a changed digest, progress, update, go back, reinstall with the scripts it names.
-- **Tests:** each reason; a changed digest shows both values; no scripts, no second try.
+  warning, consent, a changed digest, progress, update, go back, reinstall with the scripts it names. Until
+  this lot, the page of a registry agent says nothing of an install that failed, and its form asks for the command
+  that only the installer knows: it must leave the field out, and show the arguments of the registry apart from
+  those the administrator adds.
+- **Tests:** each reason; a changed digest shows both values; no scripts, no second try; a registry agent edited
+  without a command.
 - **Accepted when** the confirmation for an unverified program names its publisher, its address and its
   version, and is never preselected.
 

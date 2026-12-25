@@ -103,8 +103,9 @@ test('every route of the administrator refuses a member and whoever is not signe
   const starts = h.starts()
   const routes = h.routes.filter(({ url }) => url.startsWith('/api/acp-'))
   assert.deepEqual(routes.filter(({ method }) => method !== 'HEAD').map(({ method, url }) => `${method} ${url}`).sort(), [
-    'DELETE /api/acp-agents/:key', 'DELETE /api/acp-agents/:key/sign-in', 'GET /api/acp-agents', 'GET /api/acp-agents/:key/sign-in', 'GET /api/acp-registry',
-    'PATCH /api/acp-agents/:key', 'POST /api/acp-agents', 'POST /api/acp-agents/:key/check', 'POST /api/acp-agents/:key/restore',
+    'DELETE /api/acp-agents/:key', 'DELETE /api/acp-agents/:key/install', 'DELETE /api/acp-agents/:key/sign-in', 'GET /api/acp-agents',
+    'GET /api/acp-agents/:key/sign-in', 'GET /api/acp-registry', 'GET /api/acp-registry/:id/plan', 'PATCH /api/acp-agents/:key', 'POST /api/acp-agents',
+    'POST /api/acp-agents/:key/check', 'POST /api/acp-agents/:key/install', 'POST /api/acp-agents/:key/restore', 'POST /api/acp-agents/:key/rollback',
     'POST /api/acp-agents/:key/sign-in', 'POST /api/acp-agents/:key/sign-in/callback', 'POST /api/acp-agents/:key/sign-in/input', 'POST /api/acp-agents/test',
   ])
   // Bodies each route accepts: the account is what refuses. A read again starts the agent too.
@@ -278,7 +279,7 @@ test('an agent is edited, removed and restored, and an unknown one says so', asy
   assert.deepEqual(await h.refusal('POST', '/api/acp-agents/acp-ghost/check'), unknown)
   assert.deepEqual(await h.refusal('POST', '/api/acp-agents/acp-ghost/restore', { ...body, ...typed }), unknown)
   assert.equal((await h.refusal('POST', `/api/acp-agents/acp-goose-2/check`)).refused, '409 agent_removed')
-  // Nothing of the registry is there yet, nor any sign-in.
+  // Nothing answers for the registry here, nor is any sign-in there.
   const entry = { source: 'registry', registryId: 'goose', version: '1.0.0', ...typed }
   for (const [method, url, payload] of [['POST', '/api/acp-agents', entry], ['POST', '/api/acp-agents/acp-goose-2/restore', entry], ['GET', '/api/acp-registry']] as const) {
     assert.equal((await h.refusal(method, url, payload)).refused, '502 agent_registry_unavailable')

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { acpLaunchSchema, agentMarkSchema, type AcpAgentKey, type AcpRegistryDto, type BuiltinAgent } from '@sillage/protocol'
 import { z } from 'zod'
 import { resolveBinary } from '../agents/cli-binary.js'
+import { DomainError, notFound } from '../errors.js'
 import { subsystemLogger } from '../logging/logger.js'
 import { logoMark } from './marks.js'
 
@@ -15,6 +16,8 @@ const MAX_LOGO_BYTES = 256 * 1024
 /** For the file and all its logos: an administrator is waiting for the page. */
 const TIMEOUT_MS = 15_000
 const LOGOS_AT_ONCE = 6
+/** Opening the page twice in an hour asks the registry once. */
+export const REGISTRY_MAX_AGE_MS = 60 * 60 * 1000
 
 const addressSchema = z.string().refine((value) => URL.canParse(value) && new URL(value).protocol === 'https:')
 /** Held to the rules of a command somebody typed: Node starts nothing with a null character in one of them. */
@@ -87,6 +90,10 @@ async function download(address: string, maxBytes: number, signal: AbortSignal):
   return Buffer.concat(chunks).toString('utf8')
 }
 
+/** Neither an answer of the registry nor a stored copy. */
+export const registryUnavailable = () =>
+  new DomainError('agent_registry_unavailable', 'The agent registry cannot be reached. Check the server\'s connection, then try again.', { status: 502 })
+
 /** The official ACP registry (docs/ACP-AGENTS.md), asked when somebody needs it and kept on disk for when it does not answer. */
 export class AcpRegistry {
   private readonly file: string
@@ -107,6 +114,21 @@ export class AcpRegistry {
     const current = this.copy !== null && Math.abs(Date.now() - this.copy.fetchedAt) < maxAge
     const answered = current || await (this.inflight ??= this.update().finally(() => { this.inflight = null }))
     return this.copy && { ...this.copy, stale: !answered }
+  }
+
+  /** The entry an administrator chose. In another version than the one they were shown, it is not what they chose. */
+  async entry(id: string, version?: string): Promise<RegistryEntry> {
+    const copy = await this.read(REGISTRY_MAX_AGE_MS)
+    if (!copy) throw registryUnavailable()
+    const entry = copy.entries.find((entry) => entry.id === id && (version === undefined || entry.version === version))
+    if (!entry) throw notFound('agent_registry_entry_unknown', 'This agent, or this version of it, is no longer in the registry.')
+    return entry
+  }
+
+  /** The version the last copy lists, without asking anybody. */
+  versionOf(id: string): string | null {
+    this.copy ??= this.stored()
+    return this.copy?.entries.find((entry) => entry.id === id)?.version ?? null
   }
 
   /** The copy of the previous process; none when a hand or another version wrote it otherwise. */
@@ -156,7 +178,7 @@ export class AcpRegistry {
 }
 
 /** Entries that are one of the built-in CLIs under another name, which Sillage already runs. */
-const BUILTIN_ENTRIES: ReadonlyMap<string, BuiltinAgent> = new Map([
+export const BUILTIN_ENTRIES: ReadonlyMap<string, BuiltinAgent> = new Map([
   ['claude-acp', 'claude'], ['codex-acp', 'codex'], ['opencode', 'opencode'], ['opencode-v2', 'opencode'],
   ['grok-build', 'grok'], ['antigravity-acp', 'antigravity'], ['github-copilot-cli', 'copilot'],
 ])
@@ -187,23 +209,37 @@ type RegistryEntryDto = AcpRegistryDto['entries'][number]
 /** Anywhere in an address: a file may be named in its query. */
 const BZIP2 = /\.(?:bz2|tbz2?)\b/i
 
+/** How an entry installs on a machine. */
+export type InstallWay = { args: string[]; env: Record<string, string> } & (
+  /** The program of its system; `verified` when the registry gives its digest. */
+  | { kind: 'binary'; verified: boolean; archive: string; cmd: string; sha256?: string }
+  | { kind: 'npx' | 'uvx'; verified: true; package: string })
+
 /** The first possible way wins. npm and uv verify what they download; a program has only the digest the registry gives. */
-function installOn({ system, uv, bzip2 }: InstallHost, { binary, npx, uvx }: RegistryEntry['distribution']): Pick<RegistryEntryDto, 'distribution' | 'unavailable'> {
+export function installOn({ system, uv, bzip2 }: InstallHost, { binary, npx, uvx }: RegistryEntry['distribution']): { way: InstallWay | null; unavailable: RegistryEntryDto['unavailable'] } {
   const program = binary[system]
   const obstacle = !program ? 'platform'
     // Only the launchers npm writes can be started, and an archive holds none.
     : /\.(?:cmd|bat)$/i.test(program.cmd) ? 'command_unsupported'
       : !bzip2 && BZIP2.test(program.archive) ? 'bzip2_missing' : null
-  const by = (kind: 'binary' | 'npx' | 'uvx', verified = true) => ({ distribution: { kind, verified }, unavailable: null })
-  if (!obstacle && program?.sha256) return by('binary')
-  if (npx) return by('npx')
-  if (!obstacle) return by('binary', false)
-  if (uvx && uv) return by('uvx')
-  return { distribution: null, unavailable: uvx ? 'uv_missing' : obstacle }
+  const by = (way: InstallWay) => ({ way, unavailable: null })
+  if (!obstacle && program?.sha256) return by({ kind: 'binary', verified: true, ...program })
+  if (npx) return by({ kind: 'npx', verified: true, ...npx })
+  if (!obstacle && program) return by({ kind: 'binary', verified: false, ...program })
+  if (uvx && uv) return by({ kind: 'uvx', verified: true, ...uvx })
+  return { way: null, unavailable: uvx ? 'uv_missing' : obstacle }
 }
+
+/** What an agent keeps of the entry it was installed from; a logo that did not come leaves the former one. */
+export const describedBy = ({ description, authors, website, logo }: RegistryEntry) =>
+  ({ vendor: authors.join(', ') || null, description: description || null, website, mark: logo ? JSON.stringify(logo.mark) : undefined })
 
 /** An entry as the page shows it, with what this machine would install. */
 export function registryEntryDto(entry: RegistryEntry, host: InstallHost, installed: AcpAgentKey | null): RegistryEntryDto {
   const { id, name, version, description, authors, license, website, repository, logo, distribution } = entry
-  return { id, name, version, description, authors, license, website, repository, mark: logo?.mark ?? null, builtin: BUILTIN_ENTRIES.get(id) ?? null, installed, ...installOn(host, distribution) }
+  const { way, unavailable } = installOn(host, distribution)
+  return {
+    id, name, version, description, authors, license, website, repository, mark: logo?.mark ?? null, builtin: BUILTIN_ENTRIES.get(id) ?? null, installed,
+    distribution: way && { kind: way.kind, verified: way.verified }, unavailable,
+  }
 }

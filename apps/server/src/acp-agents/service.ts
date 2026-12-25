@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { and, eq, inArray } from 'drizzle-orm'
+import semver from 'semver'
 import { acpAgents, conversations, mcpServers, type Db } from '@sillage/db'
 import {
   acpLaunchSchema,
@@ -17,30 +19,39 @@ import {
   type AcpCheckDto,
   type AcpFailure,
   type AcpHandshake,
+  type AcpInstall,
+  type AcpInstalledVersion,
+  type AcpInstallPlanDto,
   type AcpLaunch,
   type AcpRemovedAgentDto,
   type AcpSignInDto,
   type AgentAvailabilityDto,
   type AgentAvailabilityListDto,
   type AgentKind,
+  type CliInstallStateDto,
+  type CreateAcpAgentBody,
+  type InstallAcpAgentBody,
   type StartAcpSignInBody,
   type UpdateAcpAgentBody,
 } from '@sillage/protocol'
 import { AcpAdapter, type AcpStartReport } from '../agents/acp/generic/adapter.js'
 import { AcpProtocolError } from '../agents/acp/generic/handshake.js'
 import { GenericAcpBinary } from '../agents/acp/generic/binary.js'
-import { withheldEnv } from '../agents/acp/generic/launch-env.js'
+import { inheritedEnv, withheldEnv } from '../agents/acp/generic/launch-env.js'
 import type { AddedAgents, AgentAdapter } from '../agents/registry.js'
 import { RunnerExitTimeout } from '../agents/session-close.js'
 import { AgentStartError } from '../agents/start-error.js'
 import { detach } from '../detach.js'
-import { badRequest, conflict } from '../errors.js'
+import { badRequest, conflict, DomainError } from '../errors.js'
+import { PeriodicTask } from '../lifecycle/periodic-task.js'
 import { subsystemLogger } from '../logging/logger.js'
 import type { SecretStore } from '../secrets/store.js'
 import { secretUses } from '../secrets/uses.js'
 import type { SessionManager } from '../sessions/session-manager.js'
+import { AcpInstaller, deleteFolder, installPlan, type InstallOrder } from './installer.js'
 import { agentNotFound } from './known.js'
 import { assertLaunch } from './launch-rules.js'
+import { AcpRegistry, BUILTIN_ENTRIES, describedBy, installHost, installOn, registryUnavailable, type InstallWay, type RegistryEntry } from './registry.js'
 import { AcpSignIns, signInRequest, signInTerminal } from './sign-in.js'
 import { AcpAgentStore, type AcpAgent } from './store.js'
 import { AcpTombstone } from './tombstone.js'
@@ -122,6 +133,19 @@ const NEVER_ANSWERED: Answer = { handshake: null, signInForms: [], openingRefuse
 
 const invalid = (detail: string) => badRequest('validation_failed', detail, { detail })
 
+/** The registry is read this often to tell of updates, and asked again an hour after it did not answer. */
+const REGISTRY_READ_MS = 24 * 60 * 60_000
+const REGISTRY_RETRY_MS = 60 * 60_000
+/** A confirmation waits for it. */
+const PLAN_TIMEOUT_MS = 30_000
+/** Between two looks at the sessions that may still run from a former installation. */
+const DISCARD_RETRY_MS = 1_000
+
+/** What a new version has to do as well as. */
+const RANK: Partial<Record<AcpAgentState, number>> = { ready: 2, sign_in_required: 1 }
+
+type RegistryBody = Extract<CreateAcpAgentBody, { source: 'registry' }>
+
 export interface AcpAgentsDeps {
   db: Db
   /** `paths.acpAgents`: one folder per agent, and those the checks open their sessions in. */
@@ -129,7 +153,7 @@ export interface AcpAgentsDeps {
   secrets: SecretStore
   check: AcpCheck
   /** Asked for when needed: the session manager is built on the registry, which asks this service. */
-  sessions: () => Pick<SessionManager, 'releaseAgent' | 'prepareCliUpdate'>
+  sessions: () => Pick<SessionManager, 'releaseAgent' | 'runsOutdated' | 'prepareCliUpdate'>
 }
 
 interface RunningCheck {
@@ -146,20 +170,41 @@ interface RunningCheck {
  * check, made in an empty folder; a session only says who answered and whether it opened.
  */
 export class AcpAgents implements AddedAgents {
+  readonly registry: AcpRegistry
   private readonly store: AcpAgentStore
   private readonly adapters = new Map<AcpAgentKey, AgentAdapter>()
   private readonly checks = new Map<AcpAgentKey, RunningCheck>()
-  /** Checks of definitions still in a form, until their agent has left; they never reject. */
-  private readonly tests = new Set<Promise<void>>()
+  /** Checks and plans for a form, until their program has left; they never reject. */
+  private readonly asides = new Set<Promise<void>>()
   /** Removed agents whose folders are being deleted. */
   private readonly clearing = new Set<AcpAgentKey>()
   private readonly signIns = new AcpSignIns((run) => this.inOwnFolder(run))
+  private readonly installer: AcpInstaller
+  private readonly reading: PeriodicTask
   private readonly closing = new AbortController()
 
   constructor(private readonly deps: AcpAgentsDeps) {
     this.store = new AcpAgentStore(deps.db)
+    this.registry = new AcpRegistry(deps.root)
+    this.installer = new AcpInstaller(deps.root)
+    this.reading = new PeriodicTask({
+      name: 'acpAgents', everyMs: REGISTRY_RETRY_MS, first: 'start', logger: subsystemLogger('acp-agents'),
+      run: async () => { if (this.list().some(({ source }) => source === 'registry')) await this.registry.read(REGISTRY_READ_MS) },
+    })
     for (const agent of this.store.all()) this.follow(agent)
     deps.secrets.onChange((name) => this.secretChanged(name))
+  }
+
+  /** Deletes the folders of what the previous process left, interrupted installations included. */
+  start(): void {
+    detach(this.installer.sweep((directory) => {
+      const [owner, name] = directory.split('/') as [AcpAgentKey | '.check', AcpAgentKey]
+      if (owner === '.check') return this.list().some(({ key }) => key === name)
+      const agent = this.store.get(owner)
+      // A row this version cannot read may name any of them.
+      return !!agent && (agent.unreadable || [agent.install?.current, agent.install?.previous].some((installed) => installed?.directory === directory))
+    }), 'sweep of the folders of added agents')
+    this.reading.start()
   }
 
   enabled(): AgentAdapter[] {
@@ -227,7 +272,7 @@ export class AcpAgents implements AddedAgents {
       withheldEnv: withheldEnv(launch.passEnv),
       resolvedPath: this.binary(agent).resolve(),
       missingSecrets: secretsOf(launch).filter((secret) => !Object.hasOwn(stored, secret)),
-      install, installState: { status: 'idle' }, update: null,
+      install, installState: this.installer.state(key), update: this.updateOf(agent),
       handshake, failure, vendor, description, website, mark,
       runningTurns: this.runningTurns(key),
       createdAt, updatedAt,
@@ -237,27 +282,52 @@ export class AcpAgents implements AddedAgents {
   state(agent: AcpAgent): AcpAgentState {
     if (!agent.enabled) return 'disabled'
     if (agent.unreadable) return 'check_failed'
-    if (!this.binary(agent).resolve()) return agent.source === 'registry' ? 'not_installed' : 'not_found'
+    if (!this.binary(agent).resolve()) {
+      if (agent.source === 'command') return 'not_found'
+      const { status } = this.installer.state(agent.key)
+      return status === 'queued' || status === 'running' ? 'installing' : 'not_installed'
+    }
     return agent.handshake?.revision === agent.revision ? STATE_OF[agent.handshake.outcome] : 'unchecked'
+  }
+
+  /** Only says that there is one: nothing updates on its own. */
+  private updateOf({ install }: AcpAgent): AcpAgentDto['update'] {
+    if (!install?.current) return null
+    const version = this.registry.versionOf(install.registryId)
+    return version !== null && isNewer(version, install.current.version) ? { version } : null
   }
 
   // The administrator's changes
 
-  /** Refuses the name of a removed agent, which can be restored, unless `asNew` asks for another key. */
   create(name: string, launch: AcpLaunch, asNew = false, typed = NO_SECRETS): AcpAgent {
     assertLaunch(launch, 'command')
-    const slug = agentSlug(name)
+    const agent = this.insert(agentSlug(name), { name, source: 'command', launch: JSON.stringify(launch) }, asNew, typed)
+    this.checkSoon(agent.key)
+    return agent
+  }
+
+  /** Adds an entry of the registry, under the key of a removed agent when it is given one. It is checked once installed. */
+  addEntry(entry: RegistryEntry, { name = entry.name, launch, asNew, ...body }: Omit<RegistryBody, 'source' | 'registryId' | 'version'>, userId: string, restored?: AcpAgentKey): AcpAgent {
+    if (BUILTIN_ENTRIES.has(entry.id)) throw invalid('registryId: Sillage already runs this agent.')
+    const order = this.orderOf(entry, { unverified: body.unverified, scripts: false }, null)
+    const definition = acpLaunchSchema.parse({ command: '', ...launch })
+    assertLaunch(definition, 'registry')
+    const install: AcpInstall = { registryId: entry.id, current: null, previous: null }
+    const values = { name, source: 'registry', launch: JSON.stringify(definition), install: JSON.stringify(install), ...describedBy(entry) } as const
+    const agent = restored ? this.revive(restored, values, body) : this.insert(agentSlug(entry.id), values, asNew, body)
+    this.installSoon(agent.key, entry, order, userId)
+    return agent
+  }
+
+  /** Refuses the name of a removed agent, which can be restored, unless `asNew` asks for another key. */
+  private insert(slug: string, values: Omit<typeof acpAgents.$inferInsert, 'key' | 'createdAt' | 'updatedAt'>, asNew: boolean, typed: TypedSecrets): AcpAgent {
     const former = this.store.get(`acp-${slug}`)
     if (former && former.removedAt !== null && !asNew) {
       throw conflict('agent_restorable', '{agent} was removed from this server. Restore it instead of adding it again, so that its conversations open too.', { agent: former.name, key: former.key, ...this.store.uses(former.key) })
     }
     this.storeSecrets(typed)
     const now = Date.now()
-    const agent = this.follow(this.store.insert({
-      key: this.store.freeKey(slug), name, source: 'command', launch: JSON.stringify(launch), createdAt: now, updatedAt: now,
-    }))
-    this.checkSoon(agent.key)
-    return agent
+    return this.follow(this.store.insert({ ...values, key: this.store.freeKey(slug), createdAt: now, updatedAt: now }))
   }
 
   /** The key never changes, whatever the name becomes. */
@@ -276,31 +346,35 @@ export class AcpAgents implements AddedAgents {
     if (turnedOff) {
       this.checks.get(key)?.stop.abort(new AgentStartError('agent_disabled', agent.name))
       detach(this.signIns.cancel(key), 'end of the sign-in of an added agent')
+      detach(this.installer.cancel(key), 'end of the installation of an added agent')
     }
     if (relaunched || turnedOff) this.release(key)
     if (agent.handshake?.revision !== agent.revision) this.checkSoon(key)
     return agent
   }
 
-  /** Gives a removed agent its key back, hence its conversations, tokens and schedules. */
   restore(key: AcpAgentKey, name: string, launch: AcpLaunch, typed = NO_SECRETS): AcpAgent {
     assertLaunch(launch, 'command')
+    const agent = this.revive(key, { name, source: 'command', launch: JSON.stringify(launch) }, typed)
+    this.checkSoon(key)
+    return agent
+  }
+
+  /** Gives a removed agent its key back, hence its conversations, tokens and schedules. */
+  private revive(key: AcpAgentKey, values: Partial<typeof acpAgents.$inferInsert>, typed: TypedSecrets): AcpAgent {
     const former = this.store.get(key)
     if (!former || former.removedAt === null) throw agentNotFound(key)
     // The rest of the removal would take the folder this agent is about to be checked in.
     if (this.clearing.has(key)) throw this.busy(former)
     this.storeSecrets(typed)
-    const agent = this.follow(this.store.update(key, {
-      name, source: 'command', enabled: true, launch: JSON.stringify(launch), revision: former.revision + 1, updatedAt: Date.now(), removedAt: null,
-    }))
-    this.checkSoon(key)
-    return agent
+    return this.follow(this.store.update(key, { ...values, enabled: true, revision: former.revision + 1, updatedAt: Date.now(), removedAt: null }))
   }
 
   /** Leaves a tombstone: what the agent was, and nothing of what started it. */
   async remove(key: AcpAgentKey): Promise<void> {
     const agent = this.live(key)
-    if (this.checks.has(key) || this.signIns.isOpen(key)) throw this.busy(agent)
+    const occupied = () => this.checks.has(key) || this.signIns.isOpen(key) || this.installer.busy(key)
+    if (occupied()) throw this.busy(agent)
     // Null while something uses it. Its idle processes have left once this resolves.
     const release = await this.deps.sessions().prepareCliUpdate(key).catch((err: unknown) => {
       if (err instanceof RunnerExitTimeout) return null
@@ -308,14 +382,15 @@ export class AcpAgents implements AddedAgents {
     })
     if (!release) throw this.busy(agent)
     try {
-      // A secret may have changed meanwhile, or someone begun to sign in.
-      if (this.checks.has(key) || this.signIns.isOpen(key)) throw this.busy(agent)
+      // A secret may have changed meanwhile, or someone begun to sign in or to install.
+      if (occupied()) throw this.busy(agent)
       this.clearing.add(key)
       const secrets = this.ownSecrets(key)
       const now = Date.now()
       this.follow(this.store.update(key, {
         launch: '{}', install: null, handshake: null, failure: null, revision: this.live(key).revision + 1, updatedAt: now, removedAt: now,
       }))
+      this.installer.forget(key)
       for (const name of secrets) this.deps.secrets.delete(name)
       await this.signIns.cancel(key)
       await deleteFolder(join(this.deps.root, key))
@@ -383,19 +458,129 @@ export class AcpAgents implements AddedAgents {
     detach(this.deps.sessions().releaseAgent(key), 'release of the sessions of an added agent')
   }
 
+  // Installations
+
+  /** What the confirmation shows of an entry, as this machine would install it now. */
+  async plan(id: string): Promise<AcpInstallPlanDto> {
+    const entry = await this.registry.entry(id)
+    const way = wayOf(entry)
+    const signal = AbortSignal.any([this.closing.signal, AbortSignal.timeout(PLAN_TIMEOUT_MS)])
+    return this.aside(this.inOwnFolder((cwd) => installPlan(entry, way, { cwd, env: inheritedEnv([]).env, signal }))).catch((err: unknown) => {
+      // The index of its package, then: the installation would ask it too.
+      subsystemLogger('acp-agents').warn({ err }, 'package of an added agent not read')
+      throw registryUnavailable()
+    })
+  }
+
+  /** Installs the version the registry lists beside the one in use, which stays until the new one was checked. */
+  async install(key: AcpAgentKey, { version, ...body }: InstallAcpAgentBody, userId: string): Promise<CliInstallStateDto> {
+    const { install } = this.live(key)
+    if (!install) throw invalid('version: This agent was not installed from the registry.')
+    const entry = await this.registry.entry(install.registryId, version)
+    // Read again: the registry may have taken its time.
+    const agent = this.live(key)
+    if (!agent.enabled) throw new AgentStartError('agent_disabled', agent.name)
+    if (this.installer.busy(key)) throw conflict('install_in_progress', 'An installation of {label} is already in progress.', { label: agent.name })
+    return this.installSoon(key, entry, this.orderOf(entry, body, agent.install), userId)
+  }
+
+  cancelInstall(key: AcpAgentKey): Promise<void> {
+    this.live(key)
+    return this.installer.cancel(key)
+  }
+
+  /** Exchanges the installation in use with the one before it. */
+  rollback(key: AcpAgentKey): AcpAgent {
+    const former = this.live(key)
+    if (this.installer.busy(key)) throw this.busy(former)
+    const { install, revision } = former
+    if (!install?.previous || !this.installer.isComplete(install.previous)) throw conflict('agent_no_previous_version', 'There is no earlier version to go back to.')
+    const swapped: AcpInstall = { ...install, current: install.previous, previous: install.current }
+    const agent = this.follow(this.store.update(key, { install: JSON.stringify(swapped), revision: revision + 1, failure: null, updatedAt: Date.now() }))
+    this.release(key)
+    this.checkSoon(key)
+    return agent
+  }
+
+  /** Refuses, before anything is stored, what was not agreed to: a consent is for one version. */
+  private orderOf(entry: RegistryEntry, { unverified, acceptDigest, scripts }: Omit<InstallAcpAgentBody, 'version'>, install: AcpInstall | null): Omit<InstallOrder, 'passEnv'> {
+    const { version } = entry
+    const way = wayOf(entry)
+    if (!way.verified && !unverified) throw conflict('agent_consent_required', 'The registry gives no checksum for this download, so Sillage cannot verify it. Confirm that you accept it before installing.')
+    const former = [install?.current, install?.previous].find((installed) => installed?.version === version && installed.distribution === way.kind) ?? null
+    // uv names those it would build when it refuses to; npm runs none that was not listed.
+    if (scripts && way.kind !== 'uvx' && !former?.scripts.packages.length) throw invalid('scripts: No package of this installation has an install script.')
+    return { version, way, former, acceptDigest, scripts }
+  }
+
+  private installSoon(key: AcpAgentKey, entry: RegistryEntry, order: Omit<InstallOrder, 'passEnv'>, userId: string): CliInstallStateDto {
+    const consent = order.way.verified ? null : { userId, at: Date.now() }
+    return this.installer.start(key, entry.version, async (signal, progress) => {
+      const installed = await this.installer.install(key, { ...order, passEnv: this.live(key).launch?.passEnv ?? [] }, signal, progress)
+      try {
+        await this.putInPlace(key, { ...installed, consent }, entry, signal)
+      } catch (err) {
+        await this.installer.delete(key, installed.directory)
+        throw err
+      }
+    })
+  }
+
+  /** Checks a new installation beside the one in use, whose place it takes unless it does worse. */
+  private async putInPlace(key: AcpAgentKey, installed: AcpInstalledVersion, entry: RegistryEntry, signal: AbortSignal): Promise<void> {
+    for (;;) {
+      // What it has to do as well as may be being found out.
+      await this.checks.get(key)?.ended
+      const agent = this.live(key)
+      const { current = null, previous = null } = agent.install ?? {}
+      const kept = current && this.installer.isComplete(current) ? current : previous
+      const install: AcpInstall = { registryId: entry.id, current: installed, previous: kept }
+      const revision = agent.revision + 1
+      const result = await this.checkAside(this.resolveLaunch({ ...agent, install }), revision, signal)
+      signal.throwIfAborted()
+      // Edited meanwhile: what was just started is not what the agent has become.
+      if (this.live(key).revision !== agent.revision) continue
+
+      const { check } = result
+      if ((RANK[STATE_OF[check.outcome]] ?? 0) < (RANK[this.state(agent)] ?? 0)) {
+        const { version } = installed
+        const reason = check.outcome === 'failed' ? check.failure.message : check.outcome === 'protocol' ? new AcpProtocolError(check.offered).message : 'It asks for a sign-in.'
+        throw new DomainError('agent_update_refused', `Version ${version} did not do as well as the current one, which stays in place. ${reason}`, { params: { version, reason } })
+      }
+      this.follow(this.store.update(key, { ...describedBy(entry), install: JSON.stringify(install), revision, failure: null, updatedAt: Date.now() }))
+      this.keep(key, revision, result)
+      this.release(key)
+      for (const former of [current, previous]) {
+        if (former && former !== kept) detach(this.discard(key, former.directory), 'end of a former installation of an added agent')
+      }
+      return
+    }
+  }
+
+  /** Deletes an installation the row no longer names, once nothing started before can still run from it. */
+  private async discard(key: AcpAgentKey, directory: string): Promise<void> {
+    while (this.checks.has(key) || this.signIns.isOpen(key) || this.deps.sessions().runsOutdated(key)) {
+      await delay(DISCARD_RETRY_MS, undefined, { ref: false })
+      // The next start sweeps it.
+      if (this.closing.signal.aborted) return
+    }
+    await this.installer.delete(key, directory)
+  }
+
   // Starts and checks
 
   /** What an installation holds, or the command as it was given; empty when nothing is installed. */
   private programOf({ source, launch, install }: AcpAgent): string {
-    if (source === 'registry') return install ? join(this.deps.root, install.current.directory, install.current.command) : ''
-    return launch?.command ?? ''
+    if (source === 'command') return launch?.command ?? ''
+    const installed = install?.current
+    return installed && this.installer.isComplete(installed) ? join(this.deps.root, installed.directory, installed.command) : ''
   }
 
   private binary(agent: AcpAgent): GenericAcpBinary {
     return new GenericAcpBinary(agent.key, agent.name, this.programOf(agent), this.deps.root, {
-      env: { ...agent.install?.current.env, ...agent.launch?.env },
+      env: { ...agent.install?.current?.env, ...agent.launch?.env },
       version: agent.handshake?.agent?.version ?? null,
-      run: agent.install?.current.run ?? 'direct',
+      run: agent.install?.current?.run ?? 'direct',
     })
   }
 
@@ -406,7 +591,7 @@ export class AcpAgents implements AddedAgents {
     const program = this.programOf(agent)
     if (!program) throw new AgentStartError('agent_not_installed', name)
     const installed = agent.install?.current
-    const [command, ...before] = installed?.run === 'node' ? [process.execPath, program] as const : [program] as const
+    const [command, before] = installed?.run === 'node' ? [process.execPath, [...installed.nodeArgs, program]] : [program, []]
     const { args, env, passEnv, githubToken } = launch
     return { command, args: [...before, ...alone ?? [...installed?.args ?? [], ...args]], registryEnv: installed?.env ?? {}, env, passEnv, githubToken, secrets: this.valuesOf(launch) }
   }
@@ -428,11 +613,11 @@ export class AcpAgents implements AddedAgents {
   }
 
   /** An empty folder for one run, which leaves nothing there. */
-  private async inOwnFolder(run: (cwd: string) => Promise<void>): Promise<void> {
+  private async inOwnFolder<Result>(run: (cwd: string) => Promise<Result>): Promise<Result> {
     const cwd = join(this.deps.root, '.check', randomUUID())
     try {
       await emptied(cwd)
-      await run(cwd)
+      return await run(cwd)
     } finally {
       await deleteFolder(cwd)
     }
@@ -483,19 +668,34 @@ export class AcpAgents implements AddedAgents {
   async test(launch: AcpLaunch, typed: Record<string, string>): Promise<AcpCheckDto> {
     assertLaunch(launch, 'command')
     const { command, args, env, passEnv, githubToken } = launch
+    const resolved = { command, args, registryEnv: {}, env, passEnv, githubToken, secrets: { ...this.valuesOf(launch), ...typed } }
+    return (await this.aside(this.checkAside(resolved, 0, this.closing.signal))).check
+  }
+
+  /** A check in a folder of its own, beside the one of the stored definition. */
+  private checkAside(launch: AcpResolvedLaunch, revision: number, signal: AbortSignal): Promise<AcpCheckResult> {
     const cwd = join(this.deps.root, '.check', randomUUID())
-    const run = this.checkIn(cwd, { command, args, registryEnv: {}, env, passEnv, githubToken, secrets: { ...this.valuesOf(launch), ...typed } }, 0, this.closing.signal)
-      .finally(() => deleteFolder(cwd))
-    const ended = run.then(() => {}, () => {}).then(() => { this.tests.delete(ended) })
-    this.tests.add(ended)
-    return (await run).check
+    return this.checkIn(cwd, launch, revision, signal).finally(() => deleteFolder(cwd))
+  }
+
+  /** Lets the server wait for its end. */
+  private aside<Result>(run: Promise<Result>): Promise<Result> {
+    const ended = run.then(() => {}, () => {}).then(() => { this.asides.delete(ended) })
+    this.asides.add(ended)
+    return run
   }
 
   private async runCheck({ key, revision }: AcpAgent, launch: AcpResolvedLaunch, signal: AbortSignal): Promise<AcpCheckDto> {
     signal.throwIfAborted()
-    const { check, announced } = await this.checkIn(this.checkFolder(key), launch, revision, signal)
+    const result = await this.checkIn(this.checkFolder(key), launch, revision, signal)
     // The agent may have answered before it was stopped: that is not what its callers wait for any more.
     signal.throwIfAborted()
+    this.keep(key, revision, result)
+    return result.check
+  }
+
+  /** Stores what the definition `revision` answered to a check. */
+  private keep(key: AcpAgentKey, revision: number, { check, announced }: AcpCheckResult): void {
     const former = this.answerOf(key, revision) ?? NEVER_ANSWERED
     const { signInForms, ...said } = announced ?? { signInForms: former.signInForms }
     if ('handshake' in check) {
@@ -509,7 +709,6 @@ export class AcpAgents implements AddedAgents {
         : { at, code: 'acp_protocol_unsupported', stage: 'initialize', message: new AcpProtocolError(check.offered).message, stderr: '' }
       this.record(key, revision, { ...former, handshake: { ...NO_ANSWER, ...former.handshake, ...said, revision, at, outcome: check.outcome }, signInForms, failure })
     }
-    return check
   }
 
   /** The check nobody waits for, after what may have changed its answer. */
@@ -618,10 +817,10 @@ export class AcpAgents implements AddedAgents {
     return { launch: acpLaunchSchema.parse({ ...launch, env }), secrets, replaceSecrets: this.ownSecrets(key) }
   }
 
-  /** Ends the checks and the sign-ins: an agent started by one would outlive the server. */
+  /** Ends the checks, the sign-ins and the installations: a program started by one would outlive the server. */
   async close(): Promise<void> {
     this.closing.abort()
-    await Promise.all([...[...this.checks.values()].map((check) => check.ended), ...this.tests, this.signIns.close()])
+    await Promise.all([...[...this.checks.values()].map((check) => check.ended), ...this.asides, this.signIns.close(), this.installer.close(), this.reading.stop()])
   }
 }
 
@@ -631,11 +830,17 @@ async function emptied(folder: string): Promise<void> {
   await mkdir(folder, { recursive: true, mode: 0o700 })
 }
 
-/** Windows keeps a folder something has open: what it was for is over all the same. */
-async function deleteFolder(folder: string): Promise<void> {
-  await rm(folder, { recursive: true, force: true }).catch((err: unknown) => {
-    subsystemLogger('acp-agents').warn({ err, folder }, 'folder of an added agent not deleted')
-  })
+function wayOf({ distribution }: RegistryEntry): InstallWay {
+  const { way, unavailable } = installOn(installHost(), distribution)
+  // Its page says why, and does not offer it.
+  if (!way) throw invalid(`registryId: This server cannot install it (${unavailable}).`)
+  return way
+}
+
+/** Read loosely, since the registry has versions like `2027.01.05`. One that cannot be read is no update. */
+function isNewer(version: string, current: string): boolean {
+  const loose = { loose: true }
+  return [version, current].every((text) => semver.valid(text, loose)) && semver.compareBuild(version, current, loose) > 0
 }
 
 /** Names of the secrets a definition refers to. */

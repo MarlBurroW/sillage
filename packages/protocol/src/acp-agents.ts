@@ -49,6 +49,8 @@ export interface AcpInstalledVersion {
   command: string
   /** Through this Node, or as it is: read from the installed file, not guessed from the registry. */
   run: 'node' | 'direct'
+  /** Options the first line of that file gives Node; empty for a program run as it is. */
+  nodeArgs: string[]
   args: string[]
   env: Record<string, string>
   /** Digest computed on the downloaded file; null for npm and uv, which verify their own. */
@@ -63,7 +65,8 @@ export interface AcpInstalledVersion {
 
 export interface AcpInstall {
   registryId: string
-  current: AcpInstalledVersion
+  /** Null until a first installation succeeds: the entry it comes from is known all the same. */
+  current: AcpInstalledVersion | null
   /** Kept for "Go back". */
   previous: AcpInstalledVersion | null
 }
@@ -186,7 +189,10 @@ export type AcpRegistryErrorCode =
   | 'agent_digest_mismatch'
   | 'agent_digest_changed'
   | 'agent_archive_refused'
+  | 'agent_package_refused'
+  | 'agent_build_required'
   | 'agent_disk_full'
+  | 'agent_update_refused'
   | 'agent_no_previous_version'
 
 /** Why a sign-in does not start or go on. */

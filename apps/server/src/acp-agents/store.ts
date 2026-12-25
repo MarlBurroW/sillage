@@ -44,6 +44,7 @@ const installedVersionSchema = z.object({
   directory: z.string(),
   command: z.string(),
   run: z.enum(['node', 'direct']),
+  nodeArgs: z.array(z.string()),
   args: z.array(z.string()),
   env: z.record(z.string()),
   sha256: z.string().nullable(),
@@ -54,7 +55,7 @@ const installedVersionSchema = z.object({
 
 const installSchema: Stored<AcpInstall> = z.object({
   registryId: z.string(),
-  current: installedVersionSchema,
+  current: installedVersionSchema.nullable(),
   previous: installedVersionSchema.nullable(),
 })
 

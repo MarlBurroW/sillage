@@ -444,7 +444,7 @@ function registerDaemonLifecycle(services: Services, boot: BootReport): void {
     // ignores stdin) would outlive the daemon on Desktop or launchd, its half-made account home left.
     .add({ name: 'accountLogins', stop: () => accounts.closeAll() })
     // So would an agent started by a check.
-    .add({ name: 'acpAgents', stop: () => acpAgents.close() })
+    .add({ name: 'acpAgents', start: () => acpAgents.start(), stop: () => acpAgents.close() })
     // Every producer of new work, in the order `main.ts` started them before the registry. They
     // stop together, before the runners: each waits a moment for its pass in progress
     // (`PeriodicTask`), and one at a time those moments would add up against the deadline.

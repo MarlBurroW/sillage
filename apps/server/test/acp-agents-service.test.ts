@@ -472,7 +472,7 @@ test('a session says who answered and whether it opened, never its commands nor 
 
 const INSTALL: AcpInstall = {
   registryId: 'goose',
-  current: { version: '1.0.0', distribution: 'binary', directory: 'acp-goose/one', command: 'bin/goose', run: 'direct', args: ['--stdio'], env: { FROM: 'registry' }, sha256: null, verified: true, consent: null, scripts: { packages: [], ran: false } },
+  current: { version: '1.0.0', distribution: 'binary', directory: 'acp-goose/one', command: 'bin/goose', run: 'direct', nodeArgs: [], args: ['--stdio'], env: { FROM: 'registry' }, sha256: null, verified: true, consent: null, scripts: { packages: [], ran: false } },
   previous: null,
 }
 const MARK = { viewBox: '0 0 24 24', color: null, paths: [{ d: 'M0 0h24v24H0z' }] }
@@ -484,13 +484,15 @@ const REGISTRY_ROW = {
 test('an installed agent starts from its own folder, through this Node when its file asks for it', async (t) => {
   const h = await harness(t, { rows: [
     REGISTRY_ROW,
-    { ...REGISTRY_ROW, key: 'acp-kimi', name: 'Kimi', install: JSON.stringify({ ...INSTALL, current: { ...INSTALL.current, directory: 'acp-kimi/one', command: 'cli.js', run: 'node' } }) },
+    { ...REGISTRY_ROW, key: 'acp-kimi', name: 'Kimi', install: JSON.stringify({ ...INSTALL, current: { ...INSTALL.current, directory: 'acp-kimi/one', command: 'cli.js', run: 'node', nodeArgs: ['--no-warnings'] } }) },
     { ...REGISTRY_ROW, key: 'acp-none', name: 'None', install: null },
   ] })
   assert.deepEqual(h.agents.list().map((agent) => h.agents.state(agent)), ['not_installed', 'not_installed', 'not_installed'])
   const program = join(h.root, 'acp-goose/one/bin/goose')
   await mkdir(join(program, '..'), { recursive: true })
   await writeFile(program, '', { mode: 0o755 })
+  assert.equal(h.agents.state(h.agents.list()[0]!), 'not_installed', 'an installation cut short is none')
+  await writeFile(join(h.root, 'acp-goose/one/.complete'), '')
   assert.equal(h.agents.state(h.agents.list()[0]!), 'unchecked', 'an installation is seen at once')
   const launched = (key: AcpAgentKey) => {
     const { command, args, registryEnv, env } = (h.agents.adapter(key) as AcpAdapter).host.resolveLaunch()
@@ -501,8 +503,9 @@ test('an installed agent starts from its own folder, through this Node when its 
   const script = join(h.root, 'acp-kimi/one/cli.js')
   await mkdir(join(script, '..'), { recursive: true })
   await writeFile(script, '', { mode: 0o644 })
+  await writeFile(join(h.root, 'acp-kimi/one/.complete'), '')
   assert.equal(h.agents.state(h.agents.list()[1]!), 'unchecked', 'Node reads its file, which needs not be executable')
-  assert.deepEqual(launched('acp-kimi'), { command: process.execPath, args: [script, '--stdio', '--mine'], ...set })
+  assert.deepEqual(launched('acp-kimi'), { command: process.execPath, args: ['--no-warnings', script, '--stdio', '--mine'], ...set })
   await assert.rejects(h.agents.check('acp-none'), { code: 'agent_not_installed', status: 409 })
 })
 
@@ -512,8 +515,9 @@ test('removing an agent erases what started it, its own secrets and its folders,
   for (const name of [...Object.keys(env), 'ACP_GOOSE_OTHER']) h.secrets.put(name, 'x')
   h.agents.create('Kimi', { ...LAUNCH, env: { KEY: '{{secret.ACP_GOOSE_SHARED}}' } })
   h.db.insert(mcpServers).values({ id: 'mcp', name: 'mcp', ownerId: 'owner', transport: JSON.stringify({ type: 'http', url: 'https://example.test', headers: { A: '{{secret.ACP_GOOSE_MCP}}' } }), createdAt: 1, updatedAt: 1 } as typeof mcpServers.$inferInsert).run()
-  await h.agents.check(GOOSE)
   await mkdir(join(h.root, 'acp-goose/one'), { recursive: true })
+  await writeFile(join(h.root, 'acp-goose/one/.complete'), '')
+  await h.agents.check(GOOSE)
   await h.agents.check('acp-kimi')
   h.db.update(acpAgents).set({ failure: JSON.stringify(failed('path').check) }).where(eq(acpAgents.key, GOOSE)).run()
   const { revision } = h.row()

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { conversations, openDatabase, runMigrations, users } from '@sillage/db'
-import { defaultConfigFor, type AgentKind } from '@sillage/protocol'
+import { defaultConfigFor, PREFERRED_CLI_RELEASES, type AgentKind } from '@sillage/protocol'
 import { CachedProbe, CachedProbeMap } from '../src/agents/cached-probe.js'
 import { CliInstaller } from '../src/agents/cli-install.js'
 import { CliBinary } from '../src/agents/cli-binary.js'
@@ -66,6 +66,37 @@ test('CLI updates wait for activity, serialize the shared prefix and allow queue
   await until(() => installer.state('codex').status === 'idle')
   assert.deepEqual(installer.installCalls, ['claude', 'codex'])
   assert.deepEqual(released, ['claude', 'codex'])
+})
+
+test('each CLI of npm installs with the same arguments, in the environment of the server, and shows npm\'s own words', { skip: process.platform === 'win32' }, async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'sillage-cli-npm-'))
+  const path = process.env.PATH
+  t.after(() => { process.env.PATH = path; delete process.env.SILLAGE_TEST_NPM; return rm(root, { recursive: true, force: true }) })
+  const asked = join(root, 'asked')
+  await writeFile(join(root, 'npm'), `#!${process.execPath}
+require('node:fs').appendFileSync(${JSON.stringify(asked)}, JSON.stringify([process.env.SILLAGE_TEST_NPM, ...process.argv.slice(2)]) + '\\n')
+if (process.env.SILLAGE_TEST_NPM === 'offline') { console.error('npm http fetch GET 503 https://example.com/x 1ms\\nnpm error code E503\\nnpm error 503 Unavailable'); process.exit(1) }
+`, { mode: 0o755 })
+  process.env.PATH = root
+  process.env.SILLAGE_TEST_NPM = 'inherited'
+  const prefix = join(root, 'agents')
+  const installer = new CliInstaller(prefix)
+  t.after(() => installer.close())
+  const names = { claude: '@anthropic-ai/claude-code', codex: '@openai/codex', opencode: '@opencode/cli', grok: '@xai-official/grok', copilot: '@github/copilot' }
+  for (const [kind, name] of Object.entries(names) as [keyof typeof names, string][]) {
+    installer.start(kind)
+    await until(() => installer.state(kind).status === 'idle')
+    const calls = (await readFile(asked, 'utf8')).trim().split('\n').map((line) => JSON.parse(line) as string[])
+    await rm(asked)
+    assert.deepEqual(calls, [
+      ...(kind === 'opencode' ? [['inherited', 'uninstall', '-g', '--prefix', prefix, '--no-fund', '--no-audit', 'opencode-ai']] : []),
+      ['inherited', 'install', '-g', '--prefix', prefix, '--no-fund', '--no-audit', '--no-progress', '--loglevel=http', `--allow-scripts=${name}`, `${name}@${PREFERRED_CLI_RELEASES[kind].version}`],
+    ])
+  }
+  process.env.SILLAGE_TEST_NPM = 'offline'
+  installer.start('claude')
+  await until(() => installer.state('claude').status === 'failed')
+  assert.deepEqual(installer.state('claude'), { status: 'failed', version: PREFERRED_CLI_RELEASES.claude.version, error: 'npm error code E503\nnpm error 503 Unavailable' })
 })
 
 test('Verification failures are visible, release the CLI and can be retried', async (t) => {
