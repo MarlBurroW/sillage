@@ -10,6 +10,7 @@ import { eq } from 'drizzle-orm'
 import Fastify, { type InjectOptions } from 'fastify'
 import { acpAgents, conversations, openDatabase, runMigrations, secrets as secretRows, users } from '@sillage/db'
 import type { AcpLaunch, AgentKind } from '@sillage/protocol'
+import { AcpRegistry } from '../src/acp-agents/registry.js'
 import { AcpAgents } from '../src/acp-agents/service.js'
 import { checkAgent } from '../src/agents/acp/generic/handshake.js'
 import { CliInstaller } from '../src/agents/cli-install.js'
@@ -91,7 +92,7 @@ export async function acpRoutes(t: TestContext) {
   registerSecretRoutes(app, ctx, secrets)
   registerAcpAgentRoutes(app, agents)
   registerAcpSignInRoutes(app, agents)
-  registerAcpRegistryRoutes(app)
+  registerAcpRegistryRoutes(app, new AcpRegistry(root), agents)
   t.after(async () => {
     await app.close()
     installer.close()

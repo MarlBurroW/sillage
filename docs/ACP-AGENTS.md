@@ -11,7 +11,7 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; lots 1 to 16 are built and reviewed, the others are to
+**Status: contract; steps A to G (lots 1 to 16 and 18) are built and reviewed, the others are to
 do.** It binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
 `packages/db/src/`, `S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
 
@@ -970,14 +970,18 @@ has to select text in it.
 ## Registry
 
 `S/acp-agents/registry.ts` fetches the registry when an administrator opens the page, keeps it an
-hour, and at most once a day if a registry agent is installed, to show an update badge. Nothing
+hour, and at most once a day if a registry agent is installed, to show an update badge (lot 19). Nothing
 is ever updated on its own. The request carries a generic client name and nothing about the
-instance. The file is limited to 5 MB.
+instance, and follows no redirection. The file is limited to 1 MB (56 KB today) and 1,000 entries, and the
+page waits 15 s at most for it and its logos. An answer without one readable entry counts as none: the stored
+copy stays, shown `stale`.
 
-It is third-party input. An entry that does not validate is skipped, not the file: the ID like a slug,
-the version `[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}` without `..`, addresses in `https:`, npm packages as
-`name@version` and Python ones as `name==version` or `name@version`, with the entry's own version and
-a name that cannot be read as an option. The 46 entries of today pass.
+It is third-party input. An entry that does not validate is skipped, not the file: the ID like a slug, of
+which the first entry wins; a name without a character nobody sees; the version exact, `1.2.3` with the
+suffixes of semver, 64 characters at most, since npm and uv would choose among `latest` or `1.x`, and take
+`1.0.0-a.tgz` for a file; addresses in `https:`; npm packages as `name@version` and Python ones as
+`name==version` or `name@version`, with the entry's own version and a name that cannot be read as an option. The
+46 entries of today pass.
 
 ```ts
 interface AcpRegistryDto {
@@ -991,7 +995,7 @@ interface AcpRegistryDto {
     /** This entry is one of the six: shown last, linked to that agent's page, not addable. */
     builtin: BuiltinAgent | null
     installed: AcpAgentKey | null
-    /** What would be installed here, or why nothing can be. */
+    /** What would be installed here, or why nothing can be. `verified` is false when an install needs consent. */
     distribution: { kind: 'binary' | 'npx' | 'uvx'; verified: boolean } | null
     unavailable: 'platform' | 'uv_missing' | 'bzip2_missing' | 'command_unsupported' | null
   }[]
@@ -1012,7 +1016,8 @@ Built-in duplicates are `claude-acp`, `codex-acp`, `opencode`, `opencode-v2`, `g
 `S/acp-agents/installer.ts` installs one agent at a time, in its own queue. The first possible
 way wins:
 
-1. **Binary whose digest the registry publishes.** The digest is checked before extraction.
+1. **Binary whose digest the registry publishes.** The digest is checked before extraction. On a musl
+   system, only a musl build is one.
 2. **npm**, exact version, `--ignore-scripts`, in the installation's folder. `npx` is never used,
    since it can download at launch.
 3. **Binary without a digest**: only with `unverified: true`, asked again for every version. The
@@ -1053,8 +1058,12 @@ folder. The previous installation stays for "Go back".
 Removing an agent deletes Sillage's folder only. The confirmation says that the agent's own
 settings and sign-in files, in the home directory, are left.
 
-**Logos.** The registry's SVG is converted to path data (`AgentMark`) on install and stored; an
-image that uses anything but plain shapes, or a value the schema refuses, gives way to initials.
+**Logos.** The registry's SVG is converted to path data (`AgentMark`) when the registry is read, since its
+page shows every entry; the mark is stored with the version it was drawn for, drawn again when that changes,
+and copied on install. An image that uses anything but plain shapes of one colour, or a value the schema refuses, gives
+way to initials: `dirac` and `vtcode`, which hold text, and `fast-agent`, drawn with 289 dots. Round line
+ends are lost, since a mark has no word for them. A logo hosted anywhere but beside the registry is not
+asked for: that site would learn this server's address.
 Third-party SVG is never stored nor served as such: a mark is printed in public benchmark pages, where
 markup hidden in an attribute would come alive. An `<img>` would also draw a black logo on the dark
 theme.
@@ -1604,12 +1613,13 @@ parallel lots never meet in `catalog-en.ts`.
 
 ### Lot 18. Registry and marks (server)
 
-- **Files:** `S/acp-agents/{registry,marks}.ts`, `S/http/routes/acp-registry.ts`,
-  `T/{acp-registry,acp-marks}.test.ts`, `T/fixtures/acp-registry.json`.
+- **Files:** `S/acp-agents/{registry,marks}.ts`, `S/http/routes/acp-registry.ts`, `S/http/app.ts`,
+  `T/{acp-registry,acp-marks}.test.ts`, `T/fixtures/acp-registry.json`, `T/acp-routes-support.ts`.
 - **Work:** the fetch, its cache and its validation, what can be installed here, the conversion of logos.
-- **Tests:** the 46 entries validate; a version `..`, `../..` or with a separator, a package named like
-  an option and an `http:` address are skipped and leave the others; all 46 logos convert or give
-  initials; a logo whose path holds markup gives initials; no network with and without a stored copy.
+- **Tests:** the 46 entries validate; a version `..`, `../..`, with a separator or that is not exact, a package
+  named like an option, an `http:` address and a second entry of an ID are skipped and leave the others; a file
+  or a logo that never ends, or is too heavy; all 46 logos convert or give initials; a logo whose path holds
+  markup gives initials; no network with and without a stored copy.
 - **Accepted when** the request, read in the test, says nothing about the instance.
 
 ### Lot 19. Installer (server)
@@ -1618,7 +1628,9 @@ parallel lots never meet in `catalog-en.ts`.
   environment) and `S/agents/cli-install.ts`, `S/http/routes/{acp-agents,acp-registry}.ts`, `apps/server/package.json`
   (`tar`, `semver`), the lockfile, `Dockerfile`, `T/{acp-archive,acp-installer}.test.ts`.
 - **Work:** everything under [Registry](#registry) that writes to the disk, the install plan and
-  its Node warning, the sweep at start, and a removal refused during an install.
+  its Node warning, the sweep at start, a removal refused during an install, and the daily reading of the
+  registry that fills `update`. Lot 18 refuses an empty `cmd` or a null character in it, and no more. The mark
+  to copy is `logo.mark` of the entry.
 - **Tests:** a digest that differs from the registry's, then from the one accepted before; `..`,
   absolute and escaping links; a bomb; an interrupted install; no consent; a delete whose path leaves
   the agent's folder is refused; a second install of the same version while a session runs the first,

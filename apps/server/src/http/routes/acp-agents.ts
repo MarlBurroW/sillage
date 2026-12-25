@@ -21,7 +21,7 @@ import { registryUnavailable } from './acp-registry.js'
  */
 export function registerAcpAgentRoutes(app: FastifyInstance, agents: AcpAgents): void {
   const keyOf = (request: FastifyRequest) => (request.params as { key: AcpAgentKey }).key
-  /** A command of the machine. Nothing of the registry can be installed while it is not read. */
+  /** A command of the machine: this server lists what the registry holds, and installs nothing from it. */
   const commandOf = (request: FastifyRequest) => {
     const body = createAcpAgentBodySchema.parse(request.body)
     if (body.source === 'registry') throw registryUnavailable()
