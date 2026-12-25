@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { ApiAgentPermission, ApiExecutionPolicy, AgentKind } from '@sillage/protocol'
 import { AgentIcon } from './AgentIcon'
-import { Field, Select, cx } from './ui'
-import { agentLabel } from '../lib/agent-identities'
-import { effortLabel, useAgentCapabilities, useAgentModels } from '../lib/agents'
+import { Field, InfoHint, Select, cx } from './ui'
+import { agentLabel, useAgentList } from '../lib/agent-identities'
+import { effortLabel, useAgentCapabilities, useAgentModels, useConversationAgent } from '../lib/agents'
 import { TOKEN_AGENTS } from '../lib/api-tokens'
 import { useTranslate } from '../lib/i18n'
 
@@ -11,29 +11,40 @@ export const unrestrictedAgent = (agent: AgentKind): ApiAgentPermission => ({ ag
 
 export function ApiExecutionPolicyEditor({ value, onChange }: { value: ApiExecutionPolicy; onChange: (value: ApiExecutionPolicy) => void }) {
   const t = useTranslate()
+  // A rule outlives its agent: one that was removed stays listed while the token allows it.
+  const added = [...new Set<AgentKind>([...TOKEN_AGENTS, ...useAgentList(), ...value.agents.map((rule) => rule.agent)])].slice(TOKEN_AGENTS.length)
+  const row = (agent: AgentKind) => {
+    const rule = value.agents.find((entry) => entry.agent === agent)
+    return <div key={agent} className={cx('p-4', rule && 'bg-surface')}>
+      <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
+        <input type="checkbox" className="size-4 shrink-0 accent-accent" checked={!!rule} onChange={() => onChange({ agents: rule ? value.agents.filter((entry) => entry.agent !== agent) : [...value.agents, unrestrictedAgent(agent)] })} />
+        <AgentIcon agent={agent} size={17} /><span className="min-w-0 break-words">{agentLabel(agent)}</span>
+        <span className="ml-auto shrink-0 text-xs font-normal text-ink-faint">{rule ? t('apiTokens.policy.allowed') : t('apiTokens.policy.denied')}</span>
+      </label>
+      {rule ? <RuleFields rule={rule} onChange={(next) => onChange({ agents: value.agents.map((entry) => entry.agent === agent ? next : entry) })} /> : null}
+    </div>
+  }
   return <fieldset className="min-w-0 space-y-3">
     <legend className="text-sm font-semibold text-ink">{t('apiTokens.policy.title')}</legend>
     <p className="max-w-prose text-sm text-ink-soft">{t('apiTokens.policy.hint')}</p>
-    <div className="divide-y divide-line rounded-lg border border-line">
-      {TOKEN_AGENTS.map((agent) => {
-        const rule = value.agents.find((entry) => entry.agent === agent)
-        return <div key={agent} className={cx('p-4', rule && 'bg-surface')}>
-          <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
-            <input type="checkbox" className="size-4 accent-accent" checked={!!rule} onChange={() => onChange({ agents: rule ? value.agents.filter((entry) => entry.agent !== agent) : [...value.agents, unrestrictedAgent(agent)] })} />
-            <AgentIcon agent={agent} size={17} />{agentLabel(agent)}
-            <span className="ml-auto text-xs font-normal text-ink-faint">{rule ? t('apiTokens.policy.allowed') : t('apiTokens.policy.denied')}</span>
-          </label>
-          {rule ? <RuleFields rule={rule} onChange={(next) => onChange({ agents: value.agents.map((entry) => entry.agent === agent ? next : entry) })} /> : null}
-        </div>
-      })}
+    <div className="divide-y divide-line overflow-hidden rounded-lg border border-line">
+      {TOKEN_AGENTS.map(row)}
     </div>
+    {added.length > 0 ? <div role="group" aria-label={t('acp.agents.others')} className="space-y-2">
+      <p className="flex items-center gap-0.5 text-sm font-medium text-ink-soft">
+        {t('acp.agents.others')}
+        <InfoHint label={t('acp.agents.others')} size={13}>{t('acp.tokens.others.hint', { scope: t('apiTokens.scopeLabel.autonomous') })}</InfoHint>
+      </p>
+      <div className="divide-y divide-line overflow-hidden rounded-lg border border-line">{added.map(row)}</div>
+    </div> : null}
     {value.agents.length === 0 ? <p role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('apiTokens.policy.selectCli')}</p> : null}
   </fieldset>
 }
 
 function RuleFields({ rule, onChange }: { rule: ApiAgentPermission; onChange: (value: ApiAgentPermission) => void }) {
   const t = useTranslate()
-  const { data: catalog, isPending, error } = useAgentModels(rule.agent)
+  const { refusal, usable } = useConversationAgent(rule.agent)
+  const { data: catalog, isPending, error } = useAgentModels(rule.agent, usable)
   // A dollar cap only for a CLI that enforces one: the server refuses it for the others.
   const { budgetCap } = useAgentCapabilities(rule.agent)
   const models = catalog?.models ?? []
@@ -44,7 +55,7 @@ function RuleFields({ rule, onChange }: { rule: ApiAgentPermission; onChange: (v
       options={models.map((model) => ({ value: model.value, label: model.displayName }))} onChange={(models) => onChange({ ...rule, models })} />
     <AllowedValues label={t('apiTokens.policy.efforts')} allLabel={t('apiTokens.policy.allEfforts')} value={rule.efforts}
       options={efforts.map((effort) => ({ value: effort.value, label: effortLabel(t, effort) }))} onChange={(efforts) => onChange({ ...rule, efforts })} />
-    {isPending || error ? <p className="text-xs text-ink-faint xl:col-span-2">{t(isPending ? 'apiTokens.policy.loading' : 'apiTokens.policy.unavailable')}</p> : null}
+    {refusal || isPending || error ? <p className="text-xs text-ink-faint xl:col-span-2">{refusal ?? t(isPending ? 'apiTokens.policy.loading' : 'apiTokens.policy.unavailable')}</p> : null}
     {budgetCap ? <Field label={t('apiTokens.policy.budget')} hint={t('apiTokens.policy.budgetHint')} type="number" min="0.01" step="0.01" value={rule.maxBudgetUsd ?? ''} placeholder={t('apiTokens.policy.noBudget')}
       onChange={(event) => onChange({ ...rule, maxBudgetUsd: event.target.value ? Number(event.target.value) : null })} /> : null}
   </div>

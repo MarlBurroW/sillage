@@ -1,5 +1,6 @@
 import {
   AGENT_MARKS,
+  agentInitials,
   builtinAgentSchema,
   builtinRow,
   type AgentAvailabilityListDto,
@@ -72,9 +73,6 @@ let added: ReadonlyMap<AgentKind, AgentMeta> = new Map()
 let choosable: readonly AgentKind[] = builtinAgentSchema.options
 let described = '[]'
 
-const initialsOf = (name: string) =>
-  name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0] ?? '').join('').toLocaleUpperCase()
-
 /**
  * Keeps what `/api/agents` says of the agents an administrator added (docs/ACP-AGENTS.md). Outside
  * React, because an export, a notification or a list row asks for a name with no query at hand; a
@@ -88,7 +86,7 @@ export function rememberAgents({ agents, retired = [] }: AgentAvailabilityListDt
   ].map(({ agent, offered, label, vendor, description, mark }) => ({
     agent,
     offered,
-    meta: { label, vendor: vendor ?? undefined, blurb: description ?? undefined, mark: mark ?? undefined, initials: initialsOf(label) },
+    meta: { label, vendor: vendor ?? undefined, blurb: description ?? undefined, mark: mark ?? undefined, initials: agentInitials(label) },
   }))
   const next = JSON.stringify(entries)
   if (next === described) return
@@ -119,5 +117,8 @@ export function agentLabel(agent: AgentKind): string {
 export function useAgentList(): readonly AgentKind[] {
   // `rememberAgents` announces a change with the texts it writes again.
   useTranslate()
-  return choosable
+  return agentList()
 }
+
+/** The same outside React, for lists built with the `t` of a component, which changes with them. */
+export const agentList = (): readonly AgentKind[] => choosable

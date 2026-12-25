@@ -1,20 +1,21 @@
 import { useState } from 'react'
-import { agentConfigSchema, configAccount, defaultConfigFor, effortOf, withEffort, type AgentConfig, type ApiExecutionPolicy, type ApiTokenDto } from '@sillage/protocol'
-import { ApiExecutionPolicyEditor, unrestrictedAgent } from './ApiExecutionPolicyEditor'
+import { agentConfigSchema, configAccount, defaultConfigFor, effortOf, impliedExecutionPolicy, withEffort, type AgentConfig, type ApiExecutionPolicy, type ApiTokenDto } from '@sillage/protocol'
+import { ApiExecutionPolicyEditor } from './ApiExecutionPolicyEditor'
 import { Banner, Button, InfoHint, Select } from './ui'
 import { agentLabel } from '../lib/agent-identities'
-import { useAgentModels, effortLabel, effortsFor } from '../lib/agents'
+import { useAgentModels, effortLabel, effortsFor, useConversationAgent } from '../lib/agents'
 import { useCatalogAccount } from '../lib/agent-accounts'
-import { TOKEN_AGENTS, useUpdateApiTokenPermissions } from '../lib/api-tokens'
+import { useUpdateApiTokenPermissions } from '../lib/api-tokens'
 import { useTranslate } from '../lib/i18n'
 
 /** Editing limits keeps the secret and preserves unrelated CLI safeguards. */
 export function ApiTokenPermissionsEditor({ token, onDone }: { token: ApiTokenDto; onDone: () => void }) {
   const t = useTranslate()
   const update = useUpdateApiTokenPermissions()
-  const [policy, setPolicy] = useState<ApiExecutionPolicy>(token.executionPolicy ?? { agents: TOKEN_AGENTS.map(unrestrictedAgent) })
+  const [policy, setPolicy] = useState<ApiExecutionPolicy>(() => token.executionPolicy ?? impliedExecutionPolicy(token.agent))
   const [config, setConfig] = useState(() => agentConfigSchema.parse(token.config))
-  const { data: catalog } = useAgentModels(config.agent, true, useCatalogAccount(config.agent, configAccount(config)))
+  const { usable } = useConversationAgent(config.agent)
+  const { data: catalog } = useAgentModels(config.agent, usable, useCatalogAccount(config.agent, configAccount(config)))
   const rule = policy.agents.find((entry) => entry.agent === config.agent)
   const models = catalog?.models ?? []
   const modelValues = rule?.models ?? models.map((entry) => entry.value)

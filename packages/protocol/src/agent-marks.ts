@@ -52,6 +52,20 @@ export function agentMarkOf(agent: AgentKind): AgentMark {
   return builtinRow(AGENT_MARKS, agent) ?? NEUTRAL_MARK
 }
 
+/** What stands for an added agent whose mark nobody gave: its name tells it from another. */
+export function agentInitials(name: string): string {
+  return name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0] ?? '').join('').toLocaleUpperCase()
+}
+
+/** Below this size, in lists and headers, two letters are a smudge: the first one stands alone. */
+const TWO_LETTERS_FROM = 20
+
+/** The initials as they are drawn at a size: the letters that stay readable, and their font size. */
+export function fitInitials(initials: string, size: number): { letters: string; fontSize: number } {
+  const letters = [...initials].slice(0, size < TWO_LETTERS_FROM ? 1 : 2)
+  return { letters: letters.join(''), fontSize: letters.length > 1 ? 11 : 15 }
+}
+
 /** One SVG attribute, nothing when the mark leaves it out. */
 function attribute(name: string, value: string | number | undefined): string {
   return value === undefined ? '' : ` ${name}="${escapeMarkup(String(value))}"`
@@ -70,4 +84,12 @@ export function agentMarkSvg(mark: AgentMark, size: number): string {
     return `<path${attribute('d', path.d)}${attribute('opacity', path.opacity)}${attribute('fill-rule', path.fillRule)}${line}/>`
   }).join('')
   return `<svg${attribute('viewBox', mark.viewBox)}${attribute('width', size)}${attribute('height', size)}${attribute('fill', color)}${attribute('fill-rule', mark.fillRule)} aria-hidden="true">${paths}</svg>`
+}
+
+/** The initials of an agent without a mark, boxed as `AgentIcon` draws them, for the same pages. */
+export function agentInitialsSvg(name: string, size: number): string {
+  const { letters, fontSize } = fitInitials(agentInitials(name), size)
+  return `<svg viewBox="0 0 24 24"${attribute('width', size)}${attribute('height', size)} aria-hidden="true">` +
+    '<rect x="1" y="1" width="22" height="22" rx="5" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
+    `<text x="12" y="12" dy="0.36em" text-anchor="middle"${attribute('font-size', fontSize)} font-weight="600" fill="currentColor">${escapeMarkup(letters)}</text></svg>`
 }

@@ -1,6 +1,6 @@
-import { and, gte, inArray, lt, min, sql } from 'drizzle-orm'
-import { conversations, projects, turnUsage, users, type Db } from '@sillage/db'
-import type { AgentKind, ConsumptionAmount, ConsumptionBucket, ConsumptionReport } from '@sillage/protocol'
+import { and, eq, exists, gte, inArray, lt, min, notInArray, sql } from 'drizzle-orm'
+import { conversations, events, lifecycleEvents, projects, turnUsage, users, type Db } from '@sillage/db'
+import { builtinAgentSchema, type AgentKind, type ConsumptionAmount, type ConsumptionBucket, type ConsumptionReport } from '@sillage/protocol'
 import type { PriceCatalog } from '../pricing/catalog.js'
 import { costOf, type TokenCounts } from '../pricing/prices.js'
 
@@ -36,6 +36,18 @@ const tokensOf = (amount: ConsumptionAmount) => amount.inputTokens + amount.outp
 function calendar(timeZone: string, bucket: ConsumptionBucket): (ts: number) => string {
   const format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
   return (ts) => format.format(ts).slice(0, bucket === 'month' ? 7 : 10)
+}
+
+/**
+ * Added agents that worked in the range, whether or not they reported anything: `turn_usage` only
+ * holds what a turn consumed, so an agent that counts no tokens leaves no trace there.
+ */
+function addedAgentsAtWork(db: Db, from: number, to: number): AgentKind[] {
+  const turns = db.select({ seq: events.seq }).from(events)
+    .where(and(eq(events.conversationId, conversations.id), lifecycleEvents(events.type), eq(events.type, 'turn.completed'), gte(events.ts, from), lt(events.ts, to)))
+  return db.selectDistinct({ agent: conversations.agent }).from(conversations)
+    .where(and(notInArray(conversations.agent, builtinAgentSchema.options), exists(turns)))
+    .all().map((row) => row.agent)
 }
 
 /**
@@ -111,6 +123,7 @@ export function consumptionReport(db: Db, prices: PriceCatalog, range: { from: n
     sessions: perConversation.size,
     series: [...series].sort(([a], [b]) => a.localeCompare(b)).map(([date, perAgent]) => ({ date, agents: [...perAgent].map(([agent, amount]) => ({ agent, ...amount })) })),
     agents: [...agents].map(([agent, amount]) => ({ agent, ...amount })).sort(byCost),
+    unreported: addedAgentsAtWork(db, range.from ?? 0, range.to).filter((agent) => !agents.has(agent)),
     models: [...models.values()].map((row) => ({ ...row, price: priceOf(row.model) })).sort(byCost),
     projects: [...byProject].map(([projectId, amount]) => ({ projectId, name: projectId ? projectNames.get(projectId) ?? null : null, ...amount })).sort(byCost),
     accounts: [...byUser].map(([userId, amount]) => ({ userId, name: userNames.get(userId) ?? null, ...amount })).sort(byCost),

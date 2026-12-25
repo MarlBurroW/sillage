@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { conversations, conversationShares, openDatabase, projects, runMigrations, users } from '@sillage/db'
-import { DEFAULT_CODEX_CONFIG, builtinAgentSchema, exportOptionsSchema, sillageEventSchema, type ExportDraftDto, type ExportField, type ExportOptions } from '@sillage/protocol'
+import { acpAgents, conversations, conversationShares, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { DEFAULT_CODEX_CONFIG, builtinAgentSchema, defaultConfigFor, exportOptionsSchema, formatSessionMessage, sillageEventSchema, type ExportDraftDto, type ExportField, type ExportOptions } from '@sillage/protocol'
 import { EventLog } from '../src/events/event-log.js'
 import { ConversationExports } from '../src/exports/service.js'
 import { scanFields, maskFields } from '../src/exports/redaction.js'
@@ -89,6 +89,33 @@ test('selection counts include off-page entries, range limits, hidden tools and 
   assert.throws(() => f.service.selection(draft.id, 'owner', { ...options, from: 'unknown' }), /Invalid/)
   const denied = await f.app.inject({ method: 'POST', url: '/api/exports/' + draft.id + '/selection', headers: { 'x-user': 'other' }, payload: selected })
   assert.equal(denied.statusCode, 404)
+})
+
+test('an export names the added agent that answered, removed since, and never its key', async t => {
+  const f = await fixture(t)
+  f.db.insert(acpAgents).values({ key: 'acp-goose', name: 'Goose & <co>', source: 'command', launch: '{}', createdAt: 1, updatedAt: 2, removedAt: 2 }).run()
+  f.db.update(conversations).set({ agent: 'acp-goose', config: JSON.stringify(defaultConfigFor('acp-goose')) }).run()
+  f.message('q', 'user', 'Who are you?')
+  f.message('a', 'assistant', 'An agent')
+  const { html } = await f.render(await f.analyze(await f.ready()))
+  // In the header, and beside its answer.
+  assert.equal(html.split('Goose &amp; &lt;co&gt;').length - 1, 2)
+  assert.doesNotMatch(html, /acp-/)
+})
+
+test('a message from a session of an added agent is exported as its title, its agent and its text', async t => {
+  const f = await fixture(t)
+  f.db.insert(acpAgents).values({ key: 'acp-goose', name: 'Goose', source: 'command', launch: '{}', createdAt: 1, updatedAt: 2, removedAt: 2 }).run()
+  const envelope = { kind: 'message', from: 'c2', title: 'Port the parser', messageId: 'm1', body: 'The tests are green.' } as const
+  f.message('q', 'user', formatSessionMessage({ ...envelope, agent: 'acp-goose' }))
+  f.message('q2', 'user', formatSessionMessage({ ...envelope, agent: 'claude' }))
+  const draft = await f.ready()
+  const [added, builtin] = f.service.items(draft.id, 'owner', 0, '').items
+  assert.equal(added!.text, '**Port the parser** · Goose\n\nThe tests are green.')
+  assert.match(builtin!.text, /^<sillage-session-message kind="message" from="c2" title="Port the parser" agent="claude"/)
+  const { html } = await f.render(await f.analyze(draft))
+  assert.match(html, /<strong>Port the parser<\/strong> · Goose<\/p>\s*<p>The tests are green\.<\/p>/)
+  assert.doesNotMatch(html, /acp-/)
 })
 
 test('a tool titled through its presentation keeps that title in the review list and its search', async t => {

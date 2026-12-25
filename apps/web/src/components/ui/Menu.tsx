@@ -22,7 +22,7 @@ export function Menu({ trigger, children, align = 'end', onOpenChange, scrollabl
           sideOffset={4}
           collisionPadding={scrollable ? 8 : undefined}
           className={cx(
-            'z-50 min-w-44 rounded-lg border border-line p-1',
+            'z-50 max-w-[var(--radix-dropdown-menu-content-available-width)] min-w-44 rounded-lg border border-line p-1',
             'surface shadow-pop',
             scrollable ? 'max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto overscroll-contain' : 'overflow-hidden',
           )}

@@ -60,6 +60,11 @@ export const consumptionReportSchema = z.object({
     agents: z.array(consumptionAmountSchema.extend({ agent: agentKindSchema })),
   })),
   agents: z.array(consumptionAmountSchema.extend({ agent: agentKindSchema })),
+  /**
+   * Agents an administrator added that completed turns in the range without saying what they
+   * consumed: to name beside the figures, never to count as zero. Absent from older servers.
+   */
+  unreported: z.array(agentKindSchema).optional(),
   models: z.array(consumptionAmountSchema.extend({
     model: z.string(),
     agent: agentKindSchema,

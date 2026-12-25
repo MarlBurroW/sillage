@@ -12,14 +12,16 @@ import {
   type BoardLinkStateDto,
   type ProjectDto,
 } from '@sillage/protocol'
-import { agentLabel, useAgentList } from '../../lib/agent-identities'
+import { useAgentList } from '../../lib/agent-identities'
+import { useConversationAgent } from '../../lib/agents'
 import { useResetHiddenIssues, useSaveBoardLink, useSyncBoard, useUnlinkBoard } from '../../lib/board-link'
 import { startingConfig } from '../../lib/card-launch'
 import { translateError, useTranslate } from '../../lib/i18n'
 import { formatAgo } from '../../lib/format'
 import { useUserSettings } from '../../lib/user-settings'
-import { AgentIcon } from '../AgentIcon'
+import { AgentSelect } from '../AgentSelect'
 import { useAgentSettings } from '../chat/agent-settings'
+import type { SettingGroup } from '../chat/ComposerSettings'
 import { GroupField } from '../schedule/GroupField'
 import { Banner, Button, ChoiceList, ConfirmDialog, Field, IconButton, Select, Switch, cx } from '../ui'
 import { GitHubMark } from './GitHubMark'
@@ -293,10 +295,11 @@ export function BoardLinkDialog({
 }
 
 /**
- * Maintenance-relevant session settings: model, effort, and permissions. Collapse other
- * CLI-specific details.
+ * Maintenance-relevant session settings: model, effort, and permissions, the mode of an added agent
+ * standing for them. Collapse other CLI-specific details.
  */
 const PRIMARY_SETTINGS = new Set(['model', 'effort', 'permission', 'approval', 'sandbox'])
+const isPrimary = (group: SettingGroup) => group.fixed || PRIMARY_SETTINGS.has(group.key)
 
 type SetSetting = <K extends keyof BoardLinkSettings>(key: K, value: BoardLinkSettings[K]) => void
 
@@ -313,10 +316,10 @@ interface MaintenanceSettingsProps {
  */
 export function MaintenanceSettings({ settings, set, project, readOnly }: MaintenanceSettingsProps) {
   const t = useTranslate()
-  const agents = useAgentList()
   const agent = settings.sessionAgent
-  // A newer version may have chosen an agent this one does not know: name it, let another be chosen.
-  const listed = agents.includes(agent)
+  const { refusal, usable } = useConversationAgent(agent)
+  // A newer version may have chosen an agent this one does not know: named too, it has no settings here.
+  const known = useAgentList().includes(agent)
 
   return (
     <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-6">
@@ -389,18 +392,16 @@ export function MaintenanceSettings({ settings, set, project, readOnly }: Mainte
       </Group>
 
       <Group title={t('board.github.session')}>
-        <Select
-          label={t('draft.cli.legend')}
-          value={listed ? agent : null}
+        <AgentSelect
+          value={agent}
           onChange={(value) => {
             set('sessionAgent', value)
             // Never convert settings from other CLIs: use the selected CLI's own defaults.
             set('sessionConfig', null)
           }}
-          options={agents.map((value) => ({ value, label: agentLabel(value), icon: <AgentIcon agent={value} size={16} /> }))}
-          placeholder={agentLabel(agent)}
         />
-        {listed ? <SessionSettings settings={settings} set={set} project={project} readOnly={readOnly} /> : null}
+        {refusal ? <Banner>{refusal}</Banner> : null}
+        {known && usable ? <SessionSettings settings={settings} set={set} project={project} readOnly={readOnly} /> : null}
         <ChoiceList
           label={t('board.github.workspace')}
           value={settings.workspace}
@@ -433,7 +434,7 @@ export function MaintenanceSettings({ settings, set, project, readOnly }: Mainte
   )
 }
 
-/** The chosen CLI's own settings. Mount only for an agent of the list: another has none to start from. */
+/** The chosen CLI's own settings. Mount only for one that can answer: another has none to start from. */
 function SessionSettings({ settings, set, project, readOnly }: MaintenanceSettingsProps) {
   const t = useTranslate()
   const { data: userSettings } = useUserSettings()
@@ -447,12 +448,12 @@ function SessionSettings({ settings, set, project, readOnly }: MaintenanceSettin
   return (
     <>
       {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
-      {groups.filter((group) => PRIMARY_SETTINGS.has(group.key)).map((group) => <GroupField key={group.key} group={group} />)}
-      {groups.some((group) => !PRIMARY_SETTINGS.has(group.key)) ? (
+      {groups.filter(isPrimary).map((group) => <GroupField key={group.key} group={group} />)}
+      {groups.some((group) => !isPrimary(group)) ? (
         <details className="rounded-xl border border-line">
           <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-ink-soft">{t('board.github.session.more')}</summary>
           <div className="flex flex-col gap-4 border-t border-line p-4">
-            {groups.filter((group) => !PRIMARY_SETTINGS.has(group.key)).map((group) => <GroupField key={group.key} group={group} />)}
+            {groups.filter((group) => !isPrimary(group)).map((group) => <GroupField key={group.key} group={group} />)}
           </div>
         </details>
       ) : null}

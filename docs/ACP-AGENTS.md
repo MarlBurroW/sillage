@@ -11,8 +11,8 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; lots 1 to 8, 10, 11 and 13 are built and reviewed, the others are to do.** It
-binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
+**Status: contract; steps A to E (lots 1 to 8, 10, 11, 13 and 15) are built and reviewed, the others are
+to do.** It binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
 `packages/db/src/`, `S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
 
 Five rules decide every point the text leaves open:
@@ -1059,9 +1059,11 @@ An instance without added agents shows one new thing: an entry in the administra
 | MCP control | Shown like for the others; a server the agent cannot take is reported failed, one it has not confirmed is shown as given |
 | Skills control | Skills picked by the person only. The agent has no channel to discover the library, so nothing says it does |
 | Session lists, wall, search, history, exports, shared pages, notifications | Name and mark, removed agents included; an unknown key shows itself with a neutral mark |
+| Messages between sessions | The sender's name, in the thread and in an export, where title, name and text replace the envelope. For the six, both stay as they were: the key in the thread, the envelope in an export |
 | Filter | `cli:acp-goose` is valid by its form, so a saved filter survives a removal |
-| API token editor | A separate group, off by default |
-| Consumption | One neutral series "Other agents"; the table gives names and "not reported" |
+| API token editor | A separate group, off by default. A token without a policy says what it allows, its own added agent included |
+| Consumption | One neutral series "Other agents"; the table gives names and "not reported", from `unreported` in the report: the added agents that completed turns in the range without a figure. The wall's "Today" names them too, and shows no zero when they alone worked |
+| Usage window | "{agent} does not report its limits", never a word on how it is billed. Of an agent turned off or removed, the reason, and nothing is asked |
 | Welcome conversation, first-run choice, guided review, quota limits | The six only; the server refuses the others for the first and the third |
 
 `A/lib/agent-identities.ts` keeps names and marks from `/api/agents` in a synchronous store, so
@@ -1467,15 +1469,19 @@ parallel lots never meet in `catalog-en.ts`.
 
 ### Lot 15. Every other place that shows an agent
 
-- **Files:** `A/components/chat/{HandoffDialog,ReviewDialog,ChatThread,SkillsControl,SessionPicker}.tsx`,
+- **Files:** `A/components/AgentSelect.tsx`, `A/components/chat/AgentFailure.tsx` and
+  `A/components/ui/CutText.tsx` (new), `A/components/ui/{ChoiceList,Menu,Segmented,Select}.tsx` (long names),
+  `A/components/chat/{ReviewDialog,ChatThread,MessageBubble,SkillsControl,UsagePanel}.tsx`,
   `A/components/board/{BoardLinkDialog,CardLaunch}.tsx`, `A/components/schedule/ScheduleDialog.tsx`,
   `A/components/benchmark/*`, `A/components/wall/*`, `A/components/consumption/ConsumptionChart.tsx`,
-  `A/components/nav/session-pieces.tsx`, `A/components/{ApiTokenPermissionsEditor,ApiExecutionPolicyEditor}.tsx`,
-  `A/lib/{card-launch,benchmark-lineup,consumption}.ts`,
+  `A/components/{ApiTokenPermissionsEditor,ApiExecutionPolicyEditor}.tsx`,
+  `A/components/AgentIcon.tsx`, `P/agent-marks.ts` (initials, for the app and for shared pages),
+  `A/lib/{agent-identities,agents,api-tokens,benchmark-lineup,consumption}.ts`,
   `A/routes/{ProjectPage,AutomationPage,ApiTokensSettingsPage,ConsumptionPage,NewBenchmarkPage}.tsx`,
-  `S/exports/render.ts`, `S/benchmarks/{share-page,share-slides,runner}.ts`,
-  `S/consumption/{report,turn-usage}.ts`, `S/scheduler/tasks.ts`, `S/board/responder.ts`,
-  `acp-errors-{en,fr}.ts`, matching tests.
+  `S/acp-agents/identities.ts` (new: names and marks for what the server renders),
+  `S/exports/{render,service,source}.ts`, `S/benchmarks/{share,share-page,share-slides}.ts`,
+  `S/consumption/report.ts`, `P/consumption.ts` (`unreported`), `acp-errors-{en,fr}.ts`, matching tests,
+  `scripts/added-agents-places-ui-check.mjs`.
 - **Work:** the table under [Interface](#interface); the errors of the thread, with the
   administrator's link to the cause.
 - **Runs against** rows inserted in the test database, since no route creates an agent yet.

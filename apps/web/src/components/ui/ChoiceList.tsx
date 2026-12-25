@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { CutText } from './CutText'
 import { cx } from './cx'
 
 export interface Choice<T extends string> {
@@ -54,9 +55,7 @@ export function ChoiceList<T extends string>({
                 </span>
               ) : null}
               <span className="min-w-0 flex-1">
-                <span className={cx('block truncate text-sm', selected ? 'text-ink' : 'text-ink-soft')}>
-                  {option.label}
-                </span>
+                <CutText text={option.label} className={cx('block text-sm', selected ? 'text-ink' : 'text-ink-soft')} />
                 {option.hint ? (
                   <span className={cx('block text-xs text-ink-faint', !wrapHints && 'truncate')}>{option.hint}</span>
                 ) : null}

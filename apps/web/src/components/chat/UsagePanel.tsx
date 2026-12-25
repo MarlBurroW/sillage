@@ -1,8 +1,9 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { Loader, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'
-import type { AgentKind, UsageResetCredits, UsageResetOutcome } from '@sillage/protocol'
+import { isAcpAgent, type AgentKind, type UsageResetCredits, type UsageResetOutcome } from '@sillage/protocol'
 import { agentLabel } from '../../lib/agent-identities'
+import { useConversationAgent } from '../../lib/agents'
 import { formatDate, formatDateTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { useCurrentUser } from '../../lib/session'
@@ -85,7 +86,8 @@ function ResetCredits({ agent, account, credits }: { agent: AgentKind; account: 
  */
 function UsageContent({ agent, account, accountLabel }: { agent: AgentKind; account: string | null; accountLabel: string | null }) {
   const t = useTranslate()
-  const { data: usage, error, isPending, isFetching } = useAgentUsage(agent, true, account)
+  const { refusal, usable } = useConversationAgent(agent)
+  const { data: usage, error, isPending, isFetching } = useAgentUsage(agent, usable, account)
   const refresh = useRefreshUsage(agent, account)
   const [refreshing, setRefreshing] = useState(false)
 
@@ -109,7 +111,7 @@ function UsageContent({ agent, account, accountLabel }: { agent: AgentKind; acco
           </Dialog.Title>
           {accountLabel ? <p className="truncate text-xs text-ink-soft">{accountLabel}</p> : null}
         </div>
-        <IconButton label={t('usage.refresh')} onClick={() => void reload()} disabled={busy}>
+        <IconButton label={t('usage.refresh')} onClick={() => void reload()} disabled={busy || !usable}>
           <RefreshCw size={16} className={cx(busy && 'animate-spin')} />
         </IconButton>
         <Dialog.Close asChild>
@@ -120,14 +122,14 @@ function UsageContent({ agent, account, accountLabel }: { agent: AgentKind; acco
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-safe">
-        {isPending ? (
+        {isPending && !refusal ? (
           <div className="flex items-center justify-center py-10 text-ink-faint">
             <Loader size={22} className="animate-spin" aria-label={t('usage.loading')} />
           </div>
         ) : null}
 
-        {error ? (
-          <Banner>{error instanceof Error ? error.message : t('usage.error')}</Banner>
+        {refusal || error ? (
+          <Banner>{refusal ?? (error instanceof Error ? error.message : t('usage.error'))}</Banner>
         ) : null}
 
         {usage ? (
@@ -139,7 +141,9 @@ function UsageContent({ agent, account, accountLabel }: { agent: AgentKind; acco
             ) : null}
 
             {!usage.limitsAvailable ? (
-              <p className="text-sm text-ink-faint">{t(usage.limitsUnread ? 'usage.limitsUnread' : 'usage.noLimits')}</p>
+              <p className="text-sm text-ink-faint">
+                {isAcpAgent(agent) ? t('acp.usage.notReported', { agent: agentLabel(agent) }) : t(usage.limitsUnread ? 'usage.limitsUnread' : 'usage.noLimits')}
+              </p>
             ) : (
               <div className="flex flex-col gap-3.5">
                 {usage.windows.map((window) => (

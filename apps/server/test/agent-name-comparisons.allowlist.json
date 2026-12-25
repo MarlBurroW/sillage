@@ -46,6 +46,12 @@
         "reason": "The built-in CLIs read a handoff before the first message, in their instructions. An added agent reads it in a message, after what the person wrote, and the header has to say where the request is."
       }
     ],
+    "apps/server/src/exports/source.ts": [
+      {
+        "comparison": "isAcpAgent(peer.agent)",
+        "reason": "A message from another session is exported in its envelope, which names the sender's CLI by its value. The key of an added agent is not a name anybody chose, so its messages are exported by title, name and text; those of the built-in CLIs stay as they were."
+      }
+    ],
     "apps/server/src/git-credential/session-env.ts": [
       {
         "comparison": "agent !== 'copilot'",
@@ -180,6 +186,24 @@
         "reason": "Claude renews its host sign-in through its own dialog (HostSignInFix); the others through the device-code flow of HOST_LOGIN_AGENTS (HostLoginFix). The comparison narrows hostAuthFailureAgent's result to those."
       }
     ],
+    "apps/web/src/components/chat/MessageBubble.tsx": [
+      {
+        "comparison": "isAcpAgent(envelope.agent)",
+        "reason": "The sender of a message between sessions shows as the CLI's value, short and known; an added agent goes by the name its administrator gave it, which can be long and is then cut."
+      }
+    ],
+    "apps/web/src/components/chat/SkillsControl.tsx": [
+      {
+        "comparison": "isAcpAgent(config.agent)",
+        "reason": "The built-in CLIs find the library by themselves or list what they loaded; an added agent has no channel for either and receives only the skills picked in a message, so the panel must not say otherwise."
+      }
+    ],
+    "apps/web/src/components/chat/UsagePanel.tsx": [
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "A built-in CLI without plan limits is billed as it is used. ACP has no way to read limits, so the same absence says nothing of how an added agent is billed."
+      }
+    ],
     "apps/web/src/components/chat/agent-choice.tsx": [
       {
         "comparison": "isAcpConfig(effective)",
@@ -224,6 +248,12 @@
       {
         "comparison": "isAcpAgent(entry.agent)",
         "reason": "builtinEntries, the one place that keeps the CLIs Sillage ships an adapter for out of a server's list: installing, hiding and the first run concern only them."
+      }
+    ],
+    "apps/web/src/lib/api-tokens.ts": [
+      {
+        "comparison": "isAcpAgent(defaultAgent)",
+        "reason": "A key without a policy allows the built-in CLIs, and an added agent only when it is its own default one (impliedExecutionPolicy): the sentence has to name it."
       }
     ],
     "apps/web/src/lib/benchmark-lineup.ts": [

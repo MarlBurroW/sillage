@@ -37,9 +37,10 @@ import { AccountChoice } from '../components/chat/AccountChoice'
 import { AgentIcon } from '../components/AgentIcon'
 import { agentLabel } from '../lib/agent-identities'
 import { ApiRequestError } from '../lib/api'
-import { useAgentModels, effortLabel, effortsFor } from '../lib/agents'
+import { useAgentModels, effortLabel, effortsFor, useConversationAgent } from '../lib/agents'
 import {
   TOKEN_AGENTS,
+  impliedPolicyText,
   useApiTokens,
   useCreateApiToken,
   useDeleteApiToken,
@@ -412,7 +413,9 @@ function CreateTokenDialog({
   const [grokPermissionMode, setGrokPermissionMode] = useState<GrokApiPermissionMode>('default')
 
   const [google, setGoogle] = useState<AntigravityConfig>(DEFAULT_ANTIGRAVITY_CONFIG)
-  const { data: catalog } = useAgentModels(agent, true, agent === 'antigravity' ? google.account : null)
+  const { usable } = useConversationAgent(agent)
+  const { data: catalog } = useAgentModels(agent, usable, agent === 'antigravity' ? google.account : null)
+  const rules = policy.agents.map((entry) => entry.agent)
   const rule = policy.agents.find((entry) => entry.agent === agent)
   const models = (catalog?.models ?? []).filter((entry) => !rule?.models || rule.models.includes(entry.value))
   const efforts = effortsFor(models, model).filter((entry) => !rule?.efforts || rule.efforts.includes(entry.value))
@@ -421,7 +424,7 @@ function CreateTokenDialog({
     setPolicy(next)
     const nextAgent = next.agents.find((entry) => entry.agent === agent) ?? next.agents[0]
     if (!nextAgent) return
-    if (nextAgent.agent !== agent) setAgent(nextAgent.agent)
+    if (nextAgent.agent !== agent) chooseAgent(nextAgent.agent)
     if (nextAgent.models && !nextAgent.models.includes(model)) setModel(nextAgent.models[0] ?? '')
     if (nextAgent.efforts && !nextAgent.efforts.includes(effort)) setEffort(nextAgent.efforts[0] ?? '')
   }
@@ -435,6 +438,12 @@ function CreateTokenDialog({
    */
   const grantAutonomyIfNeeded = (next: AgentConfig) => {
     if (isPermissiveConfig(next) && !scopes.includes('tasks:autonomous')) setScopes([...scopes, 'tasks:autonomous'])
+  }
+
+  /** A CLI whose defaults already ask nothing brings the scope with it, as a mode chosen by hand does. */
+  const chooseAgent = (next: AgentKind) => {
+    setAgent(next)
+    grantAutonomyIfNeeded(defaultConfigFor(next))
   }
 
   const submit = () => {
@@ -543,12 +552,12 @@ function CreateTokenDialog({
                   label={t('apiTokens.agent.label')}
                   value={agent}
                   onChange={(value) => {
-                    setAgent(value)
+                    chooseAgent(value)
                     const next = policy.agents.find((entry) => entry.agent === value)
                     setModel(next?.models?.[0] ?? '')
                     setEffort(next?.efforts?.[0] ?? '')
                   }}
-                  options={TOKEN_AGENTS.filter((kind) => policy.agents.some((entry) => entry.agent === kind)).map((kind) => ({
+                  options={[...new Set<AgentKind>([...TOKEN_AGENTS, ...rules])].filter((kind) => rules.includes(kind)).map((kind) => ({
                     value: kind,
                     label: agentLabel(kind),
                     icon: <AgentIcon agent={kind} size={13} />,
@@ -689,7 +698,7 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
           {' · '}{rule.models?.join(', ') ?? t('apiTokens.policy.allModels')}
           {' · '}{t('apiTokens.policy.efforts')}: {rule.efforts?.join(', ') ?? t('apiTokens.policy.allEfforts')}
           {rule.maxBudgetUsd !== null ? <>{' · '}{t('apiTokens.policy.cap', { value: rule.maxBudgetUsd })}</> : null}
-        </p>) : <p>{t(token.unreadable ? 'apiTokens.unreadable.hint' : 'apiTokens.policy.legacy')}</p>}
+        </p>) : <p>{token.unreadable ? t('apiTokens.unreadable.hint') : impliedPolicyText(token.agent, t)}</p>}
       </div>}
       detail={[
         token.projectIds.length === 0 ? t('apiTokens.projects.all') : t('apiTokens.projects.count', { count: token.projectIds.length }),

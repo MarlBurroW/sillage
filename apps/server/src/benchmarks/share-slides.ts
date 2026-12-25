@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto'
 import {
-  agentMarkOf,
-  agentMarkSvg,
   compareVariants,
   deliverableKind,
   distanceFromBest,
@@ -19,7 +17,7 @@ import {
   type BenchmarkVariantDto,
 } from '@sillage/protocol'
 import { exportText } from '../exports/labels.js'
-import { agentName, escapeHtml } from '../exports/render.js'
+import { agentIcon, agentName, escapeHtml } from '../exports/render.js'
 import type { SharePage, SharePageRun } from './share-page.js'
 import { encodePath, fill, formatters, jsonBlock, letterOf, messageRenderer } from './share-parts.js'
 import { SLIDES_SCRIPT } from './share-slides-script.js'
@@ -161,7 +159,7 @@ export function renderBenchmarkSlides(page: SharePage): string {
       const runs = page.runs.filter((item) => item.run.variantId === variant.id)
       const agent = variantAgent(variant)
       return {
-        id: variant.id, index, letter: letterOf(index), variant, agent, cli: agentName(agent), effort: effortOf(variant.config) || null,
+        id: variant.id, index, letter: letterOf(index), variant, agent, cli: agentName(agent, page.added), effort: effortOf(variant.config) || null,
         runs, shown: representative(runs), revealAt: 0,
       }
     })
@@ -206,7 +204,7 @@ export function renderBenchmarkSlides(page: SharePage): string {
   /** What stands in the place of the name until then. */
   const named = (c: Contestant, html: string, placeholder: string) =>
     blind ? `<sg-conceal data-at="${c.revealAt}">${placeholder}</sg-conceal>${revealed(c, html)}` : html
-  const mark = (c: Contestant, size: number) => `<span class="mark">${agentMarkSvg(agentMarkOf(c.agent), size)}</span>`
+  const mark = (c: Contestant, size: number) => `<span class="mark">${agentIcon(c.agent, page.added, size)}</span>`
   const letterBadge = (c: Contestant) => `<span class="letter">${e(c.letter)}</span>`
   const variantWord = (c: Contestant) => fill(t('export.bench.variant'), { letter: c.letter })
   const nameOf = (c: Contestant) => e(c.variant.label)
@@ -586,7 +584,7 @@ export function renderBenchmarkSlides(page: SharePage): string {
 
   const versions = [...new Set(contestants.map((c) => c.agent))].map((agent) => {
     const found = [...new Set(page.runs.filter((item) => contestants.some((c) => c.id === item.run.variantId && c.agent === agent)).map((item) => item.run.cliVersion).filter((value): value is string => !!value))]
-    return found.length ? `${agentName(agent)} ${found.join(', ')}` : null
+    return found.length ? `${agentName(agent, page.added)} ${found.join(', ')}` : null
   }).filter(Boolean)
   specs.push({
     kind: 'outro', steps: 1, dwell: DWELL.outro, title: t('export.slides.outro'),

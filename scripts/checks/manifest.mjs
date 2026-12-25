@@ -168,6 +168,7 @@ export const CHECKS = {
   'test:agent-defaults-ui': { tier: 'local' },
   'test:agent-tiles-ui': { tier: 'local' },
   'test:added-agents-ui': { tier: 'ci' },
+  'test:added-agents-places-ui': { tier: 'ci' },
   'test:draft-account-gauges-ui': { tier: 'local' },
   'test:draft-account-ui': { tier: 'local' },
   'test:exports-ui': { tier: 'local' },

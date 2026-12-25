@@ -170,6 +170,7 @@
     "test:agent-defaults-ui": "node scripts/agent-defaults-ui-check.mjs",
     "test:agent-tiles-ui": "node --import ./apps/server/node_modules/tsx/dist/loader.mjs scripts/agent-tiles-ui-check.mjs",
     "test:added-agents-ui": "node scripts/added-agents-ui-check.mjs",
+    "test:added-agents-places-ui": "node scripts/added-agents-places-ui-check.mjs",
     "test:draft-account-gauges-ui": "node scripts/draft-account-gauges-ui-check.mjs",
     "test:draft-account-ui": "node scripts/draft-account-ui-check.mjs",
     "test:exports-ui": "node scripts/conversation-export-ui-check.mjs",

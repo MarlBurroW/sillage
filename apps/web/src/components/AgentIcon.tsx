@@ -1,4 +1,4 @@
-import type { AgentKind } from '@sillage/protocol'
+import { fitInitials, type AgentKind } from '@sillage/protocol'
 import { agentMeta } from '../lib/agent-identities'
 
 /**
@@ -31,15 +31,12 @@ export function AgentIcon({ agent, size = 14, color }: { agent: AgentKind; size?
   )
 }
 
-/** Below this size, in lists and headers, two letters are a smudge: the first one stands alone. */
-const TWO_LETTERS_FROM = 20
-
 function Initials({ text, size, ink }: { text: string; size: number; ink: string }) {
-  const letters = [...text].slice(0, size < TWO_LETTERS_FROM ? 1 : 2)
+  const { letters, fontSize } = fitInitials(text, size)
   return (
     <svg role="img" viewBox="0 0 24 24" width={size} height={size} aria-hidden>
       <rect x="1" y="1" width="22" height="22" rx="5" fill="none" stroke={ink} strokeWidth="1.5" />
-      <text x="12" y="12" dy="0.36em" textAnchor="middle" fontSize={letters.length > 1 ? 11 : 15} fontWeight="600" fill={ink}>{letters.join('')}</text>
+      <text x="12" y="12" dy="0.36em" textAnchor="middle" fontSize={fontSize} fontWeight="600" fill={ink}>{letters}</text>
     </svg>
   )
 }

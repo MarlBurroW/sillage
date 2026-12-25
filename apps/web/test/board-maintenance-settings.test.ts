@@ -32,7 +32,8 @@ test('the maintenance sessions of a board offer the settings of their CLI', () =
 
 test('a board whose agent this build does not know names it and keeps the rest of the form', () => {
   const html = render('acp-goose' as AgentKind)
-  assert.ok(html.includes('>acp-goose<'))
+  // Radix writes the chosen text once mounted; the mark beside it carries the same name.
+  assert.ok(html.includes('<span aria-label="acp-goose"'))
   assert.ok(html.includes(translate('board.github.workspace')))
   assert.ok(!html.includes(sessionSettings))
 })

@@ -25,14 +25,15 @@ import {
   type ScheduleOverlapPolicy,
   type ScheduledTaskDto,
 } from '@sillage/protocol'
-import { AgentIcon } from '../AgentIcon'
+import { AgentSelect } from '../AgentSelect'
 import { useAgentSettings } from '../chat/agent-settings'
 import { CheckSection } from './CheckSection'
 import { WindowsCadenceField, windowsCandidate, windowsDraftFrom, type WindowsDraft } from './WindowsCadenceField'
 import { GroupField } from './GroupField'
 import { DecisionSettingsField, decisionSettingsValid } from '../decisions/DecisionSettingsField'
 import { Banner, Button, Field, IconButton, Select, cx } from '../ui'
-import { agentLabel, useAgentList } from '../../lib/agent-identities'
+import { agentLabel } from '../../lib/agent-identities'
+import { useConversationAgent } from '../../lib/agents'
 import { cronToHuman } from '../../lib/cron'
 import { deviceTimeZone, formatDayTime, fromLocalInput, toLocalInput } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
@@ -96,7 +97,6 @@ export function ScheduleDialog({
   const update = useUpdateSchedule()
   const mutation = task ? update : create
   const { data: userSettings } = useUserSettings()
-  const agents = useAgentList()
 
   const [name, setName] = useState(task?.name ?? '')
   const [prompt, setPrompt] = useState(task?.prompt ?? '')
@@ -147,7 +147,8 @@ export function ScheduleDialog({
   // converting.
   const defaults = startingConfig(project ?? undefined, userSettings, agent)
   const config = edited?.agent === agent ? edited : defaults
-  const { groups, catalogError } = useAgentSettings({ config, onConfigChange: setEdited })
+  const { refusal, usable } = useConversationAgent(agent)
+  const { groups, catalogError } = useAgentSettings({ config, onConfigChange: setEdited, probeModels: usable })
 
   const cadence = useMemo((): ScheduleCadence | null => {
     if (trigger === 'webhook') return { kind: 'webhook' }
@@ -484,19 +485,11 @@ export function ScheduleDialog({
 
                 </>) : null}
                 {panel('agent', <>
-                  <Select
-                    label={t('draft.cli.legend')}
-                    value={agent}
-                    onChange={setAgent}
-                    options={agents.map((value) => ({
-                      value,
-                      label: agentLabel(value),
-                      icon: <AgentIcon agent={value} size={16} />,
-                    }))}
-                  />
+                  <AgentSelect value={agent} onChange={setAgent} />
+                  {refusal ? <Banner>{refusal}</Banner> : null}
 
                   {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-4 empty:hidden sm:grid-cols-2">
                     {groups.map((group) => (
                       <GroupField key={group.key} group={group} />
                     ))}

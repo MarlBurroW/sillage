@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { AgentConfig, ApiExecutionPolicy, AgentKind, ApiScope, ApiTokenDto, BuiltinAgent, CreatedApiTokenDto } from '@sillage/protocol'
+import { isAcpAgent, type AgentConfig, type ApiExecutionPolicy, type AgentKind, type ApiScope, type ApiTokenDto, type BuiltinAgent, type CreatedApiTokenDto } from '@sillage/protocol'
+import { agentLabel, agentList } from './agent-identities'
 import { api } from './api'
+import type { translate } from './i18n'
 
 /**
  * API tokens for machine clients. Secrets travel once in creation responses: no hook can reread
@@ -14,6 +16,12 @@ const TOKENS_KEY = ['api-tokens']
  * its author agreed to these programs, not to whatever an administrator adds later.
  */
 export const TOKEN_AGENTS: readonly BuiltinAgent[] = ['claude', 'codex', 'opencode', 'antigravity', 'copilot', 'grok']
+
+/** What a token without rules may start, in words. "All CLIs" is exact only where nobody added one. */
+export function impliedPolicyText(defaultAgent: AgentKind, t: typeof translate): string {
+  if (isAcpAgent(defaultAgent)) return t('acp.tokens.legacyWith', { agent: agentLabel(defaultAgent) })
+  return t(agentList().some(isAcpAgent) ? 'acp.tokens.legacy' : 'apiTokens.policy.legacy')
+}
 
 export function useApiTokens() {
   return useQuery({

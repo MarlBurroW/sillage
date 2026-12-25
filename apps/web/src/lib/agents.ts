@@ -299,9 +299,9 @@ export function checkWarning(entry: AgentAvailabilityDto | undefined): string | 
 }
 
 /**
- * What a conversation knows of its own agent: the reason it takes no message, and whether its lists
- * can be asked for. An agent an administrator added can be turned off or removed while its
- * conversations stay, and would only refuse; a built-in CLI answers for itself.
+ * What a conversation, or a saved setting, knows of its own agent: the reason it takes no message,
+ * and whether its lists can be asked for. An agent an administrator added can be turned off or
+ * removed while they stay, and would only refuse; a built-in CLI answers for itself.
  */
 export function useConversationAgent(agent: AgentKind | undefined): { refusal: string | null; usable: boolean } {
   const { data } = useAgentAvailability()

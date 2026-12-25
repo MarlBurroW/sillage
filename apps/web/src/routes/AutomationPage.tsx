@@ -35,7 +35,7 @@ import {
   type WebhookSettings,
   type WebhookVerification,
 } from '@sillage/protocol'
-import { AgentIcon } from '../components/AgentIcon'
+import { AgentSelect } from '../components/AgentSelect'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { useAgentSettings } from '../components/chat/agent-settings'
 import { ConditionsEditor } from '../components/automation/ConditionsEditor'
@@ -44,7 +44,7 @@ import { AutomationJournal, TestBench, type BenchCall } from '../components/auto
 import { GroupField } from '../components/schedule/GroupField'
 import { DecisionSettingsField, decisionSettingsValid } from '../components/decisions/DecisionSettingsField'
 import { Badge, Banner, Button, Card, CardBody, CardHeader, ConfirmDialog, EmptyState, Field, IconButton, Select, cx } from '../components/ui'
-import { agentLabel, useAgentList } from '../lib/agent-identities'
+import { useConversationAgent } from '../lib/agents'
 import { automationSamples } from '../lib/automation-samples'
 import { startingConfig } from '../lib/card-launch'
 import {
@@ -525,26 +525,21 @@ function SessionCard({
 }) {
   const t = useTranslate()
   const { data: userSettings } = useUserSettings()
-  const agents = useAgentList()
-  const { groups, catalogError } = useAgentSettings({ config: session.config, onConfigChange: (config) => onChange({ config }) })
+  const { refusal, usable } = useConversationAgent(session.agent)
+  const { groups, catalogError } = useAgentSettings({ config: session.config, onConfigChange: (config) => onChange({ config }), probeModels: usable })
 
   return (
     <Card>
       <CardHeader icon={<Bot size={16} />} title={t('automation.session.title')} description={t('automation.session.description')} />
       <CardBody className="flex flex-col gap-4">
-        <Select
-          label={t('draft.cli.legend')}
+        <AgentSelect
           value={session.agent}
           // Switching CLIs starts from its defaults: configurations cannot be converted.
           onChange={(agent) => onChange({ agent, config: startingConfig(project, userSettings, agent) })}
-          options={agents.map((value) => ({
-            value,
-            label: agentLabel(value),
-            icon: <AgentIcon agent={value} size={16} />,
-          }))}
         />
+        {refusal ? <Banner>{refusal}</Banner> : null}
         {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 empty:hidden sm:grid-cols-2">
           {groups.map((group) => (
             <GroupField key={group.key} group={group} />
           ))}

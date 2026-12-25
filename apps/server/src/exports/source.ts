@@ -1,7 +1,8 @@
 import { setImmediate as yieldLoop } from 'node:timers/promises'
 import MarkdownIt from 'markdown-it'
-import { EXPORT_MAX_BYTES, type ExportField, type ExportItemDto, type ExportOptions, type ExportSelectionOptions, type ExportSelectionDto, type EventBodyRef, type SillageEvent } from '@sillage/protocol'
+import { EXPORT_MAX_BYTES, isAcpAgent, parseSessionMessage, type ExportField, type ExportItemDto, type ExportOptions, type ExportSelectionOptions, type ExportSelectionDto, type EventBodyRef, type SillageEvent } from '@sillage/protocol'
 import { applyEvent, emptyChatState, type ChatItem } from '@sillage/protocol/chat-state'
+import type { AddedAgents } from '../acp-agents/identities.js'
 import type { EventLog } from '../events/event-log.js'
 import { coalesceDeltas } from '../events/coalesce.js'
 import { badRequest } from '../errors.js'
@@ -37,7 +38,7 @@ const retained = new Set([
 
 /** Use immutable event positions, never mutable native IDs or the live projection cursor. */
 export async function captureEntries(log: EventLog, conversationId: string, throughSeq: number,
-  locale: 'en' | 'fr', signal: AbortSignal, progress: (fraction: number) => void): Promise<ExportEntry[]> {
+  locale: 'en' | 'fr', added: AddedAgents, signal: AbortSignal, progress: (fraction: number) => void): Promise<ExportEntry[]> {
   let state = emptyChatState(), cursor = 0, bytes = 0
   while (cursor < throughSeq) {
     signal.throwIfAborted()
@@ -79,10 +80,19 @@ export async function captureEntries(log: EventLog, conversationId: string, thro
     progress(Math.min(1, cursor / Math.max(1, throughSeq)))
     await yieldLoop()
   }
-  return state.items.flatMap(item => toEntry(item, locale))
+  return state.items.flatMap(item => toEntry(item, locale, added))
 }
 
-function toEntry(item: ChatItem, locale: 'en' | 'fr'): ExportEntry[] {
+/**
+ * A message another session sent reads as its title, its agent and its text when that agent was
+ * added: the envelope would print a key nobody chose. One from a built-in CLI keeps its envelope.
+ */
+function messageText(text: string, role: 'user' | 'assistant', added: AddedAgents): string {
+  const peer = role === 'user' ? parseSessionMessage(text) : null
+  return peer && isAcpAgent(peer.agent) ? `**${peer.title}** · ${added.get(peer.agent)?.name ?? peer.agent}\n\n${peer.body}` : text
+}
+
+function toEntry(item: ChatItem, locale: 'en' | 'fr', added: AddedAgents): ExportEntry[] {
   if (!['message', 'tool', 'question', 'plan'].includes(item.kind)) return []
   if ('parentToolCallId' in item && item.parentToolCallId) return []
   const id = String(item.position ?? ('seq' in item ? item.seq : item.id))
@@ -99,7 +109,7 @@ function toEntry(item: ChatItem, locale: 'en' | 'fr'): ExportEntry[] {
       if (block.type === 'text') {
         // An exported page runs no script: a mockup leaves its name. Done before the privacy
         // review, which would otherwise ask about the path of each file.
-        const shown = replaceMockups(block.text, (label) => `*${exportText(locale)('export.page.mockup')}${label ? ` · ${label}` : ''}*`)
+        const shown = replaceMockups(messageText(block.text, item.role, added), (label) => `*${exportText(locale)('export.page.mockup')}${label ? ` · ${label}` : ''}*`)
         text(shown, 'message')
         for (const token of markdown.parse(shown, {})) for (const child of token.children ?? []) {
           if (child.type === 'image') image(child.attrGet('src') ?? '', child.content)

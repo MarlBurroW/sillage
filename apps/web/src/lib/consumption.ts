@@ -1,4 +1,4 @@
-import { zoneDay, zoneInstant, type AgentKind, type ConsumptionAmount, type ConsumptionReport, type PriceCatalogStatus } from '@sillage/protocol'
+import { zoneDay, zoneInstant, type AgentKind, type BuiltinAgent, type ConsumptionAmount, type ConsumptionReport, type PriceCatalogStatus } from '@sillage/protocol'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
 import { homeTimeZone } from './dates'
@@ -15,11 +15,18 @@ export const PERIOD_LABELS: Record<ConsumptionPeriod, MessageKey> = {
   all: 'consumption.period.all',
 }
 
+const SERIES_AGENTS: readonly BuiltinAgent[] = ['codex', 'claude', 'opencode', 'grok', 'antigravity', 'copilot']
+
+/** One per built-in CLI, and one for every agent an administrator added: colors are few, they are not. */
+export type ConsumptionSeries = BuiltinAgent | 'other'
+
 /**
- * Stacking and color order of the CLIs. Fixed: a CLI keeps its color whichever others consumed
+ * Stacking and color order of the series. Fixed: a CLI keeps its color whichever others consumed
  * during the period (`styles/consumption.css` holds the colors, validated in this order).
  */
-export const SERIES_AGENTS: AgentKind[] = ['codex', 'claude', 'opencode', 'grok', 'antigravity', 'copilot']
+export const CONSUMPTION_SERIES: readonly ConsumptionSeries[] = [...SERIES_AGENTS, 'other']
+
+export const seriesOf = (agent: AgentKind): ConsumptionSeries => SERIES_AGENTS.find((entry) => entry === agent) ?? 'other'
 
 /** Start of the period on the reader's calendar: whole days, today included; null for everything. */
 export function periodStart(period: ConsumptionPeriod, now = new Date()): number | null {

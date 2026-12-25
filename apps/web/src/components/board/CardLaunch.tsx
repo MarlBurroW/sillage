@@ -146,6 +146,7 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
         <div className="flex flex-wrap items-center gap-1.5">
           {installed.length > 1 ? (
             <Segmented
+              wrap
               label={t('board.launch.agent')}
               value={agent}
               onChange={(next) => setChosenAgent(next)}

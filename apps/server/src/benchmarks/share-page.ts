@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto'
 import {
-  agentMarkOf,
-  agentMarkSvg,
   deliverableKind,
   niceCeiling,
   runTotalTokens,
@@ -14,8 +12,9 @@ import {
   type BenchmarkShareOptions,
   type BenchmarkVariantDto,
 } from '@sillage/protocol'
+import type { AddedAgents } from '../acp-agents/identities.js'
 import { exportText } from '../exports/labels.js'
-import { agentName, escapeHtml } from '../exports/render.js'
+import { agentIcon, agentName, escapeHtml } from '../exports/render.js'
 import type { RunFile } from './exportability.js'
 import {
   FRAME_SANDBOX,
@@ -82,6 +81,8 @@ export interface SharePage {
   comparisons: BenchmarkComparison[]
   /** The files given with the prompt; empty when the prompt is not shown. */
   inputs: ShareInput[]
+  /** Names and marks of the agents an administrator added; a removed one keeps its own. */
+  added: AddedAgents
 }
 
 const logo = '<svg viewBox="0 0 100 100" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79ZM23 79C47 79 39 21 65 21H78C54 21 62 79 36 79ZM42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>'
@@ -555,11 +556,11 @@ export function renderBenchmarkShare(page: SharePage): string {
   const detailLine = (index: number, tag = 'span') => {
     const variant = variants[index]!
     const technicalLabel = technical(variant)
-    const real = technicalLabel === variant.label ? agentName(variantAgent(variant)) : `${agentName(variantAgent(variant))} · ${technicalLabel}`
+    const real = technicalLabel === variant.label ? agentName(variantAgent(variant), page.added) : `${agentName(variantAgent(variant), page.added)} · ${technicalLabel}`
     return named(tag, real, ' ')
   }
   // Marks cannot be swapped like text, so a blind page carries none.
-  const mark = (index: number, size: number) => (options.blind ? '' : `<span class="mark">${agentMarkSvg(agentMarkOf(variantAgent(variants[index]!)), size)}</span>`)
+  const mark = (index: number, size: number) => (options.blind ? '' : `<span class="mark">${agentIcon(variantAgent(variants[index]!), page.added, size)}</span>`)
 
   const repetitions = [...new Set(page.runs.map((item) => item.run.repetition))].sort((a, b) => a - b)
   const runOf = (variant: BenchmarkVariantDto, repetition: number) =>

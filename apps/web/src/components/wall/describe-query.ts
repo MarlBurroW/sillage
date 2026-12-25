@@ -21,7 +21,7 @@ export function describeQuery(tokens: readonly QueryToken[], projects: readonly 
     if (token.key === null) phrase = t('wall.describe.text', { text: token.values[0]! })
     else if (token.key === 'active') phrase = t('wall.describe.active', { duration: durationLabel(token.values[0]!, t) })
     else {
-      const options = keyValues(token.key, projects, t)
+      const options = keyValues(token.key, projects, t, token.values)
       const labels = token.values.map((value) => options.find((option) => option.value === value)?.label ?? value).join(or)
       phrase = token.key === 'project' ? t('wall.describe.project', { names: labels }) : labels
     }
