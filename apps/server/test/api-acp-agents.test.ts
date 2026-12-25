@@ -222,8 +222,9 @@ test('a schedule that runs an added agent takes a change only from a key that ma
       assert.deepEqual([refused.isError, /acp-goose is not allowed by this token/.test(refused.text)], [true, true], `${what}: ${refused.text}`)
     }
   }
-  // A key that may read the project's schedules starts none of the runs of an agent it does not name.
+  // A key that may read the project's schedules reads which agent they run, and starts none of its runs.
   const former = h.key()
+  assert.match((await former.tool('list_schedules', {})).text, /Runs: CLI Goose \(acp-goose\)/)
   assert.deepEqual(await former.tool('run_schedule', { task: GOOSE }), { isError: true, text: 'CLI acp-goose is not allowed by this token.' })
   assert.equal((await h.key({ policy: rules(GOOSE) }).tool('run_schedule', { task: GOOSE })).isError, false)
   assert.deepEqual(h.ran, [GOOSE])

@@ -95,6 +95,9 @@ const MAX_THREAD_CHARS = 20000
 /** Maximum budget share for one message. Use a quarter rather than a low fixed limit: verification sessions sometimes fit entirely in their final message, and tight caps truncated the sought conclusion. A quarter allows reports of thousands of characters without letting one message monopolize long conversations. */
 const MAX_MESSAGE_CHARS = Math.floor(MAX_THREAD_CHARS / 4)
 
+/** Must match protocol `builtinAgentSchema`. `tools/list` adds the agents an administrator added (`withAddedAgents`). */
+const BUILTIN_AGENTS = ['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot']
+
 /** Default `list_sessions` window. Fifteen minutes answers the usual question of who is working now. Wider defaults encourage fetching everything; models seeking today's work can explicitly request twenty-four hours. */
 const RECENT_MINUTES = 15
 
@@ -866,7 +869,7 @@ const TOOLS = [
         },
         agent: {
           type: 'string',
-          enum: ['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'],
+          enum: BUILTIN_AGENTS,
           description: 'Session CLI. Omit to use yours.',
         },
         model: {
@@ -1089,7 +1092,7 @@ const TOOLS = [
         },
         agent: {
           type: 'string',
-          enum: ['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'],
+          enum: BUILTIN_AGENTS,
           description: 'CLI for runs. Omit to use yours.',
         },
         model: {
@@ -1145,7 +1148,7 @@ const TOOLS = [
         windows: { type: 'array', items: { type: 'object' }, description: 'New time windows, in the same format as schedule_task’s `windows`. They keep the task’s current time zone unless `timezone` is given.' },
         timezone: { type: 'string', description: 'IANA time zone for `windows`. Alone, it moves the current windows to that zone.' },
         redraw: { type: 'boolean', description: 'With a `windows` cadence: draw other random times for the same windows.' },
-        agent: { type: 'string', enum: ['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'], description: 'Another CLI for runs; its settings, permissions included, then follow the project defaults.' },
+        agent: { type: 'string', enum: BUILTIN_AGENTS, description: 'Another CLI for runs; its settings, permissions included, then follow the project defaults.' },
         model: { type: 'string', description: 'Model value or display name, as in list_models.' },
         effort: { type: 'string', description: 'Effort level, as in start_session.' },
         max_duration_minutes: { type: 'integer', description: 'Maximum run duration in minutes before interruption.' },
@@ -1178,7 +1181,7 @@ const TOOLS = [
       properties: {
         agent: {
           type: 'string',
-          enum: ['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'],
+          enum: BUILTIN_AGENTS,
           description: 'Return only this CLI. Omit for all.',
         },
       },
@@ -2041,6 +2044,48 @@ function selectCrossProject(name, args) {
   return null
 }
 
+/** Agents an administrator added, by name. The ones turned off or removed are not `offered`, but past sessions still name them. */
+function addedAgents() {
+  try {
+    return db.prepare('SELECT key, name, enabled AND removed_at IS NULL AS offered FROM acp_agents ORDER BY name COLLATE NOCASE, key').all()
+  } catch {
+    // Database older than the table.
+    return []
+  }
+}
+
+/** An agent as tools print it: `claude`, `Goose (acp-goose)`. Must match `describeAgent` in `apps/server/src/sessions/agent-requests-models.ts`. */
+function agentName(agent) {
+  const added = addedAgents().find(({ key }) => key === agent)
+  return added ? `${added.name} (${agent})` : agent
+}
+
+/** Added agents this caller may start. An API token hears only of those it names: in its rules, or as its default agent when it has none. */
+function offeredAgents() {
+  const offered = addedAgents().filter((agent) => agent.offered)
+  if (!API_TOKEN_ID) return offered
+  const token = db.prepare('SELECT agent, execution_policy AS policy FROM api_tokens WHERE id = ?').get(API_TOKEN_ID)
+  const named = token.policy ? JSON.parse(token.policy).agents.map((rule) => rule.agent) : [token.agent]
+  return offered.filter(({ key }) => named.includes(key))
+}
+
+/** The `agent` parameters with the added agents, read on every list: they come and go while a session runs. */
+function withAddedAgents(tools) {
+  const offered = offeredAgents()
+  if (offered.length === 0) return tools
+  const names = offered.map(({ key }) => agentName(key)).join(', ')
+  return tools.map((tool) => {
+    const agent = tool.inputSchema.properties?.agent
+    if (!agent) return tool
+    const widened = {
+      ...agent,
+      ...(agent.enum ? { enum: [...agent.enum, ...offered.map(({ key }) => key)] } : {}),
+      description: `${agent.description} Also on this server: ${names}.`,
+    }
+    return { ...tool, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, agent: widened } } }
+  })
+}
+
 /** Explains a conversation missing from the targeted project when it lives in another project of the account: name that project if this one may reach it, otherwise the setting. Empty when there is nothing to add. */
 function elsewhereHint(id) {
   if (GLOBAL || !id) return ''
@@ -2174,7 +2219,7 @@ function workLog(args) {
           entry.cardNumber ? `card:${entry.cardNumber} “${entry.cardTitle}”` : null,
           entry.branch ? `branch ${entry.branch}` : null,
         ].filter(Boolean)
-        lines.push(`  - ${sessionReference(entry.id)} “${entry.title}” (${entry.agent}): ${hoursMinutes(entry.active)}, ${clock(entry.first)}–${clock(entry.last)}${extras.length ? ` · ${extras.join(' · ')}` : ''}`)
+        lines.push(`  - ${sessionReference(entry.id)} “${entry.title}” (${agentName(entry.agent)}): ${hoursMinutes(entry.active)}, ${clock(entry.first)}–${clock(entry.last)}${extras.length ? ` · ${extras.join(' · ')}` : ''}`)
       }
     }
   }
@@ -2592,7 +2637,7 @@ function renderSessions(rows, withinMinutes) {
       ? `, branch ${git.branch}${git.dirty > 0 ? `, ${git.dirty} modified file(s)` : ''}`
       : ''
     const topic = row.topic ? ` | topic “${row.topic}”` : ''
-    return `- ${row.id} | ${sessionReference(row.id)} | ${row.agent} | ${describeActivity(row)} | ${where}${tree}${topic} | ${ago(row.updatedAt)}\n  ${row.title}`
+    return `- ${row.id} | ${sessionReference(row.id)} | ${agentName(row.agent)} | ${describeActivity(row)} | ${where}${tree}${topic} | ${ago(row.updatedAt)}\n  ${row.title}`
   })
   return `${rows.length} conversation(s), ${withinMinutes} min window:\n${lines.join('\n')}`
 }
@@ -2631,7 +2676,7 @@ function renderByFile(rows) {
   return rows.map((row) => {
     const where = row.worktree ? `worktree ${row.worktree}` : 'project root'
     const times = row.edits > 1 ? ` (${row.edits} times)` : ''
-    return `- ${row.path} | ${ACTION_LABELS[row.action] ?? row.action}${times} | ${ago(row.ts)}\n  by ${row.id} (${row.agent}, ${describeActivity(row)}, ${where})\n  ${row.title}`
+    return `- ${row.path} | ${ACTION_LABELS[row.action] ?? row.action}${times} | ${ago(row.ts)}\n  by ${row.id} (${agentName(row.agent)}, ${describeActivity(row)}, ${where})\n  ${row.title}`
   })
 }
 
@@ -2657,7 +2702,7 @@ function renderBySession(rows) {
     const rest = sorted.length - shown.length
     const tail = rest > 0 ? `, and ${rest} other(s)` : ''
 
-    return `- ${head.id} (${head.agent}, ${describeActivity(head)}, ${where}), ${ago(head.ts)}\n  ${head.title}\n  ${files.length} file(s): ${shown.join(', ')}${tail}`
+    return `- ${head.id} (${agentName(head.agent)}, ${describeActivity(head)}, ${where}), ${ago(head.ts)}\n  ${head.title}\n  ${files.length} file(s): ${shown.join(', ')}${tail}`
   })
 }
 
@@ -3270,7 +3315,7 @@ function renderCard(card) {
     const lines = card.sessions.map((session) => {
       const where = session.worktree ? `worktree ${session.worktree}` : 'project root'
       const self = session.id === CURRENT_CONVERSATION ? ' <- this session' : ''
-      return `- ${session.agent} | ${describeActivity(session)} | ${where} | ${ago(session.updatedAt)}${self}\n  ${session.title}`
+      return `- ${agentName(session.agent)} | ${describeActivity(session)} | ${where} | ${ago(session.updatedAt)}${self}\n  ${session.title}`
     })
     parts.push(`${card.sessions.length} session(s) on this card:\n${lines.join('\n')}`)
   } else {
@@ -3294,7 +3339,7 @@ function renderCard(card) {
         ? `${note.userName}${published}`
         : note.conversationId === CURRENT_CONVERSATION
           ? 'this conversation'
-          : `session ${note.agent ?? '?'}${note.conversationTitle ? ` « ${note.conversationTitle} »` : ''}`
+          : `session ${agentName(note.agent ?? '?')}${note.conversationTitle ? ` « ${note.conversationTitle} »` : ''}`
       const tail = note.githubAuthor || note.userName ? '' : published
       return `[${who}${tail}, ${ago(note.createdAt)}]\n${note.body}`
     })
@@ -3378,7 +3423,7 @@ function renderSearch(query, results) {
 
   const lines = results.map(
     (row) =>
-      `- ${row.id} | ${sessionReference(row.id)} | ${row.agent} | exchange on ${asDate(row.ts)}${row.archivedAt !== null ? ' | archived' : ''} | ${row.title}\n  ${row.excerpt}`,
+      `- ${row.id} | ${sessionReference(row.id)} | ${agentName(row.agent)} | exchange on ${asDate(row.ts)}${row.archivedAt !== null ? ' | archived' : ''} | ${row.title}\n  ${row.excerpt}`,
   )
   return `${results.length} conversation(s) for “${query}”:\n${lines.join('\n')}`
 }
@@ -3405,7 +3450,7 @@ function renderThread(found, before) {
   // Say 'opened on' rather than bare dates: search_history dates matching messages,
   // while this date marks conversation creation. Both correct dates otherwise look
   // contradictory without identifying what they measure.
-  const header = `${conversation.title} | ${sessionReference(conversation.id)} (${conversation.agent}, opened on ${asDate(conversation.createdAt)})`
+  const header = `${conversation.title} | ${sessionReference(conversation.id)} (${agentName(conversation.agent)}, opened on ${asDate(conversation.createdAt)})`
   if (messages.length === 0) return `${header}\n\nNo messages in this thread.`
 
   const scoped = before === null ? messages : messages.filter((message) => message.seq < before)
@@ -3620,7 +3665,7 @@ function renderPending(pending) {
 function renderSession(row) {
   const { activity, lastMessage, pending } = digestSession(row.id)
   const lines = [
-    `Session “${row.title}” (${row.id}), ${row.agent}, ${describeActivity(row)}, ${row.worktree ? `worktree ${row.worktree}` : 'project root'}, latest activity ${ago(row.updatedAt)}.`,
+    `Session “${row.title}” (${row.id}), ${agentName(row.agent)}, ${describeActivity(row)}, ${row.worktree ? `worktree ${row.worktree}` : 'project root'}, latest activity ${ago(row.updatedAt)}.`,
   ]
   if (row.status === 'running' && activity) lines.push(`Calling tool ${activity.name} (since ${ago(activity.at)}).`)
   if (pending) lines.push(renderPending(pending))
@@ -3919,7 +3964,7 @@ async function callTool(name, args) {
     const id = sendSessionMessage({ to, body, replyTo })
     if (peer.status === 'running' || peer.status === 'awaiting_input') {
       return text(
-        `Message ${id} queued for “${peer.title}” (${peer.agent}). It is working: delivery will occur during or just after its turn. If you need a reply, end your turn; its reply will resume you.`,
+        `Message ${id} queued for “${peer.title}” (${agentName(peer.agent)}). It is working: delivery will occur during or just after its turn. If you need a reply, end your turn; its reply will resume you.`,
       )
     }
 
@@ -3933,7 +3978,7 @@ async function callTool(name, args) {
       )
     }
     return text(
-      `Message ${id} queued for “${peer.title}” (${peer.agent}). It is ${STATUS_LABELS[peer.status] ?? peer.status}: Sillage will resume it to read the message. If you need a reply, end your turn; its reply will resume you.`,
+      `Message ${id} queued for “${peer.title}” (${agentName(peer.agent)}). It is ${STATUS_LABELS[peer.status] ?? peer.status}: Sillage will resume it to read the message. If you need a reply, end your turn; its reply will resume you.`,
     )
   }
 
@@ -4310,7 +4355,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       : GLOBAL
       ? globalTools()
       : [LIST_PROJECTS, ...projectTools(TOOLS.filter((tool) => !WELCOME_TOOLS.has(tool.name) && !REVIEW_TOOLS.has(tool.name) && (decisions || !DECISION_TOOLS.has(tool.name)) && (notices || !NOTICE_TOOLS.has(tool.name)) && (callScope().memoryDir || !MEMORY_TOOLS.has(tool.name))))]), ...GUIDE_TOOLS]
-    send({ jsonrpc: '2.0', id: msg.id, result: { tools: tools.filter((tool) => !TOOLS_OFF.has(tool.name)) } })
+    send({ jsonrpc: '2.0', id: msg.id, result: { tools: withAddedAgents(tools.filter((tool) => !TOOLS_OFF.has(tool.name))) } })
     return
   }
 

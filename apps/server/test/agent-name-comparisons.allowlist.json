@@ -89,6 +89,13 @@
         "reason": "Only Claude's model aliases (haiku, fable, default) move between CLI releases, so only its runs report what an alias resolved to (see resolvedModelOf)."
       }
     ],
+    "apps/server/src/sessions/agent-requests-models.ts": [
+      {
+        "comparison": "isAcpAgent(agent)",
+        "count": 2,
+        "reason": "The refusals of a model or an effort print an added agent as every tool does, `Goose (acp-goose)`, where they name nothing or its bare key otherwise. The built-in CLIs keep the exact words machine clients read."
+      }
+    ],
     "apps/server/src/sessions/agent-requests-schedules.ts": [
       {
         "comparison": "isAcpAgent(runs.agent)",

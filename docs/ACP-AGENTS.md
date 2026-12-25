@@ -11,7 +11,7 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; lots 1 to 8, 10 and 13 are built and reviewed, the others are to do.** It
+**Status: contract; lots 1 to 8, 10, 11 and 13 are built and reviewed, the others are to do.** It
 binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
 `packages/db/src/`, `S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
 
@@ -652,7 +652,8 @@ refused before any `session/load`, which agents accept from any folder.
   agent, an added one that the token does not name included. It can start or change nothing there.
 - The enums of `S/mcp/sillage-mcp.mjs` are one built-in constant plus the enabled added keys,
   read at each `tools/list`. The daemon accepts the key, the slug, or a name that designates one
-  agent only. Tools print `Goose (acp-goose)`.
+  agent only: one that a built-in CLI bears too is refused, with the keys to use. Tools print
+  `Goose (acp-goose)`.
 - `list_models` gives each enabled added agent a section from its handshake.
 
 ## Runner
@@ -1407,7 +1408,8 @@ parallel lots never meet in `catalog-en.ts`.
 
 ### Lot 11. Agent tools
 
-- **Files:** `S/mcp/sillage-mcp.mjs`, `S/sessions/agent-requests-{models,launch,cards,schedules}.ts`,
+- **Files:** `S/mcp/sillage-mcp.mjs`, `S/sessions/agent-requests-{models,launch,schedules}.ts`,
+  `S/sessions/agent-requests.ts`, `S/acp-agents/known.ts` (`offeredAgents`, by name),
   `T/{mcp-parity,mcp-acp-agents}.test.ts`, `docs/mcp.md`.
 - **Work:** dynamic enums, name resolution, printed names, `list_models`, the sentence about
   permissions.
