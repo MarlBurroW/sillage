@@ -45,6 +45,8 @@ export async function resolveTaskConfig(
   } catch {
     // Explicit policies still apply when a CLI catalog is unavailable.
   }
+  // What the last check of an added agent listed: without models or levels there, it has none to choose.
+  const checked = catalog?.options?.length ? catalog.options : null
   const override = { ...body.config }
   const effortField = effortFieldOf(agent)
   if (body.model !== undefined) override.model = body.model
@@ -54,8 +56,8 @@ export async function resolveTaskConfig(
     const exact = catalog?.models.find((entry) => entry.value.toLowerCase() === requestedModel.toLowerCase())
     const named = catalog?.models.filter((entry) => entry.displayName.toLowerCase() === requestedModel.toLowerCase()) ?? []
     const model = exact ?? (named.length === 1 ? named[0] : undefined)
-    const approvedCustomModel = policy?.agents.find((rule) => rule.agent === agent)?.models?.includes(requestedModel)
-    if (!model && catalog?.models.length && !approvedCustomModel) {
+    const approvedCustomModel = policy.agents.find((rule) => rule.agent === agent)?.models?.includes(requestedModel)
+    if (!model && catalog && (catalog.models.length || checked) && !approvedCustomModel) {
       throw badRequest('model_unknown', 'Unknown model {model} for {agent}. Known: {known}.', {
         model: requestedModel, agent, known: catalog.models.map((entry) => entry.value).join(', '),
       })
@@ -66,12 +68,14 @@ export async function resolveTaskConfig(
   const modelConfig = await registry.adapter(agent).resolveDefaults({ ...base, ...(typeof override.model === 'string' ? { model: override.model } : {}) })
   const model = catalog?.models.find((entry) => entry.value === modelConfig.model)
   const requestedEffort = override[effortField]
-  if (typeof requestedEffort === 'string' && requestedEffort && model) {
-    const efforts = model.efforts.map((entry) => entry.value)
+  // An added agent left to choose its model has no row here, and takes the same levels with all of them.
+  const levels = model?.efforts ?? (checked && (checked.find((option) => option.role === 'effort')?.choices ?? []))
+  if (typeof requestedEffort === 'string' && requestedEffort && levels) {
+    const efforts = levels.map((entry) => entry.value)
     const effort = requestedEffort === 'max' && !efforts.includes('max') ? efforts.at(-1) : requestedEffort
     if (!effort || !efforts.includes(effort)) {
       throw badRequest('effort_unknown', 'Unknown effort {effort} for {model}. Allowed: {allowed}.', {
-        effort: requestedEffort, model: modelConfig.model, allowed: efforts.join(', '),
+        effort: requestedEffort, model: modelConfig.model || agent, allowed: efforts.join(', '),
       })
     }
     override[effortField] = effort
@@ -89,7 +93,7 @@ export async function resolveTaskConfig(
     throw badRequest('config_field_locked', 'These safeguard or budget settings cannot be overridden: {fields}. Model and effort may be selected within the token permissions.', { fields: rejected.join(', ') })
   }
   let resolved = await registry.adapter(agent).resolveDefaults(merged)
-  const cap = policy?.agents.find((rule) => rule.agent === agent)?.maxBudgetUsd
+  const cap = policy.agents.find((rule) => rule.agent === agent)?.maxBudgetUsd
   if (hasBudgetCap(resolved) && cap != null && body.config?.maxBudgetUsd === undefined) {
     resolved = { ...resolved, maxBudgetUsd: Math.min(resolved.maxBudgetUsd ?? cap, cap) }
   }

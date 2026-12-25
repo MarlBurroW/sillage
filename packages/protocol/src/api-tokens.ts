@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { agentConfigSchema } from './agent-config.js'
 import { staticCapabilities } from './capabilities.js'
-import { agentKindSchema, type AgentKind } from './events.js'
+import { agentKindSchema, builtinAgentSchema, type AgentKind } from './events.js'
 
 /**
  * API tokens: what a machine client presents in `Authorization: Bearer`.
@@ -13,8 +13,9 @@ import { agentKindSchema, type AgentKind } from './events.js'
 
 /**
  * `tasks:autonomous` is the unrestricted-mode scope: only it permits configurations where the
- * CLI asks nothing (`bypassPermissions`, or Codex `never` + `danger-full-access`). A dedicated
- * scope rather than an option makes arbitrary-execution tokens visible and revocable as such.
+ * CLI asks nothing (`bypassPermissions`, or Codex `never` + `danger-full-access`), and any of an
+ * added agent, whose modes nobody can vouch for. A dedicated scope rather than an option makes
+ * arbitrary-execution tokens visible and revocable as such.
  */
 export const apiScopeSchema = z.enum([
   'projects:read',
@@ -52,6 +53,16 @@ export const apiExecutionPolicySchema = z.object({
 export type ApiAgentPermission = z.infer<typeof apiAgentPermissionSchema>
 export type ApiExecutionPolicy = z.infer<typeof apiExecutionPolicySchema>
 
+/**
+ * What a token without a policy allows: the built-in CLIs and its own default agent, without limits.
+ * Its author agreed to those programs, not to whatever an administrator adds later: an added agent
+ * takes a rule.
+ */
+export function impliedExecutionPolicy(defaultAgent: AgentKind): ApiExecutionPolicy {
+  const agents = new Set<AgentKind>([...builtinAgentSchema.options, defaultAgent])
+  return { agents: [...agents].map((agent) => ({ agent, models: null, efforts: null, maxBudgetUsd: null })) }
+}
+
 export interface ApiTokenDto {
   id: string
   label: string
@@ -62,7 +73,7 @@ export interface ApiTokenDto {
   projectIds: string[]
   agent: AgentKind
   config: unknown
-  /** Null preserves unrestricted CLI/model/effort access for existing tokens, unless `unreadable`. */
+  /** Null for a token without a policy, which allows `impliedExecutionPolicy`, unless `unreadable`. */
   executionPolicy: ApiExecutionPolicy | null
   /**
    * Set when a newer version saved this token's policy or default configuration: `config` is then
@@ -90,7 +101,7 @@ export interface CreatedApiTokenDto {
 
 /**
  * Defaults and permissions are separate: callers may override model and effort within the
- * execution policy. Omitting a policy retains the legacy unrestricted behavior.
+ * execution policy. Omitting a policy allows `impliedExecutionPolicy`.
  */
 export const createApiTokenBodySchema = z.object({
   label: z.string().min(1).max(120),

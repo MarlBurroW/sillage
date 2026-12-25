@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import { builtinAgentSchema, instructionsModeSchema, memoryModeSchema, type ApiScope } from '@sillage/protocol'
+import { builtinAgentSchema, instructionsModeSchema, memoryModeSchema, type AcpAgentKey, type ApiScope } from '@sillage/protocol'
 import { badRequest } from '../errors.js'
 
 /** REST operations offered by both tool transports. Execution always uses the original route. */
@@ -23,7 +23,7 @@ export const TOOL_OPERATIONS: Operation[] = [
   { name: 'list_task_projects', description: 'List accessible projects, worktrees and default task configuration.', scope: 'projects:read', method: 'GET', route: '/api/v1/projects' },
   { name: 'list_agents', description: 'List authorized CLIs, models and effort levels available to this key, plus its defaults and execution policy.', scope: 'projects:read', method: 'GET', route: '/api/v1/agents' },
   { name: 'create_project', description: 'Attach an existing absolute workspacePath, or create directory under parentDir. Requires a key without project restrictions.', scope: 'projects:write', method: 'POST', route: '/api/v1/projects', properties: { name: string, workspacePath: string, folderPaths: { type: 'array', items: string, description: 'Additional existing absolute directories to attach to the project.' }, parentDir: string, directory: string, visibility: { type: 'string', enum: ['private', 'shared'] }, color: { type: ['string', 'null'] }, instructionsMode: { type: 'string', enum: instructionsModeSchema.options }, memoryMode: { type: 'string', enum: memoryModeSchema.options } }, required: ['name'] },
-  { name: 'create_task', description: 'Launch a session with a prompt, optional CLI, model and effort. Key defaults apply only to omitted values; its execution policy limits choices. Returns structured status and pending requests.', scope: 'tasks:write', method: 'POST', route: '/api/v1/projects/:projectId/tasks', properties: { projectId: project, prompt: string, title: string, agent: { type: 'string', enum: builtinAgentSchema.options }, config, model: string, effort: string, worktreeId: { type: ['string', 'null'] }, webhookUrl: string, replyDeadlineSec: { type: 'integer', minimum: 0, maximum: 86400 }, idempotencyKey: string }, required: ['projectId', 'prompt'] },
+  { name: 'create_task', description: 'Launch a session with a prompt, optional CLI, model and effort. Key defaults apply only to omitted values; its execution policy limits choices. Returns structured status and pending requests.', scope: 'tasks:write', method: 'POST', route: '/api/v1/projects/:projectId/tasks', properties: { projectId: project, prompt: string, title: string, agent: string, config, model: string, effort: string, worktreeId: { type: ['string', 'null'] }, webhookUrl: string, replyDeadlineSec: { type: 'integer', minimum: 0, maximum: 86400 }, idempotencyKey: string }, required: ['projectId', 'prompt'] },
   { name: 'list_tasks', description: 'List tasks across authorized projects; optionally filter project, state and origin.', scope: 'tasks:read', method: 'GET', route: '/api/v1/tasks', properties: listQuery, query: Object.keys(listQuery) },
   { name: 'read_task', description: 'Read a task, its progress, result and pending input.', scope: 'tasks:read', method: 'GET', route: '/api/v1/tasks/:taskId', properties: { taskId: task }, required: ['taskId'] },
   { name: 'read_task_events', description: 'Read a paginated task journal. Pass nextAfter as after to continue.', scope: 'tasks:read', method: 'GET', route: '/api/v1/tasks/:taskId/events', properties: { taskId: task, after: { type: 'integer', minimum: 0 }, limit: { type: 'integer' }, types: { ...string, description: 'Comma-separated event types.' } }, required: ['taskId'], query: ['after', 'limit', 'types'] },
@@ -33,10 +33,12 @@ export const TOOL_OPERATIONS: Operation[] = [
   { name: 'reply_task', description: 'Answer a pending request from read_task. kind: permission (decision, scope), question (answers, status), plan (decision, followUpMode), elicitation (action, content).', scope: 'tasks:write', method: 'POST', route: '/api/v1/tasks/:taskId/replies/:requestId', properties: { taskId: task, requestId: string, kind: { type: 'string', enum: ['permission', 'question', 'plan', 'elicitation'] }, decision: string, scope: string, answers: { type: 'object' }, status: string, followUpMode: { type: ['string', 'null'] }, action: string, content: { type: 'object' } }, required: ['taskId', 'requestId', 'kind'] },
 ]
 
-export function operationTools(scopes: string[]) {
+/** `agent` lists every built-in CLI, which the launch holds to the policy, then `added`: the agents an administrator added that the key may use. */
+export function operationTools(scopes: string[], added: AcpAgentKey[]) {
+  const agent = { ...string, enum: [...builtinAgentSchema.options, ...added] }
   return TOOL_OPERATIONS.filter((op) => !op.scope || scopes.includes(op.scope)).map((op) => ({
     name: op.name, description: op.description,
-    inputSchema: { type: 'object', properties: op.properties ?? {}, required: op.required ?? [], additionalProperties: false },
+    inputSchema: { type: 'object', properties: { ...op.properties, ...(op.properties?.agent && { agent }) }, required: op.required ?? [], additionalProperties: false },
   }))
 }
 

@@ -16,6 +16,7 @@ import {
   automationConditionsSchema,
   effectiveMinGapMinutes,
   effortOf,
+  isAcpAgent,
   isTimeZone,
   newScheduleSeed,
   upcomingScheduleRuns,
@@ -293,6 +294,9 @@ export class ScheduleRequests {
       }
       changed.push(agent === task.agent ? 'model or effort' : 'CLI')
     }
+    // A prompt or a cadence gives work too: a key gives none to an added agent it does not name.
+    const runs = patch.config ?? currentConfig
+    if (requester.apiToken && isAcpAgent(runs.agent)) assertTokenExecution(requester.apiToken, runs)
 
     if (given('max_duration_minutes')) {
       patch.maxDurationMinutes = readDuration(payload.max_duration_minutes)

@@ -4,6 +4,7 @@ import { projects, worktrees } from '@sillage/db'
 import {
   agentDefaultOf,
   effortFieldOf,
+  isAcpAgent,
   parseAgentConfig,
   type TaskAgentDto,
   type TaskProjectDto,
@@ -13,7 +14,7 @@ import type { SessionManager } from '../../sessions/session-manager.js'
 import { readUserSettings } from '../../settings/user-settings.js'
 import { readGitStatus } from '../../git.js'
 import type { AppContext } from '../context.js'
-import { readExecutionPolicy } from '../../auth/api-tokens.js'
+import { readExecutionPolicy, savedExecutionPolicy } from '../../auth/api-tokens.js'
 import { allowedModels } from './execution-policy.js'
 import { requireScope } from '../require-user.js'
 import { readableProjectsFilter } from '../../projects/access.js'
@@ -88,10 +89,11 @@ export function registerDiscoveryRoutes(
 
     const policy = readExecutionPolicy(token)
     const agents = await Promise.all(
-      registry.all().filter((adapter) => !policy || policy.agents.some((rule) => rule.agent === adapter.kind)).map(async (adapter): Promise<TaskAgentDto> => {
+      registry.all().filter((adapter) => policy.agents.some((rule) => rule.agent === adapter.kind)).map(async (adapter): Promise<TaskAgentDto> => {
         const base: TaskAgentDto = {
           agent: adapter.kind,
           label: adapter.label,
+          ...(isAcpAgent(adapter.kind) ? { agentName: adapter.label } : {}),
           available: false,
           effortField: effortFieldOf(adapter.kind),
           models: [],
@@ -101,6 +103,8 @@ export function registerDiscoveryRoutes(
         try {
           const config = token.agent === adapter.kind ? parseAgentConfig(token.config) : agentDefaultOf(readUserSettings(ctx.db, user.id).agentDefaults, adapter.kind)
           const catalog = await sessions.modelsFor(user.id, config)
+          // An added agent's lists come from its last check: they do not say that its program is still there.
+          if (catalog.options && !(await adapter.cli.status()).found) return base
           return {
             ...base,
             available: true,
@@ -118,6 +122,6 @@ export function registerDiscoveryRoutes(
       }),
     )
 
-    return { agents, executionPolicy: policy, defaults: { agent: token.agent, config: parseAgentConfig(token.config) } }
+    return { agents, executionPolicy: savedExecutionPolicy(token), defaults: { agent: token.agent, config: parseAgentConfig(token.config) } }
   })
 }

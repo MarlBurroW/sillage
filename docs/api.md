@@ -97,8 +97,9 @@ Policy representation (`null` lists allow all values; empty lists are invalid):
 Owners can edit execution permissions and defaults without replacing the secret.
 Changes apply to subsequent requests, including established MCP connections and
 session resumption; already running sessions are not interrupted. Previously
-issued keys have a null policy and retain their unrestricted CLI/model/effort
-access until the owner edits them. This migration does not expand their scopes.
+issued keys have a null policy: until the owner edits them, they allow every
+built-in CLI and the key's own default agent, with any model and effort. This
+migration does not expand their scopes.
 
 Failures use `token_agent_denied`, `token_model_denied`, `token_effort_denied` or
 `token_budget_denied`. Permission/sandbox settings remain fixed; model choice
@@ -116,6 +117,27 @@ routes answer `409` `conversation_unreadable`. Such a key answers `403`
 
 Server and Desktop use the same checks. Desktop still listens only on loopback;
 its keys connect clients on that computer and do not expose the app remotely.
+
+## Agents added by an administrator
+
+An agent an administrator added goes by its key, such as `acp-goose`, wherever these
+endpoints take or return an `agent`. A key lists and starts it only when one of its
+rules names it, or when it is the key's own default agent and the key has no policy:
+adding an agent to the server opens it to no existing key. The tasks a key may already
+read still give the agent they run.
+
+- `GET /agents` lists it with its name in `agentName`. Its models and efforts are those
+  Sillage read when it last checked it, none before the first check. `available` is
+  false when its program is not on the server.
+- A request may choose its model and effort, nothing else. A value that check did not
+  list is refused with `model_unknown` or `effort_unknown`. When neither the request nor
+  the defaults name one, the agent decides; nobody knows its choice in advance, so a
+  rule that lists models or efforts then refuses the launch.
+- Launches, messages, steering and replies need `tasks:autonomous`: Sillage cannot
+  tell which of its modes asks before acting.
+- A rule for it accepts no dollar budget.
+- A launch answers `409` `agent_disabled` once an administrator turned it off, and
+  `agent_removed` once they removed it. `GET /agents` lists neither.
 
 ## Create a project
 

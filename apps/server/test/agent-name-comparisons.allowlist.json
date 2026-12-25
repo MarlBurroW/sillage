@@ -77,10 +77,22 @@
         "reason": "Workflow sub-agent threads are read from Claude Code's transcript files; no other CLI writes them."
       }
     ],
+    "apps/server/src/http/v1/discovery.ts": [
+      {
+        "comparison": "isAcpAgent(adapter.kind)",
+        "reason": "The entries of the built-in CLIs stay as machine clients read them: only an added agent, known by its key, also gets the name its administrator gave it."
+      }
+    ],
     "apps/server/src/scheduler/tasks.ts": [
       {
         "comparison": "thread.agent !== 'claude'",
         "reason": "Only Claude's model aliases (haiku, fable, default) move between CLI releases, so only its runs report what an alias resolved to (see resolvedModelOf)."
+      }
+    ],
+    "apps/server/src/sessions/agent-requests-schedules.ts": [
+      {
+        "comparison": "isAcpAgent(runs.agent)",
+        "reason": "A key gives no work to an added agent it does not name, whatever update_schedule changes. For the built-in CLIs that tool checks the key only when the CLI, model or effort changes, as it always did."
       }
     ],
     "apps/server/src/sessions/runner-context.ts": [

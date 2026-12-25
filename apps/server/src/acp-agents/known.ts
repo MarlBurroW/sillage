@@ -1,3 +1,4 @@
+import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { acpAgents, type Db } from '@sillage/db'
 import { isAcpAgent } from '@sillage/protocol'
 import { AgentStartError } from '../agents/start-error.js'
@@ -18,4 +19,12 @@ export function assertKnownAgents(db: Db, named: readonly string[], stored: read
   const known = new Set<string>(db.select({ key: acpAgents.key }).from(acpAgents).all().map((row) => row.key))
   const unknown = added.find((agent) => !known.has(agent))
   if (unknown) throw agentNotFound(unknown)
+}
+
+/** Added agents that can start, by name, as the agent tools list them. `slug` is what people type of a key. */
+export function offeredAgents(db: Db) {
+  return db.select({ key: acpAgents.key, name: acpAgents.name }).from(acpAgents)
+    .where(and(eq(acpAgents.enabled, true), isNull(acpAgents.removedAt)))
+    .orderBy(sql`${acpAgents.name} COLLATE NOCASE`, asc(acpAgents.key)).all()
+    .map((agent) => ({ ...agent, slug: agent.key.slice('acp-'.length) }))
 }

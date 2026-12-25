@@ -135,6 +135,8 @@ export interface TaskProjectDto {
 export interface TaskAgentDto {
   agent: AgentKind
   label: string
+  /** Added agents only, whose `agent` is a key: the name an administrator gave them. */
+  agentName?: string
   available: boolean
   effortField: string
   models: { value: string; displayName: string; isDefault: boolean; efforts: string[] }[]

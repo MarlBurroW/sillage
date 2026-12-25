@@ -11,8 +11,8 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; steps A to D and lot 8 (lots 1 to 8 and 13) are built and reviewed, the others are to
-do.** It binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
+**Status: contract; lots 1 to 8, 10 and 13 are built and reviewed, the others are to do.** It
+binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
 `packages/db/src/`, `S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
 
 Five rules decide every point the text leaves open:
@@ -641,8 +641,15 @@ refused before any `session/load`, which agents accept from any folder.
 ### Task API and agent tools
 
 - `GET /api/v1/agents` lists an added agent only to a token allowed to use it, with
-  `agent: 'acp-goose'` and `agentName: 'Goose'`. Overrides are limited to `model` and `effort`.
-- A token rule for an added agent accepts models and efforts, no dollar budget.
+  `agent: 'acp-goose'` and `agentName: 'Goose'`. Overrides are limited to `model` and `effort`, checked
+  against what the last check listed, the effort even when no model is named.
+- A token rule for an added agent accepts models and efforts, no dollar budget. Every policy check reads
+  a token without one as `impliedExecutionPolicy`: the six and its own default agent.
+- `create_task`, `list_models` and `tools/list` show a token its own agents only. `update_schedule` holds
+  the agent a task runs to the token's policy, whatever it changes: a prompt or a cadence gives work
+  too. For the six it still checks only a change of agent, model or effort, as before.
+- What a token may read, it reads whole: a session, a task or a schedule of a project it sees gives its
+  agent, an added one that the token does not name included. It can start or change nothing there.
 - The enums of `S/mcp/sillage-mcp.mjs` are one built-in constant plus the enabled added keys,
   read at each `tools/list`. The daemon accepts the key, the slug, or a name that designates one
   agent only. Tools print `Goose (acp-goose)`.
@@ -1389,7 +1396,8 @@ parallel lots never meet in `catalog-en.ts`.
 
 ### Lot 10. Tokens and task API
 
-- **Files:** `S/http/v1/{execution-policy,config,discovery,tool-operations}.ts`, `S/auth/api-tokens.ts`,
+- **Files:** `S/http/v1/{execution-policy,config,discovery,tool-operations,mcp}.ts`, `S/auth/api-tokens.ts`,
+  `S/sessions/agent-requests-schedules.ts` (the policy in `update_schedule`),
   `P/{v1,api-tokens}.ts` (what a token without a policy allows, said where the policy is declared),
   `T/{api-execution-policy,api-acp-agents}.test.ts`, `docs/api.md`.
 - **Work:** the policy rule for added agents, discovery, overrides, `agentName`.

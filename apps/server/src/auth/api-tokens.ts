@@ -6,6 +6,7 @@ import {
   type AgentKind,
   type ApiExecutionPolicy,
   apiExecutionPolicySchema,
+  impliedExecutionPolicy,
   type ApiScope,
   type ApiTokenDto,
   tryParseAgentConfig,
@@ -48,7 +49,7 @@ function tokenConfig(stored: string): unknown {
 /** Whether this version understands both what the token may launch and what it launches by default. */
 function isTokenReadable(token: Pick<ApiTokenRow, 'config' | 'executionPolicy'>): boolean {
   try {
-    readExecutionPolicy(token)
+    savedExecutionPolicy(token)
   } catch {
     return false
   }
@@ -70,7 +71,7 @@ export function apiTokenToDto(row: ApiTokenRow): ApiTokenDto {
     projectIds: JSON.parse(row.projectIds) as string[],
     agent: row.agent,
     config: tokenConfig(row.config),
-    executionPolicy: readable ? readExecutionPolicy(row) : null,
+    executionPolicy: readable ? savedExecutionPolicy(row) : null,
     ...(readable ? {} : { unreadable: true }),
     webhookUrl: row.webhookUrl,
     createdAt: row.createdAt,
@@ -174,7 +175,12 @@ export function findApiToken(db: Db, id: string, userId: string): ApiTokenRow | 
     .get()
 }
 
-/** Validate stored policies too: corrupted restrictions must fail closed. */
-export function readExecutionPolicy(token: Pick<ApiTokenRow, 'executionPolicy'>): ApiExecutionPolicy | null {
+/** As its owner saved it, null without one: what the API tells. Validated too: corrupted restrictions must fail closed. */
+export function savedExecutionPolicy(token: Pick<ApiTokenRow, 'executionPolicy'>): ApiExecutionPolicy | null {
   return token.executionPolicy ? apiExecutionPolicySchema.parse(JSON.parse(token.executionPolicy)) : null
+}
+
+/** What the token may launch, for every check: a token without a policy has limits too. */
+export function readExecutionPolicy(token: Pick<ApiTokenRow, 'agent' | 'executionPolicy'>): ApiExecutionPolicy {
+  return savedExecutionPolicy(token) ?? impliedExecutionPolicy(token.agent)
 }

@@ -3,11 +3,12 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { ApiTokenRow, UserRow } from '@sillage/db'
+import { offeredAgents } from '../../acp-agents/known.js'
 import type { LifecycleRegistry } from '../../lifecycle/registry.js'
 import { resolveEntry } from '../../agents/mcp-builtin.js'
 import type { AppContext } from '../context.js'
 import { DomainError, badRequest, notFound, unauthorized, forbidden } from '../errors.js'
-import { apiTokenToDto, assertTokenReadable } from '../../auth/api-tokens.js'
+import { apiTokenToDto, assertTokenReadable, readExecutionPolicy } from '../../auth/api-tokens.js'
 import { TOOL_OPERATIONS, callOperation, operationTools } from './tool-operations.js'
 import { allowedProjectIds } from './access.js'
 
@@ -209,6 +210,10 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
   lifecycle.add({ name: 'mcpBridge', start: () => bridge.start(), stop: () => bridge.stop() })
 
   const scopesFor = (request: FastifyRequest): string[] => JSON.parse(requireToken(request).token.scopes)
+  const taskTools = (request: FastifyRequest) => {
+    const { agents } = readExecutionPolicy(requireToken(request).token)
+    return operationTools(scopesFor(request), offeredAgents(ctx.db).map(({ key }) => key).filter((key) => agents.some((rule) => rule.agent === key)))
+  }
   const listTools = async (request: FastifyRequest, session: McpSession) => {
     const scopes = scopesFor(request)
     const legacy = scopes.includes('mcp') ? await session.send({ jsonrpc: '2.0', id: randomUUID(), method: 'tools/list' }) : null
@@ -225,7 +230,7 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
           effort: { type: 'string', description: 'Authorized reasoning effort. Omit for defaults. max selects the model’s highest supported level, subject to key permissions.' },
         } } }
     })
-    return { tools: [...tools, ...operationTools(scopes)] }
+    return { tools: [...tools, ...taskTools(request)] }
   }
   const callTool = async (request: FastifyRequest, session: McpSession | null, name: string, args: Record<string, unknown>) => {
     const operation = TOOL_OPERATIONS.find((entry) => entry.name === name)
@@ -244,7 +249,7 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
   })
   app.get('/api/v1/tools', async (request) => {
     const { token, user } = requireToken(request)
-    if (!scopesFor(request).includes('mcp')) return { tools: operationTools(scopesFor(request)) }
+    if (!scopesFor(request).includes('mcp')) return { tools: taskTools(request) }
     return listTools(request, bridge.open(token, user, 'rest'))
   })
   app.post('/api/v1/tools/:name', async (request) => {
