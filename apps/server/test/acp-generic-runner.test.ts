@@ -76,7 +76,7 @@ async function converse(t: TestContext, scenario: object, extra: Partial<RunnerC
     await rm(dir, { recursive: true, force: true })
   })
 
-  const trace = async () => (await readFile(join(dir, 'trace.jsonl'), 'utf8').catch(() => '')).split('\n').filter(Boolean).map((line) => JSON.parse(line) as TraceEntry)
+  const trace = async () => (await readFile(join(dir, 'trace.jsonl'), 'utf8').catch(() => '')).split('\n').slice(0, -1).map((line) => JSON.parse(line) as TraceEntry)
   const until = async (met: () => boolean, what: string) => {
     const deadline = Date.now() + 8_000
     while (!met()) {

@@ -2,7 +2,7 @@ import { basename } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { InitializeResponse } from '@agentclientprotocol/sdk'
 import { isSensitiveName, type AcpAgentAbilities, type AcpAuthMethod, type AcpCheckStage, type AcpFailure, type AcpHandshake } from '@sillage/protocol'
-import type { AcpCheck, AcpResolvedLaunch, AcpSignInForm } from '../../../acp-agents/service.js'
+import type { AcpCheck, AcpCheckResult, AcpResolvedLaunch, AcpSignInForm } from '../../../acp-agents/service.js'
 import { subsystemLogger } from '../../../logging/logger.js'
 import { CLIENT_INFO } from '../../codex/client-info.js'
 import { AcpClient, AcpRpcError, outputRead, type AcpClientOptions } from '../client.js'
@@ -119,7 +119,7 @@ export class AcpProtocolError extends Error {
 }
 
 /** What a check and a session do differently with the agent they start. */
-interface AgentStartHooks extends Pick<AcpClientOptions, 'onNotification' | 'onRequest' | 'onExit'> {
+interface AgentStartHooks extends Pick<AcpClientOptions, 'onNotification' | 'onRequest' | 'onExit' | 'onStrayLine'> {
   /** What the session adds to the environment (`launchEnv`). */
   session?: (env: NodeJS.ProcessEnv) => Record<string, string>
   /** Values to hide that are not in the environment. */
@@ -203,6 +203,7 @@ export const checkAgent: AcpCheck = async (launch, signal) => {
   const started = performance.now()
   const elapsed = () => Math.round(performance.now() - started)
   const start = new AgentStart()
+  let announced: AcpCheckResult['announced'] = null
   let sessionId: unknown
   const commands = new Map<unknown, unknown>()
   const waiting = new AbortController()
@@ -230,15 +231,17 @@ export const checkAgent: AcpCheck = async (launch, signal) => {
     const init = await start.initialize()
     const capabilities = abilitiesOf(init)
     const { methods, forms } = signInMethods(init)
-    const handshake = (answer: Pick<AcpHandshake, 'outcome'> & Partial<AcpHandshake>): AcpHandshake => redactWords({
-      revision: launch.revision, at: Date.now(), agent: identityOf(init), capabilities, authMethods: methods, options: [], commands: [], ...answer,
-    }, start.redact)
+    const said = redactWords({ agent: identityOf(init), capabilities, authMethods: methods }, start.redact)
+    announced = { ...said, signInForms: forms }
+    const handshake = (answer: Pick<AcpHandshake, 'outcome'> & Partial<AcpHandshake>): AcpHandshake => ({
+      revision: launch.revision, at: Date.now(), options: [], commands: [], ...said, ...redactWords(answer, start.redact),
+    })
     let session: Record<string, unknown>
     try {
       session = fields(await start.call('session/new', { cwd: launch.cwd, mcpServers: [] }))
     } catch (error) {
       if (!isSignInAnswer(error)) throw error
-      return { check: { outcome: 'sign_in', ms: elapsed(), handshake: handshake({ outcome: 'sign_in' }) }, signInForms: forms }
+      return { check: { outcome: 'sign_in', ms: elapsed(), handshake: handshake({ outcome: 'sign_in' }) }, announced }
     }
     sessionId = session.sessionId
     if (typeof sessionId !== 'string') throw new Error('The agent opened a session without giving its ID.')
@@ -251,13 +254,13 @@ export const checkAgent: AcpCheck = async (launch, signal) => {
     signal.throwIfAborted()
     return {
       check: { outcome: 'ready', ms, handshake: handshake({ outcome: 'ready', options: readOptions(session), commands: toSlashCommands(commands.get(sessionId)) }) },
-      signInForms: forms,
+      announced,
     }
   } catch (error) {
-    if (error instanceof AcpProtocolError) return { check: { outcome: 'protocol', ms: elapsed(), offered: error.offered }, signInForms: [] }
+    if (error instanceof AcpProtocolError) return { check: { outcome: 'protocol', ms: elapsed(), offered: error.offered }, announced }
     const failure = await start.failure(error, error instanceof AcpLaunchError ? error.code : 'acp_start_failed')
     signal.throwIfAborted()
-    return { check: { outcome: 'failed', ms: elapsed(), failure }, signInForms: [] }
+    return { check: { outcome: 'failed', ms: elapsed(), failure }, announced }
   } finally {
     signal.removeEventListener('abort', abort)
     await start.client?.closeAndWait().catch((err: unknown) => subsystemLogger('acp-check').warn({ err }, 'a checked agent did not stop'))

@@ -25,6 +25,11 @@ export interface AcpAgent extends Omit<AcpAgentRow, 'launch' | 'install' | 'hand
   handshake: AcpHandshake | null
   /** Apart from the handshake, which administrators read: these stay on the server. */
   signInForms: AcpSignInForm[]
+  /**
+   * The last session it was asked for, it refused for want of a sign-in. Its outcome also becomes
+   * `sign_in` when it refuses a message, which some agents do after opening any session.
+   */
+  openingRefused: boolean
   failure: AcpFailure | null
   mark: AgentMark | null
   /** A newer version, or a hand, wrote a column otherwise than this one reads it: `failure` says which. */
@@ -53,7 +58,7 @@ const installSchema: Stored<AcpInstall> = z.object({
   previous: installedVersionSchema.nullable(),
 })
 
-const handshakeSchema: Stored<AcpHandshake & { signInForms: AcpSignInForm[] }> = z.object({
+const handshakeSchema: Stored<AcpHandshake & Pick<AcpAgent, 'signInForms' | 'openingRefused'>> = z.object({
   revision: z.number(),
   at: z.number(),
   outcome: z.enum(['ready', 'sign_in', 'protocol', 'failed']),
@@ -87,6 +92,7 @@ const handshakeSchema: Stored<AcpHandshake & { signInForms: AcpSignInForm[] }> =
     args: z.array(z.string()),
     env: z.record(z.string()),
   })),
+  openingRefused: z.boolean().default(false),
 })
 
 const failureSchema: Stored<AcpFailure> = z.object({
@@ -112,15 +118,16 @@ function readAgent(row: AcpAgentRow): AcpAgent {
   }
   let handshake: AcpHandshake | null = null
   let signInForms: AcpSignInForm[] = []
+  let openingRefused = false
   const answered = column('handshake', handshakeSchema)
-  if (answered) ({ signInForms, ...handshake } = answered)
+  if (answered) ({ signInForms, openingRefused, ...handshake } = answered)
   // Emptied by the removal, not unreadable.
   const launch = row.removedAt === null ? column('launch', acpLaunchSchema) : null
   const install = column('install', installSchema)
   const mark = column('mark', agentMarkSchema)
   const failure = column('failure', failureSchema)
   return {
-    ...row, launch, install, handshake, signInForms, mark, unreadable: unreadable.length > 0,
+    ...row, launch, install, handshake, signInForms, openingRefused, mark, unreadable: unreadable.length > 0,
     failure: failure ?? (unreadable.length === 0 ? null : {
       at: row.updatedAt, code: 'acp_start_failed', stage: 'command', message: `This version of Sillage cannot read what is stored for this agent (${unreadable.join(', ')}).`, stderr: '',
     }),

@@ -76,7 +76,7 @@ async function harness(t: TestContext) {
   const agents = new AcpAgents({
     db, root: join(dir, 'acp-agents'), secrets: new SecretStore(db, randomBytes(32)),
     check: async ({ revision }): Promise<AcpCheckResult> => ({
-      signInForms: [],
+      announced: null,
       check: checked.failure !== undefined
         ? { outcome: 'failed', ms: 1, failure: { at: 1, code: 'acp_start_failed', stage: 'start', message: checked.failure, stderr: 'goose-trace' } }
         : { outcome: 'ready', ms: 1, handshake: { revision, at: 1, outcome: 'ready', agent: null, capabilities: null, authMethods: [], options: checked.options, commands: [] } },

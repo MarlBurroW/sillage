@@ -11,7 +11,7 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; steps A to F and lot 14 (lots 1 to 15) are built and reviewed, the others are to
+**Status: contract; lots 1 to 16 are built and reviewed, the others are to
 do.** It binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
 `packages/db/src/`, `S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
 
@@ -50,7 +50,7 @@ poolside. What they do differs from the specification often enough to decide sev
 | An unknown session answers `-32002` (goose, qwen, cline, fast-agent), `-32602` "Unknown sessionId" (kimi, pi-acp), or `-32603` with "Invalid session identifier" (gemini) or "Session not found" (glm, deepagents). poolside answers an unreachable network with `-32603` too | Only a recognised answer means that the session is gone |
 | `session/load` accepts a session begun in another folder, and `session/list` without a filter returns every folder's (glm, kimi) | Sillage checks the folder itself before importing |
 | Commands and skills of the project's folder appear in that session's list (glm, kimi) | A session's lists never become the instance's |
-| Terminal sign-in comes in two forms: arguments to add (qwen, kimi, pi-acp), or a whole command (`_meta['terminal-auth']`, the only one of poolside) | Both are kept, and are not launched the same way |
+| Terminal sign-in comes in two forms: arguments to add (qwen, kimi, pi-acp), or a whole command (`_meta['terminal-auth']`, the only one of poolside). qwen gives the first only to a client that announces `auth.terminal`; to others, it only puts arguments in `_meta` | Both are kept, and are not launched the same way. The capability is announced in checks and sessions alike |
 | Several agents accept a folder that does not exist | Sillage checks it first |
 | `initialize` of kimi-code and pi-acp carries `_meta.steering.supported: true`, Copilot's convention | Shown only after a real turn has proved it (lot 22) |
 
@@ -429,7 +429,8 @@ Before any recursive delete, the resolved path must be strictly inside
 
 **Who writes the handshake.** A check, in the empty folder with no option set and no MCP server,
 writes all of it; one the agent answered by asking for a sign-in opened no session, and leaves the
-options and commands of the last one that did. Options are read from the answer that opens the
+options and commands of the last one that did. One that fails leaves them too, with what the agent said of
+itself in `initialize` when it got that far: its ways to sign in are the way out. Options are read from the answer that opens the
 session alone: older Copilot builds sent stale ones before it. A session start writes identity,
 version, abilities and outcome only: its commands, options and current values belong to a project and
 to a person, and go to its own journal. A check follows by itself after a creation, an install, an
@@ -497,7 +498,7 @@ Validation logs mask these three fields whole, by their names: the command and t
 are masked too. They also mask the names typed under `env` and `secrets` in the path of what was refused,
 one of them being `NAME=value` when a line is pasted there. The answer keeps that path, for whoever typed it.
 
-A null character is refused in a definition and in the secrets typed with it.
+A null character is refused in a definition, in the secrets typed with it and in the values of a sign-in.
 The secrets page takes any value: at the start of the agent, the failure names the variable, where Node's own
 error would repeat the value.
 
@@ -591,7 +592,7 @@ the current model. This serves drafts, defaults and forms; an open conversation 
 | `GET /api/acp-registry` | `?refresh=1` | `AcpRegistryDto` |
 | `GET /api/acp-registry/:id/plan` | | `AcpInstallPlanDto`: what the confirmation shows |
 | `GET /api/acp-agents/:key/sign-in` | | `AcpSignInDto \| null` |
-| `POST /api/acp-agents/:key/sign-in` | `{ methodId, values?, columns?, rows? }` | `201 AcpSignInDto` |
+| `POST /api/acp-agents/:key/sign-in` | `{ methodId, values?, replaceSecrets?, columns?, rows? }` | `201 AcpSignInDto`; `409 agent_sign_in_running`; `409 agent_secret_exists` |
 | `POST /api/acp-agents/:key/sign-in/input` | `{ data }` or `{ columns, rows }` | `204` |
 | `POST /api/acp-agents/:key/sign-in/callback` | `{ url }` | `204`; `400 sign_in_callback_invalid` |
 | `DELETE /api/acp-agents/:key/sign-in` | | `204` |
@@ -912,13 +913,17 @@ an identity.
 
 `S/acp-agents/sign-in.ts` holds at most one attempt per agent, in memory, for 15 minutes. It does
 not depend on the socket: a phone that leaves for the browser and comes back finds it again. It
-does not use project terminals, which members see and which are stored.
+does not use project terminals, which members see and which are stored. Once over, an attempt stays
+readable for 15 minutes more, so that whoever comes back reads how it ended. Its program runs in an
+empty folder of its own, deleted after it, and the agent's secrets are masked on the screen as in the
+address. What is typed there and the code of an address pasted back are masked in the logs of a request
+refused by its validation too.
 
 ```ts
 interface AcpSignInDto {
   methodId: string
   phase: 'running' | 'checking' | 'done' | 'failed'
-  /** `done` only. False when the agent already opened sessions before: nothing proves the key yet. */
+  /** `done` only. False when the agent already opened sessions before, or changed meanwhile: nothing proves the key yet. */
   proven: boolean
   /** `terminal` only: the current screen as text, never journaled nor logged. */
   screen: { rows: string[]; columns: number } | null
@@ -938,14 +943,29 @@ interface AcpSignInDto {
 | --- | --- |
 | `terminal`, standard form | The agent's launch command and arguments, **followed by** the method's arguments, with its environment, in a private pty read by `TerminalScreen`. Exit 0 is followed by a check |
 | `_meta['terminal-auth']` alone | The command and arguments it gives **replace** the agent's. A `.js`, `.mjs` or `.cjs` file runs through Node, which Windows needs. When both forms exist (kimi, pi-acp), the standard one is used |
-| Agent method | `authenticate` in a process of its own. Its address comes from stderr or a URL elicitation. A loopback address is relayed with the checks of the Antigravity sign-in: exact origin, path, state |
-| `env_var` | A field per variable, sent in `values`. A secret one is stored under the agent's own name (`ACP_GOOSE_OPENAI_API_KEY`) and `launch.env` receives the reference under the variable's real name; the others are kept in clear |
-| None usable | `signInArgs`, run like `terminal`; without them the page shows the agent's website and what it answered |
+| Agent method | `authenticate` in a process of its own. Its address comes from its stderr, from what it prints beside its frames, or from a URL elicitation. A loopback address is relayed with the checks of the Antigravity sign-in: exact origin, path, state |
+| `env_var` | A field per variable, sent in `values`. A secret one is stored under the agent's own name (`ACP_GOOSE_OPENAI_API_KEY`) and `launch.env` receives the reference under the variable's real name; the others are kept in clear. A secret of that name that the agent no longer refers to, or that something else uses, is replaced only when `replaceSecrets` lists it, as in the form |
+| None usable | `signInArgs`, asked for with an empty `methodId` and run like `terminal`, **in place of** all the arguments of the agent, those of the registry included; without them the page shows the agent's website and what it answered |
 
 Success is only what a new check says. `authenticate` returning `{}` proves nothing, and neither does a
 check for an agent that opens sessions without a key: the page then says "Saved. The first message
-will prove it", not "Signed in". Large "Open the sign-in page" and "Copy the code" buttons come before
-the terminal view, so a phone never has to select text in it.
+will prove it", not "Signed in". So `proven` needs an agent that refused to **open** a session until then,
+which is stored with its handshake (`openingRefused`): after a refused message, which glm sends from a
+session that opened, its outcome is `sign_in` as well. It is of the definition that refused: one edited
+during the attempt proves nothing. A key typed for an `env_var` method changes the definition too, but not the
+agent, whose last answer is carried over: a wrong key that stops it before `initialize` leaves the methods, to
+type another, and the right one is then proven.
+
+The address shown is, of all those in the output, hyperlinks included, the one that looks most like a
+sign-in (a `state`, a `user_code` or a `redirect_uri`, then its words), and the last of these; one of the
+loopback only when there is no other. The code is one of the form `WDJB-MJHT`, or what follows the word "code".
+Neither is read from a value the agent was given, which is masked first.
+
+The check starts once the sign-in is over. One that was already running is waited for, not joined, and the
+idle sessions are released, since both read the credentials when they started.
+
+Large "Open the sign-in page" and "Copy the code" buttons come before the terminal view, so a phone never
+has to select text in it.
 
 ## Registry
 
@@ -1556,14 +1576,19 @@ parallel lots never meet in `catalog-en.ts`.
 
 ### Lot 16. Sign-in (server)
 
-- **Files:** `S/acp-agents/{sign-in,callback-relay,service}.ts`, `S/antigravity-accounts/login.ts` (uses the
-  shared relay), `S/http/routes/acp-sign-in.ts`, `T/acp-sign-in.test.ts`.
+- **Files:** `S/acp-agents/{sign-in,callback-relay,service,store}.ts`, `S/antigravity-accounts/login.ts` (uses the
+  shared relay), `S/http/routes/acp-sign-in.ts`, `S/terminals/screen.ts` (last rows, hyperlinks),
+  `S/terminals/{pty-answers,pty-drain}.ts` (a program that asks without reading), `S/http/redact.ts`,
+  `S/agents/acp/client.ts` and `S/agents/acp/generic/handshake.ts` (lines that are no frame, what a failed check
+  announced), `P/acp-agents.ts`, `T/acp-sign-in.test.ts`, `T/fixtures/acp-agent.mjs`.
 - **Work:** the attempt, its pty and its five methods; a removal is refused while one is open.
 - **Tests:** each method on the scripted agent: the exact command line of the standard form, of
   `_meta` alone, of both together, and of a `.mjs` command under a simulated `win32`; a value typed for
   `OPENAI_API_KEY` leaves an MCP server's secret of that name alone; an agent that was already ready
-  ends with `proven: false`; expiry; a second attempt; a callback with another origin, path or state; a
-  server stop ends the pty; nothing from the screen in the logs.
+  ends with `proven: false`, as one edited during the attempt does; a wrong key, then the right one; expiry; a
+  second attempt; a callback with another origin, path or state, or to another machine; the address and the code
+  among what resembles them; a secret cut by the end of a row or by the top of the view; a server stop ends the
+  pty; nothing from the screen, the output or a question in the logs.
 - **Accepted when** Antigravity's sign-in tests pass unchanged.
 
 ### Lot 17. Sign-in (web)
@@ -1571,7 +1596,8 @@ parallel lots never meet in `catalog-en.ts`.
 - **Files:** `A/components/acp-agents/{SignInDialog,SignInScreen,AgentGeneral}.tsx`, `A/lib/acp-sign-in.ts`,
   `A/components/chat/ChatThread.tsx` (link from the error), `acp-sign-in-{en,fr}.ts`.
 - **Work:** method choice, address and code buttons, terminal view, pasted return address, resuming an
-  attempt, "Saved" apart from "Signed in".
+  attempt, "Saved" apart from "Signed in", and before a stored secret is replaced, the same question as in the form
+  (`409 agent_secret_exists`, then `replaceSecrets`).
 - **Tests:** closing and reopening the page mid-attempt; a dropped socket; 390 pixels.
 - **Accepted when** the scripted agent goes from "Sign-in required" to "Ready" without the keyboard
   shortcuts of a terminal.

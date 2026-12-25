@@ -56,6 +56,8 @@ export interface AcpClientOptions {
   onExit?: (code: number | null, stderrTail: string) => void
   /** Login services consume OAuth URLs privately instead of logging them. */
   onStderr?: (text: string) => void
+  /** The same for its output: a line that is no frame, without the secrets `redact` hides. */
+  onStrayLine?: (line: string) => void
   /**
    * Hides secrets in what the agent writes outside the protocol: its stderr, hence the exit reason and
    * what `onStderr` and `onExit` receive, and the output lines that are no frame. It is given whole
@@ -216,8 +218,11 @@ export class AcpClient {
       message = parsed as typeof message
       if (message.method !== undefined && typeof message.method !== 'string') throw new Error('Invalid RPC method')
     } catch {
+      const { redact, onStrayLine } = this.options
       const text = line.trimEnd()
-      this.logger.warn({ line: (this.options.redact?.(text) ?? text).slice(0, 200) }, 'ignored non-JSON line')
+      const shown = redact?.(text) ?? text
+      if (onStrayLine) onStrayLine(shown)
+      else this.logger.warn({ line: shown.slice(0, 200) }, 'ignored non-JSON line')
       return
     }
 

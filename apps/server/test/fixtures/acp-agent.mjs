@@ -11,7 +11,10 @@
 //   deaf          stays after the end of its input, as gemini does with a live MCP server
 //   env           names of the variables to trace with the launch
 //   initialize    laid over the answer to `initialize`
-//   signIn        {error, variable}: opening a session answers `error` until `authenticate` was called or the variable is set
+//   signIn        {error, variable, kept}: opening a session answers `error` until `authenticate` was called or the variable
+//                 is set; with `kept`, a sign-in holds for the starts that follow, as it does for the agents that write it down
+//   login         {args, screen, code}: started with a command line that ends with `args`, it signs in at its terminal instead:
+//                 it shows `screen`, and leaves with 0 once `code` is typed, with 1 for any other line
 //   session       {configOptions, modes, models} of each session; the calls that set them change them
 //   commands      listed after each opening
 //   mcp           {breaks: {<server>: error}, starts}: an opening given that server answers the error;
@@ -32,20 +35,27 @@
 //   {stderr}      text on stderr
 //   {ask}         a request {method, params}, whose answer it waits for unless `detached`; an
 //                 elicitation is only sent if the client announced its mode, which ACP requires
+//   {browser}     {address, elicit}: listens on the loopback and gives `address` to open, with where to come back and a state
+//                 added, on stderr or by a URL elicitation; goes on once the browser came back with them
 //   {wait}        milliseconds
 //   {exit}        leaves with this code
 import { spawn } from 'node:child_process'
-import { appendFileSync, readFileSync } from 'node:fs'
+import { once } from 'node:events'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { isDeepStrictEqual } from 'node:util'
 
 const file = process.argv[2]
 const scenario = JSON.parse(readFileSync(file, 'utf8'))
+// A long line shows page by page while it is written: readers take the lines that have their end.
 const trace = (entry) => appendFileSync(join(dirname(file), 'trace.jsonl'), `${JSON.stringify(entry)}\n`)
 const write = (frame) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...frame })}\n`)
 
 let client = {}
-let signedIn = false
+const signedInFile = join(dirname(file), 'signed-in')
+let signedIn = scenario.signIn?.kept === true && existsSync(signedInFile)
 let sessionId
 let opened = 0
 let active = null
@@ -64,6 +74,31 @@ async function ask({ method, params }) {
   trace({ answer: await new Promise((resolve) => answers.set(id, resolve)) })
 }
 
+function signIn() {
+  signedIn = true
+  if (scenario.signIn?.kept) writeFileSync(signedInFile, '')
+}
+
+async function browse({ address, elicit }) {
+  const state = `state-${process.pid}`
+  const { promise, resolve } = Promise.withResolvers()
+  const server = createServer((request, response) => {
+    trace({ browser: request.url })
+    const { pathname, searchParams } = new URL(request.url, 'http://localhost')
+    const returned = pathname === '/callback' && searchParams.get('state') === state && searchParams.get('code') !== 'refused'
+    response.writeHead(returned ? 200 : 400).end()
+    if (returned) resolve()
+  })
+  await new Promise((listening) => server.listen(0, '127.0.0.1', listening))
+  const url = new URL(address)
+  url.searchParams.set('redirect_uri', `http://127.0.0.1:${server.address().port}/callback`)
+  url.searchParams.set('state', state)
+  if (elicit) await ask({ method: 'elicitation/create', params: { mode: 'url', elicitationId: 'sign-in', url: url.href, message: elicit } })
+  else process.stderr.write(`Open ${url.href} in your browser.\n`)
+  await promise
+  server.close()
+}
+
 async function play(steps = [], alive = () => true) {
   for (const step of steps) {
     if (!alive()) return
@@ -75,6 +110,7 @@ async function play(steps = [], alive = () => true) {
       const answered = ask(step.ask)
       if (!step.detached) await answered
     }
+    if (step.browser) await browse(step.browser)
     if (step.wait) await sleep(step.wait)
     if (step.exit !== undefined) await new Promise(() => process.stdout.write('', () => process.exit(step.exit)))
   }
@@ -123,7 +159,7 @@ const METHODS = {
     return { result: { protocolVersion: 1, agentCapabilities: {}, agentInfo: { name: 'scripted', title: 'Scripted agent', version: '1.0.0' }, authMethods: [], ...scenario.initialize } }
   },
   authenticate: () => {
-    signedIn = true
+    signIn()
     return { result: {} }
   },
   'session/new': open,
@@ -187,6 +223,16 @@ if (scenario.stderr) process.stderr.write(scenario.stderr)
 if (scenario.exit !== undefined) process.exit(scenario.exit)
 if (scenario.delay) await sleep(scenario.delay)
 if (scenario.deaf) setInterval(() => {}, 60_000)
+
+const { login } = scenario
+if (login && isDeepStrictEqual(process.argv.slice(-login.args.length), login.args)) {
+  process.stdout.write(login.screen)
+  // A terminal hands over a whole line.
+  const [typed] = await once(process.stdin.setEncoding('utf8'), 'data')
+  if (typed.trim() !== login.code) process.exit(1)
+  signIn()
+  process.exit(0)
+}
 
 // Not `readline`, which on Node 24 cuts a line at U+2028.
 let rest = ''

@@ -36,7 +36,7 @@ async function scripted(t: TestContext, scenario: object, extra: Partial<AcpChec
   const launch: AcpCheckLaunch = {
     command: process.execPath, args: [FIXTURE, file], registryEnv: {}, env: {}, passEnv: [], githubToken: false, secrets: {}, revision: 3, cwd, ...extra,
   }
-  const trace = async () => (await readFile(join(dir, 'trace.jsonl'), 'utf8').catch(() => '')).split('\n').filter(Boolean).map((line) => JSON.parse(line) as TraceEntry)
+  const trace = async () => (await readFile(join(dir, 'trace.jsonl'), 'utf8').catch(() => '')).split('\n').slice(0, -1).map((line) => JSON.parse(line) as TraceEntry)
   const received = async () => (await trace()).flatMap((entry) => (entry.received?.method ? [entry.received] : []))
   return { launch, cwd, trace, received, check: (signal = new AbortController().signal) => checkAgent(launch, signal) }
 }
@@ -45,9 +45,9 @@ type With<Outcome, Check = AcpCheckDto> = Check extends { outcome: infer Listed 
 
 /** The outcome expected, or a failure that shows what came instead. */
 async function outcome<Outcome extends AcpCheckDto['outcome']>(result: Promise<AcpCheckResult>, expected: Outcome) {
-  const { check, signInForms } = await result
+  const { check, announced } = await result
   assert.equal(check.outcome, expected, JSON.stringify(check))
-  return { check: check as With<Outcome>, signInForms }
+  return { check: check as With<Outcome>, announced }
 }
 
 test('an agent that opens a session is ready, with all that it said', async (t) => {
@@ -65,7 +65,7 @@ test('an agent that opens a session is ready, with all that it said', async (t) 
     commands: [{ name: 'plan', description: 'Runs plan' }],
   }, { env: { AGENT_KEY: '{{secret.GOOSE_KEY}}' }, secrets: { GOOSE_KEY: 'k-0123' } })
 
-  const { check, signInForms } = await outcome(agent.check(), 'ready')
+  const { check, announced } = await outcome(agent.check(), 'ready')
   assert.ok(check.ms > 0)
   const { at, ...handshake } = check.handshake
   assert.ok(Date.now() - at < 60_000)
@@ -84,7 +84,7 @@ test('an agent that opens a session is ready, with all that it said', async (t) 
     }],
     commands: [{ name: 'plan', description: 'Runs plan', argumentHint: '', aliases: [] }],
   })
-  assert.deepEqual(signInForms, [])
+  assert.deepEqual(announced!.signInForms, [])
 
   const [entry] = await agent.trace()
   assert.equal(entry!.launch!.cwd, agent.cwd)
@@ -147,10 +147,10 @@ test('an agent that needs a sign-in says so in its own way', async (t) => {
     })
     return { name, ...(await outcome(agent.check(), 'sign_in')) }
   }))
-  for (const { name, check, signInForms } of checks) {
+  for (const { name, check, announced } of checks) {
     const { agent, capabilities, authMethods, options, commands } = check.handshake
     assert.deepEqual([agent?.name, capabilities?.load, authMethods.map(({ id }) => id), options, commands], [name, true, ['login'], [], []])
-    assert.deepEqual(signInForms, [{ methodId: 'login', command: null, args: ['login'], env: {} }])
+    assert.deepEqual(announced!.signInForms, [{ methodId: 'login', command: null, args: ['login'], env: {} }])
   }
 })
 
@@ -188,8 +188,8 @@ test('the ways to sign in, and how the terminal ones are run', async (t) => {
       ],
     },
   })
-  const { check, signInForms } = await outcome(agent.check(), 'ready')
-  assert.deepEqual(signInForms, [
+  const { check, announced } = await outcome(agent.check(), 'ready')
+  assert.deepEqual(announced!.signInForms, [
     { methodId: 'both', command: null, args: ['--login'], env: {} },
     { methodId: 'standard', command: null, args: ['--no-acp'], env: { QWEN_ACP_TERMINAL_AUTH: '1' } },
     { methodId: 'command', command: '/opt/pool', args: ['login'], env: {} },
@@ -234,9 +234,9 @@ test('only version 1 of the protocol is accepted', async (t) => {
 
 test('a check that fails says at which stage, for an administrator', async (t) => {
   const failure = async (scenario: object, extra?: Partial<AcpCheckLaunch>) => {
-    const { check, signInForms } = await outcome((await scripted(t, scenario, extra)).check(), 'failed')
-    assert.deepEqual(signInForms, [])
+    const { check, announced } = await outcome((await scripted(t, scenario, extra)).check(), 'failed')
     const { at, ...rest } = check.failure
+    assert.equal(announced !== null, rest.stage === 'session', 'what it said of itself before that')
     assert.ok(Date.now() - at < 60_000)
     return rest
   }

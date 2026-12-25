@@ -190,6 +190,15 @@ test('redaction keeps the shape and cuts what only weighs', () => {
   assert.ok(long.title.endsWith('… [+300 chars]'))
   assert.equal(redactUrl('/api/mcp-oauth/callback?state=s1&code=abc'), '/api/mcp-oauth/callback?state=s1&code=%5Bredacted%5D')
   assert.equal(redactUrl('/api/search?q=hello'), '/api/search?q=hello')
+  // What someone types to sign in, and the address their browser ended on.
+  assert.deepEqual(redactSensitive({ data: 'word\r', url: 'http://127.0.0.1:4567/callback?state=s1&code=abc', columns: 80 }), {
+    data: REDACTED, url: 'http://127.0.0.1:4567/callback?state=s1&code=%5Bredacted%5D', columns: 80,
+  })
+  // Anybody can send two megabytes of them, and nothing else runs meanwhile.
+  const parameters = Array.from({ length: 100_000 }, (_, index) => `token${index}=a`).join('&')
+  const started = performance.now()
+  assert.equal(redactSensitive(`/?${parameters}`), `/?${[...Array(21).keys()].map((index) => `token${index}=%5Bredacted%5D`).join('&')}… [+${parameters.length + 2 - 200} chars]`)
+  assert.ok(performance.now() - started < 1_000)
   // An enum message quotes the rejected value; a sensitive path hides it.
   const issues = redactIssues([{ code: 'invalid_enum_value', path: ['token'], message: "Invalid enum value. Expected 'a', received 'leak'", received: 'leak', options: ['a'] }])
   assert.deepEqual(issues, [{ path: ['token'], code: 'invalid_enum_value', message: REDACTED }])

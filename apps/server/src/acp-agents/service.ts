@@ -6,35 +6,42 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { acpAgents, conversations, mcpServers, type Db } from '@sillage/db'
 import {
   acpLaunchSchema,
+  acpSecretName,
   agentSlug,
+  isSensitiveVariable,
   referencedSecrets,
   type AcpAgentDto,
   type AcpAgentKey,
   type AcpAgentState,
+  type AcpAuthMethod,
   type AcpCheckDto,
   type AcpFailure,
   type AcpHandshake,
   type AcpLaunch,
   type AcpRemovedAgentDto,
+  type AcpSignInDto,
   type AgentAvailabilityDto,
   type AgentAvailabilityListDto,
   type AgentKind,
+  type StartAcpSignInBody,
   type UpdateAcpAgentBody,
 } from '@sillage/protocol'
 import { AcpAdapter, type AcpStartReport } from '../agents/acp/generic/adapter.js'
+import { AcpProtocolError } from '../agents/acp/generic/handshake.js'
 import { GenericAcpBinary } from '../agents/acp/generic/binary.js'
 import { withheldEnv } from '../agents/acp/generic/launch-env.js'
 import type { AddedAgents, AgentAdapter } from '../agents/registry.js'
 import { RunnerExitTimeout } from '../agents/session-close.js'
 import { AgentStartError } from '../agents/start-error.js'
 import { detach } from '../detach.js'
-import { conflict } from '../errors.js'
+import { badRequest, conflict } from '../errors.js'
 import { subsystemLogger } from '../logging/logger.js'
 import type { SecretStore } from '../secrets/store.js'
 import { secretUses } from '../secrets/uses.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { agentNotFound } from './known.js'
 import { assertLaunch } from './launch-rules.js'
+import { AcpSignIns, signInRequest, signInTerminal } from './sign-in.js'
 import { AcpAgentStore, type AcpAgent } from './store.js'
 import { AcpTombstone } from './tombstone.js'
 
@@ -75,8 +82,11 @@ export interface AcpSignInForm {
 
 export interface AcpCheckResult {
   check: AcpCheckDto
-  /** One per `terminal` method of the handshake; empty when the agent did not answer. */
-  signInForms: AcpSignInForm[]
+  /** What the agent said of itself, even when it opened no session after that. Null when it said nothing. */
+  announced: Pick<AcpHandshake, 'agent' | 'capabilities' | 'authMethods'> & {
+    /** One per `terminal` method. */
+    signInForms: AcpSignInForm[]
+  } | null
 }
 
 /** Starts the agent without a prompt, says what it answered, and stops it. Rejects only when `signal` aborts. */
@@ -104,6 +114,13 @@ const NO_ANSWER: Pick<AcpHandshake, 'agent' | 'capabilities' | 'authMethods' | '
 type TypedSecrets = Pick<UpdateAcpAgentBody, 'secrets' | 'replaceSecrets'>
 
 const NO_SECRETS: TypedSecrets = { secrets: {}, replaceSecrets: [] }
+
+/** What an agent answered last, as its row keeps it. */
+type Answer = Pick<AcpAgent, 'handshake' | 'signInForms' | 'openingRefused' | 'failure'>
+
+const NEVER_ANSWERED: Answer = { handshake: null, signInForms: [], openingRefused: false, failure: null }
+
+const invalid = (detail: string) => badRequest('validation_failed', detail, { detail })
 
 export interface AcpAgentsDeps {
   db: Db
@@ -136,6 +153,7 @@ export class AcpAgents implements AddedAgents {
   private readonly tests = new Set<Promise<void>>()
   /** Removed agents whose folders are being deleted. */
   private readonly clearing = new Set<AcpAgentKey>()
+  private readonly signIns = new AcpSignIns((run) => this.inOwnFolder(run))
   private readonly closing = new AbortController()
 
   constructor(private readonly deps: AcpAgentsDeps) {
@@ -255,7 +273,10 @@ export class AcpAgents implements AddedAgents {
       name, enabled, ...(relaunched ? { launch: JSON.stringify(launch), revision: former.revision + 1, failure: null } : {}), updatedAt: Date.now(),
     }))
     const turnedOff = former.enabled && !agent.enabled
-    if (turnedOff) this.checks.get(key)?.stop.abort(new AgentStartError('agent_disabled', agent.name))
+    if (turnedOff) {
+      this.checks.get(key)?.stop.abort(new AgentStartError('agent_disabled', agent.name))
+      detach(this.signIns.cancel(key), 'end of the sign-in of an added agent')
+    }
     if (relaunched || turnedOff) this.release(key)
     if (agent.handshake?.revision !== agent.revision) this.checkSoon(key)
     return agent
@@ -279,7 +300,7 @@ export class AcpAgents implements AddedAgents {
   /** Leaves a tombstone: what the agent was, and nothing of what started it. */
   async remove(key: AcpAgentKey): Promise<void> {
     const agent = this.live(key)
-    if (this.checks.has(key)) throw this.busy(agent)
+    if (this.checks.has(key) || this.signIns.isOpen(key)) throw this.busy(agent)
     // Null while something uses it. Its idle processes have left once this resolves.
     const release = await this.deps.sessions().prepareCliUpdate(key).catch((err: unknown) => {
       if (err instanceof RunnerExitTimeout) return null
@@ -287,8 +308,8 @@ export class AcpAgents implements AddedAgents {
     })
     if (!release) throw this.busy(agent)
     try {
-      // A secret may have changed meanwhile.
-      if (this.checks.has(key)) throw this.busy(agent)
+      // A secret may have changed meanwhile, or someone begun to sign in.
+      if (this.checks.has(key) || this.signIns.isOpen(key)) throw this.busy(agent)
       this.clearing.add(key)
       const secrets = this.ownSecrets(key)
       const now = Date.now()
@@ -296,6 +317,7 @@ export class AcpAgents implements AddedAgents {
         launch: '{}', install: null, handshake: null, failure: null, revision: this.live(key).revision + 1, updatedAt: now, removedAt: now,
       }))
       for (const name of secrets) this.deps.secrets.delete(name)
+      await this.signIns.cancel(key)
       await deleteFolder(join(this.deps.root, key))
       await deleteFolder(this.checkFolder(key))
     } finally {
@@ -377,7 +399,8 @@ export class AcpAgents implements AddedAgents {
     })
   }
 
-  private resolveLaunch(agent: AcpAgent): AcpResolvedLaunch {
+  /** `alone` takes the place of every argument, those of the registry included. */
+  private resolveLaunch(agent: AcpAgent, alone?: string[]): AcpResolvedLaunch {
     const { name, launch } = agent
     if (!launch) throw new AgentStartError('acp_start_failed', name)
     const program = this.programOf(agent)
@@ -385,7 +408,7 @@ export class AcpAgents implements AddedAgents {
     const installed = agent.install?.current
     const [command, ...before] = installed?.run === 'node' ? [process.execPath, program] as const : [program] as const
     const { args, env, passEnv, githubToken } = launch
-    return { command, args: [...before, ...installed?.args ?? [], ...args], registryEnv: installed?.env ?? {}, env, passEnv, githubToken, secrets: this.valuesOf(launch) }
+    return { command, args: [...before, ...alone ?? [...installed?.args ?? [], ...args]], registryEnv: installed?.env ?? {}, env, passEnv, githubToken, secrets: this.valuesOf(launch) }
   }
 
   private valuesOf(launch: AcpLaunch): Record<string, string> {
@@ -402,6 +425,17 @@ export class AcpAgents implements AddedAgents {
 
   private checkFolder(key: AcpAgentKey): string {
     return join(this.deps.root, '.check', key)
+  }
+
+  /** An empty folder for one run, which leaves nothing there. */
+  private async inOwnFolder(run: (cwd: string) => Promise<void>): Promise<void> {
+    const cwd = join(this.deps.root, '.check', randomUUID())
+    try {
+      await emptied(cwd)
+      await run(cwd)
+    } finally {
+      await deleteFolder(cwd)
+    }
   }
 
   /**
@@ -440,7 +474,7 @@ export class AcpAgents implements AddedAgents {
     return emptied(cwd).then(
       () => this.deps.check({ ...launch, revision, cwd }, signal),
       (err: Error): AcpCheckResult => ({
-        check: { outcome: 'failed', ms: 0, failure: { at: Date.now(), code: 'acp_start_failed', stage: 'command', message: err.message, stderr: '' } }, signInForms: [],
+        check: { outcome: 'failed', ms: 0, failure: { at: Date.now(), code: 'acp_start_failed', stage: 'command', message: err.message, stderr: '' } }, announced: null,
       }),
     )
   }
@@ -459,19 +493,21 @@ export class AcpAgents implements AddedAgents {
 
   private async runCheck({ key, revision }: AcpAgent, launch: AcpResolvedLaunch, signal: AbortSignal): Promise<AcpCheckDto> {
     signal.throwIfAborted()
-    const { check, signInForms } = await this.checkIn(this.checkFolder(key), launch, revision, signal)
+    const { check, announced } = await this.checkIn(this.checkFolder(key), launch, revision, signal)
     // The agent may have answered before it was stopped: that is not what its callers wait for any more.
     signal.throwIfAborted()
-    const former = this.answerOf(key, revision)
+    const former = this.answerOf(key, revision) ?? NEVER_ANSWERED
+    const { signInForms, ...said } = announced ?? { signInForms: former.signInForms }
     if ('handshake' in check) {
       // An agent that asks for a sign-in opened no session, so it gave no lists: the last ones stay.
-      const { options, commands } = check.outcome === 'ready' ? check.handshake : former?.handshake ?? NO_ANSWER
-      this.record(key, revision, { ...check.handshake, options, commands }, signInForms, null)
+      const { options, commands } = check.outcome === 'ready' ? check.handshake : former.handshake ?? NO_ANSWER
+      this.record(key, revision, { handshake: { ...check.handshake, options, commands }, signInForms, openingRefused: check.outcome === 'sign_in', failure: null })
     } else {
       const at = Date.now()
-      this.record(key, revision, { ...NO_ANSWER, ...former?.handshake, revision, at, outcome: check.outcome }, former?.signInForms ?? [], check.outcome === 'failed'
+      const failure: AcpFailure = check.outcome === 'failed'
         ? check.failure
-        : { at, code: 'acp_protocol_unsupported', stage: 'initialize', message: `The agent answered version ${check.offered ?? 'unknown'} of the protocol; Sillage speaks version 1.`, stderr: '' })
+        : { at, code: 'acp_protocol_unsupported', stage: 'initialize', message: new AcpProtocolError(check.offered).message, stderr: '' }
+      this.record(key, revision, { ...former, handshake: { ...NO_ANSWER, ...former.handshake, ...said, revision, at, outcome: check.outcome }, signInForms, failure })
     }
     return check
   }
@@ -497,30 +533,95 @@ export class AcpAgents implements AddedAgents {
     const { agent, capabilities } = answer ?? known ?? NO_ANSWER
     const outcome = failure ? OUTCOME_OF[failure.code] ?? 'failed' : 'ready'
     if (known?.outcome === outcome && isDeepStrictEqual([agent, capabilities, failure], [known.agent, known.capabilities, former.failure])) return
-    this.record(key, revision, { revision, at: Date.now(), ...NO_ANSWER, ...known, agent, capabilities, outcome }, former.signInForms, failure)
+    // A message refused comes without an answer of its own: the session had opened.
+    const openingRefused = outcome === 'ready' ? false : outcome === 'sign_in' && answer !== null || former.openingRefused
+    this.record(key, revision, { ...former, handshake: { revision, at: Date.now(), ...NO_ANSWER, ...known, agent, capabilities, outcome }, openingRefused, failure })
     if (failure === null && (known?.outcome !== 'ready' || agent?.version !== known.agent?.version)) this.checkSoon(key)
   }
 
   /** What this very definition answered last; null once it is no longer the agent's. */
-  private answerOf(key: AcpAgentKey, revision: number): Pick<AcpAgent, 'handshake' | 'signInForms' | 'failure'> | null {
+  private answerOf(key: AcpAgentKey, revision: number): Answer | null {
     const agent = this.store.get(key)
     if (agent?.revision !== revision) return null
-    const { handshake, signInForms, failure } = agent
-    return handshake?.revision === revision ? { handshake, signInForms, failure } : { handshake: null, signInForms: [], failure: null }
+    const { handshake, signInForms, openingRefused, failure } = agent
+    return handshake?.revision === revision ? { handshake, signInForms, openingRefused, failure } : NEVER_ANSWERED
   }
 
-  private record(key: AcpAgentKey, revision: number, handshake: AcpHandshake, signInForms: AcpSignInForm[], failure: AcpFailure | null): void {
+  private record(key: AcpAgentKey, revision: number, { handshake, signInForms, openingRefused, failure }: Answer): void {
     // Edited or removed since: this is the answer of a definition that no longer exists.
     if (this.store.get(key)?.revision !== revision) return
     this.follow(this.store.update(key, {
-      handshake: JSON.stringify({ ...handshake, signInForms }), failure: failure && JSON.stringify(failure),
+      handshake: JSON.stringify({ ...handshake, signInForms, openingRefused }), failure: failure && JSON.stringify(failure),
     }))
   }
 
-  /** Ends the checks: an agent started by one would outlive the server. */
+  // Sign-in
+
+  /** The attempts, of an agent that is still there. */
+  signInsOf(key: AcpAgentKey): AcpSignIns {
+    this.live(key)
+    return this.signIns
+  }
+
+  /** `methodId` is one the agent lists, or empty for the command the administrator gave (`signInArgs`). */
+  startSignIn(key: AcpAgentKey, { methodId, values = {}, replaceSecrets = [], columns, rows }: StartAcpSignInBody): AcpSignInDto {
+    const agent = this.live(key)
+    const { name, enabled, handshake, signInForms } = agent
+    if (!enabled) throw new AgentStartError('agent_disabled', name)
+    this.closing.signal.throwIfAborted()
+    if (this.signIns.isOpen(key)) throw conflict('agent_sign_in_running', 'A sign-in is already running for this agent. Finish it or cancel it first.')
+    const signInArgs = agent.launch?.signInArgs
+    const method = handshake?.authMethods.find(({ id }) => id === methodId)
+    if (!method && (methodId !== '' || !signInArgs)) throw invalid('methodId: This agent does not offer it.')
+    const former = this.answerOf(key, agent.revision) ?? NEVER_ANSWERED
+    // A session that already opened proves nothing of what follows.
+    const refused = (revision: number) => former.openingRefused ? revision : null
+
+    if (method?.kind === 'env') {
+      const typed = this.withVariables(agent, method, values)
+      const { revision } = this.update(key, { ...typed, replaceSecrets: [...typed.replaceSecrets, ...replaceSecrets] })
+      // The same program, which offers the same: a wrong key that stops it at once leaves the way to type another.
+      if (former.handshake) this.record(key, revision, { ...former, handshake: { ...former.handshake, revision } })
+      return this.signIns.start(key, { methodId, refused: refused(revision), program: null, check: () => this.check(key) })
+    }
+    const launch = this.resolveLaunch(agent, method ? undefined : signInArgs!)
+    const form = signInForms.find((form) => form.methodId === methodId) ?? null
+    return this.signIns.start(key, {
+      methodId, refused: refused(agent.revision),
+      program: method?.kind === 'agent' ? signInRequest(launch, methodId) : signInTerminal(launch, form, { columns, rows }),
+      check: async () => {
+        // An idle session read its credentials when it started, and a check already running may have.
+        this.release(key)
+        await this.checks.get(key)?.ended
+        return this.check(key)
+      },
+    })
+  }
+
+  /** What was typed for the variables of a method: a secret under a name of this agent's own, the rest in clear. */
+  private withVariables({ key, name, launch }: AcpAgent, { variables }: AcpAuthMethod, values: Record<string, string>): TypedSecrets & Pick<UpdateAcpAgentBody, 'launch'> {
+    if (!launch) throw new AgentStartError('acp_start_failed', name)
+    const typed = new Map(Object.entries(values).filter(([, value]) => value !== ''))
+    const env = { ...launch.env }
+    const secrets: Record<string, string> = {}
+    for (const { name, secret, optional } of variables) {
+      const value = typed.get(name)
+      if (value === undefined) {
+        if (!optional) throw invalid(`values.${name}: Required`)
+      } else if (secret || isSensitiveVariable(name, value)) {
+        const own = acpSecretName(key, name)
+        secrets[own] = value
+        env[name] = `{{secret.${own}}}`
+      } else env[name] = value
+    }
+    // Typed again, it replaces the former one, unless something else came to use it.
+    return { launch: acpLaunchSchema.parse({ ...launch, env }), secrets, replaceSecrets: this.ownSecrets(key) }
+  }
+
+  /** Ends the checks and the sign-ins: an agent started by one would outlive the server. */
   async close(): Promise<void> {
     this.closing.abort()
-    await Promise.all([...[...this.checks.values()].map((check) => check.ended), ...this.tests])
+    await Promise.all([...[...this.checks.values()].map((check) => check.ended), ...this.tests, this.signIns.close()])
   }
 }
 

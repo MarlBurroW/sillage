@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import Fastify, { type InjectOptions } from 'fastify'
 import { acpAgents, conversations, openDatabase, runMigrations, secrets as secretRows, users } from '@sillage/db'
-import type { AcpLaunch } from '@sillage/protocol'
+import type { AcpLaunch, AgentKind } from '@sillage/protocol'
 import { AcpAgents } from '../src/acp-agents/service.js'
 import { checkAgent } from '../src/agents/acp/generic/handshake.js'
 import { CliInstaller } from '../src/agents/cli-install.js'
@@ -30,14 +30,17 @@ export const GOOSE = 'acp-goose'
 export const FIXTURE = fileURLToPath(new URL('./fixtures/acp-agent.mjs', import.meta.url))
 
 interface TraceEntry {
-  launch?: { pid: number; cwd: string; env: Record<string, string | null> }
+  launch?: { pid: number; args: string[]; cwd: string; env: Record<string, string | null> }
   received?: { method?: string }
+  answer?: object
+  /** What a browser asked it for, back from a sign-in. */
+  browser?: string
 }
 
 /** What the scripted agent wrote down beside its scenario, empty until it has started. */
 export const traceIn = (dir: string): TraceEntry[] => {
   const file = join(dir, 'trace.jsonl')
-  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as TraceEntry) : []
+  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').slice(0, -1).map((line) => JSON.parse(line) as TraceEntry) : []
 }
 
 /** Proves that no process of the scripted agent outlived the test, and ends it when one did. */
@@ -49,10 +52,16 @@ export function assertGone(t: TestContext, dir: string): void {
 
 /**
  * The administrator's routes on the real service, database, secret store, check and error handler.
- * Only the sessions are a stand-in, which nothing uses. The account comes from a header, and each
- * call without one is anonymous.
+ * Only the sessions are a stand-in, which nothing uses, and no other machine answers. The account
+ * comes from a header, and each call without one is anonymous.
  */
 export async function acpRoutes(t: TestContext) {
+  const realFetch = globalThis.fetch
+  // A sign-in relays an address of this machine.
+  t.mock.method(globalThis, 'fetch', async (input: string | URL, init?: RequestInit) => {
+    if (['127.0.0.1', 'localhost', '[::1]'].includes(new URL(input).hostname)) return realFetch(input, init)
+    throw new Error('no network in this test')
+  })
   const dir = await mkdtemp(join(tmpdir(), 'sillage-acp-routes-'))
   const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
   runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
@@ -64,7 +73,9 @@ export async function acpRoutes(t: TestContext) {
   const root = join(dir, 'acp-agents')
   config.paths = { ...config.paths, data: dir, agents: join(dir, 'agents'), acpAgents: root }
   const secrets = new SecretStore(db, randomBytes(32))
-  const agents = new AcpAgents({ db, root, secrets, check: checkAgent, sessions: () => ({ releaseAgent: async () => {}, prepareCliUpdate: async () => () => {} }) })
+  /** Agents whose idle sessions had to stop. */
+  const released: AgentKind[] = []
+  const agents = new AcpAgents({ db, root, secrets, check: checkAgent, sessions: () => ({ releaseAgent: async (key) => { released.push(key) }, prepareCliUpdate: async () => () => {} }) })
   const installer = new CliInstaller(config.paths.agents)
 
   const { logger, lines } = logCapture()
@@ -79,7 +90,7 @@ export async function acpRoutes(t: TestContext) {
   registerAgentRoutes(app, ctx, { registry: createAgentRegistry(config, {}, agents), installer, acpAgents: agents, accounts: testAccounts(db, config) })
   registerSecretRoutes(app, ctx, secrets)
   registerAcpAgentRoutes(app, agents)
-  registerAcpSignInRoutes(app)
+  registerAcpSignInRoutes(app, agents)
   registerAcpRegistryRoutes(app)
   t.after(async () => {
     await app.close()
@@ -119,5 +130,5 @@ export async function acpRoutes(t: TestContext) {
     id: agent, projectId: null, userId: 'member', title: 'x', agent, config: '{}', status: 'idle', createdAt: 1, updatedAt: 1,
   }).run()
   const starts = () => traceIn(dir).filter((entry) => entry.launch).length
-  return { dir, root, db, secrets, agents, routes, lines, call, refusal, launch, add, stored, converse, starts, trace: () => traceIn(dir) }
+  return { dir, root, db, secrets, agents, released, routes, lines, call, refusal, launch, add, stored, converse, starts, trace: () => traceIn(dir) }
 }

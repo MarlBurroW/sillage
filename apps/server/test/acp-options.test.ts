@@ -100,7 +100,7 @@ async function opened(t: TestContext, scenario: object) {
       assert.deepEqual(given, config(chosen), 'what was chosen is left as it was')
       return applied
     },
-    calls: async () => (await readFile(join(dir, 'trace.jsonl'), 'utf8')).trim().split('\n').flatMap((line) => {
+    calls: async () => (await readFile(join(dir, 'trace.jsonl'), 'utf8')).split('\n').slice(0, -1).flatMap((line) => {
       const { method, params } = fields(fields(JSON.parse(line)).received)
       if (typeof method !== 'string' || !method.startsWith('session/set_')) return []
       const { sessionId, ...rest } = fields(params)

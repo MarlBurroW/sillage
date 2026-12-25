@@ -265,7 +265,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   lifecycle.add({ name: 'quotas', start: () => quotas.start(), stop: () => quotas.stop() })
   registerAgentRoutes(app, ctx, { registry, installer: cliInstaller, acpAgents, accounts, prices, quotas })
   registerAcpAgentRoutes(app, acpAgents)
-  registerAcpSignInRoutes(app)
+  registerAcpSignInRoutes(app, acpAgents)
   registerAcpRegistryRoutes(app)
   registerQuotaRoutes(app, ctx, quotas, accounts)
   registerMcpRoutes(app, ctx, (serverId, formerProjectId) => sessions.reloadMcpServer(serverId, formerProjectId), { log, secrets, sessions }, oauth)

@@ -17,10 +17,10 @@ export const REDACTED = '[redacted]'
  * an MCP server, `secrets` of an install answer, `keys` of a push subscription.
  * `key` and `value` alone are the API key of a provider and the value of a secret.
  * `args`, `signInArgs` and `command`, where a whole command line may be pasted, may hold one that
- * nothing tells from an ordinary argument.
+ * nothing tells from an ordinary argument. `data` is what someone types in the terminal of a sign-in.
  */
 const SENSITIVE_KEY =
-  /pass(word|wd|phrase)|secret|token|api_?key|private_?key|credential|authori[sz]ation|cookie|^auth$|^(key|keys|value|values|env|headers|code|command|args|signInArgs)$/i
+  /pass(word|wd|phrase)|secret|token|api_?key|private_?key|credential|authori[sz]ation|cookie|^auth$|^(key|keys|value|values|env|headers|code|command|args|signInArgs|data)$/i
 
 /** Credentials recognisable by their prefix, wherever they sit (a free-text field). */
 const SECRET_VALUE = /^(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{20,}|xox[abprs]-[\w-]{10,}|AKIA[A-Z0-9]{16}|Bearer\s+\S+)/
@@ -40,7 +40,9 @@ const MAX_ITEMS = 20
 export function redactSensitive(input: unknown, depth = 0): unknown {
   if (typeof input === 'string') {
     if (SECRET_VALUE.test(input)) return REDACTED
-    return input.length > MAX_STRING ? `${input.slice(0, MAX_STRING)}… [+${input.length - MAX_STRING} chars]` : input
+    // The address a sign-in ended on, pasted back, holds its code. Cut first: anybody can send 2 MB of parameters.
+    const shown = redactUrl(input.slice(0, MAX_STRING))
+    return input.length > MAX_STRING ? `${shown}… [+${input.length - MAX_STRING} chars]` : shown
   }
   if (input === null || typeof input !== 'object') return input
   // A pathological nesting must not cost a stack.

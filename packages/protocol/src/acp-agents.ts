@@ -322,9 +322,12 @@ const terminalSizeSchema = z.object({
 })
 
 export const startAcpSignInBodySchema = terminalSizeSchema.partial().extend({
+  /** One of `authMethods`, or empty for the command the administrator gave (`signInArgs`). */
   methodId: z.string(),
   /** `env` method: what was typed, by variable. */
-  values: z.record(envNameSchema, z.string()).optional(),
+  values: z.record(envNameSchema, processText(z.string())).optional(),
+  /** Stored secrets these values may overwrite, beside those only this agent uses. */
+  replaceSecrets: z.array(secretNameSchema).optional(),
 }).strict()
 export type StartAcpSignInBody = z.infer<typeof startAcpSignInBodySchema>
 
@@ -341,7 +344,7 @@ export const acpSignInCallbackBodySchema = z.object({ url: z.string().max(8192) 
 export interface AcpSignInDto {
   methodId: string
   phase: 'running' | 'checking' | 'done' | 'failed'
-  /** `done` only. False when the agent already opened sessions before: nothing proves the key yet. */
+  /** `done` only. False when the agent already opened sessions before, or changed meanwhile: nothing proves the key yet. */
   proven: boolean
   /** `terminal` only: the current screen as text, never journaled nor logged. */
   screen: { rows: string[]; columns: number } | null

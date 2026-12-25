@@ -103,8 +103,9 @@ test('every route of the administrator refuses a member and whoever is not signe
   const starts = h.starts()
   const routes = h.routes.filter(({ url }) => url.startsWith('/api/acp-'))
   assert.deepEqual(routes.filter(({ method }) => method !== 'HEAD').map(({ method, url }) => `${method} ${url}`).sort(), [
-    'DELETE /api/acp-agents/:key', 'GET /api/acp-agents', 'GET /api/acp-agents/:key/sign-in', 'GET /api/acp-registry', 'PATCH /api/acp-agents/:key',
-    'POST /api/acp-agents', 'POST /api/acp-agents/:key/check', 'POST /api/acp-agents/:key/restore', 'POST /api/acp-agents/test',
+    'DELETE /api/acp-agents/:key', 'DELETE /api/acp-agents/:key/sign-in', 'GET /api/acp-agents', 'GET /api/acp-agents/:key/sign-in', 'GET /api/acp-registry',
+    'PATCH /api/acp-agents/:key', 'POST /api/acp-agents', 'POST /api/acp-agents/:key/check', 'POST /api/acp-agents/:key/restore',
+    'POST /api/acp-agents/:key/sign-in', 'POST /api/acp-agents/:key/sign-in/callback', 'POST /api/acp-agents/:key/sign-in/input', 'POST /api/acp-agents/test',
   ])
   // Bodies each route accepts: the account is what refuses. A read again starts the agent too.
   const bodies: Record<string, object> = {

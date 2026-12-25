@@ -33,7 +33,7 @@ const check: AcpCheck = async ({ revision }) => ({
     outcome: 'ready', ms: 0,
     handshake: { revision, at: 0, outcome: 'ready', agent: { name: 'scripted', title: 'Scripted agent', version: '1.0.0' }, capabilities: null, authMethods: [], options: [], commands: [] },
   },
-  signInForms: [],
+  announced: null,
 })
 
 /** Sessions of an added agent, « Goose », with the daemon's own parts from the database to the process. Only its check is a stand-in. */
@@ -101,6 +101,6 @@ export async function acpSessions(t: TestContext) {
     await sessions.sendMessage(id, `message-${++sent}`, text)
     await until(() => ended() > before && row(id).status === 'idle', `the turn of “${text}”`)
   }
-  const trace = async () => (await readFile(join(dir, 'trace.jsonl'), 'utf8')).split('\n').filter(Boolean).map((line) => JSON.parse(line) as TraceEntry)
+  const trace = async () => (await readFile(join(dir, 'trace.jsonl'), 'utf8')).split('\n').slice(0, -1).map((line) => JSON.parse(line) as TraceEntry)
   return { dir, cwd, db, config, log, secrets, gitCredentials, agents, registry, sessions, launch, add, converse, journal, until, row, say, trace }
 }

@@ -60,10 +60,10 @@ const ready = (revision: number, version = '1.0.0'): AcpCheckResult & { check: {
     ms: 1,
     handshake: { revision, at: 5, outcome: 'ready', agent: { name: 'goose', title: 'Goose', version }, capabilities: ABILITIES, authMethods: [], options: OPTIONS, commands: COMMANDS },
   },
-  signInForms: [FORM],
+  announced: { agent: { name: 'goose', title: 'Goose', version }, capabilities: ABILITIES, authMethods: [], signInForms: [FORM] },
 })
 const failed = (message: string): AcpCheckResult => ({
-  check: { outcome: 'failed', ms: 1, failure: { at: 7, code: 'acp_start_failed', stage: 'start', message, stderr: 'trace' } }, signInForms: [],
+  check: { outcome: 'failed', ms: 1, failure: { at: 7, code: 'acp_start_failed', stage: 'start', message, stderr: 'trace' } }, announced: null,
 })
 
 function deferred<T = void>() {
@@ -286,7 +286,7 @@ test('a check that fails says why and keeps the last answer', async (t) => {
   assert.deepEqual(await outcome(failed('No model')), {
     state: 'check_failed', failure: { at: 7, code: 'acp_start_failed', stage: 'start', message: 'No model', stderr: 'trace' }, options: OPTIONS, forms: [FORM],
   })
-  const protocol = await outcome({ check: { outcome: 'protocol', ms: 1, offered: 2 }, signInForms: [] })
+  const protocol = await outcome({ check: { outcome: 'protocol', ms: 1, offered: 2 }, announced: null })
   assert.deepEqual([protocol.state, protocol.failure?.code, protocol.options], ['check_failed', 'acp_protocol_unsupported', OPTIONS])
   const signIn = ready(1)
   assert.equal((await outcome({ ...signIn, check: { ...signIn.check, outcome: 'sign_in', handshake: { ...signIn.check.handshake, outcome: 'sign_in' } } })).state, 'sign_in_required')
