@@ -236,6 +236,14 @@ export async function mountComponent(page, modulePath, props = {}, options = {})
   }
 }
 
+/** Pastes `text` into a field, which Playwright only types or fills. */
+export const paste = (field, text) => field.evaluate((node, text) => {
+  const clipboardData = new DataTransfer()
+  clipboardData.setData('text/plain', text)
+  node.focus()
+  node.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+}, text)
+
 /** What the forms of the app sent and the page still holds, passwords included: only React leads to its query client. */
 export const sentAndKept = (page) => page.evaluate(() => {
   const root = document.querySelector('#root')

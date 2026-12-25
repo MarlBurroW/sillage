@@ -1,7 +1,7 @@
 import { KeyRound, Plus, ShieldCheck, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { voiceSecrets, type Secret } from '@sillage/protocol'
-import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
+import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, ValueInput } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { useAppSettings } from '../lib/app-settings'
@@ -31,6 +31,7 @@ export function SecretsSettingsPage() {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [value, setValue] = useState('')
+  const valueId = useId()
 
   if (!isAdmin) {
     return (
@@ -91,16 +92,11 @@ export function SecretsSettingsPage() {
           autoFocus
           required
         />
-        <Field
-          label={t('secrets.value.label')}
-          hint={t('secrets.value.hint')}
-          type="password"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          // The browser password manager has nothing to save here.
-          autoComplete="off"
-          required
-        />
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={valueId} className="text-sm font-medium text-ink-soft">{t('secrets.value.label')}</label>
+          <ValueInput id={valueId} hidden value={value} onValue={setValue} aria-describedby={`${valueId}-hint`} required />
+          <p id={`${valueId}-hint`} className="text-xs text-ink-faint">{t('secrets.value.hint')}</p>
+        </div>
         {errorOf(putSecret.error) ? <Banner>{errorOf(putSecret.error)}</Banner> : null}
       </FormDialog>
     </div>

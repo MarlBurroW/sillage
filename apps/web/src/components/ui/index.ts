@@ -8,6 +8,7 @@ export { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, Con
 export { Fact } from './Fact'
 export { Field, inputClass } from './Field'
 export { PasswordField } from './PasswordField'
+export { ValueInput } from './ValueInput'
 export {
   Menu,
   MenuCheckboxItem,
