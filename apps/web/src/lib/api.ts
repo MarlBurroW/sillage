@@ -1,16 +1,17 @@
 import { UNREADABLE_HEADER, type ApiError } from '@sillage/protocol'
-import { translate, translateError } from './i18n'
+import { translate, translateError, type MessageParams } from './i18n'
 
 /**
  * API error as displayed in the UI. Translate at construction in this single location: every call
  * goes through `request`, so components displaying `err.message` need no i18n knowledge. Keep
- * `code` exposed for callers handling specific cases instead of displaying text.
+ * `code` and `params` exposed for callers handling specific cases instead of displaying text.
  */
 export class ApiRequestError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly params: MessageParams = {},
   ) {
     super(message)
     this.name = 'ApiRequestError'
@@ -43,6 +44,7 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
       error
         ? translateError(error.code, error.message, error.params)
         : translate('error.http', { status: response.status }),
+      error?.params,
     )
   }
 

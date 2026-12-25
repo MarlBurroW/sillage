@@ -165,6 +165,12 @@
         "reason": "Only a CLI whose modes Sillage knows can be held to reading: the refusal is about being an added agent, and narrows the configuration for the policy."
       }
     ],
+    "apps/web/src/App.tsx": [
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "The address of an added agent's page is its key: the server alone knows which exist, so no route names them. Any other word there is an address the router does not know."
+      }
+    ],
     "apps/web/src/components/ApiTokenPermissionsEditor.tsx": [
       {
         "comparison": "config.agent !== 'claude'",
@@ -230,6 +236,18 @@
       {
         "comparison": "applied?.agent !== 'claude'",
         "reason": "Same narrowing as above, for the applied configuration."
+      }
+    ],
+    "apps/web/src/components/cli-settings/DefaultsTab.tsx": [
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "An option set over ACP may become the agent's own default on the machine. Nobody checked it for a program Sillage does not know, and the page says so."
+      }
+    ],
+    "apps/web/src/components/cli-settings/GeneralTab.tsx": [
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "A built-in CLI has a version Sillage targets and options of its own. An added agent has a definition an administrator wrote, with its check and its removal: another tab."
       }
     ],
     "apps/web/src/lib/account-name.ts": [

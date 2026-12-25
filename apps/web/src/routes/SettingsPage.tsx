@@ -1,4 +1,4 @@
-import { AppWindow, Archive, AudioLines, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, Terminal, TimerReset, ToggleRight, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
+import { AppWindow, Archive, AudioLines, Bell, BookOpen, Bot, Boxes, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, Terminal, TimerReset, ToggleRight, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { agentLabel, agentMeta } from '../lib/agent-identities'
@@ -8,7 +8,7 @@ import { builtinAgentSchema, cliSettingsPath, foldForMatch, VOICE_PROVIDER_IDS, 
 import { useInstance } from '../lib/instance'
 import { useCurrentUser } from '../lib/session'
 import { availabilityOf, cliNeedsUpdate, useAgentAvailability } from '../lib/agents'
-import { CLI_PAGE_LAYOUT } from '../lib/cli-settings'
+import { CLI_PAGE_LAYOUT, addedAgentPages } from '../lib/cli-settings'
 import { useVersionInfo } from '../lib/system'
 import { UpdateDot } from '../components/UpdateDot'
 import { AgentIcon } from '../components/AgentIcon'
@@ -49,12 +49,24 @@ export function sectionLabel(section: SectionName, t: ReturnType<typeof useTrans
   return section.label ?? t(section.labelKey)
 }
 
+/** Where an administrator adds agents. Those of the server are listed just before it, for everyone. */
+const OTHER_AGENTS = 'other-agents'
+
+const addedAgentSection = (agent: AgentKind): Section => ({
+  to: agent,
+  group: 'agents',
+  label: agentLabel(agent),
+  descriptionKey: 'acp.settings.page',
+  keywords: (t) => [agentMeta(agent).vendor, t('settings.section.cliPage.keywords')].join(' '),
+  icon: <AgentIcon agent={agent} size={16} />,
+})
+
 /**
- * Categories visible to this user on this instance. Shared with search, which must not suggest
- * categories hidden by the page.
+ * Categories visible to this user on this instance, `added` being the agents an administrator added
+ * to it. Shared with search, which must not suggest categories hidden by the page.
  */
-export function visibleSections(isAdmin: boolean, capabilities: InstanceCapabilities | undefined): Section[] {
-  return SECTIONS.filter(
+export function visibleSections(isAdmin: boolean, capabilities: InstanceCapabilities | undefined, added: readonly AgentKind[] = []): Section[] {
+  return SECTIONS.flatMap((section) => (section.to === OTHER_AGENTS ? [...added.map(addedAgentSection), section] : [section])).filter(
     (section) =>
       (!section.adminOnly || isAdmin) && (!section.requires || (capabilities?.[section.requires] ?? true)),
   )
@@ -155,6 +167,15 @@ const SECTIONS: Section[] = [
     icon: <AgentIcon agent={agent} size={16} />,
     agent,
   })),
+  {
+    to: OTHER_AGENTS,
+    group: 'agents',
+    labelKey: 'acp.settings.title',
+    descriptionKey: 'acp.settings.description',
+    keywords: (t) => t('acp.settings.keywords'),
+    icon: <Boxes size={16} />,
+    adminOnly: true,
+  },
   {
     to: 'limites',
     group: 'agents',
@@ -302,14 +323,14 @@ export function SettingsLayout() {
   const { data: user } = useCurrentUser()
   const { data: versionInfo } = useVersionInfo()
   // Same rule as the rail's notice (`useCliUpdateNotice`), per CLI: the dot sits on the CLI to update.
-  const { data: availability } = useAgentAvailability(user?.isAdmin === true)
+  const { data: availability } = useAgentAvailability()
   const cliToUpdate = (agent: AgentKind | undefined) => {
     const entry = user?.isAdmin === true ? availabilityOf(availability?.agents, agent) : undefined
     return entry !== undefined && cliNeedsUpdate(entry)
   }
   const { pathname } = useLocation()
   const { data: instance } = useInstance()
-  const sections = visibleSections(Boolean(user?.isAdmin), instance?.capabilities)
+  const sections = visibleSections(Boolean(user?.isAdmin), instance?.capabilities, addedAgentPages(availability?.agents))
   const [query, setQuery] = useState('')
   const terms = foldForMatch(query).trim().split(/\s+/).filter(Boolean)
   const filtered = sections.filter((entry) => {

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { mcpServers } from '@sillage/db'
-import type { AcpAgentDto, AcpCheckDto, AcpLaunch, SecretListDto } from '@sillage/protocol'
+import { acpSecretName, type AcpAgentDto, type AcpCheckDto, type AcpLaunch, type SecretListDto } from '@sillage/protocol'
 import { acpRoutes, GOOSE } from './acp-routes-support.js'
 
 const PLAIN = { command: process.execPath, args: ['--acp'] }
@@ -68,6 +68,23 @@ test('a stored secret is replaced only by a request that names it, whatever uses
   assert.equal((await h.call('POST', `/api/acp-agents/${GOOSE}/restore`, { ...again, secrets: { ACP_GOOSE_API_KEY: 'fourth-value' } })).status, 201)
   await h.agents.check(GOOSE)
   assert.equal(h.received(), 'fourth-value')
+})
+
+test('the secret made for a variable goes with its agent, however long its name', async (t) => {
+  const h = await acpRoutes(t)
+  // Two that start alike past what the name of a secret may hold.
+  const long = 'A_PROVIDER_WITH_A_NAME_THAT_TAKES_A_WHOLE_LINE_OF_THE_FORM_API_KEY'
+  const variables = ['GOOSE_API_KEY', long, `${long}_2`]
+  const names = variables.map((variable) => acpSecretName(GOOSE, variable))
+  assert.equal(names[0], 'ACP_GOOSE_GOOSE_API_KEY')
+  assert.equal(new Set(names).size, 3)
+
+  const env = Object.fromEntries(variables.map((variable, index) => [variable, refer(names[index]!)]))
+  await h.add(await h.launch({}, { env }), { secrets: Object.fromEntries(names.map((name) => [name, 'x'])) })
+  h.secrets.put('MINE', 'x')
+  assert.deepEqual(names.map((name) => h.secrets.has(name)), [true, true, true])
+  assert.equal((await h.call('DELETE', `/api/acp-agents/${GOOSE}`)).status, 204)
+  assert.deepEqual([...names, 'MINE'].map((name) => h.secrets.has(name)), [false, false, false, true])
 })
 
 test('a secret written in clear is refused wherever a definition is given, and what only looks like one is not', async (t) => {

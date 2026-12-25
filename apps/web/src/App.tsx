@@ -1,7 +1,7 @@
 import { useTranslate } from './lib/i18n'
 import { Suspense, useEffect } from 'react'
 import { lazyWithReload } from './lib/lazy-reload'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { PageNotFound } from './components/PageLoading'
 import { dismissBootMark } from './lib/boot-mark'
@@ -14,7 +14,7 @@ import { DraftConversationPage } from './routes/DraftConversationPage'
 import { HomePage } from './routes/HomePage'
 import { LoginPage } from './routes/LoginPage'
 import { LinkBrowserPage } from './routes/LinkBrowserPage'
-import { builtinAgentSchema, newConversationPath, USER_BROWSER_LINK_BROWSER_PATH, type AgentKind } from '@sillage/protocol'
+import { builtinAgentSchema, isAcpAgent, newConversationPath, USER_BROWSER_LINK_BROWSER_PATH, type AgentKind } from '@sillage/protocol'
 import { BoardPage } from './routes/BoardPage'
 import { ProjectPage } from './routes/ProjectPage'
 import { NewProjectPage } from './routes/NewProjectPage'
@@ -56,6 +56,7 @@ const RemoteAccessSettingsPage = lazyWithReload(() => import('./routes/RemoteAcc
 const GeneralSection = lazyWithReload(() => import('./routes/GeneralSection').then((module) => ({ default: module.GeneralSection })))
 const AppearanceSection = lazyWithReload(() => import('./routes/AppearanceSection').then((module) => ({ default: module.AppearanceSection })))
 const CliSettingsPage = lazyWithReload(() => import('./routes/CliSettingsPage').then((module) => ({ default: module.CliSettingsPage })))
+const OtherAgentsPage = lazyWithReload(() => import('./routes/OtherAgentsPage').then((module) => ({ default: module.OtherAgentsPage })))
 const VoiceSettingsPage = lazyWithReload(() => import('./routes/VoiceSettingsPage').then((module) => ({ default: module.VoiceSettingsPage })))
 const McpSettingsPage = lazyWithReload(() => import('./routes/McpSettingsPage').then((module) => ({ default: module.McpSettingsPage })))
 const InstructionsSettingsPage = lazyWithReload(() => import('./routes/InstructionsSettingsPage').then((module) => ({ default: module.InstructionsSettingsPage })))
@@ -102,6 +103,12 @@ function OnboardingExit() {
 function NotFoundRoute() {
   const t = useTranslate()
   return <PageNotFound title={t('notFound.page')} menu={false} />
+}
+
+/** The page of an agent an administrator added: which ones exist is known by the server alone, so no route names them. */
+function AddedAgentRoute() {
+  const { agent = '' } = useParams()
+  return isAcpAgent(agent) ? <Suspense fallback={null}><CliSettingsPage key={agent} agent={agent} /></Suspense> : <NotFoundRoute />
 }
 
 /** Inside the boundary of a lazy first screen: takes the startup mark away once it is there. */
@@ -232,6 +239,8 @@ export function App() {
             {builtinAgentSchema.options.map((agent) => (
               <Route key={agent} path={agent} element={<Suspense fallback={null}><CliSettingsPage key={agent} agent={agent} /></Suspense>} />
             ))}
+            <Route path="other-agents" element={<Suspense fallback={null}><OtherAgentsPage /></Suspense>} />
+            <Route path=":agent" element={<AddedAgentRoute />} />
             {/* Where CLI settings lived before each CLI had its page: links in notifications, guides and bookmarks. */}
             <Route path="cli" element={<LegacyCliSettingsRedirect tab="defaults" />} />
             <Route path="cli-versions" element={<LegacyCliSettingsRedirect tab="general" />} />

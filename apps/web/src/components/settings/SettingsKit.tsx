@@ -51,7 +51,7 @@ export function SettingsHeader({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 items-center gap-x-2">
           {icon ? <span aria-hidden className="flex shrink-0 items-center">{icon}</span> : null}
-          <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+          <h2 className="min-w-0 text-lg font-semibold tracking-tight break-words">{title}</h2>
           {hint ? <InfoHint label={title}>{hint}</InfoHint> : null}
           {badge}
         </div>

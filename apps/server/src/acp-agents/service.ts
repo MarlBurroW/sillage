@@ -6,6 +6,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { acpAgents, conversations, mcpServers, type Db } from '@sillage/db'
 import {
   acpLaunchSchema,
+  agentSlug,
   referencedSecrets,
   type AcpAgentDto,
   type AcpAgentKey,
@@ -34,7 +35,7 @@ import { secretUses } from '../secrets/uses.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { agentNotFound } from './known.js'
 import { assertLaunch } from './launch-rules.js'
-import { AcpAgentStore, agentSlug, type AcpAgent } from './store.js'
+import { AcpAgentStore, type AcpAgent } from './store.js'
 import { AcpTombstone } from './tombstone.js'
 
 /**

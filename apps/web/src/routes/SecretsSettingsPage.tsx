@@ -1,13 +1,12 @@
 import { KeyRound, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
-import { voiceSecrets, type Secret } from '@sillage/protocol'
+import type { Secret } from '@sillage/protocol'
 import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, ValueInput } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
-import { useAppSettings } from '../lib/app-settings'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
-import { useDeleteSecret, usePutSecret, useSecrets } from '../lib/secrets'
+import { useDeleteSecret, usePutSecret, useSecretUsers, useSecrets } from '../lib/secrets'
 import { useCurrentUser } from '../lib/session'
 
 /**
@@ -107,9 +106,7 @@ function SecretRow({ secret }: { secret: Secret }) {
   const t = useTranslate()
   const deleteSecret = useDeleteSecret()
   const [confirming, setConfirming] = useState(false)
-  const { data: settings } = useAppSettings()
-  // Voice is not an MCP server, but deleting its key silences it just as surely.
-  const usedBy = [...secret.usedBy, ...(settings && voiceSecrets(settings.voice).includes(secret.name) ? [t('settings.section.voice')] : [])]
+  const usedBy = useSecretUsers()(secret)
 
   return (
     <SettingsRow

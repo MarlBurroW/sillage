@@ -11,7 +11,7 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; steps A to F (lots 1 to 13 and 15) are built and reviewed, the others are to
+**Status: contract; steps A to F and lot 14 (lots 1 to 15) are built and reviewed, the others are to
 do.** It binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
 `packages/db/src/`, `S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
 
@@ -497,16 +497,18 @@ Validation logs mask these three fields whole, by their names: the command and t
 are masked too. They also mask the names typed under `env` and `secrets` in the path of what was refused,
 one of them being `NAME=value` when a line is pasted there. The answer keeps that path, for whoever typed it.
 
-A null character is refused in a definition and in the secrets typed with it. The secrets page takes any
-value: at the start of the agent, the failure names the variable, where Node's own error would repeat the
-value.
+A null character is refused in a definition and in the secrets typed with it.
+The secrets page takes any value: at the start of the agent, the failure names the variable, where Node's own
+error would repeat the value.
 
 The form writes the value through the `secrets` map and keeps the reference. It proposes a name that
 belongs to the agent, `ACP_GOOSE_OPENAI_API_KEY` under the variable `OPENAI_API_KEY`, cut with a short
 digest past 64 characters, or an existing secret chosen in the list. **A name already stored is never
 overwritten in passing**: the answer is `409 agent_secret_exists`, with the names and what uses them
 (`names` and `usedBy`, two texts joined by commas), unless the request lists them in `replaceSecrets`.
-`usedBy` in `GET /api/secrets` names the agents too.
+`usedBy` in `GET /api/secrets` names the agents too. A variable taken out of a definition leaves its secret
+in the store, for whoever puts it back: the secrets page deletes it, and a removal of the agent, which only
+takes the ones the agent still refers to, does not.
 
 Everything Sillage shows or logs from an agent's stderr, exit reason, stray output or errors first
 replaces the resolved values, and those of the MCP servers it was given, with `{{secret.NAME}}` or
@@ -1090,7 +1092,8 @@ An instance without added agents shows one new thing: an entry in the administra
   off, remove. *Defaults* (everyone). No Accounts tab.
 - **Dialogs** follow `SettingsKit` and the OpenCode provider dialogs. A secret field shows "Saved"
   and "Replace", never a value; replacing a secret something else uses names what uses it. "Check"
-  runs before "Save" and reports one of four sentences.
+  runs before "Save" and reports one of four sentences. A refusal is said beside what it is about: the
+  command and its arguments, the environment, otherwise the end of the form.
 
 | Place | Added agents |
 | --- | --- |
@@ -1512,11 +1515,18 @@ parallel lots never meet in `catalog-en.ts`.
 - **Files:** `A/components/acp-agents/{AgentList,AgentGeneral,CommandDialog,EnvironmentFields,CheckResult,RemoveDialog}.tsx`,
   `A/lib/acp-agents.ts`, `A/routes/{SettingsPage,CliSettingsPage,OtherAgentsPage}.tsx`,
   `A/lib/cli-settings.ts`, `A/components/cli-settings/{GeneralTab,DefaultsTab}.tsx`, `A/App.tsx`,
-  `acp-settings-{en,fr}.ts`.
+  `acp-settings-{en,fr}.ts`, `A/lib/{api,secrets}.ts` and `A/routes/SecretsSettingsPage.tsx` (parameters of a
+  refusal, what uses a secret), `A/components/CommandPalette.tsx`, `A/components/mcp/McpServerForm.tsx` (its rows,
+  shared), `A/components/ui/ValueInput.tsx` (new: a value that keeps its lines, shared with the secrets page),
+  `A/components/settings/SettingsKit.tsx` (a long name in a title),
+  `P/{api,acp-agents}.ts` and `S/acp-agents/store.ts` (the key and the names of its secrets, computed
+  the same way by the form and the server), `scripts/acp-agents-ui-check.mjs` (`pnpm test:acp-agents-ui`),
+  `scripts/{cli-settings-ui-check,settings-menu-flow}.mjs` (the new entry), matching tests.
 - **Work:** list, page per agent, add a command, edit, withheld variables, secrets with their
   replacement, check and last failure, turn off, remove, restore.
 - **Tests:** what a member sees; the four outcomes; a secret field after save; a secret already used
-  elsewhere.
+  elsewhere; what a form does not show, or nobody touched, saved as it was; the place of each refusal; a double
+  click; a turn that starts, a switch turned off or an agent removed meanwhile; a value of several lines.
 - **Accepted when** an administrator adds the scripted agent, checks it and starts a conversation from
   the interface at 1440 and 390 pixels.
 
@@ -1612,9 +1622,9 @@ parallel lots never meet in `catalog-en.ts`.
   `scripts/acp-agents-ui-check.mjs`, `scripts/checks/manifest.mjs` (tier `local`), `package.json`,
   `docs/{ACP-AGENTS,ARCHITECTURE,install,desktop,windows,features}.md`, `docs/guide/{en,fr}/*`,
   `.agents/skills/integrate-cli/**`, `README.md`.
-- **Work:** import; `test:acp-agents-ui` in both languages at 1440 and 390 pixels, on Server and Desktop:
-  add, check, sign in with a dropped socket, converse, turn off, remove, read the old conversation; the
-  guide page; this document turned from contract to description.
+- **Work:** import; `test:acp-agents-ui`, which lot 14 began, in both languages at 1440 and 390 pixels, on
+  Server and Desktop: add, check, sign in with a dropped socket, converse, turn off, remove, read the old
+  conversation; the guide page; this document turned from contract to description.
 - **Tests:** an agent that lists every folder's sessions: those of another project are neither shown nor
   importable by their ID, and no `session/load` leaves for them.
 - **Accepted when** the new check, `test:cli-settings-ui`, `test:composer-ui` and

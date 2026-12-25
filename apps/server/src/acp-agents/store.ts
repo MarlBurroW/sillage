@@ -1,11 +1,11 @@
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import { acpAgents, apiTokens, conversations, scheduledTasks, type AcpAgentRow, type Db } from '@sillage/db'
 import {
+  acpAgentKey,
   acpLaunchSchema,
   acpOptionSchema,
   agentMarkSchema,
   slashCommandSchema,
-  slugifyProjectName,
   type AcpAgentKey,
   type AcpFailure,
   type AcpHandshake,
@@ -127,14 +127,6 @@ function readAgent(row: AcpAgentRow): AcpAgent {
   }
 }
 
-/** What a key holds after `acp-` (`ACP_AGENT_KEY`). */
-const MAX_SLUG_CHARS = 40
-
-/** The slug a typed name, or a registry ID, asks for. */
-export function agentSlug(name: string): string {
-  return slugifyProjectName(name).slice(0, MAX_SLUG_CHARS).replace(/-$/, '') || 'agent'
-}
-
 /** The rows of `acp_agents`, kept in memory: every screen and every start reads them. */
 export class AcpAgentStore {
   private readonly agents: Map<AcpAgentKey, AcpAgent>
@@ -172,8 +164,7 @@ export class AcpAgentStore {
    */
   freeKey(slug: string): AcpAgentKey {
     for (let n = 1; ; n++) {
-      const suffix = n === 1 ? '' : `-${n}`
-      const key: AcpAgentKey = `acp-${slug.slice(0, MAX_SLUG_CHARS - suffix.length)}${suffix}`
+      const key = acpAgentKey(slug, n)
       if (this.agents.has(key)) continue
       const { conversations, tokens, schedules } = this.uses(key)
       if (conversations + tokens + schedules === 0) return key

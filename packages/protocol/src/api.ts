@@ -167,6 +167,20 @@ export function slugifyProjectName(name: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
+/** What the key of an added agent holds after `acp-` (`ACP_AGENT_KEY`). */
+const MAX_AGENT_SLUG_CHARS = 40
+
+/** The slug a typed name, or a registry ID, asks for. */
+export function agentSlug(name: string): string {
+  return slugifyProjectName(name).slice(0, MAX_AGENT_SLUG_CHARS).replace(/-$/, '') || 'agent'
+}
+
+/** The `n`th key of a slug: `acp-goose`, then `acp-goose-2`, `acp-goose-3`… while the others are taken. */
+export function acpAgentKey(slug: string, n: number): AcpAgentKey {
+  const suffix = n === 1 ? '' : `-${n}`
+  return `acp-${slug.slice(0, MAX_AGENT_SLUG_CHARS - suffix.length)}${suffix}`
+}
+
 export const updateProjectBodySchema = z
   .object({
     name: z.string().min(1).max(120),

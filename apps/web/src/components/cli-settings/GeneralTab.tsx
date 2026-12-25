@@ -1,6 +1,7 @@
 import { Download, GitCommitHorizontal } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { DEFAULT_CLI_OPTIONS, type BuiltinAgent } from '@sillage/protocol'
+import { DEFAULT_CLI_OPTIONS, isAcpAgent, type AgentKind, type BuiltinAgent } from '@sillage/protocol'
+import { AgentGeneral } from '../acp-agents/AgentGeneral'
 import { SettingsGroup, SettingsRow } from '../settings/SettingsKit'
 import { Banner, Switch } from '../ui'
 import { agentLabel } from '../../lib/agent-identities'
@@ -14,7 +15,8 @@ import { CliVersionGroup } from './CliVersion'
  * What concerns the CLI itself rather than one conversation: which version runs, whether a missing
  * one is offered for installation, and the options it applies to every session it starts.
  */
-export function GeneralTab({ agent }: { agent: BuiltinAgent }) {
+export function GeneralTab({ agent }: { agent: AgentKind }) {
+  if (isAcpAgent(agent)) return <AgentGeneral agentKey={agent} />
   return (
     <div className="flex flex-col gap-4">
       <CliVersionGroup agent={agent} extra={<OfferInstallRow agent={agent} />} />

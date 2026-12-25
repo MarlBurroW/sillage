@@ -108,6 +108,7 @@ async function agentEntries(page) {
 const agentGroup = ({ admin }) => [
   // An administrator sees a dot on each CLI older than the version this release recommends.
   ...CLIS.map((cli) => ({ to: `/settings/${cli.agent}`, name: cli.label, icon: cli.label, dot: admin && cli.state === 'outdated' })),
+  ...(admin ? [{ to: '/settings/other-agents', name: t('acp.settings.title'), icon: null, dot: false }] : []),
   { to: '/settings/limites', name: t('settings.section.usageLimits'), icon: null, dot: false },
   ...(admin ? [{ to: '/settings/outils-agents', name: t('settings.section.agentTools'), icon: null, dot: false }] : []),
 ]

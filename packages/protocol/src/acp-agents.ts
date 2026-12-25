@@ -429,3 +429,20 @@ export function isSensitiveValue(value: string): boolean {
 export function isSensitiveVariable(name: string, value: string): boolean {
   return isSensitiveName(name) || (isSensitiveValue(value) && !PLUMBING.test(name.toUpperCase()))
 }
+
+/** What `secretNameSchema` accepts. */
+const MAX_SECRET_NAME_CHARS = 64
+
+/**
+ * The secret made for a variable of an agent: `ACP_GOOSE_OPENAI_API_KEY`. It starts with the agent's
+ * key, which tells the ones its removal deletes. A name too long ends with a digest of the whole, since
+ * two of them may start alike.
+ */
+export function acpSecretName(key: AcpAgentKey, variable: string): string {
+  const name = `${key.toUpperCase().replaceAll('-', '_')}_${variable}`
+  if (name.length <= MAX_SECRET_NAME_CHARS) return name
+  let digest = 0
+  for (let index = 0; index < name.length; index++) digest = (Math.imul(digest, 31) + name.charCodeAt(index)) >>> 0
+  const end = `_${digest.toString(16).toUpperCase().padStart(8, '0')}`
+  return name.slice(0, MAX_SECRET_NAME_CHARS - end.length) + end
+}

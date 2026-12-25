@@ -20,3 +20,8 @@ test('every CLI has General, Defaults and Accounts; OpenCode providers add two t
   assert.deepEqual(cliSettingsTabs('opencode', true), ['general', 'defaults', 'accounts', 'endpoints', 'models'])
   assert.deepEqual(cliSettingsTabs('claude', true), ['general', 'defaults', 'accounts'])
 })
+
+test('an added agent has General and Defaults, and a member only the settings that are theirs', () => {
+  assert.deepEqual(cliSettingsTabs('acp-goose', true), ['general', 'defaults'])
+  assert.deepEqual(cliSettingsTabs('acp-goose', false), ['defaults'])
+})

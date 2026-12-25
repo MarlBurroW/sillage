@@ -7,13 +7,16 @@ interface ValueInputProps extends Pick<InputHTMLAttributes<HTMLInputElement>, 'i
   onValue: (value: string) => void
   /** Shows dots in place of the text. */
   hidden: boolean
+  /** What a value of one line has to look like, and how to say it. */
+  pattern?: string
+  title?: string
 }
 
 /**
  * The value of a secret or of a variable. A field of one line would drop the line breaks of what is pasted, and
  * break a private key without a word: it turns into a field of several lines as soon as the value has some.
  */
-export function ValueInput({ value, onValue, hidden, autoFocus, className, ...props }: ValueInputProps) {
+export function ValueInput({ value, onValue, hidden, pattern, title, autoFocus, className, ...props }: ValueInputProps) {
   // Each of the two fields takes the focus from the other, once somebody has typed.
   const [typed, setTyped] = useState(false)
   const change = (next: string) => {
@@ -34,7 +37,7 @@ export function ValueInput({ value, onValue, hidden, autoFocus, className, ...pr
       className={cx(inputClass, 'resize-none py-2 font-mono', hidden && '[-webkit-text-security:disc]', className)} />
   ) : (
     // The browser's password manager has nothing to save here.
-    <input {...shared} type={hidden ? 'password' : 'text'} autoComplete="off"
+    <input {...shared} type={hidden ? 'password' : 'text'} pattern={pattern} title={title} autoComplete="off"
       onChange={(event) => change(event.target.value)} onPaste={paste} className={cx(inputClass, 'font-mono', className)} />
   )
 }
