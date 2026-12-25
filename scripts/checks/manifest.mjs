@@ -39,6 +39,7 @@ export const CHECKS = {
   'test:browser-profiles': { tier: 'local' },
   'test:browser-profiles-ui': { tier: 'local' },
   'test:browser-hand': { tier: 'local' },
+  'test:browser-tabs-ui': { tier: 'local' },
   'test:browser-orphans': { tier: 'local' },
   'test:browser-failures-ui': { tier: 'local' },
   'test:docker-browsers': { tier: 'host', needs: 'a Docker daemon and the built image' },

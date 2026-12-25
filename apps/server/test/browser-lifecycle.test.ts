@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import websocket from '@fastify/websocket'
 import Fastify from 'fastify'
 import { browserProfiles, conversationBrowserProfiles, conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
-import { DEFAULT_CLAUDE_CONFIG, type BrowserServerMessage } from '@sillage/protocol'
+import { browserClientMessageSchema, DEFAULT_CLAUDE_CONFIG, type BrowserServerMessage } from '@sillage/protocol'
 import { CdpConnection } from '../src/browser/cdp.js'
 import { directoriesInUse } from '../src/browser/chromium.js'
 import { BrowserManager, type BrowserOwner } from '../src/browser/manager.js'
@@ -236,6 +236,35 @@ describe('browsers', { skip: process.platform === 'win32' ? 'the stand-in is a s
     const second = agent('c1')
     await until('the next browser', () => second.received.length > 0)
     assert.equal(second.received[0]?.error, undefined)
+  })
+
+  test('a stalled picture cannot block a different tab or redirect typing into it', async (t) => {
+    const { browsers, conversation, watch } = await harness(t)
+    process.env.FAKE_CHROMIUM = 'stalled-picture'
+    const own = conversation('c1')
+    await browsers.openFor(own)
+    const panel = watch(own)
+    const state = () => panel.seen.findLast((message) => message.t === 'state')
+    await until('the first screenshot to stall', () => state()?.browser?.tabs[0]?.title === 'stalled')
+    const first = state()?.watching
+    assert.ok(first)
+    const started = performance.now()
+    const opened = panel.handle({ t: 'newTab', url: 'https://example.test/' })
+    await until('the second tab to draw', () => panel.seen.some((message) => message.t === 'frame'))
+    await opened
+    assert.ok(performance.now() - started < 3000, 'the second tab did not wait for the four-second screenshot timeout')
+    const second = state()?.watching
+    assert.ok(second && second !== first)
+    const frame = panel.seen.find((message) => message.t === 'frame')
+    assert.equal(frame?.targetId, second)
+    assert.equal(frame?.data, second)
+    const type = (watching: string, text: string) => panel.handle(browserClientMessageSchema.parse({ t: 'text', watching, text }))
+    await type(first, 'late')
+    await type(second, 'current')
+    const titles = panel.seen.flatMap((message) => message.t === 'state' ? message.browser?.tabs.map((tab) => tab.title) ?? [] : [])
+    assert.ok(titles.includes('current'))
+    assert.ok(!titles.includes('late'))
+    assert.deepEqual(panel.errors(), [])
   })
 
   test('a page that crashes is told to whoever watches it, until one loads there again', async (t) => {

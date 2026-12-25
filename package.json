@@ -31,6 +31,7 @@
     "test:browser-profiles": "node scripts/browser-profiles-check.mjs",
     "test:browser-profiles-ui": "node scripts/browser-profiles-ui-check.mjs",
     "test:browser-hand": "node scripts/browser-hand-check.mjs",
+    "test:browser-tabs-ui": "node scripts/browser-tabs-ui-check.mjs",
     "test:browser-orphans": "node scripts/browser-orphans-check.mjs",
     "test:browser-failures-ui": "node scripts/browser-failures-ui-check.mjs",
     "test:docker-browsers": "node scripts/docker-browsers-check.mjs",

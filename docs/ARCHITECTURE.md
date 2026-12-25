@@ -48,6 +48,12 @@ measurements run in worker threads. The processes around it:
 | `git-credential/sillage-git-credential.mjs` | git | Reads tokens from the database |
 | Check scripts (`scheduler/check.ts`) | The daemon, in a process group of their own and, under a user systemd, a scope of their own | A timeout ends what they spawned; a runaway script's memory cannot freeze the daemon. Nothing ends them with the daemon, so their owner's stop does |
 
+The browser panel shares one screencast per watched tab. A switch updates the selection
+immediately and the panel clears the previous picture. Frames carry their Chromium `targetId`
+and CSS dimensions. Page commands echo the selected tab in `watching` so the daemon can discard
+input that crossed a switch. Each tab serializes its own cast changes. A fallback screenshot
+runs outside that queue and yields to newer live frames.
+
 ### Transport families
 
 Every CLI is reached through one of four families. A new one copies the closest integration's

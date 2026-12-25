@@ -183,10 +183,12 @@ export function registerBrowserRoutes(
     if (!cookies) throw conflict('browser_closed', 'This browser is not open.')
     const chosen = cookies.filter((cookie) => body.domains.some((domain) => cookiesForDomain(domain, [cookie]).length > 0))
     const params = chosen.map((cookie) => toCookieParam(cookie)).filter((param) => param !== null)
-    const url = browsers.watchedUrl(conversationId)
     const { imported } = await browsers.importCookies(body.profileId, params)
     // Followed and listed at once, as a sign-in made in the profile itself would be.
     await browsers.sites.discover(body.profileId).catch(() => [])
+    // A redirect can set its cookie while the tab still shows about:blank. Read the
+    // address at the handoff, once the destination profile has opened and imported it.
+    const url = browsers.watchedUrl(conversationId)
     setSessionProfile(ctx.db, browsers, conversationId, body.profileId)
     await browsers.openFor({ kind: 'profile', profileId: body.profileId }, conversationId, url ?? undefined).catch(() => {})
     return { profileId: body.profileId, imported }

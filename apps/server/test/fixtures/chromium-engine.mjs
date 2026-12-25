@@ -112,7 +112,11 @@ server.on('connection', (socket) => {
     'Target.closeTarget': ({ targetId }) => { tabs.delete(targetId); tellAll('Target.targetDestroyed', { targetId }); return { success: true } },
     'Target.attachToTarget': ({ targetId }) => { const sessionId = randomUUID(); sessions.set(sessionId, targetId); return { sessionId } },
     'Runtime.evaluate': () => ({ result: {} }),
-    'Page.captureScreenshot': () => ({ data: '' }),
+    'Page.captureScreenshot': (_params, targetId) => ({ data: targetId }),
+    'Input.insertText': ({ text }, targetId) => {
+      tellAll('Target.targetInfoChanged', { targetInfo: { ...info(targetId), title: text } })
+      return {}
+    },
     'Page.reload': (_params, targetId) => load(targetId),
     'Page.crash': (_params, targetId) => { crashed.add(targetId); tellAll('Target.targetCrashed', { targetId, status: 'crashed', errorCode: 139 }) },
     // As Chromium 151: resizing a tab whose page crashed ends them all.
@@ -124,6 +128,10 @@ server.on('connection', (socket) => {
     const { id, method, params = {}, sessionId } = JSON.parse(raw.toString())
     if (hung && method !== 'Fake.crash') return
     const targetId = sessions.get(sessionId)
+    if (faults.has('stalled-picture') && method === 'Page.captureScreenshot' && tabs.get(targetId) === 'about:blank') {
+      tellAll('Target.targetInfoChanged', { targetInfo: { ...info(targetId), title: 'stalled' } })
+      return
+    }
     const answer = (outcome) => socket.send(JSON.stringify({ id, ...outcome, ...(sessionId ? { sessionId } : {}) }))
     const result = commands[method]?.(params, targetId) ?? {}
     if (!crashed.has(targetId)) answer({ result })
