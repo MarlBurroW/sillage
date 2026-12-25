@@ -180,8 +180,10 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   if (!remoteAccess) registerServerOriginGuard(app, () => publicUrlOf(ctx.db, ctx.config))
 
   app.addHook('onRequest', async (request) => {
-    if (!request.url.startsWith('/api/')) return
-    const path = request.url.split('?')[0] ?? request.url
+    // The route that will answer, not the address as it was written: the router also matches
+    // `/%61pi/users` and an absolute address, which would then go unchecked.
+    const path = request.routeOptions.url ?? request.url.split('?')[0]!
+    if (!path.startsWith('/api/')) return
     if (PUBLIC_ROUTES.has(path) || path === '/api/auth/logout') return
     // Webhooks have neither sessions nor tokens: their signature authenticates them.
     if (path.startsWith(HOOKS_PREFIX)) return
