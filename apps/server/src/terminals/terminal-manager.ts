@@ -10,6 +10,7 @@ import { commandShell, interactiveShell } from '../platform/shells.js'
 import { inSessionScope } from '../platform/session-scopes.js'
 import { processOrigins } from '../services/origins.js'
 import { isUnder, samePath } from '../agents/paths.js'
+import { answerPty } from './pty-answers.js'
 import { holdPtyUntilDrained } from './pty-drain.js'
 import { DEFAULT_TERMINAL_COLORS, TerminalScreen, normalScreenOf, snapshotText, type TerminalColors } from './screen.js'
 import { subsystemLogger, type Logger } from '../logging/logger.js'
@@ -404,7 +405,7 @@ export class TerminalManager {
   private answer(managed: ManagedTerminal, pty: IPty, data: string): void {
     if (managed.pty !== pty || managed.exited || managed.ending) return
     if ([...managed.subscribers].some((subscriber) => subscriber.answersQueries?.())) return
-    pty.write(data)
+    answerPty(pty, data)
   }
 
   private scheduleFlush(managed: ManagedTerminal): void {

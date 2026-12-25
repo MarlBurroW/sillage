@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
 import type { Config } from '../src/config.js'
 import { TerminalScreen } from '../src/terminals/screen.js'
 import { TerminalManager, type TerminalBell, type TerminalSubscriber } from '../src/terminals/terminal-manager.js'
@@ -204,6 +205,30 @@ test('the server stays quiet while a viewer from before answers queries itself',
   await until(() => old.events.includes('exit'))
   const text = (await terminals.output('project', opened.id)).text
   assert.match(text, /^got:\s*$/m, text)
+})
+
+test('a program that asks without reading does not fill the server with answers', posix, async (t) => {
+  const { dir, terminals } = await setup(t)
+  const program = fileURLToPath(new URL('./fixtures/asks-without-reading.mjs', import.meta.url))
+  const opened = terminals.open('project', dir, { command: `'${process.execPath}' '${program}' 60000`, title: 'queries', actionId: null })
+  await until(() => terminals.find('project', opened.id)?.alive === false, 30_000)
+  const text = (await terminals.output('project', opened.id)).text
+  const answers = Number(text.match(/answers: (\d+)\./)?.[1])
+  assert.ok(answers > 1_000 && answers < 40_000, text)
+})
+
+test('what a program left unread goes nowhere once it has ended', posix, async (t) => {
+  const { dir, terminals } = await setup(t)
+  // node-pty says there that it wrote to a file that is no longer its own.
+  const said = t.mock.method(console, 'error', () => {})
+  const opened = terminals.open('project', dir, { command: 'sleep 0.5', title: 'deaf', actionId: null })
+  const type = () => terminals.write('project', opened.id, 'typed\n'.repeat(50_000))
+  type()
+  const typing = setInterval(type, 20)
+  t.after(() => clearInterval(typing))
+  await until(() => terminals.find('project', opened.id)?.alive === false)
+  await delay(200)
+  assert.deepEqual(said.mock.calls.map(({ arguments: [words] }) => words), [])
 })
 
 test('the tab order is the one dragged, kept across a restart, and does not change which run is the latest', posix, async (t) => {
