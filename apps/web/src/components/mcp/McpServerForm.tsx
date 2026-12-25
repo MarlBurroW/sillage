@@ -464,6 +464,8 @@ function RowList({
             className={cx(ROW_INPUT, 'flex-[2]')}
           />
           <IconButton
+            // Enter in a field presses the first submit button of the form, which would be this one.
+            type="button"
             label={t('mcp.row.remove')}
             size="sm"
             onClick={() => onChange(rows.filter((other) => other.id !== row.id))}

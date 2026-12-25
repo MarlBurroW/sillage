@@ -8,8 +8,10 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { t } from './checks/harness.mjs'
 
-// MCP registry Bearer helper: pasted token, stored secret, and reopening an existing header.
+// MCP registry Bearer helper: pasted token, stored secret, and reopening an existing header; then a local server
+// saved with Enter.
 // Server and Desktop each use a disposable database; no real agent is launched.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
@@ -96,6 +98,19 @@ async function exercise(context, base, profile) {
   await page.getByRole('button', { name: 'Enregistrer' }).click()
   const patched = await (await saved).json()
   assert.deepEqual(patched.transport.headers, { Authorization: `Bearer {{secret.${profile.toUpperCase()}_TOKEN}}` })
+
+  // Enter saves what is typed, and takes no argument out.
+  await page.getByRole('button', { name: 'Déclarer un serveur' }).first().click()
+  await page.getByRole('textbox', { name: 'Nom', exact: true }).fill(`local-${profile}`)
+  await page.getByLabel(t('mcp.command.label'), { exact: true }).fill('sillage-no-such-server')
+  const args = page.getByLabel(t('mcp.args.placeholder'), { exact: true })
+  for (const [index, value] of ['--port', '4000'].entries()) {
+    await page.getByRole('button', { name: t('mcp.args.add'), exact: true }).click()
+    await args.nth(index).fill(value)
+  }
+  const local = page.waitForResponse(response => response.url().endsWith('/api/mcp/servers') && response.request().method() === 'POST')
+  await args.last().press('Enter')
+  assert.deepEqual((await (await local).json()).transport.args, ['--port', '4000'])
   assert.deepEqual(errors, [])
   await context.close()
 }
