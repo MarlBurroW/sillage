@@ -4,6 +4,7 @@ import { exitsWithin, groupEmptiesWithin, killTree } from '../../platform/proces
 import { inSessionScope } from '../../platform/session-scopes.js'
 import { Socket } from 'node:net'
 import type { Readable } from 'node:stream'
+import { setImmediate as loopTurn } from 'node:timers/promises'
 import type { InitializeRequest, InitializeResponse } from '@agentclientprotocol/sdk'
 import { RunnerExitTimeout } from '../session-close.js'
 import { detach } from '../../detach.js'
@@ -106,6 +107,15 @@ function readLines(stream: Readable, onLines: (lines: string[]) => void): { flus
   return { flush, stop: () => { rest = ''; stream.off('data', onData).off('end', flush) } }
 }
 
+/**
+ * Resolves once everything an agent has already written is read. The first turn of the loop can end
+ * without a look at the pipes; the second cannot.
+ */
+export async function outputRead(): Promise<void> {
+  await loopTurn()
+  await loopTurn()
+}
+
 export class AcpClient {
   private readonly child: ChildProcessWithoutNullStreams
   private readonly exited: Promise<void>
@@ -144,18 +154,23 @@ export class AcpClient {
       for (const line of lines) this.handleLine(line)
     }).stop)
 
-    this.child.on('exit', (code) => {
+    const left = (code: number | null) => {
       // A child that inherited stderr keeps it open: its end would come after the reason given here.
       stderr?.flush()
       // A login service keeps its stderr private (it carries OAuth URLs), so its reason stays out.
       const reason = options.onStderr ? '' : exitReason(this.stderrTail)
       this.fail(new Error(`${options.label} stopped (code ${code ?? 'unknown'})${reason ? `: ${reason}` : '.'}`), code)
+    }
+    this.child.on('exit', (code) => {
+      // Node looks at all its children when one ends: an exit can be told before the last words are read.
+      if (options.group) detach(outputRead().then(() => left(code)), 'reading the last words of an ACP agent')
+      else left(code)
     })
     this.child.on('error', (error) => this.fail(error))
     this.child.stdin.on('error', (error) => {
       if (!options.group) this.fail(error)
       // The exit says more than EPIPE does: its code, and what the agent wrote before it left.
-      else detach(exitsWithin(this.exited, EXIT_AFTER_BROKEN_INPUT_MS).then(() => this.fail(error)), 'waiting for the exit of an ACP agent')
+      else detach(exitsWithin(this.exited, EXIT_AFTER_BROKEN_INPUT_MS).then(outputRead).then(() => this.fail(error)), 'waiting for the exit of an ACP agent')
     })
   }
 

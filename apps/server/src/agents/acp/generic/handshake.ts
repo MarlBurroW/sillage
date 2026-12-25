@@ -1,11 +1,11 @@
 import { basename } from 'node:path'
-import { setImmediate as loopTurn, setTimeout as delay } from 'node:timers/promises'
+import { setTimeout as delay } from 'node:timers/promises'
 import type { InitializeResponse } from '@agentclientprotocol/sdk'
 import { isSensitiveName, type AcpAgentAbilities, type AcpAuthMethod, type AcpCheckStage, type AcpFailure, type AcpHandshake } from '@sillage/protocol'
 import type { AcpCheck, AcpResolvedLaunch, AcpSignInForm } from '../../../acp-agents/service.js'
 import { subsystemLogger } from '../../../logging/logger.js'
 import { CLIENT_INFO } from '../../codex/client-info.js'
-import { AcpClient, AcpRpcError, type AcpClientOptions } from '../client.js'
+import { AcpClient, AcpRpcError, outputRead, type AcpClientOptions } from '../client.js'
 import { toSlashCommands } from '../commands.js'
 import { fields, list, text } from '../content.js'
 import { AcpLaunchError, launchEnv, resolveCommand } from './launch-env.js'
@@ -180,9 +180,9 @@ export class AgentStart {
   /** Stops the agent. */
   async failure<Code extends string>(error: unknown, code: Code): Promise<AcpFailure & { code: Code }> {
     const stage = this.stage === 'initialize' && this.died ? 'start' : this.stage
-    // An agent often writes the cause before it answers, on another pipe: both are read in one turn of
-    // the loop, in either order. Closing then hands over a last line that has no end.
-    await loopTurn()
+    // An agent often writes the cause before it answers, on another pipe, which may be read after the
+    // answer. Closing then hands over a last line that has no end.
+    await outputRead()
     this.client?.close()
     return {
       at: Date.now(),

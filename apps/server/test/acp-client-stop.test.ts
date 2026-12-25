@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { existsSync, writeFileSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -116,6 +117,42 @@ test('an agent that breaks its input as it leaves is reported by its exit', posi
   `, { redact: (text) => text, onExit: (...last) => left(last) })
   await assert.rejects(client.request('session/new', {}), { message: 'test stopped (code 7): no licence' })
   assert.deepEqual(await exit, [7, 'no licence\n'])
+})
+
+test('an exit told before its last words are read does not lose them', { skip: process.platform === 'linux' ? false : 'only Linux shows that a process has ended before its parent collects it' }, async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'sillage-acp-last-words-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const go = join(dir, 'go')
+  const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+  const blockUntilEnded = (pid: number) => {
+    while (running(pid)) pause(5)
+    // Its parent is told once its last thread is gone too.
+    pause(100)
+  }
+  let left!: (last: [code: number | null, stderr: string]) => void
+  const exit = new Promise((resolve) => { left = resolve })
+  const { client } = await agent(t, `
+    const fs = require('node:fs')
+    setInterval(() => {
+      if (!fs.existsSync(${JSON.stringify(go)})) return
+      fs.writeSync(1, '{"id":1,"error":{"code":-32000,"message":"no licence"}}\\n')
+      fs.writeSync(2, 'the licence ended yesterday\\n')
+      process.exit(7)
+    }, 5)
+    ready()
+  `, { redact: (text) => text, onExit: (...last) => left(last) })
+  const answer = assert.rejects(client.request('session/new', {}), { message: 'no licence' })
+
+  // The loop learns of the end of another process, and reads its output first: the agent writes and
+  // leaves in the meantime. Node then collects both, and has not looked at the agent's pipes since.
+  const other = spawn('echo', ['ended'])
+  other.stdout.once('data', () => {
+    writeFileSync(go, '')
+    blockUntilEnded(client.pid!)
+  })
+  blockUntilEnded(other.pid!)
+  await answer
+  assert.deepEqual(await exit, [7, 'the licence ended yesterday\n'])
 })
 
 test('a group whose end is not confirmed rejects the stop, which can be asked for again', posix, async (t) => {

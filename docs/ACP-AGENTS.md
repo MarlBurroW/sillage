@@ -1266,13 +1266,15 @@ parallel lots never meet in `catalog-en.ts`.
   answers are not redacted here but by whoever reads them (lots 7 and 8). An `AcpRpcError` says whether
   the agent really sent its code. Optional group stop, as described under
   [Interrupt and stop](#interrupt-and-stop); with it, an input the agent broke waits 1 s for its exit,
-  which says why. A wait for an empty group in `process-tree.ts`.
+  which says why, and an exit is only told once the pipes were read again: Node can learn of it before it
+  reads the last answer and the last lines of stderr. A wait for an empty group in `process-tree.ts`.
 - **Tests:** U+2028 and U+2029 inside a frame, a frame cut across chunks and inside a UTF-8
   character; a secret cut between two writes of stderr, in the log, in the exit reason and on a
   non-JSON line; a last line without an end; the last line of an agent that dies while a child still
-  holds its stderr; an agent that breaks its input as it leaves; a child that ignores the end of input
-  and SIGTERM, with a grandchild; an agent that leaves on the end of input keeps the child it left in
-  its group; a stop asked for again signals nothing once the group is gone.
+  holds its stderr; an exit told before the last words are read; an agent that breaks its input as it
+  leaves; a child that ignores the end of input and SIGTERM, with a grandchild; an agent that leaves on
+  the end of input keeps the child it left in its group; a stop asked for again signals nothing once the
+  group is gone.
 - **Accepted when** Grok, Antigravity and Copilot tests pass unchanged with the default options.
 
 ### Lot 3. Name the six (protocol and server)
