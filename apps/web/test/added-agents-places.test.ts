@@ -237,11 +237,15 @@ test('the thread tells why an added agent did not answer, and leads an administr
     client.setQueryData(queryKeys.auth.me(), { id: 'me', isAdmin })
     return html(createElement(AgentFailure, { conversationId: 'c', code, message }), client)
   }
-  const link = `<a class="mt-1 block w-fit underline underline-offset-2 hover:text-ink" href="/settings/acp-goose" data-discover="true">${translate('acp.error.cause')}</a>`
+  const link = (to: string, words: string) => `<a class="mt-1 block w-fit underline underline-offset-2 hover:text-ink" href="${to}" data-discover="true">${words}</a>`
   const started = failure('acp_start_failed', 'The sentence of the journal.', true)
-  assert.ok(started.endsWith(link), started)
+  assert.ok(started.endsWith(link('/settings/acp-goose', translate('acp.error.cause'))), started)
   assert.ok(started.includes(translate('error.acp_start_failed', { agent: 'Goose' })) && !started.includes('The sentence'))
   assert.ok(!failure('acp_start_failed', '', false).includes('href='), 'the cause may name a path: a member is not led to it')
+  // Nothing to look for: the way out is to sign in, which only an administrator does.
+  const locked = failure('acp_sign_in_required', '', true)
+  assert.ok(locked.endsWith(link('/settings/acp-goose?sign-in=1', translate('acp.signIn.action'))), locked)
+  assert.ok(!failure('acp_sign_in_required', '', false).includes('href='))
   // Nothing more is known of these: the link would lead to nothing.
   assert.ok(!failure('agent_disabled', '', true).includes('href='))
   const refused = failure('acp_turn_failed', 'Goose could not answer: Model k9 could not answer: 429 {agent}\nRetry later', true)

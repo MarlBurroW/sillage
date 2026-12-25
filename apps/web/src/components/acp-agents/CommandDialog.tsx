@@ -8,7 +8,7 @@ import {
 } from '../../lib/acp-agents'
 import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
-import { RowList, fromValues, toValues, type Row } from '../mcp/McpServerForm'
+import { RowList, fromValues, toEditedValues, type Row } from '../mcp/McpServerForm'
 import { FormDialog } from '../settings/SettingsKit'
 import { Banner, Button, Field } from '../ui'
 import { CheckResult } from './CheckResult'
@@ -47,10 +47,9 @@ export function CommandDialog({ agent, removed, onClose }: { agent?: AcpAgentDto
   const keyOf = (to: AcpAgentTarget): AcpAgentKey => (to.to === 'add' ? nextAgentKey(form.name, list) : to.key)
   const definitionFor = (to: AcpAgentTarget): AcpDefinition => {
     const { env, ...typed } = variablesOf(form.variables, keyOf(to))
-    // An argument nobody touched goes back as it was: it may be empty, or end with a space, on purpose.
-    const args = form.args.flatMap((row) => (storedArgs.includes(row) ? row.value : toValues([row])))
-    // So does what this form does not show: the definition is replaced as a whole.
-    return { name: form.name.trim(), launch: { ...former, command: form.command.trim(), args, env }, ...typed }
+    // What this form does not show goes back as it was: the definition is replaced as a whole.
+    const launch = { ...former, command: form.command.trim(), args: toEditedValues(form.args, storedArgs), env }
+    return { name: form.name.trim(), launch, ...typed }
   }
 
   const change = (part: Partial<typeof form>) => {

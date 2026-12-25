@@ -57,7 +57,7 @@ export function ChoiceList<T extends string>({
               <span className="min-w-0 flex-1">
                 <CutText text={option.label} className={cx('block text-sm', selected ? 'text-ink' : 'text-ink-soft')} />
                 {option.hint ? (
-                  <span className={cx('block text-xs text-ink-faint', !wrapHints && 'truncate')}>{option.hint}</span>
+                  <span className={cx('block text-xs text-ink-faint', wrapHints ? 'break-words' : 'truncate')}>{option.hint}</span>
                 ) : null}
               </span>
               {/* Always reserve checkmark space to prevent selection shifting labels. */}

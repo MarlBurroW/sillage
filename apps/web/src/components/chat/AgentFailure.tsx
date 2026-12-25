@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import type { AcpUseErrorCode } from '@sillage/protocol'
+import { cliSettingsPath, type AcpUseErrorCode, type AgentKind } from '@sillage/protocol'
+import { signInPath } from '../../lib/acp-sign-in'
 import { agentLabel } from '../../lib/agent-identities'
 import { useConversation } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
@@ -23,21 +24,29 @@ type AgentFailureCode = keyof typeof FAILURES
 
 export const isAgentFailure = (code: string): code is AgentFailureCode => Object.hasOwn(FAILURES, code)
 
+/** The cause may name a path or a secret: only an administrator is led to it, or straight to the sign-in that repairs it. */
+export function AgentCauseLink({ agent, signIn }: { agent: AgentKind; signIn: boolean }) {
+  const t = useTranslate()
+  const { data: user } = useCurrentUser()
+  if (!user?.isAdmin) return null
+  return (
+    <Link to={signIn ? signInPath(agent) : cliSettingsPath(agent)} className="mt-1 block w-fit underline underline-offset-2 hover:text-ink">
+      {t(signIn ? 'acp.signIn.action' : 'acp.error.cause')}
+    </Link>
+  )
+}
+
 /**
  * Why an added agent did not answer (docs/ACP-AGENTS.md, Errors). The journal holds the English
- * sentence a member may read, written again here in the reader's language. The cause may name a path
- * or a secret: only an administrator is led to it.
+ * sentence a member may read, written again here in the reader's language.
  */
 export function AgentFailure({ conversationId, code, message }: { conversationId: string; code: AgentFailureCode; message: string }) {
   const t = useTranslate()
   const { data: conversation } = useConversation(conversationId)
-  const { data: user } = useCurrentUser()
   if (!conversation) return <span className="break-words">{message}</span>
   const words = message.replace(/^.*? could not answer: /s, '')
   return <>
     <span className="font-medium whitespace-pre-wrap break-words">{t(`error.${code}`, { agent: agentLabel(conversation.agent), message: words })}</span>
-    {FAILURES[code] && user?.isAdmin ? (
-      <Link to={`/settings/${conversation.agent}`} className="mt-1 block w-fit underline underline-offset-2 hover:text-ink">{t('acp.error.cause')}</Link>
-    ) : null}
+    {FAILURES[code] ? <AgentCauseLink agent={conversation.agent} signIn={code === 'acp_sign_in_required'} /> : null}
   </>
 }

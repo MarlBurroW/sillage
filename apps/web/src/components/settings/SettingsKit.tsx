@@ -225,6 +225,7 @@ export function FormDialog({
   submitDisabled = false,
   onSubmit,
   footer,
+  wide = false,
   children,
 }: {
   open: boolean
@@ -238,6 +239,8 @@ export function FormDialog({
   onSubmit?: () => void
   /** Replaces the default footer. */
   footer?: ReactNode
+  /** Room for the 80 columns of a terminal, on large screens. */
+  wide?: boolean
   children: ReactNode
 }) {
   const t = useTranslate()
@@ -250,7 +253,7 @@ export function FormDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
         <Dialog.Content aria-describedby={undefined}
-          className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-xl border border-line shadow-pop sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[min(30rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
+          className={cx('surface fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-xl border border-line shadow-pop sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl', wide ? 'sm:w-[min(42rem,calc(100vw-2rem))]' : 'sm:w-[min(30rem,calc(100vw-2rem))]')}>
           {/* No form without a submit: a body with its own form (a sign-in) must not nest in one. */}
           <Body onSubmit={onSubmit ? submit : undefined}>
             <div className="flex items-center gap-1 border-b border-line px-5 py-3">

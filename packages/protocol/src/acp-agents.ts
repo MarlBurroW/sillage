@@ -341,6 +341,9 @@ export type AcpSignInInputBody = z.infer<typeof acpSignInInputBodySchema>
 /** The address the browser ended on, pasted back from another device. */
 export const acpSignInCallbackBodySchema = z.object({ url: z.string().max(8192) }).strict()
 
+/** The attempt to end, by its `startedAt`: whoever saw an older one ends nothing. */
+export const endAcpSignInQuerySchema = z.object({ startedAt: z.coerce.number().int() })
+
 export interface AcpSignInDto {
   methodId: string
   phase: 'running' | 'checking' | 'done' | 'failed'

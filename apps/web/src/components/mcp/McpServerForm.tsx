@@ -98,6 +98,10 @@ export const toValues = (rows: Row[]): string[] =>
 export const fromValues = (values: string[]): Row[] =>
   values.map((value) => ({ ...emptyRow(), value }))
 
+/** The same, where a row nobody touched since `stored` goes back as it was: it may be empty, or end with a space, on purpose. */
+export const toEditedValues = (rows: Row[], stored: Row[]): string[] =>
+  rows.flatMap((row) => (stored.includes(row) ? row.value : toValues([row])))
+
 /** OAuth signs in through the streamable HTTP relay only; see `mcpOAuthSchema`. */
 const oauthOf = (form: McpFormState) => {
   const clientId = form.oauthClientId.trim()

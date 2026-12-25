@@ -170,6 +170,7 @@ export const CHECKS = {
   'test:added-agents-ui': { tier: 'ci' },
   'test:added-agents-places-ui': { tier: 'ci' },
   'test:acp-agents-ui': { tier: 'local' },
+  'test:acp-sign-in-ui': { tier: 'local' },
   'test:draft-account-gauges-ui': { tier: 'local' },
   'test:draft-account-ui': { tier: 'local' },
   'test:exports-ui': { tier: 'local' },

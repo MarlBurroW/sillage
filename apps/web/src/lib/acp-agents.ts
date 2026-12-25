@@ -28,12 +28,19 @@ export const OTHER_AGENTS_PATH = '/settings/other-agents'
 
 const ACP_AGENTS_KEY = ['acp-agents']
 
-const pathOf = (key: AcpAgentKey) => `/api/acp-agents/${key}`
+export const acpAgentPath = (key: AcpAgentKey) => `/api/acp-agents/${key}`
 
 /** Rereads every list a change shows in. Its promise ends once those on screen are up to date. */
-function agentsChanged(client: QueryClient): Promise<unknown> {
+export function agentsChanged(client: QueryClient): Promise<unknown> {
   return Promise.all([ACP_AGENTS_KEY, queryKeys.agents.availability(), queryKeys.secrets.root()]
     .map((queryKey) => client.invalidateQueries({ queryKey })))
+}
+
+/** The same after a check, which read the lists of the composer again, whether or not the state changed. */
+export function agentChecked(client: QueryClient, key: AcpAgentKey): Promise<unknown> {
+  void client.invalidateQueries({ queryKey: queryKeys.agents.ofAgent(key) })
+  void client.invalidateQueries({ predicate: isProjectCommandsOf(key) })
+  return agentsChanged(client)
 }
 
 export function useAcpAgents(enabled = true) {
@@ -62,8 +69,8 @@ export function useSaveAcpAgent() {
   return useMutation({
     mutationFn: async ({ target, definition }: { target: AcpAgentTarget; definition: AcpDefinition }) => {
       const command = { source: 'command', ...definition }
-      const { agent } = target.to === 'edit' ? await api.patch<{ agent: AcpAgentDto }>(pathOf(target.key), definition)
-        : target.to === 'restore' ? await api.post<{ agent: AcpAgentDto }>(`${pathOf(target.key)}/restore`, command)
+      const { agent } = target.to === 'edit' ? await api.patch<{ agent: AcpAgentDto }>(acpAgentPath(target.key), definition)
+        : target.to === 'restore' ? await api.post<{ agent: AcpAgentDto }>(`${acpAgentPath(target.key)}/restore`, command)
         : await api.post<{ agent: AcpAgentDto }>('/api/acp-agents', { ...command, asNew: target.asNew })
       return agent
     },
@@ -74,7 +81,7 @@ export function useSaveAcpAgent() {
 export function useUpdateAcpAgent(key: AcpAgentKey) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (patch: Partial<UpdateAcpAgentBody>) => api.patch<{ agent: AcpAgentDto }>(pathOf(key), patch),
+    mutationFn: (patch: Partial<UpdateAcpAgentBody>) => api.patch<{ agent: AcpAgentDto }>(acpAgentPath(key), patch),
     onSuccess: () => agentsChanged(client),
   })
 }
@@ -82,7 +89,7 @@ export function useUpdateAcpAgent(key: AcpAgentKey) {
 export function useRemoveAcpAgent() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (key: AcpAgentKey) => api.delete<void>(pathOf(key)),
+    mutationFn: (key: AcpAgentKey) => api.delete<void>(acpAgentPath(key)),
     // Not awaited: the agent's own page leaves before the lists say that it is gone. A refusal may
     // come from a turn this page does not know of yet.
     onSettled: () => { void agentsChanged(client) },
@@ -93,13 +100,8 @@ export function useRemoveAcpAgent() {
 export function useCheckAcpAgent(key: AcpAgentKey) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: () => api.post<AcpCheckDto>(`${pathOf(key)}/check`),
-    onSettled: () => {
-      // The check read the lists of the composer again, whether or not the state changed.
-      void client.invalidateQueries({ queryKey: queryKeys.agents.ofAgent(key) })
-      void client.invalidateQueries({ predicate: isProjectCommandsOf(key) })
-      return agentsChanged(client)
-    },
+    mutationFn: () => api.post<AcpCheckDto>(`${acpAgentPath(key)}/check`),
+    onSettled: () => agentChecked(client, key),
   })
 }
 

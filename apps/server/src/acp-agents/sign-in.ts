@@ -159,10 +159,10 @@ export class AcpSignIns {
     if (!await relayed().catch(() => false)) throw badRequest('sign_in_callback_invalid', 'This address does not belong to this sign-in. Paste the whole address your browser ended on.')
   }
 
-  /** Forgets the attempt, once its program has left. */
-  async cancel(key: AcpAgentKey): Promise<void> {
+  /** Forgets the attempt, once its program has left; only the one that began at `startedAt`, if given. */
+  async cancel(key: AcpAgentKey, startedAt?: number): Promise<void> {
     const attempt = this.attempts.get(key)
-    if (!attempt) return
+    if (!attempt || (startedAt !== undefined && attempt.startedAt !== startedAt)) return
     attempt.stop.abort()
     await attempt.left
     clearTimeout(attempt.timer)

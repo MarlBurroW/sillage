@@ -244,12 +244,13 @@ export const paste = (field, text) => field.evaluate((node, text) => {
   node.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
 }, text)
 
-/** What the forms of the app sent and the page still holds, passwords included: only React leads to its query client. */
+/** What the page still holds of what its forms sent, passwords included, and of what it read: only React leads to its query client. */
 export const sentAndKept = (page) => page.evaluate(() => {
   const root = document.querySelector('#root')
   let fiber = root[Object.keys(root).find((key) => key.startsWith('__reactContainer$'))].stateNode.current
   while (!fiber.memoizedProps?.client) fiber = fiber.child
-  return JSON.stringify(fiber.memoizedProps.client.getMutationCache().getAll().map(({ state }) => state.variables))
+  const { client } = fiber.memoizedProps
+  return JSON.stringify([client.getMutationCache().getAll().map(({ state }) => state.variables), client.getQueryCache().getAll().map(({ state }) => state.data)])
 })
 
 /**

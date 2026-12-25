@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { mkdirSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { disabledAgents, paste, sentAndKept, startStack, translator } from './checks/harness.mjs'
+import { openAs, scriptedAgents } from './checks/scripted-agents.mjs'
 
 /**
  * Settings › Other agents (docs/ACP-AGENTS.md, lot 14), against the scripted agent: an administrator
@@ -18,39 +17,14 @@ if (shots) mkdirSync(shots, { recursive: true })
 const PASSWORD = 'acp-agents-check'
 const SECRET = 'fixture-secret-value'
 
-const kit = mkdtempSync(join(tmpdir(), 'sillage-acp-agents-'))
-const script = join(kit, 'acp-agent.mjs')
-cpSync(join(import.meta.dirname, '../apps/server/test/fixtures/acp-agent.mjs'), script)
-
 const MODE = { id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: 'ask', options: [{ value: 'ask', name: 'Ask' }, { value: 'write', name: 'Write' }] }
-
-/** One scripted agent: what it does next, and what it received. */
-function scripted(name) {
-  const folder = join(kit, name)
-  mkdirSync(folder)
-  const scenario = join(folder, 'scenario.json')
-  const answers = (what = {}) => writeFileSync(scenario, JSON.stringify({ env: ['FIXTURE_TOKEN'], session: { configOptions: [MODE] }, ...what }))
-  answers()
-  const trace = join(folder, 'trace.jsonl')
-  writeFileSync(trace, '')
-  const launches = () => readFileSync(trace, 'utf8').split('\n').slice(0, -1).flatMap((line) => JSON.parse(line).launch ?? [])
-  return { name, args: [script, scenario], answers, launches }
-}
-
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
+const kit = scriptedAgents('sillage-acp-agents-', { env: ['FIXTURE_TOKEN'], session: { configOptions: [MODE] } })
 
 const TOURS = [
   { name: 'Atelier', locale: 'fr', theme: 'dark', viewport: { width: 1440, height: 900 } },
   { name: 'Workshop', locale: 'en', theme: 'light', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
 ]
-const agents = [...TOURS.map(({ name }) => scripted(name)), scripted('Banc')]
+const agents = [...TOURS.map(({ name }) => name), 'Banc'].map((name) => kit.scripted(name))
 
 let left = []
 const stack = await startStack({
@@ -67,24 +41,7 @@ try {
   await sent('put', '/api/secrets', { name: 'SHARED_KEY', value: 'shared-value' })
   await sent('post', '/api/mcp/servers', { name: 'tracker', transport: { type: 'http', url: 'https://tracker.example/mcp', headers: { Authorization: 'Bearer {{secret.SHARED_KEY}}' } } })
 
-  /** Someone of their own for each tour: the theme is kept with the account. */
-  const open = async ({ locale, theme, name, ...options }, role) => {
-    const credentials = { username: `${name.toLowerCase()}-${role}`, password: PASSWORD }
-    await sent('post', '/api/users', { ...credentials, displayName: 'Sam', isAdmin: role === 'admin' })
-    const context = await stack.newContext({ locale, signIn: false, ...options })
-    await context.addInitScript((theme) => { if (window === window.top) localStorage.setItem('sillage.theme', theme) }, theme)
-    await stack.signIn(context, credentials)
-    const { onboarding } = await (await context.request.get('/api/me/settings')).json()
-    await sent('patch', '/api/me/settings', { onboarding: { ...onboarding, pending: false } }, context.request)
-    const page = await context.newPage()
-    page.setDefaultTimeout(30_000)
-    page.on('pageerror', (error) => stack.errors.push(error.message))
-    const shot = async (what) => {
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${name} ${what}: no sideways scroll`)
-      if (shots) await page.screenshot({ path: join(shots, `${name}-${role}-${what}.png`), animations: 'disabled' })
-    }
-    return { context, page, shot }
-  }
+  const open = (tour, role) => openAs(stack, tour, role, { password: PASSWORD, shots })
 
   for (const [index, tour] of TOURS.entries()) {
     const t = translator(tour.locale)
@@ -453,8 +410,7 @@ try {
   assert.deepEqual(stack.errors, [])
 } finally {
   await stack.stop()
-  left = agents.flatMap(({ launches }) => launches()).filter(({ pid }) => alive(pid))
-  rmSync(kit, { recursive: true, force: true })
+  left = kit.remove()
 }
 assert.deepEqual(left, [], 'no agent outlives the server')
 console.log('other agents: added, checked, used, explained, edited, turned off, removed and restored')

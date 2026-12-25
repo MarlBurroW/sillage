@@ -39,6 +39,11 @@ async function harness(t: TestContext) {
     assert.equal(status, 201, text)
     return attempt
   }
+  /** As the window that shows `seen` does, the attempt going on by default. */
+  const end = async (seen?: AcpSignInDto) => {
+    const { startedAt } = seen ?? (await attempt())!
+    assert.equal((await h.call('DELETE', `${SIGN_IN}?startedAt=${startedAt}`)).status, 204)
+  }
   /** The attempt, once it is as expected. */
   const once = async (met: (attempt: AcpSignInDto) => unknown, what: string) => {
     const deadline = Date.now() + 20_000
@@ -60,7 +65,7 @@ async function harness(t: TestContext) {
     return Object.entries(written).flatMap(([where, text]) => words.filter((word) => text.includes(word)).map((word) => `${word} in the ${where}`))
   }
   const folders = () => readdir(join(h.root, '.check')).then((names) => names.filter((name) => name !== GOOSE))
-  return { ...h, attempt, start, once, over, shows, type, state, started, leaks, folders }
+  return { ...h, attempt, start, end, once, over, shows, type, state, started, leaks, folders }
 }
 
 test('each form of a terminal sign-in has its own command line', (t) => {
@@ -208,12 +213,18 @@ test('one sign-in at a time, and none outlives its agent nor the server', async 
   assert.equal((await h.refusal('DELETE', AGENT)).refused, '409 agent_busy')
   assert.deepEqual([running(first), await h.state()], [true, 'sign_in_required'])
 
-  assert.equal((await h.call('DELETE', SIGN_IN)).status, 204)
+  const former = (await h.attempt())!
+  await h.end()
   assert.deepEqual([running(first), await h.attempt()], [false, null])
-  assert.equal((await h.call('DELETE', SIGN_IN)).status, 204, 'nothing left to cancel')
+  // Nothing left to cancel.
+  await h.end(former)
 
   const second = await begin()
   assert.equal(h.starts(), starts + 1, 'one that was cancelled is not checked')
+  // A window left open elsewhere closes the attempt it shows, not the one begun since.
+  await h.end(former)
+  assert.deepEqual([running(second), (await h.attempt())!.phase], [true, 'running'])
+  assert.equal((await h.call('DELETE', SIGN_IN)).status, 400, 'which one is to be said')
   await h.call('PATCH', AGENT, { enabled: false })
   assert.equal((await h.refusal('POST', SIGN_IN, { methodId: 'login' })).refused, '409 agent_disabled')
   assert.equal(await goneWithin(second, 5_000), true)
@@ -225,7 +236,7 @@ test('one sign-in at a time, and none outlives its agent nor the server', async 
   const removal = h.agents.remove(GOOSE)
   h.agents.startSignIn(GOOSE, { methodId: 'login' })
   await assert.rejects(removal, { code: 'agent_busy' })
-  await h.call('DELETE', SIGN_IN)
+  await h.end()
 
   // Over, it is in nobody's way.
   await begin()
@@ -275,7 +286,7 @@ test('a program that ignores the end of its terminal, and never stops writing, i
   const [parent, child] = (await readFile(pids, 'utf8')).split(' ').map(Number) as [number, number]
   killAfter(t, parent, child)
   assert.equal(most, 1, 'it waits to be read, rather than fill the memory of the server')
-  assert.equal((await h.call('DELETE', SIGN_IN)).status, 204)
+  await h.end()
   assert.deepEqual([running(parent), running(child), await h.folders()], [false, false, []])
 })
 
@@ -384,7 +395,7 @@ test('a sign-in through the agent may give its address in a question, and what i
     await h.start({ methodId: 'browser' })
     const { url, code } = await h.once((attempt) => attempt.url, 'the address')
     assert.deepEqual([decodeURI(url!), code], [`https://auth.example.test/${pipe}?key={{secret.ACP_GOOSE_API_KEY}}&a=1`, 'ABCD-1234'])
-    await h.call('DELETE', SIGN_IN)
+    await h.end()
   }
   assert.deepEqual(h.leaks('auth.example.test', 'ABCD-1234', key), [])
 
@@ -536,14 +547,14 @@ test('a secret of the agent is not shown by its terminal, cut by the end of a ro
   assert.ok(screen!.rows.every((row) => row.length <= 30))
   assert.equal(screen!.rows.join(''), `${'key '.repeat(5)}${hidden}here ${hidden}`)
   assert.equal(decodeURI(url!), `https://login.example.test/?key=${hidden}&client=goose`)
-  await h.call('DELETE', SIGN_IN)
+  await h.end()
 
   const drawn = async (written: string) => {
     const [launch] = h.agents.list().map(({ launch }) => launch!)
     await h.call('PATCH', AGENT, { launch: { ...launch, signInArgs: ['-e', `const key = process.env.GOOSE_API_KEY; process.stdout.write(${written} + '\\r\\nend'); setTimeout(() => {}, 60_000)`] } })
     await h.start({ methodId: '', columns: 30, rows: 5 })
     const { screen, url } = await h.shows('end')
-    await h.call('DELETE', SIGN_IN)
+    await h.end()
     return { text: screen!.rows.join(''), url }
   }
   // Cut by the program itself, after characters of two columns.

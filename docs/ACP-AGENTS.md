@@ -610,7 +610,7 @@ the current model. This serves drafts, defaults and forms; an open conversation 
 | `POST /api/acp-agents/:key/sign-in` | `{ methodId, values?, replaceSecrets?, columns?, rows? }` | `201 AcpSignInDto`; `409 agent_sign_in_running`; `409 agent_secret_exists` |
 | `POST /api/acp-agents/:key/sign-in/input` | `{ data }` or `{ columns, rows }` | `204` |
 | `POST /api/acp-agents/:key/sign-in/callback` | `{ url }` | `204`; `400 sign_in_callback_invalid` |
-| `DELETE /api/acp-agents/:key/sign-in` | | `204` |
+| `DELETE /api/acp-agents/:key/sign-in?startedAt=…` | | `204`. Ends the attempt that began then, which whoever asks was shown, and no other |
 
 ```ts
 const createAcpAgentBodySchema = z.discriminatedUnion('source', [
@@ -1018,12 +1018,13 @@ interface AcpSignInDto {
 
 Success is only what a new check says. `authenticate` returning `{}` proves nothing, and neither does a
 check for an agent that opens sessions without a key: the page then says "Saved. The first message
-will prove it", not "Signed in". So `proven` needs an agent that refused to **open** a session until then,
+will tell whether it works", not "Signed in". So `proven` needs an agent that refused to **open** a session until then,
 which is stored with its handshake (`openingRefused`): after a refused message, which glm sends from a
 session that opened, its outcome is `sign_in` as well. It is of the definition that refused: one edited
 during the attempt proves nothing. A key typed for an `env_var` method changes the definition too, but not the
 agent, whose last answer is carried over: a wrong key that stops it before `initialize` leaves the methods, to
-type another, and the right one is then proven.
+type another, and the right one is then proven. Even then the page says "Saved" of a key: kimi, which opens
+nothing without one, opens a session with any.
 
 The address shown is, of all those in the output, hyperlinks included, the one that looks most like a
 sign-in (a `state`, a `user_code` or a `redirect_uri`, then its words), and the last of these; one of the
@@ -1034,7 +1035,11 @@ The check starts once the sign-in is over. One that was already running is waite
 idle sessions are released, since both read the credentials when they started.
 
 Large "Open the sign-in page" and "Copy the code" buttons come before the terminal view, so a phone never
-has to select text in it.
+has to select text in it. The code shows whether it was copied, plain HTTP included. Under the view, a field
+sends an answer, then Enter apart from it, and gives the answer back when it did not leave; buttons send the
+keys a menu takes. The address of the page says that the sign-in is open (`?sign-in=1`): the error of the
+thread leads there, and a page loaded again comes back to the attempt. Closing its window leaves the attempt
+going; only "Stop the sign-in" ends it.
 
 ## Registry
 
@@ -1197,7 +1202,7 @@ An instance without added agents shows one new thing: an entry in the administra
 | Place | Added agents |
 | --- | --- |
 | Draft tiles, new session, handoff, card launch, schedules, automations, benchmarks | After the six, by name. Tiles wrap; long names are cut with a tooltip |
-| Composer | `A/components/chat/cli-settings/acp.tsx`: model, effort, mode, then one group per other option. The mode is always visible, in the simplified composer too. A saved value that is no longer listed stays, marked "saved". Above it, that the agent is turned off or was removed, and it is then asked nothing; in a draft, also that its last check failed or asked for a sign-in |
+| Composer | `A/components/chat/cli-settings/acp.tsx`: model, effort, mode, then one group per other option. The mode is always visible, in the simplified composer too. A saved value that is no longer listed stays, marked "saved". Above it, that the agent is turned off or was removed, and it is then asked nothing; in a draft, also that its last check failed or asked for a sign-in, with the administrator's link to the cause |
 | MCP control | Shown like for the others; a server the agent cannot take is reported failed, one it has not confirmed is shown as given |
 | Skills control | Skills picked by the person only. The agent has no channel to discover the library, so nothing says it does |
 | Session lists, wall, search, history, exports, shared pages, notifications | Name and mark, removed agents included; an unknown key shows itself with a neutral mark |
@@ -1682,7 +1687,13 @@ parallel lots never meet in `catalog-en.ts`.
 ### Lot 17. Sign-in (web)
 
 - **Files:** `A/components/acp-agents/{SignInDialog,SignInScreen,AgentGeneral}.tsx`, `A/lib/acp-sign-in.ts`,
-  `A/components/chat/ChatThread.tsx` (link from the error), `acp-sign-in-{en,fr}.ts`.
+  `A/components/chat/AgentFailure.tsx` (link from the error), `A/routes/DraftConversationPage.tsx` (the same link),
+  `acp-sign-in-{en,fr}.ts`,
+  `A/components/settings/SettingsKit.tsx` (a dialog wide enough for a terminal), `A/components/ui/ChoiceList.tsx`
+  (a word longer than its row), `S/acp-agents/sign-in.ts` and `S/http/routes/acp-sign-in.ts` (an end names its attempt),
+  `A/components/mcp/McpServerForm.tsx` (arguments kept as they were, shared with `CommandDialog.tsx`),
+  `A/lib/acp-agents.ts`, `scripts/acp-sign-in-ui-check.mjs` (`pnpm test:acp-sign-in-ui`),
+  `scripts/checks/scripted-agents.mjs` (shared with `scripts/acp-agents-ui-check.mjs`), matching tests.
 - **Work:** method choice, address and code buttons, terminal view, pasted return address, resuming an
   attempt, "Saved" apart from "Signed in", and before a stored secret is replaced, the same question as in the form
   (`409 agent_secret_exists`, then `replaceSecrets`).

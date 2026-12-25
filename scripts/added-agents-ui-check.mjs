@@ -79,6 +79,8 @@ try {
   const tour = async (page, username, asked, tiles) => {
     await page.goto('/discussions/new?agent=acp-goose')
     await text(page, said.warning).waitFor()
+    // Only an administrator is led to the sign-in.
+    assert.equal(await page.getByRole('link', { name: t('acp.signIn.action'), exact: true }).count(), username === 'alex' ? 1 : 0)
     await chip(page, 'Auto').waitFor()
     assert.equal(await page.getByRole('radio', { name: 'Goose' }).count(), tiles ? 1 : 0)
     await shot(page, `${username}-draft`)

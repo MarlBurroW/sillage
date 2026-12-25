@@ -16,6 +16,7 @@ import { AgentIcon } from '../components/AgentIcon'
 import { AgentTiles } from '../components/AgentTiles'
 import { AgentInstallProgress } from '../components/AgentInstallProgress'
 import { useConcentration } from '../lib/concentration'
+import { AgentCauseLink } from '../components/chat/AgentFailure'
 import { ConcentrationButton } from '../components/chat/ConcentrationButton'
 import { Composer } from '../components/chat/Composer'
 import { AccountChoice } from '../components/chat/AccountChoice'
@@ -178,7 +179,12 @@ export function DraftConversationPage() {
   const usable = selectedAvailability?.installed === true
   const selectedVersionNotice = versionMismatch(selectedAvailability)
   const warning = checkWarning(selectedAvailability)
-  const selectedWarning = warning ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{warning}</p> : null
+  const selectedWarning = warning ? (
+    <p className="text-xs sg-notice sg-notice-caution sg-notice-message">
+      <span>{warning}</span>
+      <AgentCauseLink agent={agent} signIn={selectedAvailability?.custom?.state === 'sign_in_required'} />
+    </p>
+  ) : null
 
   // Arriving from the board does not count: neither a card launch carrying its
   // reference nor the board's explicitly marked new-conversation button.

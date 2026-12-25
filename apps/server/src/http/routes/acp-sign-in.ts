@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import { acpSignInCallbackBodySchema, acpSignInInputBodySchema, startAcpSignInBodySchema, type AcpAgentKey, type AcpSignInDto } from '@sillage/protocol'
+import { acpSignInCallbackBodySchema, acpSignInInputBodySchema, endAcpSignInQuerySchema, startAcpSignInBodySchema, type AcpAgentKey, type AcpSignInDto } from '@sillage/protocol'
 import type { AcpAgents } from '../../acp-agents/service.js'
 import { requireAdmin } from '../require-user.js'
 
@@ -41,7 +41,7 @@ export function registerAcpSignInRoutes(app: FastifyInstance, agents: AcpAgents)
   app.delete('/api/acp-agents/:key/sign-in', async (request, reply) => {
     requireAdmin(request)
     const key = keyOf(request)
-    await agents.signInsOf(key).cancel(key)
+    await agents.signInsOf(key).cancel(key, endAcpSignInQuerySchema.parse(request.query).startedAt)
     return reply.status(204).send()
   })
 }

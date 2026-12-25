@@ -1,7 +1,9 @@
-import { Braces, GitBranch, Lock, Package, Pencil, Power, RefreshCw, Terminal, Trash2 } from 'lucide-react'
+import { Braces, GitBranch, KeyRound, Lock, Package, Pencil, Power, RefreshCw, Terminal, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { AcpAgentDto, AcpAgentKey } from '@sillage/protocol'
 import { awaitsCheck, lastRefusal, useAcpAgents, useCheckAcpAgent, useUpdateAcpAgent } from '../../lib/acp-agents'
+import { SIGN_IN_PARAM, isSignInOpen, offersSignIn, signInStanding, useAcpSignIn } from '../../lib/acp-sign-in'
 import { ApiRequestError } from '../../lib/api'
 import { formatMoment } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
@@ -12,6 +14,7 @@ import { AgentStateBadge } from './AgentList'
 import { CheckResult } from './CheckResult'
 import { CommandDialog } from './CommandDialog'
 import { RemoveDialog } from './RemoveDialog'
+import { SignInDialog } from './SignInDialog'
 
 /** What concerns an added agent itself: its state, what launches it, and its removal. Administrators only, like its command. */
 export function AgentGeneral({ agentKey }: { agentKey: AcpAgentKey }) {
@@ -54,11 +57,34 @@ function StateGroup({ agent }: { agent: AcpAgentDto }) {
         detail={check.isPending ? t('acp.check.pending') : handshake ? t('acp.check.last', { date: formatMoment(handshake.at) }) : null}
       />
       {refusal && enabled && !check.isPending ? <li className="px-5 py-3"><CheckResult check={refusal} failure={failure} /></li> : null}
+      {enabled ? <SignInRow agent={agent} /> : null}
       <SettingsRow icon={<Power size={16} />} title={t('acp.offer.title')} hint={t('acp.offer.hint')} fit>
         <Switch label={t('acp.offer.label', { agent: name })} checked={enabled} disabled={update.isPending} onCheckedChange={(next) => update.mutate({ enabled: next })} />
       </SettingsRow>
       {error ? <li className="px-5 py-3"><Banner>{error.message}</Banner></li> : null}
     </SettingsGroup>
+  )
+}
+
+/** The sign-in, whose window the address keeps open: a phone that comes back may have to load the page again. */
+function SignInRow({ agent }: { agent: AcpAgentDto }) {
+  const t = useTranslate()
+  const [params, setParams] = useSearchParams()
+  const { data: attempt } = useAcpSignIn(agent.key)
+  if (!attempt && !offersSignIn(agent)) return null
+  const open = isSignInOpen(attempt)
+  const close = () => setParams((params) => {
+    params.delete(SIGN_IN_PARAM)
+    return params
+  }, { replace: true })
+  return (
+    <SettingsRow icon={<KeyRound size={16} />} title={t('acp.signIn.title')} hint={t('acp.signIn.hint')} fit
+      detail={attempt ? <span className="block whitespace-normal">{t(signInStanding(agent, attempt))}</span> : null}>
+      <Button size="sm" variant={open || agent.state === 'sign_in_required' ? 'primary' : 'secondary'} onClick={() => setParams({ [SIGN_IN_PARAM]: '1' }, { replace: true })}>
+        {t(open ? 'acp.signIn.resume' : 'acp.signIn.action')}
+      </Button>
+      {params.has(SIGN_IN_PARAM) && attempt !== undefined ? <SignInDialog agent={agent} attempt={attempt} onClose={close} /> : null}
+    </SettingsRow>
   )
 }
 
