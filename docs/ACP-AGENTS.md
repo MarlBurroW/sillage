@@ -11,8 +11,8 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; steps A to E (lots 1 to 8, 10, 11, 13 and 15) are built and reviewed, the others are
-to do.** It binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
+**Status: contract; steps A to F (lots 1 to 13 and 15) are built and reviewed, the others are to
+do.** It binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
 `packages/db/src/`, `S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
 
 Five rules decide every point the text leaves open:
@@ -235,11 +235,14 @@ six named fields. `hiddenAgents` and `welcomeAgent` stay limited to the six.
 `P/acp-agents.ts` holds everything specific:
 
 ```ts
+/** Node refuses to start a program with a null character in its command line or its environment. */
+const processText = (text: z.ZodString) => text.refine((value) => !value.includes('\0'), { message: 'Remove the null character.' })
+
 export const acpLaunchSchema = z.object({
   /** Name looked up on the PATH, or absolute path. Empty for a registry agent, whose installation knows it. */
-  command: z.string().trim().max(4096),
+  command: processText(z.string().trim().max(4096)),
   /** Registry agent: added after the registry's own arguments. */
-  args: z.array(z.string().max(4096)).max(100).default([]),
+  args: z.array(processText(z.string().max(4096))).max(100).default([]),
   /** Plain text, or exactly one `{{secret.NAME}}`. */
   env: z.record(envNameSchema, envValueSchema).default({}),
   /** Names passed through from the server's environment although they look like secrets; also to the installer. */
@@ -247,7 +250,7 @@ export const acpLaunchSchema = z.object({
   /** Lets `gh` act with the project's git access. Git itself never needs it. */
   githubToken: z.boolean().default(false),
   /** For an agent whose only sign-in is a command of its own (`goose configure`): replaces `args`. */
-  signInArgs: z.array(z.string().max(4096)).max(50).nullable().default(null),
+  signInArgs: z.array(processText(z.string().max(4096))).max(50).nullable().default(null),
 }).strict()
 
 export interface AcpInstalledVersion {
@@ -443,12 +446,13 @@ the new one.
   the revision and erase the last failure, which was the former definition's.
 - Turning off refuses new work at once and stops idle processes and a running check. A running turn
   finishes, then its process stops.
-- Removal goes through `CliGate.prepareUpdate`, with its conditions: `409 agent_busy` during a turn,
-  a start, a queued message, background work, a check, an install or a sign-in. Otherwise the idle
-  processes are stopped, **their exit is awaited**, and only then the row is emptied and the folder
-  deleted. Secrets created for this agent alone go with it: those it refers to under its own prefix
-  (`ACP_GOOSE_…`, see below) that no other agent nor MCP server refers to. The agent cannot be
-  restored before its folder is gone.
+- Removal goes through `CliGate.prepareUpdate`, with its conditions: `409 agent_busy` during a turn, a
+  start, a queued message, background work, a check, an install or a sign-in. Otherwise the idle processes
+  are stopped, **their exit is awaited**, and only then the row is emptied and the folder deleted. A
+  message sent during that wait, a few seconds at most, gets the refusal of a CLI being updated
+  (`cli_updating`). Secrets created for this agent alone go with it: those it refers to under its own prefix
+  (`ACP_GOOSE_…`, see below) that no other agent nor MCP server refers to. The agent cannot be restored
+  before its folder is gone.
 
 ### Launch environment
 
@@ -480,18 +484,29 @@ other.
 
 ### Secrets
 
-On save, a sensitive name or value written in clear is refused (`agent_secret_in_clear`); a number or
-the path of an existing file is not a secret. `args` and `signInArgs` are readable by every process of
-the machine and returned by the API: a reference, a credential-looking option followed by a value
-(`--api-key x`, `--api-key=x`) or a known prefix anywhere is refused (`agent_secret_in_args`), and the
-message points to the environment field. Validation logs mask both lists whole.
+On save and on test, a sensitive name or value written in clear is refused (`agent_secret_in_clear`); a
+number (digits and dots) or the path of an existing file is not a secret. `args` and `signInArgs` are
+readable by every process of the machine and returned by the API: a reference, a credential-looking option
+followed by a value (`--api-key x`, `--api-key=x`, `--env=API_KEY=x`) or a known prefix anywhere is refused
+(`agent_secret_in_args`), and the message points to the environment field. `command` is read by the same
+rule, since a whole command line may be pasted there. An option looks like a credential when its name is
+sensitive and its last word alone still is: qwen-code's `--auth-type=openai` gives the kind of one, and no
+variable could stand for it. A definition sent back unchanged is not examined again.
+
+Validation logs mask these three fields whole, by their names: the command and the `args` of an MCP server
+are masked too. They also mask the names typed under `env` and `secrets` in the path of what was refused,
+one of them being `NAME=value` when a line is pasted there. The answer keeps that path, for whoever typed it.
+
+A null character is refused in a definition and in the secrets typed with it. The secrets page takes any
+value: at the start of the agent, the failure names the variable, where Node's own error would repeat the
+value.
 
 The form writes the value through the `secrets` map and keeps the reference. It proposes a name that
 belongs to the agent, `ACP_GOOSE_OPENAI_API_KEY` under the variable `OPENAI_API_KEY`, cut with a short
-digest past 64 characters, or an existing secret chosen in the list. **A name already stored is
-never overwritten in passing**: the answer is `409 agent_secret_exists`, with the names and what uses
-them, unless the request lists them in `replaceSecrets`. `usedBy` in `GET /api/secrets` names the
-agents too.
+digest past 64 characters, or an existing secret chosen in the list. **A name already stored is never
+overwritten in passing**: the answer is `409 agent_secret_exists`, with the names and what uses them
+(`names` and `usedBy`, two texts joined by commas), unless the request lists them in `replaceSecrets`.
+`usedBy` in `GET /api/secrets` names the agents too.
 
 Everything Sillage shows or logs from an agent's stderr, exit reason, stray output or errors first
 replaces the resolved values, and those of the MCP servers it was given, with `{{secret.NAME}}` or
@@ -542,6 +557,12 @@ For an added agent `binary` is `''` and `path` is null for every reader: the com
 the admin route. Listing added agents starts none of them, `?refresh=1` included. `unchecked` and
 `check_failed` can still be used: the session itself gives the real answer.
 
+`/api/services` and `/api/resources` list the processes of a conversation to whoever reads its project.
+What the server started for a conversation of an added agent carries the agent's name there, with no
+command, except to administrators. What the agent starts in turn, like what `npx` runs when an
+administrator typed it as the command, is shown as any command of a session: nothing tells the agent's own
+programs from those it was asked to run.
+
 `GET /api/agents/:agent/models` answers from the stored handshake: `models` from the `model` option,
 `modes` from `mode`, and a new optional `options: AcpOption[]`, which holds **every** option, those
 two included: `models` and `modes` cannot say which mode is in force, nor hold an effort without a
@@ -586,7 +607,7 @@ const createAcpAgentBodySchema = z.discriminatedUnion('source', [
     unverified: z.boolean().default(false), asNew: z.boolean().default(false),
   }).strict(),
 ])
-// agentNameSchema: trimmed, 1 to 60 characters. secretValuesSchema: z.record(secretNameSchema, z.string().min(1)).default({})
+// agentNameSchema: trimmed, 1 to 60 characters. secretValuesSchema: z.record(secretNameSchema, processText(z.string().min(1))).default({})
 // secretNamesSchema: z.array(secretNameSchema).default([])
 
 interface AcpAgentDto {
@@ -624,8 +645,8 @@ prompt**, so it costs nothing. A failed check is a `200`: the request did what w
 agent announces `sessionCapabilities.delete`, the check deletes the session it opened, and only
 that one. "Ready" means a session opens; the page says that the first message is the real proof.
 
-`POST /test` stores nothing, secrets included. `PATCH` replaces `launch` as a whole. Two
-administrators editing the same agent: the last save wins, as elsewhere in the settings.
+`POST /test` stores nothing, secrets included, and refuses what a save refuses. `PATCH` replaces `launch`
+as a whole. Two administrators editing the same agent: the last save wins, as elsewhere in the settings.
 
 ### Sessions begun outside Sillage
 
@@ -1033,7 +1054,7 @@ theme.
 | `agent_busy` | 409 | Removal while the agent is used, restoration while its folder is being deleted | |
 | `agent_restorable` | 409 | Same registry ID or slug as a removed agent | |
 | `agent_secret_exists` | 409 | A secret of that name is stored and `replaceSecrets` does not list it | |
-| `agent_command_unsupported`, `agent_secret_in_clear`, `agent_secret_in_args` | 400 | Save | |
+| `agent_command_unsupported`, `agent_secret_in_clear`, `agent_secret_in_args` | 400 | Save, test | |
 | `agent_registry_unavailable` | 502 | No answer and no stored copy | |
 | `agent_registry_entry_unknown` | 404 | ID or version no longer listed | |
 | `agent_consent_required` | 409 | No digest and `unverified` false | |
@@ -1448,17 +1469,22 @@ parallel lots never meet in `catalog-en.ts`.
 
 - **Files:** `S/http/routes/acp-agents.ts`, `S/http/routes/{acp-sign-in,acp-registry}.ts` (new, registered
   and answering that nothing is there, so that lots 16 and 18 do not meet in `app.ts`),
-  `S/http/routes/{agents,secrets}.ts`, `S/http/{app,redact}.ts`, `S/acp-agents/service.ts`, `S/composition.ts`,
-  `T/{acp-agents-routes,acp-agents-secrets}.test.ts`.
+  `S/http/routes/{agents,secrets}.ts`, `S/http/{app,redact}.ts`, `S/acp-agents/service.ts`,
+  `S/acp-agents/launch-rules.ts` (new, what a definition may hold), `S/secrets/uses.ts` (new, what uses each
+  secret), `P/acp-agents.ts` and `S/agents/acp/generic/launch-env.ts` (null characters),
+  `S/{services,resources}/visible.ts` (what a member reads of its processes),
+  `T/{acp-agents-routes,acp-agents-secrets,acp-agents-service,acp-launch-env,services}.test.ts`,
+  `T/acp-routes-support.ts`.
 - **Work:** list, create, edit, remove, restore, test and check, for `source: 'command'`; the
   `custom` and `retired` fields, agents turned off included; `?refresh=1` on their models; `failure`
   and `withheldEnv`; secrets created, refused or replaced; `usedBy`. The `registry` branch answers
   `agent_registry_unavailable` until lot 19.
 - **Tests:** every route as a member (403) and anonymous (401); no response holds a secret or, for a
-  member, a command, a path or a failure; `/test` stores nothing; an existing secret is never replaced
-  without its name in `replaceSecrets`, an MCP server's included; `--api-key x`, `--api-key=x` and a
-  known prefix refused in `args` and `signInArgs`, and absent from the validation log; a `.cmd` refused
-  under a simulated `win32`.
+  member, a command, a path or a failure, the lists of processes included; `/test` stores nothing; an
+  existing secret is never replaced without its name in `replaceSecrets`, an MCP server's included;
+  `--api-key x`, `--api-key=x` and a known prefix refused in `command`, `args` and `signInArgs`, on each
+  route that takes a definition, and absent from the validation log; a `.cmd` refused under a simulated
+  `win32`.
 - **Accepted when** the scripted agent, added over HTTP, completes a conversation in a disposable
   server.
 

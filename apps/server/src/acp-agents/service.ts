@@ -1,10 +1,13 @@
+import { randomUUID } from 'node:crypto'
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { and, eq, inArray } from 'drizzle-orm'
 import { acpAgents, conversations, mcpServers, type Db } from '@sillage/db'
 import {
+  acpLaunchSchema,
   referencedSecrets,
+  type AcpAgentDto,
   type AcpAgentKey,
   type AcpAgentState,
   type AcpCheckDto,
@@ -12,9 +15,14 @@ import {
   type AcpHandshake,
   type AcpLaunch,
   type AcpRemovedAgentDto,
+  type AgentAvailabilityDto,
+  type AgentAvailabilityListDto,
+  type AgentKind,
+  type UpdateAcpAgentBody,
 } from '@sillage/protocol'
 import { AcpAdapter, type AcpStartReport } from '../agents/acp/generic/adapter.js'
 import { GenericAcpBinary } from '../agents/acp/generic/binary.js'
+import { withheldEnv } from '../agents/acp/generic/launch-env.js'
 import type { AddedAgents, AgentAdapter } from '../agents/registry.js'
 import { RunnerExitTimeout } from '../agents/session-close.js'
 import { AgentStartError } from '../agents/start-error.js'
@@ -22,8 +30,10 @@ import { detach } from '../detach.js'
 import { conflict } from '../errors.js'
 import { subsystemLogger } from '../logging/logger.js'
 import type { SecretStore } from '../secrets/store.js'
+import { secretUses } from '../secrets/uses.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { agentNotFound } from './known.js'
+import { assertLaunch } from './launch-rules.js'
 import { AcpAgentStore, agentSlug, type AcpAgent } from './store.js'
 import { AcpTombstone } from './tombstone.js'
 
@@ -89,6 +99,11 @@ const NO_ANSWER: Pick<AcpHandshake, 'agent' | 'capabilities' | 'authMethods' | '
   agent: null, capabilities: null, authMethods: [], options: [], commands: [],
 }
 
+/** Values typed with a definition, and the stored names they may overwrite. */
+type TypedSecrets = Pick<UpdateAcpAgentBody, 'secrets' | 'replaceSecrets'>
+
+const NO_SECRETS: TypedSecrets = { secrets: {}, replaceSecrets: [] }
+
 export interface AcpAgentsDeps {
   db: Db
   /** `paths.acpAgents`: one folder per agent, and those the checks open their sessions in. */
@@ -116,6 +131,8 @@ export class AcpAgents implements AddedAgents {
   private readonly store: AcpAgentStore
   private readonly adapters = new Map<AcpAgentKey, AgentAdapter>()
   private readonly checks = new Map<AcpAgentKey, RunningCheck>()
+  /** Checks of definitions still in a form, until their agent has left; they never reject. */
+  private readonly tests = new Set<Promise<void>>()
   /** Removed agents whose folders are being deleted. */
   private readonly clearing = new Set<AcpAgentKey>()
   private readonly closing = new AbortController()
@@ -157,6 +174,47 @@ export class AcpAgents implements AddedAgents {
       removedAt === null ? [] : [{ key, name, source, removedAt, ...this.store.uses(key) }])
   }
 
+  /** What every member reads of the agents, those turned off included: no command, no path, no error of the machine. */
+  described(): Map<AgentKind, NonNullable<AgentAvailabilityDto['custom']>> {
+    return new Map(this.list().map((agent) => {
+      const { key, name, vendor, description, mark, source, handshake } = agent
+      const announced = handshake?.capabilities
+      return [key, {
+        label: name, vendor, description, mark, source, state: this.state(agent),
+        abilities: announced ? { image: announced.image, embeddedContext: announced.embeddedContext, additionalDirectories: announced.additionalDirectories } : null,
+      }]
+    }))
+  }
+
+  /** Removed agents whose name and mark some conversations still show. */
+  retired(): NonNullable<AgentAvailabilityListDto['retired']> {
+    const removed = this.store.all().filter((agent) => agent.removedAt !== null)
+    if (removed.length === 0) return []
+    const named = new Set(this.deps.db.selectDistinct({ agent: conversations.agent }).from(conversations)
+      .where(inArray(conversations.agent, removed.map(({ key }) => key))).all().map(({ agent }) => agent))
+    return removed.filter(({ key }) => named.has(key)).map(({ key, name, vendor, mark }) => ({ agent: key, label: name, vendor, mark }))
+  }
+
+  /** The whole of an agent, for administrators: its command, its paths and why it failed. */
+  toDto(agent: AcpAgent): AcpAgentDto {
+    const { key, name, source, enabled, install, handshake, failure, vendor, description, website, mark, createdAt, updatedAt } = agent
+    // One this version cannot read is given empty, to be filled again: `failure` says so.
+    const launch = agent.launch ?? acpLaunchSchema.parse({ command: '' })
+    const stored = this.valuesOf(launch)
+    return {
+      key, name, source, enabled,
+      state: this.state(agent),
+      launch,
+      withheldEnv: withheldEnv(launch.passEnv),
+      resolvedPath: this.binary(agent).resolve(),
+      missingSecrets: secretsOf(launch).filter((secret) => !Object.hasOwn(stored, secret)),
+      install, installState: { status: 'idle' }, update: null,
+      handshake, failure, vendor, description, website, mark,
+      runningTurns: this.runningTurns(key),
+      createdAt, updatedAt,
+    }
+  }
+
   state(agent: AcpAgent): AcpAgentState {
     if (!agent.enabled) return 'disabled'
     if (agent.unreadable) return 'check_failed'
@@ -167,12 +225,14 @@ export class AcpAgents implements AddedAgents {
   // The administrator's changes
 
   /** Refuses the name of a removed agent, which can be restored, unless `asNew` asks for another key. */
-  create(name: string, launch: AcpLaunch, asNew = false): AcpAgent {
+  create(name: string, launch: AcpLaunch, asNew = false, typed = NO_SECRETS): AcpAgent {
+    assertLaunch(launch, 'command')
     const slug = agentSlug(name)
     const former = this.store.get(`acp-${slug}`)
     if (former && former.removedAt !== null && !asNew) {
       throw conflict('agent_restorable', '{agent} was removed from this server. Restore it instead of adding it again, so that its conversations open too.', { agent: former.name, key: former.key, ...this.store.uses(former.key) })
     }
+    this.storeSecrets(typed)
     const now = Date.now()
     const agent = this.follow(this.store.insert({
       key: this.store.freeKey(slug), name, source: 'command', launch: JSON.stringify(launch), createdAt: now, updatedAt: now,
@@ -182,9 +242,14 @@ export class AcpAgents implements AddedAgents {
   }
 
   /** The key never changes, whatever the name becomes. */
-  update(key: AcpAgentKey, { name, enabled, launch }: { name?: string; enabled?: boolean; launch?: AcpLaunch }): AcpAgent {
+  update(key: AcpAgentKey, { name, enabled, launch, ...typed }: Omit<UpdateAcpAgentBody, keyof TypedSecrets> & Partial<TypedSecrets>): AcpAgent {
+    const { launch: stored, source } = this.live(key)
+    const relaunched = launch !== undefined && !isDeepStrictEqual(launch, stored)
+    // Sent back unchanged, a definition passes: a file it names may have gone since.
+    if (relaunched) assertLaunch(launch, source)
+    this.storeSecrets({ ...NO_SECRETS, ...typed })
+    // Read again: a secret it refers to has raised its revision.
     const former = this.live(key)
-    const relaunched = launch !== undefined && !isDeepStrictEqual(launch, former.launch)
     const agent = this.follow(this.store.update(key, {
       name, enabled, ...(relaunched ? { launch: JSON.stringify(launch), revision: former.revision + 1, failure: null } : {}), updatedAt: Date.now(),
     }))
@@ -196,11 +261,13 @@ export class AcpAgents implements AddedAgents {
   }
 
   /** Gives a removed agent its key back, hence its conversations, tokens and schedules. */
-  restore(key: AcpAgentKey, name: string, launch: AcpLaunch): AcpAgent {
+  restore(key: AcpAgentKey, name: string, launch: AcpLaunch, typed = NO_SECRETS): AcpAgent {
+    assertLaunch(launch, 'command')
     const former = this.store.get(key)
     if (!former || former.removedAt === null) throw agentNotFound(key)
     // The rest of the removal would take the folder this agent is about to be checked in.
     if (this.clearing.has(key)) throw this.busy(former)
+    this.storeSecrets(typed)
     const agent = this.follow(this.store.update(key, {
       name, source: 'command', enabled: true, launch: JSON.stringify(launch), revision: former.revision + 1, updatedAt: Date.now(), removedAt: null,
     }))
@@ -228,12 +295,8 @@ export class AcpAgents implements AddedAgents {
         launch: '{}', install: null, handshake: null, failure: null, revision: this.live(key).revision + 1, updatedAt: now, removedAt: now,
       }))
       for (const name of secrets) this.deps.secrets.delete(name)
-      for (const folder of [join(this.deps.root, key), this.checkFolder(key)]) {
-        // Windows keeps a folder something has open: the agent is gone all the same.
-        await rm(folder, { recursive: true, force: true }).catch((err: unknown) => {
-          subsystemLogger('acp-agents').warn({ err, folder }, 'folder of a removed agent not deleted')
-        })
-      }
+      await deleteFolder(join(this.deps.root, key))
+      await deleteFolder(this.checkFolder(key))
     } finally {
       this.clearing.delete(key)
       release()
@@ -247,10 +310,25 @@ export class AcpAgents implements AddedAgents {
     return agent
   }
 
-  private busy({ key, name }: AcpAgent) {
-    const turns = this.deps.db.select({ id: conversations.id }).from(conversations)
+  private runningTurns(key: AcpAgentKey): number {
+    return this.deps.db.select({ id: conversations.id }).from(conversations)
       .where(and(eq(conversations.agent, key), inArray(conversations.status, ['running', 'awaiting_input']))).all().length
-    return conflict('agent_busy', '{agent} is in use (running turns: {turns}). Wait for it to finish, then try again.', { agent: name, turns })
+  }
+
+  private busy({ key, name }: AcpAgent) {
+    return conflict('agent_busy', '{agent} is in use (running turns: {turns}). Wait for it to finish, then try again.', { agent: name, turns: this.runningTurns(key) })
+  }
+
+  /** Last of what can refuse a change, so that a refused one stores nothing. */
+  private storeSecrets({ secrets, replaceSecrets }: TypedSecrets): void {
+    const taken = Object.keys(secrets).filter((name) => this.deps.secrets.has(name) && !replaceSecrets.includes(name))
+    if (taken.length > 0) {
+      const uses = secretUses(this.deps.db)
+      throw conflict('agent_secret_exists', 'A secret already has this name: {names}. Replace it, or choose another name.', {
+        names: taken.join(', '), usedBy: [...new Set(taken.flatMap((name) => uses.get(name) ?? []))].join(', '),
+      })
+    }
+    for (const [name, value] of Object.entries(secrets)) this.deps.secrets.put(name, value)
   }
 
   /** Secrets named after this agent (`ACP_GOOSE_…`) that nothing else refers to. */
@@ -356,15 +434,31 @@ export class AcpAgents implements AddedAgents {
     return check.result
   }
 
-  private async runCheck({ key, revision }: AcpAgent, launch: AcpResolvedLaunch, signal: AbortSignal): Promise<AcpCheckDto> {
-    signal.throwIfAborted()
-    const cwd = this.checkFolder(key)
-    const { check, signInForms } = await emptied(cwd).then(
+  /** A folder that cannot be emptied is a failure of the machine, like those of the agent. */
+  private checkIn(cwd: string, launch: AcpResolvedLaunch, revision: number, signal: AbortSignal): Promise<AcpCheckResult> {
+    return emptied(cwd).then(
       () => this.deps.check({ ...launch, revision, cwd }, signal),
       (err: Error): AcpCheckResult => ({
         check: { outcome: 'failed', ms: 0, failure: { at: Date.now(), code: 'acp_start_failed', stage: 'command', message: err.message, stderr: '' } }, signInForms: [],
       }),
     )
+  }
+
+  /** The check of a definition still in a form, in a folder of its own. Nothing is stored, the secrets typed included. */
+  async test(launch: AcpLaunch, typed: Record<string, string>): Promise<AcpCheckDto> {
+    assertLaunch(launch, 'command')
+    const { command, args, env, passEnv, githubToken } = launch
+    const cwd = join(this.deps.root, '.check', randomUUID())
+    const run = this.checkIn(cwd, { command, args, registryEnv: {}, env, passEnv, githubToken, secrets: { ...this.valuesOf(launch), ...typed } }, 0, this.closing.signal)
+      .finally(() => deleteFolder(cwd))
+    const ended = run.then(() => {}, () => {}).then(() => { this.tests.delete(ended) })
+    this.tests.add(ended)
+    return (await run).check
+  }
+
+  private async runCheck({ key, revision }: AcpAgent, launch: AcpResolvedLaunch, signal: AbortSignal): Promise<AcpCheckDto> {
+    signal.throwIfAborted()
+    const { check, signInForms } = await this.checkIn(this.checkFolder(key), launch, revision, signal)
     // The agent may have answered before it was stopped: that is not what its callers wait for any more.
     signal.throwIfAborted()
     const former = this.answerOf(key, revision)
@@ -425,7 +519,7 @@ export class AcpAgents implements AddedAgents {
   /** Ends the checks: an agent started by one would outlive the server. */
   async close(): Promise<void> {
     this.closing.abort()
-    await Promise.all([...this.checks.values()].map((check) => check.ended))
+    await Promise.all([...[...this.checks.values()].map((check) => check.ended), ...this.tests])
   }
 }
 
@@ -433,6 +527,13 @@ export class AcpAgents implements AddedAgents {
 async function emptied(folder: string): Promise<void> {
   await rm(folder, { recursive: true, force: true })
   await mkdir(folder, { recursive: true, mode: 0o700 })
+}
+
+/** Windows keeps a folder something has open: what it was for is over all the same. */
+async function deleteFolder(folder: string): Promise<void> {
+  await rm(folder, { recursive: true, force: true }).catch((err: unknown) => {
+    subsystemLogger('acp-agents').warn({ err, folder }, 'folder of an added agent not deleted')
+  })
 }
 
 /** Names of the secrets a definition refers to. */

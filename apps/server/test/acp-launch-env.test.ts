@@ -47,6 +47,16 @@ test('a reference to a missing secret refuses the launch and names it', () => {
   }
 })
 
+test('a value no program can be given refuses the launch and is not repeated', () => {
+  for (const given of [{ registryEnv: { AGENT_KEY: 'k\0-0123' } }, { env: { AGENT_KEY: '{{secret.KEY}}' }, secrets: { KEY: 'k\0-0123' } }]) {
+    assert.throws(() => launchEnv({ ...launch, ...given }, { server: SERVER }), (error: unknown) => {
+      assert.ok(error instanceof AcpLaunchError)
+      assert.deepEqual([error.code, error.message], ['acp_start_failed', 'The value of AGENT_KEY contains a null character, which no program can be given.'])
+      return true
+    })
+  }
+})
+
 test('every credential passed is hidden from what the agent writes', () => {
   const { hidden } = launchEnv({
     ...launch, githubToken: true, passEnv: ['OPENAI_API_KEY'], secrets: { KEY: 'k-0123' },

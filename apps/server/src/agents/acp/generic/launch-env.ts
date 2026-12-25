@@ -9,7 +9,7 @@ import { REDACTED } from './redact.js'
  * secret. A member reads the sentence of the code (`AgentStartError`).
  */
 export class AcpLaunchError extends Error {
-  constructor(readonly code: 'agent_not_installed' | 'agent_secret_missing', message: string) {
+  constructor(readonly code: 'agent_not_installed' | 'agent_secret_missing' | 'acp_start_failed', message: string) {
     super(message)
     this.name = 'AcpLaunchError'
   }
@@ -73,6 +73,9 @@ export function launchEnv(
   const { GH_TOKEN, ...variables } = session?.(env) ?? {}
   Object.assign(env, variables)
   if (GH_TOKEN !== undefined && launch.githubToken) env.GH_TOKEN = GH_TOKEN
+  // Node refuses it too, in a message that repeats the value under an escape no redaction knows.
+  const cut = Object.keys(env).find((name) => env[name]?.includes('\0'))
+  if (cut) throw new AcpLaunchError('acp_start_failed', `The value of ${cut} contains a null character, which no program can be given.`)
   return { env, hidden: new Map([...credentialsOf(env), ...named]) }
 }
 

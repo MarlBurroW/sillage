@@ -1,5 +1,4 @@
 import type { FastifyInstance } from 'fastify'
-import { mcpServers } from '@sillage/db'
 import {
   checkSecretsBodySchema,
   putSecretBodySchema,
@@ -7,8 +6,8 @@ import {
   type SecretListDto,
   type StoredSecretsDto,
 } from '@sillage/protocol'
-import { secretsUsedBy } from '../../agents/mcp-registry.js'
 import type { SecretStore } from '../../secrets/store.js'
+import { secretUses } from '../../secrets/uses.js'
 import type { AppContext } from '../context.js'
 import { notFound } from '../errors.js'
 import { requireAdmin, requireUser } from '../require-user.js'
@@ -27,25 +26,9 @@ export function registerSecretRoutes(
   ctx: AppContext,
   secrets: SecretStore,
 ): void {
-  /**
-   * Where each secret is used.
-   *
-   * Computed on read: the MCP registry is small, and a denormalized index would
-   * fall out of sync as soon as a server was modified.
-   */
-  const usage = (): Map<string, string[]> => {
-    const bySecret = new Map<string, string[]>()
-    for (const row of ctx.db.select().from(mcpServers).all()) {
-      for (const name of secretsUsedBy(row)) {
-        bySecret.set(name, [...(bySecret.get(name) ?? []), row.name])
-      }
-    }
-    return bySecret
-  }
-
   app.get('/api/secrets', async (request): Promise<SecretListDto> => {
     requireAdmin(request)
-    const usedBy = usage()
+    const usedBy = secretUses(ctx.db)
     return {
       secrets: secrets.list().map((secret) => ({
         ...secret,

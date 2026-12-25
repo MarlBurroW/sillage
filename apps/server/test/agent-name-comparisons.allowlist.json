@@ -69,6 +69,10 @@
         "comparison": "isAcpAgent(adapter.kind)",
         "count": 2,
         "reason": "Installing and cancelling here is npm's or the vendor's channel at the release Sillage targets, which an added agent does not have: it installs from the administrator's own routes."
+      },
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "Everybody may ask a built-in CLI for its models again. Asking an added agent starts a program of the administrator's, a check of its service whose answer the whole instance then reads."
       }
     ],
     "apps/server/src/http/routes/claude-sessions.ts": [

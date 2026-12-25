@@ -104,7 +104,7 @@ async function harness(t: TestContext, { fake = fakeCheck(), rows = [] }: { fake
   const dir = await mkdtemp(join(tmpdir(), 'sillage-acp-agents-'))
   const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
   runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
-  db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'Owner', passwordHash: '', createdAt: 1 }).run()
+  db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'Owner', passwordHash: '', isAdmin: true, createdAt: 1 }).run()
   db.insert(projects).values({ id: 'p', name: 'Project', workspacePath: dir, ownerId: 'owner', visibility: 'private', createdAt: 1 }).run()
   if (rows.length > 0) db.insert(acpAgents).values(rows).run()
 
@@ -141,7 +141,7 @@ async function harness(t: TestContext, { fake = fakeCheck(), rows = [] }: { fake
   app.addHook('onRequest', async (request) => { request.user = db.select().from(users).get() })
   registerErrorHandler(app)
   const ctx = { db, config }
-  registerAgentRoutes(app, ctx, { registry, installer, accounts: testAccounts(db, config) })
+  registerAgentRoutes(app, ctx, { registry, installer, acpAgents: agents, accounts: testAccounts(db, config) })
   registerConversationRoutes(app, ctx, services)
   registerScheduleRoutes(app, ctx, { ...services, tasks: {} as never, automations: {} as never })
   registerBenchmarkRoutes(app, ctx, new BenchmarkRunner(ctx, sessions, services.events, registry, log, services.attachments))

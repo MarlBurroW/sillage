@@ -16,17 +16,20 @@ import { referencedSecrets, secretNameSchema } from './secrets.js'
 
 const envNameSchema = z.string().max(256).regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
 
+/** Node refuses to start a program with a null character in its command line or its environment. */
+const processText = (text: z.ZodString) => text.refine((value) => !value.includes('\0'), { message: 'Remove the null character.' })
+
 /** Whole or absent: a secret glued to other text could not be recognised when it has to be masked. */
-const envValueSchema = z.string().max(8192)
+const envValueSchema = processText(z.string().max(8192))
   .refine((value) => referencedSecrets(value).length === 0 || /^\{\{\s*secret\.[A-Za-z0-9_]+\s*\}\}$/.test(value), {
     message: 'Use plain text, or exactly one {{secret.NAME}}.',
   })
 
 export const acpLaunchSchema = z.object({
   /** Name looked up on the PATH, or absolute path. Empty for a registry agent, whose installation knows it. */
-  command: z.string().trim().max(4096),
+  command: processText(z.string().trim().max(4096)),
   /** Registry agent: added after the registry's own arguments. */
-  args: z.array(z.string().max(4096)).max(100).default([]),
+  args: z.array(processText(z.string().max(4096))).max(100).default([]),
   /** Plain text, or exactly one `{{secret.NAME}}`. */
   env: z.record(envNameSchema, envValueSchema).default({}),
   /** Names passed through from the server's environment although they look like secrets; also to the installer. */
@@ -34,7 +37,7 @@ export const acpLaunchSchema = z.object({
   /** Lets `gh` act with the project's git access. Git itself never needs it. */
   githubToken: z.boolean().default(false),
   /** For an agent whose only sign-in is a command of its own (`goose configure`): replaces `args`. */
-  signInArgs: z.array(z.string().max(4096)).max(50).nullable().default(null),
+  signInArgs: z.array(processText(z.string().max(4096))).max(50).nullable().default(null),
 }).strict()
 export type AcpLaunch = z.infer<typeof acpLaunchSchema>
 
@@ -210,7 +213,7 @@ export interface AcpNoticeDetails {
 
 const agentNameSchema = z.string().trim().min(1).max(60)
 /** Values to store with the definition, by secret name. They go in and never come out. */
-const secretValuesSchema = z.record(secretNameSchema, z.string().min(1)).default({})
+const secretValuesSchema = z.record(secretNameSchema, processText(z.string().min(1))).default({})
 /** Stored secrets this request may overwrite: any other name already taken refuses it. */
 const secretNamesSchema = z.array(secretNameSchema).default([])
 
