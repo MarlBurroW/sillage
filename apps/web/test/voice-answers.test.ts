@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { SPOKEN_LANGUAGES } from '@sillage/protocol'
 import { isPhantom, plain, spokenConsent, spokenOption, voiceCommand } from '../src/lib/voice/answers.js'
 import { PHRASES } from '../src/lib/voice/phrases.js'
+import { spokenPermission, spokenQuestion } from '../src/lib/voice/requests.js'
 
 test('a command counts only when it is all that was said', () => {
   assert.equal(voiceCommand('Stop.', 'fr'), 'stop')
@@ -79,6 +80,40 @@ test('Sillage has its sentences in every language it can be spoken to', () => {
     // Its own question, heard back through a loudspeaker, must not answer itself.
     assert.equal(spokenConsent(yesNo, language), null, `${language}: ${plain(yesNo)}`)
   }
+})
+
+test('a permission of a built-in CLI is read by the line it wrote, else by its call', () => {
+  const read = (input: unknown, description: string | null = null, title: string | null = null) => spokenPermission({ toolName: 'Bash', title, input, description }, false, PHRASES.en)
+  assert.deepEqual(read({ command: 'rm a' }, 'Deletes a'), ['The agent wants to use Bash.', 'Deletes a', '', PHRASES.en.yesNo])
+  assert.deepEqual(read({ command: 'rm a' }), ['The agent wants to use Bash.', 'rm a', '', PHRASES.en.yesNo])
+  assert.deepEqual(read({ command: 'rm a' }, null, 'Run rm a?'), ['Run rm a?', '', '', PHRASES.en.yesNo])
+  assert.deepEqual(read({ command: 'x'.repeat(161) }).slice(1), ['x'.repeat(160), PHRASES.en.cut, PHRASES.en.yesNo])
+  assert.deepEqual(read({}).slice(1), ['', '', PHRASES.en.yesNo])
+})
+
+test('a permission of an added agent is read by its call first, and says when there is nothing to read', () => {
+  const read = (input: unknown, description: string | null = null, title: string | null = null) => spokenPermission({ toolName: 'Bash', title, input, description }, true, PHRASES.en).slice(1, -1)
+  // As kimi asks: its sentence is cut at 50 characters, the command is not.
+  const command = "node -e \"import('./add.mjs').then(m => console.log(m.add(2, 3)))\" && rm -rf drafts"
+  const line = `Working directory\n/work · Requesting approval to Running: ${command.slice(0, 50)}…`
+  const [told, cut] = read({ command }, line)
+  assert.ok(told!.startsWith(command), told)
+  assert.equal(cut, PHRASES.en.cut)
+  assert.deepEqual(read('{\n  "title": "Fix add"\n}', 'Requesting approval'), ['{\n  "title": "Fix add"\n}\nRequesting approval', ''])
+  assert.deepEqual(read('Requesting approval to delete a'), ['Requesting approval to delete a', ''])
+  assert.deepEqual(read(null, null, 'Delete everything'), [PHRASES.en.unsaid, ''])
+  assert.deepEqual(read({ command: 'ls' }, '/work', 'Run command: ls'), ['/work', ''], 'the title said it')
+  assert.deepEqual(read('diff --git a/add.mjs b/add.mjs\n-a\n+b', 'add.mjs'), ['add.mjs', PHRASES.en.cut])
+})
+
+test('a question is read with what it is about, then its choices', () => {
+  const options = [{ label: 'Rewrite', description: '', preview: null }, { label: 'Small fix', description: '', preview: null }]
+  const read = (subject?: string | null) => spokenQuestion({ question: 'Which plan?', options, ...(subject === undefined ? {} : { subject }) }, PHRASES.en)
+  const choices = ['1: Rewrite.', '2: Small fix.']
+  assert.deepEqual(read(), ['Which plan?', ...choices])
+  assert.deepEqual(read('The plan'), ['Which plan?', 'The plan', '', ...choices])
+  assert.deepEqual(read(null), ['Which plan?', PHRASES.en.unsaid, '', ...choices])
+  assert.deepEqual(read('diff --git a/a b/a'), ['Which plan?', PHRASES.en.cut, ...choices])
 })
 
 test('subtitle credits heard in noise are dropped', () => {

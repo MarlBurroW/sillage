@@ -20,6 +20,10 @@ const PARTS = ['handoff', 'instructions', 'memory', 'platform'] as const satisfi
 /** A message stays in the context for good: these two are not sent again when they change. The agent reads later notes with `read_memory`. */
 const SENT_ONCE: ReadonlySet<keyof OverviewParts> = new Set(['handoff', 'memory'])
 
+/** Marks what Sillage says: an agent may show a message again, or take its title from it. */
+const TAG = '<sillage-context'
+const marked = (text: string, attributes = '') => `${TAG}${attributes}>\n${text}\n</sillage-context>`
+
 const digestOf = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16)
 
 /** The same for the agents that take instructions apart from the messages. */
@@ -37,7 +41,7 @@ export function dueContext(parts: OverviewParts, received: PartDigests): { block
   if (due.length === 0) return null
   const text = due.map((entry) => entry.text).join('\n\n')
   return {
-    block: { type: 'text', text: `<sillage-context digest="${digestOf(text)}">\n${systemContext(text)}\n</sillage-context>` },
+    block: { type: 'text', text: marked(systemContext(text), ` digest="${digestOf(text)}"`) },
     received: { ...received, ...Object.fromEntries(due.map(({ part, digest }) => [part, digest])) },
   }
 }
@@ -63,12 +67,38 @@ export function messageBlocks(
   abilities: Pick<AcpAgentAbilities, 'image' | 'embeddedContext'>,
 ): AcpContent[] {
   const attachments = abilities.image ? message.attachments : message.attachments.map((file) => ({ ...file, inlineImage: false }))
-  const { promptText } = describeOutgoingMessage(message.text, attachments, references)
+  const { promptText: files } = describeOutgoingMessage('', attachments)
+  const told = [files, references].filter(Boolean).join('\n\n')
+  const text = [message.text, told && marked(told)].filter(Boolean).join('\n\n')
   const { mentions, skills } = message
   return [
-    ...(promptText ? [{ type: 'text' as const, text: promptText }] : []),
+    ...(text ? [{ type: 'text' as const, text }] : []),
     ...promptAttachments(abilities.embeddedContext
       ? { skills: skills.map(({ path }) => path), mentions, attachments }
       : { mentions: [...skills.map(({ name, path }) => ({ relativePath: name, name, path })), ...mentions], attachments }),
   ]
+}
+
+/** Without its spaces, which an agent writes its own way. */
+export const wordsOf = (text: string) => text.replaceAll(/\s+/g, '')
+
+/**
+ * Whether a title only repeats the start of a message `sent`, as kimi's does: its first 200
+ * characters, context included, with a mark in place of a picture (`[image]`, which `sent` holds
+ * too) or of what looks like a key (`token=[redacted]`).
+ */
+export function repeatsMessage(title: string, sent: Iterable<string>): boolean {
+  const said = title.trim().replace(/(?:…|\.{3})$/, '')
+  // Cut anywhere, inside a mark too.
+  const tag = /<[\w-]*$/.exec(said)?.[0]
+  if (said.includes(TAG) || (tag && TAG.startsWith(tag))) return true
+  const pieces = wordsOf(said).replace(/=?(?:\[r?e?d?a?c?t?e?d?)?$/, '').split(/=?\[redacted\]/)
+  return [...sent].some((words) => {
+    let at = 0
+    return pieces.every((piece, index) => {
+      const found = words.indexOf(piece, at)
+      at = found + piece.length
+      return index === 0 ? found === 0 : found >= 0
+    })
+  })
 }

@@ -97,7 +97,7 @@ test('a session its agent no longer knows goes on in a new one, told the convers
   assert.equal(await prompt(h), 'Last', 'the session has it all')
   await startsAgain(h, LOADS)
   await h.say('c', 'Reopened')
-  assert.doesNotMatch(await prompt(h), /sillage-context|Paint it beige/)
+  assert.doesNotMatch(await prompt(h), /sillage-context digest|Paint it beige/)
 })
 
 test('an unknown session is told by the answer of the agent, not by the words of a failure', () => {
@@ -274,7 +274,7 @@ test('a new session opens without a word when nothing was said before the messag
   await h.say('c', 'Paint it beige')
   assert.deepEqual([lost(h), failures(h), copy(h)], [[], [], undefined])
   assert.notEqual(h.row('c').agentSessionId, 'former')
-  assert.match(await prompt(h), /<sillage-context/, 'what the former session was told is told again')
+  assert.match(await prompt(h), /<sillage-context digest/, 'what the former session was told is told again')
 })
 
 test('a conversation that changed projects keeps what the move said, and its thread once', async (t) => {
@@ -407,7 +407,7 @@ test('an agent that takes instructions apart gets the copy with them, when it op
   assert.doesNotMatch(JSON.stringify(load!.params), /Paint it beige/)
   assert.match(JSON.stringify(opened!.params.systemPrompt), /Paint it beige/)
   assert.doesNotMatch(JSON.stringify(opened!.params.systemPrompt), /Then the ceiling/)
-  assert.doesNotMatch(await prompt(h), /sillage-context|Paint it beige/)
+  assert.doesNotMatch(await prompt(h), /sillage-context digest|Paint it beige/)
 })
 
 test('an agent that leaves during a turn goes on in a new session, whose calls may have the IDs of the former', async (t) => {

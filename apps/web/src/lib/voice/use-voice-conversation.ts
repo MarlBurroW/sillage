@@ -1,21 +1,19 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
-import type { ChatItem, ChatState, MessageItem, PermissionItem, QuestionItem, ToolItem } from '../chat-fold'
+import type { ChatItem, ChatState, MessageItem, PermissionItem, QuestionItem } from '../chat-fold'
 import { answerQuestion, decidePermission, interruptConversation } from '../conversations'
 import { useTranslate } from '../i18n'
-import { toolSummary } from '../tool-presentation'
 import { useSpokenLanguage } from '../user-settings'
 import { uuidv4 } from '../uuid'
 import { spokenConsent, spokenOption, voiceCommand } from './answers'
 import type { VoiceSetup } from './api'
 import { voiceEngine, type VoiceSnapshot } from './engine'
 import { PHRASES } from './phrases'
+import { spokenPermission, spokenQuestion } from './requests'
 import { spokenPassages } from './spoken-text'
 import { closeVoice } from './target'
 
 /** The agent has been silent this long while working: a quiet sound says it still is. */
 const WORKING_CUE_MS = 14_000
-/** Longest part of a command or an address read before a yes or no. */
-const MAX_SUBJECT = 160
 
 export function useVoiceSnapshot(): VoiceSnapshot {
   return useSyncExternalStore(voiceEngine.subscribe, voiceEngine.getSnapshot, voiceEngine.getSnapshot)
@@ -68,9 +66,11 @@ function needsScreen(items: ChatItem[]): string | null {
  * Ties the voice engine to a conversation: reads its replies as they stream, says what it asks,
  * and sends back what the person answers.
  */
-export function useVoiceConversation({ conversationId, state, loaded, running, fresh, send }: {
+export function useVoiceConversation({ conversationId, added, state, loaded, running, fresh, send }: {
   /** Null for a draft: its first words create it. */
   conversationId: string | null
+  /** The agent is one an administrator added: it tells what it asks for its own way. */
+  added: boolean
   state: ChatState
   /** The thread is complete up to now: what it holds is not news. */
   loaded: boolean
@@ -129,17 +129,13 @@ export function useVoiceConversation({ conversationId, state, loaded, running, f
       voiceEngine.say([text], true)
     }
     if (request.kind === 'permission') {
-      const title = request.title ?? phrases.permission(request.toolName)
-      // Consent by voice needs to hear what it is for, cut where nobody would follow any more.
-      const subject = request.description ?? toolSummary({ name: request.toolName, input: request.input } as ToolItem)?.text ?? ''
-      const told = title.includes(subject) ? '' : subject.slice(0, MAX_SUBJECT)
-      say(title, told, told.length < subject.length && told ? phrases.cut : '', phrases.yesNo)
+      say(...spokenPermission(request, added, phrases))
       return
     }
     if (answers.current.id !== request.id) answers.current = { id: request.id, given: {} }
     const next = request.questions.find((entry) => !(entry.id in answers.current.given))
-    if (next) say(next.question, ...next.options.map((option, index) => `${index + 1}: ${option.label}.`))
-  }, [phrases])
+    if (next) say(...spokenQuestion(next, phrases))
+  }, [phrases, added])
 
   useEffect(() => {
     if (passage !== null && passage === question.current.text) question.current.heard = true

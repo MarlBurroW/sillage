@@ -84,6 +84,7 @@ export class AcpAdapter extends AcpJournalAdapter {
     const announced = this.handshake?.capabilities
     return {
       ...NO_CAPABILITIES,
+      steer: announced?.steering ?? false,
       cliSessions: announced ? announced.list && announced.load : false,
       draftCommands: (this.handshake?.commands.length ?? 0) > 0,
     }

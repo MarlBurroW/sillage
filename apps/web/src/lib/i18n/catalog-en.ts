@@ -5077,6 +5077,7 @@ export const en = {
   'permission.allow': 'Allow',
   'permission.allowSession': 'Allow for the session',
   'permission.deny': 'Deny',
+  'permission.unsaid': 'The agent did not say anything more about this call.',
 
   // Terminal view
   'terminal.view.connectionFailed': 'Could not connect to the terminal.',
@@ -5428,6 +5429,7 @@ export const en = {
   'error.side_question_unavailable': 'This session cannot answer a side question yet: it has no conversation with its CLI, or this CLI version does not offer it.',
   'error.steer_unavailable': "No turn in progress to steer, or this CLI does not support it.",
   'error.steer_timeout': "The CLI did not acknowledge the message within {seconds} s. It waits in the queue.",
+  'error.steer_unacknowledged': '{agent} did not say whether it took the message. It waits in the queue.',
   'error.outside_files_disabled': 'Files outside projects are turned off. An admin can turn them on in Settings › Files.',
   'error.system_directory_denied': "This system directory cannot be browsed.",
   'error.terminal_not_found': "Terminal not found.",

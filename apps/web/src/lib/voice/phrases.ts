@@ -14,6 +14,8 @@ export interface Phrases {
   permission(tool: string): string
   /** What was read of a long command or address is not all of it. */
   cut: string
+  /** An agent that asks without a word of what for. */
+  unsaid: string
   yesNo: string
   screen: string
   unclear: string
@@ -28,6 +30,7 @@ export const PHRASES: Record<SpokenLanguage, Phrases> = {
     card: 'card',
     permission: (tool) => `The agent wants to use ${tool}.`,
     cut: 'The rest is on the screen.',
+    unsaid: 'It did not say anything more about this call.',
     yesNo: 'Shall I allow it? Yes or no.',
     screen: 'The agent needs an answer on the screen.',
     unclear: 'Sorry, yes or no?',
@@ -39,6 +42,7 @@ export const PHRASES: Record<SpokenLanguage, Phrases> = {
     card: 'carte',
     permission: (tool) => `L'agent veut utiliser ${tool}.`,
     cut: "La suite est à l'écran.",
+    unsaid: "Il n'a rien dit de plus sur cet appel.",
     yesNo: "Je l'autorise ? Oui ou non.",
     screen: "L'agent attend une réponse à l'écran.",
     unclear: 'Pardon, oui ou non ?',
@@ -50,6 +54,7 @@ export const PHRASES: Record<SpokenLanguage, Phrases> = {
     card: 'Karte',
     permission: (tool) => `Der Agent möchte ${tool} verwenden.`,
     cut: 'Der Rest steht auf dem Bildschirm.',
+    unsaid: 'Mehr hat er zu diesem Aufruf nicht gesagt.',
     yesNo: 'Soll ich es erlauben? Ja oder nein.',
     screen: 'Der Agent braucht eine Antwort auf dem Bildschirm.',
     unclear: 'Wie bitte, ja oder nein?',
@@ -61,6 +66,7 @@ export const PHRASES: Record<SpokenLanguage, Phrases> = {
     card: 'tarjeta',
     permission: (tool) => `El agente quiere usar ${tool}.`,
     cut: 'El resto está en la pantalla.',
+    unsaid: 'No ha dicho nada más sobre esta llamada.',
     yesNo: '¿Lo autorizo? Sí o no.',
     screen: 'El agente espera una respuesta en la pantalla.',
     unclear: 'Perdona, ¿sí o no?',
@@ -72,6 +78,7 @@ export const PHRASES: Record<SpokenLanguage, Phrases> = {
     card: 'scheda',
     permission: (tool) => `L'agente vuole usare ${tool}.`,
     cut: 'Il resto è sullo schermo.',
+    unsaid: 'Non ha detto altro su questa chiamata.',
     yesNo: 'Lo autorizzo? Sì o no.',
     screen: "L'agente aspetta una risposta sullo schermo.",
     unclear: 'Scusa, sì o no?',
@@ -83,6 +90,7 @@ export const PHRASES: Record<SpokenLanguage, Phrases> = {
     card: 'kaart',
     permission: (tool) => `De agent wil ${tool} gebruiken.`,
     cut: 'De rest staat op het scherm.',
+    unsaid: 'Meer heeft hij over deze aanroep niet gezegd.',
     yesNo: 'Zal ik het toestaan? Ja of nee.',
     screen: 'De agent wacht op een antwoord op het scherm.',
     unclear: 'Sorry, ja of nee?',
@@ -94,6 +102,7 @@ export const PHRASES: Record<SpokenLanguage, Phrases> = {
     card: 'cartão',
     permission: (tool) => `O agente quer usar ${tool}.`,
     cut: 'O resto está na tela.',
+    unsaid: 'Ele não disse mais nada sobre esta chamada.',
     yesNo: 'Posso autorizar? Sim ou não.',
     screen: 'O agente espera uma resposta na tela.',
     unclear: 'Desculpe, sim ou não?',

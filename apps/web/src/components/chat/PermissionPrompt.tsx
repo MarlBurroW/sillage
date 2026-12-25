@@ -3,7 +3,7 @@ import { offeredApprovals } from '@sillage/protocol'
 import type { PermissionItem } from '../../lib/chat-fold'
 import { decidePermission } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
-import { Button } from '../ui'
+import { Button, cx } from '../ui'
 import { HighlightedCode } from './HighlightedCode'
 import { NarrowLabel, RequestActions, RequestCard, useRequestAnswer } from './RequestCard'
 
@@ -19,7 +19,6 @@ export function PermissionPrompt({
   const t = useTranslate()
   const { answer, button, error } = useRequestAnswer<'once' | 'session' | 'deny'>()
   const pending = permission.status === 'pending'
-  const summary = summarizeInput(permission.input)
   // Only the approvals the CLI can keep: a session button it would apply once misleads.
   const offered = offeredApprovals(permission.suggestions)
 
@@ -43,9 +42,7 @@ export function PermissionPrompt({
       outcome={permission.status === 'pending' ? null : { label: STATUS_LABEL[permission.status], positive: permission.status === 'allowed' }}
       error={error}
     >
-      {summary ? (
-        <HighlightedCode code={summary.content} language={summary.language} wrap className="sg-request-well mt-2.5 max-h-40 overflow-auto p-2 font-mono text-xs" />
-      ) : null}
+      <CallSubject input={permission.input} className="max-h-40" />
       {pending && canDecide ? (
         <RequestActions>
           {offered.once ? (
@@ -67,13 +64,23 @@ export function PermissionPrompt({
   )
 }
 
+/** What a call is about. */
+export function CallSubject({ input, className }: { input: unknown; className: string }) {
+  const t = useTranslate()
+  const summary = summarizeInput(input)
+  if (summary) return <HighlightedCode code={summary.content} language={summary.language} wrap className={cx('sg-request-well mt-2.5 overflow-auto p-2 font-mono text-xs', className)} />
+  // An added agent may ask without a word of what for: whoever answers must know it.
+  return input === null ? <p className="mt-2 text-xs text-ink-soft">{t('permission.unsaid')}</p> : null
+}
+
 /**
  * Call identity: command, path, or URL, otherwise full input JSON. Carry language to avoid
  * JSON-highlighting commands.
  */
 function summarizeInput(input: unknown): { content: string; language: string } | null {
   if (input === null || input === undefined) return null
-  if (typeof input === 'string') return { content: input, language: '' }
+  // An added agent's own words, or the change or the arguments it asks for.
+  if (typeof input === 'string') return { content: input, language: input.startsWith('diff --git ') ? 'diff' : input.startsWith('{') ? 'json' : '' }
 
   const fields = input as Record<string, unknown>
   if (typeof fields.command === 'string' && fields.command.length > 0) {

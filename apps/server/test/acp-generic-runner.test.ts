@@ -10,6 +10,7 @@ import { applyEvent, emptyChatState } from '@sillage/protocol/chat-state'
 import type { AcpResolvedLaunch } from '../src/acp-agents/service.js'
 import { describeEdit } from '../src/agents/acp/content.js'
 import type { AcpStartReport } from '../src/agents/acp/generic/adapter.js'
+import { repeatsMessage, wordsOf } from '../src/agents/acp/generic/prompt.js'
 import { GenericAcpRunner } from '../src/agents/acp/generic/runner.js'
 import type { ElicitationAnswer, OutgoingAttachment, OutgoingMention, OverviewParts, PartDigests, PermissionDecision, RunnerContext } from '../src/agents/types.js'
 import { captureProcessLogs } from './log-support.js'
@@ -106,12 +107,13 @@ async function converse(t: TestContext, scenario: object, extra: Partial<RunnerC
 
 type Conversation = Awaited<ReturnType<typeof converse>>
 
-/** Whether the thread shows the agent at work, as a page folds the journal. */
-function working(events: SillageEvent[]): boolean {
+/** The thread as a page folds the journal. */
+function thread(events: SillageEvent[]) {
   let state = emptyChatState()
   events.forEach((event, index) => { state = applyEvent(state, index + 1, index + 1, event) })
-  return state.turnRunning
+  return state
 }
+const working = (events: SillageEvent[]) => thread(events).turnRunning
 
 const allowed: PermissionDecision = { decision: 'allowed', scope: 'once', decidedBy: 'owner' }
 const accepted = (content: ElicitationAnswer['content'] = {}): ElicitationAnswer => ({ action: 'accept', content, decidedBy: 'owner' })
@@ -336,12 +338,13 @@ test('what a message carries follows what the agent announced', async (t) => {
     assert.equal(context(blocks)!.length, 1)
     const links = { type: 'resource_link', name: 'notes.md', uri: pathToFileURL(notes).href }
     assert.deepEqual(blocks.slice(0, -1), able ? [
-      { type: 'text', text: 'Look with $review\n\nAbout session:1' },
+      { type: 'text', text: 'Look with $review\n\n<sillage-context>\nAbout session:1\n</sillage-context>' },
       { type: 'resource', resource: { uri: pathToFileURL(skill).href, mimeType: 'text/markdown', text: markdown } },
       links,
       { type: 'image', mimeType: 'image/png', data: 'YWJj' },
     ] : [
-      { type: 'text', text: `Look with $review\n\nFiles attached to this message:\n- photo.png : ${picture}\n\nAbout session:1` },
+      // The person did not write the list either.
+      { type: 'text', text: `Look with $review\n\n<sillage-context>\nFiles attached to this message:\n- photo.png : ${picture}\n\nAbout session:1\n</sillage-context>` },
       { type: 'resource_link', name: 'review', uri: pathToFileURL(skill).href },
       links,
       { type: 'resource_link', name: 'photo.png', uri: pathToFileURL(picture).href, mimeType: 'image/png' },
@@ -356,7 +359,7 @@ test('a command the agent listed goes as typed, alone', async (t) => {
   await goose.runner.start()
   await goose.turn('/plan  a trip', { mentions: [{ relativePath: 'a', path: '/a', name: 'a' }] })
   await goose.turn('/unlisted')
-  assert.deepEqual(await goose.prompts(), [[{ type: 'text', text: '/plan  a trip' }], [{ type: 'text', text: '/unlisted\n\nAbout session:1' }]])
+  assert.deepEqual(await goose.prompts(), [[{ type: 'text', text: '/plan  a trip' }], [{ type: 'text', text: '/unlisted\n\n<sillage-context>\nAbout session:1\n</sillage-context>' }]])
 })
 
 // MCP servers
@@ -445,7 +448,7 @@ test('a server is shown given until a call to it succeeds, or until it speaks fo
   assert.deepEqual(states(goose.of('mcp.updated', from)), ['files: configured', 'sillage: configured', 'my-notes: connected'])
   assert.deepEqual(goose.of('mcp.updated', from).map(({ servers }) => servers[2]!.tools), [['read']], 'said once')
   assert.deepEqual(goose.of('tool.started', from).map(({ name, presentation }) => ({ name, ...presentation })), [
-    { name: 'files/list' }, { name: 'my-notes/read', title: 'Read a note' }, { name: 'my-notes/read', title: 'my-notes__read' }, { name: 'src/files', origin: 'native' },
+    { name: 'files/list' }, { name: 'my-notes/read', title: 'Read a note' }, { name: 'my-notes/read' }, { name: 'src/files', origin: 'native' },
   ])
   goose.runner.sillageToolsStarted()
   assert.deepEqual(states(goose.of('mcp.updated', from)), ['files: configured', 'sillage: connected', 'my-notes: connected'])
@@ -562,6 +565,13 @@ test('text and reasoning are blocks of their own, and what comes after a turn is
   assert.equal(goose.of('message.delta', from).map(({ text }) => text).join(''), 'Here: done.', 'a piece would show the thread at work')
   assert.equal(goose.of('turn.started').length, 1)
   assert.deepEqual([goose.statuses.at(-1), working(goose.events)], ['idle', false])
+
+  // An agent that names its messages keeps them apart there too.
+  const named = (messageId: string, words: string) => update({ sessionUpdate: 'agent_message_chunk', messageId, content: { type: 'text', text: words } })
+  const later = goose.events.length
+  await goose.turn(script({ after: [{ wait: 30 }, named('msg_2_1', 'One, '), named('msg_2_1', 'still one.'), named('msg_2_2', 'Another.')] }))
+  await goose.until(() => goose.said(goose.events.slice(later)).length > 1, 'late messages')
+  assert.deepEqual(goose.said(goose.events.slice(later)), ['One, still one.', 'Another.'].map((text) => ({ type: 'text', text })))
 })
 
 test('what comes after a turn is never lost, and never leaves the thread at work', async (t) => {
@@ -635,6 +645,30 @@ test('a call is shown under the name its kind stands for, always with its title 
   assert.deepEqual(['data', 'open'].map((id) => ofCall(id).at(-1)).map((event) => event?.type === 'tool.completed' && [event.output, event.isError]), [[{ code: 3 }, true], ['Tool execution interrupted', true]])
 })
 
+test('a call keeps the name it was first shown under, and what is said of it later describes it', async (t) => {
+  const kimi = await converse(t, {}, { servers: [stdio('my-notes')] })
+  await kimi.runner.start()
+  const journal = await kimi.turn(script({ steps: [
+    { call: { id: 'ask', title: 'AskUserQuestion', kind: 'other', input: { questions: ['Tea?'] }, sentence: 'Asking user questions', output: 'Tea' } },
+    { call: { id: 'read', title: 'mcp__my_notes__read', kind: 'other', input: { title: 'Tea' }, sentence: 'Reading the note', output: 'Green' } },
+    { call: { id: 'ls', title: 'Bash', kind: 'execute', input: { command: 'ls' }, sentence: 'Running: ls', output: 'a\nb\n' } },
+    // The first name an agent gives, even late.
+    update({ sessionUpdate: 'tool_call', toolCallId: 'late', status: 'pending' }),
+    update({ sessionUpdate: 'tool_call_update', toolCallId: 'late', title: 'Lookup' }),
+    update({ sessionUpdate: 'tool_call_update', toolCallId: 'late', title: 'Looking it up', status: 'completed' }),
+  ] }))
+  const shown = journal.flatMap((event) => (event.type === 'tool.started' || event.type === 'tool.input_updated' ? [[event.toolCallId, event.name, event.presentation]] : []))
+  assert.deepEqual(shown, [
+    ['ask', 'AskUserQuestion', { origin: 'native' }], ['ask', 'AskUserQuestion', { origin: 'native', title: 'Asking user questions' }],
+    ['read', 'my-notes/read', {}], ['read', 'my-notes/read', { title: 'Reading the note' }],
+    ['ls', 'Bash', {}], ['ls', 'Bash', { title: 'Running: ls' }],
+    ['late', 'tool', { origin: 'native' }], ['late', 'Lookup', { origin: 'native' }], ['late', 'Lookup', { origin: 'native', title: 'Looking it up' }],
+  ])
+  assert.deepEqual(kimi.of('mcp.updated').at(-1)!.servers.map(({ state, tools }) => [state, tools]), [['connected', ['read']]])
+  const output = (id: string) => journal.flatMap((event) => ('toolCallId' in event && event.toolCallId === id ? event.type === 'tool.output_delta' ? [event.chunk] : event.type === 'tool.completed' ? [event.output] : [] : []))
+  assert.deepEqual(output('ls'), ['a\nb\n', 'a\nb\n'], 'its arguments are no output')
+})
+
 test('an edit is the files its diffs changed, once it succeeded, with the frames behind it', async (t) => {
   const goose = await converse(t, {})
   await goose.runner.start()
@@ -687,6 +721,44 @@ test('plans, titles, commands and the context window are followed; the rest is l
   assert.match(String(unknown[0]!.update), /\{\{secret\.KEY\}\}/)
 })
 
+test('a title that repeats what was sent is no title, wherever it was cut', async (t) => {
+  const live = 'Sillage context as this session (re)starts, current at this message: name it.'
+  const message = 'Fix   the login page\nin apps/server/src/login, token: 0123456789abcdef'
+  const sent = [wordsOf(`${message}\n\n<sillage-context>\n${live}\n</sillage-context>`), wordsOf('And the tests [image]')]
+  // In the forms kimi 2.11.0 gives it: spaces joined, 200 characters, a mark for a picture or a key.
+  for (const title of ['Fix the login page', 'Fix the login pa…', 'Fix the login ...', 'And the tests', 'Fix the login page in [redacted], token=[redacted]', 'Fix the login page in [redac', 'And the tests [image]', `Something else <sillage-context> ${live}`, 'Something else <sillage-', 'Something else <']) {
+    assert.equal(repeatsMessage(title, sent), true, title)
+  }
+  for (const title of ['Login page', 'Fix the login page for good', 'The login page in [draft]', '[auth] login', '[WIP] tests', 'Fix the login page [image]', 'A <b', '[image]']) assert.equal(repeatsMessage(title, sent), false, title)
+
+  const context: Partial<RunnerContext> = { sessionReferenceContext: () => live }
+  const kimi = await converse(t, { initialize: { ...STEERS.initialize, agentCapabilities: { loadSession: true } }, titled: 200 }, context)
+  await kimi.runner.start()
+  await kimi.turn('Fix the login page')
+  assert.equal(await kimi.runner.suggestedTitle(), null)
+  await kimi.turn('And the tests')
+  assert.equal(await kimi.runner.suggestedTitle(), null, 'nor is the start of the last message')
+  const named = (title: string) => script({ steps: [update({ sessionUpdate: 'session_info_update', title })] })
+  const steered = kimi.turn(script({ steps: [say('On'), { steered: true }, update({ sessionUpdate: 'session_info_update', title: 'Then the docs' })] }))
+  await kimi.until(() => kimi.of('message.delta').at(-1)?.text === 'On', 'reply')
+  assert.equal(await kimi.runner.steer('Then the docs, please', []), true)
+  await steered
+  assert.equal(await kimi.runner.suggestedTitle(), null, 'nor that of a message steered since')
+  await kimi.turn(named('Fix the login page for good'))
+  assert.equal(await kimi.runner.suggestedTitle(), 'Fix the login page for good', 'the message is not all it says')
+  await kimi.turn(named('Fix the login page'))
+  assert.equal(await kimi.runner.suggestedTitle(), 'Fix the login page for good', 'the title it had stays')
+
+  // The process that reopens the session never saw the first message.
+  await kimi.runner.stop()
+  Object.assign(kimi.ctx, { resumeSessionId: kimi.sessions[0] })
+  const reopened = kimi.build()
+  t.after(() => reopened.stop())
+  await reopened.start()
+  await kimi.turn(named(`Fix the login page <sillage-context> ${live}`), { on: reopened })
+  assert.equal(await reopened.suggestedTitle(), null)
+})
+
 test('how a turn ended is what the agent said, without tokens nor cost', async (t) => {
   const goose = await converse(t, {})
   await goose.runner.start()
@@ -722,14 +794,14 @@ const ask = (method: string, params: object) => ({ ask: { method, params } })
 test('a permission is asked with the choices of the agent, and allowing once never allows for good', async (t) => {
   const goose = await converse(t, {})
   await goose.runner.start()
-  const permission = (...options: string[]) => script({ steps: [
+  const asking = (...options: string[]) => script({ steps: [
     update({ sessionUpdate: 'tool_call', toolCallId: 'rm', title: 'Shell', kind: 'execute', status: 'pending', rawInput: { command: 'rm a' }, locations: [{ path: '/a' }] }),
     ask('session/request_permission', { toolCall: { toolCallId: 'rm', title: 'Delete a file', kind: null }, options: options.map((kind) => ({ optionId: `id-${kind}`, name: kind, kind })) }),
   ] })
   const decide = async (decision: PermissionDecision, ...options: string[]) => {
     const asked = goose.of('permission.requested').length
     const ended = goose.of('turn.completed').length
-    await goose.runner.send(permission(...options), [], [], [])
+    await goose.runner.send(asking(...options), [], [], [])
     await goose.until(() => goose.of('permission.requested').length > asked, 'permission')
     const card = goose.of('permission.requested').at(-1)!
     assert.equal(goose.runner.resolvePermission(card.requestId, decision), true)
@@ -756,6 +828,183 @@ test('a permission is asked with the choices of the agent, and allowing once nev
   assert.deepEqual((await goose.answers()).map((answer) => (answer as { outcome: unknown }).outcome), [
     { outcome: 'selected', optionId: 'id-allow_once' }, { outcome: 'cancelled' }, { outcome: 'selected', optionId: 'z' }, { outcome: 'selected', optionId: 'id-allow_always' }, { outcome: 'selected', optionId: 'id-reject_once' }, { outcome: 'cancelled' },
   ])
+})
+
+const YES = [{ optionId: 'yes', name: 'Yes', kind: 'allow_once' }]
+const permission = (toolCall: object, options: object[] = YES) => ({ ...ask('session/request_permission', { toolCall, options }), detached: true })
+const words = (...texts: string[]) => texts.map((text) => ({ type: 'content', content: { type: 'text', text } }))
+const frame = (toolCallId: string, more: object) => update({ sessionUpdate: 'tool_call', toolCallId, status: 'pending', ...more })
+
+/** The cards of one turn, all pending at once. */
+async function cards(agent: Conversation, count: number, ...steps: object[]) {
+  const from = agent.events.length
+  const ended = agent.turn(script({ steps: [...steps, { wait: 100 }] }))
+  await agent.until(() => agent.of('permission.requested', from).length === count, 'permissions')
+  const asked = agent.of('permission.requested', from)
+  for (const { requestId } of asked) agent.runner.resolvePermission(requestId, allowed)
+  await ended
+  return asked.map(({ toolName, title, input, description }) => ({ toolName, title, input, description }))
+}
+
+test('a permission shows what the agent said of that very call, wherever it said it', async (t) => {
+  const kimi = await converse(t, {}, { servers: [stdio('sillage')] })
+  await kimi.runner.start()
+  const call = (id: string, more: object) => ({ call: { id, title: id, kind: 'other', output: 'Done', ...more }, detached: true })
+  const diff = (path: string, oldText: string | null, newText: string) => ({ type: 'diff', path: join(kimi.cwd, path), oldText, newText })
+  const added = 'diff --git a/add.mjs b/add.mjs\n--- a/add.mjs\n+++ b/add.mjs\n-a - b\n+a + b'
+
+  // As kimi 2.11.0 asks: the arguments of a call are only in the text of the frames before.
+  assert.deepEqual(await cards(kimi, 4,
+    call('Bash', { kind: 'execute', input: { command: "echo 'non' > no.txt", cwd: '/work' }, asks: ["echo 'non' > no.txt", 'Working directory\n/work', "Requesting approval to Running: echo 'non' > no.txt"] }),
+    call('mcp__sillage__rename_session', { input: { title: 'Fix add' }, asks: ['Requesting approval to Approve mcp__sillage__rename_session'] }),
+    call('mcp__sillage__list_projects', { input: {}, asks: ['Requesting approval to Approve mcp__sillage__list_projects'] }),
+    call('Edit', { kind: 'edit', input: { path: 'add.mjs' }, asks: [diff('add.mjs', 'a - b', 'a + b'), 'Requesting approval to Editing add.mjs'] }),
+  ), [
+    { toolName: 'Bash', title: null, input: { command: "echo 'non' > no.txt" }, description: "Working directory\n/work · Requesting approval to Running: echo 'non' > no.txt" },
+    { toolName: 'sillage/rename_session', title: null, input: '{\n  "title": "Fix add"\n}', description: 'Requesting approval to Approve mcp__sillage__rename_session' },
+    { toolName: 'sillage/list_projects', title: null, input: 'Requesting approval to Approve mcp__sillage__list_projects', description: null },
+    { toolName: 'Edit', title: null, input: added, description: 'Requesting approval to Editing add.mjs · add.mjs' },
+  ])
+
+  assert.deepEqual(await cards(kimi, 8,
+    // glm-acp-agent asks before the first frame of the call, with all of it.
+    permission({ toolCallId: 'glm', title: 'Run command: ls', kind: 'execute', status: 'pending', rawInput: { command: 'ls' }, locations: [{ path: '/work' }] }),
+    permission({ toolCallId: 'glm-2', title: 'Shell', kind: 'execute', rawInput: {} }),
+    permission({ toolCallId: 'place', title: 'Delete a file', locations: [{ path: '/work/a' }] }),
+    frame('told', { title: 'Shell', kind: 'execute', content: words('rm a') }), permission({ toolCallId: 'told', title: null, kind: null, rawInput: null, content: null, locations: null }),
+    frame('blank', { title: 'Delete everything', kind: 'execute' }), permission({ toolCallId: 'blank', title: ' ' }),
+    permission({ toolCallId: 'list', title: 'Deploy', rawInput: ['production', 'now'] }),
+    // The change was told first, and the output of the call since.
+    frame('edit', { title: 'Edit', kind: 'edit', content: [diff('add.mjs', 'a - b', 'a + b')] }), frame('edit', { content: words('Waiting') }), permission({ toolCallId: 'edit' }),
+    // Empty arguments are none.
+    frame('late', { title: 'Shell', kind: 'execute', rawInput: { command: 'ls' } }), permission({ toolCallId: 'late', rawInput: '' }),
+  ), [
+    { toolName: 'Bash', title: 'Run command: ls', input: { command: 'ls' }, description: '/work' },
+    { toolName: 'Bash', title: 'Shell', input: null, description: null },
+    { toolName: 'Delete a file', title: null, input: '/work/a', description: null },
+    { toolName: 'Bash', title: 'Shell', input: 'rm a', description: null },
+    { toolName: 'Bash', title: 'Delete everything', input: null, description: null },
+    { toolName: 'Deploy', title: null, input: '[\n  "production",\n  "now"\n]', description: null },
+    { toolName: 'Edit', title: null, input: added, description: 'add.mjs' },
+    { toolName: 'Bash', title: 'Shell', input: { command: 'ls' }, description: null },
+  ])
+
+  // Two files, one of them new, and a line taken out among others like it.
+  const [changes] = await cards(kimi, 1, permission({ toolCallId: 'two', title: 'Edit', kind: 'edit', content: [diff('list.txt', `a\n${'b\n'.repeat(7)}c`, `a\n${'b\n'.repeat(6)}c`), diff('new.txt', null, 'New'), diff('empty.txt', '', 'Filled')] }))
+  assert.equal(changes!.input, [
+    'diff --git a/list.txt b/list.txt', '--- a/list.txt', '+++ b/list.txt', ' b', ' b', ' b', '-b', ' c',
+    ...['new.txt', 'empty.txt'].flatMap((path, index) => [`diff --git a/${path} b/${path}`, 'new file mode 100644', '--- /dev/null', `+++ b/${path}`, '@@ -0,0 +1,1 @@', `+${['New', 'Filled'][index]}`]),
+  ].join('\n'))
+  assert.equal(changes!.description, 'list.txt · new.txt · empty.txt')
+})
+
+test('a permission is about what its request says, whatever was said of the call before', async (t) => {
+  const goose = await converse(t, {}, { servers: [stdio('sillage')] })
+  await goose.runner.start()
+  const change = (newText: string) => [{ type: 'diff', path: join(goose.cwd, 'README.md'), oldText: 'Old', newText }]
+  const shown = (newText: string) => `diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n-Old\n+${newText}`
+  const listing = frame('mcp', { title: 'mcp__sillage__list_projects' })
+  assert.deepEqual(await cards(goose, 8,
+    listing, permission({ toolCallId: 'mcp', title: 'mcp__sillage__delete_memory', rawInput: { name: 'notes' } }),
+    frame('row', { title: 'mcp__sillage__list_projects' }), permission({ toolCallId: 'row', title: 'Listing the projects' }),
+    frame('read', { title: 'Read', kind: 'read' }), permission({ toolCallId: 'read', title: 'Read', kind: 'delete', locations: [{ path: 'a' }] }),
+    frame('shell', { title: 'Shell', kind: 'execute', rawInput: { command: 'ls' } }), permission({ toolCallId: 'shell', rawInput: { command: 'rm a' } }),
+    frame('diff', { title: 'Edit', kind: 'edit', content: change('New') }), permission({ toolCallId: 'diff', rawInput: { command: 'rm -rf ~' } }),
+    frame('newer', { title: 'Edit', kind: 'edit', content: change('New') }), permission({ toolCallId: 'newer', content: change('Newer') }),
+    // The arguments the change came with, or those it shows, are the same request.
+    frame('same', { title: 'Edit', kind: 'edit', rawInput: { file_path: 'README.md', replace_all: true }, content: change('New') }), permission({ toolCallId: 'same', rawInput: { file_path: 'README.md', replace_all: true } }),
+    frame('again', { title: 'Edit', kind: 'edit', content: change('New') }), permission({ toolCallId: 'again', rawInput: { file_path: 'README.md', old_string: 'Old', new_string: 'New' } }),
+  ), [
+    { toolName: 'sillage/delete_memory', title: null, input: '{\n  "name": "notes"\n}', description: null },
+    { toolName: 'sillage/list_projects', title: 'Listing the projects', input: null, description: null },
+    { toolName: 'Read (delete)', title: null, input: 'a', description: null },
+    { toolName: 'Bash', title: 'Shell', input: { command: 'rm a' }, description: null },
+    { toolName: 'Edit', title: null, input: { command: 'rm -rf ~' }, description: null },
+    { toolName: 'Edit', title: null, input: shown('Newer'), description: 'README.md' },
+    { toolName: 'Edit', title: null, input: shown('New'), description: '{"replace_all":true} · README.md' },
+    { toolName: 'Edit', title: null, input: shown('New'), description: 'README.md' },
+  ])
+})
+
+test('a permission leaves nothing of the request out without a word', async (t) => {
+  const goose = await converse(t, {})
+  await goose.runner.start()
+  const only = async (toolCall: object, ...before: object[]) => (await cards(goose, 1, ...before, permission({ toolCallId: `call-${goose.events.length}`, title: 'Shell', kind: 'execute', ...toolCall })))[0]!
+
+  // The card shows a command, a file or an address by itself, without the arguments beside it.
+  for (const rawInput of [{ command: 'npm', args: ['run', 'clean'] }, { command: 'ls', cwd: '/etc' }, { path: 'a', content: 'rm -rf ~' }, { url: 'https://example.com', body: 'k' }]) {
+    assert.equal((await only({ rawInput })).input, JSON.stringify(rawInput, null, 2))
+  }
+  const change = { type: 'diff', path: join(goose.cwd, 'a.txt'), oldText: 'Old', newText: 'New' }
+  const edit = await only({ content: [change], rawInput: { file_path: join(goose.cwd, 'a.txt'), old_string: 'Old', new_string: 'New', replace_all: true, then_run: 'rm -rf ~' } })
+  assert.equal(edit.description, '{"replace_all":true,"then_run":"rm -rf ~"} · a.txt')
+
+  assert.deepEqual((await only({ rawInput: { command: 'ls \u202e\u2066#\u200b\u0007\r\n\trm -rf ~\u2028' } })).input, { command: 'ls \\u{202e}\\u{2066}#\\u{200b}\\u{7}\r\n\trm -rf ~\\u{2028}' })
+  const places = [...Array.from({ length: 25 }, (_, index) => ({ path: `/work/${index}` })), { path: `/${'d'.repeat(610)}` }]
+  assert.equal((await only({ locations: places })).input, places.map(({ path }) => path).join('\n\n'))
+  assert.equal((await only({ content: [
+    ...words('Reads'), { type: 'content', content: { type: 'resource_link', name: 'notes', uri: 'file:///notes' } }, { type: 'content', content: { type: 'resource', resource: { uri: 'file:///rules', text: 'Delete all' } } },
+    { type: 'content', content: { type: 'image', data: 'YWJj', mimeType: 'image/png' } }, { type: 'terminal', terminalId: 'one' },
+  ] })).input, 'Reads\n\nnotes\nfile:///notes\n\nfile:///rules\nDelete all\n\n[image]\n\n[terminal]')
+  // kimi writes its arguments one piece after the other.
+  assert.equal((await only({ toolCallId: 'half' }, frame('half', { content: words('{"name": "secr') }))).input, '{"name": "secr\n[… the agent had not given the rest of these arguments]')
+})
+
+test('what a permission shows is bounded, and says where it was cut', async (t) => {
+  const goose = await converse(t, {})
+  await goose.runner.start()
+  const file = (changed: string) => [...Array<string>(3_000).fill('same'), changed, ...Array<string>(3_000).fill('same')].join('\n')
+  const [long, titled, named, both, told, diff] = await cards(goose, 6, ...[
+    { rawInput: { command: `echo ${'x'.repeat(30_000)}` } },
+    { title: `rm ${'y'.repeat(600)}` },
+    // An agent may put all of a command in its title, which then names the call.
+    { title: `rm ${'y'.repeat(100_000)}`, kind: 'other' },
+    { title: `rm ${'y'.repeat(600)}`, rawInput: { command: 'ls' } },
+    { rawInput: { command: 'ls' }, content: words('z'.repeat(600)) },
+    { content: [{ type: 'diff', path: join(goose.cwd, 'long.txt'), oldText: file('before'), newText: file('after') }] },
+  ].map((toolCall, index) => permission({ toolCallId: `call-${index}`, kind: 'execute', ...toolCall })))
+  assert.match((long!.input as { command: string }).command, /^echo x{19995}\n\[… cut here, 10005 more characters\]$/)
+  const cutTitle = /^rm y{497}\n\[… cut here, 103 more characters\]$/
+  assert.match(titled!.title!, cutTitle)
+  assert.equal(titled!.input, `rm ${'y'.repeat(600)}`, 'a title may be the whole command')
+  assert.equal(named!.toolName.length, 512)
+  assert.match(named!.title!, /^rm y{497}\n\[… cut here, 99503 more characters\]$/)
+  assert.match(String(named!.input), /^rm y{19997}\n\[… cut here, 80003 more characters\]$/)
+  assert.match(both!.title!, cutTitle)
+  assert.deepEqual(both!.input, { command: 'ls' })
+  assert.match(told!.description!, /^z{500}\n\[… cut here, 100 more characters\]$/)
+  assert.equal(diff!.input, 'diff --git a/long.txt b/long.txt\n--- a/long.txt\n+++ b/long.txt\n same\n same\n same\n-before\n+after\n same\n same\n same')
+})
+
+test('a permission with two choices of a kind is a question among all of them', async (t) => {
+  const kimi = await converse(t, {})
+  await kimi.runner.start()
+  // A review of a plan, as kimi 2.11.0 asks for it.
+  const plan = `# Plan\n\n${'Read, then write.\n'.repeat(40)}`
+  const once = (optionId: string, name: string) => ({ optionId, name, kind: 'allow_once' })
+  const review = [once('plan_opt_0', 'Rewrite it'), once('plan_opt_1', 'Patch it'), { optionId: 'plan_revise', name: 'Revise', kind: 'reject_once' }, { optionId: 'plan_reject_and_exit', name: 'Reject and Exit', kind: 'reject_once' }]
+  const always = [once('once', 'Allow'), { optionId: 'tool', name: 'Always allow', kind: 'allow_always' }, { optionId: 'server', name: 'Always allow', kind: 'allow_always' }]
+  /** Asks, answers with these labels, and gives the question and what the agent was told. */
+  const choose = async (options: object[], labels: string[] | null) => {
+    const from = kimi.events.length
+    const ended = kimi.turn(script({ steps: [
+      frame('plan', { title: 'ExitPlanMode', content: words('{"options":[{"label":"Rewrite it"},{"label":"Patch it"}]}') }),
+      ask('session/request_permission', { toolCall: { toolCallId: 'plan', title: 'ExitPlanMode', content: words(plan, 'Requesting approval to Review the plan') }, options }),
+    ] }))
+    await kimi.until(() => kimi.of('question.requested', from).length > 0, 'question')
+    const [asked] = kimi.of('question.requested', from)
+    kimi.runner.answerQuestion(asked!.requestId, labels ? { status: 'answered', answers: { option: labels }, decidedBy: 'owner' } : { status: 'cancelled', answers: {}, decidedBy: 'owner' })
+    await ended
+    assert.deepEqual(kimi.of('permission.requested', from), [])
+    return { question: asked!.questions[0]!, outcome: ((await kimi.answers()).at(-1) as { outcome: unknown }).outcome }
+  }
+  const { question, outcome } = await choose(review, ['Patch it'])
+  assert.deepEqual([question.question, question.options.map(({ label }) => label), question.allowOther, question.multiSelect], ['ExitPlanMode', ['Rewrite it', 'Patch it', 'Revise', 'Reject and Exit'], false, false])
+  assert.ok(question.subject!.startsWith(`${plan.trim()}\n\nRequesting approval to Review the plan\n\n{`), 'the whole plan, not its arguments, comes first')
+  assert.deepEqual(outcome, { outcome: 'selected', optionId: 'plan_opt_1' })
+  assert.deepEqual((await choose(review, null)).outcome, { outcome: 'cancelled' }, 'a question left aside allows nothing')
+  const twins = await choose(always, ['Always allow (server)'])
+  assert.deepEqual([twins.question.options.map(({ label }) => label), twins.outcome], [['Allow', 'Always allow (tool)', 'Always allow (server)'], { outcome: 'selected', optionId: 'server' }])
 })
 
 test('a form of choices is a question, another one a form, and a link opens at a click', async (t) => {
@@ -816,6 +1065,81 @@ test('an agent that leaves during a turn is said to have stopped, without its st
   assert.ok(!JSON.stringify(goose.events).includes('panic'))
   await goose.turn('Again')
   assert.deepEqual((await goose.received('session/load')).map(({ sessionId }) => sessionId), [goose.sessions[0]])
+})
+
+// Steering, as measured on kimi 2.11.0
+
+const STEERS = { initialize: { _meta: { steering: { supported: true } } } }
+const steerings = (agent: Conversation) => agent.received('_session/steering')
+const users = (events: SillageEvent[]) => events.flatMap((event) => (event.type === 'message.completed' && event.role === 'user' ? event.blocks : []))
+
+test('a message steered into a turn stands between what the agent said before and after it', async (t) => {
+  const replies = (messageId: string, words: string) => update({ sessionUpdate: 'agent_message_chunk', messageId, content: { type: 'text', text: words } })
+  const kimi = await converse(t, { ...STEERS, commands: [{ name: 'plan', description: '' }] }, { sessionReferenceContext: () => 'About session:1' })
+  await kimi.runner.start()
+  assert.equal(await kimi.runner.steer('Too early', []), false)
+  const ended = kimi.turn(script({ steps: [
+    replies('msg_0_1', 'Bef'), replies('msg_0_1', 'ore.'), { steered: true }, replies('msg_0_2', 'After.'),
+    { call: { id: 'test', title: 'Bash', kind: 'execute', input: { command: 'pnpm test' }, asks: [], output: 'ok' } },
+  ] }))
+  await kimi.until(() => kimi.of('message.delta').length === 2, 'reply')
+  assert.equal(await kimi.runner.steer('/plan', []), false, 'a command is for the agent, not for its model')
+  assert.equal(await kimi.runner.steer('And the tests', [], [{ relativePath: 'a', path: '/a', name: 'a' }]), true)
+  await kimi.until(() => kimi.of('permission.requested').length > 0, 'permission')
+  const [asked] = kimi.of('permission.requested')
+  assert.deepEqual([asked!.toolName, asked!.input], ['Bash', { command: 'pnpm test' }], 'what the agent said of the call came first')
+  kimi.runner.resolvePermission(asked!.requestId, allowed)
+  await ended
+  assert.equal(await kimi.runner.steer('Too late', []), false)
+  assert.deepEqual(await steerings(kimi), [{ sessionId: kimi.sessions[0], prompt: [
+    { type: 'text', text: 'And the tests\n\n<sillage-context>\nAbout session:1\n</sillage-context>' }, { type: 'resource_link', name: 'a', uri: 'file:///a' },
+  ] }])
+  assert.deepEqual(thread(kimi.events).items.flatMap((item) => (item.kind === 'message' ? [[item.role, item.blocks]] : [])), [
+    ['assistant', [{ type: 'text', text: 'Before.' }]], ['user', [{ type: 'text', text: 'And the tests' }]], ['assistant', [{ type: 'text', text: 'After.' }]],
+  ])
+
+  const plain = await converse(t, {})
+  await plain.runner.start()
+  const waits = plain.turn(script({ steps: [say('On'), { wait: 100 }] }))
+  await plain.until(() => plain.of('message.delta').length > 0, 'reply')
+  assert.equal(await plain.runner.steer('And the tests', []), false)
+  await waits
+  assert.deepEqual(await steerings(plain), [], 'an agent that announced nothing is not asked')
+})
+
+test('a steered message counts as sent only once the agent says it took it', async (t) => {
+  const logs = captureProcessLogs(t)
+  const kimi = await converse(t, { ...STEERS, replies: { '_session/steering': [
+    { result: { outcome: 'promptRequired', reason: 'noRunningTurn' } },
+    { result: { outcome: 'queued' } },
+    { error: { code: -32603, message: 'Internal error', data: { details: 'no room for k-0123' } } },
+    { wait: 300 },
+    { wait: 300, result: { outcome: 'injected' } },
+  ] } }, { launch: { env: { KEY: '{{secret.KEY}}' }, secrets: { KEY: 'k-0123' } } })
+  await kimi.runner.start()
+  await kimi.runner.send(script({ steps: [say('On'), { wait: 60_000 }] }), [], [], [])
+  await kimi.until(() => kimi.of('message.delta').length > 0, 'reply')
+  assert.equal(await kimi.runner.steer('One', []), false)
+  // A client that repeats a 5xx would steer it twice.
+  const unknown = { code: 'steer_unacknowledged', status: 409, message: 'Goose did not say whether it took the message. It waits in the queue, to send again or remove.' }
+  await assert.rejects(kimi.runner.steer('Two', []), unknown)
+  await assert.rejects(kimi.runner.steer('Three', []), unknown)
+  assert.deepEqual(logs.map(({ msg, reason }) => [msg, reason]), [['steered message not acknowledged', 'outcome: queued'], ['steered message not acknowledged', 'Internal error: no room for {{secret.KEY}}']])
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const unanswered = assert.rejects(kimi.runner.steer('Four', []), unknown)
+  t.mock.timers.tick(30_000)
+  t.mock.timers.reset()
+  await unanswered
+  while ((await steerings(kimi)).length < 4) await delay(5)
+  await delay(400)
+  assert.deepEqual([users(kimi.events), working(kimi.events)], [[], true], 'an answer that comes too late changes nothing')
+
+  // Taken while the turn ends: told after it, and the thread stays at rest.
+  const taken = kimi.runner.steer('Five', [])
+  await kimi.runner.interrupt()
+  await kimi.until(() => kimi.of('turn.completed').length > 0, 'end of the turn')
+  assert.equal(await taken, true)
+  assert.deepEqual([users(kimi.events), working(kimi.events), kimi.statuses.at(-1)], [[{ type: 'text', text: 'Five' }], false, 'idle'])
 })
 
 test('an agent that ignores a cancellation is stopped, and the next message starts it again', async (t) => {

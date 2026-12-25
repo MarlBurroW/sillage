@@ -5067,6 +5067,7 @@ export const fr: Catalog = {
   'permission.allow': 'Autoriser',
   'permission.allowSession': 'Autoriser pour la session',
   'permission.deny': 'Refuser',
+  'permission.unsaid': "L'agent n'a rien dit de plus sur cet appel.",
 
   // Terminal view
   'terminal.view.connectionFailed': 'Connexion au terminal impossible.',
@@ -5418,6 +5419,7 @@ export const fr: Catalog = {
   'error.side_question_unavailable': "Cette session ne peut pas encore répondre en aparté : elle n'a pas de conversation avec son CLI, ou cette version du CLI ne le propose pas.",
   'error.steer_unavailable': "Aucun tour en cours à infléchir, ou ce CLI ne le gère pas.",
   'error.steer_timeout': "Le CLI n'a pas accusé réception du message en {seconds} s. Il attend dans la file.",
+  'error.steer_unacknowledged': "{agent} n'a pas dit s'il a pris le message. Il attend dans la file.",
   'error.outside_files_disabled': 'Les fichiers hors des projets sont désactivés. Un admin peut les activer dans Réglages › Fichiers.',
   'error.system_directory_denied': "Ce dossier système ne peut pas être parcouru.",
   'error.terminal_not_found': "Terminal introuvable.",

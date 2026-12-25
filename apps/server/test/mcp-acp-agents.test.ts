@@ -81,7 +81,7 @@ async function harness(t: TestContext) {
         ? { outcome: 'failed', ms: 1, failure: { at: 1, code: 'acp_start_failed', stage: 'start', message: checked.failure, stderr: 'goose-trace' } }
         : { outcome: 'ready', ms: 1, handshake: { revision, at: 1, outcome: 'ready', agent: null, capabilities: null, authMethods: [], options: checked.options, commands: [] } },
     }),
-    sessions: () => ({ releaseAgent: async () => {}, prepareCliUpdate: async () => () => {} }),
+    sessions: () => ({ releaseAgent: async () => {}, runsOutdated: () => false, prepareCliUpdate: async () => () => {} }),
   })
   const registry = createAgentRegistry(config, {}, agents)
   const sessions = {
@@ -392,4 +392,21 @@ test('the tools that read sessions print the name of their agent, a removed one 
   assert.ok((await mcp.call('send_session_message', { to: 'gone', body: 'Hello' })).text.includes('“Session gone” (Goose (acp-goose)). It is idle'))
   const { text } = await h.serve({ SILLAGE_MCP_USER: 'owner' }).call('read_session', { project: 'p', session: 'gone' })
   assert.ok(text.startsWith('Session “Session gone” (gone), Goose (acp-goose), idle'), text)
+})
+
+test('a session that waits for an answer tells its reader what an added agent asks', async (t) => {
+  const { log, add, converse, serve } = await harness(t)
+  converse('goose', await add('Goose'))
+  converse('claude', 'claude')
+  const mcp = serve({ SILLAGE_MCP_USER: 'owner' })
+  const read = async (session: string) => (await mcp.call('read_session', { project: 'p', session })).text
+  const permission = { type: 'permission.requested' as const, requestId: 'r', toolName: 'sillage/list_projects', input: 'Approve it', suggestions: [], title: 'Listing the projects', description: 'Of everyone', displayName: null }
+  for (const id of ['goose', 'claude']) log.append(id, permission)
+  assert.match(await read('goose'), /Permission for tool sillage\/list_projects, input "Approve it"\.\n {2}Listing the projects\n {2}Of everyone\n {2}Use reply_session/)
+  assert.match(await read('claude'), /Permission for tool sillage\/list_projects, input "Approve it"\.\n {2}Use reply_session/)
+
+  log.append('goose', { type: 'permission.resolved', requestId: 'r', decision: 'denied', scope: 'once', decidedBy: 'owner' })
+  const option = (label: string) => ({ label, description: '', preview: null })
+  log.append('goose', { type: 'question.requested', requestId: 'q', questions: [{ id: 'option', header: '', question: 'Review the plan', subject: 'Read, then write.', options: [option('Rewrite it'), option('Patch it')], multiSelect: false, allowOther: false, secret: false }] })
+  assert.match(await read('goose'), /- \[option\] Review the plan Options: « Rewrite it », « Patch it »\.\n {4}About: Read, then write\.\n/)
 })

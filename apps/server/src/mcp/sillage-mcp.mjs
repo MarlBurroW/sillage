@@ -3642,16 +3642,18 @@ function digestSession(id) {
 }
 
 /** Open request with everything needed to answer it. */
-function renderPending(pending) {
+function renderPending(pending, agent) {
   const { event } = pending
   const head = `Awaiting a reply (${pending.kind}, request_id ${pending.requestId}, ${ago(pending.at)}):`
   if (pending.kind === 'permission') {
-    return `${head}\n  Permission for tool ${event.toolName}${event.input !== undefined ? `, input ${clip(JSON.stringify(event.input), 600)}` : ''}.\n  Use reply_session with decision allowed or denied, scope once, session or always.`
+    // An added agent may say what it asks for in these two alone.
+    const words = addedAgents().some(({ key }) => key === agent) ? [event.title, event.description].filter(Boolean).map((line) => `\n  ${clip(line, 600)}`).join('') : ''
+    return `${head}\n  Permission for tool ${event.toolName}${event.input !== undefined ? `, input ${clip(JSON.stringify(event.input), 600)}` : ''}.${words}\n  Use reply_session with decision allowed or denied, scope once, session or always.`
   }
   if (pending.kind === 'question') {
     const questions = (event.questions ?? []).map((question) => {
       const options = (question.options ?? []).map((option) => `« ${option.label}${option.description ? ` : ${option.description}` : ''} »`).join(', ')
-      return `  - [${question.id}] ${question.question}${options ? ` Options: ${options}.` : ''}${question.multiSelect ? ' Multiple answers allowed.' : ''}${question.allowOther ? ' Free-text answer allowed.' : ''}`
+      return `  - [${question.id}] ${question.question}${options ? ` Options: ${options}.` : ''}${question.multiSelect ? ' Multiple answers allowed.' : ''}${question.allowOther ? ' Free-text answer allowed.' : ''}${question.subject ? `\n    About: ${clip(question.subject, 4000)}` : ''}`
     })
     return `${head}\n${questions.join('\n')}\n  Use reply_session with answers { "<id>": ["answer"] }, or status cancelled.`
   }
@@ -3668,7 +3670,7 @@ function renderSession(row) {
     `Session “${row.title}” (${row.id}), ${agentName(row.agent)}, ${describeActivity(row)}, ${row.worktree ? `worktree ${row.worktree}` : 'project root'}, latest activity ${ago(row.updatedAt)}.`,
   ]
   if (row.status === 'running' && activity) lines.push(`Calling tool ${activity.name} (since ${ago(activity.at)}).`)
-  if (pending) lines.push(renderPending(pending))
+  if (pending) lines.push(renderPending(pending, row.agent))
   lines.push(lastMessage ? `Latest session message (${ago(lastMessage.at)}):\n${clip(lastMessage.text, MAX_MESSAGE_CHARS)}` : 'No reply yet.')
   if (row.status === 'idle' && !pending) lines.push('Idle: message_session resumes it with its context.')
   return lines.join('\n\n')

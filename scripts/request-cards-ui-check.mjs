@@ -116,6 +116,16 @@ const CARDS = [
     request: { type: 'permission.requested', toolName: 'Bash', input: { command: 'pnpm test' }, suggestions: [{ id: 'allow-once', label: 'Allow once', scope: 'once', behavior: 'allow' }, { id: 'allow-session', label: 'Allow for session', scope: 'session', behavior: 'allow' }, { id: 'deny', label: 'Deny', scope: 'once', behavior: 'deny' }], title: null, description: null, displayName: null } },
   { key: 'permission-always', exit: 'Refuser', answers: ['Autoriser pour la session', 'Refuser'],
     request: { type: 'permission.requested', toolName: 'Edit', input: { file_path: 'src/app.ts' }, suggestions: [{ id: 'allow_always', label: 'Always allow', scope: 'session', behavior: 'allow' }, { id: 'reject_once', label: 'Reject', scope: 'once', behavior: 'deny' }], title: null, description: null, displayName: null } },
+  // An added agent says what it is about its own way (docs/ACP-AGENTS.md): all its arguments, a change, or nothing.
+  { key: 'permission-arguments', exit: 'Refuser', answers: ['Autoriser', 'Refuser'],
+    request: { type: 'permission.requested', toolName: 'Bash', input: '{\n  "command": "pnpm",\n  "args": [\n    "run",\n    "clean"\n  ]\n}', suggestions: [{ id: 'approve_once', label: 'Approve once', scope: 'once', behavior: 'allow' }, { id: 'reject', label: 'Reject', scope: 'once', behavior: 'deny' }], title: null, description: null, displayName: null } },
+  { key: 'permission-change', exit: 'Refuser', answers: ['Autoriser', 'Refuser'],
+    request: { type: 'permission.requested', toolName: 'Edit', input: 'diff --git a/add.mjs b/add.mjs\n--- a/add.mjs\n+++ b/add.mjs\n-export const add = (a, b) => a - b\n+export const add = (a, b) => a + b', suggestions: [{ id: 'approve_once', label: 'Approve once', scope: 'once', behavior: 'allow' }, { id: 'reject', label: 'Reject', scope: 'once', behavior: 'deny' }], title: null, description: 'Requesting approval to Editing add.mjs', displayName: null } },
+  { key: 'permission-unsaid', exit: 'Refuser', answers: ['Autoriser', 'Refuser'],
+    request: { type: 'permission.requested', toolName: 'Deploy', input: null, suggestions: [{ id: 'approve_once', label: 'Approve once', scope: 'once', behavior: 'allow' }, { id: 'reject', label: 'Reject', scope: 'once', behavior: 'deny' }], title: null, description: null, displayName: null } },
+  // Its own choices, two of them of a kind: a question, with what they are about.
+  { key: 'question-choice', exit: 'Ne pas répondre',
+    request: { type: 'question.requested', blocking: true, questions: [{ id: 'option', header: '', question: 'ExitPlanMode', subject: `# Plan\n\n${Array.from({ length: 40 }, (_, line) => `${line + 1}. Lire, puis écrire.`).join('\n')}\n\nRequesting approval to Review the plan`, multiSelect: false, allowOther: false, secret: false, options: ['Tout réécrire', 'Corriger', 'Revoir le plan'].map((label) => ({ label, description: '', preview: null })) }] } },
 ]
 const fixtures = CARDS.flatMap((card, index) => ['pending', ...(card.answer ? ['answer', 'refusal'] : [])].map((state, place) => ({
   card, state, id: `00000000-0000-4000-8000-${String(index).padStart(6, '0')}${String(place).padStart(6, '0')}`,
@@ -341,6 +351,20 @@ try {
     await stdio.getByRole('button', { name: 'Installer', exact: true }).click()
     await stdio.getByRole('textbox', { name: 'Commande' }).waitFor()
     assert.deepEqual(posts, [], 'nothing was sent')
+    const detailed = await show(find('permission-arguments'))
+    assert.equal((await detailed.locator('.sg-request-well').innerText()).trim(), CARDS.find(({ key }) => key === 'permission-arguments').request.input)
+    assert.deepEqual(await detailed.locator('.hljs-attr').allInnerTexts(), ['"command"', '"args"'])
+    const choice = await show(find('question-choice'))
+    const about = choice.locator('.sg-request-well')
+    assert.match(await about.innerText(), /^# Plan\n\n1\. Lire, puis écrire\.[^]*\nRequesting approval to Review the plan\s*$/)
+    // It scrolls in its own frame: the choices stay in sight.
+    assert.ok(await about.evaluate((node) => node.clientHeight <= 384 && node.scrollHeight > node.clientHeight))
+    await choice.getByRole('button', { name: 'Corriger', exact: true }).click()
+    const change = await show(find('permission-change'))
+    assert.deepEqual([await change.locator('.hljs-deletion').innerText(), await change.locator('.hljs-addition').innerText()], ['-export const add = (a, b) => a - b', '+export const add = (a, b) => a + b'])
+    const unsaid = await show(find('permission-unsaid'))
+    await unsaid.getByText("L'agent n'a rien dit de plus sur cet appel.", { exact: true }).waitFor()
+    assert.equal(await unsaid.locator('.sg-request-well').count(), 0)
     const http = await show(find('mcp'))
     assert.equal((await http.locator('.sg-request-well').first().innerText()).trim(), 'https://mcp.linear.app/mcp\nAuthorization: Bearer {{secret.LINEAR_API_KEY}}')
 

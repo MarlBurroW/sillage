@@ -161,6 +161,11 @@ export const agentQuestionSchema = z.object({
   id: z.string(),
   header: z.string(),
   question: z.string(),
+  /**
+   * What is asked about, in the agent's words: a plan, a command. Only a permission that an added
+   * agent asks with choices of its own has one; null when it said nothing of it.
+   */
+  subject: z.string().nullable().optional(),
   /** Multiple options may be selected together. */
   multiSelect: z.boolean().default(false),
   /** Free-form answers are accepted alongside suggested options. */

@@ -17,6 +17,7 @@
 //                 it shows `screen`, and leaves with 0 once `code` is typed, with 1 for any other line
 //   session       {configOptions, modes, models} of each session; the calls that set them change them
 //   commands      listed after each opening
+//   titled        names the session after each prompt with its first characters, that many, as kimi does
 //   mcp           {breaks: {<server>: error}, starts}: an opening given that server answers the error;
 //                 with `starts`, the stdio ones are launched, otherwise they are accepted and ignored
 //   replies       what a method does instead, by `<method>`, or `<method> <option ID>` for
@@ -35,6 +36,10 @@
 //   {stderr}      text on stderr
 //   {ask}         a request {method, params}, whose answer it waits for unless `detached`; an
 //                 elicitation is only sent if the client announced its mode, which ACP requires
+//   {call}        {id, title, kind, input, asks, sentence, output}: a tool call frame by frame as kimi 2.11.0 sends it. Its
+//                 arguments are a text that grows, given as `rawInput` once it runs, under its `sentence`; before, a
+//                 permission with the blocks of `asks` and nothing else about it. `detached`, the next steps do not wait
+//   {steered}     waits for a message steered into the turn
 //   {browser}     {address, elicit}: listens on the loopback and gives `address` to open, with where to come back and a state
 //                 added, on stderr or by a URL elicitation; goes on once the browser came back with them
 //   {wait}        milliseconds
@@ -71,7 +76,29 @@ async function ask({ method, params }) {
   if (method === 'elicitation/create' && !client.elicitation?.[params.mode]) return trace({ unannounced: params.mode })
   const id = `ask-${++asked}`
   write({ id, method, params: { sessionId, ...params } })
-  trace({ answer: await new Promise((resolve) => answers.set(id, resolve)) })
+  const answer = await new Promise((resolve) => answers.set(id, resolve))
+  trace({ answer })
+  return answer
+}
+
+const APPROVALS = [
+  { optionId: 'approve_once', name: 'Approve once', kind: 'allow_once' },
+  { optionId: 'approve_always', name: 'Approve for this session', kind: 'allow_always' },
+  { optionId: 'reject', name: 'Reject', kind: 'reject_once' },
+]
+
+async function call({ id: toolCallId, title, kind, input, asks, sentence = title, output }) {
+  const words = (text) => [{ type: 'content', content: { type: 'text', text } }]
+  const next = (changes) => update({ sessionUpdate: 'tool_call_update', toolCallId, ...changes })
+  update({ sessionUpdate: 'tool_call', toolCallId, title, kind, status: 'pending', content: words('') })
+  const written = JSON.stringify(input)
+  for (const end of [2, Math.ceil(written.length / 2), written.length]) next({ status: 'in_progress', content: words(written.slice(0, end)) })
+  const answer = asks && await ask({ method: 'session/request_permission', params: { options: APPROVALS, toolCall: { toolCallId, title, content: asks.flatMap((block) => (typeof block === 'string' ? words(block) : block)) } } })
+  next({ title: sentence, kind, status: 'in_progress', rawInput: input, content: words(written) })
+  const refused = answer && !answer.outcome.optionId?.startsWith('approve')
+  const said = refused ? `Tool "${title}" was not run because the user rejected the approval request.` : output
+  if (!refused) next({ content: words(said) })
+  next({ status: refused ? 'failed' : 'completed', content: words(said), rawOutput: said })
 }
 
 function signIn() {
@@ -110,6 +137,11 @@ async function play(steps = [], alive = () => true) {
       const answered = ask(step.ask)
       if (!step.detached) await answered
     }
+    if (step.call) {
+      const made = call(step.call)
+      if (!step.detached) await made
+    }
+    if (step.steered) await active.steered.promise
     if (step.browser) await browse(step.browser)
     if (step.wait) await sleep(step.wait)
     if (step.exit !== undefined) await new Promise(() => process.stdout.write('', () => process.exit(step.exit)))
@@ -171,12 +203,21 @@ const METHODS = {
   'session/set_model': () => ({ result: {} }),
   'session/list': () => ({ result: { sessions: [] } }),
   'session/delete': () => ({ result: {} }),
+  '_session/steering': () => {
+    if (!active) return { result: { outcome: 'promptRequired', reason: 'noRunningTurn' } }
+    active.steered.resolve()
+    // What it says next leaves in the write that answers.
+    process.stdout.cork()
+    setImmediate(() => process.stdout.uncork())
+    return { result: { outcome: 'injected' } }
+  },
 }
 
 async function prompt(id, blocks) {
   const [first] = blocks.filter(({ type }) => type === 'text')
   const script = first.text.startsWith('fixture:') ? JSON.parse(first.text.slice('fixture:'.length).split('\n')[0]) : { steps: [{ update: text('Fixture reply.') }] }
-  active = { id, script }
+  active = { id, script, steered: Promise.withResolvers() }
+  if (scenario.titled) update({ sessionUpdate: 'session_info_update', title: blocks.flatMap((block) => block.text ?? []).join('\n').replaceAll(/\s+/g, ' ').slice(0, scenario.titled) })
   const running = () => active?.id === id
   await play(script.steps, running)
   if (!running()) return

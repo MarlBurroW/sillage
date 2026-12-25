@@ -168,6 +168,67 @@ test('a Stop while the agent starts again drops the message, and what was writte
   assert.deepEqual(h.journal('c').flatMap((event) => (event.type === 'turn.completed' ? [event.outcome] : [])), ['failed', 'interrupted', 'failed'])
 })
 
+test('a message steered into a turn is never lost, and never reaches the agent twice', async (t) => {
+  const h = await acpSessions(t)
+  await h.add(await h.launch({
+    initialize: { ...LOADS.initialize, _meta: { steering: { supported: true } } },
+    replies: { '_session/steering': [{}, { wait: 300 }, { result: { outcome: 'queued' } }] },
+  }))
+  const offered = () => h.registry.adapter(GOOSE).capabilities(null).steer
+  assert.equal(offered(), false)
+  h.converse('c')
+  await h.say('c', 'Hello')
+  assert.equal(offered(), true, 'the interface offers what the agent announced')
+  const starts = async (id: string, ...steps: object[]) => {
+    const from = h.journal('c').length
+    await h.sessions.sendMessage('c', id, `fixture:${JSON.stringify({ steps: [{ update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: id } } }, ...steps] })}`)
+    await h.until(() => h.journal('c').slice(from).some(({ type }) => type === 'message.delta'), 'the turn')
+  }
+  const ended = (turns: number) => h.until(() => h.journal('c').filter(({ type }) => type === 'turn.completed').length === turns && h.row('c').status === 'idle', `the end of turn ${turns}`)
+  /** How many times the agent got these words, by which method. */
+  const got = async (words: string) => (await h.trace()).flatMap(({ received }) => (JSON.stringify(received?.params.prompt ?? '').includes(words) ? [received!.method] : []))
+  const shown = (words: string) => h.journal('c').filter((event) => event.type === 'message.completed' && event.role === 'user' && event.blocks.some((block) => block.type === 'text' && block.text === words)).length
+  const queued = () => h.journal('c').flatMap((event) => (event.type === 'message.queued' ? [event] : []))
+
+  await starts('taken', { steered: true })
+  assert.equal(await h.sessions.steer('c', 'steered', 'And the tests'), true)
+  assert.equal(await h.sessions.steer('c', 'steered', 'And the tests'), true, 'the same delivery again')
+  await ended(2)
+  assert.deepEqual([await got('And the tests'), shown('And the tests')], [['_session/steering'], 1])
+
+  // The turn ends before the agent answers: it says so, and the message opens the next one.
+  await starts('over', { wait: 100 })
+  await h.sessions.sendMessage('c', 'waiting', 'Then the docs')
+  assert.equal(await h.sessions.steerQueued('c', queued().at(-1)!.queueId), 'unavailable')
+  await ended(4)
+  assert.deepEqual([await got('Then the docs'), shown('Then the docs')], [['_session/steering', 'session/prompt'], 1])
+
+  // Nobody knows what became of it: it waits for the person, whatever ends meanwhile.
+  await starts('unknown', { wait: 100 })
+  await assert.rejects(h.sessions.steer('c', 'doubtful', 'Then ship it'), { code: 'steer_unacknowledged', status: 409 })
+  await ended(5)
+  await h.say('c', 'Next')
+  assert.deepEqual([await got('Then ship it'), shown('Then ship it')], [['_session/steering'], 0])
+  const { queueId, recovery, recoveryToken } = queued().at(-1)!
+  assert.equal(recovery, 'uncertain')
+  assert.equal(h.sessions.resumeQueued('c', queueId, recoveryToken!), true)
+  await ended(7)
+  assert.deepEqual([await got('Then ship it'), shown('Then ship it')], [['_session/steering', 'session/prompt'], 1])
+})
+
+test('a conversation keeps its title when its agent only repeats what it was sent', async (t) => {
+  const h = await acpSessions(t)
+  await h.add(await h.launch({ titled: 200 }))
+  h.converse('c', { title: 'Paint the wall...' })
+  await h.say('c', 'Paint the wall and the ceiling')
+  const [first] = (await h.trace()).flatMap(({ received }) => (received?.method === 'session/prompt' ? [received.params.prompt as [{ text: string }]] : []))
+  assert.match(first![0].text, /^Paint the wall and the ceiling\n\n<sillage-context>\nSillage context as this session/)
+  await delay(100)
+  assert.equal(h.row('c').title, 'Paint the wall...')
+  await h.say('c', `fixture:${JSON.stringify({ steps: [{ update: { sessionUpdate: 'session_info_update', title: 'Repainting' } }] })}`)
+  await h.until(() => h.row('c').title === 'Repainting', 'a title of its own')
+})
+
 test('a link is offered in a conversation, and declined in the run of a schedule', async (t) => {
   const h = await acpSessions(t)
   await h.add(await h.launch({}))

@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { PermissionOption, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
+import type { ContentBlock as AcpContent, PermissionOption, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
 import {
   ACP_MCP_NOTICE,
   ACP_OPTION_NOTICE,
@@ -19,12 +20,14 @@ import {
   type SillageEvent,
   type SlashCommandDto,
 } from '@sillage/protocol'
+import { conflict } from '../../../errors.js'
 import { subsystemLogger, type Logger } from '../../../logging/logger.js'
 import { failedStatuses } from '../../mcp-registry.js'
+import { describeOutgoingMessage } from '../../outgoing.js'
 import { AgentStartError } from '../../start-error.js'
 import type { AgentRunner, OutgoingAttachment, OutgoingMention, PartDigests, RunnerContext } from '../../types.js'
 import { AcpRpcError } from '../client.js'
-import { contentText, fields, list } from '../content.js'
+import { contentText, fields, list, text as textOf } from '../content.js'
 import { toAcpMcpServer } from '../mcp.js'
 import { AcpSessionRunner, acpStopReason, permissionAnswer, permissionSuggestions, planItems } from '../session-runner.js'
 import { TextLanes } from '../text-lanes.js'
@@ -34,10 +37,10 @@ import { isUnknownSession } from './continuity.js'
 import { abilitiesOf, AgentStart, ANSWER_TIMEOUT_MS, AcpProtocolError, identityOf, isSignInAnswer } from './handshake.js'
 import { AcpLaunchError } from './launch-env.js'
 import { mergeChoices, SessionOptions, type AppliedOptions } from './options.js'
-import { dueContext, librarySkills, messageBlocks, systemContext, type LibrarySkill } from './prompt.js'
-import { elicit } from './questions.js'
+import { dueContext, librarySkills, messageBlocks, repeatsMessage, systemContext, wordsOf, type LibrarySkill } from './prompt.js'
+import { choosePermission, elicit } from './questions.js'
 import { agentErrorText, mcpHiddenValues, redactWords } from './redact.js'
-import { changesOf, describeTool, mcpCall, outputOf } from './tools.js'
+import { changesOf, describeTool, mcpCall, outputOf, permissionSubject } from './tools.js'
 
 type Fields = Record<string, unknown>
 
@@ -86,6 +89,11 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
   private changing: Promise<void> | null = null
   /** A message waits here for its options or its agent: a Stop has nothing to cancel, and drops it. */
   private waiting: { stopped: boolean } | null = null
+  /**
+   * Messages steered and not answered yet. An answer is heard a microtask after it is read: what the
+   * agent says meanwhile waits as long, or what it says next, in the same read, would come first.
+   */
+  private steering = 0
   private early: unknown[] = []
   private abilities: AcpAgentAbilities | null = null
   private options = new SessionOptions({})
@@ -101,6 +109,8 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
   private toolsNotice: NodeJS.Timeout | undefined
   /** What the native session was told in its messages. */
   private received: PartDigests = {}
+  /** The first message and the last one, as `wordsOf` them: an agent may take either for a title. */
+  private sent: string[] = []
   /** The context window as last reported, and the most it held since the agent was told all. */
   private context = { used: 0, most: 0 }
   private plan: unknown
@@ -125,8 +135,14 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
       const client = this.client = start.launch(launch, this.ctx.cwd, {
         session: (env) => this.ctx.sessionEnv?.(env) ?? {},
         hidden: mcpHiddenValues(servers),
-        onNotification: (method, params) => this.notification(method, params),
-        onRequest: (method, params) => this.request(method, fields(params)),
+        onNotification: (method, params) => {
+          if (this.steering > 0) queueMicrotask(() => this.notification(method, params))
+          else this.notification(method, params)
+        },
+        onRequest: async (method, params) => {
+          if (this.steering > 0) await null
+          return this.request(method, fields(params))
+        },
         onStderr: (lines) => this.log.info({ stderr: lines.trimEnd() }, 'CLI stderr'),
         onExit: (code) => { if (this.client === client && this.opened) this.left(code) },
       })
@@ -281,11 +297,19 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
     this.log.debug({ update: update.sessionUpdate, text: this.redact(String(fields(update.content).text ?? '')).slice(0, 200) }, 'not shown in the conversation')
   }
 
+  protected override onSessionUpdate(update: Fields, raw: unknown, thread: string | null = null): void {
+    // The conversation already has the start of its message for a title.
+    if (update.sessionUpdate === 'session_info_update' && repeatsMessage(String(update.title), this.sent)) return
+    super.onSessionUpdate(update, raw, thread)
+  }
+
   protected override onTextChunk(kind: 'text' | 'thinking', text: string, update: Fields, thread: string | null): void {
+    // An agent that names its messages (kimi) starts another one after what was steered into its turn.
+    const native = textOf(update.messageId)
     if (this.changing) this.unheard(update)
-    else if (this.turn.open) super.onTextChunk(kind, text, update, thread)
+    else if (this.turn.open) this.text.append(kind, text, thread, native)
     else {
-      this.afterTurn.append(kind, text, thread)
+      this.afterTurn.append(kind, text, thread, native)
       clearTimeout(this.silence)
       this.silence = setTimeout(() => this.afterTurn.close(), SILENCE_MS).unref()
     }
@@ -306,7 +330,7 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
     if (!track && (!this.turn.open || (update.sessionUpdate === 'tool_call_update' && (closing || this.closed.has(id))))) { this.unheard(update); return }
     const merged = this.tools.merged(id, changes)
     const servers = this.mcp.map(({ name }) => name)
-    const call = describeTool(merged, servers)
+    const call = describeTool(merged, servers, track?.call)
     if (track) this.tools.describe(id, call, raw)
     else {
       this.text.close()
@@ -314,9 +338,14 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
     }
     track.update = merged
     this.tools.diffs(id, changes.content)
-    if (!closing) { this.tools.stream(id, contentText(changes.content)); return }
+    if (!closing) {
+      const output = contentText(changes.content)
+      // Until a call runs, kimi writes its arguments there. An output that looks like some shows whole at the end.
+      if (!output.startsWith('{')) this.tools.stream(id, output)
+      return
+    }
     const isError = changes.status === 'failed'
-    const mcp = isError ? null : mcpCall(merged, servers)
+    const mcp = isError ? null : mcpCall(merged, servers) ?? mcpCall({ name: call.name }, servers)
     if (mcp) this.connected(mcp.server, mcp.tool)
     this.tools.complete(id, { output: outputOf(merged), isError }, { update: merged, diffs: track.diffs })
     this.closed.add(id)
@@ -420,13 +449,10 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
   }
 
   private permission({ toolCall, options }: RequestPermissionRequest): Promise<RequestPermissionResponse> {
-    const asked = { ...this.tools.get(toolCall.toolCallId)?.update, ...changesOf({ ...toolCall }) }
-    const { name, input, presentation } = describeTool(asked, this.mcp.map((server) => server.name))
+    const { all, ...card } = permissionSubject(changesOf({ ...toolCall }), this.tools.get(toolCall.toolCallId), this.mcp.map(({ name }) => name), this.ctx.cwd)
+    if (new Set(options.map(({ kind }) => kind)).size < options.length) return choosePermission(this.interactions, options, { question: card.title ?? card.toolName, subject: all })
     return new Promise((resolve) => {
-      this.interactions.requestPermission(
-        { toolName: name, input, title: presentation?.title ?? null, description: presentation?.paths?.join('\n') ?? null, suggestions: permissionSuggestions(options) },
-        (decision) => resolve(permissionAnswer(options, decision)),
-      )
+      this.interactions.requestPermission({ ...card, suggestions: permissionSuggestions(options) }, (decision) => resolve(permissionAnswer(options, decision)))
     })
   }
 
@@ -451,25 +477,20 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
       return
     }
     const client = this.client!
-    const abilities = this.abilities!
-    const command = parseSlashCommand(message)
-    // One the agent listed goes as typed: it reads a command only alone.
-    const native = command !== null && this.commandNames.has(command.name)
-    const prompt = native ? [{ type: 'text' as const, text: message }] : messageBlocks(
-      { text: message, attachments, mentions, skills: skills.flatMap((name) => this.skills.get(name) ?? []) },
-      this.ctx.sessionReferenceContext?.(message, this.config) ?? null,
-      abilities,
-    )
-    const parts = native || abilities.systemPrompt ? undefined : this.ctx.overviewParts?.(this.config)
+    const command = this.listedCommand(message)
+    // It goes as typed: an agent reads a command only alone.
+    const prompt = command !== null ? [{ type: 'text' as const, text: message }] : this.blocksOf(message, attachments, mentions, skills)
+    const parts = command !== null || this.abilities!.systemPrompt ? undefined : this.ctx.overviewParts?.(this.config)
     const due = parts ? dueContext(parts, this.received) : null
     if (due) prompt.push(due.block)
+    this.remember(prompt)
     const token = this.turn.begin()
     void client.request('session/prompt', { sessionId: this.sessionId, prompt }, null).then(
       (result) => {
         if (this.client !== client || !this.opened) return
         if (due) this.told(due.received)
         // The agent forgot what it was told: all of it goes with the next message.
-        if (this.context.used < this.context.most / 2 || (native && COMPACTING_COMMANDS.has(command.name))) {
+        if (this.context.used < this.context.most / 2 || (command !== null && COMPACTING_COMMANDS.has(command))) {
           this.context.most = this.context.used
           this.told({})
         }
@@ -479,6 +500,52 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
       },
       (error: unknown) => { if (this.client === client && this.opened) this.turnFailed(error, token) },
     )
+  }
+
+  /**
+   * `_session/steering`, Copilot's own method, which kimi has too: the message joins the running
+   * turn. `promptRequired` is the one answer that says it was not taken, and it then waits for the
+   * next turn. Any other, or none in time, leaves that unknown: the message waits as uncertain, and
+   * the person decides whether it goes again. A 4xx, since a client that repeats a 5xx would steer
+   * it twice.
+   */
+  override async steer(message: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[] = [], skills: string[] = []): Promise<boolean> {
+    const client = this.client
+    if (!client || !this.abilities?.steering || !this.turn.open || this.listedCommand(message) !== null) return false
+    const prompt = this.blocksOf(message, attachments, mentions, skills)
+    this.remember(prompt)
+    this.steering += 1
+    const unacknowledged = (reason: string) => {
+      this.log.warn({ reason }, 'steered message not acknowledged')
+      return conflict('steer_unacknowledged', `${this.label} did not say whether it took the message. It waits in the queue, to send again or remove.`, { agent: this.label })
+    }
+    return client.request('_session/steering', { sessionId: this.sessionId, prompt }).then((answer) => {
+      const { outcome } = fields(answer)
+      if (outcome === 'promptRequired') return false
+      if (outcome !== 'injected') throw unacknowledged(this.redact(`outcome: ${String(outcome)}`))
+      const { blocks } = describeOutgoingMessage(message, attachments, null, { mentions, skills })
+      this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'user', blocks, parentToolCallId: null })
+      return true
+    }, (error: Error) => { throw unacknowledged(agentErrorText(error, this.redact)) }).finally(() => { this.steering -= 1 })
+  }
+
+  /** The command a message is, among those the agent listed. */
+  private listedCommand(message: string): string | null {
+    const command = parseSlashCommand(message)
+    return command !== null && this.commandNames.has(command.name) ? command.name : null
+  }
+
+  private blocksOf(message: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[], skills: string[]): AcpContent[] {
+    return messageBlocks(
+      { text: message, attachments, mentions, skills: skills.flatMap((name) => this.skills.get(name) ?? []) },
+      this.ctx.sessionReferenceContext?.(message, this.config) ?? null,
+      this.abilities!,
+    )
+  }
+
+  private remember(prompt: AcpContent[]): void {
+    const words = wordsOf(prompt.map((block) => (block.type === 'text' ? block.text : block.type === 'image' ? '[image]' : '')).join(''))
+    this.sent = [this.sent[0] ?? words, words]
   }
 
   private told(received: PartDigests): void {

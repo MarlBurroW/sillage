@@ -52,7 +52,22 @@ poolside. What they do differs from the specification often enough to decide sev
 | Commands and skills of the project's folder appear in that session's list (glm, kimi) | A session's lists never become the instance's |
 | Terminal sign-in comes in two forms: arguments to add (qwen, kimi, pi-acp), or a whole command (`_meta['terminal-auth']`, the only one of poolside). qwen gives the first only to a client that announces `auth.terminal`; to others, it only puts arguments in `_meta` | Both are kept, and are not launched the same way. The capability is announced in checks and sessions alike |
 | Several agents accept a folder that does not exist | Sillage checks it first |
-| `initialize` of kimi-code and pi-acp carries `_meta.steering.supported: true`, Copilot's convention | Shown only after a real turn has proved it (lot 22) |
+| `initialize` of kimi-code and pi-acp carries `_meta.steering.supported: true`, Copilot's convention | `_session/steering`, proved on a real turn of kimi-code: see [Steering](#steering) |
+
+Kimi Code 2.11.0 was then driven through real turns, with kimi-k2.7-code, on Linux x64, on 25 December 2026.
+What it sends says more than the specification:
+
+| Observed | Consequence here |
+| --- | --- |
+| `session/request_permission` holds no `rawInput`, `kind` nor `name`. A command is in the texts of its `content` (the command, the folder, "Requesting approval to…"); of an MCP call, that sentence only. The arguments are the text of the last `tool_call_update` before it, a JSON object that grew with each frame; `rawInput` comes after the answer. By its sources, an edit asks with a `diff` block | A permission is read from all that was said of its call: see [What a permission shows](#what-a-permission-shows) |
+| While a call is prepared, its `content` is those arguments; its output replaces them once it runs | A text that starts like a JSON object is not streamed as output: it is shown whole when the call ends |
+| A call changes title on the way: `AskUserQuestion`, then "Asking user questions"; `Bash`, then "Running: …" | The first title may be a name, a later one describes the call |
+| `session_info_update` gives as a title the first 200 characters of the prompt, what Sillage adds included, spaces joined. By its sources, `[image]` and `[redacted]` replace pictures and what looks like a key | A title that repeats what was sent is no title, and Sillage marks all that it adds |
+| Each message of the model has its own `messageId` | A new ID starts a new block, below what was steered in between |
+| `_session/steering` `{ sessionId, prompt }` during a command answered `{ "outcome": "injected" }` in 10 ms, and the model took it into account in the same turn. By its sources, it answers `promptRequired` with no turn running, or one being cancelled | Steering is offered where it is announced |
+| `usage_update` gives `used` and `size` only, after the end of the turn; the answer to the prompt has no `usage` | Tokens stay "not reported" |
+| A wrong key opens a session, and fails the prompt with a sign-in error | As decided above: a session that opens proves no key |
+| In its `default` mode it asks before Sillage's own `rename_session`, at the first message of every conversation | Asked like any other: see [What a permission shows](#what-a-permission-shows) |
 
 Facts checked for this contract, in this repository or by experiment:
 
@@ -757,11 +772,11 @@ What Sillage reads, and what each absence means:
 | `sessionCapabilities.additionalDirectories` | Extra folders, the session's worktrees and its outputs folder | None sent, no control in the composer |
 | `configOptions`, else `modes` and `models` | Model, effort, mode, other options | No control |
 | `available_commands_update` | Slash commands | None offered |
-| `_meta.steering.supported` | Stored, not used before lot 22 | Queue only |
+| `_meta.steering.supported` | Sending a message into the running turn | Queue only |
 | `sessionCapabilities.fork` | Not used | Portable fork for all |
 
-`AgentCapabilities` of an added agent: `cliSessions` is `list && load`; `draftCommands` is true
-when the handshake holds commands; every other flag is false.
+`AgentCapabilities` of an added agent: `cliSessions` is `list && load`; `steer` is what it announced;
+`draftCommands` is true when the handshake holds commands; every other flag is false.
 
 ### Options
 
@@ -803,21 +818,58 @@ not verified, and the page says so.
 | --- | --- |
 | `agent_message_chunk`, `agent_thought_chunk` | Text and thinking, through `TextLanes`. Every lane is closed before a prompt is sent. After a turn: a message of its own, journaled whole after 1 s of silence, before the next prompt or at the stop, and no turn opened: a piece alone would show the thread at work for good. During an opening or a change of options: debug log only |
 | `user_message_chunk` | Ignored live; used by import |
-| `tool_call`, `tool_call_update` | Tool row. Canonical name from `kind`: read `Read`, edit `Edit`, execute `Bash`, search `Grep`, fetch `WebFetch`, otherwise the agent's title. Its title and locations are always shown. `delete`, `move`, `think` and `switch_mode` are never given another tool's name. The end of a turn closes its calls: what comes later of one, or of a new one, goes to the debug log |
+| `tool_call`, `tool_call_update` | Tool row. Canonical name from `kind`: read `Read`, edit `Edit`, execute `Bash`, search `Grep`, fetch `WebFetch`, otherwise the agent's title. The first name shown stays: a later title is a sentence about the call. Its title, unless it is only the name of the tool, and its locations are always shown. `delete`, `move`, `think` and `switch_mode` are never given another tool's name. The end of a turn closes its calls: what comes later of one, or of a new one, goes to the debug log |
 | `content` of type `diff` | `file.edited`, marked partial when it is an excerpt |
 | `plan`, `plan_update`, `plan_removed` | Plan card. A status ACP does not define counts as `pending` |
 | `available_commands_update` | Command list of this conversation; journaled when it changes |
 | `config_option_update`, `current_mode_update` | `agent_options.updated`, and the conversation's configuration follows a change; an echo of what was just set is not one |
-| `session_info_update` | Title suggestion, used only when neither a person nor an agent set one |
+| `session_info_update` | Title suggestion, used only when neither a person nor an agent set one. One that repeats the start of the first or the last message sent, or holds a text of Sillage's, is ignored |
 | `usage_update` | Context gauge. `cost` is not read |
 | Any other update | One debug log per kind, nothing in the thread |
-| `session/request_permission` | Permission card with the agent's own options. "Allow once" never selects an `allow_always` option. Options without a text ID, name and kind are left out; with none left, the answer is `cancelled` |
+| `session/request_permission` | Permission card with the agent's own options, and what the call [is about](#what-a-permission-shows). "Allow once" never selects an `allow_always` option. Options without a text ID, name and kind are left out; with none left, the answer is `cancelled`. With two of a kind, a question card offers the agent's own options, since a button would choose between them for the person |
 | `elicitation/create`, form | Question card when every field is a choice, form card otherwise |
 | `elicitation/create`, URL | Link card, opened only by a click. Declined during a scheduled run |
 | Any other request | `-32601` |
 | Unknown notification, `id: null` | Ignored |
 | `session/prompt` response | `end_turn`, `cancelled`, `max_tokens`, `max_turn_requests`, `refusal` through `stopReasonOutcome` |
 | `session/prompt` error | Sign-in: `acp_sign_in_required`, the stored outcome becomes `sign_in`, and the process stops, since it read its credentials when it started. Anything else: the turn fails with `acp_turn_failed` and the agent's words, redacted |
+
+### What a permission shows
+
+ACP gives an agent several places to say what it asks for. The card takes the first that says something:
+
+1. `diff` blocks: the lines that change with three around them, since many agents give the whole file. The
+   arguments the change does not show, `replace_all` for one, go in the line under the title;
+2. arguments: `rawInput`, else the text of the call when it is a JSON object, which says so when the agent had
+   not given all of it. `{}` says nothing;
+3. the texts of `content`, then the `locations`. A block a card cannot show is named.
+
+The request's own words come before those of the earlier frames of that very call, found by its ID: its name,
+its title, its arguments, its places. A change told earlier stays what is asked, unless the request comes with
+arguments that are neither the former ones nor those the change shows: the agent then asks for something else.
+What comes after the first of the three is told in the line under the title, a command repeated in a text left
+out. Nothing is taken from another call, nor worked out from a title. When there is only a title, `input` is
+`null` and the card says that the agent did not say anything more: the built-in CLIs never send `null`, and
+their cards did not change.
+
+Whoever approves reads it all, or reads that some is missing. Beyond 20,000 characters, 500 for the title and
+the line, the text ends with the number of characters cut; a title that long also goes in the card's text when
+there are no arguments. A character nobody sees, or one that turns the order of the others around, is written
+as `\u{202e}`.
+
+The question card of an agent that gives two options of a kind has the same words in one text, `subject`
+(`P/events.ts`); two options of one name are told apart by their IDs. `read_session` gives that text to a
+session that answers for another, and the title and line of a permission, of an added agent only. Voice mode
+says the title, then what it is about and the line, cut at 160 characters with "The rest is on the screen"; a
+change is only said to be there. For the built-in CLIs, the line still stands for the call.
+
+Sillage's own `rename_session` and `set_topic` are asked for like the rest. Claude Code and Codex are told
+at launch, in their own configuration, that these two need no approval, and the CLI itself knows which tool
+it calls. OpenCode is given no rule that asks for an MCP tool. Grok, Antigravity and Copilot are told nothing,
+and the card shows when their CLI asks. ACP has no such setting. A request names its tool in a title only,
+words meant for people: glm-acp-agent puts there the command its model wrote, and an MCP server of the
+agent's own configuration may be called `sillage` too. An approval given on that could be one for something
+else. The agent's own "for this session" makes it one card a conversation.
 
 ### Message
 
@@ -843,10 +895,27 @@ All of them are due again after a turn that emptied the context: a command the a
 `compact`, `compress` or `compress-fast` was sent, or the gauge fell below half of the most it had shown.
 An agent that compacts by itself without `usage_update` goes unnoticed.
 
-Import removes that block from replayed messages. `renderHandoffHeader` says "after this block"
+What goes with the message itself (its attached files, the sessions it names, the state of the project at a
+start) follows the person's text in the same block, between the same marks without a digest: nothing Sillage
+says is sent bare.
+
+Import removes both from replayed messages. `renderHandoffHeader` says "after this block"
 for built-in CLIs; for an added agent it says where the text really is. It names an added agent as
 people know it, removed ones included, since the thread and its details show that text: whoever
 builds a handoff passes `addedAgents(db)` (`S/acp-agents/identities.ts`).
+
+### Steering
+
+A message sent into the running turn goes with `_session/steering`, to an agent that announced it:
+
+| What happens | The message |
+| --- | --- |
+| `{ "outcome": "injected" }`, even once the turn has ended | Journaled as the person's, in the running turn. The delivery is over |
+| `{ "outcome": "promptRequired" }`; no turn, or none any more; a command the agent listed | Not taken: it stays in the queue, or goes there, and opens the next turn |
+| Any other answer, an error, none in 30 s, the process gone | Nobody can tell whether the agent has it: `409 steer_unacknowledged`, the cause in the log only. It waits in the queue as uncertain, and only the person sends it again. A later answer changes nothing |
+
+It carries what goes with a message, not the instructions that are due: these wait for the next prompt.
+What the agent says after its answer comes after the message in the thread, even read at the same time.
 
 ### Reopening fails
 
@@ -1086,6 +1155,7 @@ theme.
 | `agent_restorable` | 409 | Same registry ID or slug as a removed agent | |
 | `agent_secret_exists` | 409 | A secret of that name is stored and `replaceSecrets` does not list it | |
 | `agent_command_unsupported`, `agent_secret_in_clear`, `agent_secret_in_args` | 400 | Save, test | |
+| `steer_unacknowledged` | 409 | A message sent into the running turn got no answer Sillage knows | {agent} did not say whether it took the message. It waits in the queue. |
 | `agent_registry_unavailable` | 502 | No answer and no stored copy | |
 | `agent_registry_entry_unknown` | 404 | ID or version no longer listed | |
 | `agent_consent_required` | 409 | No digest and `unverified` false | |
@@ -1176,15 +1246,23 @@ land together.
 
 ## Not yet verified
 
-No probe ran a model turn. Until lot 22, the following rest on the specification or on the
-scripted agent: streaming, tools, permissions and cancellation of a real turn; steering; `usage`;
-reopening a session that has history; `session/delete`; a URL elicitation from a real agent; whether
-cline, pi-acp and deepagents start their MCP servers at the first message; every real sign-in; whether
-an option set by Sillage becomes the agent's own default. No agent was run on macOS, Windows, Desktop
-or musl, and 36 of the 46 registry entries were only read. The npm and uv rules above were tried with
-small packages on Linux, npm 10.9 and 12.2, uv 0.13: neither gemini's native modules without install
-scripts, nor factory-droid's script, nor any `tar.bz2` went through the installer, which does not
-exist yet.
+Kimi Code 2.11.0 is the only agent that ran real turns (Linux x64, 25 December 2026). With it were observed:
+streaming, `Read`, `Edit` and `Bash`, a permission allowed once, for the session and refused, a Stop during a
+command, a form elicitation, an image, Sillage's MCP server started before the first prompt, a session
+reopened with its history, one it had lost carried over, a wrong key, and a steered message. Not with it:
+a permission for an edit, whose `diff` comes from its sources, and the other answers to a steering.
+
+For every other agent, these rest on the specification or on the scripted agent: streaming, tools,
+permissions and cancellation of a real turn; steering, which pi-acp announces too; reopening a session that
+has history. For all: `usage`, which Kimi does not give; `session/delete`; a URL elicitation from a real
+agent; whether cline, pi-acp and deepagents start their MCP servers at the first message; every real
+sign-in; whether an option set by Sillage becomes the agent's own default. An agent that gives again, after
+a restart, the start of an earlier message as a title is not recognised, unless Sillage's words are in it.
+
+No agent was run on macOS, Windows, Desktop or musl, and 36 of the 46 registry entries were only read. The npm
+and uv rules above were tried with small packages on Linux, npm 10.9 and 12.2, uv 0.13: neither gemini's native
+modules without install scripts, nor factory-droid's script, nor any `tar.bz2` went through the installer, which
+does not exist yet.
 
 ## Left to the owner of the project
 
@@ -1200,7 +1278,8 @@ The lots do not wait for these answers: each has a safe default.
    to refuse them.
 3. **A few paid messages on two or three real agents before release.** Lot 22 needs them, and an
    account to charge. Recommended: yes, on goose, kimi-code and one agent of the owner's choice, with
-   their smallest models. Default: not done; steering and consumption stay off, and the guide says so.
+   their smallest models. Kimi Code had its turns on 25 December 2026. Default for the others: not done;
+   consumption stays off, and the guide says so.
 
 ## Implementation lots
 
@@ -1672,9 +1751,14 @@ parallel lots never meet in `catalog-en.ts`.
 
 - **Files:** `S/agents/acp/generic/{runner,adapter}.ts`, `S/consumption/turn-usage.ts`,
   `P/acp-agents.ts`, their tests, this document.
-- **Work:** one announced turn on each agent the owner accepted: tools, a permission, a cancellation, a
-  restart with history, the MCP servers really started, steering, `usage` on two turns. Then turn
-  steering on where it is announced **and** works, and record tokens only for a form that was measured.
+- **Done with step H**, from the turns of Kimi Code: what a permission shows, titles, steering, the name of a
+  call and the messages of a turn, in `S/agents/acp/generic/{runner,adapter,tools,prompt,questions}.ts`,
+  `P/events.ts` (`subject`), `S/mcp/sillage-mcp.mjs`, `A/components/chat/{PermissionPrompt,QuestionPrompt}.tsx`,
+  `A/lib/voice/{requests,phrases,use-voice-conversation}.ts`, `T/{acp-generic-runner,acp-sessions,mcp-acp-agents}.test.ts`,
+  the web app's `voice-answers.test.ts` and `scripts/request-cards-ui-check.mjs`.
+- **Work:** one announced turn on each other agent the owner accepted: tools, a permission, a cancellation, a
+  restart with history, the MCP servers really started, `usage` on two turns, and steering, which is offered
+  wherever it is announced: see that it works there. Record tokens only for a form that was measured.
   Correct [Not yet verified](#not-yet-verified).
 - **Accepted when** each line this lot removes from that section cites the agent, its version and what
   was observed.
