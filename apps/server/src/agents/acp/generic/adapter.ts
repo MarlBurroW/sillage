@@ -12,12 +12,14 @@ import {
   type ProjectCommandsDto,
 } from '@sillage/protocol'
 import type { AcpResolvedLaunch } from '../../../acp-agents/service.js'
+import { ghReceivesSillageToken } from '../../../git-credential/session-env.js'
 import type { CliBinary } from '../../cli-binary.js'
 import { ForkError, type AgentAdapter, type DescribeEditArgs } from '../../registry.js'
-import { AgentStartError } from '../../start-error.js'
-import type { AgentRunner } from '../../types.js'
+import type { AgentRunner, RunnerContext } from '../../types.js'
 import { describeEdit } from '../content.js'
 import type { GenericAcpBinary } from './binary.js'
+import { launchEnv } from './launch-env.js'
+import { GenericAcpRunner } from './runner.js'
 
 /** How the start of a session went. */
 export interface AcpStartReport {
@@ -47,7 +49,7 @@ export abstract class AcpJournalAdapter implements AgentAdapter {
   constructor(readonly kind: AcpAgentKey, readonly label: string) {}
 
   abstract capabilities(): AgentCapabilities
-  abstract createRunner(): AgentRunner
+  abstract createRunner(ctx: RunnerContext): AgentRunner
   abstract models(): Promise<AgentModelsDto>
   abstract commands(): Promise<ProjectCommandsDto>
   abstract resolveDefaults(config: AgentConfig): Promise<AgentConfig>
@@ -86,8 +88,15 @@ export class AcpAdapter extends AcpJournalAdapter {
     }
   }
 
-  /** No runner drives an added agent yet. */
-  createRunner(): never { throw new AgentStartError('acp_start_failed', this.label) }
+  createRunner(ctx: RunnerContext): AgentRunner { return new GenericAcpRunner(ctx, this.label, this.host) }
+
+  /** Only when the administrator lets it, and as for the built-in CLIs when nothing else signs `gh` in. */
+  ghReceivesToken(): boolean {
+    try {
+      const launch = this.host.resolveLaunch()
+      return launch.githubToken && ghReceivesSillageToken(this.kind, launchEnv(launch).env)
+    } catch { return false }
+  }
 
   private option(role: AcpOption['role']): AcpOption | undefined {
     return this.handshake?.options.find((option) => option.role === role)

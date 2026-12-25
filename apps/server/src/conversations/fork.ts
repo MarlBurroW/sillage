@@ -8,6 +8,7 @@ import {
   type Db,
 } from '@sillage/db'
 import { staticCapabilities } from '@sillage/protocol'
+import { addedAgents } from '../acp-agents/identities.js'
 import { ForkError } from '../agents/registry.js'
 import { conversationChange, type ListEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
@@ -45,7 +46,7 @@ export async function forkConversation(
   try {
     // A moved session has several native histories. Its normalized journal alone covers every cut point.
     portable = !staticCapabilities(source.agent).nativeFork || moves.length > 0
-      ? buildHandoff(readHandoffItems(log, id, throughSeq), { id, title: source.title, agent: source.agent }, source.agent, clampHandoffTokens(undefined), handoff?.fromConversationId === id ? undefined : handoff)
+      ? buildHandoff(readHandoffItems(log, id, throughSeq), { id, title: source.title, agent: source.agent }, source.agent, clampHandoffTokens(undefined), addedAgents(db), handoff?.fromConversationId === id ? undefined : handoff)
       : null
     agentSessionId = portable ? null : await sessions.forkSession(id, throughSeq)
   } catch (err) {

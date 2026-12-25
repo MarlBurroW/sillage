@@ -82,6 +82,8 @@ export interface AgentAdapter {
   /** Provenance stamped on native journal payloads ('codex-app-server@v2', 'opencode-server@v1', 'grok-acp@v1'…). Bump when native protocol shapes change so old `raw` can use the correct reader. */
   readonly rawFormat: string
   createRunner(ctx: RunnerContext): AgentRunner
+  /** Whether a session's `gh` gets the token of the account's Git access, for an agent whose administrator decides it. Absent for the built-in CLIs (`ghReceivesSillageToken`). */
+  ghReceivesToken?(): boolean
   /** Journal-derived native fork cut point, opaque outside adapters: transcript entries for Claude, whole-turn rollback for Codex, future CLIs' own representations. */
   forkCut(log: EventLog, conversationId: string, throughSeq: number): unknown
   /** Forks persisted native sessions at cut points and returns resumable branch IDs. No runner required because the CLI already persisted data. */

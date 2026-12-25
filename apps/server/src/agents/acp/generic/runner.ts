@@ -1,0 +1,564 @@
+import { existsSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
+import type { PermissionOption, RequestPermissionRequest, RequestPermissionResponse } from '@agentclientprotocol/sdk'
+import {
+  ACP_MCP_NOTICE,
+  ACP_OPTION_NOTICE,
+  ACP_TOOLS_NOTICE,
+  BUILTIN_MCP_SERVER_NAME,
+  isAcpConfig,
+  parseSlashCommand,
+  planStatusSchema,
+  type AcpAgentAbilities,
+  type AcpAgentConfig,
+  type AcpNoticeDetails,
+  type AgentConfig,
+  type McpServer,
+  type McpServerStatus,
+  type SillageEvent,
+  type SlashCommandDto,
+} from '@sillage/protocol'
+import { subsystemLogger, type Logger } from '../../../logging/logger.js'
+import { failedStatuses } from '../../mcp-registry.js'
+import { AgentStartError } from '../../start-error.js'
+import type { AgentRunner, OutgoingAttachment, OutgoingMention, PartDigests, RunnerContext } from '../../types.js'
+import { AcpRpcError } from '../client.js'
+import { contentText, fields, list } from '../content.js'
+import { toAcpMcpServer } from '../mcp.js'
+import { AcpSessionRunner, acpStopReason, permissionAnswer, permissionSuggestions, planItems } from '../session-runner.js'
+import { TextLanes } from '../text-lanes.js'
+import { AcpToolTracker } from '../tool-tracker.js'
+import type { AcpAgentHost, AcpStartReport } from './adapter.js'
+import { isUnknownSession } from './continuity.js'
+import { abilitiesOf, AgentStart, ANSWER_TIMEOUT_MS, AcpProtocolError, identityOf, isSignInAnswer } from './handshake.js'
+import { AcpLaunchError } from './launch-env.js'
+import { mergeChoices, SessionOptions, type AppliedOptions } from './options.js'
+import { dueContext, librarySkills, messageBlocks, systemContext, type LibrarySkill } from './prompt.js'
+import { elicit } from './questions.js'
+import { agentErrorText, mcpHiddenValues, redactWords } from './redact.js'
+import { changesOf, describeTool, mcpCall, outputOf } from './tools.js'
+
+type Fields = Record<string, unknown>
+
+/** What an agent says of its session while it opens it, as good once it is open. The rest is a banner, or the replay of `session/load`. */
+const STATE_UPDATES: ReadonlySet<unknown> = new Set(['available_commands_update', 'usage_update', 'session_info_update'])
+/** An agent's banner (pi-acp) follows the answer that opens its session, by a millisecond. */
+const BANNER_MS = 200
+/** Sillage looks for the announcement of its server twice a second: one made during a short turn may be on its way. */
+const ANNOUNCEMENT_MS = 2_000
+/** Without another word for this long, what the agent says after its turn is a message. */
+const SILENCE_MS = 1_000
+/** An unknown agent may give a step no status, or one the journal does not have. */
+const PLAN_STATUS = planStatusSchema.catch('pending')
+/** Commands that empty or summarize the context, in the agents probed. ACP itself says nothing of it to a client that did not announce `session.compaction`. */
+const COMPACTING_COMMANDS: ReadonlySet<string> = new Set(['clear', 'compact', 'compress', 'compress-fast'])
+
+/** Whether an error names this MCP server, as a whole word. */
+function names(words: string, { name }: McpServer): boolean {
+  return words.split(/[^\w-]+/).includes(name)
+}
+
+/** The choices of a permission that a card can show and send back. */
+function readableOptions(options: unknown): PermissionOption[] {
+  return (list(options) as unknown as PermissionOption[]).filter(({ optionId, name, kind }) => [optionId, name, kind].every((value) => typeof value === 'string'))
+}
+
+/**
+ * An agent an administrator added, over plain ACP: nothing is known of it but what it announces
+ * (docs/ACP-AGENTS.md, « Runner »). One process per conversation, one turn per `session/prompt`.
+ */
+export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implements AgentRunner {
+  readonly requiresConfirmedExit = true
+  /** kimi lists the same commands several times. */
+  protected override readonly repeatsCommands = true
+  private readonly log: Logger
+  private readonly tools = new AcpToolTracker(this.ctx, { titles: 'presentation', emptyOldTextCreates: true })
+  /** Calls the thread shows closed. What the agent still says of one would open it again. */
+  private readonly closed = new Set<string>()
+  /** Text that comes after a turn, journaled once whole: a piece alone shows the thread at work, and no end of turn would follow. */
+  private readonly afterTurn = new TextLanes((event) => { if (event.type === 'message.completed') this.ctx.emit(event) })
+  private silence: NodeJS.Timeout | undefined
+  private redact: (text: string) => string = (words) => words
+  /** The session is open and its options are set. Until then its failures are those of a start, and its text is a banner. */
+  private opened = false
+  /** Options being set between two turns. What the agent says meanwhile echoes the change. */
+  private changing: Promise<void> | null = null
+  /** A message waits here for its options or its agent: a Stop has nothing to cancel, and drops it. */
+  private waiting: { stopped: boolean } | null = null
+  private early: unknown[] = []
+  private abilities: AcpAgentAbilities | null = null
+  private options = new SessionOptions({})
+  private listedOptions = ''
+  /** What only an opening gives the agent: another value takes another opening. */
+  private openedWith = ''
+  private skills = new Map<string, LibrarySkill>()
+  private listedSkills = ''
+  private mcp: McpServerStatus[] = []
+  /** By its own word: ACP does not say which servers an agent started. */
+  private toolsStarted = false
+  private firstTurn = false
+  private toolsNotice: NodeJS.Timeout | undefined
+  /** What the native session was told in its messages. */
+  private received: PartDigests = {}
+  /** The context window as last reported, and the most it held since the agent was told all. */
+  private context = { used: 0, most: 0 }
+  private plan: unknown
+  private readonly unknown = new Set<string>()
+
+  constructor(ctx: RunnerContext, protected readonly label: string, private readonly host: AcpAgentHost) {
+    super(ctx)
+    this.log = subsystemLogger(this.config.agent, { conversationId: ctx.conversationId })
+  }
+
+  async start(): Promise<void> {
+    const launch = this.host.resolveLaunch()
+    const { servers, failures } = this.ctx.resolveMcpServers(this.config)
+    const former = this.sessionId
+    const start = new AgentStart()
+    let answer: AcpStartReport['answer'] = null
+    this.opened = false
+    this.toolsStarted = false
+    this.early = []
+    this.context = { used: 0, most: 0 }
+    try {
+      const client = this.client = start.launch(launch, this.ctx.cwd, {
+        session: (env) => this.ctx.sessionEnv?.(env) ?? {},
+        hidden: mcpHiddenValues(servers),
+        onNotification: (method, params) => this.notification(method, params),
+        onRequest: (method, params) => this.request(method, fields(params)),
+        onStderr: (lines) => this.log.info({ stderr: lines.trimEnd() }, 'CLI stderr'),
+        onExit: (code) => { if (this.client === client && this.opened) this.left(code) },
+      })
+      this.redact = start.redact
+      const init = await start.initialize()
+      const abilities = this.abilities = abilitiesOf(init)
+      answer = { agent: redactWords(identityOf(init), this.redact), capabilities: abilities }
+
+      const { session, refused, leftOut } = await this.open(start, abilities, servers)
+      this.options = new SessionOptions(session)
+      this.hear()
+      const requested = this.config
+      const applied = await this.options.apply(requested, (method, params) => start.call(method, { sessionId: this.sessionId, ...params }), this.redact)
+      await delay(BANNER_MS)
+      if (start.died) throw start.died
+      if (this.stopped) throw new Error('The session was stopped while its agent was starting.')
+
+      this.opened = true
+      this.ctx.setAgentSessionId(this.sessionId!)
+      this.host.recordStart({ answer, failure: null })
+      this.openedWith = this.openingOf(this.config)
+      this.adopt(requested, applied)
+      const model = this.options.current.find(({ role }) => role === 'model')?.current
+      this.ctx.emit({ type: 'session.started', agent: this.config.agent, agentSessionId: this.sessionId!, model: typeof model === 'string' ? model : this.config.model, cwd: this.ctx.cwd, tools: [] }, session)
+      this.mcp = [...failedStatuses(failures), ...servers.map(({ name }): McpServerStatus => {
+        const error = refused.get(name) ?? leftOut.get(name) ?? null
+        const state = error !== null ? 'failed' : this.toolsStarted && name === BUILTIN_MCP_SERVER_NAME ? 'connected' : 'configured'
+        return { name, state, tools: [], error, external: false }
+      })]
+      this.publishMcp()
+      if (leftOut.size > 0) {
+        const left = [...leftOut.keys()]
+        this.notice(ACP_MCP_NOTICE, `${this.label} did not accept these MCP servers, left out of this session: ${left.join(', ')}`, 'warning', { agent: this.label, servers: left } satisfies AcpNoticeDetails[typeof ACP_MCP_NOTICE])
+      }
+      this.publishSkills()
+      this.hear()
+    } catch (error) {
+      this.opened = false
+      this.sessionId = former
+      const failure = await start.failure(error, error instanceof AcpLaunchError ? error.code
+        : error instanceof AcpProtocolError ? 'acp_protocol_unsupported'
+        : isSignInAnswer(error) ? 'acp_sign_in_required' : 'acp_start_failed')
+      // Stopped by Sillage, it says nothing of the agent.
+      if (!this.stopped) this.host.recordStart({ answer, failure })
+      throw new AgentStartError(failure.code, this.label)
+    }
+  }
+
+  /**
+   * Opens a session, or reopens the conversation's. Losing a tool is recoverable, losing the
+   * conversation is not: when the agent fails with MCP servers, the first retry leaves out those its
+   * error names, and the last one all of them.
+   */
+  private async open(start: AgentStart, abilities: AcpAgentAbilities, servers: McpServer[]) {
+    const reopened = this.sessionId
+    if (reopened !== null && !abilities.resume && !abilities.load) throw new Error('The agent announces no way to reopen a session.')
+    const method = reopened === null ? 'session/new' : abilities.resume ? 'session/resume' : 'session/load'
+    const directories = !abilities.additionalDirectories ? []
+      : [...this.config.additionalDirectories, ...(this.ctx.workTrees?.() ?? []), ...(this.ctx.outputsDir ? [this.ctx.outputsDir] : [])].filter((dir) => existsSync(dir))
+    const overview = abilities.systemPrompt ? this.ctx.projectOverview(this.config) : null
+    const params = {
+      ...(reopened === null ? {} : { sessionId: reopened }),
+      cwd: this.ctx.cwd,
+      ...(directories.length > 0 ? { additionalDirectories: [...new Set(directories)] } : {}),
+      ...(overview === null ? {} : { systemPrompt: { mode: 'append', content: [{ type: 'text', text: systemContext(overview) }] } }),
+    }
+
+    /** Servers of a kind the agent does not take, then those it failed with, each with why. */
+    const refused = new Map(servers.flatMap(({ name, transport: { type } }) =>
+      type === 'stdio' || (type === 'http' ? abilities.mcpHttp : abilities.mcpSse) ? [] : [[name, `This agent does not support ${type.toUpperCase()} servers`] as const]))
+    const leftOut = new Map<string, string>()
+    for (;;) {
+      const given = servers.filter(({ name }) => !refused.has(name) && !leftOut.has(name))
+      try {
+        const session = fields(await start.call(method, { ...params, mcpServers: given.map(toAcpMcpServer) }))
+        if (reopened === null) {
+          if (typeof session.sessionId !== 'string') throw new Error('The agent opened a session without giving its ID.')
+          this.sessionId = session.sessionId
+        }
+        this.firstTurn = reopened === null
+        this.received = reopened === null ? {} : this.ctx.receivedParts?.() ?? {}
+        return { session, refused, leftOut }
+      } catch (error) {
+        if (given.length === 0 || start.died || isSignInAnswer(error) || (reopened !== null && isUnknownSession(error))) throw error
+        const words = error instanceof AcpRpcError ? agentErrorText(error, (said) => said) : (error as Error).message
+        const named = leftOut.size === 0 ? given.filter((server) => names(words, server)) : []
+        for (const { name } of named.length > 0 ? named : given) leftOut.set(name, this.redact(words))
+      }
+    }
+  }
+
+  private openingOf(config: AcpAgentConfig): string {
+    return JSON.stringify([this.ctx.resolveMcpServers(config).servers, this.abilities?.additionalDirectories ? config.additionalDirectories : []])
+  }
+
+  /** The agent left by itself while its session was open. */
+  private left(code: number | null): void {
+    clearTimeout(this.toolsNotice)
+    this.closeRows()
+    this.processDied(`${this.label} stopped unexpectedly (${code ?? 'unknown'}).`)
+  }
+
+  // What the agent says
+
+  private notification(method: string, params: unknown): void {
+    // Agents have notifications of their own (`qwen/notify/…`), which ask for nothing.
+    if (method !== 'session/update') return
+    const { sessionId, update: said } = fields(params)
+    const update = fields(said)
+    if (this.opened) {
+      if (sessionId === this.sessionId) this.onSessionUpdate(update, params)
+    } else if (this.sessionId === null || STATE_UPDATES.has(update.sessionUpdate)) this.early.push(params)
+    else if (sessionId === this.sessionId) {
+      this.options.update(update)
+      this.unheard(update)
+    }
+  }
+
+  /** Goes back to what came too early: before the ID of its session was known, or before the session was open. */
+  private hear(): void {
+    for (const params of this.early.splice(0)) this.notification('session/update', params)
+  }
+
+  /** What answers nobody: a banner, the echo of an option being set, the end of a call after that of its turn. */
+  private unheard(update: Fields): void {
+    this.log.debug({ update: update.sessionUpdate, text: this.redact(String(fields(update.content).text ?? '')).slice(0, 200) }, 'not shown in the conversation')
+  }
+
+  protected override onTextChunk(kind: 'text' | 'thinking', text: string, update: Fields, thread: string | null): void {
+    if (this.changing) this.unheard(update)
+    else if (this.turn.open) super.onTextChunk(kind, text, update, thread)
+    else {
+      this.afterTurn.append(kind, text, thread)
+      clearTimeout(this.silence)
+      this.silence = setTimeout(() => this.afterTurn.close(), SILENCE_MS).unref()
+    }
+  }
+
+  protected override onRichChunk(content: Fields, update: Fields, thread: string | null): void {
+    if (this.changing) { this.unheard(update); return }
+    this.afterTurn.close()
+    super.onRichChunk(content, update, thread)
+  }
+
+  protected onToolFrame(update: Fields, raw: unknown): void {
+    const id = String(update.toolCallId)
+    const changes = changesOf(update)
+    const closing = changes.status === 'completed' || changes.status === 'failed'
+    let track = this.tools.get(id)
+    // Outside a turn, a call would show the thread at work for good.
+    if (!track && (!this.turn.open || (update.sessionUpdate === 'tool_call_update' && (closing || this.closed.has(id))))) { this.unheard(update); return }
+    const merged = this.tools.merged(id, changes)
+    const servers = this.mcp.map(({ name }) => name)
+    const call = describeTool(merged, servers)
+    if (track) this.tools.describe(id, call, raw)
+    else {
+      this.text.close()
+      track = this.tools.open(id, { update: merged, call, parent: null }, {}, raw)
+    }
+    track.update = merged
+    this.tools.diffs(id, changes.content)
+    if (!closing) { this.tools.stream(id, contentText(changes.content)); return }
+    const isError = changes.status === 'failed'
+    const mcp = isError ? null : mcpCall(merged, servers)
+    if (mcp) this.connected(mcp.server, mcp.tool)
+    this.tools.complete(id, { output: outputOf(merged), isError }, { update: merged, diffs: track.diffs })
+    this.closed.add(id)
+  }
+
+  protected override onPlan(items: Extract<SillageEvent, { type: 'plan.updated' }>['items']): void {
+    super.onPlan(items.map((item) => ({ ...item, status: PLAN_STATUS.parse(item.status) })))
+  }
+
+  protected override slashCommands(available: unknown): SlashCommandDto[] {
+    return redactWords(super.slashCommands(available), this.redact)
+  }
+
+  protected override onContextWindow(used: unknown, size: unknown, raw: unknown): void {
+    super.onContextWindow(used, size, raw)
+    if (typeof used === 'number') this.context = { used, most: Math.max(used, this.context.most) }
+  }
+
+  protected onConfigOptionUpdate(update: Fields): void { this.followOptions(update) }
+  protected onCurrentModeUpdate(update: Fields): void { this.followOptions(update) }
+
+  /** The agent changed an option by itself, or tells one again. */
+  private followOptions(update: Fields): void {
+    const before = new Map(this.options.current.map(({ id, current }) => [id, current]))
+    this.options.update(update)
+    // What is in force is known once all are set.
+    if (this.changing) return
+    this.publishOptions(update)
+    const config: AcpAgentConfig = { ...this.config, options: { ...this.config.options } }
+    const changed = this.options.current.filter(({ id, current }) => before.has(id) && before.get(id) !== current)
+    for (const { id, role, current } of changed) {
+      if (role === 'other') config.options[id] = current
+      else config[role] = String(current)
+    }
+    if (changed.length > 0) this.keep(this.config, config)
+  }
+
+  /**
+   * The conversation keeps what became of the values of `former`. One chosen there meanwhile is the
+   * person's, and waits for the restart that will apply it.
+   */
+  private keep(former: AcpAgentConfig, config: AcpAgentConfig): void {
+    this.config = config
+    const stored = this.ctx.storedConfig?.()
+    this.ctx.updateConfig(stored && isAcpConfig(stored) ? mergeChoices(stored, former, config) : config)
+  }
+
+  protected override onUnknownUpdate(kind: string, update: Fields, raw: unknown): void {
+    const plan = fields(update.plan)
+    if (kind === 'plan_update' && plan.type === 'items') {
+      this.plan = plan.planId
+      this.onPlan(planItems(plan.entries))
+      return
+    }
+    if (kind === 'plan_removed') {
+      if (update.planId === this.plan) this.onPlan([])
+      return
+    }
+    if (this.unknown.has(kind)) return
+    this.unknown.add(kind)
+    this.log.debug({ update: this.redact(JSON.stringify(raw)).slice(0, 500) }, 'unknown session update')
+  }
+
+  private publishOptions(raw?: unknown): void {
+    const options = redactWords(this.options.current, this.redact)
+    const listed = JSON.stringify(options)
+    if (listed === this.listedOptions) return
+    this.listedOptions = listed
+    this.ctx.emit({ type: 'agent_options.updated', options }, raw)
+  }
+
+  private publishMcp(): void {
+    this.ctx.emit({ type: 'mcp.updated', servers: structuredClone(this.mcp) })
+  }
+
+  private connected(name: string, tool?: string): void {
+    const server = this.mcp.find((entry) => entry.name === name)
+    // One left out may have been started by the opening that failed.
+    if (!server || server.state === 'failed' || (server.state === 'connected' && (!tool || server.tools.includes(tool)))) return
+    server.state = 'connected'
+    if (tool && !server.tools.includes(tool)) server.tools.push(tool)
+    this.publishMcp()
+  }
+
+  sillageToolsStarted(): void {
+    this.toolsStarted = true
+    this.connected(BUILTIN_MCP_SERVER_NAME)
+  }
+
+  // What the agent asks
+
+  private request(method: string, params: Fields): Promise<unknown> {
+    // Another session is nobody's here, and an answer to an opening could only come after it.
+    const heard = this.opened && (params.sessionId === undefined || params.sessionId === this.sessionId)
+    if (method === 'session/request_permission') {
+      const options = readableOptions(params.options)
+      return heard && options.length > 0 ? this.permission({ ...params as unknown as RequestPermissionRequest, options }) : Promise.resolve({ outcome: { outcome: 'cancelled' } })
+    }
+    if (method === 'elicitation/create') return heard ? elicit(this.interactions, params, { agent: this.label, unattended: this.ctx.scheduled === true }) : Promise.resolve({ action: 'cancel' })
+    return Promise.reject(new AcpRpcError(`Method not found: ${method}`, -32601))
+  }
+
+  private permission({ toolCall, options }: RequestPermissionRequest): Promise<RequestPermissionResponse> {
+    const asked = { ...this.tools.get(toolCall.toolCallId)?.update, ...changesOf({ ...toolCall }) }
+    const { name, input, presentation } = describeTool(asked, this.mcp.map((server) => server.name))
+    return new Promise((resolve) => {
+      this.interactions.requestPermission(
+        { toolName: name, input, title: presentation?.title ?? null, description: presentation?.paths?.join('\n') ?? null, suggestions: permissionSuggestions(options) },
+        (decision) => resolve(permissionAnswer(options, decision)),
+      )
+    })
+  }
+
+  // What the conversation asks
+
+  async send(message: string, attachments: OutgoingAttachment[], mentions: OutgoingMention[], skills: string[] = []): Promise<void> {
+    if (this.turn.open) throw new Error(`${this.label} already has an active turn.`)
+    this.afterTurn.close()
+    const waiting = this.waiting = { stopped: false }
+    try {
+      while (this.changing) await this.changing
+      if (!this.client || !this.opened) await this.restartClient()
+    } catch (error) {
+      // The Stop ended the turn, and explains it.
+      if (!waiting.stopped) throw error
+    } finally {
+      this.waiting = null
+    }
+    if (waiting.stopped) {
+      // Idle again once this delivery let go of the conversation: what was queued meanwhile goes then.
+      setImmediate(() => { if (!this.turn.open) this.turn.settleWithoutTurn() })
+      return
+    }
+    const client = this.client!
+    const abilities = this.abilities!
+    const command = parseSlashCommand(message)
+    // One the agent listed goes as typed: it reads a command only alone.
+    const native = command !== null && this.commandNames.has(command.name)
+    const prompt = native ? [{ type: 'text' as const, text: message }] : messageBlocks(
+      { text: message, attachments, mentions, skills: skills.flatMap((name) => this.skills.get(name) ?? []) },
+      this.ctx.sessionReferenceContext?.(message, this.config) ?? null,
+      abilities,
+    )
+    const parts = command || abilities.systemPrompt ? undefined : this.ctx.overviewParts?.(this.config)
+    const due = parts ? dueContext(parts, this.received) : null
+    if (due) prompt.push(due.block)
+    const token = this.turn.begin()
+    void client.request('session/prompt', { sessionId: this.sessionId, prompt }, null).then(
+      (result) => {
+        if (this.client !== client || !this.opened) return
+        if (due) this.told(due.received)
+        // The agent forgot what it was told: all of it goes with the next message.
+        if (this.context.used < this.context.most / 2 || (native && COMPACTING_COMMANDS.has(command.name))) {
+          this.context.most = this.context.used
+          this.told({})
+        }
+        if (this.firstTurn) this.toolsNotice = setTimeout(() => this.missingTools(), ANNOUNCEMENT_MS).unref()
+        this.firstTurn = false
+        this.endTurn(acpStopReason(fields(result).stopReason), result, token)
+      },
+      (error: unknown) => { if (this.client === client && this.opened) this.turnFailed(error, token) },
+    )
+  }
+
+  private told(received: PartDigests): void {
+    this.received = received
+    this.ctx.setReceivedParts?.(received)
+  }
+
+  private missingTools(): void {
+    if (!this.mcp.some(({ name, state }) => name === BUILTIN_MCP_SERVER_NAME && state === 'configured')) return
+    this.notice(ACP_TOOLS_NOTICE, `${this.label} did not start Sillage's tools: it cannot use them here`, 'warning', { agent: this.label } satisfies AcpNoticeDetails[typeof ACP_TOOLS_NOTICE])
+  }
+
+  private turnFailed(error: unknown, token: number): void {
+    const words = agentErrorText(error as Error, this.redact)
+    if (isSignInAnswer(error)) {
+      const { code, message } = new AgentStartError('acp_sign_in_required', this.label)
+      this.host.recordStart({ answer: null, failure: { at: Date.now(), code, stage: 'session', message: words, stderr: '' } })
+      this.ctx.emit({ type: 'error', code, message, recoverable: true })
+      // It read its credentials when it started: the next message starts it again.
+      this.retire()
+    } else this.ctx.emit({ type: 'error', code: 'acp_turn_failed', message: `${this.label} could not answer: ${words}`, recoverable: true })
+    this.endTurn('failed', null, token)
+  }
+
+  /** Tokens and cost stay out: agents do not count them alike. */
+  private endTurn(stopReason: string, raw: unknown, token: number): void {
+    this.turn.end({ stopReason, raw, close: () => this.closeRows() }, token)
+  }
+
+  /** Ends what the thread still shows as being written or run. */
+  private closeRows(): void {
+    this.text.close()
+    this.afterTurn.close()
+    for (const id of this.tools.keys()) {
+      this.tools.abandon(id, 'Tool execution interrupted')
+      this.closed.add(id)
+    }
+  }
+
+  async interrupt(): Promise<void> {
+    if (this.waiting) {
+      if (this.waiting.stopped) return
+      this.waiting.stopped = true
+      this.endTurn(acpStopReason('cancelled'), null, this.turn.begin())
+      return
+    }
+    this.cancelTurn((token) => {
+      this.retire()
+      this.endTurn(acpStopReason('cancelled'), null, token)
+    })
+  }
+
+  /** Ends the process, which the next message replaces once it is gone (`restartClient`). */
+  private retire(): void {
+    this.opened = false
+    this.client?.close()
+  }
+
+  /** Live for the options, which are the agent's to refuse; what only an opening gives takes a restart. */
+  async applyConfig(config: AgentConfig): Promise<boolean> {
+    while (this.changing) await this.changing
+    if (!isAcpConfig(config) || !this.opened || this.turn.open || this.openingOf(config) !== this.openedWith) return false
+    const client = this.client!
+    const change = this.options.apply(config, (method, params) => client.request(method, { sessionId: this.sessionId, ...params }, ANSWER_TIMEOUT_MS), this.redact)
+      .then((applied) => {
+        this.adopt(config, applied)
+        this.publishSkills()
+        return true
+      })
+      // Everyone in the conversation reads why a setting took a restart, and this names the command.
+      .catch((err: unknown) => {
+        this.log.warn({ err }, 'options not set in the open session')
+        return false
+      })
+    this.changing = change.then(() => { this.changing = null })
+    return change
+  }
+
+  /** The conversation takes the values in force, and says which of its own the agent did not. */
+  private adopt(requested: AcpAgentConfig, { config, kept }: AppliedOptions): void {
+    this.config = config
+    if (kept.length > 0) this.keep(requested, config)
+    for (const { requested, kept: current, reason } of kept) {
+      const details = { agent: this.label, requested: this.redact(requested), kept: this.redact(current), reason } satisfies AcpNoticeDetails[typeof ACP_OPTION_NOTICE]
+      this.notice(ACP_OPTION_NOTICE, `${details.agent} kept ${details.kept}; it did not switch to ${details.requested}${reason ? `: ${reason}` : ''}`, 'warning', details)
+    }
+    this.publishOptions()
+  }
+
+  /** The agent has no channel to the library: a skill reaches it in the message that picks it, so nothing restarts. */
+  async reloadSkillLibrary(): Promise<void> { this.publishSkills() }
+
+  private publishSkills(): void {
+    this.skills = librarySkills(this.ctx.skillRoots(this.config))
+    const skills = [...this.skills.values()].map(({ name, description }) => ({ name, description }))
+    const listed = JSON.stringify(skills)
+    if (listed === this.listedSkills) return
+    this.listedSkills = listed
+    this.ctx.emit({ type: 'skills.updated', skills })
+  }
+
+  async stop(): Promise<void> {
+    this.stopped = true
+    clearTimeout(this.toolsNotice)
+    this.closeRows()
+    this.turn.dispose()
+    this.interactions.expireAll()
+    await this.closeClient()
+  }
+}

@@ -81,6 +81,18 @@ export interface AppliedOptions {
   kept: Omit<AcpNoticeDetails[typeof ACP_OPTION_NOTICE], 'agent'>[]
 }
 
+/** `stored` with what became of the values of `former`. One that `stored` changed since then stays. */
+export function mergeChoices(stored: AcpAgentConfig, former: AcpAgentConfig, current: AcpAgentConfig): AcpAgentConfig {
+  const merged: AcpAgentConfig = { ...stored, options: { ...stored.options } }
+  for (const role of ['model', 'effort', 'mode'] as const) {
+    if (stored[role] === former[role]) merged[role] = current[role]
+  }
+  for (const [id, value] of Object.entries(current.options)) {
+    if (stored.options[id] === former.options[id]) merged.options[id] = value
+  }
+  return merged
+}
+
 /** The options of one open session, which its answers and notifications keep up to date. */
 export class SessionOptions {
   /** As the agent last reported them. */

@@ -1,3 +1,4 @@
+import { addedAgents } from '../../acp-agents/identities.js'
 import { continueInProject } from '../../conversations/continue-in-project.js'
 import { deliverMessage } from '../../conversations/send.js'
 import { personalWorkspaceRoot } from '../../conversations/personal-workspaces.js'
@@ -464,6 +465,7 @@ export function registerConversationRoutes(
         { id: source.id, title: source.title, agent: source.agent },
         body.agent,
         budgetTokens,
+        addedAgents(ctx.db),
         ctx.db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, id)).get(),
       )
     } catch (err) {

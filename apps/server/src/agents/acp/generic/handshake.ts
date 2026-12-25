@@ -1,19 +1,21 @@
 import { basename } from 'node:path'
 import { setImmediate as loopTurn, setTimeout as delay } from 'node:timers/promises'
 import type { InitializeResponse } from '@agentclientprotocol/sdk'
-import { isSensitiveName, type AcpAgentAbilities, type AcpAuthMethod, type AcpCheckStage, type AcpHandshake } from '@sillage/protocol'
-import type { AcpCheck, AcpSignInForm } from '../../../acp-agents/service.js'
+import { isSensitiveName, type AcpAgentAbilities, type AcpAuthMethod, type AcpCheckStage, type AcpFailure, type AcpHandshake } from '@sillage/protocol'
+import type { AcpCheck, AcpResolvedLaunch, AcpSignInForm } from '../../../acp-agents/service.js'
 import { subsystemLogger } from '../../../logging/logger.js'
 import { CLIENT_INFO } from '../../codex/client-info.js'
-import { AcpClient, AcpRpcError } from '../client.js'
+import { AcpClient, AcpRpcError, type AcpClientOptions } from '../client.js'
 import { toSlashCommands } from '../commands.js'
 import { fields, list, text } from '../content.js'
 import { AcpLaunchError, launchEnv, resolveCommand } from './launch-env.js'
 import { readOptions } from './options.js'
-import { agentErrorText, redactor, redactWords } from './redact.js'
+import { agentErrorText, redactor, redactWords, type HiddenValues } from './redact.js'
 
 /** Given to `initialize`, then to the opening of a session. The slowest agent probed took 6 s, and a first start downloads. */
-const ANSWER_TIMEOUT_MS = 60_000
+export const ANSWER_TIMEOUT_MS = 60_000
+/** All that a start asks, tries without some MCP servers and options included: below the 5 minutes a message is given (`DELIVERY_DEADLINES`). */
+const START_TIMEOUT_MS = 230_000
 /** Commands came at most 120 ms after the session, and some agents have none. */
 const COMMANDS_WAIT_MS = 3_000
 const DELETE_TIMEOUT_MS = 5_000
@@ -108,6 +110,90 @@ export function isSignInAnswer(error: unknown): boolean {
   return (error.codeSent && error.code === -32000) || SIGN_IN_WORDS.test(agentErrorText(error, (words) => words))
 }
 
+/** The agent speaks another version of ACP than ours. */
+export class AcpProtocolError extends Error {
+  constructor(readonly offered: number | null) {
+    super(`The agent answered version ${offered ?? 'unknown'} of the protocol; Sillage speaks version 1.`)
+    this.name = 'AcpProtocolError'
+  }
+}
+
+/** What a check and a session do differently with the agent they start. */
+interface AgentStartHooks extends Pick<AcpClientOptions, 'onNotification' | 'onRequest' | 'onExit'> {
+  /** What the session adds to the environment (`launchEnv`). */
+  session?: (env: NodeJS.ProcessEnv) => Record<string, string>
+  /** Values to hide that are not in the environment. */
+  hidden?: HiddenValues
+  onStderr?: (text: string) => void
+}
+
+/** One start of an agent: launches it, asks it who it is, and tells an administrator why it failed. */
+export class AgentStart {
+  stage: AcpCheckStage = 'command'
+  client: AcpClient | null = null
+  /** Set when the agent left by itself. */
+  died: Error | null = null
+  redact: (text: string) => string = (words) => words
+  private stderr = ''
+  private readonly deadline = performance.now() + START_TIMEOUT_MS
+
+  launch(launch: AcpResolvedLaunch, cwd: string, { session, hidden, onStderr, onExit, ...hooks }: AgentStartHooks): AcpClient {
+    const { env, hidden: credentials } = launchEnv(launch, { session })
+    this.redact = redactor(new Map([...(hidden ?? []), ...credentials]))
+    const binary = resolveCommand(launch.command, env)
+    const label = basename(binary)
+    return this.client = new AcpClient({
+      ...hooks, label, binary, args: launch.args, cwd, env, redact: this.redact, group: true,
+      onStderr: (lines) => {
+        this.stderr = (this.stderr + lines).slice(-STDERR_CHARS)
+        onStderr?.(lines)
+      },
+      onExit: (code, tail) => {
+        this.died = new Error(`${label} stopped (code ${code ?? 'unknown'}).`)
+        onExit?.(code, tail)
+      },
+    })
+  }
+
+  async initialize(): Promise<InitializeResponse> {
+    this.stage = 'initialize'
+    const init = await this.answered('initialize', (timeoutMs) => this.client!.initialize(CLIENT_INFO, ACP_CLIENT_CAPABILITIES, { exact: true, timeoutMs }))
+    const offered: unknown = fields(init).protocolVersion
+    if (offered !== 1) throw new AcpProtocolError(typeof offered === 'number' ? offered : null)
+    this.stage = 'session'
+    return init
+  }
+
+  call(method: string, params: Record<string, unknown>): Promise<unknown> {
+    return this.answered(method, (timeoutMs) => this.client!.request(method, params, timeoutMs))
+  }
+
+  private async answered<Answer>(method: string, call: (timeoutMs: number) => Promise<Answer>): Promise<Answer> {
+    const timeoutMs = Math.max(1, Math.min(ANSWER_TIMEOUT_MS, this.deadline - performance.now()))
+    try {
+      return await call(timeoutMs)
+    } catch (error) {
+      throw error instanceof AcpRpcError || this.died ? error : new Error(`The agent did not answer ${method} within ${Math.ceil(timeoutMs / 1000)} s.`)
+    }
+  }
+
+  /** Stops the agent. */
+  async failure<Code extends string>(error: unknown, code: Code): Promise<AcpFailure & { code: Code }> {
+    const stage = this.stage === 'initialize' && this.died ? 'start' : this.stage
+    // An agent often writes the cause before it answers, on another pipe: both are read in one turn of
+    // the loop, in either order. Closing then hands over a last line that has no end.
+    await loopTurn()
+    this.client?.close()
+    return {
+      at: Date.now(),
+      code,
+      stage,
+      message: error instanceof AcpRpcError ? agentErrorText(error, this.redact) : this.redact((error as Error).message),
+      stderr: this.stderr.trimEnd(),
+    }
+  }
+}
+
 /**
  * Starts the agent, opens a session in the empty folder `launch.cwd` with no option and no MCP
  * server, and stops it. It never sends a prompt, so it costs nothing: "ready" means that a session opens.
@@ -116,31 +202,16 @@ export const checkAgent: AcpCheck = async (launch, signal) => {
   signal.throwIfAborted()
   const started = performance.now()
   const elapsed = () => Math.round(performance.now() - started)
-  let stage: AcpCheckStage = 'command'
-  let redact = (words: string) => words
-  let stderr = ''
-  let client: AcpClient | null = null
-  let died: Error | null = null
+  const start = new AgentStart()
   let sessionId: unknown
   const commands = new Map<unknown, unknown>()
   const waiting = new AbortController()
-  const abort = () => { client?.close(); waiting.abort() }
+  const abort = () => { start.client?.close(); waiting.abort() }
   signal.addEventListener('abort', abort, { once: true })
-  const answered = <T>(method: string, call: Promise<T>) => call.catch((error: unknown) => {
-    throw error instanceof AcpRpcError || died ? error : new Error(`The agent did not answer ${method} within ${ANSWER_TIMEOUT_MS / 1000} s.`)
-  })
 
   try {
-    const { env, hidden } = launchEnv(launch)
-    redact = redactor(hidden)
-    const binary = resolveCommand(launch.command, env)
-    client = new AcpClient({
-      label: basename(binary), binary, args: launch.args, cwd: launch.cwd, env, redact, group: true,
-      onStderr: (lines) => { stderr = (stderr + lines).slice(-STDERR_CHARS) },
-      onExit: (code) => {
-        died = new Error(`${basename(binary)} stopped (code ${code ?? 'unknown'}).`)
-        waiting.abort()
-      },
+    const client = start.launch(launch, launch.cwd, {
+      onExit: () => waiting.abort(),
       // By session, and from the start: some agents list their commands before they give the session's ID.
       onNotification: (method, params) => {
         const { sessionId: listing, update } = fields(params)
@@ -156,20 +227,15 @@ export const checkAgent: AcpCheck = async (launch, signal) => {
       },
     })
 
-    stage = 'initialize'
-    const init = await answered('initialize', client.initialize(CLIENT_INFO, ACP_CLIENT_CAPABILITIES, { exact: true, timeoutMs: ANSWER_TIMEOUT_MS }))
-    const offered: unknown = fields(init).protocolVersion
-    if (offered !== 1) return { check: { outcome: 'protocol', ms: elapsed(), offered: typeof offered === 'number' ? offered : null }, signInForms: [] }
-
-    stage = 'session'
+    const init = await start.initialize()
     const capabilities = abilitiesOf(init)
     const { methods, forms } = signInMethods(init)
     const handshake = (answer: Pick<AcpHandshake, 'outcome'> & Partial<AcpHandshake>): AcpHandshake => redactWords({
       revision: launch.revision, at: Date.now(), agent: identityOf(init), capabilities, authMethods: methods, options: [], commands: [], ...answer,
-    }, redact)
+    }, start.redact)
     let session: Record<string, unknown>
     try {
-      session = fields(await answered('session/new', client.request('session/new', { cwd: launch.cwd, mcpServers: [] }, ANSWER_TIMEOUT_MS)))
+      session = fields(await start.call('session/new', { cwd: launch.cwd, mcpServers: [] }))
     } catch (error) {
       if (!isSignInAnswer(error)) throw error
       return { check: { outcome: 'sign_in', ms: elapsed(), handshake: handshake({ outcome: 'sign_in' }) }, signInForms: forms }
@@ -179,7 +245,7 @@ export const checkAgent: AcpCheck = async (launch, signal) => {
     const ms = elapsed()
 
     if (!commands.has(sessionId)) await delay(COMMANDS_WAIT_MS, undefined, { signal: waiting.signal }).catch(() => {})
-    if (died) throw died
+    if (start.died) throw start.died
     // Leaves the agent's own list of sessions as it was. Whether that works decides nothing.
     if (capabilities.deleteSession) await client.request('session/delete', { sessionId }, DELETE_TIMEOUT_MS).catch(() => {})
     signal.throwIfAborted()
@@ -188,28 +254,12 @@ export const checkAgent: AcpCheck = async (launch, signal) => {
       signInForms: forms,
     }
   } catch (error) {
-    if (stage === 'initialize' && died) stage = 'start'
-    // An agent often writes the cause before it answers, on another pipe: both are read in one turn of
-    // the loop, in either order. Closing then hands over a last line that has no end.
-    await loopTurn()
-    client?.close()
+    if (error instanceof AcpProtocolError) return { check: { outcome: 'protocol', ms: elapsed(), offered: error.offered }, signInForms: [] }
+    const failure = await start.failure(error, error instanceof AcpLaunchError ? error.code : 'acp_start_failed')
     signal.throwIfAborted()
-    return {
-      check: {
-        outcome: 'failed',
-        ms: elapsed(),
-        failure: {
-          at: Date.now(),
-          code: error instanceof AcpLaunchError ? error.code : 'acp_start_failed',
-          stage,
-          message: error instanceof AcpRpcError ? agentErrorText(error, redact) : redact((error as Error).message),
-          stderr: stderr.trimEnd(),
-        },
-      },
-      signInForms: [],
-    }
+    return { check: { outcome: 'failed', ms: elapsed(), failure }, signInForms: [] }
   } finally {
     signal.removeEventListener('abort', abort)
-    await client?.closeAndWait().catch((err: unknown) => subsystemLogger('acp-check').warn({ err }, 'a checked agent did not stop'))
+    await start.client?.closeAndWait().catch((err: unknown) => subsystemLogger('acp-check').warn({ err }, 'a checked agent did not stop'))
   }
 }

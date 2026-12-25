@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq, sql } from 'drizzle-orm'
-import { appSettings, conversationHandoffs, conversations, events, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { acpAgents, appSettings, conversationHandoffs, conversations, events, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import { defaultConfigFor, type AgentKind } from '@sillage/protocol'
 import { AgentRegistry, ForkError, type AgentAdapter } from '../src/agents/registry.js'
 import { canReadConversation } from '../src/conversations/access.js'
@@ -110,6 +110,18 @@ test('a CLI without native forks gets the retained journal as portable context, 
   const notice = h.log.read(fork.id, cut, 10).at(-1)!.event
   assert.equal(notice.type, 'agent.notice')
   assert.equal(notice.type === 'agent.notice' && notice.code, 'portable_fork')
+})
+
+test('the context of a fork names the added agent it continues, removed since, and never its key', async (t) => {
+  const h = await harness(t)
+  h.db.insert(acpAgents).values({ key: 'acp-goose', name: 'Goose', source: 'command', launch: '{}', createdAt: 1, updatedAt: 2, removedAt: 2 }).run()
+  h.create('source', 'acp-goose')
+
+  const fork = await forkConversation(h.deps, h.row('source'), 'owner', { throughSeq: h.seqs('source')[0]! })
+
+  const { text } = h.db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, fork.id)).get()!
+  assert.match(text, /^# Continuing a conversation with Goose$/m)
+  assert.doesNotMatch(text, /acp-/)
 })
 
 test('a cut past the end or a refusal by the CLI leaves nothing behind', async (t) => {

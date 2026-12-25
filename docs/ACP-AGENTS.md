@@ -11,8 +11,8 @@ The six built-in CLIs (Claude Code, Codex, OpenCode, Grok, Antigravity, Copilot)
 own integrations. Nothing in this document changes what they do, what `/api/agents` returns
 for them, or any screen of an instance that has added no agent.
 
-**Status: contract; steps A to D (lots 1 to 7 and 13) are built and reviewed, the others are to do.** It
-binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
+**Status: contract; steps A to D and lot 8 (lots 1 to 8 and 13) are built and reviewed, the others are to
+do.** It binds the lots at the end. Paths are shortened: `P/` is `packages/protocol/src/`, `D/`
 `packages/db/src/`, `S/` `apps/server/src/`, `T/` `apps/server/test/`, `A/` `apps/web/src/`.
 
 Five rules decide every point the text leaves open:
@@ -146,7 +146,8 @@ goes with a slash command.
 What is sent again is decided part by part, since a message stays in the context for good. The
 handoff and the memory index go once per native session: the agent reads later notes with
 `read_memory`. The instructions and the platform's description go again when their own digest
-changed. Everything goes again after the agent compacted its context.
+changed. Everything goes again once the agent compacted its context, as far as Sillage can tell: ACP
+has no signal for it (see [Message](#message)).
 
 ### Two readers, two places for an error
 
@@ -428,9 +429,11 @@ options and commands of the last one that did. Options are read from the answer 
 session alone: older Copilot builds sent stale ones before it. A session start writes identity,
 version, abilities and outcome only: its commands, options and current values belong to a project and
 to a person, and go to its own journal. A check follows by itself after a creation, an install, an
-edit, a changed secret, a sign-in or a restoration, and once when a session reports another version
-of the agent or opens while the stored outcome was not `ready`. One check runs per agent; later
-callers join it, and those of a definition edited meanwhile get the answer of the new one.
+edit, a changed secret, a sign-in or a restoration, and once when a session **that opened** reports
+another version of the agent, or opened while the stored outcome was not `ready`. A session that failed
+brings none: the check, made without its servers and options, would succeed and erase the cause. One
+check runs per agent; later callers join it, and those of a definition edited meanwhile get the answer of
+the new one.
 
 **Edit, turn off, remove.**
 
@@ -666,7 +669,8 @@ refused before any `session/load`, which agents accept from any folder.
 
 The whole start stays under 4 minutes, below the 5 minutes `MessageDelivery` gives a hand-over.
 Agent text received from step 4 to the end of step 5, or while options are applied later, goes to a
-debug log only: it is a banner or an echo of the change, not a reply.
+debug log only: it is a banner or an echo of the change, not a reply. Step 5 waits 200 ms for it, since
+pi-acp's banner follows the answer that opens its session.
 
 ### MCP servers
 
@@ -675,18 +679,19 @@ SSE when `mcpCapabilities` says so. A withheld server is shown failed with "This
 support HTTP servers".
 
 **One rule for the three opening calls.** When `session/new`, `session/load` or `session/resume` fails
-for a reason other than sign-in or an unknown session, and servers were sent, one retry leaves out
-those the error names; if it names none, or fails again, a last one sends no server. Servers left out
-are shown failed with the agent's own words, redacted, and the notice `acp_mcp_not_started` says it.
-Losing a tool is recoverable; losing the conversation is not.
+for a reason other than sign-in, an unknown session or the end of the process, and servers were sent,
+one retry leaves out those the error names; if it names none, or fails again, a last one sends no
+server. Servers left out are shown failed with the agent's own words, redacted, and the notice
+`acp_mcp_not_started` says it. An opening that does not answer in time counts as one that failed. Losing
+a tool is recoverable; losing the conversation is not.
 
-**Given is not started.** Agents accept servers they never start, without an error. Each one is
-shown `configured`, the existing state for "passed to a CLI that does not report health", until a call
-to it succeeds. The `sillage` server can speak for itself: started by an added agent, it announces its
-`initialize` to the daemon and becomes `connected`. If a first turn ends without that, the notice
-`acp_tools_not_seen` says that this agent did not start Sillage's tools. The instructions open with
-one sentence that stays true in both cases: what they say of these tools applies only if the agent
-sees them.
+**Given is not started.** Agents accept servers they never start, without an error. Each one is shown
+`configured`, the existing state for "passed to a CLI that does not report health", until a call to it
+succeeds. The `sillage` server can speak for itself: started by an added agent, it announces its
+`initialize` to the daemon and becomes `connected`. Without that 2 s after the first turn a new native
+session answered (the daemon looks twice a second), the notice `acp_tools_not_seen` says that this
+agent did not start Sillage's tools. The instructions open with one sentence that stays true in both
+cases: what they say of these tools applies only if the agent sees them.
 
 ### Capabilities negotiated
 
@@ -713,7 +718,7 @@ What Sillage reads, and what each absence means:
 | `promptCapabilities.image` | Images inline | Resource link to the file |
 | `promptCapabilities.embeddedContext` | Picked skills as embedded text | Resource link to the skill |
 | `mcpCapabilities.http`, `.sse` | Remote MCP servers | Shown failed, with the reason |
-| `sessionCapabilities.additionalDirectories` | Extra folders | No control in the composer |
+| `sessionCapabilities.additionalDirectories` | Extra folders, the session's worktrees and its outputs folder | None sent, no control in the composer |
 | `configOptions`, else `modes` and `models` | Model, effort, mode, other options | No control |
 | `available_commands_update` | Slash commands | None offered |
 | `_meta.steering.supported` | Stored, not used before lot 22 | Queue only |
@@ -745,8 +750,13 @@ model. The composer never shows a mode that does not apply. `''` stays `''`, wit
 beside it ("Agent's choice: Auto"): in a conversation, the one its session reported; in a draft, the
 one of the last check. A chip shows the value alone, which a phone would otherwise cut; its tooltip,
 its accessible name and the menus say whose choice it is. Options are applied again after each
-reopening, and live between turns. A change of MCP servers, skills or folders restarts the process
-before the next turn.
+reopening, and live between turns. A change of MCP servers restarts the process before the next turn, and
+so does one of the folders when the agent takes any. Skills restart nothing: each goes with the message
+that picks it.
+
+A value the agent changed or refused is written over the configuration stored at that moment, option by
+option: one a person chose meanwhile stays, and waits for the restart that applies it. A live change that
+fails takes that restart too, without its cause in the thread: it would name the command.
 
 Setting an option may change the agent's own default on the machine; that is the agent's choice,
 not verified, and the page says so.
@@ -755,23 +765,23 @@ not verified, and the page says so.
 
 | Frame | Journal and interface |
 | --- | --- |
-| `agent_message_chunk`, `agent_thought_chunk` | Text and thinking, through `TextLanes`. Every lane is closed before a prompt is sent. After a turn: a message of its own, no turn opened. During an opening or a change of options: debug log only |
+| `agent_message_chunk`, `agent_thought_chunk` | Text and thinking, through `TextLanes`. Every lane is closed before a prompt is sent. After a turn: a message of its own, journaled whole after 1 s of silence, before the next prompt or at the stop, and no turn opened: a piece alone would show the thread at work for good. During an opening or a change of options: debug log only |
 | `user_message_chunk` | Ignored live; used by import |
-| `tool_call`, `tool_call_update` | Tool row. Canonical name from `kind`: read `Read`, edit `Edit`, execute `Bash`, search `Grep`, fetch `WebFetch`, otherwise the agent's title. Its title and locations are always shown. `delete`, `move`, `think` and `switch_mode` are never given another tool's name |
+| `tool_call`, `tool_call_update` | Tool row. Canonical name from `kind`: read `Read`, edit `Edit`, execute `Bash`, search `Grep`, fetch `WebFetch`, otherwise the agent's title. Its title and locations are always shown. `delete`, `move`, `think` and `switch_mode` are never given another tool's name. The end of a turn closes its calls: what comes later of one, or of a new one, goes to the debug log |
 | `content` of type `diff` | `file.edited`, marked partial when it is an excerpt |
-| `plan`, `plan_update`, `plan_removed` | Plan card |
+| `plan`, `plan_update`, `plan_removed` | Plan card. A status ACP does not define counts as `pending` |
 | `available_commands_update` | Command list of this conversation; journaled when it changes |
 | `config_option_update`, `current_mode_update` | `agent_options.updated`, and the conversation's configuration follows a change; an echo of what was just set is not one |
 | `session_info_update` | Title suggestion, used only when neither a person nor an agent set one |
 | `usage_update` | Context gauge. `cost` is not read |
 | Any other update | One debug log per kind, nothing in the thread |
-| `session/request_permission` | Permission card with the agent's own options. "Allow once" never selects an `allow_always` option |
+| `session/request_permission` | Permission card with the agent's own options. "Allow once" never selects an `allow_always` option. Options without a text ID, name and kind are left out; with none left, the answer is `cancelled` |
 | `elicitation/create`, form | Question card when every field is a choice, form card otherwise |
 | `elicitation/create`, URL | Link card, opened only by a click. Declined during a scheduled run |
 | Any other request | `-32601` |
 | Unknown notification, `id: null` | Ignored |
 | `session/prompt` response | `end_turn`, `cancelled`, `max_tokens`, `max_turn_requests`, `refusal` through `stopReasonOutcome` |
-| `session/prompt` error | Sign-in: `acp_sign_in_required`, and the stored outcome becomes `sign_in`. Anything else: the turn fails with `acp_turn_failed` and the agent's words, redacted |
+| `session/prompt` error | Sign-in: `acp_sign_in_required`, the stored outcome becomes `sign_in`, and the process stops, since it read its credentials when it started. Anything else: the turn fails with `acp_turn_failed` and the agent's words, redacted |
 
 ### Message
 
@@ -793,8 +803,14 @@ byte for byte, for the built-in CLIs. The block holds the parts that are due:
 | Handoff, memory index | Once per native session |
 | Instructions, platform description | When the digest of that part differs from the one last sent |
 
+All of them are due again after a turn that emptied the context: a command the agent lists as `clear`,
+`compact`, `compress` or `compress-fast` was sent, or the gauge fell below half of the most it had shown.
+An agent that compacts by itself without `usage_update` goes unnoticed.
+
 Import removes that block from replayed messages. `renderHandoffHeader` says "after this block"
-for built-in CLIs; for an added agent it says where the text really is.
+for built-in CLIs; for an added agent it says where the text really is. It names an added agent as
+people know it, removed ones included, since the thread and its details show that text: whoever
+builds a handoff passes `addedAgents(db)` (`S/acp-agents/identities.ts`).
 
 ### Reopening fails
 
@@ -829,7 +845,9 @@ first, before it writes its notice:
 
 ### Interrupt and stop
 
-Interrupt is `session/cancel` and the shared 15 s watchdog. Stop closes the input and waits 2 s,
+Interrupt is `session/cancel` and the shared 15 s watchdog. While a message still waits for an option
+to be set or for its agent to start again, there is nothing to cancel: the turn ends at once as
+interrupted, and the message is never sent. Stop closes the input and waits 2 s,
 then SIGTERM, then SIGKILL at 5 s. On Linux and macOS the process is started `detached` and both
 signals go to its group; once a signal was needed, stop waits for the group to be empty. If the
 end of input was enough, nothing is signalled: a server the agent left running on purpose
@@ -1130,8 +1148,10 @@ which is why the token policy (lot 10) comes earlier.
 | K | 22 | 21 and the owner's third answer |
 
 Steps A and B make the first release. A command agent is usable from the interface after step G, with
-its sign-in after step H. The registry comes with step I. Every web lot writes its strings in the
-catalog files of its own subject, so that parallel lots never meet in `catalog-en.ts`.
+its sign-in after step H. The registry comes with step I. Until lot 21 adds the import route, the
+draft of an agent that announces both `session/list` and `loadSession` shows "Not found." where its
+sessions would be. Every web lot writes its strings in the catalog files of its own subject, so that
+parallel lots never meet in `catalog-en.ts`.
 
 ### Lot 1. Lists that survive an unreadable row
 
@@ -1323,19 +1343,26 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
 ### Lot 8. The runner
 
 - **Files:** `S/agents/acp/generic/{runner,prompt,tools,questions}.ts`,
-  `S/agents/acp/generic/adapter.ts` (`createRunner`), `S/agents/acp/session-runner.ts` (hooks only),
-  `S/agents/types.ts`, `S/sessions/{runner-context,message-delivery,session-manager,agent-requests}.ts`,
-  `S/git-credential/session-env.ts`, `S/git-credentials/access-requests.ts`,
-  `S/conversations/handoff.ts` (header), `T/runner-contract.ts`, `T/runner-contract.test.ts` (the drive
-  and its `test(...)` line), `T/{acp-generic-runner,acp-start-errors}.test.ts`.
+  `S/agents/acp/generic/continuity.ts` (which answers mean an unknown session),
+  `S/agents/acp/generic/adapter.ts` (`createRunner`, `ghReceivesToken`),
+  `S/agents/acp/generic/handshake.ts` (`AgentStart`, one start for the check and the sessions),
+  `S/agents/acp/generic/options.ts` (`mergeChoices`),
+  `S/agents/{types,registry,mcp-builtin}.ts`, `S/agents/opencode/runner-switch.ts` (passes the new optional
+  method on), `S/sessions/{runner-context,message-delivery,session-manager,agent-requests}.ts`,
+  `S/git-credentials/access-requests.ts`, `S/acp-agents/service.ts` (`recordStart`),
+  `S/conversations/{handoff,fork,project-transfer}.ts` and `S/http/routes/conversations.ts` (header and
+  names), `T/runner-contract.ts`, `T/runner-contract.test.ts` (the drive and its `test(...)` line),
+  `T/{acp-generic-runner,acp-sessions,acp-start-errors,handoff,conversation-fork}.test.ts`,
+  `T/acp-session-support.ts`.
 - **Work:** everything under [Runner](#runner) except reopening and automatic resume: a session that
   cannot be reopened fails with `acp_start_failed` until lot 9. `overviewParts()` and the digests per
   part; start errors journaled as they are by `MessageDelivery` and the queue; `ghReceivesSillageToken`
   decided by the switch; `sessionGitEnv` given to `launchEnv` as its `session` callback, on the
   environment it receives; `SILLAGE_MCP_ANNOUNCE=1` for the `sillage` server of an added agent, and the
-  `mcp_started` request it sends, which the daemon refuses until then. As in the check, stderr is read
+  `mcp_started` request it sends, which the daemon refused until then. As in the check, stderr is read
   one turn of the event loop after a refused request, then the client closed, or its last lines are
   missing; `redactWords` passes over the options, commands and identity a session journals or reports.
+  An added agent goes by its name in the text of a handoff.
 - **Tests:** the runner contract with `'acp'` in its ten steps; each frame of the table; the exact text
   of a reply that follows a mode change and an opening banner; instructions sent once, again on a
   changed digest, never with a command, and **not** after a memory write between two messages; servers
@@ -1351,7 +1378,8 @@ catalog files of its own subject, so that parallel lots never meet in `catalog-e
   `S/sessions/{runner-context,message-delivery}.ts`, `S/restart-resume/service.ts`,
   `A/lib/restart-resume.ts`, `T/{acp-continuity,restart-resume}.test.ts`.
 - **Work:** [Reopening fails](#reopening-fails) and
-  [Automatic resume](#automatic-resume-after-a-restart).
+  [Automatic resume](#automatic-resume-after-a-restart). Lot 8 fails with `acp_start_failed` where a new
+  session has to open, and the test that holds it to that gives way to those below.
 - **Tests:** each line of the reopening table, with each unknown-session answer seen in the probes; an
   existing session and a dead MCP server keep the native ID and show the server failed; a network error
   keeps the ID, and the next message reopens; **through `MessageDelivery`**, the text sent appears once

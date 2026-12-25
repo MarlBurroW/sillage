@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import type { JournalEntry, SillageEvent, TurnOutcome } from '@sillage/protocol'
+import type { AddedAgents } from '../src/acp-agents/identities.js'
 import { EventLog } from '../src/events/event-log.js'
 import {
   buildHandoff,
@@ -21,6 +22,7 @@ import {
 /** Selection handed to another CLI: retained content, order and omission references. No CLI launches here. */
 
 const SOURCE = { id: 'src', title: 'Refonte du cache', agent: 'claude' as const }
+const NO_ADDED: AddedAgents = new Map()
 
 const user = (messageId: string, text: string): SillageEvent =>
   ({ type: 'message.completed', messageId, role: 'user', blocks: [{ type: 'text', text }], parentToolCallId: null })
@@ -43,20 +45,20 @@ const bytesOf = (items: HandoffItem[]) => items.reduce((total, item) => total + 
 test('portable forks and transfers retain inherited context without exceeding their budget', () => {
   const items: HandoffItem[] = [{ kind: 'user', seq: 1, text: 'Continue the implementation' }, { kind: 'assistant', seq: 2, text: 'The current change' }]
   const inherited = { fromConversationId: 'earlier-session', throughSeq: 42, text: 'Keep the original requirement' }
-  const full = buildHandoff(items, SOURCE, 'antigravity', 1000, inherited)
+  const full = buildHandoff(items, SOURCE, 'antigravity', 1000, NO_ADDED, inherited)
   assert.ok(full.text.includes(inherited.text))
   assert.ok(full.text.includes('The current change'))
   assert.ok(full.bytes <= 1000)
-  const bounded = buildHandoff(items, SOURCE, 'antigravity', 1000, { ...inherited, text: 'old context '.repeat(1000) })
+  const bounded = buildHandoff(items, SOURCE, 'antigravity', 1000, NO_ADDED, { ...inherited, text: 'old context '.repeat(1000) })
   assert.ok(bounded.text.includes('id="earlier-session" and before=43'))
   assert.ok(bounded.text.includes('Continue the implementation'))
   assert.ok(bounded.bytes <= 1000)
 })
 
-test('an added agent is named by its key on both ends of a handoff', () => {
-  const { text } = buildHandoff([{ kind: 'user', seq: 1, text: 'Continue' }], { ...SOURCE, agent: 'acp-goose' }, 'acp-cline', 1000)
-  assert.ok(text.startsWith('# Continuing a conversation with acp-goose\n'))
-  assert.ok(text.includes('previously handled by acp-goose in Sillage and now by acp-cline.'))
+test('an added agent goes by its name in a handoff, and by its key once this server has no trace of it', () => {
+  const { text } = buildHandoff([{ kind: 'user', seq: 1, text: 'Continue' }], { ...SOURCE, agent: 'acp-goose' }, 'acp-cline', 1000, new Map([['acp-goose', { name: 'Goose', mark: null }]]))
+  assert.ok(text.startsWith('# Continuing a conversation with Goose\n'))
+  assert.ok(text.includes('previously handled by Goose in Sillage and now by acp-cline.'))
 })
 
 test('repli : messages du fil principal, outils avec leur sortie, tours interrompus', () => {
@@ -156,7 +158,7 @@ test('rendu : la référence vers les messages omis cite la source et le curseur
     user('u2', 'N'.repeat(700)),
     said('a2', 'Fin'),
   ]))
-  const result = buildHandoff(items, SOURCE, 'codex', MIN_HANDOFF_TOKENS)
+  const result = buildHandoff(items, SOURCE, 'codex', MIN_HANDOFF_TOKENS, NO_ADDED)
 
   assert.ok(result.text.startsWith("# Continuing a conversation with Claude Code"))
   assert.match(result.text, /now by Codex/)
@@ -178,7 +180,7 @@ test('rendu : tout tient, aucune référence ; un tour interrompu est dit', () =
     user('u2', 'Reprends'),
     said('a1', 'Reprise'),
   ]))
-  const result = buildHandoff(items, SOURCE, 'opencode', DEFAULT_HANDOFF_TOKENS)
+  const result = buildHandoff(items, SOURCE, 'opencode', DEFAULT_HANDOFF_TOKENS, NO_ADDED)
   assert.doesNotMatch(result.text, /message\(s\) omitted|tool call\(s\)/)
   assert.match(result.text, /### Tool Bash\nInput: \{"command":"sleep"\}\nOutput: none; the turn was interrupted beforehand\./)
   assert.match(result.text, /\[Turn interrupted by the user/)
@@ -203,15 +205,15 @@ test('render: a failed or stopped turn is said in any CLI\'s words', () => {
     items.filter((item) => item.kind === 'interrupted'),
     [{ kind: 'interrupted', seq: 2, outcome: 'failed' }, { kind: 'interrupted', seq: 4, outcome: 'interrupted' }, { kind: 'interrupted', seq: 6, outcome: 'failed' }],
   )
-  const result = buildHandoff(items, SOURCE, 'codex', DEFAULT_HANDOFF_TOKENS)
+  const result = buildHandoff(items, SOURCE, 'codex', DEFAULT_HANDOFF_TOKENS, NO_ADDED)
   assert.match(result.text, /## User \(message 1\)\nFix the cache\n\n\[Turn ended in error: the work above is partial\.\]/)
   assert.match(result.text, /## User \(message 3\)\nAgain\n\n\[Turn interrupted by the user/)
 })
 
 test('rendu : un fil vide ou un budget qui ne tient pas même la référence échouent proprement', () => {
-  assert.throws(() => buildHandoff([], SOURCE, 'codex', DEFAULT_HANDOFF_TOKENS), (err: unknown) => err instanceof HandoffError && err.code === 'handoff_empty')
+  assert.throws(() => buildHandoff([], SOURCE, 'codex', DEFAULT_HANDOFF_TOKENS, NO_ADDED), (err: unknown) => err instanceof HandoffError && err.code === 'handoff_empty')
   const items = collectHandoffItems(journal([user('u1', 'Demande')]))
-  assert.throws(() => buildHandoff(items, SOURCE, 'codex', 200), (err: unknown) => err instanceof HandoffError && err.code === 'handoff_too_large')
+  assert.throws(() => buildHandoff(items, SOURCE, 'codex', 200, NO_ADDED), (err: unknown) => err instanceof HandoffError && err.code === 'handoff_too_large')
 })
 
 test('budget : le défaut, puis les bornes', () => {

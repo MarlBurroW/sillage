@@ -22,6 +22,8 @@ import { adoptSessionTitle } from '../conversations/title.js'
 import { checkpointBeforeProjectMove } from '../conversations/project-transfer.js'
 import type { SecretStore } from '../secrets/store.js'
 import type { AccountProviders } from '../agents/accounts.js'
+import { AgentStartError } from '../agents/start-error.js'
+import { ghReceivesSillageToken } from '../git-credential/session-env.js'
 import type {
   AgentRunner,
   ElicitationAnswer,
@@ -448,14 +450,16 @@ export class SessionManager {
       await this.delivery.deliver(prepared.conversation, next.queueId, prepared.release, input.text, input.attachments, prepared.resolved, input.skills)
     } catch (err) {
       this.queue.fail(conversationId, next.queueId)
-      this.log.append(conversationId, {
-        type: 'error',
-        code: 'queued_message_failed',
-        message: `The queued message could not be sent: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-        recoverable: true,
-      })
+      this.log.append(conversationId, err instanceof AgentStartError
+        ? { type: 'error', code: err.code, message: err.message, recoverable: true }
+        : {
+            type: 'error',
+            code: 'queued_message_failed',
+            message: `The queued message could not be sent: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+            recoverable: true,
+          })
       // That message now waits for the user. No turn ran, so no turn end will come to send the
       // ones queued behind it: they stayed queued on an idle conversation, and the next message
       // typed went ahead of them.
@@ -998,6 +1002,16 @@ export class SessionManager {
   /** Retries one failed MCP server in an open session; see `LiveConfig.reconnectMcpServer`. */
   async reconnectMcpServer(conversationId: string, name: string): Promise<boolean> {
     return this.liveConfig.reconnectMcpServer(conversationId, name)
+  }
+
+  /** Sillage's own MCP server says that this session's agent started it. */
+  sillageToolsStarted(conversationId: string): void {
+    this.runners.get(conversationId)?.runner.sillageToolsStarted?.()
+  }
+
+  /** Whether the `gh` of this agent's sessions takes its token from the account's Git access. */
+  ghGetsToken(agent: AgentKind): boolean {
+    return this.registry.adapter(agent).ghReceivesToken?.() ?? ghReceivesSillageToken(agent)
   }
 
   /** Reloads skills in affected open sessions; see `LiveConfig.reloadSkillLibrary`. */

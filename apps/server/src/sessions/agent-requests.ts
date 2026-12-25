@@ -304,6 +304,12 @@ export class AgentRequests {
       const user = userId ? this.ctx.db.select().from(users).where(eq(users.id, userId)).get() : undefined
       if (!userId || !user) throw new Refusal('The requesting account no longer exists.')
 
+      if (request.kind === 'mcp_started') {
+        if (!conversation) throw new Refusal('Only the server of a session announces its start.')
+        this.sessions.sillageToolsStarted(conversation.id)
+        this.settle(request.id, 'Noted.', false)
+        return
+      }
       if (request.kind === 'rename_session') {
         if (!conversation) throw new Refusal('This tool only renames your own session.')
         const { title } = renameSessionBodySchema.parse(payload)
@@ -595,9 +601,8 @@ export class AgentRequests {
         // Written by `sillage-mcp.mjs`, outside the type graph, or by another daemon version: an
         // unknown kind says so. It used to fall through to the model catalog, which read as a
         // tool silently returning the wrong answer. `webhook_launch` rows are written settled by the
-        // scheduler and never come here, and no session asks its server for `mcp_started` yet; a new
-        // kind without a branch above fails to compile.
-        const unhandled: 'webhook_launch' | 'mcp_started' = request.kind
+        // scheduler and never come here; a new kind without a branch above fails to compile.
+        const unhandled: 'webhook_launch' = request.kind
         throw new Refusal(`Sillage does not handle “${String(unhandled)}” requests. It may need updating.`)
       }
     } catch (err) {

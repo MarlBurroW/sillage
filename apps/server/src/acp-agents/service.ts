@@ -391,8 +391,8 @@ export class AcpAgents implements AddedAgents {
 
   /**
    * A session started with the definition `revision`. Its commands, options and values belong to a
-   * project and to a person, so its report has none: a check rereads the lists when the session shows
-   * they may have changed.
+   * project and to a person, so its report has none: a check rereads the lists when a session that
+   * opened shows they may have changed. After one that did not open, a check would erase why.
    */
   private recordStart(key: AcpAgentKey, revision: number, { answer, failure }: AcpStartReport): void {
     const former = this.answerOf(key, revision)
@@ -403,7 +403,7 @@ export class AcpAgents implements AddedAgents {
     const outcome = failure ? OUTCOME_OF[failure.code] ?? 'failed' : 'ready'
     if (known?.outcome === outcome && isDeepStrictEqual([agent, capabilities, failure], [known.agent, known.capabilities, former.failure])) return
     this.record(key, revision, { revision, at: Date.now(), ...NO_ANSWER, ...known, agent, capabilities, outcome }, former.signInForms, failure)
-    if (agent?.version !== known?.agent?.version || (failure === null && known?.outcome !== 'ready')) this.checkSoon(key)
+    if (failure === null && (known?.outcome !== 'ready' || agent?.version !== known.agent?.version)) this.checkSoon(key)
   }
 
   /** What this very definition answered last; null once it is no longer the agent's. */

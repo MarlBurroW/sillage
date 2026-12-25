@@ -40,6 +40,12 @@
         "reason": "A member branching another user's Antigravity conversation starts from their own Antigravity defaults: the source configuration names the owner's Google account. Other CLIs keep the source configuration. Candidate for an account-source rule if another CLI needs the same."
       }
     ],
+    "apps/server/src/conversations/handoff.ts": [
+      {
+        "comparison": "isAcpAgent(target)",
+        "reason": "The built-in CLIs read a handoff before the first message, in their instructions. An added agent reads it in a message, after what the person wrote, and the header has to say where the request is."
+      }
+    ],
     "apps/server/src/git-credential/session-env.ts": [
       {
         "comparison": "agent !== 'copilot'",

@@ -450,10 +450,10 @@ test('a session says who answered and whether it opened, never its commands nor 
   h.fake.calls.length = 0
 
   const failure = { at: 9, code: 'acp_sign_in_required', stage: 'session', message: 'Sign in', stderr: '' } as const
-  host().recordStart({ answer: { agent, capabilities }, failure })
+  host().recordStart({ answer: { agent: { ...agent!, version: '3.0.0' }, capabilities }, failure })
   assert.deepEqual([h.agents.state(h.agents.list()[0]!), h.agents.list()[0]!.failure, handshake().options], ['sign_in_required', failure, OPTIONS])
   await delay(20)
-  assert.equal(h.fake.calls.length, 0, 'a session that did not open changes no list')
+  assert.equal(h.fake.calls.length, 0, 'a session that did not open is followed by no check, which would erase why')
   const late = host()
   late.recordStart({ answer: { agent, capabilities }, failure: null })
   assert.equal(h.agents.list()[0]!.failure, null)

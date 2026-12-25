@@ -6,6 +6,8 @@ import {
   parseAgentConfig,
   proposableFeatures,
   requestableFeatures,
+  tryParseAgentConfig,
+  type AgentConfig,
   type ConversationStatus,
   type SillageEvent,
 } from '@sillage/protocol'
@@ -35,7 +37,7 @@ import type { GitCredentialStore } from '../git-credentials/store.js'
 import { sessionGitEnv } from '../git-credential/session-env.js'
 import { userAntigravityHome } from '../antigravity-accounts/homes.js'
 import { logoutAntigravity } from '../antigravity-accounts/login.js'
-import type { RunnerContext } from '../agents/types.js'
+import type { OverviewParts, PartDigests, RunnerContext } from '../agents/types.js'
 import type { Config } from '../config.js'
 import type { EventLog } from '../events/event-log.js'
 import { SkillLibraryLayout } from '../skill-library/layout.js'
@@ -250,6 +252,63 @@ export class RunnerContextFactory {
       if (project?.memoryMode === 'native') return null
       return ensureProjectMemory(this.config.paths.memory, conversation.projectId, project?.workspacePath ?? cwd)
     }
+    const sessionEnv = (env: NodeJS.ProcessEnv): Record<string, string> => ({
+      ...processOrigins(this.config.paths.data).environment(conversation.projectId, conversationId, conversation.projectId === null ? conversation.userId : undefined),
+      // A benchmark run's variable names its own folder: scripts and guides that write there
+      // deliver into the comparison.
+      [OUTPUTS_DIR_ENV]: outputsDir ?? cwd,
+      [LEGACY_OUTPUTS_DIR_ENV]: outputsDir ?? cwd,
+      ...sessionGitEnv({ paths: this.config.paths, ownerId: conversation.userId, agent: conversation.agent, credentials: this.gitCredentials, env }),
+    })
+    // Follow MCP server switches except `strictMcp`, which excludes undeclared
+    // servers and therefore concerns tools rather than
+    // Sillage's descriptions of platform state.
+    //
+    // SILLAGE.md bypasses these switches: user instructions are not optional
+    // platform additions.
+    const overviewParts = (current: AgentConfig): OverviewParts => {
+      const sillageMcp = builtinMcpEnabled(this.config.mcp.sillageServer, current)
+      // Source-conversation handoff context uses the same channel as SILLAGE.md,
+      // outside all switches: this is the conversation's history,
+      // not platform additions. Reread at every start because CLIs lose it
+      // on resume, like instructions.
+      const handoff = this.db
+        .select({ text: conversationHandoffs.text })
+        .from(conversationHandoffs)
+        .where(eq(conversationHandoffs.conversationId, conversationId))
+        .get()?.text ?? null
+      // A benchmark run gets the prompt and how the harness collects its result, nothing else:
+      // platform descriptions and memory would add context one variant might use and another ignore.
+      if (conversation.benchmarkId) return { handoff, instructions: BENCHMARK_RUN_NOTE, memory: null, platform: null }
+      return {
+        handoff,
+        instructions: joined([
+          conversation.welcome ? welcomePlan({ profile: INSTANCE_PROFILE, isAdmin: this.db.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, conversation.userId)).get()?.isAdmin ?? false }) : null,
+          conversation.projectId === null ? `This is a personal Sillage discussion with its own persistent working directory. Keep new work and files here unless the user chooses another location. No project owns this discussion: never borrow Sandbox or another unrelated project just because a tool requires one. Model discovery with list_models needs no project. When an idea becomes a project or needs delegated project sessions, use continue_in_project to create a dedicated project with a self-contained brief (goal, decisions, relevant files, uncertainties and next steps) and explicitly selected files. If the user wants the work to continue now, supply prompt to start that linked session; otherwise its brief remains visible while it waits. Reuse the returned session with message_session rather than creating another continuation. The original files remain here, including large media. You may inspect, steer, interrupt and resume this account's project sessions using read_session, steer_session, interrupt_session and message_session. Use existing projects only when the user targets them. Use native file tools elsewhere only as requested and permitted by the CLI. Cite sessions as session:<id>.` : null,
+          instructionsAppendix(this.db, {
+            projectId: conversation.projectId,
+            userId: conversation.userId,
+            mode: instructions()?.mode ?? 'repo',
+            sillageMcp,
+            instructionsTools: families?.instructions !== false,
+            outputsDir: outputsDir ?? undefined,
+          }),
+        ]),
+        // Claude loads its memory index itself; Codex and opencode have only
+        // the information supplied explicitly. Nothing in native mode.
+        memory: conversation.projectId === null
+          ? `${memoryAppendixForCodex(memoryDir()!, sillageMcp, 'personal', conversation.agent !== 'claude', conversation.agent !== 'antigravity') ?? ''}\n\nRetain durable preferences and decisions automatically, keep notes concise, and mention meaningful memory updates to the user. Memory belongs to this account and is shared across personal discussions. Never copy it into projects automatically.`
+          : memoryDirOrNull(conversation.agent, memoryDir(), sillageMcp),
+        platform: this.config.mcp.sillageServer && current.sillageMcp && conversation.projectId
+          ? projectOverview(this.db, {
+              projectId: conversation.projectId,
+              conversationId,
+              sillageMcp,
+              families,
+            })
+          : null,
+      }
+    }
 
     return {
       conversationId,
@@ -274,12 +333,7 @@ export class RunnerContextFactory {
         if (config.account) this.accounts.signedOut('antigravity', config.account)
       },
       processEnv: {
-        ...processOrigins(this.config.paths.data).environment(conversation.projectId, conversationId, conversation.projectId === null ? conversation.userId : undefined),
-        // A benchmark run's variable names its own folder: scripts and guides that write there
-        // deliver into the comparison.
-        [OUTPUTS_DIR_ENV]: outputsDir ?? cwd,
-        [LEGACY_OUTPUTS_DIR_ENV]: outputsDir ?? cwd,
-        ...sessionGitEnv({ paths: this.config.paths, ownerId: conversation.userId, agent: conversation.agent, credentials: this.gitCredentials }),
+        ...sessionEnv(process.env),
         // Tells Claude Code a local host scheduled it rather than a person opening it
         // (probed 2.1.291). Other CLIs ignore this.
         ...(conversation.scheduleId && conversation.agent === 'claude'
@@ -293,6 +347,7 @@ export class RunnerContextFactory {
         }) : {}),
         ...this.accounts.accountEnv(conversation, config),
       },
+      sessionEnv,
       // Sillage's server goes last: order resolves duplicate tool names,
       // and user-declared servers must win
       // over platform-added servers.
@@ -381,53 +436,18 @@ export class RunnerContextFactory {
         return [live, account, diskNote, browserNote, featuresNote, browserToolsContext, references, voice].filter((part) => part !== null).join('\n\n') || null
       },
 
-      // Follow MCP server switches except `strictMcp`, which excludes undeclared
-      // servers and therefore concerns tools rather than
-      // Sillage's descriptions of platform state.
-      //
-      // SILLAGE.md bypasses these switches: user instructions are not optional
-      // platform additions.
       projectOverview: (current) => {
-        const sillageMcp = builtinMcpEnabled(this.config.mcp.sillageServer, current)
-        // Source-conversation handoff context uses the same channel as SILLAGE.md,
-        // outside all switches: this is the conversation's history,
-        // not platform additions. Reread at every start because CLIs lose it
-        // on resume, like instructions.
-        const handoff = this.db
-          .select({ text: conversationHandoffs.text })
-          .from(conversationHandoffs)
-          .where(eq(conversationHandoffs.conversationId, conversationId))
-          .get()
-        // A benchmark run gets the prompt and how the harness collects its result, nothing else:
-        // platform descriptions and memory would add context one variant might use and another ignore.
-        if (conversation.benchmarkId) return [handoff?.text ?? null, BENCHMARK_RUN_NOTE].filter((part) => part !== null).join('\n\n')
-        const parts = [
-          handoff?.text ?? null,
-          conversation.welcome ? welcomePlan({ profile: INSTANCE_PROFILE, isAdmin: this.db.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, conversation.userId)).get()?.isAdmin ?? false }) : null,
-          conversation.projectId === null ? `This is a personal Sillage discussion with its own persistent working directory. Keep new work and files here unless the user chooses another location. No project owns this discussion: never borrow Sandbox or another unrelated project just because a tool requires one. Model discovery with list_models needs no project. When an idea becomes a project or needs delegated project sessions, use continue_in_project to create a dedicated project with a self-contained brief (goal, decisions, relevant files, uncertainties and next steps) and explicitly selected files. If the user wants the work to continue now, supply prompt to start that linked session; otherwise its brief remains visible while it waits. Reuse the returned session with message_session rather than creating another continuation. The original files remain here, including large media. You may inspect, steer, interrupt and resume this account's project sessions using read_session, steer_session, interrupt_session and message_session. Use existing projects only when the user targets them. Use native file tools elsewhere only as requested and permitted by the CLI. Cite sessions as session:<id>.` : null,
-          instructionsAppendix(this.db, {
-            projectId: conversation.projectId,
-            userId: conversation.userId,
-            mode: instructions()?.mode ?? 'repo',
-            sillageMcp,
-            instructionsTools: families?.instructions !== false,
-            outputsDir: outputsDir ?? undefined,
-          }),
-          // Claude loads its memory index itself; Codex and opencode have only
-          // the information supplied explicitly. Nothing in native mode.
-          conversation.projectId === null
-            ? `${memoryAppendixForCodex(memoryDir()!, sillageMcp, 'personal', conversation.agent !== 'claude', conversation.agent !== 'antigravity') ?? ''}\n\nRetain durable preferences and decisions automatically, keep notes concise, and mention meaningful memory updates to the user. Memory belongs to this account and is shared across personal discussions. Never copy it into projects automatically.`
-            : memoryDirOrNull(conversation.agent, memoryDir(), sillageMcp),
-          this.config.mcp.sillageServer && current.sillageMcp && conversation.projectId
-            ? projectOverview(this.db, {
-                projectId: conversation.projectId,
-                conversationId,
-                sillageMcp,
-                families,
-              })
-            : null,
-        ].filter((part) => part !== null)
-        return parts.length > 0 ? parts.join('\n\n') : null
+        const { handoff, instructions, memory, platform } = overviewParts(current)
+        return joined([handoff, instructions, memory, platform])
+      },
+      overviewParts,
+      receivedParts: () => {
+        const sent = this.db.select({ digests: conversations.instructionsSent }).from(conversations).where(eq(conversations.id, conversationId)).get()?.digests
+        return sent ? JSON.parse(sent) as PartDigests : {}
+      },
+      setReceivedParts: (digests) => {
+        if (superseded()) return
+        this.db.update(conversations).set({ instructionsSent: JSON.stringify(digests) }).where(eq(conversations.id, conversationId)).run()
       },
       memoryDir,
       maskedInstructionRoots: () => {
@@ -439,6 +459,7 @@ export class RunnerContextFactory {
           ? new SkillLibraryLayout(this.config.paths.skillLibrary).rootsFor(conversation.projectId)
           : [],
       workTrees: () => conversation.projectId ? linkedWorktreePaths(this.db, conversationId, conversation.projectId) : [],
+      scheduled: conversation.scheduleId !== null,
       resumeSessionId: conversation.agentSessionId,
 
       // What an event means for the conversation row (model, context, cost, tokens, turn count) is
@@ -509,10 +530,21 @@ export class RunnerContextFactory {
           .run()
       },
 
+      storedConfig: () => {
+        const row = this.db.select({ config: conversations.config }).from(conversations).where(eq(conversations.id, conversationId)).get()
+        return row ? tryParseAgentConfig(row.config) : null
+      },
+
       // The welcome conversation never asks: Sillage's tools run, the rest is refused.
       ...(conversation.welcome ? { autoPermission: welcomeToolDecision } : reviewing ? { autoPermission: reviewToolDecision } : {}),
     }
   }
+}
+
+/** Texts one after the other, null when there is none. */
+function joined(texts: (string | null)[]): string | null {
+  const present = texts.filter((text) => text !== null)
+  return present.length > 0 ? present.join('\n\n') : null
 }
 
 /**
