@@ -137,13 +137,3 @@ test('a reopening that fails keeps the native session, and the next message trie
   assert.equal(errors(h.journal('c')).length, 1)
   assert.deepEqual([h.row('c').agentSessionId, h.agents.list()[0]!.failure], ['former', null])
 })
-
-// Until the conversation can be carried over to a new native session.
-test('a session that cannot be reopened fails like any other start', async (t) => {
-  const h = await acpSessions(t)
-  await h.add(await h.launch({}))
-  h.converse('c', { agentSessionId: 'former' })
-  await h.say('c', 'One')
-  assert.deepEqual(errors(h.journal('c')).map(({ code }) => code), ['acp_start_failed'])
-  assert.equal(h.agents.list()[0]!.failure!.message, 'The agent announces no way to reopen a session.')
-})

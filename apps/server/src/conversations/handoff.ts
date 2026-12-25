@@ -259,12 +259,16 @@ function renderItem(item: HandoffItem): string {
   }
 }
 
+const HEADER_START = '# Continuing a conversation with '
+/** What comes between the header and the thread itself. */
+export const THREAD_HEADING = '## Original thread'
+
 /** Header identifying the source conversation and how to reread omissions. */
 export function renderHandoffHeader(source: HandoffSource, target: AgentKind, added: AddedAgents): string {
   // An added agent gets it at the end of the first message, unless it takes instructions apart.
   const request = isAcpAgent(target) ? "the user's own message, outside this block and usually just before it" : 'the first message in this conversation after this block'
   return [
-    `# Continuing a conversation with ${agentName(source.agent, added)}`,
+    `${HEADER_START}${agentName(source.agent, added)}`,
     '',
     `This conversation continues “${source.title}” (id ${source.id}), previously handled by ${agentName(source.agent, added)} in Sillage and now by ${agentName(target, added)}. Below are original messages, in full and in order, with tool calls that fit; this is not a summary. Reasoning, tool state and attachments are not transferred. Omitted sections include references: read them using the \`sillage\` MCP server's \`read_conversation\` tool (\`id\` and \`before\` parameters) whenever details are missing, rather than guessing.`,
     '',
@@ -278,7 +282,7 @@ function renderOmitted(source: HandoffSource, omitted: NonNullable<HandoffSelect
 
 /** Complete text ready for injection. */
 export function renderHandoff(source: HandoffSource, target: AgentKind, selection: HandoffSelection, added: AddedAgents): string {
-  const parts = [renderHandoffHeader(source, target, added), '## Original thread']
+  const parts = [renderHandoffHeader(source, target, added), THREAD_HEADING]
   if (selection.head) parts.push(renderItem(selection.head))
   if (selection.omitted) {
     const before = selection.tail[0]?.seq ?? selection.omitted.toSeq + 1
@@ -289,6 +293,26 @@ export function renderHandoff(source: HandoffSource, target: AgentKind, selectio
     parts.push(`[${selection.omittedTools} tool call(s) from this period omitted for space.]`)
   }
   return parts.join('\n\n')
+}
+
+/** Names what the source had inherited, before its text. */
+export const inheritedReference = ({ fromConversationId, throughSeq }: InheritedHandoff): string =>
+  `## Context inherited before this thread\nReread it with read_conversation, id="${fromConversationId}" and before=${throughSeq + 1}. Leave out the exchanges after that point.`
+const INHERITED = /^## Context inherited before this thread\nReread it with read_conversation, id="(.+)" and before=(\d+)\..*(?:\n\n|$)/
+
+/**
+ * What a context holds from before the thread `id`. One that opened a new native session of that very
+ * conversation (`self-handoff.ts`) also holds its thread, which the journal has too: handed over with
+ * it, each copy would contain all the former ones. No older context can name that ID.
+ */
+export function inheritedBefore(context: InheritedHandoff, id: string): InheritedHandoff | null {
+  const thread = context.text.indexOf(`” (id ${id}), previously handled by `)
+  if (thread < 0) return context
+  const text = context.text.slice(0, context.text.lastIndexOf(HEADER_START, thread)).trimEnd()
+  if (text === '') return null
+  const [reference, fromConversationId, before] = INHERITED.exec(text) ?? []
+  // Without a reference, it is what a project move said of the conversation itself.
+  return reference === undefined ? { ...context, text } : { fromConversationId: fromConversationId!, throughSeq: Number(before) - 1, text: text.slice(reference.length) }
 }
 
 /** Builds a conversation handoff. The transferred history budget counts the reference before messages: it survives when nothing else fits, and transfers unable even to reference omitted history fail instead of going silent. Headers have fixed overhead outside the budget, like instructions; counting them would empty the minimum budget. */
@@ -311,9 +335,10 @@ export function buildHandoff(
   }
 
   let prefix = ''
-  if (inherited) {
-    const reference = `## Context inherited before this thread\nReread it with read_conversation, id="${inherited.fromConversationId}" and before=${inherited.throughSeq + 1}. Leave out the exchanges after that point.`
-    const full = reference + '\n\n' + inherited.text
+  const earlier = inherited && inheritedBefore(inherited, source.id)
+  if (earlier) {
+    const reference = inheritedReference(earlier)
+    const full = reference + '\n\n' + earlier.text
     const original = items.find((item) => item.kind === 'user')
     // Reserve the latest thread's original request and at least half the budget
     // for its exchanges; repeated forks must not grow instructions indefinitely.

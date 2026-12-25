@@ -54,7 +54,7 @@ export class RestartResumeService {
   constructor(
     private readonly db: Db,
     private readonly log: EventLog,
-    private readonly sessions: Pick<SessionManager, 'sendMessage'>,
+    private readonly sessions: Pick<SessionManager, 'sendMessage'> & Partial<Pick<SessionManager, 'resumeHold'>>,
     private readonly events: Pick<AppEvents, 'listsChanged'>,
     private readonly capabilities: InstanceCapabilities,
     private readonly previous: PreviousRun,
@@ -109,6 +109,8 @@ export class RestartResumeService {
   }
 
   private holdReason(conversation: ConversationRow): RestartResumeReason | null {
+    const held = this.sessions.resumeHold?.(conversation.agent)
+    if (held) return held
     if (!featureExists('restartResume', this.capabilities)) return 'manual'
     if (!featureOn(readUserSettings(this.db, conversation.userId), 'restartResume')) return 'manual'
     if (this.previous.crashLoop) return 'crash_loop'
@@ -202,6 +204,12 @@ export class RestartResumeService {
       if (signal.aborted || started >= PER_PASS) return
       if (conversation.archivedAt !== null || conversation.status !== 'interrupted') {
         this.update(row, { status: 'cancelled', resolvedAt: Date.now() })
+        this.changed(conversation)
+        continue
+      }
+      // Its owner asked, or the agent went away since: said again rather than failed in the thread.
+      if (this.sessions.resumeHold?.(conversation.agent) === 'agent_unavailable') {
+        this.update(row, { status: 'offered', reason: 'agent_unavailable' })
         this.changed(conversation)
         continue
       }

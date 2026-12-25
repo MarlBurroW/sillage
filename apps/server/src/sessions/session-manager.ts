@@ -13,6 +13,7 @@ import {
   type AgentKind,
   type BackgroundTaskOutput,
   type ConversationStatus,
+  type RestartResumeReason,
   type SideExchange,
   type SillageEvent,
 } from '@sillage/protocol'
@@ -172,6 +173,7 @@ export class SessionManager {
     this.contexts = new RunnerContextFactory(db, log, config, registry, secrets, this.accounts, usage, {
       closing: () => this.closing,
       liveLease: (conversationId) => this.runners.get(conversationId)?.lease,
+      delivering: (conversationId) => this.pendingDeliveries.get(conversationId)?.queueId,
       spoken: (conversationId) => this.queue.spoken(conversationId),
       setStatus: (conversationId, status) => this.setStatus(conversationId, status),
       setActivity: (conversationId, patch) => this.setActivity(conversationId, patch),
@@ -1012,6 +1014,11 @@ export class SessionManager {
   /** Whether the `gh` of this agent's sessions takes its token from the account's Git access. */
   ghGetsToken(agent: AgentKind): boolean {
     return this.registry.adapter(agent).ghReceivesToken?.() ?? ghReceivesSillageToken(agent)
+  }
+
+  /** Why a session of this agent cut by a restart waits for its owner; null when it can resume by itself. */
+  resumeHold(agent: AgentKind): RestartResumeReason | null {
+    return this.registry.adapter(agent).resumeHold?.() ?? null
   }
 
   /** Reloads skills in affected open sessions; see `LiveConfig.reloadSkillLibrary`. */

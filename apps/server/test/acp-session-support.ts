@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -15,13 +16,14 @@ import { EventLog } from '../src/events/event-log.js'
 import { GitCredentialStore } from '../src/git-credentials/store.js'
 import { SecretStore } from '../src/secrets/store.js'
 import { SessionManager } from '../src/sessions/session-manager.js'
+import { goneWithin } from './process-support.js'
 import { testAccounts } from './session-support.js'
 
 export const GOOSE = 'acp-goose'
 const FIXTURE = fileURLToPath(new URL('./fixtures/acp-agent.mjs', import.meta.url))
 
 export interface TraceEntry {
-  launch?: { env: Record<string, string | null> }
+  launch?: { pid: number; env: Record<string, string | null> }
   received?: { method?: string; params: Record<string, unknown> }
 }
 
@@ -59,7 +61,14 @@ export async function acpSessions(t: TestContext) {
     await sessions.stopAll()
     log.thread.stop()
     sqlite.close()
+    const left: number[] = []
+    for (const { launch } of await trace().catch(() => [])) {
+      if (!launch || await goneWithin(launch.pid)) continue
+      process.kill(launch.pid, 'SIGKILL')
+      left.push(launch.pid)
+    }
     await rm(dir, { recursive: true, force: true })
+    assert.deepEqual(left, [], 'no agent outlives its sessions')
   })
 
   /** The command of the scripted agent, which plays `scenario`. */

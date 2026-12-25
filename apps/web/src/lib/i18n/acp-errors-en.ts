@@ -26,5 +26,5 @@ export const acpErrorsEn = {
   'acp.notice.optionKeptReason': '{agent} kept {kept}; it did not switch to {requested}: {reason}',
   'acp.notice.mcpNotStarted': '{agent} did not accept these MCP servers, left out of this session: {servers}',
   'acp.notice.toolsNotSeen': '{agent} did not start Sillage’s tools: it cannot use them here',
-  'acp.notice.sessionNotReopened': '{agent} could not reopen its session: a new one started from a copy of the conversation',
+  'acp.notice.sessionNotReopened': '{agent} could not reopen its session: the conversation goes on in a new one, from a copy of its messages',
 } satisfies Record<`error.${AcpUseErrorCode}` | `acp.${string}`, string>

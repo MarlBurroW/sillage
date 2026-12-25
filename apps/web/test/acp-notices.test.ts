@@ -14,7 +14,7 @@ test('the notices of an added agent follow the interface language and name the a
     'Goose did not accept these MCP servers, left out of this session: context7, figma')
   assert.equal(noticeText(notice(ACP_TOOLS_NOTICE, { agent: 'Goose' })), 'Goose did not start Sillage’s tools: it cannot use them here')
   assert.equal(noticeText(notice(ACP_SESSION_NOTICE, { agent: 'Goose', formerSessionId: 'ses-1' })),
-    'Goose could not reopen its session: a new one started from a copy of the conversation')
+    'Goose could not reopen its session: the conversation goes on in a new one, from a copy of its messages')
   // Without its details the server's own sentence stays.
   assert.equal(noticeText({ ...notice(ACP_TOOLS_NOTICE, { agent: 'Goose' }), details: undefined }), 'server text')
 })

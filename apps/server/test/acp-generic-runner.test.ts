@@ -258,9 +258,8 @@ test('the agent is told once, after what the person wrote, and again only what c
   }
 
   assert.deepEqual(context(await sent('/plan a trip')), [], 'never with a command')
-  assert.deepEqual(context(await sent('/unlisted')), [], 'nor with what looks like one')
-  const first = await sent('Hello')
-  assert.equal(first[0]!.text, 'Hello')
+  const first = await sent('/unlisted')
+  assert.equal(first[0]!.text, '/unlisted')
   assert.deepEqual(context(first), told('The former thread', 'Be brief', 'Index 1', 'Sillage'))
   assert.equal(first.length, 2)
 
@@ -405,20 +404,18 @@ test('the servers an agent fails with are left out one after the other, whatever
   }
 })
 
-test('a refusal that is not about the servers is not tried again', async (t) => {
-  for (const [error, code] of [
-    [{ code: -32000, message: 'Authentication required' }, 'acp_sign_in_required'],
-    // The unknown sessions of goose, kimi, gemini and glm-acp-agent.
-    [{ code: -32002, message: 'Resource not found' }, 'acp_start_failed'],
-    [{ code: -32602, message: 'Invalid params: Unknown sessionId: former' }, 'acp_start_failed'],
-    [{ code: -32603, message: 'Internal error', data: { details: 'Invalid session identifier "former".' } }, 'acp_start_failed'],
-    [{ code: -32603, message: 'Internal error', data: { details: 'Session not found: former' } }, 'acp_start_failed'],
-  ] as const) {
-    const goose = await converse(t, { ...announces({ loadSession: true }), replies: { 'session/load': { error } } }, { servers: [stdio('files')], resumeSessionId: 'former' })
-    await assert.rejects(goose.runner.start(), { code })
-    assert.equal((await goose.received('session/load')).length, 1, error.message)
-    assert.deepEqual(goose.events, [])
-  }
+test('a refusal that is not about the servers leaves none of them out', async (t) => {
+  const reopen = (error: object) => converse(t, { ...announces({ loadSession: true }), replies: { 'session/load': { error } } }, { servers: [stdio('files')], resumeSessionId: 'former' })
+  const signedOut = await reopen({ code: -32000, message: 'Authentication required' })
+  await assert.rejects(signedOut.runner.start(), { code: 'acp_sign_in_required' })
+  assert.equal((await signedOut.received('session/load')).length, 1)
+  assert.deepEqual(signedOut.events, [])
+
+  const unknown = await reopen({ code: -32602, message: 'Invalid params: Unknown sessionId: former' })
+  await unknown.runner.start()
+  assert.equal((await unknown.received('session/load')).length, 1)
+  assert.deepEqual(((await unknown.received('session/new'))[0]!.mcpServers as McpServer[]).map(({ name }) => name), ['files'])
+  assert.deepEqual(states(unknown.of('mcp.updated')), ['files: configured'])
 })
 
 test('a server of a kind the agent does not take is not sent, and says why', async (t) => {

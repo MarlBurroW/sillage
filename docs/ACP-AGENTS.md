@@ -141,7 +141,8 @@ them into the base would put three working integrations at risk for one new one.
 `sessionCapabilities.systemPrompt` is the right channel and is used when announced, in
 `append` mode. Otherwise the text goes in the first ordinary message, **after** what the
 person wrote: agents that name a session from its first words then name it properly. It never
-goes with a slash command.
+goes with a command the agent listed, which reads all that follows it as its own; any other text
+that starts with a slash is an ordinary message.
 
 What is sent again is decided part by part, since a message stays in the context for good. The
 handoff and the memory index go once per native session: the agent reads later notes with
@@ -689,9 +690,12 @@ support HTTP servers".
 **One rule for the three opening calls.** When `session/new`, `session/load` or `session/resume` fails
 for a reason other than sign-in, an unknown session or the end of the process, and servers were sent,
 one retry leaves out those the error names; if it names none, or fails again, a last one sends no
-server. Servers left out are shown failed with the agent's own words, redacted, and the notice
-`acp_mcp_not_started` says it. An opening that does not answer in time counts as one that failed. Losing
-a tool is recoverable; losing the conversation is not.
+server. An error that names a server it was given is about that server, whatever else it says: glm repeats
+"Session not found" or "Authentication required" from the server that said it. Said again without the
+server, it is the agent's own; an unknown session then gets its servers back, since the name was there for
+another reason (gemini's error holds a path). Servers left out are shown failed with the agent's own words,
+redacted, and the notice `acp_mcp_not_started` says it. An opening that does not answer in time counts as
+one that failed. Losing a tool is recoverable; losing the conversation is not.
 
 **Given is not started.** Agents accept servers they never start, without an error. Each one is shown
 `configured`, the existing state for "passed to a CLI that does not report health", until a call to it
@@ -834,11 +838,26 @@ What the agent answered decides, after the servers that break it were left out:
 
 Carrying over uses the mechanism of a [project move](session-project-transfer.md):
 `RunnerContext.carryConversation()` writes the conversation's own `conversation_handoffs` row
-(64,000 tokens, earlier handoffs included) and clears the native ID and the digests. The message being
-delivered is already journaled at that moment, so `MessageDelivery.announce` records the last position
-**before** it, and the copy stops there: the agent receives that message once. When nothing precedes
-it, a new session opens silently; otherwise the notice `acp_session_not_reopened` says what happened
-and keeps the former ID.
+(64,000 tokens, earlier handoffs included) and clears the digests. The native ID stays until the new
+session has its own: one that does not open either loses nothing, and the next message starts from the
+same point. The message being delivered is already journaled at that moment: the copy leaves it out,
+by its ID, with the end of every turn in which nothing else was said, as when a delivery failed. The agent
+then receives that message once. A position would not do: a message sent again was journaled the first time,
+before what was said since. When nothing else was said, a new session opens silently; otherwise the notice
+`acp_session_not_reopened` says that the conversation goes on in a new session, from a copy of its messages,
+and keeps the former ID. The copy goes with the first message that takes instructions: when that one is a
+command the agent listed, with the next.
+
+An agent that reopens nothing is told the conversation at each start of its process, so a copy never holds
+a former copy. Only what the journal does not have goes along: what the conversation continued, and what a
+project move said. A move also wrote the thread it moved, which the copy gives once.
+
+That context takes what the thread leaves of the budget, half of it at least, and is cut in its middle
+rather than dropped: the agent may lack the tools to read it elsewhere. A first request stays whole while
+the thread fits; otherwise it takes half of what is left at most, and is cut the same way. A handoff to
+another agent refuses one beyond its whole budget: refused here, the conversation could not go on at all.
+The copy holds finished messages, like every handoff: of a reply that a restart cut, the agent reads the
+request, not the words already written.
 
 ### Automatic resume after a restart
 
@@ -1384,9 +1403,12 @@ parallel lots never meet in `catalog-en.ts`.
 
 ### Lot 9. Reopening and automatic resume
 
-- **Files:** `S/agents/acp/generic/{continuity,runner}.ts`, `S/conversations/self-handoff.ts` (new),
-  `S/sessions/{runner-context,message-delivery}.ts`, `S/restart-resume/service.ts`,
-  `A/lib/restart-resume.ts`, `T/{acp-continuity,restart-resume}.test.ts`.
+- **Files:** `S/agents/acp/generic/{runner,adapter}.ts`, `S/conversations/self-handoff.ts` (new),
+  `S/conversations/{handoff,fork}.ts` (no copy within a copy), `S/agents/types.ts`,
+  `S/sessions/{runner-context,session-manager}.ts`, `S/agents/registry.ts` and
+  `S/acp-agents/tombstone.ts` (`resumeHold`), `S/restart-resume/service.ts`,
+  `A/lib/i18n/acp-errors-{en,fr}.ts` (the words of the notice), `T/{acp-continuity,restart-resume}.test.ts`,
+  with the tests of the handoff, the fork, the runner and the notices.
 - **Work:** [Reopening fails](#reopening-fails) and
   [Automatic resume](#automatic-resume-after-a-restart). Lot 8 fails with `acp_start_failed` where a new
   session has to open, and the test that holds it to that gives way to those below.
@@ -1394,7 +1416,10 @@ parallel lots never meet in `catalog-en.ts`.
   existing session and a dead MCP server keep the native ID and show the server failed; a network error
   keeps the ID, and the next message reopens; **through `MessageDelivery`**, the text sent appears once
   in the prompt and a first message brings no notice; a cut session of an agent turned off, removed,
-  signed out or unable to reopen is offered, without the "resumed" notice.
+  signed out or unable to reopen is offered, without the "resumed" notice; what is copied once stays
+  copied once after several new sessions, a fork, two project moves, and a message sent again; a server
+  that answers with the words of an unknown session or of a sign-in costs only itself; a context and a
+  first request at the edge of the budget.
 - **Accepted when** the tests of the automatic resume pass unchanged for the six.
 
 ### Lot 10. Tokens and task API

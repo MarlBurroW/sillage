@@ -11,6 +11,7 @@ import {
   collectHandoffItems,
   DEFAULT_HANDOFF_TOKENS,
   HandoffError,
+  inheritedBefore,
   itemBytes,
   MAX_HANDOFF_TOKENS,
   MIN_HANDOFF_TOKENS,
@@ -53,6 +54,21 @@ test('portable forks and transfers retain inherited context without exceeding th
   assert.ok(bounded.text.includes('id="earlier-session" and before=43'))
   assert.ok(bounded.text.includes('Continue the implementation'))
   assert.ok(bounded.bytes <= 1000)
+})
+
+test('a context that already holds the thread gives what came before it, not the thread twice', () => {
+  const thread = (words: string) => collectHandoffItems(journal([user('u1', words)]))
+  const from = (text: string) => ({ fromConversationId: SOURCE.id, throughSeq: 9, text })
+  const outer = { fromConversationId: 'earlier', throughSeq: 42, text: buildHandoff(thread('Two floors'), { ...SOURCE, id: 'earlier' }, 'codex', 1000, NO_ADDED).text }
+  assert.equal(inheritedBefore(outer, SOURCE.id), outer, 'that of another conversation')
+  assert.equal(inheritedBefore(from(buildHandoff(thread('Paint it'), SOURCE, 'claude', 1000, NO_ADDED).text), SOURCE.id), null, 'nothing came before')
+
+  const first = buildHandoff(thread('Paint it'), SOURCE, 'claude', 4000, NO_ADDED, outer).text
+  assert.deepEqual(inheritedBefore(from(first), SOURCE.id), outer)
+  assert.equal(buildHandoff(thread('Paint it'), SOURCE, 'claude', 4000, NO_ADDED, from(first)).text, first)
+  // Too long to go along, it is still said where to read it.
+  const referred = buildHandoff(thread('Paint it'), SOURCE, 'claude', 1000, NO_ADDED, { ...outer, text: 'x'.repeat(2000) }).text
+  assert.deepEqual(inheritedBefore(from(referred), SOURCE.id), { ...outer, text: '' })
 })
 
 test('an added agent goes by its name in a handoff, and by its key once this server has no trace of it', () => {

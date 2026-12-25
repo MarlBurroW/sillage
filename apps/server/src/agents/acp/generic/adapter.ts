@@ -10,6 +10,7 @@ import {
   type AgentUsage,
   type EditDiffDto,
   type ProjectCommandsDto,
+  type RestartResumeReason,
 } from '@sillage/protocol'
 import type { AcpResolvedLaunch } from '../../../acp-agents/service.js'
 import { ghReceivesSillageToken } from '../../../git-credential/session-env.js'
@@ -18,7 +19,7 @@ import { ForkError, type AgentAdapter, type DescribeEditArgs } from '../../regis
 import type { AgentRunner, RunnerContext } from '../../types.js'
 import { describeEdit } from '../content.js'
 import type { GenericAcpBinary } from './binary.js'
-import { launchEnv } from './launch-env.js'
+import { launchEnv, resolveCommand } from './launch-env.js'
 import { GenericAcpRunner } from './runner.js'
 
 /** How the start of a session went. */
@@ -96,6 +97,17 @@ export class AcpAdapter extends AcpJournalAdapter {
       const launch = this.host.resolveLaunch()
       return launch.githubToken && ghReceivesSillageToken(this.kind, launchEnv(launch).env)
     } catch { return false }
+  }
+
+  /** As its last start or check left it: asking starts nothing. */
+  resumeHold(): RestartResumeReason | null {
+    if (this.handshake?.outcome === 'sign_in') return 'agent_unavailable'
+    try {
+      const launch = this.host.resolveLaunch()
+      resolveCommand(launch.command, launchEnv(launch).env)
+    } catch { return 'agent_unavailable' }
+    const announced = this.handshake?.capabilities
+    return announced && !announced.resume && !announced.load ? 'conversation_resent' : null
   }
 
   private option(role: AcpOption['role']): AcpOption | undefined {

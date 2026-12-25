@@ -1,4 +1,4 @@
-import { NO_CAPABILITIES, type AcpAgentKey, type AgentCapabilities } from '@sillage/protocol'
+import { NO_CAPABILITIES, type AcpAgentKey, type AgentCapabilities, type RestartResumeReason } from '@sillage/protocol'
 import { AcpJournalAdapter } from '../agents/acp/generic/adapter.js'
 import { CliBinary } from '../agents/cli-binary.js'
 import type { AgentStartError } from '../agents/start-error.js'
@@ -28,6 +28,7 @@ export class AcpTombstone extends AcpJournalAdapter {
   }
 
   capabilities(): AgentCapabilities { return NO_CAPABILITIES }
+  resumeHold(): RestartResumeReason { return 'agent_unavailable' }
   createRunner(): never { throw this.refusal() }
   async models(): Promise<never> { throw this.refusal() }
   async commands(): Promise<never> { throw this.refusal() }

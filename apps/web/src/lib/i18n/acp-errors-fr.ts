@@ -25,5 +25,5 @@ export const acpErrorsFr: Record<keyof typeof acpErrorsEn, string> = {
   'acp.notice.optionKeptReason': '{agent} a gardé {kept} ; il n’est pas passé à {requested} : {reason}',
   'acp.notice.mcpNotStarted': '{agent} n’a pas accepté ces serveurs MCP, laissés hors de cette session : {servers}',
   'acp.notice.toolsNotSeen': '{agent} n’a pas démarré les outils de Sillage : il ne peut pas s’en servir ici',
-  'acp.notice.sessionNotReopened': '{agent} n’a pas pu rouvrir sa session : une nouvelle est partie d’une copie de la conversation',
+  'acp.notice.sessionNotReopened': '{agent} n’a pas pu rouvrir sa session : la conversation continue dans une nouvelle, à partir d’une copie de ses messages',
 }

@@ -108,6 +108,12 @@ export interface RunnerContext {
   /** Those the native session last received in its messages (`conversations.instructions_sent`), and what changes them. */
   receivedParts?(): PartDigests
   setReceivedParts?(digests: PartDigests): void
+  /**
+   * The agent cannot reopen its native session: `overviewParts` and `projectOverview` give the new
+   * one the conversation so far, without the message on its way. False when nothing precedes that
+   * message. Optional because test runners have none.
+   */
+  carryConversation?(): boolean
   /** Small, project-scoped metadata for references in this message; transcript text stays on demand. */
   sessionReferenceContext?(text: string, config: AgentConfig): string | null
   /** Directories whose CLAUDE.md/AGENTS.md must be hidden because Sillage-held SILLAGE.md already arrives through `projectOverview`. Empty for repository-held instructions. Startup-only; mode changes apply to subsequent sessions. */

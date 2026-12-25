@@ -7,12 +7,13 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import { conversations, messageDeliveries, openDatabase, projects, restartResumes, runMigrations, users, userSettings } from '@sillage/db'
-import { DEFAULT_CLAUDE_CONFIG, pullRequestWakeHeader, RESTART_RESUMED_NOTICE } from '@sillage/protocol'
+import { ACP_SESSION_NOTICE, DEFAULT_CLAUDE_CONFIG, pullRequestWakeHeader, RESTART_RESUMED_NOTICE } from '@sillage/protocol'
 import { EventLog } from '../src/events/event-log.js'
 import { instanceCapabilities } from '../src/instance/profile.js'
 import { beginServerRun, markOrderlyStop, type PreviousRun } from '../src/restart-resume/cuts.js'
 import { RestartResumeService, restartResumeText } from '../src/restart-resume/service.js'
 import { closeInterruptedTurn, recoverInterrupted } from '../src/sessions/session-journal.js'
+import { acpSessions, GOOSE } from './acp-session-support.js'
 
 /** The pass a request asks for runs right after it. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
@@ -212,4 +213,75 @@ test('a crash is told from an orderly stop, and two within half an hour make a l
   markOrderlyStop(db)
   assert.deepEqual(beginServerRun(db, 4 * minute), { crashed: false, crashLoop: false }, 'asked for: resume')
   assert.deepEqual(beginServerRun(db, 60 * minute), { crashed: true, crashLoop: false }, 'old crashes are forgotten')
+})
+
+/** A session of « Goose », an added agent, that a restart cuts. */
+async function cutGoose(t: TestContext, scenario: object) {
+  const h = await acpSessions(t)
+  await h.add(await h.launch(scenario))
+  h.converse('c')
+  await h.say('c', 'Paint it beige')
+  const texts = () => h.journal('c').flatMap((event) => (event.type === 'message.completed' && event.role === 'user' ? event.blocks : [])).map((block) => (block.type === 'text' ? block.text : ''))
+  const resumed = () => h.journal('c').some((event) => event.type === 'agent.notice' && event.code === RESTART_RESUMED_NOTICE)
+  /** The next server, once its agent left with the former one. */
+  const boot = async () => {
+    await h.sessions.releaseRunner('c')
+    h.db.update(conversations).set({ status: 'running' }).run()
+    recoverInterrupted(h.db, h.log)
+    const service = new RestartResumeService(h.db, h.log, h.sessions, { listsChanged: () => {} }, instanceCapabilities('server'), { crashed: false, crashLoop: false })
+    t.after(() => service.stop())
+    service.start()
+    await service.tick()
+    return service
+  }
+  return { ...h, texts, resumed, boot }
+}
+type CutGoose = Awaited<ReturnType<typeof cutGoose>>
+const LOADS = { initialize: { agentCapabilities: { loadSession: true } } }
+const offers = (service: RestartResumeService) => service.list('owner').map(({ status, reason }) => [status, reason])
+
+for (const [what, change] of Object.entries<(h: CutGoose) => unknown>({
+  'turned off': (h) => h.agents.update(GOOSE, { enabled: false }),
+  removed: async (h) => { await h.sessions.releaseRunner('c'); await h.agents.remove(GOOSE) },
+  'not installed': async (h) => h.agents.update(GOOSE, { launch: { ...await h.launch(LOADS), command: 'goose-that-is-not-there' } }),
+  'missing a secret': async (h) => {
+    h.secrets.put('ACP_GOOSE_KEY', 'k-0123')
+    h.agents.update(GOOSE, { launch: await h.launch(LOADS, { env: { KEY: '{{secret.ACP_GOOSE_KEY}}' } }) })
+    h.secrets.delete('ACP_GOOSE_KEY')
+  },
+  'signed out': async (h) => {
+    await h.sessions.releaseRunner('c')
+    await h.launch({ ...LOADS, signIn: { variable: 'NONE', error: { code: -32000, message: 'Authentication required' } } })
+    await h.say('c', 'Then the ceiling')
+  },
+})) {
+  test(`a cut session of an added agent ${what} is offered, and offered again when its owner asks`, async (t) => {
+    const h = await cutGoose(t, LOADS)
+    await change(h)
+    const said = h.texts()
+    const service = await h.boot()
+    assert.deepEqual(offers(service), [['offered', 'agent_unavailable']])
+    service.request('owner', ['c'])
+    await service.tick()
+    assert.deepEqual(offers(service), [['offered', 'agent_unavailable']])
+    assert.deepEqual([h.texts(), h.resumed()], [said, false], 'nothing is said in the conversation')
+  })
+}
+
+test('a cut session of an added agent resumes as the others do, and one it cannot reopen only when its owner asks', async (t) => {
+  const reopens = await cutGoose(t, LOADS)
+  assert.deepEqual(offers(await reopens.boot()), [])
+  assert.deepEqual([reopens.texts().length, reopens.resumed()], [2, true])
+  await reopens.until(() => reopens.row('c').status === 'idle', 'the end of the turn')
+
+  const h = await cutGoose(t, {})
+  const service = await h.boot()
+  assert.deepEqual(offers(service), [['offered', 'conversation_resent']])
+  assert.deepEqual([h.texts().length, h.resumed()], [1, false])
+  service.request('owner', ['c'])
+  await service.tick()
+  assert.deepEqual(offers(service), [])
+  assert.deepEqual([h.texts().length, h.resumed()], [2, true])
+  await h.until(() => h.row('c').status === 'idle', 'the end of the turn')
+  assert.equal(h.journal('c').filter((event) => event.type === 'agent.notice' && event.code === ACP_SESSION_NOTICE).length, 1)
 })

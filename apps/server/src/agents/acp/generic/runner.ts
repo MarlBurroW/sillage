@@ -4,6 +4,7 @@ import type { PermissionOption, RequestPermissionRequest, RequestPermissionRespo
 import {
   ACP_MCP_NOTICE,
   ACP_OPTION_NOTICE,
+  ACP_SESSION_NOTICE,
   ACP_TOOLS_NOTICE,
   BUILTIN_MCP_SERVER_NAME,
   isAcpConfig,
@@ -134,7 +135,7 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
       const abilities = this.abilities = abilitiesOf(init)
       answer = { agent: redactWords(identityOf(init), this.redact), capabilities: abilities }
 
-      const { session, refused, leftOut } = await this.open(start, abilities, servers)
+      const { session, refused, leftOut, carried } = await this.open(start, abilities, servers)
       this.options = new SessionOptions(session)
       this.hear()
       const requested = this.config
@@ -150,6 +151,9 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
       this.adopt(requested, applied)
       const model = this.options.current.find(({ role }) => role === 'model')?.current
       this.ctx.emit({ type: 'session.started', agent: this.config.agent, agentSessionId: this.sessionId!, model: typeof model === 'string' ? model : this.config.model, cwd: this.ctx.cwd, tools: [] }, session)
+      if (carried) {
+        this.notice(ACP_SESSION_NOTICE, `${this.label} could not reopen its session: the conversation goes on in a new one, from a copy of its messages`, 'warning', { agent: this.label, formerSessionId: former! } satisfies AcpNoticeDetails[typeof ACP_SESSION_NOTICE])
+      }
       this.mcp = [...failedStatuses(failures), ...servers.map(({ name }): McpServerStatus => {
         const error = refused.get(name) ?? leftOut.get(name) ?? null
         const state = error !== null ? 'failed' : this.toolsStarted && name === BUILTIN_MCP_SERVER_NAME ? 'connected' : 'configured'
@@ -177,42 +181,65 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
   /**
    * Opens a session, or reopens the conversation's. Losing a tool is recoverable, losing the
    * conversation is not: when the agent fails with MCP servers, the first retry leaves out those its
-   * error names, and the last one all of them.
+   * error names, and the last one all of them. An agent that reopens no session, or says it does not
+   * know this one, gets a new one with the conversation so far (`carried`). Any other failure may be
+   * over by the next message, which asks for the same session again.
    */
   private async open(start: AgentStart, abilities: AcpAgentAbilities, servers: McpServer[]) {
-    const reopened = this.sessionId
-    if (reopened !== null && !abilities.resume && !abilities.load) throw new Error('The agent announces no way to reopen a session.')
-    const method = reopened === null ? 'session/new' : abilities.resume ? 'session/resume' : 'session/load'
     const directories = !abilities.additionalDirectories ? []
       : [...this.config.additionalDirectories, ...(this.ctx.workTrees?.() ?? []), ...(this.ctx.outputsDir ? [this.ctx.outputsDir] : [])].filter((dir) => existsSync(dir))
-    const overview = abilities.systemPrompt ? this.ctx.projectOverview(this.config) : null
-    const params = {
-      ...(reopened === null ? {} : { sessionId: reopened }),
-      cwd: this.ctx.cwd,
-      ...(directories.length > 0 ? { additionalDirectories: [...new Set(directories)] } : {}),
-      ...(overview === null ? {} : { systemPrompt: { mode: 'append', content: [{ type: 'text', text: systemContext(overview) }] } }),
+    let carried = false
+    const startOver = () => {
+      this.sessionId = null
+      carried = this.ctx.carryConversation?.() ?? false
     }
+    if (this.sessionId !== null && !abilities.resume && !abilities.load) startOver()
 
     /** Servers of a kind the agent does not take, then those it failed with, each with why. */
     const refused = new Map(servers.flatMap(({ name, transport: { type } }) =>
       type === 'stdio' || (type === 'http' ? abilities.mcpHttp : abilities.mcpSse) ? [] : [[name, `This agent does not support ${type.toUpperCase()} servers`] as const]))
     const leftOut = new Map<string, string>()
+    /** Whether some were left out because an answer that says the session unknown named them. */
+    let doubted = false
     for (;;) {
+      const reopened = this.sessionId
+      // Read again for a new session: it then has the conversation so far.
+      const overview = abilities.systemPrompt ? this.ctx.projectOverview(this.config) : null
       const given = servers.filter(({ name }) => !refused.has(name) && !leftOut.has(name))
       try {
-        const session = fields(await start.call(method, { ...params, mcpServers: given.map(toAcpMcpServer) }))
+        const session = fields(await start.call(reopened === null ? 'session/new' : abilities.resume ? 'session/resume' : 'session/load', {
+          ...(reopened === null ? {} : { sessionId: reopened }),
+          cwd: this.ctx.cwd,
+          ...(directories.length > 0 ? { additionalDirectories: [...new Set(directories)] } : {}),
+          ...(overview === null ? {} : { systemPrompt: { mode: 'append', content: [{ type: 'text', text: systemContext(overview) }] } }),
+          mcpServers: given.map(toAcpMcpServer),
+        }))
         if (reopened === null) {
           if (typeof session.sessionId !== 'string') throw new Error('The agent opened a session without giving its ID.')
           this.sessionId = session.sessionId
         }
         this.firstTurn = reopened === null
         this.received = reopened === null ? {} : this.ctx.receivedParts?.() ?? {}
-        return { session, refused, leftOut }
+        return { session, refused, leftOut, carried }
       } catch (error) {
-        if (given.length === 0 || start.died || isSignInAnswer(error) || (reopened !== null && isUnknownSession(error))) throw error
+        if (start.died) throw error
         const words = error instanceof AcpRpcError ? agentErrorText(error, (said) => said) : (error as Error).message
-        const named = leftOut.size === 0 ? given.filter((server) => names(words, server)) : []
-        for (const { name } of named.length > 0 ? named : given) leftOut.set(name, this.redact(words))
+        const unknown = reopened !== null && isUnknownSession(error)
+        // glm-acp-agent repeats the words of a server that refused it, "Session not found" and
+        // "Authentication required" included. They are the agent's own once they name none it was given.
+        const named = given.filter((server) => names(words, server))
+        if (named.length === 0) {
+          if (isSignInAnswer(error)) throw error
+          if (unknown) {
+            // The same answer without them: it named them for another reason (gemini gives a path).
+            if (doubted) leftOut.clear()
+            startOver()
+            continue
+          }
+        }
+        if (given.length === 0) throw error
+        doubted ||= unknown
+        for (const { name } of named.length > 0 && leftOut.size === 0 ? named : given) leftOut.set(name, this.redact(words))
       }
     }
   }
@@ -433,7 +460,7 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
       this.ctx.sessionReferenceContext?.(message, this.config) ?? null,
       abilities,
     )
-    const parts = command || abilities.systemPrompt ? undefined : this.ctx.overviewParts?.(this.config)
+    const parts = native || abilities.systemPrompt ? undefined : this.ctx.overviewParts?.(this.config)
     const due = parts ? dueContext(parts, this.received) : null
     if (due) prompt.push(due.block)
     const token = this.turn.begin()

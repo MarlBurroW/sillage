@@ -11,6 +11,7 @@ import { AgentRegistry, ForkError, type AgentAdapter } from '../src/agents/regis
 import { canReadConversation } from '../src/conversations/access.js'
 import { loadConfig } from '../src/config.js'
 import { forkConversation } from '../src/conversations/fork.js'
+import { carryConversation } from '../src/conversations/self-handoff.js'
 import { AppEvents } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
 import { searchMessages } from '../src/search/search-messages.js'
@@ -122,6 +123,25 @@ test('the context of a fork names the added agent it continues, removed since, a
   const { text } = h.db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, fork.id)).get()!
   assert.match(text, /^# Continuing a conversation with Goose$/m)
   assert.doesNotMatch(text, /acp-/)
+})
+
+test('a fork and a new session of the same conversation hand its thread over once, with what it continued', async (t) => {
+  const h = await harness(t)
+  h.create('source', 'acp-goose')
+  h.db.insert(conversationHandoffs).values({ conversationId: 'source', fromConversationId: 'earlier', throughSeq: 7, budgetTokens: 1, text: 'The house has two floors.', createdAt: 1 }).run()
+  const context = (id: string) => h.db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, id)).get()!.text
+  const once = (id: string) => {
+    for (const words of ['The house has two floors.', 'Keep the beige office', 'Later choice to leave out']) assert.equal(context(id).split(words).length, 2, `${id}: ${words}`)
+  }
+
+  assert.equal(carryConversation(h.db, h.log, 'source'), true)
+  once('source')
+  const fork = await forkConversation(h.deps, h.row('source'), 'owner', { throughSeq: h.row('source').lastSeq })
+  once(fork.id)
+  // The journal of the fork has the thread of its source.
+  assert.equal(carryConversation(h.db, h.log, fork.id), true)
+  once(fork.id)
+  assert.match(context(fork.id), new RegExp(`id ${fork.id}`))
 })
 
 test('a cut past the end or a refusal by the CLI leaves nothing behind', async (t) => {

@@ -12,6 +12,7 @@ import {
   type ClaudeSessionDto,
   type EditDiffDto,
   type ProjectCommandsDto,
+  type RestartResumeReason,
 } from '@sillage/protocol'
 import type { ZodType } from 'zod'
 import { agentNotFound } from '../acp-agents/known.js'
@@ -84,6 +85,8 @@ export interface AgentAdapter {
   createRunner(ctx: RunnerContext): AgentRunner
   /** Whether a session's `gh` gets the token of the account's Git access, for an agent whose administrator decides it. Absent for the built-in CLIs (`ghReceivesSillageToken`). */
   ghReceivesToken?(): boolean
+  /** Why a session a restart cut is offered to its owner instead of resumed, for an agent that can be missing or start over. Absent for the built-in CLIs. */
+  resumeHold?(): RestartResumeReason | null
   /** Journal-derived native fork cut point, opaque outside adapters: transcript entries for Claude, whole-turn rollback for Codex, future CLIs' own representations. */
   forkCut(log: EventLog, conversationId: string, throughSeq: number): unknown
   /** Forks persisted native sessions at cut points and returns resumable branch IDs. No runner required because the CLI already persisted data. */

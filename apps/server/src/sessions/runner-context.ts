@@ -24,6 +24,7 @@ import type { AgentRegistry } from '../agents/registry.js'
 import { unattendedRetryEnv } from '../agents/claude/unattended-retries.js'
 import { builtinMcpEnabled, builtinMcpServer, declaredMcpOnly } from '../agents/mcp-builtin.js'
 import { sessionReferenceContext } from '../conversations/references.js'
+import { carryConversation } from '../conversations/self-handoff.js'
 import { LEGACY_OUTPUTS_DIR_ENV, OUTPUTS_DIR_ENV, conversationOutputsRoot, ensureConversationOutputsDir } from '../conversations/outputs.js'
 import { publicUrlOf } from '../settings/app-settings.js'
 import { liveSessionContext, projectOverview } from '../agents/overview.js'
@@ -73,6 +74,8 @@ export interface RunnerContextHooks {
   closing(): boolean
   /** Lease of the runner currently serving the conversation, if any. */
   liveLease(conversationId: string): RunnerLease | undefined
+  /** The message on its way to the CLI, journaled already. */
+  delivering(conversationId: string): string | undefined
   /** Whether the message being handed over was spoken in voice mode. */
   spoken(conversationId: string): boolean
   setStatus(conversationId: string, status: ConversationStatus): void
@@ -449,6 +452,7 @@ export class RunnerContextFactory {
         if (superseded()) return
         this.db.update(conversations).set({ instructionsSent: JSON.stringify(digests) }).where(eq(conversations.id, conversationId)).run()
       },
+      carryConversation: () => !superseded() && carryConversation(this.db, this.log, conversationId, this.hooks.delivering(conversationId)),
       memoryDir,
       maskedInstructionRoots: () => {
         const current = instructions()
