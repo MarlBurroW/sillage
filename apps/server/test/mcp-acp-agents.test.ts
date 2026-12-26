@@ -388,8 +388,12 @@ test('the tools that read sessions print the name of their agent, a removed one 
     const { text } = await mcp.call(name, args)
     assert.ok(text.includes(expected), `${name}: ${text}`)
   }
-  h.db.update(conversations).set({ status: 'idle' }).run()
-  assert.ok((await mcp.call('send_session_message', { to: 'gone', body: 'Hello' })).text.includes('“Session gone” (Goose (acp-goose)). It is idle'))
+  // Each state has a sentence of its own. Idle stays last: `read_session` below expects it.
+  for (const [status, state] of [['awaiting_input', 'It is awaiting a user reply'], ['idle', 'It is idle']] as const) {
+    h.db.update(conversations).set({ status }).run()
+    const { text } = await mcp.call('send_session_message', { to: 'gone', body: 'Hello' })
+    assert.ok(text.includes(`“Session gone” (Goose (acp-goose)). ${state}`), text)
+  }
   const { text } = await h.serve({ SILLAGE_MCP_USER: 'owner' }).call('read_session', { project: 'p', session: 'gone' })
   assert.ok(text.startsWith('Session “Session gone” (gone), Goose (acp-goose), idle'), text)
 })

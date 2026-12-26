@@ -3971,7 +3971,7 @@ async function callTool(name, args) {
     const id = sendSessionMessage({ to, body, replyTo })
     if (peer.status === 'awaiting_input') {
       return text(
-        `Message ${id} queued for “${peer.title}” (${peer.agent}). It is awaiting a user reply: delivery will occur once the user has answered, which can take a while. If you need a reply, end your turn; its reply will resume you.`,
+        `Message ${id} queued for “${peer.title}” (${agentName(peer.agent)}). It is awaiting a user reply: delivery will occur once the user has answered, which can take a while. If you need a reply, end your turn; its reply will resume you.`,
       )
     }
     if (peer.status === 'running') {
