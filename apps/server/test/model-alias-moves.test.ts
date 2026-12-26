@@ -8,7 +8,7 @@ import { applyEvent, emptyChatState, type ChatState, type NoticeItem } from '@si
 import { ClaudeRunner } from '../src/agents/claude/runner.js'
 import { sdkMessage } from './claude-stream.js'
 import type { RunnerContext } from '../src/agents/types.js'
-import { aliasMoves, tasksToDto } from '../src/scheduler/tasks.js'
+import { aliasMoves, taskToDto } from '../src/scheduler/tasks.js'
 
 // Claude Code 2.1.293 moved `haiku` from Haiku 4.5 to 5.5 and 2.1.321 moved `fable` from 5.1 to
 // 5.2, both silently. Probed on 2.1.332: init names the resolved id (`haiku` → claude-haiku-5-5,
@@ -125,8 +125,8 @@ test('scheduled task history flags the run whose alias resolved elsewhere', () =
   run(2, 'claude-haiku-4-5-20251001')
   run(3, 'claude-haiku-5-5')
   run(4, 'claude-haiku-5-5')
-  const [task] = tasksToDto(db, db.select().from(scheduledTasks).all(), 'https://example.test')
-  assert.deepEqual(task!.runs.map((entry) => [entry.id, entry.modelAliasMoved]), [
+  const task = taskToDto(db, db.select().from(scheduledTasks).get()!, 'https://example.test')
+  assert.deepEqual(task.runs.map((entry) => [entry.id, entry.modelAliasMoved]), [
     ['r4', null],
     ['r3', { alias: 'haiku', model: 'claude-haiku-5-5', previous: 'claude-haiku-4-5-20251001' }],
     ['r2', null],

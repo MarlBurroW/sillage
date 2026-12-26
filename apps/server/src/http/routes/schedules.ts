@@ -26,7 +26,7 @@ import {
   readCadence,
   runToDto,
   taskDirectory,
-  tasksToDto,
+  taskToDto,
   updateScheduledTask,
   writableTask,
   type TaskOwner,
@@ -48,7 +48,7 @@ export function registerScheduleRoutes(
   const loadProject = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
   const loadWritable = (taskId: string, userId: string): ScheduledTaskRow => writableTask(ctx.db, taskId, userId)
 
-  const one = (row: ScheduledTaskRow): ScheduledTaskDto => tasksToDto(ctx.db, [row], publicUrl())[0]!
+  const one = (row: ScheduledTaskRow): ScheduledTaskDto => taskToDto(ctx.db, row, publicUrl())
 
   /** All visible tasks across projects, and this account's personal ones; the Automations space groups them. */
   app.get('/api/schedules', async (request, reply): Promise<ScheduledTaskDto[]> => {

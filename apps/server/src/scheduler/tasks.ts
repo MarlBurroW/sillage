@@ -144,78 +144,66 @@ export function aliasMoves(runs: { id: string; requested: string | null; model: 
   return moves
 }
 
-export function tasksToDto(db: Db, rows: ScheduledTaskRow[], publicUrl: string): ScheduledTaskDto[] {
-  if (rows.length === 0) return []
-  const hooks = new Map(
-    db
-      .select()
-      .from(automationWebhooks)
-      .where(inArray(automationWebhooks.taskId, rows.map((row) => row.id)))
-      .all()
-      .map((hook) => [hook.taskId, hook]),
+export function taskToDto(db: Db, row: ScheduledTaskRow, publicUrl: string): ScheduledTaskDto {
+  const hook = db.select().from(automationWebhooks).where(eq(automationWebhooks.taskId, row.id)).get()
+  const runs = db
+    .select()
+    .from(scheduledRuns)
+    .where(eq(scheduledRuns.taskId, row.id))
+    .orderBy(desc(scheduledRuns.startedAt))
+    .limit(RUNS_PER_TASK)
+    .all()
+  // Deleted conversations must not leave broken history links:
+  // retain runs without their conversations.
+  const threadIds = runs.flatMap((run) => (run.conversationId ? [run.conversationId] : []))
+  const threads = new Map(
+    threadIds.length > 0
+      ? db
+          .select({ id: conversations.id, agent: conversations.agent, config: conversations.config, model: conversations.model })
+          .from(conversations)
+          .where(inArray(conversations.id, threadIds))
+          .all()
+          .map((thread) => [thread.id, thread])
+      : [],
   )
-  // One query per task rather than a global window: there are few tasks,
-  // and the (task_id, started_at) index makes each query immediate.
-  return rows.map((row) => {
-    const runs = db
-      .select()
-      .from(scheduledRuns)
-      .where(eq(scheduledRuns.taskId, row.id))
-      .orderBy(desc(scheduledRuns.startedAt))
-      .limit(RUNS_PER_TASK)
-      .all()
-    // Deleted conversations must not leave broken history links:
-    // retain runs without their conversations.
-    const threadIds = runs.flatMap((run) => (run.conversationId ? [run.conversationId] : []))
-    const threads = new Map(
-      threadIds.length > 0
-        ? db
-            .select({ id: conversations.id, agent: conversations.agent, config: conversations.config, model: conversations.model })
-            .from(conversations)
-            .where(inArray(conversations.id, threadIds))
-            .all()
-            .map((thread) => [thread.id, thread])
-        : [],
-    )
-    const moves = aliasMoves(runs.map((run) => {
-      const thread = run.conversationId ? threads.get(run.conversationId) : undefined
-      return { id: run.id, ...(thread ? resolvedModelOf(thread) : { requested: null, model: null }) }
-    }))
-    return {
-      id: row.id,
-      projectId: row.projectId,
-      userId: row.userId,
-      name: row.name,
-      agent: row.agent,
-      config: readStoredConfig('schedule', row.config),
-      prompt: row.prompt,
-      cadence: readCadence(row.cadence),
-      executionMode: row.executionMode,
-      overlapPolicy: row.overlapPolicy,
-      maxDurationMinutes: row.maxDurationMinutes,
-      enabled: row.enabled,
-      lastRunAt: row.lastRunAt,
-      nextRunAt: row.nextRunAt,
-      decisionsEnabled: row.decisionsEnabled,
-      decisionMaxHours: row.decisionMaxHours,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      runs: runs.map((run) => ({
-        ...runToDto(run),
-        conversationId: run.conversationId && threads.has(run.conversationId) ? run.conversationId : null,
-        modelAliasMoved: moves.get(run.id) ?? null,
-      })),
-      webhook: hooks.has(row.id) ? webhookToDto(hooks.get(row.id)!, publicUrl) : null,
-      check: row.checkScript
-        ? {
-            script: row.checkScript,
-            timeoutSeconds: row.checkTimeoutSeconds,
-            approved: row.checkApprovedAt !== null,
-            proposedBy: row.checkProposedBy,
-          }
-        : null,
-    }
-  })
+  const moves = aliasMoves(runs.map((run) => {
+    const thread = run.conversationId ? threads.get(run.conversationId) : undefined
+    return { id: run.id, ...(thread ? resolvedModelOf(thread) : { requested: null, model: null }) }
+  }))
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    userId: row.userId,
+    name: row.name,
+    agent: row.agent,
+    config: readStoredConfig('schedule', row.config),
+    prompt: row.prompt,
+    cadence: readCadence(row.cadence),
+    executionMode: row.executionMode,
+    overlapPolicy: row.overlapPolicy,
+    maxDurationMinutes: row.maxDurationMinutes,
+    enabled: row.enabled,
+    lastRunAt: row.lastRunAt,
+    nextRunAt: row.nextRunAt,
+    decisionsEnabled: row.decisionsEnabled,
+    decisionMaxHours: row.decisionMaxHours,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    runs: runs.map((run) => ({
+      ...runToDto(run),
+      conversationId: run.conversationId && threads.has(run.conversationId) ? run.conversationId : null,
+      modelAliasMoved: moves.get(run.id) ?? null,
+    })),
+    webhook: hook ? webhookToDto(hook, publicUrl) : null,
+    check: row.checkScript
+      ? {
+          script: row.checkScript,
+          timeoutSeconds: row.checkTimeoutSeconds,
+          approved: row.checkApprovedAt !== null,
+          proposedBy: row.checkProposedBy,
+        }
+      : null,
+  }
 }
 
 export interface ScheduledTaskInput {
