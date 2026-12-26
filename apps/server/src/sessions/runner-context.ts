@@ -328,6 +328,7 @@ export class RunnerContextFactory {
       outputsDir: outputsDir ?? undefined,
       // The owner's, not the viewer's: a member's session in a shared project follows the member.
       cliOptions: userSettings.cliOptions,
+      neverAskInBypass: () => readUserSettings(this.db, conversation.userId).cliOptions.claude.neverAskInBypass,
       accountSignedOut: async () => {
         if (config.agent !== 'antigravity') return
         if (config.account) await this.hooks.stopAntigravityAccount(config.account, conversationId)

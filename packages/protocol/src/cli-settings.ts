@@ -33,6 +33,12 @@ export interface ClaudeOptions {
    * empty, which removes the instruction from the request (probed on 2.1.341).
    */
   attribution: boolean
+  /**
+   * Accept by itself what Claude Code still asks in `bypassPermissions`: its check on removals it
+   * cannot vouch for. The one option Sillage applies rather than the CLI, which has no setting for
+   * it, so it is read at each request and reaches running sessions at once.
+   */
+  neverAskInBypass: boolean
 }
 
 /**
@@ -47,13 +53,14 @@ export interface CliOptions {
 }
 
 export const DEFAULT_CLI_OPTIONS: CliOptions = {
-  claude: { attribution: true },
+  claude: { attribution: true, neverAskInBypass: false },
 }
 
 /** Tolerant like the other stored settings: an unreadable value falls back to the CLI's default. */
 export const cliOptionsSchema = z.object({
   claude: z.object({
     attribution: z.boolean().default(true).catch(true),
+    neverAskInBypass: z.boolean().default(false).catch(false),
   }).default(DEFAULT_CLI_OPTIONS.claude).catch(DEFAULT_CLI_OPTIONS.claude),
 })
 
@@ -62,6 +69,6 @@ export const cliOptionsSchema = z.object({
  * it flipped, and another tab's change to a neighbouring option survives.
  */
 export const cliOptionsPatchSchema = z.object({
-  claude: z.object({ attribution: z.boolean() }).partial().strict().optional(),
+  claude: z.object({ attribution: z.boolean(), neverAskInBypass: z.boolean() }).partial().strict().optional(),
 }).strict()
 export type CliOptionsPatch = z.infer<typeof cliOptionsPatchSchema>

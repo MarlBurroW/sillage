@@ -2,10 +2,10 @@
 title: Install and sign in your agents
 nav: Agent CLIs
 summary: Install the six agent CLIs from their pages in Settings, keep their versions in line, and sign them in with the machine's existing sign-ins or from the interface.
-who: Installing, updating and renewing a CLI's own sign-in, an administrator. Anyone adds their own extra accounts (see agent-accounts) and sets their own defaults and Claude Code's commit signature. Enabling or disabling a CLI, whoever can edit Sillage's configuration file on the host.
+who: Installing, updating and renewing a CLI's own sign-in, an administrator. Anyone adds their own extra accounts (see agent-accounts) and sets their own defaults and Claude Code's options (commit signature, never asking). Enabling or disabling a CLI, whoever can edit Sillage's configuration file on the host.
 editions: [desktop, server]
 where: ['{{ui:settings.title > "Claude Code"}} | /settings/claude', '{{ui:settings.title > "Codex"}} | /settings/codex', '{{ui:settings.title > "OpenCode"}} | /settings/opencode', '{{ui:settings.title > "Grok Build"}} | /settings/grok', '{{ui:settings.title > "Google Antigravity"}} | /settings/antigravity', '{{ui:settings.title > "GitHub Copilot"}} | /settings/copilot']
-keywords: [connect Claude Code, claude code, new model missing, codex, opencode, grok build, antigravity, copilot, cli, install, update, version, login, sign in, expired, token, npm, co-authored-by, generated with claude code, attribution, commit signature]
+keywords: [connect Claude Code, claude code, new model missing, codex, opencode, grok build, antigravity, copilot, cli, install, update, version, login, sign in, expired, token, npm, co-authored-by, generated with claude code, attribution, commit signature, never ask, permission prompt, dangerous rm, allow everything, bypass]
 features: [native-agents, cli-updates, cli-settings, sign-in-renewal]
 related: [added-agents, agent-accounts, usage-limits, switch-agents, desktop-or-server, users-and-permissions]
 ---
@@ -93,6 +93,17 @@ Antigravity and OpenCode have no host sign-in to renew from here. Antigravity si
 When the host sign-in of Claude Code, Codex, Grok Build or Copilot expires, turns fail and the failed turn shows a sign-in button for administrators; other accounts are told to ask an administrator. The same button sits in the CLI's {{ui:cliSettings.tab.accounts}} tab. Use it as described above: idle conversations pick up the new sign-in at their next turn.
 
 For Claude, the {{ui:claudeAccounts.host.title}} row also shows the estimated expiry date, and warns before it: the date can be an estimate, and the sign-in may stop working up to three days earlier. Older CLI versions, API keys and environment tokens report no date. Administrators also get a notification as the date nears; its {{ui:claudeAccounts.hostLogin.open}} button opens the tab and starts the sign-in.
+
+## Stop Claude Code asking in "Allow everything"
+
+Even in {{ui:composer.permission.bypass}}, Claude Code asks before a removal it cannot verify: an `rm` on a variable that may be empty, an `rm ./*` after a `cd`, or a command it cannot read with certainty. The session waits until someone answers. To have Sillage accept these requests for you:
+
+1. Open {{ui:settings.title > "Claude Code" > cliSettings.tab.general}}.
+2. Under {{ui:cliSettings.permissions.title}}, turn on {{ui:cliSettings.neverAsk.title}}.
+
+> This check is the last safety net against an `rm -rf $VAR/*` whose variable is empty, which would delete from the root of the disk. With the switch on, nothing stops that command.
+
+The switch is off by default and yours alone: it applies at once to your sessions, running ones included, never to other accounts. A request already on screen still waits for your answer. Each acceptance covers one call and leaves a line in the conversation with Claude Code's reason. The agent's questions, plans to approve, and the `ask` rules and hooks of your own Claude Code settings still wait for you, and so does everything in the other permission modes, plan mode included. The other CLIs have no such switch.
 
 ## Turn off Claude Code's commit signature
 

@@ -1606,7 +1606,7 @@ export const en = {
   // Search finds a typed word inside these, not the other way round: write plurals, which a singular cannot reach.
   'settings.section.cliPage.keywords':
     'cli agent account accounts sign in login token tokens api key keys subscription subscriptions extra version versions installed update updates recommended install defaults new conversations start model models effort permissions',
-  'settings.section.cliPage.keywords.claude': 'Claude.ai Pro Max plan plans',
+  'settings.section.cliPage.keywords.claude': 'Claude.ai Pro Max plan plans never ask allow everything bypass dangerous rm',
   'settings.section.cliPage.keywords.codex': 'ChatGPT OpenAI plan plans',
   'settings.section.cliPage.keywords.opencode': 'providers endpoints custom models',
   'settings.section.cliPage.keywords.grok': 'SuperGrok X Premium xAI',
@@ -1624,6 +1624,12 @@ export const en = {
   'cliSettings.offerInstall.hint':
     'While this CLI is missing, a new conversation offers to install it. Off, the new conversation page leaves it out until it is installed, and can bring it back.',
   'cliSettings.offerInstall.label': 'Offer to install {label}',
+  'cliSettings.permissions.title': 'Permissions',
+  'cliSettings.neverAsk.title': 'Never ask',
+  'cliSettings.neverAsk.detail': 'In “Allow everything”',
+  'cliSettings.neverAsk.hint':
+    'Even in “Allow everything”, Claude Code asks before a removal it cannot verify. Turned on, Sillage accepts for you and notes it in the conversation. The risk: this check is the last safety net against an “rm -rf $VAR/*” whose variable is empty, which would delete from the root of the disk. Questions, plans, and your own “ask” rules and hooks still wait for you. Applies at once, to your sessions only.',
+  'cliSettings.neverAsk.label': 'Never ask in “Allow everything”',
   'cliSettings.git.title': 'Git',
   'cliSettings.attribution.title': 'Commit signature',
   'cliSettings.attribution.hint':
@@ -7238,6 +7244,8 @@ export const en = {
   'error.resume_target_not_found': 'Claude Code cannot find the conversation to resume: its transcript is gone or out of reach. Start a new conversation, or restore the transcript.',
   'error.consumer_terms_review_in_terminal': 'This Claude account must answer the updated Consumer Terms, and Claude Code can only ask in a terminal. Run claude once in a terminal signed in to this account, then send your message again.',
   'error.consumer_terms_accept_on_web': 'This Claude account must accept the updated Consumer Terms on claude.ai, at the address below. Then send your message again.',
+  'claude.notice.autoAccepted': 'Accepted automatically',
+  'claude.notice.autoAcceptedReason': 'Accepted automatically · {reason}',
   'claude.notice.permissionModeAdjusted': 'Claude Code is using permission mode {actual} instead of {requested}. Its permission prompts follow the mode actually applied.',
   'claudeAccounts.host.title': 'Host CLI sign-in',
   'claudeAccounts.host.group': 'Host CLI',

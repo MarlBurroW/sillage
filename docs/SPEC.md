@@ -654,6 +654,7 @@ Options passed:
 | Output style | `settings: { outputStyle }` then `applyFlagSettings` | one of init's `available_output_styles`, empty for default |
 | Advisor | `settings: { advisorModel }` then `applyFlagSettings` | catalog model, empty for none |
 | Commit signature | `settings: { attribution: { commit: '', pr: '' } }`, launch only | account option (§12.8 CLI options), on by default; sent only when off, so host and repository `attribution` apply otherwise. Empty texts remove the instruction (probed on 2.1.341) |
+| Never ask in bypass | none: Sillage answers `canUseTool` itself | account option (§12.8 CLI options), off by default; see below |
 | Caps | `maxBudgetUsd`, `maxTurns` | launch options, task API only; changes restart runner |
 | Suggestions | `promptSuggestions: true` | fixed; machine `promptSuggestionEnabled: false` disables them |
 | Resume | `--resume <uuid>` | through `agent_session_id` |
@@ -663,6 +664,17 @@ Options passed:
 
 `bypassPermissions` is red in UI, requires explicit confirmation, and cannot be
 saved as a project default.
+
+Claude Code still calls `canUseTool` in that mode for removals it cannot vouch for
+(probed on 2.1.355: `rm` on a possibly empty variable, `rm ./*` after a `cd`, a
+command its parser cannot read). `cliOptions.claude.neverAskInBypass` makes the
+runner allow those calls, one at a time, with no `updatedPermissions`, and journal
+each as a `claude_permission_auto_accepted` notice carrying the CLI's reason; the
+daemon's log keeps neither input nor reason. It applies only while the mode is
+`bypassPermissions` as chosen, as stored (a change waiting for the turn's end counts)
+and as the CLI reports it (the agent may enter plan mode by itself). Questions, plan
+reviews, `ask` rules, hooks answering `ask`, and requests the CLI marks as needing a
+person still show.
 
 Fast mode, probed on CLI 2.1.263: `initializationResult()` reports `off` with
 `sdk_opt_in_required`; `applyFlagSettings({ fastMode: true })` switches `on`
@@ -1701,7 +1713,10 @@ CLI session import, final `/api/v1` cascade tier (request, token, project preset
 then owning account defaults).
 
 **CLI options** (General tab). Set once per CLI rather than per conversation; so far
-Claude Code's commit signature (`cliOptions.claude.attribution`, on by default).
+Claude Code's commit signature (`cliOptions.claude.attribution`, on by default) and
+accepting what it still asks in `bypassPermissions`
+(`cliOptions.claude.neverAskInBypass`, off by default, read at each request rather
+than at launch).
 Account setting like defaults: one person dropping the signature does not drop a
 colleague's. Merged option by option through `PATCH /api/me/settings`, read from the
 conversation owner's settings when a session starts (`RunnerContext.cliOptions`): a

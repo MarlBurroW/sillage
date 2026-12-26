@@ -7,7 +7,7 @@ export function flagSettings(
   deny: string[] = [],
   excludes: string[] = [],
   memoryDir: string | null = null,
-  options?: ClaudeOptions,
+  options?: Pick<ClaudeOptions, 'attribution'>,
 ): Settings {
   return {
     fastMode: config.fastMode,

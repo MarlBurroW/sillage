@@ -28,6 +28,7 @@ export function claudeStream(config: Partial<ClaudeConfig> = {}, host: Partial<C
     turnCloseGraceMs: () => 15_000,
     liveOutput: { follow: () => {}, forgetTask: () => {}, forgetCall: () => {} },
     sessionInit: () => {},
+    permissionModeChanged: () => {},
     publishCommands: () => {},
     reportConfigDamage: () => false,
     publishContextUsage: async () => {},

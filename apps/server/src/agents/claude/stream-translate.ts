@@ -1,6 +1,7 @@
 import type {
   FastModeDisabledReason,
   FastModeState,
+  PermissionMode,
   SDKMessage,
   SDKPermissionDenial,
   SDKSystemMessage,
@@ -104,6 +105,8 @@ export interface ClaudeStreamHost {
   readonly liveOutput: Pick<LiveShellOutput, 'follow' | 'forgetTask' | 'forgetCall'>
   /** Each `init`, before `session.started`; `first` is the process's first, which starts what only start-up needs. */
   sessionInit(init: SDKSystemMessage, first: boolean): void
+  /** The CLI changed permission mode by itself, as when the agent enters plan mode. */
+  permissionModeChanged(mode: PermissionMode): void
   publishCommands(commands: SlashCommand[]): void
   /** Explains an empty failure by the damaged config stderr named; true when it did. */
   reportConfigDamage(raw?: unknown): boolean
@@ -333,6 +336,7 @@ export class ClaudeStreamTranslator {
           return
         }
         if (message.subtype === 'status') {
+          if (message.permissionMode) this.host.permissionModeChanged(message.permissionMode)
           // CLI announces compaction whether requested through Sillage or automatic threshold.
           if (message.status === 'compacting') {
             this.host.emit({ type: 'context.compaction_started' }, message)

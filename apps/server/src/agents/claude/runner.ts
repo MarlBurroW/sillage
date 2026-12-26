@@ -15,6 +15,7 @@ import {
   type SlashCommand,
 } from '@anthropic-ai/claude-agent-sdk'
 import {
+  PERMISSION_AUTO_ACCEPTED_NOTICE,
   claudePermissionModeSchema,
   parseElicitationFields,
   type AgentConfig,
@@ -23,6 +24,7 @@ import {
   type ContentBlock,
   type McpServerStatus,
   type PermissionOption,
+  type PermissionAutoAcceptedDetails,
   type PlanFollowUpOption,
 } from '@sillage/protocol'
 import { failedStatuses } from '../mcp-registry.js'
@@ -75,6 +77,18 @@ import { inSessionScope } from '../../platform/session-scopes.js'
  * Plan-approval continuations. IDs are Claude permission modes proposed/revalidated by this
  * adapter; common schema treats them as opaque strings.
  */
+/**
+ * What the SDK passes to `canUseTool` without declaring it (probed on SDK 0.3.358 with 2.1.355;
+ * the declared wire request, `SDKControlPermissionRequest`, documents each).
+ */
+interface UndeclaredAskFields {
+  decisionReasonType?: string
+  matchedAskRule?: unknown
+  requiresUserInteraction?: boolean
+}
+/** Reasons that are someone's explicit wish to be asked, never Claude Code's own check. */
+const PERSON_ONLY_REASONS = new Set(['rule', 'hook', 'classifier'])
+
 const PLAN_FOLLOW_UP_OPTIONS: PlanFollowUpOption[] = [
   {
     id: 'acceptEdits',
@@ -190,6 +204,11 @@ export class ClaudeRunner implements AgentRunner {
    */
   private readonly launchedWithBypass: boolean
   /**
+   * The mode the CLI says it is in. `config` keeps the one chosen in Sillage, and the two part when
+   * the agent enters plan mode by itself: no `init` follows, only a status (probed on 2.1.355).
+   */
+  private nativeMode: PermissionMode
+  /**
    * What session actually received, so `setMcpServers` runs only on real change. SDK restarts every
    * server per call, making redundant calls disconnect healthy connections.
    */
@@ -233,6 +252,7 @@ export class ClaudeRunner implements AgentRunner {
       turnCloseGraceMs: () => ClaudeRunner.turnCloseGraceMs,
       liveOutput: this.liveOutput,
       sessionInit: (init, first) => {
+        this.nativeMode = init.permissionMode
         this.reportPermissionMode(toPermissionMode(this.config.permissionMode), init.permissionMode, init.claude_code_version)
         this.capabilities = init.capabilities ?? []
         this.sessionId = init.session_id
@@ -242,12 +262,14 @@ export class ClaudeRunner implements AgentRunner {
         if (first) detach(this.publishSupportedCommands(), 'slash command publication')
         if (first) detach(this.checkMcpDelivery(), 'MCP delivery check')
       },
+      permissionModeChanged: (mode) => { this.nativeMode = mode },
       publishCommands: (commands) => this.publishCommands(commands),
       reportConfigDamage: (raw) => this.reportConfigDamage(raw),
       publishContextUsage: () => this.emitContextUsage(),
     })
     this.config = ctx.config as ClaudeConfig
     this.launchedWithBypass = this.config.permissionMode === 'bypassPermissions'
+    this.nativeMode = toPermissionMode(this.config.permissionMode)
   }
 
   async start(): Promise<void> {
@@ -496,14 +518,42 @@ export class ClaudeRunner implements AgentRunner {
     else signal.addEventListener('abort', withdraw, { once: true })
   }
 
+  /**
+   * Whether the owner chose never to be asked in `bypassPermissions` and this session is really in
+   * it: as chosen here, as the CLI reports, and as stored, since leaving the mode mid-turn waits for
+   * a restart. Requests the person set up (an `ask` rule, a hook) or that only a person may answer
+   * still show, as the SDK requires of automatic approvals.
+   */
+  private acceptsWithoutAsking(options: Parameters<CanUseTool>[2] & UndeclaredAskFields): boolean {
+    if (this.ctx.autoPermission || !this.ctx.neverAskInBypass?.()) return false
+    if (this.config.permissionMode !== 'bypassPermissions' || this.nativeMode !== 'bypassPermissions') return false
+    const stored = this.ctx.storedConfig?.()
+    if (stored && (stored.agent !== 'claude' || stored.permissionMode !== 'bypassPermissions')) return false
+    return !options.signal.aborted && !options.matchedAskRule && !options.requiresUserInteraction
+      && !PERSON_ONLY_REASONS.has(options.decisionReasonType ?? '')
+  }
+
   private requestPermission(
     toolName: string,
     input: Record<string, unknown>,
     options: Parameters<CanUseTool>[2],
   ): Promise<PermissionResult> {
-    // Omit tool arguments: diagnostic logs must not copy commands potentially containing secrets.
+    // Its own escalation text, which the SDK says may carry terminal colours.
+    const reason = options.decisionReason ? screenText(options.decisionReason).trim() || null : null
+    const accepted = this.acceptsWithoutAsking(options)
+    // Omit tool arguments, and the reason, which quotes them: diagnostic logs must not copy
+    // commands potentially containing secrets.
     if (this.config.permissionMode === 'bypassPermissions') {
-      this.logger.warn({ tool: toolName, mode: 'bypassPermissions' }, 'unexpected permission request')
+      this.logger.warn({ tool: toolName, mode: 'bypassPermissions', accepted }, 'unexpected permission request')
+    }
+    if (accepted) {
+      this.ctx.emit({
+        type: 'agent.notice', code: PERMISSION_AUTO_ACCEPTED_NOTICE, level: 'info',
+        message: `Accepted automatically${reason ? `: ${reason}` : ''}`,
+        details: { tool: toolName, reason } satisfies PermissionAutoAcceptedDetails,
+      })
+      // This call only: no rule, no mode change.
+      return Promise.resolve({ behavior: 'allow' })
     }
     // Some calls cannot acquire rules at all, or would change the whole permission mode. A tool
     // approval must neither switch modes nor persist in .claude/settings.local.json.
@@ -527,8 +577,7 @@ export class ClaudeRunner implements AgentRunner {
           title: options.title ?? null,
           description: options.description ?? null,
           displayName: options.displayName ?? null,
-          // Its own escalation text, which the SDK says may carry terminal colours.
-          reason: options.decisionReason ? screenText(options.decisionReason).trim() || null : null,
+          reason,
           suggestions,
         },
         (decision) => {
@@ -993,6 +1042,7 @@ export class ClaudeRunner implements AgentRunner {
     // the model refuses, for instance); older CLIs answer with no payload.
     const requestedMode = toPermissionMode(config.permissionMode)
     const effective = await this.session.setPermissionMode(requestedMode)
+    this.nativeMode = effective?.mode ?? requestedMode
     if (effective?.mode) this.reportPermissionMode(requestedMode, effective.mode)
 
     // Compare resolved servers, not IDs: registry entries corrected meanwhile must restart even
