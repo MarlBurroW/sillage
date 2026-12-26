@@ -225,6 +225,66 @@ test('permission : la décision devient l’option de Grok du même genre', asyn
   ])
 })
 
+test('"for the session" stays in the session: Grok, which would keep it for the project, is told once', async (t) => {
+  // As Grok 1.0.116 sends them, `always-allow` included, which it saves for every later conversation.
+  const lasting = [
+    { optionId: 'always-allow', name: "Yes, and don't ask again for bash commands", kind: 'allow_always' },
+    { optionId: 'allow-once', name: 'Yes, proceed', kind: 'allow_once' },
+    { optionId: 'reject-once', name: 'No, and tell Grok what to do differently', kind: 'reject_once' },
+    { optionId: 'reject-always', name: "No, and don't ask again for this command", kind: 'reject_always' },
+  ]
+  let said = 0
+  const run = (command: string, options = lasting, native = 'run_terminal_command') => ({ permission: { options, toolCall: { toolCallId: command, kind: 'execute', title: `Execute \`${command}\``, _meta: tool(native, 'execute'),
+    rawInput: { variant: 'Bash', command, description: `Said another way each time (${said += 1})`, is_background: false } } } })
+  const mcp = (name: string, title: string) => ({ permission: { options: lasting, toolCall: { toolCallId: title, kind: 'other', title: name, _meta: tool('use_tool', 'use_tool'), rawInput: { variant: 'UseTool', tool_name: name, tool_input: { title } } } } })
+  /** The same request, with what Grok adds to it when it wants a person whatever was answered before. */
+  const wanted = (step: Step, _meta: Record<string, unknown>) => ({ permission: { ...step.permission, _meta } })
+  type Step = { permission: ReturnType<typeof run>['permission'] | ReturnType<typeof mcp>['permission'] }
+
+  /** Plays the requests one by one; what the user is asked is answered with the next of `decisions`. */
+  const play = async (f: Awaited<ReturnType<typeof runnerFixture>>, steps: Step[], decisions: { decision: 'allowed' | 'denied'; scope: 'once' | 'session' | 'always' }[]) => {
+    const before = { asked: f.count('permission.requested'), turns: f.count('turn.completed') }
+    await f.play({ steps })
+    for (const [index, decision] of decisions.entries()) {
+      await until(() => f.count('permission.requested') > before.asked + index, `permission ${index}`)
+      const request = f.events.filter((event) => event.type === 'permission.requested')[before.asked + index]!
+      assert.ok(request.type === 'permission.requested' && f.runner.resolvePermission(request.requestId, { ...decision, decidedBy: 'me' }))
+    }
+    await until(() => f.count('turn.completed') > before.turns, 'turn.completed')
+    assert.equal(f.count('permission.requested'), before.asked + decisions.length, 'asked no more than that')
+    return (await f.rpc()).flatMap((entry) => entry.answer ? [entry.answer.result.outcome.optionId] : []).slice(-steps.length)
+  }
+  const once = { decision: 'allowed', scope: 'once' } as const, session = { decision: 'allowed', scope: 'session' } as const, no = { decision: 'denied', scope: 'once' } as const
+
+  const f = await runnerFixture(t)
+  assert.deepEqual(await play(f, [run('make build'), run('make build')], [once, session]), ['allow-once', 'allow-once'], 'once is not remembered')
+  assert.deepEqual(await play(f, [run('make build'), run('make build')], []), ['allow-once', 'allow-once'], 'the same command is not asked again')
+  // Grok would run them on the strength of the first words.
+  assert.deepEqual(await play(f, [run('make build prod'), run('make')], [no, no]), ['reject-once', 'reject-once'])
+  // An MCP tool, whatever its arguments, and that one only.
+  assert.deepEqual(await play(f, [mcp('notes__rename', 'x'), mcp('notes__rename', 'y'), mcp('notes__wipe', 'x'), mcp('drafts__rename', 'x')], [{ decision: 'allowed', scope: 'always' }, no, no]),
+    ['allow-once', 'allow-once', 'reject-once', 'reject-once'])
+  const kept = f.events.filter((event) => event.type === 'permission.resolved').at(-3)
+  assert.equal(kept?.type === 'permission.resolved' && kept.scope, 'session', 'the journal does not promise more than that')
+  // A watch is a command too.
+  assert.deepEqual(await play(f, [run('make watch', lasting, 'monitor'), run('make watch', lasting, 'monitor'), run('make watch prod', lasting, 'monitor')], [session, no]), ['allow-once', 'allow-once', 'reject-once'])
+  // Without a lasting option, Grok wants this very call to be read.
+  assert.deepEqual(await play(f, [run('make build', lasting.slice(1))], [no]), ['reject-once'])
+  // Nor is a person's answer given again where a hook asks for one, or before a protected file, though the option is there.
+  const hook = { hookAsk: { hookName: 'global/ask:pre_tool_use[0].hooks[0]', reason: 'production freeze' }, personAnswers: true }
+  const guarded = { kind: 'git_hooks', description: 'Note: This edit contains changes to Git hooks' }
+  assert.deepEqual(await play(f, [wanted(run('make build'), hook), run('make build')], [no]), ['reject-once', 'allow-once'])
+  assert.deepEqual(await play(f, [wanted(run('cp a .git/hooks/x'), guarded), wanted(run('cp a .git/hooks/x'), guarded), run('cp a .git/hooks/x')], [session, no, no]), ['allow-once', 'reject-once', 'reject-once'], 'nor remembered')
+  const cards = f.events.flatMap((event) => event.type === 'permission.requested' ? [event] : []).slice(-3)
+  assert.deepEqual(cards.map(({ suggestions, reason }) => [suggestions.some(({ scope, behavior }) => behavior === 'allow' && scope !== 'once'), reason]),
+    [[false, guarded.description], [false, guarded.description], [true, undefined]], 'the card offers what holds, and says why it is there')
+  // Without `allow-once`, Grok is not told to keep it either, and the next request is shown again.
+  const forGood = lasting.filter(({ kind }) => kind !== 'allow_once')
+  assert.deepEqual(await play(f, [run('make all', forGood), run('make all', forGood)], [session, no]), [undefined, 'reject-once'])
+
+  assert.deepEqual(await play(await runnerFixture(t), [run('make build'), mcp('notes__rename', 'x')], [no, no]), ['reject-once', 'reject-once'], 'another conversation asks')
+})
+
 test('interruption : session/cancel, tour clos en « interrupted », demande en attente expirée', async (t) => {
   const f = await runnerFixture(t)
   await f.play({ steps: [{ update: { sessionUpdate: 'tool_call', toolCallId: 'c1', title: 'run_terminal_command', rawInput: { command: 'sleep 9' }, _meta: tool('run_terminal_command', 'execute') } }, { wait: 3000 }] })

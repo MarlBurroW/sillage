@@ -42,6 +42,11 @@ test('a scope the request did not offer is recorded and applied as once', async 
   assert.ok(interactions.resolvePermission(wide.id, session))
   assert.equal((await wide.answered)?.scope, 'session')
 
+  // An API client may ask for good: where the CLI offers a session at most, that is what is recorded.
+  const forGood = ask()
+  assert.ok(interactions.resolvePermission(forGood.id, { ...session, scope: 'always' }))
+  assert.equal((await forGood.answered)?.scope, 'session')
+
   // A refusal is never rewritten.
   const refused = ask([option('allow-once', 'once', 'allow')])
   assert.ok(interactions.resolvePermission(refused.id, { decision: 'denied', scope: 'once', decidedBy: 'me' }))

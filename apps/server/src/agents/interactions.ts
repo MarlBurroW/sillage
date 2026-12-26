@@ -56,7 +56,9 @@ function settled({ exact, suggestions = PERMISSION_SUGGESTIONS }: PermissionDeta
   if (!exact) {
     // A wider scope the request did not offer (an API client, an old tab) is recorded as the once
     // the CLI will actually apply, so the journal does not promise an approval that lasts longer.
-    return answer.decision === 'allowed' && answer.scope !== 'once' && !offeredApprovals(suggestions).session ? { ...answer, scope: 'once' } : answer
+    if (answer.decision !== 'allowed' || answer.scope === 'once') return answer
+    const scope = !offeredApprovals(suggestions).session ? 'once' : suggestions.some((choice) => choice.behavior === 'allow' && choice.scope === answer.scope) ? answer.scope : 'session'
+    return { ...answer, scope }
   }
   const behavior = answer.decision === 'allowed' ? 'allow' : 'deny'
   const named = suggestions.filter((choice) => choice.behavior === behavior && (option === undefined ? choice.scope === answer.scope : choice.id === option))
