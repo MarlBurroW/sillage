@@ -5,7 +5,6 @@ import type { QuestionItem } from '../../lib/chat-fold'
 import { answerQuestion } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
 import { Button, cx, inputClass } from '../ui'
-import { CallSubject } from './PermissionPrompt'
 import { RequestActions, RequestCard, RequestFold, useRequestAnswer } from './RequestCard'
 
 /**
@@ -132,7 +131,6 @@ export function QuestionPrompt({
             <fieldset key={question.id} className="min-w-0">
               {question.header ? <legend className="mb-0.5 text-xs font-medium text-ink-faint">{question.header}</legend> : null}
               <p className="text-sm text-ink">{question.question}</p>
-              <CallSubject input={question.subject} className="max-h-96" />
 
               {pending ? (
                 <div className="mt-2 flex flex-col gap-1.5">

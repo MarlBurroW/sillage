@@ -8,7 +8,7 @@ import { fields } from '../acp/content.js'
  * a Sillage question. Anything else (text, numbers, booleans) stays a form.
  */
 
-interface Choice { label: string; value: string }
+export interface Choice { label: string; value: string; description?: string }
 interface ChoiceField { key: string; title: string | null; description: string | null; multiple: boolean; choices: Choice[] }
 
 function text(value: unknown): string | null { return typeof value === 'string' && value.trim() ? value : null }
@@ -49,11 +49,17 @@ export interface AskUserQuestions {
   content(answers: Record<string, string[]>): Record<string, string | string[]>
 }
 
-/** Null when the form holds anything but choices: it then goes through the elicitation form. */
-export function askUserQuestions(message: string, requestedSchema: unknown): AskUserQuestions | null {
+/**
+ * Null when the form holds anything but choices: it then goes through the elicitation form. `told`
+ * words the choices of a field otherwise than Copilot's own are; an answer is one of the labels it gives.
+ */
+export function askUserQuestions(message: string, requestedSchema: unknown, told = (choices: Choice[], _property: Record<string, unknown>) => choices): AskUserQuestions | null {
   const properties = Object.entries(fields(fields(requestedSchema).properties))
   if (!properties.length) return null
-  const parsed = properties.map(([key, raw]) => choiceField(key, raw))
+  const parsed = properties.map(([key, raw]) => {
+    const field = choiceField(key, raw)
+    return field && { ...field, choices: told(field.choices, fields(raw)) }
+  })
   if (!parsed.every((field) => field !== null)) return null
   const single = parsed.length === 1
   return {
@@ -65,7 +71,7 @@ export function askUserQuestions(message: string, requestedSchema: unknown): Ask
       multiSelect: field.multiple,
       allowOther: true,
       secret: false,
-      options: field.choices.map((choice) => ({ label: choice.label, description: '', preview: null })),
+      options: field.choices.map(({ label, description = '' }) => ({ label, description, preview: null })),
     })),
     content(answers) {
       const content: Record<string, string | string[]> = {}

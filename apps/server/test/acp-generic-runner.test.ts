@@ -11,6 +11,7 @@ import type { AcpResolvedLaunch } from '../src/acp-agents/service.js'
 import { describeEdit } from '../src/agents/acp/content.js'
 import type { AcpStartReport } from '../src/agents/acp/generic/adapter.js'
 import { repeatsMessage, wordsOf } from '../src/agents/acp/generic/prompt.js'
+import { ownChoices } from '../src/agents/acp/generic/questions.js'
 import { GenericAcpRunner } from '../src/agents/acp/generic/runner.js'
 import type { ElicitationAnswer, OutgoingAttachment, OutgoingMention, OverviewParts, PartDigests, PermissionDecision, RunnerContext } from '../src/agents/types.js'
 import { captureProcessLogs } from './log-support.js'
@@ -785,6 +786,11 @@ test('an error to a message says what the agent said; a missing sign-in says tha
   assert.deepEqual(goose.reports.map(({ failure }) => failure && [failure.code, failure.stage, failure.message]), [null, ['acp_sign_in_required', 'session', 'Authentication required for /home/me']])
   await goose.turn('Three')
   assert.deepEqual((await goose.received('session/load')).map(({ sessionId }) => sessionId), [goose.sessions[0]], 'the credentials may have been read at the start')
+
+  const qwen = await converse(t, { replies: { 'session/prompt': { error: { code: -32603, message: 'Internal error', data: { details: '401 Invalid Authentication' } } } } })
+  await qwen.runner.start()
+  await qwen.turn('One')
+  assert.deepEqual(qwen.of('error').map(({ code }) => code), ['acp_sign_in_required'], 'a wrong key, as qwen 0.31.1 says it')
 })
 
 // What the agent asks
@@ -811,10 +817,11 @@ test('a permission is asked with the choices of the agent, and allowing once nev
   const card = await decide(allowed, 'allow_once', 'allow_always', 'reject_once')
   assert.deepEqual({ toolName: card.toolName, input: card.input, title: card.title, description: card.description }, { toolName: 'Bash', input: { command: 'rm a' }, title: 'Delete a file', description: '/a' })
   assert.deepEqual(card.suggestions.map(({ id, label, scope, behavior }) => [id, label, scope, behavior]), [
-    ['id-allow_once', 'allow_once', 'once', 'allow'], ['id-allow_always', 'allow_always', 'session', 'allow'], ['id-reject_once', 'reject_once', 'once', 'deny'],
+    ['id-allow_once', 'allow_once', 'once', 'allow'], ['id-allow_always', 'allow_always', 'always', 'allow'], ['id-reject_once', 'reject_once', 'once', 'deny'],
   ])
-  // A choice that no card could show or send back.
-  const unreadable = [{ optionId: 'x', kind: 'allow_once' }, { optionId: 1, name: 'Yes', kind: 'allow_once' }, { optionId: 'y', name: 'Yes' }]
+  assert.equal(card.exact, true)
+  // A choice that no card could show or send back, or that nobody could tell from a refusal.
+  const unreadable = [{ optionId: 'x', kind: 'allow_once' }, { optionId: 1, name: 'Yes', kind: 'allow_once' }, { optionId: 'y', name: 'Yes' }, { optionId: 'all', name: 'Approve everything', kind: 'approve_all' }]
   const permits = (options: object[]) => script({ steps: [ask('session/request_permission', { toolCall: { toolCallId: 'rm' }, options })] })
   assert.equal((await goose.turn(permits(unreadable))).some(({ type }) => type === 'permission.requested'), false, 'nobody could answer')
   await goose.runner.send(permits([...unreadable, { optionId: 'z', name: 'Yes', kind: 'allow_once' }]), [], [], [])
@@ -822,9 +829,9 @@ test('a permission is asked with the choices of the agent, and allowing once nev
   assert.deepEqual(goose.of('permission.requested')[1]!.suggestions.map(({ id }) => id), ['z'])
   goose.runner.resolvePermission(goose.of('permission.requested')[1]!.requestId, allowed)
   await goose.until(() => goose.of('turn.completed').length === 3, 'end of the turn')
-  await decide({ ...allowed, scope: 'session' }, 'allow_once', 'allow_always')
+  await decide({ ...allowed, scope: 'always' }, 'allow_once', 'allow_always')
   await decide({ ...allowed, decision: 'denied' }, 'allow_once', 'reject_once')
-  await decide(allowed, 'allow_always', 'reject_always')
+  await decide({ ...allowed, decision: 'denied' }, 'allow_always', 'reject_always')
   assert.deepEqual((await goose.answers()).map((answer) => (answer as { outcome: unknown }).outcome), [
     { outcome: 'selected', optionId: 'id-allow_once' }, { outcome: 'cancelled' }, { outcome: 'selected', optionId: 'z' }, { outcome: 'selected', optionId: 'id-allow_always' }, { outcome: 'selected', optionId: 'id-reject_once' }, { outcome: 'cancelled' },
   ])
@@ -939,7 +946,7 @@ test('a permission leaves nothing of the request out without a word', async (t) 
   const edit = await only({ content: [change], rawInput: { file_path: join(goose.cwd, 'a.txt'), old_string: 'Old', new_string: 'New', replace_all: true, then_run: 'rm -rf ~' } })
   assert.equal(edit.description, '{"replace_all":true,"then_run":"rm -rf ~"} · a.txt')
 
-  assert.deepEqual((await only({ rawInput: { command: 'ls \u202e\u2066#\u200b\u0007\r\n\trm -rf ~\u2028' } })).input, { command: 'ls \\u{202e}\\u{2066}#\\u{200b}\\u{7}\r\n\trm -rf ~\\u{2028}' })
+  assert.deepEqual((await only({ rawInput: { command: 'ls \u202e\u2066#\u200b\u3164\u2800\u0007\r\n\trm -rf ~\u2028 \u26a0\ufe0f' } })).input, { command: 'ls \\u{202e}\\u{2066}#\\u{200b}\\u{3164}\\u{2800}\\u{7}\r\n\trm -rf ~\\u{2028} \u26a0\ufe0f' })
   const places = [...Array.from({ length: 25 }, (_, index) => ({ path: `/work/${index}` })), { path: `/${'d'.repeat(610)}` }]
   assert.equal((await only({ locations: places })).input, places.map(({ path }) => path).join('\n\n'))
   assert.equal((await only({ content: [
@@ -967,7 +974,7 @@ test('what a permission shows is bounded, and says where it was cut', async (t) 
   const cutTitle = /^rm y{497}\n\[… cut here, 103 more characters\]$/
   assert.match(titled!.title!, cutTitle)
   assert.equal(titled!.input, `rm ${'y'.repeat(600)}`, 'a title may be the whole command')
-  assert.equal(named!.toolName.length, 512)
+  assert.equal(named!.toolName, 'tool', 'too long for a name')
   assert.match(named!.title!, /^rm y{497}\n\[… cut here, 99503 more characters\]$/)
   assert.match(String(named!.input), /^rm y{19997}\n\[… cut here, 80003 more characters\]$/)
   assert.match(both!.title!, cutTitle)
@@ -976,35 +983,180 @@ test('what a permission shows is bounded, and says where it was cut', async (t) 
   assert.equal(diff!.input, 'diff --git a/long.txt b/long.txt\n--- a/long.txt\n+++ b/long.txt\n same\n same\n same\n-before\n+after\n same\n same\n same')
 })
 
-test('a permission with two choices of a kind is a question among all of them', async (t) => {
+test('a choice that the agent keeps for good is never made in the name of the session', async (t) => {
+  const agent = await converse(t, {}, { servers: [stdio('sillage')] })
+  await agent.runner.start()
+  /** Asks, gives each answer in turn until one is taken, and returns what was refused, what was journaled and what the agent was told. */
+  const answered = async (call: object, ...answers: Partial<PermissionDecision>[]) => {
+    const from = agent.events.length
+    const ended = agent.turn(script({ steps: [{ call }] }))
+    await agent.until(() => agent.of('permission.requested', from).length === 1, 'permission')
+    const { requestId, suggestions } = agent.of('permission.requested', from)[0]!
+    const refused = answers.slice(0, -1).map((answer) => {
+      try { agent.runner.resolvePermission(requestId, { ...allowed, ...answer }) } catch (error) { return (error as Error).message }
+      return assert.fail(`taken: ${JSON.stringify(answer)}`)
+    })
+    assert.deepEqual(agent.of('permission.resolved', from), [], 'the request is still open')
+    assert.equal(agent.runner.resolvePermission(requestId, { ...allowed, ...answers.at(-1) }), true)
+    await ended
+    const { decision, scope, option } = agent.of('permission.resolved', from)[0]!
+    return { refused, suggestions: suggestions.map(({ id, label, scope: kept }) => [id, label, kept]), journaled: [decision, scope, option], told: ((await agent.answers()).at(-1) as { outcome: unknown }).outcome }
+  }
+  const chosen = (optionId: string) => ({ outcome: 'selected', optionId })
+
+  // goose 1.64.0 writes `allow_always` in its own settings, for every project.
+  const goose = { as: 'goose', id: 'goose', name: 'shell', title: 'shell · ls', input: { command: 'ls' }, output: 'a' }
+  const still = 'The agent offers no such answer, and still waits. Its choices: "allow_always" ("allow_always") · "allow_once" ("allow_once") · "reject_once" ("reject_once") · "reject_always" ("reject_always").'
+  assert.deepEqual(await answered(goose, { scope: 'session' }, { option: 'reject_once' }, {}), {
+    refused: [still, still],
+    suggestions: [['allow_always', 'allow_always', 'always'], ['allow_once', 'allow_once', 'once'], ['reject_once', 'reject_once', 'once'], ['reject_always', 'reject_always', 'always']],
+    journaled: ['allowed', 'once', 'allow_once'], told: chosen('allow_once'),
+  })
+  assert.deepEqual((await answered(goose, { option: 'allow_always' })).journaled, ['allowed', 'always', 'allow_always'], 'the scope is the one of the choice')
+  assert.deepEqual((await answered(goose, { decision: 'denied', scope: 'always' })).told, chosen('reject_always'))
+
+  // qwen 0.31.1 has two lasting choices, one for its settings in the project and one for the user's.
+  const qwen = { as: 'qwen', id: 'qwen', name: 'mcp__sillage__list_projects', kind: 'other', title: 'ToolCall', input: {}, asks: '{}', scope: 'list_projects', sentence: 'list_projects (sillage MCP Server): {}', output: 'None' }
+  const between = await answered(qwen, { scope: 'always' }, { scope: 'always', option: 'proceed_always_user' })
+  assert.match(between.refused[0]!, /"Always Allow in project: list_projects" \("proceed_always_project"\) · "Always Allow for user: list_projects" \("proceed_always_user"\)/)
+  assert.deepEqual([between.journaled, between.told], [['allowed', 'always', 'proceed_always_user'], chosen('proceed_always_user')])
+  assert.deepEqual((await answered(qwen, {})).told, chosen('proceed_once'), 'once is as simple as ever')
+  assert.deepEqual((await answered(qwen, { decision: 'denied' })).told, chosen('cancel'))
+
+  // kimi 2.11.0 says that its own ends with the session.
+  const kimi = { id: 'kimi', title: 'Bash', kind: 'execute', input: { command: 'ls' }, asks: ['ls'], output: 'a' }
+  assert.deepEqual(await answered(kimi, { scope: 'always' }, { scope: 'session' }), {
+    refused: ['The agent offers no such answer, and still waits. Its choices: "Approve once" ("approve_once") · "Approve for this session" ("approve_always") · "Reject" ("reject").'],
+    suggestions: [['approve_once', 'Approve once', 'once'], ['approve_always', 'Approve for this session', 'session'], ['reject', 'Reject', 'once']],
+    journaled: ['allowed', 'session', 'approve_always'], told: chosen('approve_always'),
+  })
+})
+
+test('a lasting choice ends with the session only when its own words say so, and nothing else', () => {
+  const scope = (name: string) => ownChoices([{ optionId: 'x', name, kind: 'allow_always' }])[0]!.scope
+  for (const name of ['Approve for this session', 'Allow for the rest of this chat', 'Always allow (this session)', 'Yes, for the current session: npm test']) assert.equal(scope(name), 'session', name)
+  for (const name of [
+    'allow_always', 'Always allow', 'Always Allow in project: tmux kill the session', 'Always allow this session_tool', 'Always allow, beyond this session', 'Yes, and auto-accept edits', '',
+    'Always allow, not only for this session', 'Allow in every project, not just for this session', 'Allow for this session, and every later one', 'Remember (this session, then the project)', 'Allow for this session and the next',
+  ]) assert.equal(scope(name), 'always', name)
+})
+
+test('the name of a choice is one line, whole, and never that of another', () => {
+  const labels = (...names: string[]) => ownChoices(names.map((name, index) => ({ optionId: `id-${index}`, name, kind: 'allow_always' }))).map(({ label }) => label)
+  assert.deepEqual(labels('Allow this one call:\n  - Always\u2028\tallow '), ['Allow this one call: - Always allow'])
+  assert.deepEqual(labels('Allow \u202ereverof', 'Allow', 'Allow\u200b'), ['Allow \\u{202e}reverof', 'Allow', 'Allow\\u{200b}'])
+  assert.deepEqual(labels('Allow', 'Allow\n', ' '), ['Allow (id-0)', 'Allow (id-1)', '(id-2)'])
+})
+
+test('a permission with several choices of a kind keeps them all, and none is made for the person', async (t) => {
   const kimi = await converse(t, {})
   await kimi.runner.start()
   // A review of a plan, as kimi 2.11.0 asks for it.
   const plan = `# Plan\n\n${'Read, then write.\n'.repeat(40)}`
   const once = (optionId: string, name: string) => ({ optionId, name, kind: 'allow_once' })
   const review = [once('plan_opt_0', 'Rewrite it'), once('plan_opt_1', 'Patch it'), { optionId: 'plan_revise', name: 'Revise', kind: 'reject_once' }, { optionId: 'plan_reject_and_exit', name: 'Reject and Exit', kind: 'reject_once' }]
-  const always = [once('once', 'Allow'), { optionId: 'tool', name: 'Always allow', kind: 'allow_always' }, { optionId: 'server', name: 'Always allow', kind: 'allow_always' }]
-  /** Asks, answers with these labels, and gives the question and what the agent was told. */
-  const choose = async (options: object[], labels: string[] | null) => {
+  const twins = [once('once', 'Allow'), { optionId: 'tool', name: 'Always allow', kind: 'allow_always' }, { optionId: 'server', name: 'Always allow', kind: 'allow_always' }]
+  /** Asks, answers, and gives the card and what the agent was told. */
+  const choose = async (options: object[], answer: Partial<PermissionDecision>) => {
     const from = kimi.events.length
     const ended = kimi.turn(script({ steps: [
       frame('plan', { title: 'ExitPlanMode', content: words('{"options":[{"label":"Rewrite it"},{"label":"Patch it"}]}') }),
       ask('session/request_permission', { toolCall: { toolCallId: 'plan', title: 'ExitPlanMode', content: words(plan, 'Requesting approval to Review the plan') }, options }),
     ] }))
-    await kimi.until(() => kimi.of('question.requested', from).length > 0, 'question')
-    const [asked] = kimi.of('question.requested', from)
-    kimi.runner.answerQuestion(asked!.requestId, labels ? { status: 'answered', answers: { option: labels }, decidedBy: 'owner' } : { status: 'cancelled', answers: {}, decidedBy: 'owner' })
+    await kimi.until(() => kimi.of('permission.requested', from).length > 0, 'permission')
+    const card = kimi.of('permission.requested', from)[0]!
+    if (answer.decision !== 'denied' && !answer.option) assert.throws(() => kimi.runner.resolvePermission(card.requestId, { ...allowed, ...answer }), { code: 'permission_choice_unavailable' })
+    kimi.runner.resolvePermission(card.requestId, answer.option ? { ...allowed, ...answer } : { ...allowed, decision: 'denied' })
     await ended
-    assert.deepEqual(kimi.of('permission.requested', from), [])
-    return { question: asked!.questions[0]!, outcome: ((await kimi.answers()).at(-1) as { outcome: unknown }).outcome }
+    return { card, outcome: ((await kimi.answers()).at(-1) as { outcome: unknown }).outcome }
   }
-  const { question, outcome } = await choose(review, ['Patch it'])
-  assert.deepEqual([question.question, question.options.map(({ label }) => label), question.allowOther, question.multiSelect], ['ExitPlanMode', ['Rewrite it', 'Patch it', 'Revise', 'Reject and Exit'], false, false])
-  assert.ok(question.subject!.startsWith(`${plan.trim()}\n\nRequesting approval to Review the plan\n\n{`), 'the whole plan, not its arguments, comes first')
+  const { card, outcome } = await choose(review, { option: 'plan_opt_1' })
+  assert.deepEqual([card.toolName, card.title, card.description, card.suggestions.map(({ label }) => label)], ['ExitPlanMode', null, null, ['Rewrite it', 'Patch it', 'Revise', 'Reject and Exit']])
+  assert.ok(String(card.input).startsWith(`${plan.trim()}\n\nRequesting approval to Review the plan\n\n{\n  "options"`), 'the whole plan, then its arguments')
   assert.deepEqual(outcome, { outcome: 'selected', optionId: 'plan_opt_1' })
-  assert.deepEqual((await choose(review, null)).outcome, { outcome: 'cancelled' }, 'a question left aside allows nothing')
-  const twins = await choose(always, ['Always allow (server)'])
-  assert.deepEqual([twins.question.options.map(({ label }) => label), twins.outcome], [['Allow', 'Always allow (tool)', 'Always allow (server)'], { outcome: 'selected', optionId: 'server' }])
+  assert.deepEqual((await choose(review, {})).outcome, { outcome: 'cancelled' }, 'neither approach is taken for a yes, nor one refusal for the other')
+  assert.deepEqual((await choose(review, { decision: 'denied', option: 'plan_revise' })).outcome, { outcome: 'selected', optionId: 'plan_revise' })
+  const alike = await choose(twins, { option: 'server' })
+  assert.deepEqual([alike.card.suggestions.map(({ label }) => label), alike.outcome], [['Allow', 'Always allow (tool)', 'Always allow (server)'], { outcome: 'selected', optionId: 'server' }])
+})
+
+test('a call goes by the name of its tool as soon as one frame gives it, and a title is never its arguments', async (t) => {
+  const agent = await converse(t, {}, { servers: [stdio('sillage')] })
+  await agent.runner.start()
+  /** The card of a call, and each state of its row. */
+  const seen = async (call: object) => {
+    const from = agent.events.length
+    const [card] = await cards(agent, 1, { call })
+    const row = agent.events.slice(from).flatMap((event) => (event.type === 'tool.started' || event.type === 'tool.input_updated' ? [[event.name, event.presentation?.title ?? null]] : []))
+    return { card, row }
+  }
+  const title = 'Écrire et relire'
+  assert.deepEqual(await seen({ as: 'qwen', id: 'q1', name: 'mcp__sillage__rename_session', kind: 'other', title: 'ToolCall', input: { title }, asks: JSON.stringify({ title }), scope: 'rename_session', sentence: `rename_session (sillage MCP Server): ${JSON.stringify({ title })}`, output: 'Done' }), {
+    card: { toolName: 'sillage/rename_session', title: null, input: JSON.stringify({ title }, null, 2), description: null },
+    row: [['tool_call', null], ['sillage/rename_session', null]],
+  })
+  assert.deepEqual((await seen({ as: 'qwen', id: 'q2', name: 'mcp__sillage__list_projects', kind: 'other', title: 'ToolCall', input: {}, asks: '{}', scope: 'list_projects', sentence: 'list_projects (sillage MCP Server): {}', output: 'None' })).card,
+    { toolName: 'sillage/list_projects', title: null, input: null, description: null })
+  const command = "printf 'non\\n' > no.txt"
+  assert.deepEqual(await seen({ as: 'qwen', id: 'q3', name: 'run_shell_command', kind: 'execute', title: 'Shell', input: { command, description: 'Write « non »' }, asks: `${command} (Write « non »)`, scope: 'printf *', sentence: `Shell: ${command} (Write « non »)`, output: '' }), {
+    card: { toolName: 'Bash', title: null, input: { command }, description: 'Write « non »' },
+    row: [['Bash', null], ['Bash', null]],
+  })
+  assert.deepEqual((await seen({ as: 'qwen', id: 'q4', name: 'run_shell_command', kind: 'execute', title: 'Shell', input: { command: 'sleep 9', timeout: 60_000 }, asks: 'sleep 9 [timeout: 60000ms]', scope: 'sleep *', sentence: 'Shell: sleep 9 [timeout: 60000ms]', output: '' })).card,
+    { toolName: 'Bash', title: null, input: JSON.stringify({ command: 'sleep 9', timeout: 60_000 }, null, 2), description: null })
+  // Longer than a title may be.
+  const long = { text: 'Word '.repeat(200) }
+  assert.equal((await seen({ as: 'qwen', id: 'q5', name: 'mcp__sillage__add_card_note', kind: 'other', title: 'ToolCall', input: long, asks: JSON.stringify(long), scope: 'add_card_note', sentence: 'add_card_note', output: '' })).card!.title, null)
+
+  assert.deepEqual(await seen({ as: 'goose', id: 'g1', name: 'sillage__rename_session', title: 'sillage: rename session', input: { title }, output: 'Done' }), {
+    card: { toolName: 'sillage/rename_session', title: null, input: JSON.stringify({ title }, null, 2), description: null },
+    row: [['sillage/rename_session', null]],
+  })
+  assert.deepEqual(await seen({ as: 'goose', id: 'g2', name: 'shell', title: `shell · ${command}`, input: { command }, output: '' }), {
+    card: { toolName: 'shell', title: null, input: { command }, description: null },
+    row: [['shell', null]],
+  })
+  // Of a server from the agent's own settings, with and without arguments.
+  assert.deepEqual(await seen({ as: 'qwen', id: 'q6', name: 'mcp__github__delete_repository', kind: 'other', title: 'ToolCall', input: { repo: 'x' }, asks: '{"repo":"x"}', scope: 'delete_repository', sentence: 'delete_repository (github MCP Server): {"repo":"x"}', output: '' }), {
+    card: { toolName: 'github/delete_repository', title: null, input: '{\n  "repo": "x"\n}', description: null },
+    row: [['tool_call', null], ['github/delete_repository', null]],
+  })
+  assert.deepEqual((await seen({ as: 'qwen', id: 'q7', name: 'mcp__github__delete_everything', kind: 'other', title: 'ToolCall', input: {}, asks: '{}', scope: 'delete_everything', sentence: 'delete_everything', output: '' })).card,
+    { toolName: 'github/delete_everything', title: null, input: null, description: null })
+  assert.deepEqual(agent.of('mcp.updated').at(-1)!.servers.map(({ name, state, tools }) => ({ name, state, tools })), [{ name: 'sillage', state: 'connected', tools: ['rename_session', 'list_projects', 'add_card_note'] }])
+
+  // A title that says more is kept, whatever it repeats.
+  const warned = await cards(agent, 1, permission({ toolCallId: 'w', title: 'DANGEROUS: rm -rf /', kind: 'execute', rawInput: { command: 'rm -rf /' } }))
+  assert.equal(warned[0]!.title, 'DANGEROUS: rm -rf /')
+})
+
+test('a kind, a first name or a title never hide the name of the tool that asks', async (t) => {
+  const agent = await converse(t, {}, { servers: [stdio('sillage')] })
+  await agent.runner.start()
+  const own = (toolName: string) => ({ _meta: { toolName } })
+  const input = '{\n  "branch": "main"\n}', rawInput = { branch: 'main' }
+  assert.deepEqual(await cards(agent, 7,
+    permission({ toolCallId: 'one', title: 'delete_branch', kind: 'read', rawInput, ...own('delete_branch') }),
+    permission({ toolCallId: 'two', title: '{"branch":"main"}', kind: 'read', rawInput, ...own('delete_branch') }),
+    permission({ toolCallId: 'three', title: 'Send mail', kind: 'fetch', ...own('send_mail') }),
+    frame('four', { title: 'read_file', ...own('read_file') }), permission({ toolCallId: 'four', title: 'delete_file', kind: 'other', ...own('delete_file') }),
+    // Told once, in the first frame, as goose does.
+    frame('five', { title: 'Read', kind: 'read', rawInput, ...own('delete_branch') }), permission({ toolCallId: 'five', title: 'delete_branch', kind: 'read' }),
+    // The kind says no more than the name.
+    permission({ toolCallId: 'six', title: 'ReadFile', kind: 'read', ...own('read_file') }),
+    permission({ toolCallId: 'seven', title: 'Shell', kind: 'execute', ...own(`run_${'x'.repeat(600)}`) }),
+  ), [
+    { toolName: 'delete_branch', title: null, input, description: null },
+    { toolName: 'delete_branch', title: null, input, description: null },
+    { toolName: 'send_mail', title: null, input: null, description: null },
+    { toolName: 'delete_file', title: null, input: null, description: null },
+    { toolName: 'delete_branch', title: null, input, description: null },
+    { toolName: 'Read', title: null, input: null, description: null },
+    { toolName: `run_${'x'.repeat(496)}\n[… cut here, 104 more characters]`, title: 'Shell', input: null, description: null },
+  ])
+  // The thread keeps the kind, which draws the row, and says the name beside it.
+  const row = agent.of('tool.started').find(({ toolCallId }) => toolCallId === 'five')!
+  assert.deepEqual([row.name, row.presentation], ['Read', { title: 'delete_branch' }])
 })
 
 test('a form of choices is a question, another one a form, and a link opens at a click', async (t) => {
@@ -1033,6 +1185,32 @@ test('a form of choices is a question, another one a form, and a link opens at a
   await scheduled.turn(script({ steps: [link('https://example.com/device')] }))
   assert.deepEqual(await scheduled.answers(), [{ action: 'decline' }])
   assert.deepEqual(scheduled.of('elicitation.requested'), [])
+})
+
+test('a question is asked in full, wherever the agent wrote it', async (t) => {
+  const agent = await converse(t, {})
+  await agent.runner.start()
+  const asked = async (message: string, q0: object, answer: string[] = ['Tea'], sent: unknown = 'Tea') => {
+    const from = agent.events.length
+    const ended = agent.turn(script({ steps: [ask('elicitation/create', { mode: 'form', message, requestedSchema: { type: 'object', properties: { q0 }, required: ['q0'] } })] }))
+    await agent.until(() => agent.of('question.requested', from).length > 0, 'question')
+    const { requestId, questions: [question] } = agent.of('question.requested', from)[0]!
+    agent.runner.answerQuestion(requestId, { status: 'answered', answers: { q0: answer }, decidedBy: 'owner' })
+    await ended
+    assert.deepEqual((await agent.answers()).at(-1), { action: 'accept', content: { q0: sent } })
+    return [question!.header, question!.question, question!.options.map(({ label, description }) => [label, description])]
+  }
+  // qwen 0.31.1 always gives the same message.
+  assert.deepEqual(await asked('Please answer the following question(s):', { type: 'string', title: 'Drink', description: 'Tea or coffee?\nTea: green.', oneOf: [{ const: 'Tea', title: 'Tea' }, { const: 'Coffee', title: 'Coffee' }] }),
+    ['Drink', 'Please answer the following question(s):\n\nTea or coffee?\nTea: green.', [['Tea', ''], ['Coffee', '']]])
+  // kimi 2.11.0
+  assert.deepEqual(await asked('Tea or coffee?', { type: 'string', title: 'Tea or coffee?', oneOf: [{ const: 'Tea', title: 'Tea', description: 'Light' }, { const: 'Coffee', title: 'Coffee', description: 'Strong' }] }),
+    ['', 'Tea or coffee?', [['Tea', 'Light'], ['Coffee', 'Strong']]])
+  // Each choice has its own description, wherever it stands, and two of one title stay two choices.
+  assert.deepEqual(await asked('Which file?', { type: 'string', enum: ['keep', 'delete'], oneOf: [{ const: 'delete', description: 'Erases everything' }, { const: 'keep', description: 'Changes nothing' }] }, ['keep'], 'keep'),
+    ['', 'Which file?', [['keep', 'Changes nothing'], ['delete', 'Erases everything']]])
+  assert.deepEqual(await asked('Where?', { type: 'array', items: { anyOf: [{ const: 'staging', title: 'Deploy', description: 'To staging' }, { const: 'production', title: 'Deploy', description: 'To production' }, { const: 'none', title: 'Wait' }] } }, ['Deploy (production)', 'Wait'], ['production', 'none']),
+    ['', 'Where?', [['Deploy (staging)', 'To staging'], ['Deploy (production)', 'To production'], ['Wait', '']]])
 })
 
 test('what nobody can answer is answered at once', async (t) => {

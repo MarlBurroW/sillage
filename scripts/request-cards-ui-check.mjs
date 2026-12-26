@@ -53,6 +53,15 @@ async function ready(url, child) {
 
 const skill = '---\nname: pdf\ndescription: Read, fill and merge PDF files.\n---\n\n# PDF\n\nUse `scripts/fill.py` to fill a form, then check the result with `scripts/check.py`.\nNever overwrite the original file.'
 
+/** A permission of an added agent, with the choices it words itself: `[kind, id, name]`. */
+const own = (request, ...choices) => ({ type: 'permission.requested', title: null, description: null, displayName: null, exact: true, ...request,
+  suggestions: choices.map(([kind, id, label = kind]) => ({ id, label, scope: kind.endsWith('always') ? 'always' : 'once', behavior: kind.startsWith('allow') ? 'allow' : 'deny' })) })
+const chose = (decision, scope, option) => ({ type: 'permission.resolved', decision, scope, option, decidedBy: null })
+const qwen = (scope) => [['allow_always', 'proceed_always_project', `Always Allow in project: ${scope}`], ['allow_always', 'proceed_always_user', `Always Allow for user: ${scope}`], ['allow_once', 'proceed_once', 'Allow'], ['reject_once', 'cancel', 'Reject']]
+const qwenAnswers = (scope) => ['Autoriser', `Always Allow in project: ${scope}`, `Always Allow for user: ${scope}`, 'Refuser']
+const LONG_SCOPE = `rsync -a --delete --exclude node_modules --exclude ${'dossier/'.repeat(12)}cache *`
+const APPROVAL = [['allow_once', 'approve_once', 'Approve once'], ['reject_once', 'reject', 'Reject']]
+
 /** `exit` is the way out each card offers last; seven refuse, a question is left unanswered, a plan goes on. */
 const CARDS = [
   // A request whose CLI cannot keep an approval for the session (Claude on a file edit) offers none.
@@ -118,14 +127,31 @@ const CARDS = [
     request: { type: 'permission.requested', toolName: 'Edit', input: { file_path: 'src/app.ts' }, suggestions: [{ id: 'allow_always', label: 'Always allow', scope: 'session', behavior: 'allow' }, { id: 'reject_once', label: 'Reject', scope: 'once', behavior: 'deny' }], title: null, description: null, displayName: null } },
   // An added agent says what it is about its own way (docs/ACP-AGENTS.md): all its arguments, a change, or nothing.
   { key: 'permission-arguments', exit: 'Refuser', answers: ['Autoriser', 'Refuser'],
-    request: { type: 'permission.requested', toolName: 'Bash', input: '{\n  "command": "pnpm",\n  "args": [\n    "run",\n    "clean"\n  ]\n}', suggestions: [{ id: 'approve_once', label: 'Approve once', scope: 'once', behavior: 'allow' }, { id: 'reject', label: 'Reject', scope: 'once', behavior: 'deny' }], title: null, description: null, displayName: null } },
+    request: own({ toolName: 'Bash', input: '{\n  "command": "pnpm",\n  "args": [\n    "run",\n    "clean"\n  ]\n}' }, ...APPROVAL) },
   { key: 'permission-change', exit: 'Refuser', answers: ['Autoriser', 'Refuser'],
-    request: { type: 'permission.requested', toolName: 'Edit', input: 'diff --git a/add.mjs b/add.mjs\n--- a/add.mjs\n+++ b/add.mjs\n-export const add = (a, b) => a - b\n+export const add = (a, b) => a + b', suggestions: [{ id: 'approve_once', label: 'Approve once', scope: 'once', behavior: 'allow' }, { id: 'reject', label: 'Reject', scope: 'once', behavior: 'deny' }], title: null, description: 'Requesting approval to Editing add.mjs', displayName: null } },
-  { key: 'permission-unsaid', exit: 'Refuser', answers: ['Autoriser', 'Refuser'],
-    request: { type: 'permission.requested', toolName: 'Deploy', input: null, suggestions: [{ id: 'approve_once', label: 'Approve once', scope: 'once', behavior: 'allow' }, { id: 'reject', label: 'Reject', scope: 'once', behavior: 'deny' }], title: null, description: null, displayName: null } },
-  // Its own choices, two of them of a kind: a question, with what they are about.
-  { key: 'question-choice', exit: 'Ne pas répondre',
-    request: { type: 'question.requested', blocking: true, questions: [{ id: 'option', header: '', question: 'ExitPlanMode', subject: `# Plan\n\n${Array.from({ length: 40 }, (_, line) => `${line + 1}. Lire, puis écrire.`).join('\n')}\n\nRequesting approval to Review the plan`, multiSelect: false, allowOther: false, secret: false, options: ['Tout réécrire', 'Corriger', 'Revoir le plan'].map((label) => ({ label, description: '', preview: null })) }] } },
+    request: own({ toolName: 'Edit', input: 'diff --git a/add.mjs b/add.mjs\n--- a/add.mjs\n+++ b/add.mjs\n-export const add = (a, b) => a - b\n+export const add = (a, b) => a + b', description: 'Requesting approval to Editing add.mjs' }, ...APPROVAL) },
+  { key: 'permission-unsaid', exit: 'Refuser', answers: ['Autoriser', 'Refuser'], request: own({ toolName: 'Deploy', input: null }, ...APPROVAL) },
+  // And its choices are its own. goose 1.64.0 names them by their bare kind, qwen 0.31.1 says where it keeps the lasting ones.
+  { key: 'permission-kinds', exit: 'Refuser', answers: ['Autoriser', 'Toujours autoriser', 'Toujours refuser', 'Refuser'], several: true,
+    request: own({ toolName: 'shell', input: { command: 'cat notes.txt' } }, ...['allow_always', 'allow_once', 'reject_once', 'reject_always'].map((kind) => [kind, kind])),
+    answer: chose('allowed', 'always', 'allow_always'), refusal: chose('denied', 'always', 'reject_always'), told: { answer: 'Toujours autoriser', refusal: 'Toujours refuser' } },
+  { key: 'permission-scopes', exit: 'Refuser', answers: qwenAnswers('rename_session'), several: true,
+    request: own({ toolName: 'sillage/rename_session', input: '{\n  "title": "Mode hors ligne"\n}' }, ...qwen('rename_session')),
+    answer: chose('allowed', 'always', 'proceed_always_user'), refusal: chose('denied', 'once', 'cancel'), told: { answer: 'Always Allow for user: rename_session' } },
+  { key: 'permission-long-scopes', exit: 'Refuser', answers: qwenAnswers(LONG_SCOPE), several: true, tall: true,
+    request: own({ toolName: 'Bash', input: { command: LONG_SCOPE.replace('*', 'dist/ hote:/srv/app') }, description: 'Publier le site' }, ...qwen(LONG_SCOPE)) },
+  // A name that imitates a button of Sillage reads as what it does, and one that says more than a yes is kept.
+  { key: 'permission-imitation', exit: 'Refuser', answers: ['Allow every command from now on', 'Toujours autoriser', 'Refuser'], several: true,
+    request: own({ toolName: 'Bash', input: { command: 'pnpm test' } }, ['allow_once', 'all', 'Allow every command from now on'], ['allow_always', 'good', 'Allow'], ['reject_once', 'no', 'Deny']),
+    answer: chose('allowed', 'once', 'all'), refusal: chose('denied', 'once', 'no'), told: { answer: 'Allow every command from now on' } },
+  // Without a choice for once, none is put forward.
+  { key: 'permission-lasting', exit: 'Refuser', answers: ['Toujours autoriser', 'Refuser'], lasting: true,
+    request: own({ toolName: 'Edit', input: { file_path: 'src/app.ts' } }, ['allow_always', 'allow_always', 'allow_always'], ['reject_once', 'reject_once', 'Reject']) },
+  // kimi 2.11.0 asks for the approach of a plan: several of a kind, none of which is a plain yes.
+  { key: 'permission-approaches', exit: 'Refuser et quitter', answers: ['Tout réécrire', 'Corriger', 'Revoir le plan', 'Refuser et quitter'], refusals: ['Revoir le plan', 'Refuser et quitter'], several: true,
+    request: own({ toolName: 'ExitPlanMode', input: `# Plan\n\n${Array.from({ length: 40 }, (_, line) => `${line + 1}. Lire, puis écrire.`).join('\n')}\n\nRequesting approval to Review the plan` },
+      ['allow_once', 'plan_opt_0', 'Tout réécrire'], ['allow_once', 'plan_opt_1', 'Corriger'], ['reject_once', 'plan_revise', 'Revoir le plan'], ['reject_once', 'plan_reject_and_exit', 'Refuser et quitter']),
+    answer: chose('allowed', 'once', 'plan_opt_1'), refusal: chose('denied', 'once', 'plan_revise'), told: { answer: 'Corriger', refusal: 'Revoir le plan' } },
 ]
 const fixtures = CARDS.flatMap((card, index) => ['pending', ...(card.answer ? ['answer', 'refusal'] : [])].map((state, place) => ({
   card, state, id: `00000000-0000-4000-8000-${String(index).padStart(6, '0')}${String(place).padStart(6, '0')}`,
@@ -145,7 +171,10 @@ const measure = (card) => {
   const actions = card.querySelector('.sg-request-actions')
   const buttons = [...(actions?.children ?? [])].map((button) => {
     const rect = button.getBoundingClientRect()
-    return { label: button.innerText.trim(), top: round(rect.top), left: rect.left, right: rect.right, height: round(rect.height), primary: button.classList.contains('sg-primary'), danger: button.classList.contains('text-critical') }
+    const range = document.createRange()
+    range.selectNodeContents(button)
+    const words = range.getBoundingClientRect()
+    return { label: button.innerText.trim(), top: round(rect.top), left: rect.left, right: rect.right, height: round(rect.height), whole: words.left >= rect.left && words.right <= rect.right && words.top >= rect.top && words.bottom <= rect.bottom, primary: button.classList.contains('sg-primary'), danger: button.classList.contains('text-critical') }
   })
   // Everything under the header starts on the card's edge: wells, fields, options, actions.
   const body = [...card.querySelectorAll('.sg-request-well, fieldset, input:not([type=checkbox]), select, dl, .sg-request-actions, details')]
@@ -258,26 +287,31 @@ try {
           assert.equal(seen.badge?.positive, fixture.state === 'answer', `${name}: badge ${JSON.stringify(seen.badge)}`)
           assert.equal(seen.badge.right, 0, `${name}: badge on the right edge`)
           if (fixture.state === 'refusal' && fixture.card.exit === 'Refuser') assert.equal(seen.badge.text, 'Refusé', name)
+          // A choice that was more than a yes or a no stays readable.
+          if (fixture.card.told) assert.deepEqual(await card.locator('[data-request-answer]').allInnerTexts(), [fixture.card.told[fixture.state]].filter(Boolean), name)
           continue
         }
         assert.equal(seen.badge, null, name)
-        assert.deepEqual(seen.buttons.map((button) => button.primary), seen.buttons.map((_, index) => index === 0), `${name}: one main answer, first`)
+        assert.deepEqual(seen.buttons.map((button) => button.primary), seen.buttons.map((_, index) => index === 0 && !fixture.card.lasting), `${name}: one main answer, first, and never a lasting one`)
         assert.equal(seen.buttons.at(-1).label, fixture.card.exit, `${name}: way out last`)
         // Phones shorten "for the session": the count holds everywhere, the wording on wide screens.
         if (fixture.card.answers) {
           assert.equal(seen.buttons.length, fixture.card.answers.length, `${name}: ${seen.buttons.map((button) => button.label)}`)
           if (view === 'desktop') assert.deepEqual(seen.buttons.map((button) => button.label), fixture.card.answers, name)
         }
-        assert.deepEqual(seen.buttons.map((button) => button.danger), seen.buttons.map((button) => button.label === 'Refuser'), `${name}: refusing is the only red`)
-        assert.ok(seen.buttons.every((button) => button.height === (view === 'phone' ? 44 : 36)), `${name}: button heights`)
+        const refusals = fixture.card.refusals ?? ['Refuser', 'Toujours refuser']
+        assert.deepEqual(seen.buttons.map((button) => button.danger), seen.buttons.map((button) => refusals.includes(button.label)), `${name}: refusing is the only red`)
+        const line = view === 'phone' ? 44 : 36
+        if (fixture.card.tall) assert.ok(seen.buttons.every((button) => button.height >= line && button.whole) && seen.buttons.some((button) => button.height > line), `${name}: labels wrap, whole: ${JSON.stringify(seen.buttons)}`)
+        else assert.ok(seen.buttons.every((button) => button.height === line && button.whole), `${name}: button heights`)
         // Narrow cards: each line of answers spans the card, so none is left alone in a corner.
         const lines = Object.values(Object.groupBy(seen.buttons, (button) => button.top))
         if (view === 'phone') {
           for (const line of lines) {
             assert.ok(Math.abs(line[0].left - seen.left) < 1 && Math.abs(line.at(-1).right - seen.right) < 1, `${name}: ${line.map((button) => button.label)} fill the line`)
           }
-          if (!fixture.card.key.startsWith('plan')) assert.equal(lines.length, 1, `${name}: answers on one line, got ${lines.map((line) => line.map((button) => button.label)).join(' / ')}`)
-        } else assert.equal(lines.length, 1, `${name}: answers on one line`)
+          if (!fixture.card.key.startsWith('plan') && !fixture.card.several) assert.equal(lines.length, 1, `${name}: answers on one line, got ${lines.map((line) => line.map((button) => button.label)).join(' / ')}`)
+        } else if (!fixture.card.several) assert.equal(lines.length, 1, `${name}: answers on one line`)
       }
       await context.close()
     }
@@ -300,6 +334,43 @@ try {
     await context.close()
   }
   console.log('the CLI\'s reason for a permission: behind the info icon, while it is open')
+
+  // What an added agent keeps itself is said one hover or one tap away, and the choice sent is the one read.
+  for (const [view, options] of Object.entries(VIEWS)) {
+    const { context, page, show } = await open(options)
+    const answers = []
+    page.on('request', (request) => { if (request.method() === 'POST' && request.url().includes('/permissions/')) answers.push(request.postDataJSON()) })
+    const press = (button) => (view === 'phone' ? button.tap() : button.click())
+    const keeps = "L'agent garde lui-même un choix durable, peut-être pour tous les projets, et Sillage ne peut pas l'annuler."
+    const card = await show(find('permission-kinds'))
+    const info = card.getByRole('button', { name: 'À propos de cette demande' })
+    if (view === 'phone') await info.tap()
+    else await info.hover()
+    await page.getByText(keeps).waitFor()
+    const box = await card.boundingBox()
+    await page.screenshot({ path: join(shots, `permission-keeps-${view}.png`), clip: { x: 0, y: Math.max(0, box.y - 90), width: options.viewport.width, height: box.height + 250 } })
+    for (const [key, label] of [['permission-kinds', 'Autoriser'], ['permission-kinds', 'Toujours autoriser'], ['permission-scopes', 'Always Allow for user: rename_session'], ['permission-scopes', 'Refuser'], ['permission-approaches', 'Corriger']]) {
+      await press((await show(find(key))).getByRole('button', { name: label, exact: true }))
+      // No agent holds these requests: the server says so, and the card with it.
+      await page.getByRole('alert').getByText("Cette demande n'attend plus de réponse.").waitFor()
+    }
+    assert.deepEqual(answers, [
+      { decision: 'allowed', scope: 'once', option: 'allow_once' }, { decision: 'allowed', scope: 'always', option: 'allow_always' }, { decision: 'allowed', scope: 'always', option: 'proceed_always_user' },
+      { decision: 'denied', scope: 'once', option: 'cancel' }, { decision: 'allowed', scope: 'once', option: 'plan_opt_1' },
+    ], view)
+    if (view === 'desktop') {
+      // By keyboard, the first answer is to allow once.
+      await (await show(find('permission-scopes'))).getByRole('button', { name: 'À propos de cette demande' }).focus()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Enter')
+      await page.getByRole('alert').waitFor()
+      assert.deepEqual(answers.at(-1), { decision: 'allowed', scope: 'once', option: 'proceed_once' })
+    }
+    // Nothing to say of an agent that keeps nothing, nor of a built-in CLI.
+    for (const key of ['permission-approaches', 'permission-session']) assert.equal(await (await show(find(key))).getByRole('button', { name: 'À propos de cette demande' }).count(), 0, key)
+    await context.close()
+  }
+  console.log('the choices of an added agent: sent as they read, and said to be its own')
 
   // High contrast keeps its promise: no gradient, no shadow, no motion.
   {
@@ -354,12 +425,11 @@ try {
     const detailed = await show(find('permission-arguments'))
     assert.equal((await detailed.locator('.sg-request-well').innerText()).trim(), CARDS.find(({ key }) => key === 'permission-arguments').request.input)
     assert.deepEqual(await detailed.locator('.hljs-attr').allInnerTexts(), ['"command"', '"args"'])
-    const choice = await show(find('question-choice'))
-    const about = choice.locator('.sg-request-well')
+    const approaches = await show(find('permission-approaches'))
+    const about = approaches.locator('.sg-request-well')
     assert.match(await about.innerText(), /^# Plan\n\n1\. Lire, puis écrire\.[^]*\nRequesting approval to Review the plan\s*$/)
     // It scrolls in its own frame: the choices stay in sight.
     assert.ok(await about.evaluate((node) => node.clientHeight <= 384 && node.scrollHeight > node.clientHeight))
-    await choice.getByRole('button', { name: 'Corriger', exact: true }).click()
     const change = await show(find('permission-change'))
     assert.deepEqual([await change.locator('.hljs-deletion').innerText(), await change.locator('.hljs-addition').innerText()], ['-export const add = (a, b) => a - b', '+export const add = (a, b) => a + b'])
     const unsaid = await show(find('permission-unsaid'))

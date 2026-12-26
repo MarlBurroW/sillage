@@ -13,6 +13,8 @@ import type { ResolvedMcpServers } from './mcp-registry.js'
 export interface PermissionDecision {
   decision: 'allowed' | 'denied'
   scope: 'once' | 'session' | 'always'
+  /** The suggestion that was chosen, for a request whose suggestions are the agent's own (`PermissionDetails.exact`). */
+  option?: string
   decidedBy: string | null
 }
 

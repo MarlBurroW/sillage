@@ -135,6 +135,11 @@ read still give the agent they run.
   rule that lists models or efforts then refuses the launch.
 - Launches, messages, steering and replies need `tasks:autonomous`: Sillage cannot
   tell which of its modes asks before acting.
+- A permission it asks for is `exact`: its `suggestions` are the agent's own choices. Reply
+  with `decision` and the `option` you chose, the `id` of a suggestion, or with a `scope` that
+  a single one has. Any other reply answers `400` `permission_choice_unavailable`, names the
+  choices and leaves the request open: `session` never becomes `always`, which the agent
+  keeps itself, maybe for every project, and Sillage cannot take back.
 - A rule for it accepts no dollar budget.
 - A launch answers `409` `agent_disabled` once an administrator turned it off, and
   `agent_removed` once they removed it. `GET /agents` lists neither.

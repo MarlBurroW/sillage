@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -47,8 +47,9 @@ test('text lanes split a block when the native message changes', () => {
   assert.deepEqual(completed, [{ type: 'text', text: 'one more' }, { type: 'text', text: 'two end' }])
 })
 
-test('prompt attachments inline images and link the rest unless told not to', () => {
+test('prompt attachments inline images and link the rest unless told not to', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'acp-prompt-'))
+  t.after(() => rmSync(dir, { recursive: true }))
   writeFileSync(join(dir, 'a.png'), 'png')
   writeFileSync(join(dir, 'b.txt'), 'txt')
   const attachment = (filename: string, mimeType: string, inlineImage: boolean): OutgoingAttachment =>

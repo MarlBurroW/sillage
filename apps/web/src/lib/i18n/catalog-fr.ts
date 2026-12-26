@@ -5066,7 +5066,10 @@ export const fr: Catalog = {
   'permission.title.past': 'Autorisation pour {tool}',
   'permission.allow': 'Autoriser',
   'permission.allowSession': 'Autoriser pour la session',
+  'permission.allowAlways': 'Toujours autoriser',
   'permission.deny': 'Refuser',
+  'permission.denyAlways': 'Toujours refuser',
+  'permission.agentKeeps': "L'agent garde lui-même un choix durable, peut-être pour tous les projets, et Sillage ne peut pas l'annuler.",
   'permission.unsaid': "L'agent n'a rien dit de plus sur cet appel.",
 
   // Terminal view
@@ -5404,6 +5407,7 @@ export const fr: Catalog = {
   'error.password_incorrect': "Mot de passe actuel incorrect.",
   'error.path_outside_workspace': "Le chemin {path} est hors du répertoire de travail.",
   'error.prompt_expired': "Cette demande n'attend plus de réponse.",
+  'error.permission_choice_unavailable': "L'agent ne propose pas cette réponse et attend toujours. Ses choix : {choices}.",
   'error.project_delete_forbidden': "Seul le propriétaire peut supprimer ce projet.",
   'error.project_edit_forbidden': "Seul le propriétaire peut modifier ce projet.",
   'error.project_not_found': "Projet introuvable.",

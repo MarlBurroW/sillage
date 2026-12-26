@@ -449,6 +449,8 @@ export interface HandoffDto {
 export const permissionDecisionBodySchema = z.object({
   decision: z.enum(['allowed', 'denied']),
   scope: z.enum(['once', 'session', 'always']).default('once'),
+  /** The ID of a suggestion, for a request whose suggestions are the agent's own choices (`exact`). */
+  option: z.string().optional(),
 })
 
 /**

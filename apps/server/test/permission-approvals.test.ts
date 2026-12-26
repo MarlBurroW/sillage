@@ -47,3 +47,43 @@ test('a scope the request did not offer is recorded and applied as once', async 
   assert.ok(interactions.resolvePermission(refused.id, { decision: 'denied', scope: 'once', decidedBy: 'me' }))
   assert.equal((await refused.answered)?.decision, 'denied')
 })
+
+test('a request with the choices of its agent takes one of them and nothing close to it', async () => {
+  const events: SillageEvent[] = []
+  const pending = (automatic?: PermissionDecision) => new PendingInteractions({
+    setStatus() {}, emit: (event: SillageEvent) => events.push(event), autoPermission: () => automatic ?? null,
+  } as unknown as RunnerContext, () => true)
+  const answer = (more: Partial<PermissionDecision>): PermissionDecision => ({ decision: 'allowed', scope: 'once', decidedBy: 'me', ...more })
+  const lasting = [option('project', 'always', 'allow'), option('user', 'always', 'allow')]
+  const once = [option('once', 'once', 'allow'), option('no', 'once', 'deny')]
+  const exact = (suggestions: PermissionOption[], automatic?: PermissionDecision) => {
+    const interactions = pending(automatic)
+    let id = ''
+    const answered = new Promise<PermissionDecision | null>((done) => { id = interactions.requestPermission({ toolName: 'Edit', input: {}, exact: true, suggestions }, done) })
+    return { answered, resolve: (given: Partial<PermissionDecision>) => interactions.resolvePermission(id, answer(given)) }
+  }
+
+  const request = exact([...lasting, ...once])
+  // Neither a scope that is not offered, nor one that two choices have, nor a choice of the other side, nor an unknown one.
+  for (const given of [{ scope: 'session' }, { scope: 'always' }, { option: 'no' }, { option: 'never-offered' }, { decision: 'denied', scope: 'always' }] as const) {
+    assert.throws(() => request.resolve(given), { code: 'permission_choice_unavailable', status: 400, message: /Its choices: "project" \("project"\) · "user" \("user"\) · "once" \("once"\) · "no" \("no"\)\.$/ })
+  }
+  assert.ok(request.resolve({ option: 'user' }))
+  assert.deepEqual(await request.answered, answer({ scope: 'always', option: 'user' }), 'with the scope it has, whatever was asked')
+  assert.equal(request.resolve({}), false, 'answered once')
+
+  const unsure = exact(lasting)
+  assert.throws(() => unsure.resolve({}), { code: 'permission_choice_unavailable' }, 'allowing once is not allowing for good')
+  assert.ok(unsure.resolve({ decision: 'denied' }))
+  assert.deepEqual(await unsure.answered, answer({ decision: 'denied' }), 'refusing is always possible')
+  assert.deepEqual(events.flatMap((event) => (event.type === 'permission.resolved' ? [[event.decision, event.scope, event.option]] : [])), [['allowed', 'always', 'user'], ['denied', 'once', undefined]])
+
+  // A rule of the conversation answers in the same way, without a card.
+  assert.deepEqual(await exact([...lasting, ...once], answer({})).answered, answer({ option: 'once' }))
+  assert.equal(await exact(lasting, answer({})).answered, null)
+
+  // The six keep their answers: an option means nothing to them.
+  const interactions = pending()
+  const builtin = new Promise<PermissionDecision | null>((done) => { interactions.resolvePermission(interactions.requestPermission({ toolName: 'Edit', input: {} }, done), answer({ option: 'allow-session' })) })
+  assert.deepEqual(await builtin, answer({}))
+})

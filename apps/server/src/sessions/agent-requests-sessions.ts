@@ -108,7 +108,7 @@ export class SessionOperations {
     let resolved: boolean
     switch (body.kind) {
       case 'permission':
-        resolved = this.sessions.resolvePermission(target.id, pending.requestId, { decision: body.decision, scope: body.scope, decidedBy })
+        resolved = this.sessions.resolvePermission(target.id, pending.requestId, { decision: body.decision, scope: body.scope, option: body.option, decidedBy })
         break
       case 'question':
         resolved = await this.sessions.answerQuestion(target.id, pending.requestId, { status: body.status, answers: body.answers, decidedBy })

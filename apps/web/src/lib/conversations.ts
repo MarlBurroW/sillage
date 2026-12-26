@@ -343,10 +343,13 @@ export function decidePermission(
   requestId: string,
   decision: 'allowed' | 'denied',
   scope: 'once' | 'session' | 'always',
+  /** One of the agent's own choices (`PermissionItem.exact`). */
+  option?: string,
 ): Promise<unknown> {
   return api.post(`/api/conversations/${conversationId}/permissions/${requestId}`, {
     decision,
     scope,
+    option,
   })
 }
 

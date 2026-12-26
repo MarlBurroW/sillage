@@ -36,8 +36,6 @@ interface VoiceModeProps {
   target: VoiceTarget
   /** Null for a draft. */
   conversationId: string | null
-  /** Its agent is one an administrator added; a draft asks for nothing. */
-  added?: boolean
   projectId: string | null
   title: string
   state: ChatState
@@ -54,14 +52,14 @@ interface VoiceModeProps {
  * wanted. Either way the same conversation goes on. Placed in the column's flow,
  * which must be positioned.
  */
-export default function VoiceMode({ target, conversationId, added = false, projectId, title, state, loaded, running, activity, send, onInterrupt }: VoiceModeProps) {
+export default function VoiceMode({ target, conversationId, projectId, title, state, loaded, running, activity, send, onInterrupt }: VoiceModeProps) {
   const t = useTranslate()
   const voice = useVoiceSnapshot()
   const [collapsed, setCollapsed] = useState(false)
   const [pocket, setPocket] = useState(false)
   useVoicePresence(target.key)
   useVoiceSettings(useVoiceSetup(projectId))
-  const { asking } = useVoiceConversation({ conversationId, added, state, loaded, running, fresh: target.fresh, send })
+  const { asking } = useVoiceConversation({ conversationId, state, loaded, running, fresh: target.fresh, send })
 
   // What the agent waits for is in the thread: uncover it.
   useEffect(() => { if (asking === 'screen') setCollapsed(true) }, [asking])

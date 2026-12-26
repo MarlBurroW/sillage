@@ -315,12 +315,6 @@
         "reason": "The token form's permission select for Grok."
       }
     ],
-    "apps/web/src/routes/ConversationPage.tsx": [
-      {
-        "comparison": "isAcpAgent(conversation.agent)",
-        "reason": "Voice mode reads a request before the person answers it. The line a built-in CLI writes says what its call does; that of an added agent only adds to the call, which has to be heard first."
-      }
-    ],
     "apps/web/src/routes/DraftConversationPage.tsx": [
       {
         "comparison": "effective.agent === 'antigravity'",

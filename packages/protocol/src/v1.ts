@@ -59,6 +59,7 @@ export const taskReplyBodySchema = z.discriminatedUnion('kind', [
     kind: z.literal('permission'),
     decision: z.enum(['allowed', 'denied']),
     scope: z.enum(['once', 'session', 'always']).default('once'),
+    option: z.string().optional(),
   }),
   z.object({
     kind: z.literal('question'),

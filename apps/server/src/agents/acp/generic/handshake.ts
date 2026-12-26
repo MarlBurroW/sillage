@@ -101,8 +101,10 @@ export function signInMethods(init: InitializeResponse): { methods: AcpAuthMetho
 /**
  * How agents say that nobody signed in when they do not say it by the code: "authentication
  * required" is ACP's own message, then come goose before `goose configure`, glm-acp-agent and gemini.
+ * Last, a key that the model's provider refuses, for qwen: the SDKs of OpenAI and Anthropic start
+ * their errors with the HTTP status. Further in, a 401 may be anyone's, an MCP server's for one.
  */
-const SIGN_IN_WORDS = /\bauthentication required\b|\bnot (?:logged|signed) in\b|\bconfiguration value not found: GOOSE_PROVIDER\b|\bno api key found\b|\bapi key is (?:missing|not (?:set|configured))\b/i
+const SIGN_IN_WORDS = /\bauthentication required\b|\bnot (?:logged|signed) in\b|\bconfiguration value not found: GOOSE_PROVIDER\b|\bno api key found\b|\bapi key is (?:missing|not (?:set|configured))\b|^(?:internal error: )?401 (?:status code\b|.*(?:auth|invalid|incorrect|expired))/i
 
 /** Whether the agent answered that it needs a sign-in. */
 export function isSignInAnswer(error: unknown): boolean {

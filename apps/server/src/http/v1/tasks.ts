@@ -393,7 +393,7 @@ export function registerTaskRoutes(
     const decidedBy = user.id
     const reply = ((): PromptReply => {
       switch (body.kind) {
-        case 'permission': return { kind: 'permission', decision: { decision: body.decision, scope: body.scope, decidedBy } }
+        case 'permission': return { kind: 'permission', decision: { decision: body.decision, scope: body.scope, option: body.option, decidedBy } }
         case 'question': return { kind: 'question', answer: { status: body.status, answers: body.answers, decidedBy } }
         case 'plan': return { kind: 'plan', review: { decision: body.decision, followUpMode: body.followUpMode, decidedBy } }
         case 'elicitation': return { kind: 'elicitation', answer: { action: body.action, content: body.content, decidedBy } }

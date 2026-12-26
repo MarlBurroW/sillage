@@ -1,5 +1,5 @@
 import { isNotFound, PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
-import { conversationPath, isAcpAgent, newConversationPath, type ConversationDto } from '@sillage/protocol'
+import { conversationPath, newConversationPath, type ConversationDto } from '@sillage/protocol'
 import { agentLabel } from '../lib/agent-identities'
 import { useConcentration } from '../lib/concentration'
 import { ThreadLoading } from '../components/ThreadLoading'
@@ -522,7 +522,6 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             <VoiceMode
               target={voice}
               conversationId={conversationId}
-              added={isAcpAgent(conversation.agent)}
               projectId={conversation.projectId}
               title={conversation.title}
               state={stream.state}

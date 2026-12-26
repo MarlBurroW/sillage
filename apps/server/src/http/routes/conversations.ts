@@ -871,7 +871,7 @@ export function registerConversationRoutes(
 
   app.post('/api/conversations/:id/permissions/:requestId', async (request) => answerPrompt(request, (decidedBy) => {
     const body = permissionDecisionBodySchema.parse(request.body)
-    return { kind: 'permission', decision: { decision: body.decision, scope: body.scope, decidedBy } }
+    return { kind: 'permission', decision: { decision: body.decision, scope: body.scope, option: body.option, decidedBy } }
   }))
 
   /** Answers an agent question, including one that does not block the turn and outlives it. */

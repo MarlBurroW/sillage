@@ -8,7 +8,7 @@ import { spokenConsent, spokenOption, voiceCommand } from './answers'
 import type { VoiceSetup } from './api'
 import { voiceEngine, type VoiceSnapshot } from './engine'
 import { PHRASES } from './phrases'
-import { spokenPermission, spokenQuestion } from './requests'
+import { needsScreen, spokenPermission, spokenQuestion } from './requests'
 import { spokenPassages } from './spoken-text'
 import { closeVoice } from './target'
 
@@ -40,37 +40,13 @@ function pendingRequest(items: ChatItem[]): Request | null {
   return item ?? null
 }
 
-/** One that needs the screen: a form, a plan, an install, a secret. */
-function needsScreen(items: ChatItem[]): string | null {
-  const item = items.findLast((entry) => {
-    switch (entry.kind) {
-      case 'plan':
-      case 'elicitation':
-      case 'mcp_install':
-      case 'skill_install':
-      case 'browser_signin':
-      case 'git_access':
-      case 'welcome_card':
-      case 'feature_proposal':
-        return entry.status === 'pending'
-      case 'question':
-        return entry.status === 'pending' && entry.questions.some((question) => question.secret)
-      default:
-        return false
-    }
-  })
-  return item?.id ?? null
-}
-
 /**
  * Ties the voice engine to a conversation: reads its replies as they stream, says what it asks,
  * and sends back what the person answers.
  */
-export function useVoiceConversation({ conversationId, added, state, loaded, running, fresh, send }: {
+export function useVoiceConversation({ conversationId, state, loaded, running, fresh, send }: {
   /** Null for a draft: its first words create it. */
   conversationId: string | null
-  /** The agent is one an administrator added: it tells what it asks for its own way. */
-  added: boolean
   state: ChatState
   /** The thread is complete up to now: what it holds is not news. */
   loaded: boolean
@@ -129,13 +105,13 @@ export function useVoiceConversation({ conversationId, added, state, loaded, run
       voiceEngine.say([text], true)
     }
     if (request.kind === 'permission') {
-      say(...spokenPermission(request, added, phrases))
+      say(...spokenPermission(request, phrases))
       return
     }
     if (answers.current.id !== request.id) answers.current = { id: request.id, given: {} }
     const next = request.questions.find((entry) => !(entry.id in answers.current.given))
-    if (next) say(...spokenQuestion(next, phrases))
-  }, [phrases, added])
+    if (next) say(...spokenQuestion(next))
+  }, [phrases])
 
   useEffect(() => {
     if (passage !== null && passage === question.current.text) question.current.heard = true

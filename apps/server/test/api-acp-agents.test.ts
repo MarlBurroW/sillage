@@ -9,10 +9,12 @@ import Fastify from 'fastify'
 import { acpAgents, conversations, openDatabase, projects, runMigrations, scheduledTasks, users } from '@sillage/db'
 import {
   builtinAgentSchema, defaultConfigFor,
-  type AcpAgentKey, type AcpOption, type AgentConfig, type AgentKind, type ApiExecutionPolicy, type ApiScope, type TaskAgentDto,
+  type AcpAgentKey, type AcpOption, type AgentConfig, type AgentKind, type ApiExecutionPolicy, type ApiScope, type SillageEvent, type TaskAgentDto,
 } from '@sillage/protocol'
 import { AcpAgents } from '../src/acp-agents/service.js'
+import { PendingInteractions } from '../src/agents/interactions.js'
 import { createAgentRegistry, installedModels } from '../src/agents/registry.js'
+import type { PermissionDecision, RunnerContext } from '../src/agents/types.js'
 import { bearerSecret, createApiToken, resolveApiToken } from '../src/auth/api-tokens.js'
 import { loadConfig } from '../src/config.js'
 import { AppEvents } from '../src/events/app-events.js'
@@ -116,7 +118,7 @@ async function harness(t: TestContext, rows = ROWS) {
   const converse = (id: string, agent: AgentKind) => db.insert(conversations).values({
     id, projectId: 'p', userId: 'owner', title: id, agent, config: JSON.stringify(defaultConfigFor(agent)), status: 'idle', createdAt: 1, updatedAt: 1,
   }).run()
-  return { db, sent, ran, key, converse }
+  return { db, log, sessions, sent, ran, key, converse }
 }
 type Client = ReturnType<Awaited<ReturnType<typeof harness>>['key']>
 
@@ -270,4 +272,27 @@ test('a key that names no added agent reads the same bytes, whatever was added',
     for (const path of ['/access', '/projects', '/agents', '/tools']) assert.equal(await after.read(path), await before.read(path), `${path}, ${what}`)
     assert.equal(JSON.parse(await before.read('/agents')).agents.some((entry: object) => 'agentName' in entry), false, what)
   }
+})
+
+test('a permission is answered with a choice of the agent, and never with a longer one than was asked', async (t) => {
+  const h = await harness(t)
+  h.converse('theirs', GOOSE)
+  const interactions = new PendingInteractions({ emit: (event: SillageEvent) => h.log.append('theirs', event), setStatus() {} } as unknown as RunnerContext, () => true)
+  Object.assign(h.sessions, { resolvePermission: (_id: string, requestId: string, decision: PermissionDecision) => interactions.resolvePermission(requestId, decision) })
+  const client = h.key({ policy: rules(GOOSE) })
+  const asked = () => interactions.requestPermission({ toolName: 'shell', input: { command: 'ls' }, exact: true, suggestions: [
+    { id: 'allow_always', label: 'allow_always', scope: 'always', behavior: 'allow' }, { id: 'allow_once', label: 'allow_once', scope: 'once', behavior: 'allow' },
+  ] }, () => {})
+
+  const first = asked()
+  const { pending } = JSON.parse(await client.read('/tasks/theirs')) as { pending: { event: { exact?: boolean; suggestions: { id: string }[] } } }
+  assert.deepEqual([pending.event.exact, pending.event.suggestions.map(({ id }) => id)], [true, ['allow_always', 'allow_once']])
+  const refused = await client.post(`/tasks/theirs/replies/${first}`, { kind: 'permission', decision: 'allowed', scope: 'session' })
+  assert.deepEqual([refused.statusCode, refused.json().error.code], [400, 'permission_choice_unavailable'])
+  const chosen = await client.post(`/tasks/theirs/replies/${first}`, { kind: 'permission', decision: 'allowed', option: 'allow_always' })
+  assert.equal(chosen.statusCode, 200, chosen.body)
+  const second = asked()
+  const tool = await client.tool('reply_task', { taskId: 'theirs', requestId: second, kind: 'permission', decision: 'allowed', option: 'allow_always' })
+  assert.equal(tool.isError, false, tool.text)
+  assert.deepEqual(h.log.latest('theirs', ['permission.resolved'], 2).map(({ event }) => event.type === 'permission.resolved' && [event.scope, event.option]), [['always', 'allow_always'], ['always', 'allow_always']])
 })

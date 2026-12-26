@@ -161,11 +161,6 @@ export const agentQuestionSchema = z.object({
   id: z.string(),
   header: z.string(),
   question: z.string(),
-  /**
-   * What is asked about, in the agent's words: a plan, a command. Only a permission that an added
-   * agent asks with choices of its own has one; null when it said nothing of it.
-   */
-  subject: z.string().nullable().optional(),
   /** Multiple options may be selected together. */
   multiSelect: z.boolean().default(false),
   /** Free-form answers are accepted alongside suggested options. */
@@ -510,6 +505,12 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
     input: z.unknown(),
     suggestions: z.array(permissionOptionSchema),
     /**
+     * The suggestions are the agent's own choices, in its words, and the answer is one of them. Set
+     * for an added agent, which alone knows how long and how widely it keeps a lasting one: Sillage
+     * says no more than it does, and cannot take it back.
+     */
+    exact: z.literal(true).optional(),
+    /**
      * Labels written by the CLI itself. They describe the action better than text reconstructed
      * from a tool name, which lacks context (path outside allowed directories, triggered rule,
      * requested scope).
@@ -531,6 +532,8 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
     requestId: z.string(),
     decision: z.enum(['allowed', 'denied', 'expired']),
     scope: z.enum(['once', 'session', 'always']),
+    /** The choice of an `exact` request that the agent was given. */
+    option: z.string().optional(),
     decidedBy: z.string().nullable(),
   }),
 

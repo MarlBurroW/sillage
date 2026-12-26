@@ -5076,7 +5076,10 @@ export const en = {
   'permission.title.past': 'Permission for {tool}',
   'permission.allow': 'Allow',
   'permission.allowSession': 'Allow for the session',
+  'permission.allowAlways': 'Always allow',
   'permission.deny': 'Deny',
+  'permission.denyAlways': 'Always deny',
+  'permission.agentKeeps': 'The agent keeps a lasting choice itself, maybe for every project, and Sillage cannot take it back.',
   'permission.unsaid': 'The agent did not say anything more about this call.',
 
   // Terminal view
@@ -5414,6 +5417,7 @@ export const en = {
   'error.password_incorrect': "Current password is incorrect.",
   'error.path_outside_workspace': "Path {path} is outside the working directory.",
   'error.prompt_expired': "This request is no longer awaiting an answer.",
+  'error.permission_choice_unavailable': "The agent offers no such answer, and still waits. Its choices: {choices}.",
   'error.project_delete_forbidden': "Only the owner can delete this project.",
   'error.project_edit_forbidden': "Only the owner can modify this project.",
   'error.project_not_found': "Project not found.",

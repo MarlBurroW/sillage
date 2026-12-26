@@ -160,11 +160,18 @@ test('a sign-in is told from any other error', () => {
   assert.equal(answered('Authentication required', -32000, undefined, false), true, 'the words are enough')
   assert.equal(answered('You are not logged in'), true)
   assert.equal(answered('The API key is not set'), true)
+  // qwen 0.31.1 with a wrong key, then other answers its SDK may write.
+  assert.equal(answered('Internal error', -32603, { details: '401 Invalid Authentication' }), true)
+  for (const words of ['401 status code (no body)', '401 Incorrect API key provided: sk-1.', '401 {"type":"error","error":{"type":"authentication_error"}}']) assert.equal(answered(words), true, words)
 
   assert.equal(answered('Something broke', -32000, undefined, false), false, 'a code nobody sent')
   assert.equal(answered('Internal error', -32603, { error: 'failed to fetch available models: dial tcp 127.0.0.1:9: connect: connection refused' }), false)
   assert.equal(answered('Internal error: Could not start pi: executable not found (command: pi).', -32603, { code: 'ENOENT' }), false)
-  assert.equal(answered('Invalid API key'), false, 'a key was given, and refused')
+  assert.equal(answered('Invalid API key'), false, 'whose key, nobody knows')
+  for (const words of ['Connection error. (cause: fetch failed)', '429 You exceeded your current quota', '404 401 Invalid', '4010 Invalid request', '401 files could not be read', 'MCP server jira: 401 Unauthorized', 'Tool web_fetch failed: 401 Invalid token']) {
+    assert.equal(answered('Internal error', -32603, { details: words }), false, words)
+    assert.equal(answered(words), false, words)
+  }
   assert.equal(isSignInAnswer(new Error('Authentication required')), false, 'not an answer of the agent')
 })
 

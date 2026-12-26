@@ -39,6 +39,10 @@
 //   {call}        {id, title, kind, input, asks, sentence, output}: a tool call frame by frame as kimi 2.11.0 sends it. Its
 //                 arguments are a text that grows, given as `rawInput` once it runs, under its `sentence`; before, a
 //                 permission with the blocks of `asks` and nothing else about it. `detached`, the next steps do not wait
+//                 With `as`, another agent sends it, `name` being the tool's own name:
+//                 `goose` 1.64.0 {as, id, name, title, input, output}: all of it at once, then a permission of kind `other`
+//                 `qwen` 0.31.1 {as, id, name, kind, title, input, asks, scope, sentence, output}: a first frame without its arguments, an
+//                 MCP tool under the name of the one that calls it, then a permission titled `asks` and kept for `scope`, then its `sentence`
 //   {steered}     waits for a message steered into the turn
 //   {browser}     {address, elicit}: listens on the loopback and gives `address` to open, with where to come back and a state
 //                 added, on stderr or by a URL elicitation; goes on once the browser came back with them
@@ -87,8 +91,39 @@ const APPROVALS = [
   { optionId: 'reject', name: 'Reject', kind: 'reject_once' },
 ]
 
-async function call({ id: toolCallId, title, kind, input, asks, sentence = title, output }) {
-  const words = (text) => [{ type: 'content', content: { type: 'text', text } }]
+/** goose names its choices by their bare kind, the lasting one first. */
+const KINDS = ['allow_always', 'allow_once', 'reject_once', 'reject_always'].map((kind) => ({ optionId: kind, name: kind, kind }))
+/** qwen offers two lasting choices for each command and each MCP tool. */
+const proceeds = (scope) => [
+  { optionId: 'proceed_always_project', name: `Always Allow in project: ${scope}`, kind: 'allow_always' },
+  { optionId: 'proceed_always_user', name: `Always Allow for user: ${scope}`, kind: 'allow_always' },
+  { optionId: 'proceed_once', name: 'Allow', kind: 'allow_once' },
+  { optionId: 'cancel', name: 'Reject', kind: 'reject_once' },
+]
+
+const words = (text) => [{ type: 'content', content: { type: 'text', text } }]
+const refuses = ({ outcome }) => !/^(?:allow|proceed)/.test(outcome.optionId ?? '')
+
+async function gooseCall({ id: toolCallId, name, title, input: rawInput, output }) {
+  update({ sessionUpdate: 'tool_call', toolCallId, title, rawInput, _meta: { goose: { toolCall: { toolName: name, extensionName: name.includes('__') ? name.split('__')[0] : 'developer' } } } })
+  const refused = refuses(await ask({ method: 'session/request_permission', params: { options: KINDS, toolCall: { toolCallId, kind: 'other', status: 'pending', title, rawInput } } }))
+  if (!refused) update({ sessionUpdate: 'tool_call_update', toolCallId, status: 'in_progress', _meta: { toolNotification: { type: 'live_output', params: { sequence: 1, truncated: false } } } })
+  update({ sessionUpdate: 'tool_call_update', toolCallId, status: refused ? 'failed' : 'completed', content: words(refused ? 'The user has declined to run this tool.' : output) })
+}
+
+async function qwenCall({ id: toolCallId, name, kind, title, input: rawInput, asks, scope, sentence, output }) {
+  const shown = { content: [], locations: [], kind }
+  const next = (changes) => update({ sessionUpdate: 'tool_call_update', toolCallId, ...changes })
+  update({ sessionUpdate: 'tool_call', toolCallId, status: 'pending', title, ...shown, rawInput: {}, _meta: { toolName: name.startsWith('mcp__') ? 'tool_call' : name, provenance: 'builtin', phase: 'preparing' } })
+  const refused = refuses(await ask({ method: 'session/request_permission', params: { options: proceeds(scope), toolCall: { toolCallId, status: 'pending', title: asks, ...shown, rawInput, _meta: { toolName: name } } } }))
+  if (!refused) {
+    next({ status: 'in_progress', title: sentence, ...shown, rawInput, _meta: { toolName: name } })
+    next({ _meta: { toolLifecycle: { v: 1, kind: 'tool', callId: toolCallId, toolName: name, phase: 'started' } } })
+  }
+  next({ status: refused ? 'failed' : 'completed', content: words(refused ? `Tool "${name}" was canceled by the user.` : output), _meta: { toolName: name } })
+}
+
+async function kimiCall({ id: toolCallId, title, kind, input, asks, sentence = title, output }) {
   const next = (changes) => update({ sessionUpdate: 'tool_call_update', toolCallId, ...changes })
   update({ sessionUpdate: 'tool_call', toolCallId, title, kind, status: 'pending', content: words('') })
   const written = JSON.stringify(input)
@@ -100,6 +135,8 @@ async function call({ id: toolCallId, title, kind, input, asks, sentence = title
   if (!refused) next({ content: words(said) })
   next({ status: refused ? 'failed' : 'completed', content: words(said), rawOutput: said })
 }
+
+const CALLS = { goose: gooseCall, qwen: qwenCall }
 
 function signIn() {
   signedIn = true
@@ -138,7 +175,7 @@ async function play(steps = [], alive = () => true) {
       if (!step.detached) await answered
     }
     if (step.call) {
-      const made = call(step.call)
+      const made = (CALLS[step.call.as] ?? kimiCall)(step.call)
       if (!step.detached) await made
     }
     if (step.steered) await active.steered.promise

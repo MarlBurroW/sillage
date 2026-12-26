@@ -109,6 +109,9 @@ Without any, the lists are those of the six.
 - An API token sees and starts only the added agents it names, in its rules or as its
   default agent, and changes the scheduled tasks of no other. The sessions and scheduled
   tasks it may already read still say which agent they run.
+- `read_session` lists the choices of a permission it asks for, in its own words, and
+  `reply_session` takes one as `option`. A `scope` that no single choice has is refused:
+  `session` never becomes a choice that the agent keeps for good.
 - No tool returns an agent's command, paths, variables or last failure, which
   administrators read in its settings.
 

@@ -21,7 +21,7 @@ const SENTENCES = {
 export class AgentStartError extends DomainError {
   /** `agent` is its name, or its key when this server has no name for it. */
   constructor(code: keyof typeof SENTENCES, agent: string) {
-    super(code, SENTENCES[code].replace('{agent}', () => agent), { params: { agent }, status: code === 'agent_not_found' ? 404 : 409 })
+    super(code, SENTENCES[code], { params: { agent }, status: code === 'agent_not_found' ? 404 : 409 })
     this.name = 'AgentStartError'
   }
 }

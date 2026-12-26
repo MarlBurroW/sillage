@@ -103,6 +103,10 @@ export interface PermissionItem {
   toolName: string
   input: unknown
   suggestions: PermissionOption[]
+  /** The suggestions are the agent's own choices, see `permission.requested`. */
+  exact?: true
+  /** The one that was chosen among them. */
+  option?: string
   status: 'pending' | 'allowed' | 'denied' | 'expired'
   /** Wording supplied by the CLI, which knows why it is asking. Null if none is provided. */
   title: string | null
@@ -1244,6 +1248,7 @@ export function applyEvent(
         toolName: event.toolName,
         input: event.input,
         suggestions: event.suggestions,
+        ...(event.exact ? { exact: true } : {}),
         status: 'pending',
         title: event.title ?? null,
         description: event.description ?? null,
@@ -1261,6 +1266,7 @@ export function applyEvent(
         replaceItem(state, index, {
           ...(state.items[index] as PermissionItem),
           status: event.decision === 'allowed' ? 'allowed' : event.decision,
+          ...(event.option === undefined ? {} : { option: event.option }),
         })
       }
       break

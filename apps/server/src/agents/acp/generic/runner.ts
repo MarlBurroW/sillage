@@ -29,7 +29,7 @@ import type { AgentRunner, OutgoingAttachment, OutgoingMention, PartDigests, Run
 import { AcpRpcError } from '../client.js'
 import { contentText, fields, list, text as textOf } from '../content.js'
 import { toAcpMcpServer } from '../mcp.js'
-import { AcpSessionRunner, acpStopReason, permissionAnswer, permissionSuggestions, planItems } from '../session-runner.js'
+import { AcpSessionRunner, acpStopReason, planItems } from '../session-runner.js'
 import { TextLanes } from '../text-lanes.js'
 import { AcpToolTracker } from '../tool-tracker.js'
 import type { AcpAgentHost, AcpStartReport } from './adapter.js'
@@ -38,7 +38,7 @@ import { abilitiesOf, AgentStart, ANSWER_TIMEOUT_MS, AcpProtocolError, identityO
 import { AcpLaunchError } from './launch-env.js'
 import { mergeChoices, SessionOptions, type AppliedOptions } from './options.js'
 import { dueContext, librarySkills, messageBlocks, repeatsMessage, systemContext, wordsOf, type LibrarySkill } from './prompt.js'
-import { choosePermission, elicit } from './questions.js'
+import { elicit, ownChoices } from './questions.js'
 import { agentErrorText, mcpHiddenValues, redactWords } from './redact.js'
 import { changesOf, describeTool, mcpCall, outputOf, permissionSubject } from './tools.js'
 
@@ -62,9 +62,12 @@ function names(words: string, { name }: McpServer): boolean {
   return words.split(/[^\w-]+/).includes(name)
 }
 
+/** What a choice does. Of any other kind, nobody could tell whether it allows or refuses. */
+const OPTION_KINDS: ReadonlySet<unknown> = new Set<PermissionOption['kind']>(['allow_once', 'allow_always', 'reject_once', 'reject_always'])
+
 /** The choices of a permission that a card can show and send back. */
 function readableOptions(options: unknown): PermissionOption[] {
-  return (list(options) as unknown as PermissionOption[]).filter(({ optionId, name, kind }) => [optionId, name, kind].every((value) => typeof value === 'string'))
+  return (list(options) as unknown as PermissionOption[]).filter(({ optionId, name, kind }) => typeof optionId === 'string' && typeof name === 'string' && OPTION_KINDS.has(kind))
 }
 
 /**
@@ -449,10 +452,10 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
   }
 
   private permission({ toolCall, options }: RequestPermissionRequest): Promise<RequestPermissionResponse> {
-    const { all, ...card } = permissionSubject(changesOf({ ...toolCall }), this.tools.get(toolCall.toolCallId), this.mcp.map(({ name }) => name), this.ctx.cwd)
-    if (new Set(options.map(({ kind }) => kind)).size < options.length) return choosePermission(this.interactions, options, { question: card.title ?? card.toolName, subject: all })
+    const card = permissionSubject(changesOf({ ...toolCall }), this.tools.get(toolCall.toolCallId), this.mcp.map(({ name }) => name), this.ctx.cwd)
     return new Promise((resolve) => {
-      this.interactions.requestPermission({ ...card, suggestions: permissionSuggestions(options) }, (decision) => resolve(permissionAnswer(options, decision)))
+      this.interactions.requestPermission({ ...card, exact: true, suggestions: ownChoices(options) }, (decision) =>
+        resolve({ outcome: decision?.option === undefined ? { outcome: 'cancelled' } : { outcome: 'selected', optionId: decision.option } }))
     })
   }
 

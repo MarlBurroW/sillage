@@ -1628,7 +1628,7 @@ const GLOBAL_ONLY_TOOLS = [
   {
     name: 'reply_session',
     description:
-      "Answer a session's pending request as described by read_session. Fields depend on the request: permission takes `decision` (allowed or denied) and `scope` (once, session, always); question takes `answers`, an object { question ID: [answers] }, or `status: cancelled`; plan takes `decision` (approved or rejected) and optional `followUpMode`; input takes `action` (accept, decline, cancel) and `content`. Without `request_id`, answers the pending request if exactly one exists.",
+      "Answer a session's pending request as described by read_session. Fields depend on the request: permission takes `decision` (allowed or denied) and `scope` (once, session, always), or the `option` of an agent that lists its own; question takes `answers`, an object { question ID: [answers] }, or `status: cancelled`; plan takes `decision` (approved or rejected) and optional `followUpMode`; input takes `action` (accept, decline, cancel) and `content`. Without `request_id`, answers the pending request if exactly one exists.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -1636,6 +1636,7 @@ const GLOBAL_ONLY_TOOLS = [
         request_id: { type: 'string', description: 'Request ID returned by read_session.' },
         decision: { type: 'string', description: 'Permission: allowed or denied. Plan: approved or rejected.' },
         scope: { type: 'string', enum: ['once', 'session', 'always'], description: 'Permission scope, once by default.' },
+        option: { type: 'string', description: 'Permission: identifier of the choice, among those read_session lists.' },
         answers: { type: 'object', description: 'Question: { "<id>": ["answer"] }, multiple answers if allowed.' },
         status: { type: 'string', enum: ['answered', 'cancelled'], description: 'Question: cancelled to decline answering.' },
         followUpMode: { type: 'string', description: 'Accepted plan: follow-up identifier offered by read_session.' },
@@ -3642,18 +3643,22 @@ function digestSession(id) {
 }
 
 /** Open request with everything needed to answer it. */
-function renderPending(pending, agent) {
+function renderPending(pending) {
   const { event } = pending
   const head = `Awaiting a reply (${pending.kind}, request_id ${pending.requestId}, ${ago(pending.at)}):`
   if (pending.kind === 'permission') {
-    // An added agent may say what it asks for in these two alone.
-    const words = addedAgents().some(({ key }) => key === agent) ? [event.title, event.description].filter(Boolean).map((line) => `\n  ${clip(line, 600)}`).join('') : ''
-    return `${head}\n  Permission for tool ${event.toolName}${event.input !== undefined ? `, input ${clip(JSON.stringify(event.input), 600)}` : ''}.${words}\n  Use reply_session with decision allowed or denied, scope once, session or always.`
+    const asked = `${head}\n  Permission for tool ${event.toolName}${event.input !== undefined ? `, input ${clip(JSON.stringify(event.input), event.exact ? 4000 : 600)}` : ''}.`
+    if (!event.exact) return `${asked}\n  Use reply_session with decision allowed or denied, scope once, session or always.`
+    // An added agent may say what it asks for in these two alone, and only its own words tell how long it keeps a choice.
+    const words = [event.title, event.description].filter(Boolean).map((line) => `\n  ${clip(line, 600)}`).join('')
+    // Quoted: a name or an ID could otherwise go on like the rest of the line.
+    const choices = event.suggestions.map(({ id, label, scope, behavior }) => `\n  - ${JSON.stringify(label)}: decision ${behavior === 'allow' ? 'allowed' : 'denied'}, option ${JSON.stringify(id)}${scope === 'always' ? ' (the agent keeps it itself, maybe for every project)' : ''}`)
+    return `${asked}${words}\n  Use reply_session with one of its choices:${choices.join('')}`
   }
   if (pending.kind === 'question') {
     const questions = (event.questions ?? []).map((question) => {
       const options = (question.options ?? []).map((option) => `« ${option.label}${option.description ? ` : ${option.description}` : ''} »`).join(', ')
-      return `  - [${question.id}] ${question.question}${options ? ` Options: ${options}.` : ''}${question.multiSelect ? ' Multiple answers allowed.' : ''}${question.allowOther ? ' Free-text answer allowed.' : ''}${question.subject ? `\n    About: ${clip(question.subject, 4000)}` : ''}`
+      return `  - [${question.id}] ${question.question}${options ? ` Options: ${options}.` : ''}${question.multiSelect ? ' Multiple answers allowed.' : ''}${question.allowOther ? ' Free-text answer allowed.' : ''}`
     })
     return `${head}\n${questions.join('\n')}\n  Use reply_session with answers { "<id>": ["answer"] }, or status cancelled.`
   }
@@ -3670,7 +3675,7 @@ function renderSession(row) {
     `Session “${row.title}” (${row.id}), ${agentName(row.agent)}, ${describeActivity(row)}, ${row.worktree ? `worktree ${row.worktree}` : 'project root'}, latest activity ${ago(row.updatedAt)}.`,
   ]
   if (row.status === 'running' && activity) lines.push(`Calling tool ${activity.name} (since ${ago(activity.at)}).`)
-  if (pending) lines.push(renderPending(pending, row.agent))
+  if (pending) lines.push(renderPending(pending))
   lines.push(lastMessage ? `Latest session message (${ago(lastMessage.at)}):\n${clip(lastMessage.text, MAX_MESSAGE_CHARS)}` : 'No reply yet.')
   if (row.status === 'idle' && !pending) lines.push('Idle: message_session resumes it with its context.')
   return lines.join('\n\n')
