@@ -4,11 +4,12 @@ import { once } from 'node:events'
 /**
  * Fake GitHub for board and pull request monitoring checks. Issues, comments, pagination,
  * and scripted pull requests. For UI checks/demos with `SILLAGE_GITHUB_API_URL` pointing here:
- * nothing reaches real GitHub.
+ * nothing reaches real GitHub. `reviewable` adds pull requests to read, across repositories
+ * (`reviewableApi` in `fake-github-pulls.mjs`).
  *
  * `node scripts/fake-github.mjs [port]` starts standalone with sample issues.
  */
-export async function startFakeGitHub({ port = 0, repo = 'acme/nimbus', seed = true, publicUrl = '' } = {}) {
+export async function startFakeGitHub({ port = 0, repo = 'acme/nimbus', seed = true, publicUrl = '', reviewable = null } = {}) {
   const pulls = new Map()
   const merges = []
   const issues = new Map()
@@ -68,6 +69,8 @@ export async function startFakeGitHub({ port = 0, repo = 'acme/nimbus', seed = t
       response.writeHead(status, { 'content-type': 'application/json' })
       response.end(JSON.stringify(payload))
     }
+    const covered = reviewable?.answer(request.method, url.pathname, body)
+    if (covered) return send(...covered)
     // Community simulation page: open issues, comment, see responses.
     if (url.pathname === '/' && request.method === 'GET') {
       response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })

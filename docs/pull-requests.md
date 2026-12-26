@@ -108,3 +108,21 @@ ACP runner, a local bare Git remote and a simulated GitHub. The check builds
 its own web assets and exercises the normal API, journal, notification and
 delivery paths. Server tests live in `apps/server/test/pull-request-watch.test.ts`,
 `scope-rule.test.ts` and `mcp-parity.test.ts`.
+
+## Reading and reviewing
+
+The Pull requests view is separate from watches: it reads and answers GitHub for a person, starts no
+agent and stores nothing. Its lists follow the account's own `github.com` credential, so project
+access only decides which repositories the "All" list covers and which project a row belongs to.
+
+`PullRequestReader` (`apps/server/src/pull-requests/reader.ts`) holds the GitHub calls,
+`PullRequestInbox` (`inbox.ts`) the token, the cache and the projects. Decisions worth knowing:
+
+- Three searches build the inbox. The index lags behind a review just sent, so the review requests
+  and the last review of each row decide whether it still waits.
+- GraphQL answers with data beside errors. A repository the token cannot read is reported, never
+  fatal. `X-GitHub-SSO` marks results an organization hid.
+- Lists are kept 30 seconds per account and token, and dropped after any publication.
+- A review carries the commit that was read. Approving or merging another head is refused with
+  `pull_request_moved`. Line remarks live in the browser's storage until sent.
+- `scripts/fake-github-pulls.mjs` scripts the whole of it for `pnpm test:pull-requests-ui`.

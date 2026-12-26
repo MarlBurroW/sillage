@@ -134,29 +134,6 @@ export function sumFiles(files: CheckpointFile[]): { added: number; removed: num
   return files.reduce((sum, file) => ({ added: sum.added + (file.added ?? 0), removed: sum.removed + (file.removed ?? 0) }), { added: 0, removed: 0 })
 }
 
-/** A remark on one line, kept on this device until sent. It carries its line, so it still reads after the change moved on. */
-export interface ReviewRemark { path: string; line: DiffLine; comment: string }
-export type ReviewRemarks = Record<string, ReviewRemark>
-
-export const remarkKey = (path: string, line: DiffLine) => `${path}\0${line.after === null ? `-${line.before}` : line.after}\0${line.text}`
-
 /** By change rather than by guide: a new review of the same change must not lose what was not sent yet. */
-type Reviewed = Pick<ReviewGuideDto, 'conversationId' | 'target'>
-const draftKey = ({ conversationId, target }: Reviewed) => `sillage.review.${conversationId}.${target.scope === 'turn' ? target.turnKey : target.path}`
-
-export function readRemarks(guide: Reviewed): ReviewRemarks {
-  try {
-    return JSON.parse(localStorage.getItem(draftKey(guide)) ?? '{}') as ReviewRemarks
-  } catch {
-    return {}
-  }
-}
-
-export function storeRemarks(guide: Reviewed, remarks: ReviewRemarks): void {
-  try {
-    if (Object.keys(remarks).length === 0) localStorage.removeItem(draftKey(guide))
-    else localStorage.setItem(draftKey(guide), JSON.stringify(remarks))
-  } catch {
-    // Storage refused or full: the remarks live as long as the panel.
-  }
-}
+export const guideRemarksKey = ({ conversationId, target }: Pick<ReviewGuideDto, 'conversationId' | 'target'>) =>
+  `sillage.review.${conversationId}.${target.scope === 'turn' ? target.turnKey : target.path}`

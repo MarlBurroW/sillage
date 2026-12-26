@@ -61,6 +61,7 @@ import { TaskScheduler } from './scheduler/task-scheduler.js'
 import { BenchmarkRunner } from './benchmarks/runner.js'
 import { TurnUsageRecorder } from './consumption/recorder.js'
 import { PriceCatalog } from './pricing/catalog.js'
+import { PullRequestInbox } from './pull-requests/inbox.js'
 import { PullRequestWatchService } from './pull-requests/service.js'
 import { ReviewGuideService } from './review-guides/service.js'
 import { AgentRequests } from './sessions/agent-requests.js'
@@ -159,6 +160,7 @@ export interface Services {
   worktreeStatus: WorktreeStatusService
   decisions: DecisionService
   pullRequests: PullRequestWatchService
+  pullRequestInbox: PullRequestInbox
   reviewGuides: ReviewGuideService
   usageLimits: UsageLimitResumeService
   restartResumes: RestartResumeService
@@ -339,6 +341,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   const worktreeStatus = new WorktreeStatusService(db, log, new WorktreeRemoteStatus(db, gitCredentials, config.paths), child('worktrees'))
   const decisions = new DecisionService(ctx, sessions, notifications, child('decisions'))
   const pullRequests = new PullRequestWatchService(db, log, sessions, gitCredentials, notifications, { events, logger: child('pull-requests') })
+  const pullRequestInbox = new PullRequestInbox(db, gitCredentials)
   // Guided reviews of a conversation's changes, written by read-only sessions.
   const reviewGuides = new ReviewGuideService(ctx, { sessions, events, registry, log, notifications, logger: child('review-guides') })
   // Sessions stopped by a usage limit: one notification, and a resume after the reset when the
@@ -404,7 +407,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
     config, logger, db, sqlite, lock, memoryScopes, journalMediaStore, log, events, journalMedia, opencodeProviders, opencodeModels, acpAgents, registry,
     secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers, parakeet,
     userBrowsers, mcpOAuth, sessions, browserSignins, previews, mockups, terminals, actions, webhooks, relay,
-    worktreeStatus, decisions, usageLimits, restartResumes, pullRequests, reviewGuides, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
+    worktreeStatus, decisions, usageLimits, restartResumes, pullRequests, pullRequestInbox, reviewGuides, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
     agentRequests, benchmarkRunner, storage, automations, scheduler,
     background: new BackgroundJobs(child('background')), lifecycle: new LifecycleRegistry(child('lifecycle')),
   }

@@ -20,6 +20,7 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 | **Activity** | Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall ([session-wall](session-wall.md)). |
 | **Notifications** | Messages from Sillage and from your automations, read or not. |
 | **Discussions** | Conversations held outside any project. |
+| **Pull requests** | GitHub pull requests that await your review, in every repository: [review-pull-requests](review-pull-requests.md). A number badge counts them. |
 | Your projects | One mark per project. Right-click a mark for **Project settings** and **Remove from the rail**. Drag marks to reorder them. |
 | **Add to the rail** | Choose which projects the rail keeps, or create one (**New project**). A project opened this way and not kept stays in the rail until you pick another space. |
 | **More** | The entries you keep out of view (table below). A dot shows news inside, such as the radio playing or a benchmark waiting, and the entry shows as current while one of its pages is open. |
@@ -36,7 +37,7 @@ By default, **More** holds these entries:
 | **Monitoring** | One full-width page with a tab each for **Consumption**, **Resources** and **Services**: [consumption](consumption.md) and [services-and-resources](services-and-resources.md). |
 | **Appearance** | A panel with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). Chosen from **More**, it opens beside the menu. |
 
-These five and **Discussions** can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, **Discussions**, **Benchmarks** and **Automations** sit under **Notifications**; **Radio**, **Monitoring** and **Appearance** sit above **More**.
+These five, **Discussions** and **Pull requests** can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, **Discussions**, **Pull requests**, **Benchmarks** and **Automations** sit under **Notifications**; **Radio**, **Monitoring** and **Appearance** sit above **More**.
 
 On a wide screen, pressing the space you are already in folds its column; press again to show it. The shortcut is <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on a Mac). The column can be dragged wider or narrower.
 
@@ -47,6 +48,7 @@ The column lists what the selected space holds. **Monitoring** and **Settings** 
 - ****Activity****: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
 - ****Notifications****: the messages, with buttons to mark all read, delete read ones and open the notification settings.
 - ****Discussions****: personal conversations, plus **Personal memory** and **Discussion folders**.
+- ****Pull requests****: those to review, yours, and every open one, grouped by project ([review-pull-requests](review-pull-requests.md)).
 - ****Benchmarks****: your model comparisons ([benchmarks](benchmarks.md)).
 - ****Automations****: your personal automations, then those of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
 - **A project**: its name and folder at the top, a menu of project actions, then the **views bar**, then the sessions.
@@ -59,6 +61,7 @@ A row of icons under the project name. Each has a tooltip, and most show a count
 | --- | --- |
 | **Board** | The project's cards: [board](board.md). The figure counts open cards, in amber when some await review. |
 | **Worktrees** | Appears once the project has extra worktrees: [worktrees](worktrees.md). |
+| **Pull requests** | Appears when the project's origin is on GitHub: [review-pull-requests](review-pull-requests.md). The figure counts those awaiting your review. |
 | **Automations** | The project's scheduled tasks and automations: [scheduled-tasks](scheduled-tasks.md). |
 | **Settings** | The project's settings. Members see them read-only. |
 

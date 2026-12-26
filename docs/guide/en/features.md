@@ -40,6 +40,7 @@ Agents keep their tools when you hide a feature. Five switches also stop work on
 
 | Feature | When it is off |
 | --- | --- |
+| {{ui:features.pullRequests}} | Its entry leaves the rail, its view leaves the project column, and its commands leave the palette. |
 | {{ui:features.benchmarks}} | Its entry leaves the rail (or its {{ui:toolbar.more}} menu), and its commands leave the palette. |
 | {{ui:features.consumption}}, {{ui:features.services}}, {{ui:features.resources}} | Their tab leaves the {{ui:supervision.title}} page, and their commands leave the palette. With all three off, {{ui:supervision.title}} leaves the rail. |
 | {{ui:features.radio}} | Its button leaves the rail (or its {{ui:toolbar.more}} menu) and the music stops. |

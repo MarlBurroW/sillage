@@ -1,5 +1,5 @@
 ---
-source: 94b413c863e3
+source: 979acd7242e1
 title: S’orienter dans l’interface
 nav: L’interface
 summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
@@ -22,6 +22,7 @@ Chaque entrée du rail fait une seule chose : elle choisit un espace. Survole un
 | {{ui:shell.overview.heading}} | Toutes les sessions en cours ou qui t’attendent, tous projets confondus. Une pastille chiffrée compte ce qui attend une réponse. Sur un écran large, la page à côté devient le mur des sessions ([session-wall](session-wall.md)). |
 | {{ui:notifications.page.title}} | Les messages de Sillage et de tes automatisations, lus ou non. |
 | {{ui:discussions.title}} | Les conversations tenues hors de tout projet. |
+| {{ui:pulls.title}} | Les pull requests GitHub qui attendent ta revue, dans tous les dépôts : [review-pull-requests](review-pull-requests.md). Une pastille chiffrée les compte. |
 | Tes projets | Une pastille par projet. Clic droit sur une pastille pour {{ui:shell.project.settings}} et {{ui:shell.rail.remove}}. Glisse les pastilles pour les réordonner. |
 | {{ui:shell.rail.add}} | Choisir les projets que garde le rail, ou en créer un ({{ui:projects.create.title}}). Un projet ouvert ainsi sans être gardé reste dans le rail jusqu’à ce que tu choisisses un autre espace. |
 | {{ui:toolbar.more}} | Les entrées que tu gardes hors de vue (tableau ci-dessous). Un point signale du nouveau dedans, comme la radio qui joue ou un benchmark qui attend, et l’entrée est marquée comme courante quand une de ses pages est ouverte. |
@@ -38,7 +39,7 @@ Par défaut, {{ui:toolbar.more}} contient ces entrées :
 | {{ui:supervision.title}} | Une seule page en pleine largeur, avec un onglet pour {{ui:consumption.title}}, un pour {{ui:resources.title}} et un pour {{ui:services.title}} : [consumption](consumption.md) et [services-and-resources](services-and-resources.md). |
 | {{ui:settings.appearance.title}} | Un panneau avec les principaux réglages d’apparence, pas un espace : [appearance-and-preferences](appearance-and-preferences.md#depuis-le-rail). Choisi dans {{ui:toolbar.more}}, il s’ouvre à côté du menu. |
 
-Ces cinq entrées et {{ui:discussions.title}} peuvent rester visibles ou être rangées ([plus bas](#choisir-ce-qui-reste-visible)). Gardées visibles, {{ui:discussions.title}}, {{ui:benchmark.title}} et {{ui:schedule.title}} se placent sous {{ui:notifications.page.title}} ; {{ui:radio.title}}, {{ui:supervision.title}} et {{ui:settings.appearance.title}} au-dessus de {{ui:toolbar.more}}.
+Ces cinq entrées, {{ui:discussions.title}} et {{ui:pulls.title}} peuvent rester visibles ou être rangées ([plus bas](#choisir-ce-qui-reste-visible)). Gardées visibles, {{ui:discussions.title}}, {{ui:pulls.title}}, {{ui:benchmark.title}} et {{ui:schedule.title}} se placent sous {{ui:notifications.page.title}} ; {{ui:radio.title}}, {{ui:supervision.title}} et {{ui:settings.appearance.title}} au-dessus de {{ui:toolbar.more}}.
 
 Sur un écran large, appuyer sur l’espace où tu es déjà replie sa colonne ; appuie encore pour la rouvrir. Le raccourci est <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> sur Mac). On peut aussi élargir ou rétrécir la colonne en la faisant glisser.
 
@@ -49,6 +50,7 @@ La colonne liste ce que contient l’espace choisi. {{ui:supervision.title}} et 
 - **{{ui:shell.overview.heading}}** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne ouvre cette session par-dessus le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
 - **{{ui:notifications.page.title}}** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
 - **{{ui:discussions.title}}** : les conversations personnelles, plus {{ui:discussions.memory}} et {{ui:discussions.files}}.
+- **{{ui:pulls.title}}** : celles à relire, les tiennes et toutes celles ouvertes, groupées par projet ([review-pull-requests](review-pull-requests.md)).
 - **{{ui:benchmark.title}}** : tes comparaisons de modèles ([benchmarks](benchmarks.md)).
 - **{{ui:schedule.title}}** : tes automatisations personnelles, puis celles de tous les projets, sous leur projet ([scheduled-tasks](scheduled-tasks.md#trouver-une-automatisation)).
 - **Un projet** : son nom et son dossier en haut, un menu d’actions du projet, puis la **barre des vues**, puis les sessions.
@@ -61,6 +63,7 @@ Une rangée d’icônes sous le nom du projet. Chacune a une infobulle, et la pl
 | --- | --- |
 | {{ui:shell.project.board}} | Les cartes du projet : [board](board.md). Le chiffre compte les cartes ouvertes, en ambre quand certaines attendent une relecture. |
 | {{ui:shell.project.worktrees}} | Apparaît dès que le projet a des worktrees en plus : [worktrees](worktrees.md). |
+| {{ui:pulls.title}} | Apparaît quand l’origine du projet est sur GitHub : [review-pull-requests](review-pull-requests.md). Le chiffre compte celles qui attendent ta revue. |
 | {{ui:schedule.sidebar.heading}} | Les tâches planifiées et les automatisations du projet : [scheduled-tasks](scheduled-tasks.md). |
 | {{ui:shell.project.settingsLine}} | Les réglages du projet. Les membres les voient en lecture seule. |
 

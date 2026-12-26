@@ -37,6 +37,7 @@ Agents keep their tools when you hide a feature. Five switches also stop work on
 
 | Feature | When it is off |
 | --- | --- |
+| **Pull requests** | Its entry leaves the rail, its view leaves the project column, and its commands leave the palette. |
 | **Benchmarks** | Its entry leaves the rail (or its **More** menu), and its commands leave the palette. |
 | **Consumption**, **Services**, **Resources** | Their tab leaves the **Monitoring** page, and their commands leave the palette. With all three off, **Monitoring** leaves the rail. |
 | **Radio** | Its button leaves the rail (or its **More** menu) and the music stops. |

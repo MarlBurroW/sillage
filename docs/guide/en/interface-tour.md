@@ -21,6 +21,7 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 | {{ui:shell.overview.heading}} | Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall ([session-wall](session-wall.md)). |
 | {{ui:notifications.page.title}} | Messages from Sillage and from your automations, read or not. |
 | {{ui:discussions.title}} | Conversations held outside any project. |
+| {{ui:pulls.title}} | GitHub pull requests that await your review, in every repository: [review-pull-requests](review-pull-requests.md). A number badge counts them. |
 | Your projects | One mark per project. Right-click a mark for {{ui:shell.project.settings}} and {{ui:shell.rail.remove}}. Drag marks to reorder them. |
 | {{ui:shell.rail.add}} | Choose which projects the rail keeps, or create one ({{ui:projects.create.title}}). A project opened this way and not kept stays in the rail until you pick another space. |
 | {{ui:toolbar.more}} | The entries you keep out of view (table below). A dot shows news inside, such as the radio playing or a benchmark waiting, and the entry shows as current while one of its pages is open. |
@@ -37,7 +38,7 @@ By default, {{ui:toolbar.more}} holds these entries:
 | {{ui:supervision.title}} | One full-width page with a tab each for {{ui:consumption.title}}, {{ui:resources.title}} and {{ui:services.title}}: [consumption](consumption.md) and [services-and-resources](services-and-resources.md). |
 | {{ui:settings.appearance.title}} | A panel with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). Chosen from {{ui:toolbar.more}}, it opens beside the menu. |
 
-These five and {{ui:discussions.title}} can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, {{ui:discussions.title}}, {{ui:benchmark.title}} and {{ui:schedule.title}} sit under {{ui:notifications.page.title}}; {{ui:radio.title}}, {{ui:supervision.title}} and {{ui:settings.appearance.title}} sit above {{ui:toolbar.more}}.
+These five, {{ui:discussions.title}} and {{ui:pulls.title}} can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, {{ui:discussions.title}}, {{ui:pulls.title}}, {{ui:benchmark.title}} and {{ui:schedule.title}} sit under {{ui:notifications.page.title}}; {{ui:radio.title}}, {{ui:supervision.title}} and {{ui:settings.appearance.title}} sit above {{ui:toolbar.more}}.
 
 On a wide screen, pressing the space you are already in folds its column; press again to show it. The shortcut is <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on a Mac). The column can be dragged wider or narrower.
 
@@ -48,6 +49,7 @@ The column lists what the selected space holds. {{ui:supervision.title}} and {{u
 - **{{ui:shell.overview.heading}}**: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
 - **{{ui:notifications.page.title}}**: the messages, with buttons to mark all read, delete read ones and open the notification settings.
 - **{{ui:discussions.title}}**: personal conversations, plus {{ui:discussions.memory}} and {{ui:discussions.files}}.
+- **{{ui:pulls.title}}**: those to review, yours, and every open one, grouped by project ([review-pull-requests](review-pull-requests.md)).
 - **{{ui:benchmark.title}}**: your model comparisons ([benchmarks](benchmarks.md)).
 - **{{ui:schedule.title}}**: your personal automations, then those of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
 - **A project**: its name and folder at the top, a menu of project actions, then the **views bar**, then the sessions.
@@ -60,6 +62,7 @@ A row of icons under the project name. Each has a tooltip, and most show a count
 | --- | --- |
 | {{ui:shell.project.board}} | The project's cards: [board](board.md). The figure counts open cards, in amber when some await review. |
 | {{ui:shell.project.worktrees}} | Appears once the project has extra worktrees: [worktrees](worktrees.md). |
+| {{ui:pulls.title}} | Appears when the project's origin is on GitHub: [review-pull-requests](review-pull-requests.md). The figure counts those awaiting your review. |
 | {{ui:schedule.sidebar.heading}} | The project's scheduled tasks and automations: [scheduled-tasks](scheduled-tasks.md). |
 | {{ui:shell.project.settingsLine}} | The project's settings. Members see them read-only. |
 

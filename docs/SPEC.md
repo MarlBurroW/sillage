@@ -831,6 +831,14 @@ GET    /api/projects/:id/worktrees
 POST   /api/projects/:id/worktrees          { name, baseRef }
 GET    /api/projects/:id/pull-requests      GitHub origin, account access and PR watch policy
 PATCH  /api/projects/:id/pull-requests      { automatic?, autonomy?, reactions? }   project owner
+GET    /api/pull-requests                   pull requests awaiting this account's review, and its own
+GET    /api/pull-requests/open              ?projectId=   open ones in readable projects' repositories
+POST   /api/pull-requests/refresh           forget the last lists
+GET    /api/pull-requests/:owner/:name/:number        discussion, reviews, threads, checks
+GET    /api/pull-requests/:owner/:name/:number/files  changed files and their hunks
+POST   /api/pull-requests/:owner/:name/:number/comments   { body, replyTo? }
+POST   /api/pull-requests/:owner/:name/:number/reviews    { head, verdict, body, remarks[] }
+POST   /api/pull-requests/:owner/:name/:number/merge      { head }
 GET    /api/pull-request-watches            ?projectId=&conversationId=   this account
 POST   /api/pull-request-watches            { projectId, conversationId, url }
 PATCH  /api/pull-request-watches/:id        { action }   pause, resume or stop

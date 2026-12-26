@@ -9,7 +9,8 @@ Object.assign(globalThis, {
   window: Object.assign(new EventTarget(), { setTimeout, clearTimeout, setInterval, clearInterval }),
   document: Object.assign(new EventTarget(), { visibilityState: 'hidden' }),
 })
-const { excerptLines, guideOf, readRemarks, remarkKey, storeRemarks } = await import('../src/lib/review-guides')
+const { excerptLines, guideOf, guideRemarksKey } = await import('../src/lib/review-guides')
+const { readRemarks, remarkKey, storeRemarks } = await import('../src/lib/diff-remarks')
 
 const { hunks } = parseUnifiedDiff([
   'diff --git a/a.ts b/a.ts', '--- a/a.ts', '+++ b/a.ts',
@@ -49,11 +50,11 @@ test('unsent remarks survive a new review of the same change', () => {
   const change = { conversationId: 'c', target: { scope: 'branch', path: '/t' } } as const
   const line = hunks[0]!.lines[3]!
   const remarks = { [remarkKey('a.ts', line)]: { path: 'a.ts', line, comment: 'Why?' } }
-  storeRemarks({ ...change, id: 'first' } as ReviewGuideDto, remarks)
-  assert.deepEqual(readRemarks({ ...change, id: 'second' } as ReviewGuideDto), remarks)
-  assert.deepEqual(readRemarks({ ...change, target: { scope: 'branch', path: '/other' } }), {})
+  storeRemarks(guideRemarksKey({ ...change, id: 'first' } as ReviewGuideDto), remarks)
+  assert.deepEqual(readRemarks(guideRemarksKey({ ...change, id: 'second' } as ReviewGuideDto)), remarks)
+  assert.deepEqual(readRemarks(guideRemarksKey({ ...change, target: { scope: 'branch', path: '/other' } })), {})
   // The number now holds other code: the remark must not show under it.
   assert.notEqual(remarkKey('a.ts', line), remarkKey('a.ts', { ...line, text: 'else' }))
-  storeRemarks(change, {})
-  assert.deepEqual(readRemarks(change), {})
+  storeRemarks(guideRemarksKey(change), {})
+  assert.deepEqual(readRemarks(guideRemarksKey(change)), {})
 })

@@ -1,5 +1,5 @@
 import type { QueryKey } from '@tanstack/react-query'
-import type { AgentKind } from '@sillage/protocol'
+import type { AgentKind, PullRequestRef } from '@sillage/protocol'
 import type { ExtraAccountAgent } from './agent-accounts'
 import type { WorkspaceScope } from './workspace-scope'
 
@@ -75,6 +75,13 @@ export const queryKeys = {
   schedules: family('schedules', () => ({})),
   pullRequestWatches: family('pr-watches', (root) => ({
     list: (filter: { projectId?: string; conversationId?: string }) => [...root, filter] as const,
+  })),
+  /** Pull requests the account reads itself, as opposed to the watches sessions have. */
+  pullRequestInbox: family('pulls', (root) => ({
+    waiting: () => [...root, 'waiting'] as const,
+    open: (projectId: string | null) => [...root, 'open', projectId] as const,
+    detail: (ref: PullRequestRef | null) => [...root, 'detail', ref] as const,
+    files: (ref: PullRequestRef, head: string | undefined) => [...root, 'files', ref, head] as const,
   })),
   pullRequestPolicies: family('pr-watch-settings', (root) => ({
     ofProject: (id: string) => [...root, id] as const,

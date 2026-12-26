@@ -1,0 +1,238 @@
+import { conversationPath, type MergePullRequestResult, type PullRequestDetailDto, type PullRequestRef } from '@sillage/protocol'
+import { ArrowLeft, ExternalLink, GitMerge, GitPullRequest, MessageSquare } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { MobileNavigationButton } from '../components/MobileNavigation'
+import { PullDiscussion } from '../components/pulls/PullDiscussion'
+import { initiallyOpen, PullFiles } from '../components/pulls/PullFiles'
+import { GitHubNeeded, PullList } from '../components/pulls/PullList'
+import { usePullSearch } from '../components/pulls/PullSearch'
+import { ReviewDialog } from '../components/pulls/ReviewDialog'
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, Tabs, buttonClass, cx } from '../components/ui'
+import { LoadError, LoadingStatus, Skeleton } from '../components/ui/Loading'
+import { Tooltip } from '../components/ui/Tooltip'
+import { ApiRequestError } from '../lib/api'
+import type { DiffLine } from '../lib/diff'
+import { readRemarks, storeRemarks, withRemark, type ReviewRemarks } from '../lib/diff-remarks'
+import { useTranslate } from '../lib/i18n'
+import {
+  pullRefOf, remarksKeyOf, useMergePullRequest, useOpenPullRequests, usePullRequest, usePullRequestFiles, usePullRequestSession,
+} from '../lib/pull-request-inbox'
+import { useNavColumnFolded } from '../lib/sidebar'
+import { useMediaQuery } from '../lib/viewport'
+
+/** The shell's own breakpoint: past it the navigation column stands beside the page. */
+const WIDE = '(min-width: 48rem)'
+
+function useColumnBeside(): boolean {
+  const wide = useMediaQuery(WIDE)
+  const folded = useNavColumnFolded()
+  return wide && !folded
+}
+
+/**
+ * The list as a page: a project's, or the whole space's where its column is not beside (a phone, a
+ * folded column). With the column there, the page only waits for a choice: opening the first pull
+ * request by itself would call GitHub for one nobody asked for.
+ */
+export function PullRequestsPage() {
+  const t = useTranslate()
+  const { projectId = null } = useParams()
+  const beside = useColumnBeside()
+  const search = usePullSearch()
+  const { data } = useOpenPullRequests(projectId, projectId !== null)
+  const waiting = beside && !projectId
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 items-center gap-1 border-b border-line px-4 py-3 md:px-6">
+        <MobileNavigationButton />
+        <GitPullRequest size={19} className="mx-2 shrink-0 text-ink-faint" />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-base font-semibold">{t('pulls.title')}</h1>
+          {data?.repo ? <p className="truncate font-mono text-xs text-ink-faint">{data.repo}</p> : null}
+        </div>
+        {waiting ? null : search.buttons}
+        {data?.repo ? <GitHubLink url={`https://github.com/${data.repo}/pulls`} /> : null}
+      </header>
+      {waiting ? <EmptyState icon={<GitPullRequest size={22} />} title={t('pulls.pick')} /> : <>
+        {search.field ? <div className="shrink-0 px-3 pt-2 md:px-5">{search.field}</div> : null}
+        <div className="min-h-0 flex-1 overflow-y-auto pb-[var(--sg-safe-bottom)]"><PullList projectId={projectId} query={search.query} padded /></div>
+      </>}
+    </div>
+  )
+}
+
+function GitHubLink({ url }: { url: string }) {
+  const t = useTranslate()
+  return (
+    <Tooltip label={t('pulls.github')}>
+      <a href={url} target="_blank" rel="noreferrer" aria-label={t('pulls.github')} className={buttonClass({ variant: 'ghost', size: 'sm', className: 'w-11 px-0 md:w-9 pointer-coarse:w-11' })}><ExternalLink size={16} className="shrink-0" /></a>
+    </Tooltip>
+  )
+}
+
+/** One pull request, in its own space or beside a project's column. */
+export function PullRequestPage() {
+  const { projectId = null, owner, name, number } = useParams()
+  // A project's address carries the number alone: the repository is the project's.
+  const { data: list, error, refetch } = useOpenPullRequests(projectId, projectId !== null)
+  const ref = pullRefOf(projectId ? list?.repo : `${owner}/${name}`, number)
+  const back = projectId ? `/p/${projectId}/pulls` : '/pulls'
+  if (projectId && !list) return <Frame back={back} title={`#${number}`}>{error ? <LoadError layout="page" retry={refetch} /> : <Loading />}</Frame>
+  if (!ref) return <Frame back={back} title={`#${number}`}><NotFound back={back} /></Frame>
+  // Keyed: drafts, tab and open files belong to one pull request.
+  return <PullRequest key={remarksKeyOf(ref)} refOf={ref} projectId={projectId} back={back} />
+}
+
+function NotFound({ back }: { back: string }) {
+  const t = useTranslate()
+  return <EmptyState icon={<GitPullRequest size={22} />} title={t('error.pull_requests_not_found')} action={<Link to={back} className="text-sm text-accent hover:underline">{t('pulls.back')}</Link>} />
+}
+
+function Loading() {
+  const t = useTranslate()
+  return <LoadingStatus label={t('pulls.loading')} className="mx-auto w-full max-w-3xl p-6"><Skeleton className="mb-4 h-4 w-3/4" /><Skeleton className="mb-2 h-3" /><Skeleton className="h-3 w-5/6" /></LoadingStatus>
+}
+
+function Frame({ back, title, subtitle, actions, children, footer }: {
+  back: string
+  title: ReactNode
+  subtitle?: ReactNode
+  actions?: ReactNode
+  children: ReactNode
+  footer?: ReactNode
+}) {
+  const t = useTranslate()
+  // The column already holds the list, the project's page does not: only the latter needs the way back.
+  const beside = useColumnBeside() && back === '/pulls'
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 items-start gap-2 border-b border-line px-2 py-2.5 md:px-6">
+        {beside ? null : (
+          <Tooltip label={t('pulls.back')}>
+            <Link to={back} aria-label={t('pulls.back')} className={buttonClass({ variant: 'ghost', size: 'sm', className: 'w-11 px-0 md:w-9 pointer-coarse:w-11' })}><ArrowLeft size={17} className="shrink-0" /></Link>
+          </Tooltip>
+        )}
+        <span className="max-md:hidden"><MobileNavigationButton /></span>
+        <div className="min-w-0 flex-1 py-0.5">
+          <h1 className="line-clamp-2 text-base leading-snug font-semibold break-words">{title}</h1>
+          {subtitle}
+        </div>
+        {actions}
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      {footer}
+    </div>
+  )
+}
+
+function PullRequest({ refOf, projectId, back }: { refOf: PullRequestRef; projectId: string | null; back: string }) {
+  const t = useTranslate()
+  const { data: pull, error, refetch } = usePullRequest(refOf)
+  const files = usePullRequestFiles(refOf, pull?.head)
+  const session = usePullRequestSession({ repo: `${refOf.owner}/${refOf.name}`, number: refOf.number })
+  const [tab, setTab] = useState<'talk' | 'files'>('talk')
+  const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const [remarks, setRemarks] = useState(() => readRemarks(remarksKeyOf(refOf)))
+  const [finishing, setFinishing] = useState(false)
+  const [sent, setSent] = useState(false)
+  // A file asked for from the discussion: the tab must have painted before it can be scrolled to.
+  const [target, setTarget] = useState<string | null>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!target || !files.data) return
+    panel.current?.querySelector(`[data-pull-file="${CSS.escape(target)}"]`)?.scrollIntoView({ block: 'start' })
+    setTarget(null)
+  }, [target, files.data])
+
+  const number = <span className="font-normal text-ink-faint">#{refOf.number}</span>
+  if (!pull) {
+    const code = error instanceof ApiRequestError ? error.code : null
+    return (
+      <Frame back={back} title={number}>
+        {!error ? <Loading /> : code === 'pull_requests_no_token' ? <GitHubNeeded /> : code === 'pull_requests_not_found' ? <NotFound back={back} />
+          : <div className="p-4 md:p-6"><Banner>{error.message}</Banner><Button size="sm" variant="secondary" className="mt-3" onClick={() => void refetch()}>{t('editor.retry')}</Button></div>}
+      </Frame>
+    )
+  }
+
+  const change = (next: ReviewRemarks) => {
+    setRemarks(next)
+    storeRemarks(remarksKeyOf(refOf), next)
+    setSent(false)
+  }
+  const save = (path: string, line: DiffLine, comment: string) => change(withRemark(remarks, path, line, comment))
+  const defaults = initiallyOpen(files.data?.files ?? [])
+  const isOpen = (path: string) => toggled.get(path) ?? defaults.has(path)
+  const open = new Set(files.data?.files.map((file) => file.path).filter(isOpen))
+  const count = Object.keys(remarks).length
+  const active = pull.state === 'open'
+
+  return (
+    <Frame back={back} title={<>{pull.title} {number}</>}
+      subtitle={
+        <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-ink-faint">
+          {projectId ? null : <span className="truncate">{pull.repo} ·</span>}
+          <span>{pull.author ?? t('pulls.ghost')}</span>
+          <span aria-hidden="true">·</span>
+          <span className="max-w-full truncate font-mono" title={`${pull.branch} → ${pull.base}`}>{pull.branch} → {pull.base}</span>
+          {pull.draft ? <Badge>{t('worktrees.pr.draft')}</Badge> : null}
+          {pull.state === 'open' ? null : <Badge tone={pull.state === 'merged' ? 'accent' : 'neutral'}>{t(`worktrees.pr.${pull.state}`)}</Badge>}
+          {pull.conflict && active ? <Badge tone="critical">{t('pulls.note.conflict')}</Badge> : null}
+          {pull.decision === 'approved' && active ? <Badge tone="positive">{t('pulls.verdict.approved')}</Badge> : null}
+          {pull.decision === 'changesRequested' && active ? <Badge tone="caution">{t('pulls.verdict.changesRequested')}</Badge> : null}
+        </p>
+      }
+      actions={<div className="flex shrink-0">
+        {session ? (
+          <Tooltip label={t('pr.session')}>
+            <Link to={conversationPath({ id: session.conversationId, projectId: session.projectId })} aria-label={t('pr.session')} className={buttonClass({ variant: 'ghost', size: 'sm', className: 'w-11 px-0 md:w-9 pointer-coarse:w-11' })}><MessageSquare size={16} className="shrink-0" /></Link>
+          </Tooltip>
+        ) : null}
+        <GitHubLink url={pull.url} />
+      </div>}
+      footer={active ? (
+        <footer className="surface flex shrink-0 items-center gap-2 border-t border-line px-3 pt-2 pb-[max(0.5rem,var(--sg-safe-bottom))] md:px-6">
+          <span role="status" className={cx('min-w-0 flex-1 text-xs', sent ? 'text-positive' : 'text-ink-faint')}>
+            {sent ? t('pulls.sent') : count > 0 ? t(count > 1 ? 'pulls.pending.many' : 'pulls.pending.one', { count }) : null}
+          </span>
+          {pull.mine && count === 0 ? null : <Button size="sm" variant={pull.mine ? 'secondary' : 'primary'} disabled={!files.data} onClick={() => setFinishing(true)}>{t('pulls.finish')}</Button>}
+          {pull.mine && pull.canMerge ? <Merge pull={pull} refOf={refOf} /> : null}
+        </footer>
+      ) : null}>
+      <div ref={panel}>
+        <Tabs label={`#${pull.number}`} value={tab} onChange={setTab} tabs={[
+          { value: 'talk', label: t('pulls.talk') }, { value: 'files', label: `${t('pulls.files')} ${pull.files}` },
+        ]}>
+          {tab === 'talk' ? (
+            <PullDiscussion pull={pull} refOf={refOf} onFile={(path) => { setToggled(new Map(toggled).set(path, true)); setTab('files'); setTarget(path) }} />
+          ) : files.data ? (
+            <PullFiles pull={pull} refOf={refOf} files={files.data} open={open} remarking={{ remarks, save: active ? save : undefined }}
+              onToggle={(path) => setToggled((current) => new Map(current).set(path, !(current.get(path) ?? defaults.has(path))))} />
+          ) : files.error ? <div className="px-4 md:px-6"><Banner>{files.error.message}</Banner></div> : <Loading />}
+        </Tabs>
+      </div>
+      {finishing && files.data ? (
+        <ReviewDialog pull={pull} refOf={refOf} files={files.data} remarks={remarks} onOpenChange={setFinishing}
+          onSent={() => { change({}); setFinishing(false); setSent(true) }} />
+      ) : null}
+    </Frame>
+  )
+}
+
+function Merge({ pull, refOf }: { pull: PullRequestDetailDto; refOf: PullRequestRef }) {
+  const t = useTranslate()
+  const merge = useMergePullRequest(refOf)
+  const [asking, setAsking] = useState(false)
+  const status: MergePullRequestResult['status'] | undefined = merge.data?.status
+  if (status) return <span role="status" className="text-xs text-ink-soft">{t(`pulls.merge.${status}`)}</span>
+  return <>
+    <Button size="sm" icon={<GitMerge size={15} />} disabled={pull.draft || pull.conflict} onClick={() => setAsking(true)}>{t('pulls.merge')}</Button>
+    <ConfirmDialog open={asking} onOpenChange={(open) => { setAsking(open); if (!open) merge.reset() }} title={t('pulls.merge.title', { number: pull.number })} confirmLabel={t('pulls.merge')}
+      busy={merge.isPending} onConfirm={() => merge.mutate({ head: pull.head }, { onSuccess: () => setAsking(false) })}>
+      <p>{t('pulls.merge.text', { branch: pull.branch, base: pull.base })}</p>
+      {pull.checks === 'failure' || pull.checks === 'pending' ? <Banner tone="caution">{t(`worktrees.pr.checks.${pull.checks}`)}</Banner> : null}
+      {merge.error ? <Banner>{merge.error.message}</Banner> : null}
+    </ConfirmDialog>
+  </>
+}

@@ -1,26 +1,19 @@
 import { Check, ChevronRight, Eye, Loader, RefreshCw, SquareArrowOutUpRight, UnfoldVertical, X } from 'lucide-react'
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { conversationPath, type CheckpointFile, type ConversationDto, type ReviewExcerpt, type ReviewGuideDto, type ReviewStep } from '@sillage/protocol'
-import { citationOf, diffMarker, formatCitations } from '../../../lib/code-citations'
+import { citationOf, formatCitations } from '../../../lib/code-citations'
 import { sendMessage } from '../../../lib/conversations'
 import { parseUnifiedDiff, type DiffLine } from '../../../lib/diff'
-import { languageFromPath, useHighlighterReady } from '../../../lib/highlight'
+import { readRemarks, storeRemarks, withRemark, type ReviewRemarks } from '../../../lib/diff-remarks'
 import { useTranslate } from '../../../lib/i18n'
 import {
-  excerptLines, readRemarks, remarkKey, requestReview, storeRemarks, sumFiles, useMarkReviewRead, useReviewFileDiff, useReviewGuide,
-  type ReviewRemarks,
+  excerptLines, guideRemarksKey, requestReview, sumFiles, useMarkReviewRead, useReviewFileDiff, useReviewGuide,
 } from '../../../lib/review-guides'
 import { uuidv4 } from '../../../lib/uuid'
-import { DiffCode } from '../../DiffHunks'
+import { RemarkableLines, type Remarking } from '../../RemarkableLines'
 import { Banner, Button, IconButton, buttonClass, cx } from '../../ui'
 import { CHANGE_KINDS, splitPath } from './change-kind'
-
-interface Remarking {
-  remarks: ReviewRemarks
-  /** Absent for readers: remarks go to the owner's session. */
-  save?: (path: string, line: DiffLine, comment: string) => void
-}
 
 /**
  * A guided review in place of the repository, like one turn's changes: ordered steps the reader
@@ -95,7 +88,7 @@ function Steps({ guide, conversation, stale }: { guide: ReviewGuideDto; conversa
     const first = guide.steps.findIndex((_, index) => !guide.read.includes(index))
     return new Set(first === -1 ? [] : [first])
   })
-  const [remarks, setRemarks] = useState(() => readRemarks(guide))
+  const [remarks, setRemarks] = useState(() => readRemarks(guideRemarksKey(guide)))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // One identifier until the send succeeds: a retry after a lost answer must not post twice.
@@ -105,14 +98,9 @@ function Steps({ guide, conversation, stale }: { guide: ReviewGuideDto; conversa
   const change = (next: ReviewRemarks) => {
     attempt.current = null
     setRemarks(next)
-    storeRemarks(guide, next)
+    storeRemarks(guideRemarksKey(guide), next)
   }
-  const save = (path: string, line: DiffLine, comment: string) => {
-    const next = { ...remarks }
-    if (comment.trim()) next[remarkKey(path, line)] = { path, line, comment: comment.trim() }
-    else delete next[remarkKey(path, line)]
-    change(next)
-  }
+  const save = (path: string, line: DiffLine, comment: string) => change(withRemark(remarks, path, line, comment))
   const toggle = (index: number) => setOpen((current) => {
     const next = new Set(current)
     if (!next.delete(index)) next.add(index)
@@ -323,90 +311,9 @@ function FileLines({ guideId, file, excerpts, remarking }: { guideId: string; fi
   return (
     <>
       {blocks.length === 0 ? <p className={note}>{t(parsed?.status === 'binary' ? 'changes.file.binary' : 'git.changes.diffEmpty')}</p> : null}
-      {blocks.map((lines, index) => <CodeBlock key={index} path={file.path} lines={lines} remarking={remarking} divided={index > 0} />)}
+      {blocks.map((lines, index) => <RemarkableLines key={index} path={file.path} lines={lines} remarking={remarking} divided={index > 0} />)}
       {data.truncated && !excerpts ? <p className="sg-notice sg-notice-caution sg-notice-message px-2.5 py-1.5 text-[0.6875rem]">{t('changes.diff.truncated')}</p> : null}
     </>
-  )
-}
-
-function CodeBlock({ path, lines, remarking, divided }: { path: string; lines: DiffLine[]; remarking: Remarking; divided: boolean }) {
-  const t = useTranslate()
-  const ready = useHighlighterReady()
-  const language = ready ? languageFromPath(path) : ''
-  const [editing, setEditing] = useState<string | null>(null)
-  const { remarks, save } = remarking
-
-  return (
-    // A container, so that a remark keeps the visible width while the code scrolls under it.
-    <div className={cx('@container overflow-x-auto', divided && 'border-t-4 border-line')}>
-      <div className="w-max min-w-full font-mono text-[0.6875rem] leading-5">
-        {lines.map((line, index) => {
-          const key = remarkKey(path, line)
-          const number = line.after ?? line.before
-          const remark = remarks[key]
-          const tone = editing === key ? 'bg-accent-wash' : line.kind === 'added' ? 'bg-positive/12' : line.kind === 'removed' ? 'bg-critical/12' : null
-          const code = (
-            <>
-              <span className="w-10 shrink-0 pr-2 text-right text-ink-faint/80 select-none">{number}</span>
-              <span className="pr-3 whitespace-pre text-ink-soft">{diffMarker(line)}{' '}<DiffCode text={line.text} language={language} /></span>
-            </>
-          )
-          return (
-            <Fragment key={index}>
-              {save && number !== null && line.kind !== 'meta' ? (
-                <button
-                  type="button"
-                  aria-label={t(line.after === null ? 'review.remark.onRemoved' : 'review.remark.on', { line: number })}
-                  aria-expanded={editing === key}
-                  onClick={() => setEditing((current) => (current === key ? null : key))}
-                  className={cx('flex w-full text-left hover:bg-accent-wash focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-6', tone)}
-                >
-                  {code}
-                </button>
-              ) : <div className={cx('flex', tone)}>{code}</div>}
-              {editing === key ? (
-                <RemarkEditor
-                  initial={remark?.comment ?? ''}
-                  onCancel={() => setEditing(null)}
-                  onSave={(comment) => { save?.(path, line, comment); setEditing(null) }}
-                />
-              ) : remark ? (
-                <div className="sticky left-0 flex w-[100cqw] items-start gap-2 border-y border-line bg-surface py-1.5 pr-1 pl-2.5 font-sans text-[0.8125rem] leading-snug">
-                  <span className="min-w-0 flex-1 py-1 break-words whitespace-pre-line">{remark.comment}</span>
-                  <IconButton size="sm" label={t('review.remark.remove')} onClick={() => save?.(path, line, '')}><X size={14} /></IconButton>
-                </div>
-              ) : null}
-            </Fragment>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-function RemarkEditor({ initial, onCancel, onSave }: { initial: string; onCancel: () => void; onSave: (comment: string) => void }) {
-  const t = useTranslate()
-  const [text, setText] = useState(initial)
-  return (
-    <div className="sticky left-0 w-[100cqw] border-y border-line bg-surface p-2 font-sans">
-      <textarea
-        autoFocus
-        rows={2}
-        value={text}
-        aria-label={t('review.remark.label')}
-        placeholder={t('review.remark.label')}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') { event.stopPropagation(); onCancel() }
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); onSave(text) }
-        }}
-        className="block w-full resize-y rounded-md border border-line-strong bg-canvas px-2 py-1.5 text-base text-ink placeholder:text-ink-faint focus-visible:outline-2 focus-visible:outline-accent md:text-[0.8125rem]"
-      />
-      <div className="mt-1.5 flex justify-end gap-1.5">
-        <Button size="sm" variant="ghost" onClick={onCancel}>{t('dialog.cancel')}</Button>
-        <Button size="sm" disabled={!text.trim() && !initial} onClick={() => onSave(text)}>{t('review.remark.add')}</Button>
-      </div>
-    </div>
   )
 }
 

@@ -115,6 +115,7 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 | **Activity** | Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall ([session-wall](session-wall.md)). |
 | **Notifications** | Messages from Sillage and from your automations, read or not. |
 | **Discussions** | Conversations held outside any project. |
+| **Pull requests** | GitHub pull requests that await your review, in every repository: [review-pull-requests](review-pull-requests.md). A number badge counts them. |
 | Your projects | One mark per project. Right-click a mark for **Project settings** and **Remove from the rail**. Drag marks to reorder them. |
 | **Add to the rail** | Choose which projects the rail keeps, or create one (**New project**). A project opened this way and not kept stays in the rail until you pick another space. |
 | **More** | The entries you keep out of view (table below). A dot shows news inside, such as the radio playing or a benchmark waiting, and the entry shows as current while one of its pages is open. |
@@ -131,7 +132,7 @@ By default, **More** holds these entries:
 | **Monitoring** | One full-width page with a tab each for **Consumption**, **Resources** and **Services**: [consumption](consumption.md) and [services-and-resources](services-and-resources.md). |
 | **Appearance** | A panel with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). Chosen from **More**, it opens beside the menu. |
 
-These five and **Discussions** can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, **Discussions**, **Benchmarks** and **Automations** sit under **Notifications**; **Radio**, **Monitoring** and **Appearance** sit above **More**.
+These five, **Discussions** and **Pull requests** can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, **Discussions**, **Pull requests**, **Benchmarks** and **Automations** sit under **Notifications**; **Radio**, **Monitoring** and **Appearance** sit above **More**.
 
 On a wide screen, pressing the space you are already in folds its column; press again to show it. The shortcut is <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on a Mac). The column can be dragged wider or narrower.
 
@@ -142,6 +143,7 @@ The column lists what the selected space holds. **Monitoring** and **Settings** 
 - ****Activity****: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
 - ****Notifications****: the messages, with buttons to mark all read, delete read ones and open the notification settings.
 - ****Discussions****: personal conversations, plus **Personal memory** and **Discussion folders**.
+- ****Pull requests****: those to review, yours, and every open one, grouped by project ([review-pull-requests](review-pull-requests.md)).
 - ****Benchmarks****: your model comparisons ([benchmarks](benchmarks.md)).
 - ****Automations****: your personal automations, then those of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
 - **A project**: its name and folder at the top, a menu of project actions, then the **views bar**, then the sessions.
@@ -154,6 +156,7 @@ A row of icons under the project name. Each has a tooltip, and most show a count
 | --- | --- |
 | **Board** | The project's cards: [board](board.md). The figure counts open cards, in amber when some await review. |
 | **Worktrees** | Appears once the project has extra worktrees: [worktrees](worktrees.md). |
+| **Pull requests** | Appears when the project's origin is on GitHub: [review-pull-requests](review-pull-requests.md). The figure counts those awaiting your review. |
 | **Automations** | The project's scheduled tasks and automations: [scheduled-tasks](scheduled-tasks.md). |
 | **Settings** | The project's settings. Members see them read-only. |
 
@@ -3720,6 +3723,57 @@ The **Decisions** page lists what is **Pending** and, under
 [activity and notifications](activity-and-notifications.md).
 
 
+## Review GitHub pull requests
+
+> Find the pull requests that await your review across all your repositories, read them, comment on lines and send your verdict without leaving Sillage.
+
+- Where: **Pull requests** (address in Sillage `/pulls`)
+- Where: **Project views › Pull requests** (address in Sillage `/p/:project/pulls`)
+- Where: **Settings › Git access** (address in Sillage `/settings/git`)
+- Who: Each account reads and answers with its own GitHub token, so you see what GitHub shows you and reviews go out under your name.
+- Editions: Desktop and Server
+
+**Pull requests**, in the rail, gathers what your colleagues ask you to read, in every repository at once. A repository without a project in Sillage counts too. Read the discussion and the files, write remarks on lines, then send everything as one review.
+
+To have a session follow a pull request it opened and fix what fails, see [Watch GitHub pull requests](pull-requests.md).
+
+### Connect GitHub
+
+Open **Settings › Git access** and add a github.com token. A classic token needs the `repo` scope. A fine-grained token needs, for each repository you review, write access to pull requests and read access to checks and commit statuses. Merging also needs write access to contents. If your organization uses single sign-on, authorize the token for it on GitHub: until then its pull requests are missing and the list says so.
+
+### Find what to review
+
+| List | What it holds |
+| --- | --- |
+| **To review** | Pull requests that ask for your review, by name or through a team, and those that received commits since you last commented or requested changes. The rail shows how many. |
+| **Mine** | Your open pull requests, with what holds each one back: conflicts, failed checks, requested changes. |
+| **All** | Every open pull request of your projects' repositories, and the two lists above. |
+
+Rows are grouped by project. **Search pull requests** finds one by title, author, branch, number or repository. The lists refresh about every three minutes while Sillage is open; **Refresh from GitHub** asks again now.
+
+A project whose `origin` is on GitHub also has a **Pull requests** view under its name, limited to its repository.
+
+### Read and send a review
+
+1. Open a pull request. **Discussion** shows its checks, its description and what was said, oldest first. Reply to a thread there, or add a general comment: both go out at once.
+2. Open **Files** and click a line to write a remark. Remarks others left on a line show under it.
+3. Your remarks stay on this device until you send them, even after a reload. The bottom bar counts them.
+4. Click **Finish my review**, add a message if you wish, then choose **Comment**, **Approve** or **Request changes**. GitHub wants a message for the last one.
+
+A review is attached to the commit you read. If new commits arrive meanwhile, Sillage refuses to approve them unread. A remark whose line has changed goes in the message instead.
+
+### Merge your own
+
+On your own pull request, **Merge** asks for confirmation, then lets GitHub apply the repository's rules, method and merge queue. The button needs write access, and stays off for a draft or a conflict. When a session follows the pull request, **Open session** at the top leads to it.
+
+### What it does not do
+
+- Only github.com is supported.
+- GitHub gives no diff for binary or very large files. Those link to GitHub.
+- Marking a thread resolved, editing a comment and changing labels or reviewers stay on GitHub.
+- To hide it all, turn off **Pull requests** in **Settings › Features**. Watches keep running: they have their own switch.
+
+
 ## Watch GitHub pull requests
 
 > Have the session that opened a PR fix a failed check, resolve a conflict or respond to a review, and decide who merges.
@@ -4632,6 +4686,7 @@ Agents keep their tools when you hide a feature. Five switches also stop work on
 
 | Feature | When it is off |
 | --- | --- |
+| **Pull requests** | Its entry leaves the rail, its view leaves the project column, and its commands leave the palette. |
 | **Benchmarks** | Its entry leaves the rail (or its **More** menu), and its commands leave the palette. |
 | **Consumption**, **Services**, **Resources** | Their tab leaves the **Monitoring** page, and their commands leave the palette. With all three off, **Monitoring** leaves the rail. |
 | **Radio** | Its button leaves the rail (or its **More** menu) and the music stops. |

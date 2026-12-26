@@ -2,13 +2,15 @@ import { useId, type ReactNode } from 'react'
 import { cx } from './cx'
 
 /** Sections of one panel, each reachable without scrolling past another. Arrow keys move between tabs. */
-export function Tabs<T extends string>({ label, tabs, value, onChange, pinned = true, children }: {
+export function Tabs<T extends string>({ label, tabs, value, onChange, pinned = true, dense = false, children }: {
   label: string
   tabs: { value: T; label: string }[]
   value: T
   onChange: (value: T) => void
   /** Keeps the tab list in view while its panel scrolls. Off where the panel is the whole page: there the list would cover what is being read. */
   pinned?: boolean
+  /** For a navigation column, where the page's own size would wrap short labels. */
+  dense?: boolean
   children: ReactNode
 }) {
   const id = useId()
@@ -34,7 +36,8 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, pinned = 
           onChange(nextTab.value)
           document.getElementById(`${id}-${nextTab.value}`)?.focus()
         }}
-        className={cx('min-h-12 border-b-2 px-1 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm',
+        className={cx('border-b-2 px-1 py-2 text-xs font-medium transition-colors',
+          dense ? 'min-h-10 pointer-coarse:min-h-12' : 'min-h-12 sm:px-3 sm:text-sm',
           value === tab.value ? 'border-accent text-accent' : 'border-transparent text-ink-faint hover:text-ink')}>
         {tab.label}
       </button>)}

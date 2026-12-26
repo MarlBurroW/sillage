@@ -20,6 +20,7 @@ Chaque entrée du rail fait une seule chose : elle choisit un espace. Survole un
 | **Activité** | Toutes les sessions en cours ou qui t’attendent, tous projets confondus. Une pastille chiffrée compte ce qui attend une réponse. Sur un écran large, la page à côté devient le mur des sessions ([session-wall](session-wall.md)). |
 | **Notifications** | Les messages de Sillage et de tes automatisations, lus ou non. |
 | **Discussions** | Les conversations tenues hors de tout projet. |
+| **Pull requests** | Les pull requests GitHub qui attendent ta revue, dans tous les dépôts : [review-pull-requests](review-pull-requests.md). Une pastille chiffrée les compte. |
 | Tes projets | Une pastille par projet. Clic droit sur une pastille pour **Réglages du projet** et **Retirer du rail**. Glisse les pastilles pour les réordonner. |
 | **Ajouter au rail** | Choisir les projets que garde le rail, ou en créer un (**Nouveau projet**). Un projet ouvert ainsi sans être gardé reste dans le rail jusqu’à ce que tu choisisses un autre espace. |
 | **Plus** | Les entrées que tu gardes hors de vue (tableau ci-dessous). Un point signale du nouveau dedans, comme la radio qui joue ou un benchmark qui attend, et l’entrée est marquée comme courante quand une de ses pages est ouverte. |
@@ -36,7 +37,7 @@ Par défaut, **Plus** contient ces entrées :
 | **Supervision** | Une seule page en pleine largeur, avec un onglet pour **Consommation**, un pour **Ressources** et un pour **Services** : [consumption](consumption.md) et [services-and-resources](services-and-resources.md). |
 | **Apparence** | Un panneau avec les principaux réglages d’apparence, pas un espace : [appearance-and-preferences](appearance-and-preferences.md#depuis-le-rail). Choisi dans **Plus**, il s’ouvre à côté du menu. |
 
-Ces cinq entrées et **Discussions** peuvent rester visibles ou être rangées ([plus bas](#choisir-ce-qui-reste-visible)). Gardées visibles, **Discussions**, **Benchmarks** et **Automatisations** se placent sous **Notifications** ; **Radio**, **Supervision** et **Apparence** au-dessus de **Plus**.
+Ces cinq entrées, **Discussions** et **Pull requests** peuvent rester visibles ou être rangées ([plus bas](#choisir-ce-qui-reste-visible)). Gardées visibles, **Discussions**, **Pull requests**, **Benchmarks** et **Automatisations** se placent sous **Notifications** ; **Radio**, **Supervision** et **Apparence** au-dessus de **Plus**.
 
 Sur un écran large, appuyer sur l’espace où tu es déjà replie sa colonne ; appuie encore pour la rouvrir. Le raccourci est <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> sur Mac). On peut aussi élargir ou rétrécir la colonne en la faisant glisser.
 
@@ -47,6 +48,7 @@ La colonne liste ce que contient l’espace choisi. **Supervision** et **Paramè
 - ****Activité**** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne ouvre cette session par-dessus le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
 - ****Notifications**** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
 - ****Discussions**** : les conversations personnelles, plus **Mémoire personnelle** et **Dossiers des discussions**.
+- ****Pull requests**** : celles à relire, les tiennes et toutes celles ouvertes, groupées par projet ([review-pull-requests](review-pull-requests.md)).
 - ****Benchmarks**** : tes comparaisons de modèles ([benchmarks](benchmarks.md)).
 - ****Automatisations**** : tes automatisations personnelles, puis celles de tous les projets, sous leur projet ([scheduled-tasks](scheduled-tasks.md#trouver-une-automatisation)).
 - **Un projet** : son nom et son dossier en haut, un menu d’actions du projet, puis la **barre des vues**, puis les sessions.
@@ -59,6 +61,7 @@ Une rangée d’icônes sous le nom du projet. Chacune a une infobulle, et la pl
 | --- | --- |
 | **Board** | Les cartes du projet : [board](board.md). Le chiffre compte les cartes ouvertes, en ambre quand certaines attendent une relecture. |
 | **Worktrees** | Apparaît dès que le projet a des worktrees en plus : [worktrees](worktrees.md). |
+| **Pull requests** | Apparaît quand l’origine du projet est sur GitHub : [review-pull-requests](review-pull-requests.md). Le chiffre compte celles qui attendent ta revue. |
 | **Automatisations** | Les tâches planifiées et les automatisations du projet : [scheduled-tasks](scheduled-tasks.md). |
 | **Réglages** | Les réglages du projet. Les membres les voient en lecture seule. |
 

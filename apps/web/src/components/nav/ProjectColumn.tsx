@@ -1,5 +1,5 @@
 import type { ProjectDto } from '@sillage/protocol'
-import { Archive, CalendarClock, ChevronRight, Folder, FolderGit2, FolderPlus, Minus, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban, SquareTerminal, Users, X } from 'lucide-react'
+import { Archive, CalendarClock, ChevronRight, Folder, FolderGit2, FolderPlus, GitPullRequestArrow, Minus, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban, SquareTerminal, Users, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAllConversations } from '../../lib/conversations'
@@ -21,6 +21,7 @@ import { Tooltip } from '../ui/Tooltip'
 import { IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
 import { ColumnHead, ColumnHeading, NewConversationLink, useNavChrome } from './chrome'
 import { useFeatures } from '../../lib/features'
+import { usePullRequestInbox } from '../../lib/pull-request-inbox'
 import { ProjectMenuItems } from './ProjectMenuItems'
 import { SessionRow, type FavoriteMutation } from './SessionRow'
 import { RenameInput } from './shared'
@@ -152,6 +153,8 @@ function ViewBar({ project, onWorktrees, onSettings }: { project: ProjectDto; on
   const features = useFeatures()
   const { data: trees } = useWorktreeStatuses(project.id)
   const { data: schedules, isPending: schedulesPending } = useSchedules()
+  const { data: pulls } = usePullRequestInbox(features('pullRequests'))
+  const toReview = pulls?.toReview.filter((pull) => pull.projectId === project.id).length ?? 0
   const review = project.cardCounts.review ?? 0
   const open = (project.cardCounts.todo ?? 0) + (project.cardCounts.in_progress ?? 0) + review
   const boardDetail = open > 0
@@ -174,6 +177,10 @@ function ViewBar({ project, onWorktrees, onSettings }: { project: ProjectDto; on
         figure={review > 0 ? <span className="nav-view-figure" data-tone="caution">{review}</span> : open > 0 ? <span className="nav-view-figure">{open}</span> : null} /> : null}
       {trees && trees.worktrees.length > 0 && features('worktrees') ? <ViewCell to={`/p/${project.id}#worktrees`} current={onWorktrees} icon={<FolderGit2 size={15} />} label={t('shell.project.worktrees')} detail={treesDetail}
         figure={done > 0 ? <span className="nav-view-figure" data-tone="positive">{done}</span> : <span className="nav-view-figure">{active}</span>} /> : null}
+      {/* Only where the project's origin is on GitHub: elsewhere the view would always be empty. */}
+      {features('pullRequests') && pulls?.projects.includes(project.id) ? <ViewCell to={`/p/${project.id}/pulls`} icon={<GitPullRequestArrow size={15} />} label={t('pulls.title')}
+        detail={toReview > 0 ? t(toReview > 1 ? 'pulls.rail.many' : 'pulls.rail.one', { count: toReview }) : undefined}
+        figure={toReview > 0 ? <span className="nav-view-figure" data-tone="caution">{toReview}</span> : null} /> : null}
       {features('schedules') ? <ViewCell to={`/p/${project.id}/schedules`} icon={<CalendarClock size={15} />} label={t('schedule.sidebar.heading')} detail={tasksDetail}
         figure={tasks ? (tasks.length > 0 ? <span className="nav-view-figure">{tasks.length}</span> : null) : schedulesPending ? <Skeleton className="h-3 w-3" /> : null} /> : null}
       {/* Members open it too: the page shows them the configuration they work under, read-only. */}

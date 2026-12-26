@@ -123,6 +123,7 @@
       "pages": [
         "scheduled-tasks",
         "webhooks-and-issues",
+        "review-pull-requests",
         "pull-requests",
         "activity-and-notifications",
         "api-and-external-mcp"

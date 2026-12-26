@@ -38,6 +38,8 @@ const ReleaseNotesSection = lazyWithReload(() => import('./routes/ReleaseNotesSe
 // must stay under the PWA precache limit, and every lazy chunk is precached all the same.
 const DiscussionFilesPage = lazyWithReload(() => import('./routes/DiscussionFilesPage').then((module) => ({ default: module.DiscussionFilesPage })))
 const PersonalMemoryPage = lazyWithReload(() => import('./routes/PersonalMemoryPage').then((module) => ({ default: module.PersonalMemoryPage })))
+const PullRequestsPage = lazyWithReload(() => import('./routes/PullRequestsPage').then((module) => ({ default: module.PullRequestsPage })))
+const PullRequestPage = lazyWithReload(() => import('./routes/PullRequestsPage').then((module) => ({ default: module.PullRequestPage })))
 const BenchmarksPage = lazyWithReload(() => import('./routes/BenchmarksPage').then((module) => ({ default: module.BenchmarksPage })))
 const ResourcesPage = lazyWithReload(() => import('./routes/ResourcesPage').then((module) => ({ default: module.ResourcesPage })))
 const ServicesPage = lazyWithReload(() => import('./routes/ServicesPage').then((module) => ({ default: module.ServicesPage })))
@@ -203,6 +205,8 @@ export function App() {
           <Route path="/discussions/files" element={<Suspense fallback={null}><DiscussionFilesPage /></Suspense>} />
           <Route path="/discussions/memory" element={<Suspense fallback={null}><PersonalMemoryPage /></Suspense>} />
           <Route path="/discussions/:conversationId" element={<ConversationPage key="personal" />} />
+          <Route path="/pulls" element={<Suspense fallback={null}><PullRequestsPage /></Suspense>} />
+          <Route path="/pulls/:owner/:name/:number" element={<Suspense fallback={null}><PullRequestPage /></Suspense>} />
           <Route path="/benchmarks" element={<Suspense fallback={null}><BenchmarksPage /></Suspense>} />
           <Route path="/benchmarks/new" element={<Suspense fallback={null}><NewBenchmarkPage /></Suspense>} />
           <Route path="/benchmarks/:id" element={<Suspense fallback={null}><BenchmarkPage /></Suspense>} />
@@ -219,6 +223,8 @@ export function App() {
           <Route path="/wall" element={<Suspense fallback={null}><WallPage /></Suspense>} />
           <Route path="/p/:projectId" element={<ProjectPage />} />
           <Route path="/p/:projectId/board" element={<BoardPage />} />
+          <Route path="/p/:projectId/pulls" element={<Suspense fallback={null}><PullRequestsPage /></Suspense>} />
+          <Route path="/p/:projectId/pulls/:number" element={<Suspense fallback={null}><PullRequestPage /></Suspense>} />
           <Route path="/p/:projectId/schedules" element={<Suspense fallback={null}><SchedulePage /></Suspense>} />
           <Route path="/p/:projectId/schedules/:taskId" element={<Suspense fallback={null}><AutomationPage /></Suspense>} />
           {/* Before ID routes so new is not mistaken for a conversation. */}

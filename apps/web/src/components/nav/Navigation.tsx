@@ -10,6 +10,8 @@ import { automationCounts, useSchedules } from '../../lib/schedules'
 import { useAllConversations, useToggleFavorite } from '../../lib/conversations'
 import { useRefreshLists, useStatusFeed } from '../../lib/conversation-status'
 import { useTranslate } from '../../lib/i18n'
+import { useFeature } from '../../lib/features'
+import { usePullRequestInbox } from '../../lib/pull-request-inbox'
 import { useNotificationInbox } from '../../lib/notifications'
 import { useCapability } from '../../lib/instance'
 import { hasColumn, projectOfSpace, routeSpace, useNavSpace, type NavSpace } from '../../lib/nav-space'
@@ -35,6 +37,7 @@ import { DiscussionsColumn } from './DiscussionsColumn'
 import { NavRail } from './NavRail'
 import { NotificationsColumn } from './NotificationsColumn'
 import { ProjectColumn } from './ProjectColumn'
+import { PullsColumn } from './PullsColumn'
 import { ProjectsDialog } from './ProjectsDialog'
 import { tourAnchor } from '../tour/anchors'
 
@@ -111,6 +114,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
   const waitingRuns = useWaitingRuns(benchmarks)
   // Its own entry only: runs are not followed sessions, so Activity's total leaves them out.
   const { data: schedules } = useSchedules()
+  const { data: pulls } = usePullRequestInbox(useFeature('pullRequests'))
   const total: ActivityCounts = { awaiting: activity.awaiting.length + pending.length + waitingRuns.length + (cutSessions ? 1 : 0), running: activity.running.length + runningBenchmarks.length, unread: activity.unread.length }
   const openId = openProjectThread ?? openDiscussion
   useTabTitle({ awaiting: total.awaiting, title: conversations?.find((entry) => entry.id === openId)?.title ?? null, openId })
@@ -186,6 +190,7 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
           benchmarks={{ awaiting: waitingRuns.length, running: runningBenchmarks.length, unread: 0 }}
           automations={automationCounts(schedules)}
           personal={activity.personal}
+          pulls={pulls?.toReview.length ?? 0}
           rail={rail}
           countsOf={countsOf}
           hidden={hidden}
@@ -217,6 +222,8 @@ export function Navigation({ wide, onNavigate, onClose, onSearch }: {
               <NotificationsColumn unread={messages.length} />
             ) : listed === 'discussions' ? (
               <DiscussionsColumn conversations={conversations ?? []} toggleFavorite={toggleFavorite} />
+            ) : listed === 'pulls' ? (
+              <PullsColumn />
             ) : listed === 'benchmarks' ? (
               <BenchmarksColumn />
             ) : listed === 'automations' ? (
