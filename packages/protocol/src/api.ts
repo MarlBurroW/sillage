@@ -1135,6 +1135,8 @@ export type CliInstallStateDto =
        */
       fetched: number
       current: string | null
+      /** What follows the download of an added agent: its install scripts, which `current` names, then its check. */
+      stage?: 'scripts' | 'check'
     }
   | { status: 'failed'; version: string; error: string; code?: string; params?: Record<string, string | number> }
 

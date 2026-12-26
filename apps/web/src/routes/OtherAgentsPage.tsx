@@ -1,10 +1,12 @@
-import { ArchiveRestore, Bot, Plus, ShieldCheck } from 'lucide-react'
+import { ArchiveRestore, Bot, Plus, ShieldCheck, Terminal } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { AcpRemovedAgentDto } from '@sillage/protocol'
 import { AgentIcon } from '../components/AgentIcon'
 import { AgentList } from '../components/acp-agents/AgentList'
 import { CommandDialog } from '../components/acp-agents/CommandDialog'
+import { InstallDialog } from '../components/acp-agents/InstallDialog'
+import { RegistryDialog } from '../components/acp-agents/RegistryDialog'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { Button, EmptyState, Tabs } from '../components/ui'
 import { LoadError } from '../components/ui/Loading'
@@ -20,8 +22,9 @@ export function OtherAgentsPage() {
   const isAdmin = me?.isAdmin === true
   const { data, error, refetch } = useAcpAgents(isAdmin)
   const [params, setParams] = useSearchParams()
-  /** What the dialog is open for: a new agent, or the removed one it brings back. */
-  const [adding, setAdding] = useState<AcpRemovedAgentDto | 'new' | null>(null)
+  /** How an agent is being added, or a removed one brought back. */
+  const [adding, setAdding] = useState<{ from: 'registry' | 'command'; removed?: AcpRemovedAgentDto } | null>(null)
+  const close = () => setAdding(null)
 
   if (!isAdmin) {
     return <EmptyState icon={<ShieldCheck size={22} />} title={t('secrets.adminOnly.title')} description={t('acp.settings.adminOnly')} />
@@ -34,7 +37,10 @@ export function OtherAgentsPage() {
   return (
     <div className="flex flex-col gap-4">
       <SettingsHeader title={t('acp.settings.title')} description={t('acp.settings.description')} hint={t('acp.settings.hint')}
-        action={<Button size="sm" icon={<Plus size={15} />} onClick={() => setAdding('new')}>{t('acp.list.add')}</Button>} />
+        action={<>
+          <Button size="sm" icon={<Plus size={15} />} onClick={() => setAdding({ from: 'registry' })}>{t('acp.list.registry')}</Button>
+          <Button size="sm" variant="secondary" icon={<Terminal size={15} />} onClick={() => setAdding({ from: 'command' })}>{t('acp.list.add')}</Button>
+        </>} />
       {error && !data ? <LoadError layout="page" retry={refetch} /> : null}
       {data && data.removed.length > 0 ? (
         <Tabs label={t('acp.settings.title')} pinned={false} value={tab} onChange={(next) => setParams(next === 'added' ? {} : { section: next }, { replace: true })}
@@ -47,14 +53,17 @@ export function OtherAgentsPage() {
                     {t('acp.list.removedOn', { date: formatDate(agent.removedAt) })}
                     <span className="block">{t('acp.list.uses', { conversations: agent.conversations, tokens: agent.tokens, schedules: agent.schedules })}</span>
                   </span>}>
-                  <Button size="sm" variant="secondary" icon={<ArchiveRestore size={14} />} onClick={() => setAdding(agent)}>{t('acp.list.restore')}</Button>
+                  <Button size="sm" variant="secondary" icon={<ArchiveRestore size={14} />} onClick={() => setAdding({ from: agent.registryId ? 'registry' : 'command', removed: agent })}>{t('acp.list.restore')}</Button>
                 </SettingsRow>
               ))}
             </SettingsGroup>
           )}
         </Tabs>
       ) : added}
-      {adding ? <CommandDialog removed={adding === 'new' ? undefined : adding} onClose={() => setAdding(null)} /> : null}
+      {adding?.from === 'command' ? <CommandDialog removed={adding.removed} onClose={close} /> : null}
+      {adding?.from === 'registry' ? adding.removed?.registryId
+        ? <InstallDialog registryId={adding.removed.registryId} removed={adding.removed} onClose={close} onCommand={() => setAdding({ ...adding, from: 'command' })} />
+        : <RegistryDialog onClose={close} /> : null}
     </div>
   )
 }

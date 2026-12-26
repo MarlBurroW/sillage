@@ -472,7 +472,7 @@ test('a session says who answered and whether it opened, never its commands nor 
 
 const INSTALL: AcpInstall = {
   registryId: 'goose',
-  current: { version: '1.0.0', distribution: 'binary', directory: 'acp-goose/one', command: 'bin/goose', run: 'direct', nodeArgs: [], args: ['--stdio'], env: { FROM: 'registry' }, sha256: null, verified: true, consent: null, scripts: { packages: [], ran: false } },
+  current: { version: '1.0.0', distribution: 'binary', directory: 'acp-goose/one', command: 'bin/goose', run: 'direct', nodeArgs: [], args: ['--stdio'], env: { FROM: 'registry' }, sha256: null, verified: true, consent: null, scripts: { packages: [], ran: false }, leftOut: [] },
   previous: null,
 }
 const MARK = { viewBox: '0 0 24 24', color: null, paths: [{ d: 'M0 0h24v24H0z' }] }
@@ -526,7 +526,8 @@ test('removing an agent erases what started it, its own secrets and its folders,
   const { removedAt, updatedAt, ...left } = h.row()
   assert.equal(removedAt, updatedAt)
   assert.deepEqual(left, {
-    key: GOOSE, name: 'Goose', source: 'registry', enabled: true, launch: '{}', install: null, handshake: null, failure: null, revision: revision + 1,
+    // Its entry in the registry, for whoever restores it.
+    key: GOOSE, name: 'Goose', source: 'registry', enabled: true, launch: '{}', install: JSON.stringify({ registryId: 'goose', current: null, previous: null }), handshake: null, failure: null, revision: revision + 1,
     vendor: 'Block', description: 'An agent', website: 'https://example.test', mark: JSON.stringify(MARK), createdAt: 1,
   })
   assert.deepEqual([existsSync(join(h.root, GOOSE)), existsSync(join(h.root, '.check', GOOSE)), existsSync(join(h.root, '.check/acp-kimi'))], [false, false, true])
@@ -636,7 +637,7 @@ test('adding a removed agent again offers to restore it, with what would work ag
   assert.throws(() => h.agents.restore(GOOSE, 'Goose', LAUNCH), { code: 'agent_busy', status: 409 }, 'its folders are still being deleted')
   await removal
   const { removedAt } = h.row()
-  assert.deepEqual(h.agents.removed(), [{ key: GOOSE, name: 'Goose', source: 'command', removedAt, ...uses }])
+  assert.deepEqual(h.agents.removed(), [{ key: GOOSE, name: 'Goose', source: 'command', registryId: null, removedAt, ...uses }])
   assert.throws(() => h.agents.create('goose', LAUNCH), { code: 'agent_restorable', status: 409, params: { agent: 'Goose', key: GOOSE, ...uses } })
   assert.equal(h.db.select().from(acpAgents).all().length, 1)
   // The other answer is a key of its own; a token already names the next one.

@@ -27,9 +27,10 @@ export function AgentStateBadge({ state }: { state: AcpAgentState }) {
 
 /** The agents an administrator added. Each row leads to the agent's page, which holds its actions. */
 export function AgentList({ agents }: { agents: readonly AcpAgentDto[] }) {
+  const t = useTranslate()
   return (
     <SettingsGroup>
-      {agents.map(({ key, name, description, launch, state }) => (
+      {agents.map(({ key, name, vendor, description, launch, state, update }) => (
         <li key={key}>
           <Link to={cliSettingsPath(key)} className="flex min-h-14 items-center gap-3 px-5 py-2.5 transition-colors hover:bg-surface-high">
             <span aria-hidden className="flex size-5 shrink-0 items-center justify-center"><AgentIcon agent={key} size={18} /></span>
@@ -37,9 +38,10 @@ export function AgentList({ agents }: { agents: readonly AcpAgentDto[] }) {
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
                 <span className="min-w-0 truncate">{name}</span>
                 <AgentStateBadge state={state} />
+                {update ? <span className="shrink-0 whitespace-nowrap"><Badge tone="caution">{t('cliUpdates.available')}</Badge></span> : null}
               </span>
-              {description
-                ? <span className="line-clamp-2 text-xs text-ink-faint">{description}</span>
+              {description ?? vendor
+                ? <span className="line-clamp-2 text-xs break-words text-ink-faint">{description ?? vendor}</span>
                 : <span className="truncate font-mono text-xs text-ink-faint">{[launch.command, ...launch.args].join(' ')}</span>}
             </span>
             <ChevronRight size={16} className="shrink-0 text-ink-faint" />

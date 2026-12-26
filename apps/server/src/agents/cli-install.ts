@@ -27,8 +27,10 @@ interface InstallHooks {
   onInstalled?: (kind: BuiltinAgent) => Promise<void>
 }
 
+export type FailedInstall = Extract<CliInstallStateDto, { status: 'failed' }>
+
 /** Why an installation stopped, as its screen reads it. */
-export function failedInstall(version: string, err: unknown): CliInstallStateDto {
+export function failedInstall(version: string, err: unknown): FailedInstall {
   return {
     status: 'failed', version,
     error: (err instanceof Error ? err.message : String(err)).slice(0, MAX_ERROR_CHARS),

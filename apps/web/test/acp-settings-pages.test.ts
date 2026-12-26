@@ -100,12 +100,12 @@ test('the page of an agent that was removed, or never was, says so', () => {
 
 test('removed agents have a tab of their own, and none before there is one', () => {
   const page = (removed: AcpAgentListDto['removed'], at = '/') => text(html(createElement(OtherAgentsPage), clientOf({ isAdmin: true, removed }), at))
-  const kimi = { key: 'acp-kimi', name: 'Kimi', source: 'command', removedAt: 1, conversations: 3, tokens: 1, schedules: 2 } as const
+  const kimi = { key: 'acp-kimi', name: 'Kimi', source: 'command', registryId: null, removedAt: 1, conversations: 3, tokens: 1, schedules: 2 } as const
   assert.ok(!page([]).includes(translate('acp.list.removed')))
   const added = page([kimi])
   assert.ok(added.includes(translate('acp.list.removed')) && added.includes('Goose') && !added.includes('Kimi'), added)
   const removed = page([kimi], '/?section=removed')
-  assert.ok(removed.includes('Kimi') && removed.includes(translate('acp.list.uses', { conversations: 3, tokens: 1, schedules: 2 })) && !removed.includes('Goose'), removed)
+  assert.ok(removed.includes('Kimi') && removed.includes(text(translate('acp.list.uses', { conversations: 3, tokens: 1, schedules: 2 }))) && !removed.includes('Goose'), removed)
 })
 
 test('each of the four outcomes has its sentence, and a failure the stage it stopped at', () => {

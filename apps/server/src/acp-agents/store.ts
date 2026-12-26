@@ -15,13 +15,17 @@ import {
   type AgentMark,
 } from '@sillage/protocol'
 import { z } from 'zod'
+import type { FailedInstall } from '../agents/cli-install.js'
 import type { AcpSignInForm } from './service.js'
 
 /** An added agent as its row says. */
 export interface AcpAgent extends Omit<AcpAgentRow, 'launch' | 'install' | 'handshake' | 'failure' | 'mark'> {
   /** Null once removed, and when this version cannot read it: nothing starts then. */
   launch: AcpLaunch | null
+  /** Once removed, the entry it came from and no installation. */
   install: AcpInstall | null
+  /** Why the last installation did not go through, until the next one. */
+  installFailure: FailedInstall | null
   handshake: AcpHandshake | null
   /** Apart from the handshake, which administrators read: these stay on the server. */
   signInForms: AcpSignInForm[]
@@ -51,12 +55,20 @@ const installedVersionSchema = z.object({
   verified: z.boolean(),
   consent: z.object({ userId: z.string(), at: z.number() }).nullable(),
   scripts: z.object({ packages: z.array(z.string()), ran: z.boolean() }),
+  leftOut: z.array(z.string()),
 })
 
-const installSchema: Stored<AcpInstall> = z.object({
+const installSchema: Stored<AcpInstall & { failure: FailedInstall | null }> = z.object({
   registryId: z.string(),
   current: installedVersionSchema.nullable(),
   previous: installedVersionSchema.nullable(),
+  failure: z.object({
+    status: z.literal('failed'),
+    version: z.string(),
+    error: z.string(),
+    code: z.string().optional(),
+    params: z.record(z.union([z.string(), z.number()])).optional(),
+  }).nullable().default(null),
 })
 
 const handshakeSchema: Stored<AcpHandshake & Pick<AcpAgent, 'signInForms' | 'openingRefused'>> = z.object({
@@ -93,7 +105,7 @@ const handshakeSchema: Stored<AcpHandshake & Pick<AcpAgent, 'signInForms' | 'ope
     args: z.array(z.string()),
     env: z.record(z.string()),
   })),
-  openingRefused: z.boolean().default(false),
+  openingRefused: z.boolean(),
 })
 
 const failureSchema: Stored<AcpFailure> = z.object({
@@ -124,11 +136,14 @@ function readAgent(row: AcpAgentRow): AcpAgent {
   if (answered) ({ signInForms, openingRefused, ...handshake } = answered)
   // Emptied by the removal, not unreadable.
   const launch = row.removedAt === null ? column('launch', acpLaunchSchema) : null
-  const install = column('install', installSchema)
+  let install: AcpInstall | null = null
+  let installFailure: FailedInstall | null = null
+  const installed = column('install', installSchema)
+  if (installed) ({ failure: installFailure, ...install } = installed)
   const mark = column('mark', agentMarkSchema)
   const failure = column('failure', failureSchema)
   return {
-    ...row, launch, install, handshake, signInForms, openingRefused, mark, unreadable: unreadable.length > 0,
+    ...row, launch, install, installFailure, handshake, signInForms, openingRefused, mark, unreadable: unreadable.length > 0,
     failure: failure ?? (unreadable.length === 0 ? null : {
       at: row.updatedAt, code: 'acp_start_failed', stage: 'command', message: `This version of Sillage cannot read what is stored for this agent (${unreadable.join(', ')}).`, stderr: '',
     }),

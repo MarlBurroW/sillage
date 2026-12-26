@@ -173,6 +173,7 @@
     "test:added-agents-places-ui": "node scripts/added-agents-places-ui-check.mjs",
     "test:acp-agents-ui": "node scripts/acp-agents-ui-check.mjs",
     "test:acp-sign-in-ui": "node scripts/acp-sign-in-ui-check.mjs",
+    "test:acp-registry-ui": "node scripts/acp-registry-ui-check.mjs",
     "test:draft-account-gauges-ui": "node scripts/draft-account-gauges-ui-check.mjs",
     "test:draft-account-ui": "node scripts/draft-account-ui-check.mjs",
     "test:exports-ui": "node scripts/conversation-export-ui-check.mjs",

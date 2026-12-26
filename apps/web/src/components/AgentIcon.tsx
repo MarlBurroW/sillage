@@ -1,4 +1,4 @@
-import { fitInitials, type AgentKind } from '@sillage/protocol'
+import { fitInitials, type AgentKind, type AgentMark } from '@sillage/protocol'
 import { agentMeta } from '../lib/agent-identities'
 
 /**
@@ -14,6 +14,11 @@ import { agentMeta } from '../lib/agent-identities'
 export function AgentIcon({ agent, size = 14, color }: { agent: AgentKind; size?: number; color?: string }) {
   const { label, mark, initials = '' } = agentMeta(agent)
   if (!mark && !initials) return <span aria-label={label} className="inline-block rounded-full bg-current opacity-40" style={{ width: size * 0.6, height: size * 0.6, margin: size * 0.2 }} />
+  return <AgentDrawing label={label} mark={mark} initials={initials} size={size} color={color} />
+}
+
+/** The same for an agent that is not here yet: its mark, or the initials of its name. */
+export function AgentDrawing({ label, mark, initials, size, color }: { label: string; mark: AgentMark | null | undefined; initials: string; size: number; color?: string }) {
   const ink = color ?? mark?.color ?? 'currentColor'
   return (
     <span aria-label={label} className="inline-flex">

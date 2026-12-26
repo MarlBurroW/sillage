@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -19,7 +20,13 @@ const LOGOS_AT_ONCE = 6
 /** Opening the page twice in an hour asks the registry once. */
 export const REGISTRY_MAX_AGE_MS = 60 * 60 * 1000
 
-const addressSchema = z.string().refine((value) => URL.canParse(value) && new URL(value).protocol === 'https:')
+/** As it is requested: a page then shows the host and the path without a character that passes for another. */
+const addressSchema = z.string().refine((value) => URL.canParse(value) && new URL(value).protocol === 'https:').transform((value) => new URL(value).href)
+/**
+ * A few words shown beside what Sillage says: one line, no character nobody sees, and an end. Some of those are
+ * letters and symbols: the Hangul filler U+3164, the empty Braille cell U+2800.
+ */
+const wordsSchema = (max: number) => z.string().transform((text) => text.replaceAll(/[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]+/gu, ' ').trim().slice(0, max))
 /** Held to the rules of a command somebody typed: Node starts nothing with a null character in one of them. */
 const { command, args, env } = acpLaunchSchema.shape
 const packageSchema = z.object({ package: z.string(), args, env })
@@ -33,11 +40,11 @@ const PYTHON_PACKAGE = /^[a-z\d][\w.-]*(?:==|@)(.+)$/i
 const entrySchema = z.object({
   id: z.string().regex(/^[a-z\d][a-z\d-]{0,63}$/),
   /** Becomes the agent's name, within the limit of a typed one. A character nobody sees could make it another's. */
-  name: z.string().trim().min(1).max(60).regex(/^[^\p{C}\p{Zl}\p{Zp}]*$/u),
+  name: z.string().trim().min(1).max(60).regex(/^[^\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]*$/u),
   version: z.string().max(64).regex(VERSION),
-  description: z.string().default(''),
-  authors: z.array(z.string()).default([]),
-  license: z.string().nullable().default(null),
+  description: wordsSchema(500).default(''),
+  authors: z.array(wordsSchema(100)).transform((authors) => authors.filter(Boolean).slice(0, 10)).default([]),
+  license: wordsSchema(100).nullable().default(null),
   website: addressSchema.nullable().default(null),
   repository: addressSchema.nullable().default(null),
   icon: addressSchema.nullable().default(null),
@@ -229,6 +236,10 @@ export function installOn({ system, uv, bzip2 }: InstallHost, { binary, npx, uvx
   if (uvx && uv) return by({ kind: 'uvx', verified: true, ...uvx })
   return { way: null, unavailable: uvx ? 'uv_missing' : obstacle }
 }
+
+/** What an administrator agrees to: what would be installed here, how it would start and who publishes it. */
+export const fingerprintOf = ({ version, authors }: RegistryEntry, way: InstallWay): string =>
+  createHash('sha256').update(JSON.stringify([version, authors, way])).digest('hex')
 
 /** What an agent keeps of the entry it was installed from; a logo that did not come leaves the former one. */
 export const describedBy = ({ description, authors, website, logo }: RegistryEntry) =>

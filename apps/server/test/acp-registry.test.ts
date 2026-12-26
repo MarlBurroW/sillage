@@ -11,7 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { eq } from 'drizzle-orm'
 import { acpAgents } from '@sillage/db'
 import type { AcpAgentListDto, AcpRegistryDto } from '@sillage/protocol'
-import { AcpRegistry, installHost, registryEntryDto, type InstallHost } from '../src/acp-agents/registry.js'
+import { AcpRegistry, installHost, registryEntryDto, type InstallHost, type RegistryEntry } from '../src/acp-agents/registry.js'
 import { acpRoutes, GOOSE } from './acp-routes-support.js'
 
 interface PublishedEntry {
@@ -114,7 +114,7 @@ test('an entry that does not validate is left out, alone', async (t) => {
     // npm and uv would choose which one that is, or take it for a file.
     ...['latest', '1', '1.0', '1.x', '1.0.x', '^1.0.0', '1.0.0-a.tgz', '1.0.0-a.tar', '1.0.0-a.TAR.GZ'].map(versioned),
     ...['', '-agent', '../agent', 'Agent', 'a/b', undefined].map((id) => ({ id })),
-    { name: '' }, { name: 'x'.repeat(61) }, ...['\u200b', '\u202e', '\n', '\u2028', '\0'].map((hidden) => ({ name: `Ag${hidden}ent` })),
+    { name: '' }, { name: 'x'.repeat(61) }, ...['\u200b', '\u202e', '\n', '\u2028', '\0', '\u3164', '\u2800'].map((hidden) => ({ name: `Ag${hidden}ent` })),
     ...['http://example.com', 'javascript:alert(1)', 'example.com', 'file:///etc/passwd'].flatMap((address) => [{ website: address }, { repository: address }, { icon: address }, binary({ archive: address })]),
     ...['--version@1.0.0', '-g@1.0.0', '@-scope/agent@1.0.0', 'agent', 'agent@latest', 'agent@1.0.1', 'agent@https://example.com/a.tgz', 'https://example.com/a.tgz', './agent@1.0.0', '../agent@1.0.0', 'agent --registry=x@1.0.0'].map((name) => npx(name)),
     ...['--index-url=x==1.0.0', '-r==1.0.0', 'agent', 'agent>=1.0.0', 'agent==1.0.1', 'agent @ https://example.com/a.whl'].map(uvx),
@@ -133,6 +133,19 @@ test('an entry that does not validate is left out, alone', async (t) => {
   assert.deepEqual(entries.map(({ description }) => Number(description)), accepted.map((_, index) => index))
   assert.deepEqual(played.names(), ['registry.json'])
   assert.equal(entries[4]!.distribution.binary['linux-x86_64']!.sha256, 'ab'.repeat(32))
+})
+
+test('what an entry says of itself is one bounded line, and its addresses are the ones requested', async (t) => {
+  const entry = {
+    id: 'agent', name: 'Agent', version: '1.0.0', description: `\u202eAn\n\nagent${' of many words'.repeat(1_000)}`,
+    authors: ['', ' \u200b ', '\u3164', '\u2800', 'Some\u2028body', 'x'.repeat(5_000), ...Array.from({ length: 50 }, (_, index) => `Author ${index}`)], license: 'MIT\0',
+    website: 'https://ex\u0430mple.com/a b', distribution: { binary: { 'linux-x86_64': { archive: 'https://example.com/\u202egpj.tar.gz', cmd: './agent' } } },
+  }
+  await site(t, [entry] as unknown as PublishedEntry[])
+  const [{ description, authors, license, website, distribution }] = (await new AcpRegistry(await folder(t)).read(HOUR))!.entries as [RegistryEntry]
+  assert.ok(description.startsWith('An agent of many words') && description.length === 500, description)
+  assert.deepEqual([authors.slice(0, 3), authors.length], [['Some body', 'x'.repeat(100), 'Author 0'], 10])
+  assert.deepEqual([license, website, distribution.binary['linux-x86_64']!.archive], ['MIT', 'https://xn--exmple-4nf.com/a%20b', 'https://example.com/%E2%80%AEgpj.tar.gz'])
 })
 
 test('the registry is asked once an hour, and its last copy serves when it does not answer', async (t) => {
@@ -326,7 +339,7 @@ test('the route tells the built-in ones and those already installed apart', asyn
 
   // Its row is written by hand, and read again when it changes.
   await h.add(await h.launch({}))
-  const installed = { version, distribution: 'binary', directory: 'acp-goose/one', command: 'goose', run: 'direct', nodeArgs: [], args: [], env: {}, sha256: null, verified: true, consent: null, scripts: { packages: [], ran: false } }
+  const installed = { version, distribution: 'binary', directory: 'acp-goose/one', command: 'goose', run: 'direct', nodeArgs: [], args: [], env: {}, sha256: null, verified: true, consent: null, scripts: { packages: [], ran: false }, leftOut: [] }
   h.db.update(acpAgents).set({ source: 'registry', install: JSON.stringify({ registryId: 'goose', current: installed, previous: null }) }).where(eq(acpAgents.key, GOOSE)).run()
   assert.equal((await h.call<AcpAgentListDto>('PATCH', `/api/acp-agents/${GOOSE}`, { name: 'My goose' })).status, 200)
   played.names()

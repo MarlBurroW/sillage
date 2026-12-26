@@ -39,17 +39,17 @@ export function CliSettingsPage({ agent }: { agent: AgentKind }) {
   const { data } = useAgentAvailability()
   const listed = availabilityOf(data?.agents, agent)
   const custom = listed?.custom
+  const layout = builtinRow(CLI_PAGE_LAYOUT, agent)
   // What everyone reads may be a minute old, and a failure in a conversation leads here: the header
   // tells an administrator the same state as the tab below.
-  const { data: added } = useAcpAgents(isAdmin && custom !== undefined)
+  const { data: added } = useAcpAgents(isAdmin && !layout)
   const own = added?.agents.find(({ key }) => key === agent)
   const state = own?.state ?? custom?.state
-  // Removed by somebody else: once what everyone reads says so too, the page does.
+  // Added or removed by somebody else: once what everyone reads says so too, the page does.
   const client = useQueryClient()
-  const removed = custom !== undefined && added !== undefined && !own
-  useEffect(() => { if (removed) void client.invalidateQueries({ queryKey: queryKeys.agents.availability() }) }, [removed, client])
+  const outdated = data !== undefined && added !== undefined && !layout && Boolean(custom) !== Boolean(own)
+  useEffect(() => { if (outdated) void client.invalidateQueries({ queryKey: queryKeys.agents.availability() }) }, [outdated, client])
   const entry = availabilityOf(builtinEntries(data?.agents), agent)
-  const layout = builtinRow(CLI_PAGE_LAYOUT, agent)
   const tabs = cliSettingsTabs(agent, isAdmin)
   const tab = tabs.find((value) => value === params.get('section')) ?? tabs[0]
 
@@ -64,7 +64,7 @@ export function CliSettingsPage({ agent }: { agent: AgentKind }) {
     : state && state !== 'ready' ? <AgentStateBadge state={state} /> : undefined
 
   // An added agent that was removed, or never was here: the link outlived it.
-  const gone = layout || custom ? null : startRefusal(data, agent)
+  const gone = layout || custom || own ? null : startRefusal(data, agent)
   if (gone) {
     return <PageNotFound menu={false} title={gone} back={{ to: isAdmin ? OTHER_AGENTS_PATH : '/settings', label: t(isAdmin ? 'acp.settings.title' : 'settings.title') }} />
   }

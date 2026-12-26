@@ -43,7 +43,7 @@ function row(key: AcpAgentKey, name: string, options: AcpOption[] | null, more: 
   return {
     key, name, source: 'command', createdAt: 1, updatedAt: 1,
     launch: JSON.stringify({ command: process.execPath }),
-    handshake: options && JSON.stringify({ revision: 1, at: 5, outcome: 'ready', agent: null, capabilities: null, authMethods: [], options, commands: [], signInForms: [] }),
+    handshake: options && JSON.stringify({ revision: 1, at: 5, outcome: 'ready', agent: null, capabilities: null, authMethods: [], options, commands: [], signInForms: [], openingRefused: false }),
     ...more,
   }
 }

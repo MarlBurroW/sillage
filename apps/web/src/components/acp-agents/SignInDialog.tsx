@@ -18,9 +18,16 @@ import { ScreenView, SignInScreen, columnsIn } from './SignInScreen'
 export function SignInDialog({ agent, attempt, onClose }: { agent: AcpAgentDto; attempt: AcpSignInDto | null; onClose: () => void }) {
   const { launch, handshake } = agent
   const [methodId, setMethodId] = useState(() => attempt?.methodId ?? (launch.signInArgs ? '' : handshake?.authMethods[0]?.id ?? ''))
+  // The address that holds it open changes later than the attempt is forgotten: the methods would show for a blink.
+  const [closed, setClosed] = useState(false)
+  if (closed) return null
+  const close = () => {
+    setClosed(true)
+    onClose()
+  }
   return attempt
-    ? <AttemptDialog agent={agent} attempt={attempt} onClose={onClose} />
-    : <MethodDialog agent={agent} methodId={methodId} onMethod={setMethodId} onClose={onClose} />
+    ? <AttemptDialog agent={agent} attempt={attempt} onClose={close} />
+    : <MethodDialog agent={agent} methodId={methodId} onMethod={setMethodId} onClose={close} />
 }
 
 const ICONS: Record<AcpAuthMethod['kind'], ReactNode> = {

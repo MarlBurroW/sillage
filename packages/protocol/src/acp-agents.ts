@@ -61,6 +61,8 @@ export interface AcpInstalledVersion {
   consent: { userId: string; at: number } | null
   /** Packages that have an install script, as `name@version`; empty hides the second try. */
   scripts: { packages: string[]; ran: boolean }
+  /** Optional dependencies that are missing, since npm may take nothing from a git repository here. */
+  leftOut: string[]
 }
 
 export interface AcpInstall {
@@ -175,6 +177,7 @@ export type AcpUseErrorCode =
 /** Why the administrator's change to an agent is refused. */
 export type AcpSettingsErrorCode =
   | 'agent_busy'
+  | 'agent_already_added'
   | 'agent_restorable'
   | 'agent_secret_exists'
   | 'agent_command_unsupported'
@@ -185,6 +188,7 @@ export type AcpSettingsErrorCode =
 export type AcpRegistryErrorCode =
   | 'agent_registry_unavailable'
   | 'agent_registry_entry_unknown'
+  | 'agent_registry_entry_changed'
   | 'agent_consent_required'
   | 'agent_digest_mismatch'
   | 'agent_digest_changed'
@@ -192,6 +196,7 @@ export type AcpRegistryErrorCode =
   | 'agent_package_refused'
   | 'agent_build_required'
   | 'agent_disk_full'
+  | 'agent_install_interrupted'
   | 'agent_update_refused'
   | 'agent_no_previous_version'
 
@@ -222,6 +227,10 @@ const agentNameSchema = z.string().trim().min(1).max(60)
 const secretValuesSchema = z.record(secretNameSchema, processText(z.string().min(1))).default({})
 /** Stored secrets this request may overwrite: any other name already taken refuses it. */
 const secretNamesSchema = z.array(secretNameSchema).default([])
+/** That of the plan an administrator read: nothing else is installed, whatever the registry says by then. */
+const fingerprintSchema = z.string()
+/** Accepts a program whose digest the registry does not publish. */
+const unverifiedSchema = z.boolean().default(false)
 
 export const createAcpAgentBodySchema = z.discriminatedUnion('source', [
   z.object({
@@ -237,12 +246,13 @@ export const createAcpAgentBodySchema = z.discriminatedUnion('source', [
     source: z.literal('registry'),
     registryId: z.string(),
     version: z.string(),
+    fingerprint: fingerprintSchema,
     name: agentNameSchema.optional(),
     launch: acpLaunchSchema.partial().default({}),
     secrets: secretValuesSchema,
     replaceSecrets: secretNamesSchema,
-    /** Accepts a program whose digest the registry does not publish, for this version only. */
-    unverified: z.boolean().default(false),
+    unverified: unverifiedSchema,
+    /** Also refuses an entry one of the agents comes from. */
     asNew: z.boolean().default(false),
   }).strict(),
 ])
@@ -264,11 +274,12 @@ export type TestAcpAgentBody = z.infer<typeof testAcpAgentBodySchema>
 
 export const installAcpAgentBodySchema = z.object({
   version: z.string(),
-  unverified: z.boolean().default(false),
+  fingerprint: fingerprintSchema,
+  unverified: unverifiedSchema,
   /** The new digest of a version whose file changed since it was accepted. */
   acceptDigest: z.string().optional(),
-  /** Runs the install scripts the first try left out. */
-  scripts: z.boolean().default(false),
+  /** Packages whose code may run during the installation, as a former try named them. */
+  scripts: z.array(z.string()).default([]),
 }).strict()
 export type InstallAcpAgentBody = z.infer<typeof installAcpAgentBodySchema>
 
@@ -284,6 +295,7 @@ export interface AcpAgentDto {
   withheldEnv: string[]
   resolvedPath: string | null
   missingSecrets: string[]
+  /** An installation whose files are gone, as after a restoration of the database alone, is told as absent. */
   install: AcpInstall | null
   installState: CliInstallStateDto
   update: { version: string } | null
@@ -302,6 +314,8 @@ export interface AcpRemovedAgentDto {
   key: AcpAgentKey
   name: string
   source: 'command' | 'registry'
+  /** The entry it came from, which restores it. */
+  registryId: string | null
   removedAt: number
   /** What restoring would make live again. Counts only: tokens belong to other people too. */
   conversations: number
@@ -396,6 +410,8 @@ export interface AcpRegistryDto {
 /** What the confirmation shows before an installation. */
 export interface AcpInstallPlanDto {
   version: string
+  /** Of what would be installed, how it would start and who publishes it. */
+  fingerprint: string
   kind: 'binary' | 'npx' | 'uvx'
   verified: boolean
   /** Exact download address, or package name and its index. */

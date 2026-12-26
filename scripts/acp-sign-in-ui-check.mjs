@@ -5,7 +5,7 @@ import { disabledAgents, paste, sentAndKept, startStack, translator } from './ch
 import { openAs, scriptedAgents } from './checks/scripted-agents.mjs'
 
 /**
- * The sign-in of an added agent (docs/ACP-AGENTS.md, lot 17), against the scripted agent, by each of its
+ * The sign-in of an added agent (docs/ACP-AGENTS.md), against the scripted agent, by each of its
  * methods: at its terminal, left and found again; through a page whose return address is pasted back; with
  * a key, wrong then right; with a command an administrator gives. On a computer in French and dark, then on
  * a phone in English and light, without a shortcut nor a hidden gesture. No agent may be left running.
@@ -79,8 +79,13 @@ try {
     /** How it ended, read, then closed: the page says the same, and the window that comes next starts again. */
     const finish = async (standing) => {
       await dialog().getByText(t(standing), { exact: true }).waitFor()
+      await page.evaluate(() => {
+        window.methodsSeen = 0
+        new MutationObserver(() => { window.methodsSeen += document.querySelectorAll('[role=dialog] [role=radio]').length }).observe(document.body, { childList: true, subtree: true })
+      })
       await button('common.close', dialog()).last().click()
       await dialog().waitFor({ state: 'detached' })
+      assert.equal(await page.evaluate(() => window.methodsSeen), 0, 'the window goes as it is, without a blink of the methods')
       await said('acp.state.ready').first().waitFor()
       await said(standing).waitFor({ state: 'detached' })
     }

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createWriteStream, existsSync, readdirSync } from 'node:fs'
-import { copyFile, mkdir, readdir, readFile, realpath, rm, stat, statfs, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, realpath, rm, stat, statfs, writeFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import type { AcpAgentKey, AcpInstalledVersion, AcpInstallPlanDto, CliInstallStateDto, InstallAcpAgentBody } from '@sillage/protocol'
@@ -8,12 +8,12 @@ import semver from 'semver'
 import { inheritedEnv } from '../agents/acp/generic/launch-env.js'
 import { redactor } from '../agents/acp/generic/redact.js'
 import { resolveBinary } from '../agents/cli-binary.js'
-import { failedInstall } from '../agents/cli-install.js'
+import { failedInstall, type FailedInstall } from '../agents/cli-install.js'
 import { MAX_ERROR_CHARS, runInstaller, runNpm, type OwnedRun } from '../agents/npm-run.js'
 import { DomainError } from '../errors.js'
 import { subsystemLogger } from '../logging/logger.js'
 import { archiveRefused, insidePath, realInside, runnerOf, unpack } from './archive.js'
-import type { InstallWay, RegistryEntry } from './registry.js'
+import { fingerprintOf, type InstallWay, type RegistryEntry } from './registry.js'
 
 /** Written last: a folder without it is an installation that was interrupted. */
 const COMPLETE = '.complete'
@@ -33,6 +33,11 @@ const MB = 1024 ** 2
 const packageRefused = (reason: string) =>
   new DomainError('agent_package_refused', `Sillage refused this package, and installed nothing. ${reason}`, { params: { reason } })
 
+const buildRequired = (names: readonly string[]) => {
+  const packages = names.join(', ')
+  return new DomainError('agent_build_required', `Installing this version runs code of ${packages}. Nothing was installed.`, { params: { packages } })
+}
+
 /** What an installation takes. */
 export interface InstallOrder extends Pick<InstallAcpAgentBody, 'acceptDigest' | 'scripts'> {
   version: string
@@ -40,17 +45,19 @@ export interface InstallOrder extends Pick<InstallAcpAgentBody, 'acceptDigest' |
   way: InstallWay
   /** Names passed through although they look like secrets. */
   passEnv: readonly string[]
-  /** An installation of the same version: its digest, and the scripts that `scripts` runs. */
-  former: AcpInstalledVersion | null
+  /** Digest of a former installation of the same version. */
+  knownDigest: string | null
 }
 
 export type Installed = Omit<AcpInstalledVersion, 'consent'>
 
 /** What the way of installing decides; the rest is the registry's or read from the file. */
-type Placed = Pick<AcpInstalledVersion, 'command' | 'sha256' | 'scripts'>
+type Placed = Pick<AcpInstalledVersion, 'command' | 'sha256' | 'scripts' | 'leftOut'>
 
 /** Says what is being done, in a few characters. */
-type Progress = (current: string) => void
+type Progress = (current: string, stage?: 'scripts') => void
+/** The same for its screen, which gets nothing of a check but that it goes on. */
+type Shown = (current: string | null, stage?: (CliInstallStateDto & { status: 'running' })['stage']) => void
 
 interface Job {
   stop: AbortController
@@ -84,8 +91,8 @@ export class AcpInstaller {
     return this.jobs.has(key)
   }
 
-  /** Queues `run`, which installs `version` and puts it in place. */
-  start(key: AcpAgentKey, version: string, run: (signal: AbortSignal, progress: Progress) => Promise<void>): CliInstallStateDto {
+  /** Queues `run`, which installs `version` and puts it in place. `onFailed` is not told of one that was cancelled. */
+  start(key: AcpAgentKey, version: string, run: (signal: AbortSignal, show: Shown) => Promise<void>, onFailed: (failure: FailedInstall) => void): CliInstallStateDto {
     const stop = new AbortController()
     this.states.set(key, { status: 'queued', version, reason: 'installation' })
     const ended = this.queue.then(async () => {
@@ -93,15 +100,14 @@ export class AcpInstaller {
       if (stop.signal.aborted) return
       let fetched = 0
       const startedAt = Date.now()
-      const progress = (current: string | null) => { this.states.set(key, { status: 'running', version, startedAt, fetched: fetched++, current }) }
-      progress(null)
+      const show: Shown = (current, stage) => { this.states.set(key, { status: 'running', version, startedAt, fetched: fetched++, current, stage }) }
+      show(null)
       try {
-        await run(AbortSignal.any([stop.signal, AbortSignal.timeout(this.timeoutMs)]), progress)
-        this.states.delete(key)
+        await run(AbortSignal.any([stop.signal, AbortSignal.timeout(this.timeoutMs)]), show)
       } catch (err) {
-        if (stop.signal.aborted) this.states.delete(key)
-        else this.states.set(key, failedInstall(version, err))
+        if (!stop.signal.aborted) onFailed(failedInstall(version, err))
       } finally {
+        this.states.delete(key)
         this.jobs.delete(key)
       }
     })
@@ -117,11 +123,6 @@ export class AcpInstaller {
     job.stop.abort()
     if (this.state(key).status !== 'queued') return job.ended
     this.jobs.delete(key)
-    this.states.delete(key)
-  }
-
-  /** Forgets why the last one failed. */
-  forget(key: AcpAgentKey): void {
     this.states.delete(key)
   }
 
@@ -150,13 +151,13 @@ export class AcpInstaller {
     const { env, hidden } = inheritedEnv(passEnv)
     // What npm and uv say may repeat an address with its password.
     const redact = redactor(hidden)
-    const progress = (current: string) => onProgress(redact(current))
+    const progress: Progress = (current, stage) => onProgress(redact(current), stage)
     const run: OwnedRun = { cwd: folder, env, signal: AbortSignal.any([signal, full.signal]) }
     try {
       await measure()
       run.signal.throwIfAborted()
       const placed = way.kind === 'binary' ? await placeProgram(way, order, run, progress)
-        : way.kind === 'npx' ? await this.placeNpm(way.package, order, run, progress)
+        : way.kind === 'npx' ? await placeNpm(way.package, order, run, progress)
           : await placeUv(way.package, order, run, progress)
       const program = await realInside(folder, join(folder, placed.command))
       if (!program || !(await stat(program)).isFile()) throw packageRefused(`It does not hold its own command: ${placed.command}`)
@@ -174,42 +175,6 @@ export class AcpInstaller {
       throw new Error(redact(err.message))
     } finally {
       clearInterval(watch)
-    }
-  }
-
-  /**
-   * An exact version, whose install scripts do not run: the second try runs those of the packages the
-   * first one listed, once the same tree is there. npm 12 reads their names from the file, npm 10 runs them all.
-   */
-  private async placeNpm(spec: string, { scripts, former }: InstallOrder, run: OwnedRun, progress: Progress): Promise<Placed> {
-    const folder = run.cwd
-    const name = spec.slice(0, spec.lastIndexOf('@'))
-    const allowed = scripts && former ? former.scripts.packages : null
-    await writeFile(join(folder, 'package.json'), JSON.stringify({ private: true, ...(allowed && { allowScripts: Object.fromEntries(allowed.map((listed) => [listed, true])) }) }))
-    if (allowed) await copyFile(join(this.root, former!.directory, 'package-lock.json'), join(folder, 'package-lock.json'))
-    const own = ['--prefix', folder, '--cache', join(folder, 'cache'), '--no-progress', '--loglevel=http']
-    await runNpm([
-      'install', ...own,
-      // `--ignore-scripts` does not hold for a dependency in a git repository: npm runs its `prepare`, and the
-      // `git` its `.npmrc` names. Neither can start when both are a folder. An optional one is then left out,
-      // unseen: the second try installs it no more than the first.
-      '--ignore-scripts', `--script-shell=${folder}`, `--git=${folder}`,
-      '--package-lock', '--no-fund', '--no-audit', spec,
-    ], (url) => progress(url.slice(url.lastIndexOf('/') + 1)), run).catch((err: Error) => {
-      // npm 12 refuses them itself.
-      throw err.message.includes(`spawn ${folder}`) || err.message.includes('EALLOWGIT') ? gitRefused() : err
-    })
-
-    const read = async (...path: string[]) => JSON.parse(await readFile(join(folder, 'node_modules', ...path), 'utf8')) as unknown
-    const { packages } = await read('.package-lock.json') as { packages: Record<string, { name?: string; version: string; resolved?: string; hasInstallScript?: true }> }
-    if (Object.values(packages).some(({ resolved }) => /^git[+:]/.test(resolved ?? ''))) throw gitRefused()
-    // The `.npmrc` of the server may say that no script ever runs.
-    if (allowed) await runNpm(['rebuild', ...own, '--no-ignore-scripts'], () => {}, run)
-    const withScripts = Object.entries(packages).flatMap(([path, { name = path.split('node_modules/').at(-1), version, hasInstallScript }]) => hasInstallScript ? [`${name}@${version}`] : [])
-    const { bin } = await read(name, 'package.json') as { bin?: unknown }
-    return {
-      command: `node_modules/${name}/${packageCommand(name, bin)}`, sha256: null,
-      scripts: { packages: [...new Set(withScripts)].sort(), ran: allowed !== null },
     }
   }
 
@@ -256,13 +221,63 @@ function onlyCommand(own: string, commands: (readonly [name: string, path: strin
   return path
 }
 
+/** What npm keeps of a package it installed, by its path. */
+type NpmTree = Record<string, { name?: string; version: string; resolved?: string; hasInstallScript?: true; optionalDependencies?: Record<string, string> }>
+
+/**
+ * An exact version, whose install scripts do not run: a second try runs them once the tree is there, if they are
+ * those of the packages somebody read the name of. npm 12 reads the names from the file, npm 10 runs them all.
+ */
+async function placeNpm(spec: string, { scripts }: InstallOrder, run: OwnedRun, progress: Progress): Promise<Placed> {
+  const folder = run.cwd
+  const name = spec.slice(0, spec.lastIndexOf('@'))
+  await writeFile(join(folder, 'package.json'), JSON.stringify({ private: true, ...(scripts.length > 0 && { allowScripts: Object.fromEntries(scripts.map((listed) => [listed, true])) }) }))
+  const own = ['--prefix', folder, '--cache', join(folder, 'cache'), '--no-progress', '--loglevel=http']
+  await runNpm([
+    'install', ...own,
+    // `--ignore-scripts` does not hold for a dependency in a git repository: npm runs its `prepare`, and the
+    // `git` its `.npmrc` names. Neither can start when both are a folder. An optional one is then left out.
+    '--ignore-scripts', `--script-shell=${folder}`, `--git=${folder}`,
+    '--no-fund', '--no-audit', spec,
+  ], (url) => progress(url.slice(url.lastIndexOf('/') + 1)), run).catch((err: Error) => {
+    // npm 12 refuses them itself.
+    throw err.message.includes(`spawn ${folder}`) || err.message.includes('EALLOWGIT') ? gitRefused() : err
+  })
+
+  const read = async (...path: string[]) => JSON.parse(await readFile(join(folder, 'node_modules', ...path), 'utf8')) as unknown
+  const { packages: tree } = await read('.package-lock.json') as { packages: NpmTree }
+  if (Object.values(tree).some(({ resolved }) => /^git[+:]/.test(resolved ?? ''))) throw gitRefused()
+  const listed = Object.entries(tree).flatMap(([path, { name = path.split('node_modules/').at(-1), version, hasInstallScript }]) => hasInstallScript ? [`${name}@${version}`] : [])
+  const packages = [...new Set(listed)].sort()
+  const ran = scripts.length > 0 && packages.length > 0
+  if (ran) {
+    // A dependency published since brings a script nobody read the name of.
+    if (packages.some((name) => !scripts.includes(name))) throw buildRequired(packages)
+    progress(packages.join(', '), 'scripts')
+    // The `.npmrc` of the server may say that no script ever runs.
+    await runNpm(['rebuild', ...own, '--no-ignore-scripts'], () => {}, run)
+  }
+  const { bin } = await read(name, 'package.json') as { bin?: unknown }
+  return { command: `node_modules/${name}/${packageCommand(name, bin)}`, sha256: null, scripts: { packages, ran }, leftOut: leftOutOf(tree) }
+}
+
+/**
+ * The optional dependencies npm left out without a word because they are not packages of its registry, git
+ * repositories above all. One of the registry that is missing is, as a rule, for another system.
+ */
+function leftOutOf(tree: NpmTree): string[] {
+  const paths = Object.keys(tree)
+  const wanted = Object.values(tree).flatMap(({ optionalDependencies = {} }) => Object.entries(optionalDependencies))
+  return [...new Set(wanted.flatMap(([name, from]) => /^npm:|^[^/:]*$/.test(from) || paths.some((path) => path.endsWith(`node_modules/${name}`)) ? [] : [name]))].sort()
+}
+
 /** uv keeps its tools, their commands, its cache and the Python it may download in the installation's folder. */
 async function placeUv(spec: string, { scripts }: InstallOrder, run: OwnedRun, progress: Progress): Promise<Placed> {
   const [, name, version] = /^(.*?)(?:==|@)(.*)$/.exec(spec)!
   const inside = (path: string) => join(run.cwd, path)
   const lines: string[] = []
   const { code } = await runInstaller(
-    { command: resolveBinary('uv') ?? 'uv', args: ['tool', 'install', ...(scripts ? [] : ['--no-build']), `${name}==${version}`] },
+    { command: resolveBinary('uv') ?? 'uv', args: ['tool', 'install', ...(scripts.length > 0 ? [] : ['--no-build']), `${name}==${version}`] },
     (line) => {
       lines.push(line)
       progress(line.trim())
@@ -273,32 +288,31 @@ async function placeUv(spec: string, { scripts }: InstallOrder, run: OwnedRun, p
   if (code !== 0) {
     const unbuilt = [...said.matchAll(/^hint: Wheels are required for `([^`]+)`/gm)].map((match) => match[1]!)
     if (unbuilt.length === 0) throw new Error(said.slice(-MAX_ERROR_CHARS))
-    const packages = unbuilt.join(', ')
-    throw new DomainError('agent_build_required', `Installing this version means building ${packages}, which runs their code. Nothing was installed.`, { params: { packages } })
+    throw buildRequired(unbuilt)
   }
   const files = await readdir(inside('bin'))
   return {
     command: onlyCommand(name!, files.map((file) => [file.replace(/\.exe$/i, ''), `bin/${file}`])), sha256: null,
-    scripts: { packages: [...said.matchAll(/^ *Built (\S+?)==(\S+)/gm)].map((match) => `${match[1]}@${match[2]}`), ran: scripts },
+    scripts: { packages: [...said.matchAll(/^ *Built (\S+?)==(\S+)/gm)].map((match) => `${match[1]}@${match[2]}`), ran: scripts.length > 0 },
+    leftOut: [],
   }
 }
 
 /** The digest of the registry, or the one somebody accepted, is that of the whole download: nothing is opened before. */
-async function placeProgram({ archive, cmd, sha256: published }: InstallWay & { kind: 'binary' }, { former, acceptDigest }: InstallOrder, { cwd, signal }: OwnedRun, progress: Progress): Promise<Placed> {
+async function placeProgram({ archive, cmd, sha256: published }: InstallWay & { kind: 'binary' }, { knownDigest, acceptDigest }: InstallOrder, { cwd, signal }: OwnedRun, progress: Progress): Promise<Placed> {
   const file = join(cwd, 'download')
   const sha256 = await download(archive, file, signal, progress)
   if (published && published !== sha256) {
     throw new DomainError('agent_digest_mismatch', 'The download does not match the checksum the registry gives. Nothing was installed.', { params: { current: sha256, previous: published } })
   }
-  const known = former?.sha256
-  if (!published && known && known !== sha256 && acceptDigest !== sha256) {
-    throw new DomainError('agent_digest_changed', `This version now downloads as another file than last time (checksum ${sha256}, formerly ${known}). Nothing was installed.`, { params: { current: sha256, previous: known } })
+  if (!published && knownDigest && knownDigest !== sha256 && acceptDigest !== sha256) {
+    throw new DomainError('agent_digest_changed', `This version now downloads as another file than last time (checksum ${sha256}, formerly ${knownDigest}). Nothing was installed.`, { params: { current: sha256, previous: knownDigest } })
   }
   const folder = join(cwd, 'program')
   await mkdir(folder)
   const command = await unpack(file, folder, cmd, signal)
   await rm(file, { force: true })
-  return { command: `program/${command}`, sha256, scripts: { packages: [], ran: false } }
+  return { command: `program/${command}`, sha256, scripts: { packages: [], ran: false }, leftOut: [] }
 }
 
 /** Every redirection stays in HTTPS. The requests say nothing of this server. */
@@ -341,8 +355,9 @@ async function download(address: string, file: string, signal: AbortSignal, prog
 }
 
 /** What the confirmation shows. A package's own manifest says which Node it takes, and the index npm would ask. */
-export async function installPlan({ version, authors }: RegistryEntry, way: InstallWay, run: OwnedRun): Promise<AcpInstallPlanDto> {
-  const plan = { version, kind: way.kind, verified: way.verified, authors, node: null }
+export async function installPlan(entry: RegistryEntry, way: InstallWay, run: OwnedRun): Promise<AcpInstallPlanDto> {
+  const { version, authors } = entry
+  const plan = { version, fingerprint: fingerprintOf(entry, way), kind: way.kind, verified: way.verified, authors, node: null }
   if (way.kind === 'binary') return { ...plan, from: way.archive }
   // As uv reads them; `uvx` in a settings file of its own can name another index.
   if (way.kind === 'uvx') return { ...plan, from: `${way.package} (${origin(run.env.UV_DEFAULT_INDEX ?? run.env.UV_INDEX_URL ?? 'https://pypi.org')})` }

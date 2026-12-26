@@ -27,7 +27,8 @@ const Revealed = ({ children }: { children: ReactNode }) => <div ref={reveal} cl
 
 /**
  * The definition of an agent launched by a command: a new one, `agent` to edit it, or `removed` to
- * bring one back, which starts empty since its definition was erased. Mounted per opening.
+ * bring one back, which starts empty since its definition was erased. Mounted per opening. An agent
+ * of the registry has its command from there: only what is added to it is edited here.
  */
 export function CommandDialog({ agent, removed, onClose }: { agent?: AcpAgentDto; removed?: AcpRemovedAgentDto; onClose: () => void }) {
   const t = useTranslate()
@@ -36,6 +37,8 @@ export function CommandDialog({ agent, removed, onClose }: { agent?: AcpAgentDto
   const save = useSaveAcpAgent()
   const check = useTestAcpAgent()
   const former = agent?.launch ?? NEW_LAUNCH
+  const installed = agent?.source === 'registry'
+  const given = agent?.install?.current?.args ?? []
   const [storedArgs] = useState(() => fromValues(former.args))
   const [form, setForm] = useState<{ name: string; command: string; args: Row[]; variables: VariableRow[] }>(() => ({
     name: agent?.name ?? removed?.name ?? '', command: former.command, args: storedArgs, variables: variableRows(former.env),
@@ -116,13 +119,13 @@ export function CommandDialog({ agent, removed, onClose }: { agent?: AcpAgentDto
       open
       onOpenChange={onClose}
       title={agent ? t('acp.form.edit', { agent: agent.name }) : removed ? t('acp.form.restore', { agent: removed.name }) : t('acp.form.add')}
-      hint={<>{t('acp.form.hint')}{removed ? <><br /><br />{t('acp.form.restore.hint')}</> : null}</>}
+      hint={<>{t(installed ? 'acp.form.registry.hint' : 'acp.form.hint')}{removed ? <><br /><br />{t('acp.form.restore.hint')}</> : null}</>}
       busy={save.isPending}
       onSubmit={() => submit(target)}
       footer={
         <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
-          {/* Its two answers take the whole line. */}
-          {restorable ? null : (
+          {/* Its two answers take the whole line; an installed program is checked once saved. */}
+          {restorable || installed ? null : (
             <Button type="button" size="sm" variant="secondary" className="mr-auto" icon={<RefreshCw size={14} />} busy={check.isPending} disabled={save.isPending}
               onClick={(event) => { if (event.currentTarget.form?.reportValidity()) test() }}>
               {t('acp.check.action')}
@@ -135,9 +138,17 @@ export function CommandDialog({ agent, removed, onClose }: { agent?: AcpAgentDto
     >
       <Field label={t('mcp.name.label')} value={form.name} onChange={(event) => change({ name: event.target.value })}
         pattern=".*\S.*" title={t('acp.form.blank')} maxLength={60} autoFocus={!agent && !removed} required />
-      <Field label={t('mcp.command.label')} value={form.command} onChange={(event) => change({ command: event.target.value })}
-        pattern=".*\S.*" title={t('acp.form.blank')} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus={Boolean(removed)} required />
-      <RowList label={t('mcp.args.label')} addLabel={t('mcp.args.add')} valuePlaceholder={t('mcp.args.placeholder')} rows={form.args} onChange={(args) => change({ args })} />
+      {installed ? null : (
+        <Field label={t('mcp.command.label')} value={form.command} onChange={(event) => change({ command: event.target.value })}
+          pattern=".*\S.*" title={t('acp.form.blank')} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus={Boolean(removed)} required />
+      )}
+      {given.length > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-ink-soft">{t('acp.form.registry.args')}</span>
+          <span className="font-mono text-sm break-all text-ink-faint">{given.join(' ')}</span>
+        </div>
+      ) : null}
+      <RowList label={t(installed ? 'acp.launch.added' : 'mcp.args.label')} addLabel={t('mcp.args.add')} valuePlaceholder={t('mcp.args.placeholder')} rows={form.args} onChange={(args) => change({ args })} />
       {place === 'command' ? said : null}
       <EnvironmentFields rows={form.variables} onChange={(variables) => change({ variables })} agentKey={keyOf(target)} agent={agent} />
       {place === 'environment' ? said : null}

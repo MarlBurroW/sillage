@@ -251,7 +251,7 @@ test('an agent is edited, removed and restored, and an unknown one says so', asy
     const { agents, removed } = (await h.call<AcpAgentListDto>('GET', '/api/acp-agents')).body
     return { agents: agents.map(({ key }) => key), removed: removed.map(({ removedAt, ...agent }) => ({ ...agent, dated: removedAt > 0 })) }
   }
-  assert.deepEqual(await list(), { agents: [], removed: [{ key: GOOSE, name: 'Wild goose', source: 'command', dated: true, ...uses }] })
+  assert.deepEqual(await list(), { agents: [], removed: [{ key: GOOSE, name: 'Wild goose', source: 'command', registryId: null, dated: true, ...uses }] })
   const body = { source: 'command', name: 'Goose', launch }
   assert.deepEqual(await h.refusal('POST', '/api/acp-agents', { ...body, secrets: { NEW: 'value' } }), { refused: '409 agent_restorable', params: { agent: 'Wild goose', key: GOOSE, ...uses } })
   assert.equal(h.secrets.has('NEW'), false)
@@ -280,7 +280,7 @@ test('an agent is edited, removed and restored, and an unknown one says so', asy
   assert.deepEqual(await h.refusal('POST', '/api/acp-agents/acp-ghost/restore', { ...body, ...typed }), unknown)
   assert.equal((await h.refusal('POST', `/api/acp-agents/acp-goose-2/check`)).refused, '409 agent_removed')
   // Nothing answers for the registry here, nor is any sign-in there.
-  const entry = { source: 'registry', registryId: 'goose', version: '1.0.0', ...typed }
+  const entry = { source: 'registry', registryId: 'goose', version: '1.0.0', fingerprint: '', ...typed }
   for (const [method, url, payload] of [['POST', '/api/acp-agents', entry], ['POST', '/api/acp-agents/acp-goose-2/restore', entry], ['GET', '/api/acp-registry']] as const) {
     assert.equal((await h.refusal(method, url, payload)).refused, '502 agent_registry_unavailable')
   }

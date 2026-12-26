@@ -1,6 +1,6 @@
-import { Braces, GitBranch, KeyRound, Lock, Package, Pencil, Power, RefreshCw, Terminal, Trash2 } from 'lucide-react'
+import { Braces, GitBranch, KeyRound, Lock, MessageSquarePlus, Package, Pencil, Plus, Power, RefreshCw, Terminal, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { AcpAgentDto, AcpAgentKey } from '@sillage/protocol'
 import { awaitsCheck, lastRefusal, useAcpAgents, useCheckAcpAgent, useUpdateAcpAgent } from '../../lib/acp-agents'
 import { SIGN_IN_PARAM, isSignInOpen, offersSignIn, signInStanding, useAcpSignIn } from '../../lib/acp-sign-in'
@@ -8,13 +8,14 @@ import { ApiRequestError } from '../../lib/api'
 import { formatMoment } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { FormDialog, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
-import { Banner, Button, Switch } from '../ui'
+import { Banner, Button, Switch, buttonClass } from '../ui'
 import { LoadError } from '../ui/Loading'
 import { AgentStateBadge } from './AgentList'
 import { CheckResult } from './CheckResult'
 import { CommandDialog } from './CommandDialog'
 import { RemoveDialog } from './RemoveDialog'
 import { SignInDialog } from './SignInDialog'
+import { VersionSection } from './VersionSection'
 
 /** What concerns an added agent itself: its state, what launches it, and its removal. Administrators only, like its command. */
 export function AgentGeneral({ agentKey }: { agentKey: AcpAgentKey }) {
@@ -23,6 +24,7 @@ export function AgentGeneral({ agentKey }: { agentKey: AcpAgentKey }) {
   if (!agent) return error ? <LoadError layout="page" retry={refetch} /> : null
   return (
     <div className="flex flex-col gap-4">
+      {agent.install ? <VersionSection agent={agent} install={agent.install} /> : null}
       <StateGroup agent={agent} />
       <LaunchGroup agent={agent} />
       <RemoveGroup agent={agent} />
@@ -48,9 +50,10 @@ function StateGroup({ agent }: { agent: AcpAgentDto }) {
   const error = (stopped ? null : check.error) ?? update.error
   return (
     <SettingsGroup title={t('acp.check.title')} hint={t('acp.check.hint')}
-      action={enabled ? (
+      action={state === 'disabled' || state === 'installing' || state === 'not_installed' ? undefined : <>
+        {state === 'ready' ? <Link to={`/discussions/new?agent=${agent.key}`} className={buttonClass({ variant: 'ghost', size: 'sm' })}><MessageSquarePlus size={14} />{t('acp.talk')}</Link> : null}
         <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} busy={check.isPending} onClick={() => mutate()}>{t('acp.check.action')}</Button>
-      ) : undefined}>
+      </>}>
       <SettingsRow
         icon={<Package size={16} />}
         title={known ? <><span className="truncate">{known.title ?? known.name} <span className="tabular-nums">{known.version}</span></span><AgentStateBadge state={state} /></> : <AgentStateBadge state={state} />}
@@ -90,18 +93,31 @@ function SignInRow({ agent }: { agent: AcpAgentDto }) {
 
 function LaunchGroup({ agent }: { agent: AcpAgentDto }) {
   const t = useTranslate()
-  const { name, launch, resolvedPath, missingSecrets, withheldEnv } = agent
+  const { name, source, launch, install, resolvedPath, missingSecrets, withheldEnv } = agent
   const update = useUpdateAcpAgent(agent.key)
   const [open, setOpen] = useState<'command' | 'variables' | null>(null)
   const variables = Object.keys(launch.env)
+  const given = install?.current
   return (
     <SettingsGroup title={t('acp.launch.title')} hint={t('acp.launch.hint')}
       action={<Button size="sm" variant="secondary" icon={<Pencil size={14} />} onClick={() => setOpen('command')}>{t('mcp.action.edit')}</Button>}>
-      <SettingsRow icon={<Terminal size={16} />} title={t('mcp.command.label')}
-        detail={<span className="block font-mono break-all whitespace-normal">
-          {[launch.command, ...launch.args].join(' ')}
-          {resolvedPath && resolvedPath !== launch.command ? <span className="mt-0.5 block">{resolvedPath}</span> : null}
-        </span>} />
+      {source === 'registry' ? <>
+        {given ? (
+          <SettingsRow icon={<Terminal size={16} />} title={t('acp.launch.registry')} detail={<span className="block font-mono break-all whitespace-normal">
+            {resolvedPath ?? given.command}
+            {given.args.length > 0 ? <span className="mt-0.5 block">{given.args.join(' ')}</span> : null}
+            {Object.entries(given.env).map(([name, value]) => <span key={name} className="mt-0.5 block">{name}={value}</span>)}
+          </span>} />
+        ) : null}
+        <SettingsRow icon={<Plus size={16} />} title={t('acp.launch.added')} detail={launch.args.length > 0
+          ? <span className="block font-mono break-all whitespace-normal">{launch.args.join(' ')}</span> : t('acp.launch.noArgument')} />
+      </> : (
+        <SettingsRow icon={<Terminal size={16} />} title={t('mcp.command.label')}
+          detail={<span className="block font-mono break-all whitespace-normal">
+            {[launch.command, ...launch.args].join(' ')}
+            {resolvedPath && resolvedPath !== launch.command ? <span className="mt-0.5 block">{resolvedPath}</span> : null}
+          </span>} />
+      )}
       <SettingsRow icon={<Braces size={16} />} title={t('mcp.env.label')}
         detail={<span className="block break-words whitespace-normal">
           {variables.length > 0 ? <span className="font-mono">{variables.join(', ')}</span> : t('acp.launch.noVariable')}

@@ -26,30 +26,50 @@ import { isProjectCommandsOf, queryKeys } from './query-keys'
 /** Where they are added, listed and restored. */
 export const OTHER_AGENTS_PATH = '/settings/other-agents'
 
-const ACP_AGENTS_KEY = ['acp-agents']
+export const ACP_AGENTS_KEY = ['acp-agents']
+/** Says which of its entries are here (`acp-registry.ts`). */
+export const ACP_REGISTRY_KEY = ['acp-registry']
 
 export const acpAgentPath = (key: AcpAgentKey) => `/api/acp-agents/${key}`
 
 /** Rereads every list a change shows in. Its promise ends once those on screen are up to date. */
 export function agentsChanged(client: QueryClient): Promise<unknown> {
-  return Promise.all([ACP_AGENTS_KEY, queryKeys.agents.availability(), queryKeys.secrets.root()]
+  return Promise.all([ACP_AGENTS_KEY, ACP_REGISTRY_KEY, queryKeys.agents.availability(), queryKeys.secrets.root()]
     .map((queryKey) => client.invalidateQueries({ queryKey })))
 }
 
-/** The same after a check, which read the lists of the composer again, whether or not the state changed. */
-export function agentChecked(client: QueryClient, key: AcpAgentKey): Promise<unknown> {
+/** What the composer lists of an agent, which each check reads again whether or not the state changed. */
+function choicesChanged(client: QueryClient, key: AcpAgentKey): void {
   void client.invalidateQueries({ queryKey: queryKeys.agents.ofAgent(key) })
   void client.invalidateQueries({ predicate: isProjectCommandsOf(key) })
+}
+
+export function agentChecked(client: QueryClient, key: AcpAgentKey): Promise<unknown> {
+  choicesChanged(client, key)
   return agentsChanged(client)
 }
 
+/** Whether an installation of the agent is on its way, or waits for another one. */
+export const isInstalling = ({ installState: { status } }: AcpAgentDto): boolean => status === 'running' || status === 'queued'
+
 export function useAcpAgents(enabled = true) {
+  const client = useQueryClient()
   return useQuery({
     queryKey: ACP_AGENTS_KEY,
-    queryFn: () => api.get<AcpAgentListDto>('/api/acp-agents'),
+    queryFn: async () => {
+      const installing = client.getQueryData<AcpAgentListDto>(ACP_AGENTS_KEY)?.agents.filter(isInstalling) ?? []
+      const list = await api.get<AcpAgentListDto>('/api/acp-agents')
+      for (const { key } of installing) {
+        if (list.agents.some((agent) => agent.key === key && isInstalling(agent))) continue
+        // It ended with a check, and nobody else tells the other lists.
+        choicesChanged(client, key)
+        void client.invalidateQueries({ queryKey: queryKeys.agents.availability() })
+      }
+      return list
+    },
     enabled,
     // What waits for a running turn, a removal above all, can be offered as soon as it ends.
-    refetchInterval: (query) => (query.state.data?.agents.some((agent) => agent.runningTurns > 0) ? 2000 : false),
+    refetchInterval: (query) => (query.state.data?.agents.some(isInstalling) ? 1000 : query.state.data?.agents.some((agent) => agent.runningTurns > 0) ? 2000 : false),
   })
 }
 
