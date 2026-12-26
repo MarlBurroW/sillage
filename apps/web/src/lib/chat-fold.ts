@@ -1,6 +1,6 @@
 export * from '@sillage/protocol/chat-state'
 import { isAwaitingUser, type ChatState, type ChatItem, type NoticeItem, type ToolItem } from '@sillage/protocol/chat-state'
-import { ACP_MCP_NOTICE, ACP_OPTION_NOTICE, ACP_SESSION_NOTICE, ACP_TOOLS_NOTICE, DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, RESTART_RESUMED_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE, type AcpNoticeDetails, type SessionMemoryReason } from '@sillage/protocol'
+import { ACP_MCP_NOTICE, ACP_OPTION_NOTICE, ACP_SESSION_NOTICE, ACP_TOOLS_NOTICE, DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, PERMISSION_AUTO_ACCEPTED_NOTICE, RESTART_RESUMED_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE, type AcpNoticeDetails, type PermissionAutoAcceptedDetails, type SessionMemoryReason } from '@sillage/protocol'
 import { formatCount, formatTokens } from './format'
 import { locale, translate, type MessageKey } from './i18n'
 import { sessionMemoryText } from './session-memory'
@@ -178,6 +178,10 @@ export function noticeText(item: NoticeItem): string {
   if (item.code === 'claude_permission_mode_adjusted') {
     const details = item.details as { requested?: string; actual?: string } | null
     return translate('claude.notice.permissionModeAdjusted', { requested: details?.requested ?? '', actual: details?.actual ?? '' })
+  }
+  if (item.code === PERMISSION_AUTO_ACCEPTED_NOTICE) {
+    const { reason } = (item.details ?? {}) as Partial<PermissionAutoAcceptedDetails>
+    return reason ? translate('claude.notice.autoAcceptedReason', { reason }) : translate('claude.notice.autoAccepted')
   }
   if (item.code === 'project_move_fork') return translate('conversation.move.fork')
   if (item.code === 'project_move_failed') return translate('conversation.move.failed')

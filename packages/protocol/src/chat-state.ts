@@ -1,4 +1,4 @@
-import { AUTO_REVIEW_ALLOWED_NOTICE, AUTO_REVIEW_DENIED_NOTICE, DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE } from './events.js'
+import { AUTO_REVIEW_ALLOWED_NOTICE, AUTO_REVIEW_DENIED_NOTICE, DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, PERMISSION_AUTO_ACCEPTED_NOTICE } from './events.js'
 import { RESTART_RESUMED_NOTICE } from './restart-resume.js'
 import { USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE } from './usage-limit-resume.js'
 import type {
@@ -943,7 +943,7 @@ const THINKING_ENDED_BY = new Set<SillageEvent['type']>([
 /** Notice codes rendered inline rather than grouped under a collapsed “warnings” row. */
 // A Codex goal says what the agent pursues on its own across turns, and why it stopped. A denial
 // by the automatic review carries the button that allows the action anyway.
-const PROMINENT_NOTICES = new Set<string>([USAGE_LIMIT_STOP_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, RESTART_RESUMED_NOTICE, DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, 'codex_goal', AUTO_REVIEW_DENIED_NOTICE])
+const PROMINENT_NOTICES = new Set<string>([USAGE_LIMIT_STOP_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, RESTART_RESUMED_NOTICE, DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, 'codex_goal', AUTO_REVIEW_DENIED_NOTICE, PERMISSION_AUTO_ACCEPTED_NOTICE])
 
 /** The notice item of a review's denial: the runner names it after the review. */
 export const autoReviewNoticeId = (reviewId: string) => `auto-review-${reviewId}`

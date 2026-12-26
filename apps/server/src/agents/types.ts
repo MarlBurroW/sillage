@@ -101,6 +101,8 @@ export interface RunnerContext {
    * Absent in probes and test runners, which keep every CLI default.
    */
   cliOptions?: CliOptions
+  /** `cliOptions.claude.neverAskInBypass` as the owner has it now, not at launch: turning it off must stop the very next request. Absent in test runners, which always ask. */
+  neverAskInBypass?(): boolean
   /** Resolves whole conversation configurations into active known registry servers plus Sillage's built-in server. Whole configurations are necessary because built-ins have no registry ID and depend on live `sillageMcp`/`strictMcp`. Functions rather than frozen lists support Codex thread resumes and Claude live replacement. */
   resolveMcpServers(config: AgentConfig): ResolvedMcpServers
   /** Project activity injected at startup, null when empty or platform additions disabled. The only context arriving without agent initiative; MCP queries require remembering to ask. */

@@ -1595,7 +1595,7 @@ export const fr: Catalog = {
   'settings.section.cliPage.opencode': 'Version, réglages par défaut et fournisseurs de modèles',
   'settings.section.cliPage.keywords':
     'cli agent compte comptes connexion jeton jetons clé clés api abonnement abonnements supplémentaire supplémentaires version versions installée installées mise mises à jour recommandée recommandées installer défaut défauts nouvelles conversations démarrage démarrent modèle modèles effort permission permissions',
-  'settings.section.cliPage.keywords.claude': 'Claude.ai Pro Max forfait forfaits',
+  'settings.section.cliPage.keywords.claude': 'Claude.ai Pro Max forfait forfaits ne jamais demander tout autoriser autorisations rm dangereux',
   'settings.section.cliPage.keywords.codex': 'ChatGPT OpenAI forfait forfaits',
   'settings.section.cliPage.keywords.opencode': 'fournisseurs adresses personnalisées modèles',
   'settings.section.cliPage.keywords.grok': 'SuperGrok X Premium xAI',
@@ -1613,6 +1613,12 @@ export const fr: Catalog = {
   'cliSettings.offerInstall.hint':
     "Tant que ce CLI manque, une nouvelle conversation propose de l'installer. Désactivé, la page d'une nouvelle conversation ne le montre plus jusqu'à son installation, et peut le réafficher.",
   'cliSettings.offerInstall.label': "Proposer d'installer {label}",
+  'cliSettings.permissions.title': 'Autorisations',
+  'cliSettings.neverAsk.title': 'Ne jamais demander',
+  'cliSettings.neverAsk.detail': 'En « Tout autoriser »',
+  'cliSettings.neverAsk.hint':
+    'Même en « Tout autoriser », Claude Code demande avant une suppression qu’il ne peut pas vérifier. Activé, Sillage accepte à ta place et le note dans la conversation. Le risque : ce contrôle est le dernier filet contre un « rm -rf $VAR/* » dont la variable est vide, qui effacerait depuis la racine du disque. Les questions, les plans, et tes propres règles « ask » et hooks t’attendent toujours. S’applique tout de suite, à tes sessions seulement.',
+  'cliSettings.neverAsk.label': 'Ne jamais demander en « Tout autoriser »',
   'cliSettings.git.title': 'Git',
   'cliSettings.attribution.title': 'Signature des commits',
   'cliSettings.attribution.hint':
@@ -7227,6 +7233,8 @@ export const fr: Catalog = {
   'error.resume_target_not_found': 'Claude Code ne trouve pas la conversation à reprendre : sa transcription a disparu ou est inaccessible. Ouvre une nouvelle conversation, ou restaure la transcription.',
   'error.consumer_terms_review_in_terminal': 'Ce compte Claude doit répondre aux nouvelles conditions d’utilisation, et Claude Code ne peut le demander que dans un terminal. Lance claude une fois dans un terminal connecté à ce compte, puis renvoie ton message.',
   'error.consumer_terms_accept_on_web': 'Ce compte Claude doit accepter les nouvelles conditions d’utilisation sur claude.ai, à l’adresse ci-dessous. Renvoie ensuite ton message.',
+  'claude.notice.autoAccepted': 'Acceptée automatiquement',
+  'claude.notice.autoAcceptedReason': 'Acceptée automatiquement · {reason}',
   'claude.notice.permissionModeAdjusted': 'Claude Code utilise le mode d’autorisation {actual} au lieu de {requested}. Ses demandes d’autorisation suivent le mode réellement appliqué.',
   'claudeAccounts.host.title': 'Connexion du CLI hôte',
   'claudeAccounts.host.group': 'CLI de l’hôte',

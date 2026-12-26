@@ -1222,6 +1222,10 @@ export const AUTO_REVIEW_ALLOWED_NOTICE = 'codex_auto_review_allowed'
 
 /** Notice journaled when the session limit stops a CLI that still hosted background tasks or loops. */
 export const DETACHED_WORK_EVICTED_NOTICE = 'detached_work_evicted'
+/** A request Claude Code made in `bypassPermissions`, accepted without asking (`ClaudeOptions.neverAskInBypass`). */
+export const PERMISSION_AUTO_ACCEPTED_NOTICE = 'claude_permission_auto_accepted'
+/** Its details: the tool, and Claude Code's own words on why it asked, null when it gave none. */
+export interface PermissionAutoAcceptedDetails { tool: string; reason: string | null }
 
 /** Notice journaled when the kernel ended a process of the session for memory; `details` carry `reason` and `limitMb`. */
 export const MEMORY_LIMIT_NOTICE = 'memory_limit_reached'
