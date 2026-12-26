@@ -22,7 +22,7 @@ import { eq } from 'drizzle-orm'
 import type { AppContext } from '../src/http/context.js'
 import { AppEvents } from '../src/events/app-events.js'
 import { goneWithin, killAfter, writtenPids } from './process-support.js'
-import { AGENT_CAPABILITIES, agentKindSchema, defaultConfigFor } from '@sillage/protocol'
+import { AGENT_CAPABILITIES, builtinAgentSchema, defaultConfigFor } from '@sillage/protocol'
 import { AgentRegistry, type AgentAdapter } from '../src/agents/registry.js'
 import type { RunnerContext } from '../src/agents/types.js'
 import { loadConfig } from '../src/config.js'
@@ -621,7 +621,7 @@ test('benchmark verdict: a run whose turn failed is failed, not succeeded', asyn
   db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', createdAt: 1 }).run()
   const start = 1_000_000
   db.insert(benchmarkTable).values({ id: 'bench', userId: 'owner', name: 'test', prompt: 'test',
-    variants: JSON.stringify([{ id: 'v', label: 'Codex', config: { agent: 'codex', model: 'gpt-5', effort: 'medium', permissionMode: 'bypassPermissions' } }]),
+    variants: JSON.stringify([{ id: 'v', label: 'Codex', config: { agent: 'codex', model: 'gpt-5', reasoningEffort: 'medium', askForApproval: 'never', sandbox: 'danger-full-access' } }]),
     maxDurationMinutes: 10, createdAt: 1, updatedAt: 1 }).run()
   db.insert(conversations).values({ id: 'c', userId: 'owner', title: 'run', agent: 'codex', status: 'idle', config: '{}', createdAt: 1, updatedAt: 1 }).run()
   db.insert(benchmarkRuns).values({ id: 'run', benchmarkId: 'bench', variantId: 'v', conversationId: 'c', repetition: 1, status: 'running', startedAt: start }).run()
@@ -881,7 +881,7 @@ test('benchmark runs deliver into their own folder: no separate outputs folder, 
   config.paths = { ...config.paths, data: dir, database: dbPath, agents: join(dir, 'agents'), memory: join(dir, 'memory'), skillLibrary: join(dir, 'skills') }
   config.skills.library = false
   const contexts: RunnerContext[] = []
-  const registry = new AgentRegistry(agentKindSchema.options.map((kind) => ({
+  const registry = new AgentRegistry(builtinAgentSchema.options.map((kind) => ({
     kind, label: kind, binary: 'sillage-test-no-cli', rawFormat: 'test',
     cli: fakeCli(config.paths.agents),
     capabilities: () => AGENT_CAPABILITIES[kind],

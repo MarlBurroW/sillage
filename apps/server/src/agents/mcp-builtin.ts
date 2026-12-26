@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { BUILTIN_MCP_SERVER_NAME, type AgentConfig, type McpServer } from '@sillage/protocol'
+import { BUILTIN_MCP_SERVER_NAME, isAcpAgent, type AgentConfig, type McpServer } from '@sillage/protocol'
 
 /** Built-in Sillage MCP server mounted in conversations. Not a `mcp_servers` row: no user-declared command or secret, with reserved names preventing registry overrides. Still uses `McpServer` to pass adapters/inventory without special knowledge. Enabled by default; disable per conversation, default settings or instance `config.toml` for users wanting CLI interfaces only. */
 
@@ -89,6 +89,8 @@ export function builtinMcpServer(params: BuiltinMcpParams): McpServer | null {
         ...(params.familyTable ? { SILLAGE_MCP_TOOL_FAMILIES: params.familyTable } : {}),
         ...(params.welcome ? { [WELCOME_MCP_ENV]: '1' } : {}),
         ...(params.review ? { [REVIEW_MCP_ENV]: '1' } : {}),
+        // ACP does not say which servers an agent started: this one says it itself (`mcp_started`).
+        ...(isAcpAgent(config.agent) ? { SILLAGE_MCP_ANNOUNCE: '1' } : {}),
       },
     },
     createdAt: 0,

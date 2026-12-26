@@ -7,7 +7,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import { conversations, openDatabase, projects, runMigrations, scheduledTasks, usageLimitResumes, users, userSettings } from '@sillage/db'
-import { DEFAULT_USAGE_LIMIT_RESUME_MESSAGE, pullRequestWakeHeader, type SillageEvent, type TurnOutcome } from '@sillage/protocol'
+import { DEFAULT_CLAUDE_CONFIG, DEFAULT_USAGE_LIMIT_RESUME_MESSAGE, pullRequestWakeHeader, type SillageEvent, type TurnOutcome } from '@sillage/protocol'
 import { EventLog } from '../src/events/event-log.js'
 import type { OutgoingNotification } from '../src/notifications/dispatcher.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -32,7 +32,7 @@ async function harness(t: TestContext) {
     enabled: true, createdAt: now, updatedAt: now,
   }).run()
   const conversation = (id: string, extra: Partial<typeof conversations.$inferInsert> = {}) =>
-    db.insert(conversations).values({ id, projectId: 'project', userId: 'owner', title: `Session ${id.slice(-1)}`, agent: 'claude', config: '{}', status: 'idle', createdAt: now, updatedAt: now, ...extra }).run()
+    db.insert(conversations).values({ id, projectId: 'project', userId: 'owner', title: `Session ${id.slice(-1)}`, agent: 'claude', config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), status: 'idle', createdAt: now, updatedAt: now, ...extra }).run()
   conversation(HUMAN)
   conversation(TASK, { scheduleId: 'task' })
 
@@ -195,6 +195,25 @@ test('usage limit: writing, interrupting or archiving cancels a pending resume; 
   assert.ok(rows(HUMAN).at(-1)!.supersededAt)
   failedTurn(HUMAN, soon)
   assert.equal(rows(HUMAN).at(-1)!.status, 'scheduled')
+})
+
+test('usage limit: a session a newer version saved stays due for that version, and nothing is written in it', async (t) => {
+  const { db, log, service, sent, prefs, failedTurn, rows } = await harness(t)
+  prefs({ enabled: true })
+  failedTurn(HUMAN, Date.now() + 60_000)
+  const resumeAt = Date.now() - 1
+  db.update(usageLimitResumes).set({ resumeAt }).run()
+  const config = (value: object) => db.update(conversations).set({ config: JSON.stringify(value) }).where(eq(conversations.id, HUMAN)).run()
+  config({ ...DEFAULT_CLAUDE_CONFIG, model: 7 })
+  const written = log.read(HUMAN, 0, 1000).length
+
+  await service.tick()
+  assert.deepEqual([rows(HUMAN).at(-1)!.status, rows(HUMAN).at(-1)!.resumeAt, log.read(HUMAN, 0, 1000).length], ['scheduled', resumeAt, written])
+  assert.deepEqual(sent, [])
+
+  config(DEFAULT_CLAUDE_CONFIG)
+  await service.tick()
+  assert.equal(sent.length, 1)
 })
 
 test('usage limit: a turn that ends normally after a rejection is no stop, in any CLI\'s words', async (t) => {

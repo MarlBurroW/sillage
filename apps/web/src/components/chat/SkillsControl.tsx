@@ -3,11 +3,11 @@ import { TooltipButton } from '../ui/Tooltip'
 import { BookOpen, Search } from 'lucide-react'
 import { useState, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
-import type { AgentConfig, AgentSkillDto, SlashCommandDto } from '@sillage/protocol'
+import { isAcpAgent, type AgentConfig, type AgentSkillDto, type SlashCommandDto } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { useTranslate } from '../../lib/i18n'
 import { useSkillLibrary } from '../../lib/skill-library'
 import { useAgentCapabilities } from '../../lib/agents'
-import { AGENT_LABELS } from '../AgentIcon'
 import { SettingsSurface } from './ComposerSettings'
 import { SettingsHeading } from './SettingsPanel'
 import { toolButtonClass } from './composer-buttons'
@@ -46,6 +46,9 @@ function SkillsInventory({ projectId, config, skills, commands, onClose }: Omit<
   // skills in that list, mixed with commands.
   const listsSkillsAsCommands = useAgentCapabilities(config.agent).skillsAsCommands
   const reported = listsSkillsAsCommands ? commands : skills
+  // An added agent has no way to look in the library: it receives the skills picked in a message and
+  // reports none, so there is one list and nothing to compare it with.
+  const pickedOnly = isAcpAgent(config.agent)
   const matches = (item: { name: string; description: string }) =>
     (item.name + ' ' + item.description).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
   const visibleLibrary = configured.filter(matches)
@@ -60,16 +63,16 @@ function SkillsInventory({ projectId, config, skills, commands, onClose }: Omit<
         <input value={search} onChange={(event) => setSearch(event.target.value)} aria-label={t('composer.skills.search')}
           placeholder={t('composer.skills.search')} className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none" />
       </label>
-      <div className="mt-3 flex gap-2" role="group" aria-label={t('composer.skills.title')}>
+      {pickedOnly ? null : <div className="mt-3 flex gap-2" role="group" aria-label={t('composer.skills.title')}>
         {(['library', 'reported'] as const).map((key) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
           className={`min-h-11 flex-1 border-b-2 px-2 text-sm ${view === key ? 'border-accent text-ink' : 'border-transparent text-ink-faint hover:text-ink'}`}>
           {t(key === 'library' ? 'composer.skills.configured' : 'composer.skills.session')} <span className="text-ink-faint">({key === 'library' ? visibleLibrary.length : visibleReported.length})</span>
         </button>)}
-      </div>
+      </div>}
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
       {view === 'library' ? <section>
-        <p className="py-3 text-xs text-ink-faint">{t('composer.skills.configuredHint')}</p>
+        <p className="py-3 text-xs text-ink-faint">{pickedOnly ? t('acp.skills.pickedOnly', { agent: agentLabel(config.agent) }) : t('composer.skills.configuredHint')}</p>
         {library.isPending ? <SkillLoading compact label={t('composer.skills.loading')} /> : null}
         {library.isError ? <p role="alert" className="py-3 text-sm sg-notice sg-notice-critical sg-notice-message">{t('composer.skills.error')}</p> : null}
         {!library.isPending && !library.isError && !libraryEnabled ? <p className="py-3 text-sm text-ink-faint">{t('composer.skills.disabled')}</p> : null}
@@ -77,8 +80,8 @@ function SkillsInventory({ projectId, config, skills, commands, onClose }: Omit<
           scope={t(skill.scope === 'project' ? 'composer.skills.project' : 'composer.skills.global')} />)}
         {libraryEnabled && visibleLibrary.length === 0 ? <p className="py-3 text-sm text-ink-faint">{t('composer.skills.empty')}</p> : null}
       </section> : <section>
-        <h3 className="pt-3 text-xs font-semibold text-ink-soft">{listsSkillsAsCommands ? t('composer.skills.commands', { cli: AGENT_LABELS[config.agent] }) : t('composer.skills.reported')}</h3>
-        <p className="py-3 text-xs text-ink-faint">{listsSkillsAsCommands ? t('composer.skills.commandsHint', { cli: AGENT_LABELS[config.agent] }) : t('composer.skills.reportedHint')}</p>
+        <h3 className="pt-3 text-xs font-semibold text-ink-soft">{listsSkillsAsCommands ? t('composer.skills.commands', { cli: agentLabel(config.agent) }) : t('composer.skills.reported')}</h3>
+        <p className="py-3 text-xs text-ink-faint">{listsSkillsAsCommands ? t('composer.skills.commandsHint', { cli: agentLabel(config.agent) }) : t('composer.skills.reportedHint')}</p>
         {visibleReported.map((skill) => <InventoryRow key={skill.name} name={skill.name} description={skill.description} />)}
         {visibleReported.length === 0 ? <p className="py-3 text-sm text-ink-faint">{t(reported.length === 0 ? 'composer.skills.notReported' : 'composer.skills.empty')}</p> : null}
       </section>}

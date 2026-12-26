@@ -19,6 +19,8 @@ type SettingTone = 'caution'
 export interface SettingOption {
   value: string
   label: string
+  /** What a chip shows of it, where a longer label would be cut before its value. */
+  short?: string
   hint?: string
   icon?: ReactNode
   disabled?: boolean
@@ -57,6 +59,11 @@ export interface SettingGroup {
   active?: string
   /** Rereads the options from the CLI, for lists that depend on a login the user just changed. */
   refresh?: { run: () => void; busy: boolean }
+  /**
+   * Beside the model whatever is pinned, phones included: the mode of an added agent, whose words
+   * Sillage cannot vouch for, so nobody should have to look for it.
+   */
+  fixed?: boolean
 }
 
 /**
@@ -74,6 +81,7 @@ export function setting<V extends string>(group: {
   notice?: string
   active?: V
   refresh?: { run: () => void; busy: boolean }
+  fixed?: boolean
 }): SettingGroup {
   return {
     ...group,
@@ -112,15 +120,24 @@ interface ComposerSettingsProps {
   inputRef: RefObject<HTMLTextAreaElement | null>
 }
 
-/** Currently available pinned categories excluding model/effort. */
+/** Currently available pinned categories, without those shown whatever is pinned. */
 export function pinnedExtras(groups: SettingGroup[], pinned: string[]): SettingGroup[] {
-  return pinned.flatMap((key) => MODEL_EFFORT_KEYS.includes(key) ? [] : groups.find((group) => group.key === key) ?? [])
+  return pinned.flatMap((key) => MODEL_EFFORT_KEYS.includes(key) ? [] : groups.find((group) => group.key === key && !group.fixed) ?? [])
+}
+
+/** Categories with a chip of their own: phones have no pins, and an effort without a model has no chip to share. */
+function ownChips(groups: SettingGroup[], pinned: string[], narrow: boolean): SettingGroup[] {
+  const shared = groups.some((group) => group.key === 'model')
+  return [
+    ...groups.filter((group) => group.fixed || (group.key === 'effort' && !shared)),
+    ...(narrow ? [] : pinnedExtras(groups, pinned)),
+  ]
 }
 
 /** Signals for the all-settings button: Plan mode and removed safeguards not already visible in chips. */
 function useStatus({ groups, summary, pinned, narrow, concentration }: Pick<ComposerSettingsProps, 'groups' | 'summary' | 'pinned' | 'narrow' | 'concentration'>) {
   const t = useTranslate()
-  const visible = new Set(concentration ? [] : [...MODEL_EFFORT_KEYS, ...(narrow ? [] : pinnedExtras(groups, pinned).map((group) => group.key))])
+  const visible = new Set(concentration ? [] : [...MODEL_EFFORT_KEYS, ...ownChips(groups, pinned, narrow).map((group) => group.key)])
   const warnings = summary.filter((segment) => segment.tone === 'caution' && !visible.has(segment.key))
   const plan = groups.find((group) => (group.key === 'mode' || group.key === 'permission') && group.value === 'plan' && !visible.has(group.key))
   const statusLabels = [
@@ -154,9 +171,12 @@ export function ComposerQuickSettings(props: ComposerSettingsProps) {
   const t = useTranslate()
   const model = groups.find((group) => group.key === 'model')
   const effort = groups.find((group) => group.key === 'effort')
-  const extras = narrow ? [] : pinnedExtras(groups, pinned)
   const { statusLabels, caution } = useStatus(props)
-  if (!model) return null
+  const chips = ownChips(groups, pinned, narrow).map((group) => group.active !== undefined
+    ? <ToggleIcon key={group.key} group={group} disabled={disabled} />
+    : <ExtraChip key={group.key} group={group} narrow={narrow} disabled={disabled} inputRef={inputRef} />)
+  // An added agent may offer no model: on a phone, the full panel then opens from its own button.
+  if (!model) return <>{narrow ? <ComposerSettingsButton {...props} /> : null}{chips}</>
 
   const modelValue = valueLabel(model, t)
   const effortValue = effort ? valueLabel(effort, t) : null
@@ -173,7 +193,7 @@ export function ComposerQuickSettings(props: ComposerSettingsProps) {
     >
       {narrow ? null : <span className="shrink-0 text-accent">{model.icon}</span>}
       <span className="min-w-0 truncate text-left">
-        {modelValue}{effortValue ? <span className="font-normal text-ink-soft"> · {effortValue}</span> : null}
+        {chipValue(model, t)}{effort ? <span className="font-normal text-ink-soft"> · {chipValue(effort, t)}</span> : null}
       </span>
       {/* Phones lack separate settings buttons, so the chip carries their signal. */}
       {narrow && statusLabels.length > 0 ? <span aria-hidden className={cx('size-1.5 shrink-0 rounded-full', caution ? 'bg-caution' : 'bg-accent')} /> : null}
@@ -208,19 +228,23 @@ export function ComposerQuickSettings(props: ComposerSettingsProps) {
           )}
         </SettingsSurface>
       )}
-      {extras.map((group) => group.active !== undefined
-        ? <ToggleIcon key={group.key} group={group} disabled={disabled} />
-        : <ExtraChip key={group.key} group={group} disabled={disabled} inputRef={inputRef} />)}
+      {chips}
     </>
   )
 }
 
-/** Full-panel button on desktop only. */
+/** What a composer that shows no setting still says: the categories nobody should have to look for. */
+export function FixedSettings({ groups, narrow, disabled = false, inputRef }: Pick<ComposerSettingsProps, 'groups' | 'narrow' | 'disabled' | 'inputRef'>) {
+  return groups.filter((group) => group.fixed).map((group) => <ExtraChip key={group.key} group={group} narrow={narrow} disabled={disabled} inputRef={inputRef} />)
+}
+
+/** Full-panel button: on desktop, in focus mode, and on phones when there is no model chip to open it. */
 export function ComposerSettingsButton(props: ComposerSettingsProps) {
   const { disabled = false, inputRef } = props
   const t = useTranslate()
   const { statusLabels, summaryLabel, caution } = useStatus(props)
-  const plan = props.concentration && props.groups.find((group) => (group.key === 'mode' || group.key === 'permission') && group.value === 'plan')
+  const stated = props.concentration && props.groups.find((group) => group.fixed || ((group.key === 'mode' || group.key === 'permission') && group.value === 'plan'))
+  if (props.groups.length === 0 && !props.mcp) return null
   return (
     <SettingsSurface
       label={t('composer.settings.title')}
@@ -230,10 +254,10 @@ export function ComposerSettingsButton(props: ComposerSettingsProps) {
         <TooltipButton type="button" disabled={disabled}
           aria-label={t('composer.settings.label', { summary: summaryLabel })}
           title={[t('composer.settings.all'), ...statusLabels].join(' · ')}
-          className={cx(toolButtonClass(false), 'relative text-ink-soft data-[state=open]:bg-accent-wash', plan && 'min-w-max gap-1 px-2')}
+          className={cx(toolButtonClass(false), 'relative text-ink-soft data-[state=open]:bg-accent-wash', stated && 'min-w-max gap-1 px-2')}
         >
           <SlidersHorizontal size={16} />
-          {plan ? <span className="ml-1 text-xs">{valueLabel(plan, t)}</span> : null}
+          {stated ? <span className="ml-1 text-xs">{chipValue(stated, t)}</span> : null}
           {statusLabels.length > 0 ? <span aria-hidden className={cx('absolute right-1 top-1 size-1.5 rounded-full', caution ? 'bg-caution' : 'bg-accent')} /> : null}
         </TooltipButton>
       }
@@ -247,6 +271,10 @@ function valueLabel(group: SettingGroup, t: ReturnType<typeof useTranslate>): st
   return group.options.find((option) => option.value === group.value)?.label || group.value || t('composer.select.default')
 }
 
+function chipValue(group: SettingGroup, t: ReturnType<typeof useTranslate>): string {
+  return group.options.find((option) => option.value === group.value)?.short ?? valueLabel(group, t)
+}
+
 function chipClass(narrow: boolean): string {
   return cx(
     'flex items-center gap-1.5 rounded-md px-2 text-xs',
@@ -257,7 +285,7 @@ function chipClass(narrow: boolean): string {
 }
 
 /** Pinned multi-value category showing its value and menu. */
-function ExtraChip({ group, disabled, inputRef }: { group: SettingGroup; disabled: boolean; inputRef: RefObject<HTMLTextAreaElement | null> }) {
+function ExtraChip({ group, narrow, disabled, inputRef }: { group: SettingGroup; narrow: boolean; disabled: boolean; inputRef: RefObject<HTMLTextAreaElement | null> }) {
   const t = useTranslate()
   const current = group.options.find((option) => option.value === group.value)
   const value = valueLabel(group, t)
@@ -267,10 +295,10 @@ function ExtraChip({ group, disabled, inputRef }: { group: SettingGroup; disable
     <SettingsSurface label={group.label} inputRef={inputRef} disabled={disabled} quick
       trigger={
         <TooltipButton type="button" disabled={disabled} aria-label={label} title={[label, group.notice].filter(Boolean).join(' · ')}
-          className={cx(chipClass(false), 'max-w-60 shrink-0', caution ? 'text-caution' : 'text-ink-soft')}
+          className={cx(chipClass(narrow), 'shrink-0', narrow ? 'max-w-40' : 'max-w-60', caution ? 'text-caution' : 'text-ink-soft')}
         >
           <span className={cx('shrink-0', caution ? 'text-caution' : 'text-accent')}>{group.icon}</span>
-          <span className="min-w-0 truncate text-left">{value}</span>
+          <span className="min-w-0 truncate text-left">{chipValue(group, t)}</span>
           <ChevronDown size={12} className="shrink-0 text-ink-faint" />
         </TooltipButton>
       }

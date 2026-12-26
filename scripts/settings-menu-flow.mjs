@@ -34,7 +34,7 @@ export async function checkSettingsMenu(context, origin, width, profile, shots, 
   // Each CLI has one entry holding all of its settings, before what concerns every CLI.
   const agents = menu.getByRole('list', { name: 'Agents', exact: true }).getByRole('link')
   assert.deepEqual(await agents.evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
-    [...CLI_ENTRIES.map(([agent]) => `/settings/${agent}`), '/settings/limites', ...(admin ? ['/settings/outils-agents'] : [])])
+    [...CLI_ENTRIES.map(([agent]) => `/settings/${agent}`), ...(admin ? ['/settings/other-agents'] : []), '/settings/limites', ...(admin ? ['/settings/outils-agents'] : [])])
   for (const [agent, label] of CLI_ENTRIES) assert.equal(await agents.filter({ hasText: new RegExp(`^${label}`) }).getAttribute('href'), `/settings/${agent}`)
   // Found by the CLI's name, and by its maker's (xAI also names a voice provider, so Voice shows too).
   for (const [words, found] of [['grok', ['/settings/grok']], ['xAI', ['/settings/voix', '/settings/grok']]]) {

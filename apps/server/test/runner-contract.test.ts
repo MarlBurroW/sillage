@@ -1,5 +1,5 @@
 import { mkdtempSync } from 'node:fs'
-import { chmod, copyFile, mkdtemp, rm } from 'node:fs/promises'
+import { chmod, copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,8 +11,10 @@ import {
   DEFAULT_COPILOT_CONFIG,
   DEFAULT_GROK_CONFIG,
   DEFAULT_OPENCODE_CONFIG,
+  acpConfigSchema,
   type AgentConfig,
 } from '@sillage/protocol'
+import { GenericAcpRunner } from '../src/agents/acp/generic/runner.js'
 import { AntigravityRunner } from '../src/agents/antigravity/runner.js'
 import { ClaudeRunner } from '../src/agents/claude/runner.js'
 import { CodexRunner } from '../src/agents/codex/runner.js'
@@ -532,6 +534,59 @@ const antigravity: ContractDrive = async (contract, t) => {
   }
 }
 
+const acp: ContractDrive = async (contract, t) => {
+  const cwd = await scratch(t, 'acp')
+  // `session/load` reopens the session after the steps that lose the process.
+  const file = join(cwd, 'scenario.json')
+  await writeFile(file, JSON.stringify({ initialize: { agentCapabilities: { loadSession: true } } }))
+  const launch = {
+    command: process.execPath, args: [fileURLToPath(new URL('./fixtures/acp-agent.mjs', import.meta.url)), file],
+    registryEnv: {}, env: {}, passEnv: [], githubToken: false, secrets: {},
+  }
+  const runner = new GenericAcpRunner(context(contract, cwd, '', acpConfigSchema.parse({ agent: 'acp-scripted' })), 'Scripted', { resolveLaunch: () => launch, recordStart: () => {} })
+  t.after(() => runner.stop())
+  await runner.start()
+
+  // Plain ACP v1, with none of the fields the built-in CLIs add to it.
+  let n = 0
+  const say = (words: string) => ({ update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: words } } })
+  const command = (id: string, line: string) => ({ update: { sessionUpdate: 'tool_call', toolCallId: id, title: line, kind: 'execute', status: 'pending', rawInput: { command: line } } })
+  const closed = (id: string, status: 'completed' | 'failed', content: unknown[]) => ({ update: { sessionUpdate: 'tool_call_update', toolCallId: id, status, content } })
+  const ran = (id: string, out: string) => closed(id, 'completed', [{ type: 'content', content: { type: 'text', text: out } }])
+  const edit = (id: string, path: string, status: 'completed' | 'failed') => [
+    { update: { sessionUpdate: 'tool_call', toolCallId: id, title: `Edit ${path}`, kind: 'edit', status: 'pending', locations: [{ path }] } },
+    closed(id, status, [{ type: 'diff', path, oldText: 'a', newText: 'b' }]),
+  ]
+  const ask = (id: string, detached = false) => ({ detached, ask: { method: 'session/request_permission', params: {
+    toolCall: { toolCallId: id }, options: [{ optionId: 'once', name: 'Allow once', kind: 'allow_once' }, { optionId: 'no', name: 'Reject', kind: 'reject_once' }],
+  } } })
+  const asking = (id = `perm-${++n}`) => [command(id, 'mkdir example'), ask(id), ran(id, '')]
+  return {
+    runner,
+    edits: { succeeded: 'edit-ok', failed: 'edit-failed' },
+    scripts: {
+      text: () => fixtureText({ steps: [say('Hello.')] }),
+      tool: () => fixtureText({ steps: [
+        command('bash-1', 'echo hi'), ran('bash-1', 'hi\n'),
+        ...edit('edit-ok', join(cwd, 'a.txt'), 'completed'), ...edit('edit-failed', join(cwd, 'b.txt'), 'failed'),
+        say('Done.'),
+      ] }),
+      permission: () => fixtureText({ steps: [...asking(), say('Created.')] }),
+      slow: () => fixtureText({ steps: [say('Thinking'), { wait: 300 }, say(' it over.')] }),
+      interrupt: () => fixtureText({ steps: [command(`sleep-${++n}`, 'sleep 60'), { wait: 5000 }] }),
+      interruptLate: () => fixtureText({ steps: [command(`sleep-${++n}`, 'sleep 60'), { wait: 5000 }], cancelAfter: 150 }),
+      silent: () => fixtureText({ steps: [{ wait: 5000 }] }),
+      interruptAsking: () => fixtureText({ steps: [...asking(), { wait: 5000 }] }),
+      watchdog: () => fixtureText({ steps: [command(`hang-${++n}`, 'sleep 60'), { wait: 2000 }], ignoreCancel: true }),
+      crash: () => fixtureText({ steps: [command(`crash-${++n}`, 'sleep 60'), { exit: 1 }] }),
+      crashAsking: () => {
+        const id = `crash-${++n}`
+        return fixtureText({ steps: [command(id, 'mkdir example'), ask(id, true), { wait: 200 }, { exit: 1 }] })
+      },
+    },
+  }
+}
+
 test('Claude keeps the runner contract', runnerContract('claude', claude))
 test('Codex keeps the runner contract', runnerContract('codex', codex))
 test('OpenCode 1.x keeps the runner contract', runnerContract('opencode', opencode))
@@ -539,3 +594,4 @@ test('OpenCode 2.x keeps the runner contract', runnerContract('opencode2', openc
 test('Grok keeps the runner contract', runnerContract('grok', grok))
 test('Copilot keeps the runner contract', runnerContract('copilot', copilot))
 test('Antigravity keeps the runner contract', runnerContract('antigravity', antigravity))
+test('An added agent keeps the runner contract', runnerContract('acp', acp))

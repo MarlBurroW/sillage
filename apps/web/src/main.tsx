@@ -22,6 +22,9 @@ const queryClient = new QueryClient({
       retry: (failures, error) =>
         failures < 1 && !(error instanceof ApiRequestError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429),
     },
+    // What a form sent, a password or a key included, is forgotten with the form rather than five minutes later.
+    // Not at once: a request still on its way would be looked at again without a pause.
+    mutations: { gcTime: 1_000 },
   },
 })
 

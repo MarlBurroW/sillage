@@ -1,7 +1,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import {
-  agentKindSchema,
+  builtinAgentSchema,
   claudeEffortSchema,
   configAccount,
   effortOf,
@@ -19,6 +19,7 @@ import {
   type ModelListPrice,
   type UpdateBenchmarkSettingsBody,
 } from '@sillage/protocol'
+import { agentLabel } from './agent-identities'
 import { agentModelsQuery, catalogModel } from './agents'
 
 /**
@@ -193,7 +194,10 @@ export type MeasuredRows = Map<string, { durationMs: number | null; costUsd: num
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
 /** The protocol's order: a CLI added there sorts after the others instead of before them all. */
-const AGENT_ORDER: readonly AgentKind[] = agentKindSchema.options
+const AGENT_ORDER: readonly AgentKind[] = builtinAgentSchema.options
+const agentRank = (agent: AgentKind) => (AGENT_ORDER.includes(agent) ? AGENT_ORDER.indexOf(agent) : AGENT_ORDER.length)
+/** The agents an administrator added come last, by name. */
+const byAgent = (a: AgentKind, b: AgentKind) => agentRank(a) - agentRank(b) || collator.compare(agentLabel(a), agentLabel(b))
 
 function effortRank(effort: string | null): number {
   if (effort === null || effort === '') return Number.POSITIVE_INFINITY
@@ -241,7 +245,7 @@ export function arrangeRows(
       case 'effortAsc':
         return (rankOf(a) - rankOf(b) || 0) || byPrice(fa, fb, 1)
       case 'cli':
-        return AGENT_ORDER.indexOf(a.agent) - AGENT_ORDER.indexOf(b.agent) || byPrice(fa, fb, 1) || rankOf(a) - rankOf(b)
+        return byAgent(a.agent, b.agent) || byPrice(fa, fb, 1) || rankOf(a) - rankOf(b)
       case 'name':
         return collator.compare(titles.get(a.key) ?? '', titles.get(b.key) ?? '')
       case 'durationAsc':

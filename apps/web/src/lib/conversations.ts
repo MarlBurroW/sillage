@@ -12,13 +12,14 @@ import type {
 } from '@sillage/protocol'
 import { api } from './api'
 import { queryKeys } from './query-keys'
+import { setUnreadable } from './unreadable'
 
 /** All visible conversations for the sidebar. One query rather than one per project. */
 export function useAllConversations(enabled = true) {
   return useQuery({
     queryKey: queryKeys.conversations.visible(),
     enabled,
-    queryFn: () => api.get<ConversationDto[]>('/api/conversations'),
+    queryFn: () => api.list<ConversationDto>('/api/conversations', (count) => setUnreadable('conversations', count)),
     staleTime: 10_000,
   })
 }
@@ -342,10 +343,13 @@ export function decidePermission(
   requestId: string,
   decision: 'allowed' | 'denied',
   scope: 'once' | 'session' | 'always',
+  /** One of the agent's own choices (`PermissionItem.exact`). */
+  option?: string,
 ): Promise<unknown> {
   return api.post(`/api/conversations/${conversationId}/permissions/${requestId}`, {
     decision,
     scope,
+    option,
   })
 }
 

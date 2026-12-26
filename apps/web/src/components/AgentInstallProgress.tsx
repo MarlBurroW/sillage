@@ -17,11 +17,14 @@ export function AgentInstallProgress({
   label,
   version,
   progress,
+  detail,
   className,
 }: {
   label: string
   version: string
   progress: InstallProgress
+  /** Replaces what is said of npm and of the weight of a CLI, for an added agent. */
+  detail?: string
   className?: string
 }) {
   const t = useTranslate()
@@ -50,12 +53,12 @@ export function AgentInstallProgress({
         <div className="sg-install-sweep h-full w-1/3 rounded-full bg-accent" />
       </div>
       <p className="min-w-0 truncate text-xs text-ink-faint">
-        {progress.current
+        {detail ?? (progress.current
           ? t('agent.install.progress.fetch', { file: progress.current })
-          : t('agent.install.progress.resolving')}
-        {progress.fetched > 0 ? ` · ${t('agent.install.progress.files', { count: progress.fetched })}` : null}
+          : t('agent.install.progress.resolving'))}
+        {!detail && progress.fetched > 0 ? ` · ${t('agent.install.progress.files', { count: progress.fetched })}` : null}
       </p>
-      <p className="text-xs text-ink-faint">{t('agent.install.progress.hint')}</p>
+      {detail ? null : <p className="text-xs text-ink-faint">{t('agent.install.progress.hint')}</p>}
     </div>
   )
 }

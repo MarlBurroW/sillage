@@ -8,8 +8,10 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { paste, sentAndKept, t } from './checks/harness.mjs'
 
-// MCP registry Bearer helper: pasted token, stored secret, and reopening an existing header.
+// MCP registry Bearer helper: pasted token, stored secret, and reopening an existing header; then a local server
+// saved with Enter, the longest name, and a secret of several lines.
 // Server and Desktop each use a disposable database; no real agent is launched.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
@@ -96,6 +98,57 @@ async function exercise(context, base, profile) {
   await page.getByRole('button', { name: 'Enregistrer' }).click()
   const patched = await (await saved).json()
   assert.deepEqual(patched.transport.headers, { Authorization: `Bearer {{secret.${profile.toUpperCase()}_TOKEN}}` })
+
+  // Enter saves what is typed, and takes no argument out.
+  await page.getByRole('button', { name: 'Déclarer un serveur' }).first().click()
+  await page.getByRole('textbox', { name: 'Nom', exact: true }).fill(`local-${profile}`)
+  await page.getByLabel(t('mcp.command.label'), { exact: true }).fill('sillage-no-such-server')
+  const args = page.getByLabel(t('mcp.args.placeholder'), { exact: true })
+  for (const [index, value] of ['--port', '4000'].entries()) {
+    await page.getByRole('button', { name: t('mcp.args.add'), exact: true }).click()
+    await args.nth(index).fill(value)
+  }
+  const local = page.waitForResponse(response => response.url().endsWith('/api/mcp/servers') && response.request().method() === 'POST')
+  await args.last().press('Enter')
+  assert.deepEqual((await (await local).json()).transport.args, ['--port', '4000'])
+
+  // The longest name stays in the title of its dialog on a phone, and the close button beside it.
+  const longest = 'M'.repeat(64)
+  assert.ok((await context.request.post(`${base}/api/mcp/servers`, { data: { name: longest, transport: { type: 'http', url: 'https://mcp.example.com/mcp' } } })).ok())
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`${base}/settings/mcp`)
+  await page.locator('li', { has: page.getByText(longest, { exact: true }) }).getByRole('button', { name: t('mcp.action.edit'), exact: true }).click()
+  const editing = page.getByRole('dialog')
+  for (const part of [editing.getByRole('heading', { name: longest }), editing.getByRole('button', { name: t('common.close'), exact: true })]) {
+    const { x, width } = await part.boundingBox()
+    assert.ok(x >= 0 && x + width <= 390, `${await part.innerText() || 'close'} reaches ${x + width}`)
+  }
+
+  // A private key keeps its lines, out of sight, and nothing of it stays in the page once it is sent.
+  await page.goto(`${base}/settings/secrets`)
+  await page.getByRole('button', { name: t('secrets.create.open'), exact: true }).click()
+  await page.getByLabel(t('secrets.name.label'), { exact: true }).fill(`${profile.toUpperCase()}_KEY`)
+  const value = page.getByLabel(t('secrets.value.label'), { exact: true })
+  const key = '-----BEGIN KEY-----\nAAAA\n-----END KEY-----\n'
+  await paste(value, key.replaceAll('\n', '\r\n'))
+  await page.waitForFunction(() => document.activeElement.tagName === 'TEXTAREA')
+  assert.deepEqual(await value.evaluate(field => [field.value, getComputedStyle(field).webkitTextSecurity]), [key, 'disc'])
+  await page.screenshot({ path: join(shots, `${profile}-lines.png`), fullPage: true })
+  const sending = Promise.withResolvers()
+  await page.route('**/api/secrets', async route => {
+    if (route.request().method() === 'PUT') sending.resolve(route)
+    else await route.continue()
+  })
+  await page.getByRole('button', { name: t('secrets.create.action'), exact: true }).click()
+  const sent = await sending.promise
+  assert.equal(sent.request().postDataJSON().value, key)
+  assert.ok((await sentAndKept(page)).includes('AAAA'))
+  await sent.continue()
+  await page.getByText(`${profile.toUpperCase()}_KEY`, { exact: true }).waitFor()
+  for (let i = 0; (await sentAndKept(page)).includes('AAAA'); i++) {
+    assert.ok(i < 50, 'the page still holds the secret')
+    await delay(200)
+  }
   assert.deepEqual(errors, [])
   await context.close()
 }

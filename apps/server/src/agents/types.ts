@@ -13,6 +13,8 @@ import type { ResolvedMcpServers } from './mcp-registry.js'
 export interface PermissionDecision {
   decision: 'allowed' | 'denied'
   scope: 'once' | 'session' | 'always'
+  /** The suggestion that was chosen, for a request whose suggestions are the agent's own (`PermissionDetails.exact`). */
+  option?: string
   decidedBy: string | null
 }
 
@@ -57,6 +59,21 @@ export interface SideQuestionOptions {
   signal: AbortSignal
 }
 
+/** What Sillage tells an agent of its conversation, in the order an agent reads it; null where there is nothing to say. */
+export interface OverviewParts {
+  /** The conversation this one continues. */
+  handoff: string | null
+  /** SILLAGE.md, and what a personal discussion or a benchmark run has to know. */
+  instructions: string | null
+  /** Index of the memory, for the CLIs that do not load it themselves. */
+  memory: string | null
+  /** The project and Sillage's tools. */
+  platform: string | null
+}
+
+/** Digest of each of these texts that an agent received. */
+export type PartDigests = Partial<Record<keyof OverviewParts, string>>
+
 /** Session-manager inputs enabling runner output. */
 export interface RunnerContext {
   conversationId: string
@@ -75,6 +92,11 @@ export interface RunnerContext {
   /** Origin inherited by services launched from this conversation. */
   processEnv?: Record<string, string>
   /**
+   * What any CLI's session adds to `env`, for an agent that does not get the server's environment
+   * whole: `processEnv` has the same over that one. Absent in probes and test runners.
+   */
+  sessionEnv?(env: NodeJS.ProcessEnv): Record<string, string>
+  /**
    * The conversation owner's options for each CLI (Settings › <CLI> › General), read at launch.
    * Absent in probes and test runners, which keep every CLI default.
    */
@@ -83,6 +105,17 @@ export interface RunnerContext {
   resolveMcpServers(config: AgentConfig): ResolvedMcpServers
   /** Project activity injected at startup, null when empty or platform additions disabled. The only context arriving without agent initiative; MCP queries require remembering to ask. */
   projectOverview(config: AgentConfig): string | null
+  /** The texts `projectOverview` joins, for an agent that receives them in its messages. Optional because test runners have none. */
+  overviewParts?(config: AgentConfig): OverviewParts
+  /** Those the native session last received in its messages (`conversations.instructions_sent`), and what changes them. */
+  receivedParts?(): PartDigests
+  setReceivedParts?(digests: PartDigests): void
+  /**
+   * The agent cannot reopen its native session: `overviewParts` and `projectOverview` give the new
+   * one the conversation so far, without the message on its way. False when nothing precedes that
+   * message. Optional because test runners have none.
+   */
+  carryConversation?(): boolean
   /** Small, project-scoped metadata for references in this message; transcript text stays on demand. */
   sessionReferenceContext?(text: string, config: AgentConfig): string | null
   /** Directories whose CLAUDE.md/AGENTS.md must be hidden because Sillage-held SILLAGE.md already arrives through `projectOverview`. Empty for repository-held instructions. Startup-only; mode changes apply to subsequent sessions. */
@@ -93,6 +126,8 @@ export interface RunnerContext {
   skillRoots(config: AgentConfig): string[]
   /** Writable worktrees used outside cwd (see `worktrees/linked.ts`). Optional because test runners have none. */
   workTrees?(): string[]
+  /** A scheduled task runs this conversation: nobody is there to open a link. */
+  scheduled?: boolean
   /** Native session ID to resume, null for new sessions. */
   resumeSessionId: string | null
   /**
@@ -105,6 +140,8 @@ export interface RunnerContext {
   setAgentSessionId(sessionId: string): void
   /** Persists session-initiated configuration changes, such as plan-approved permission modes. Otherwise settings and resume would revert to old values. */
   updateConfig(config: AgentConfig): void
+  /** The conversation's configuration as it is stored now, null once it is gone: a change made during a turn or a start waits there. Optional because test runners have none. */
+  storedConfig?(): AgentConfig | null
   /** Reflect successful native /logout commands in the selected managed account. */
   accountSignedOut?(): Promise<void>
   /**
@@ -166,6 +203,8 @@ export interface AgentRunner {
    * themselves.
    */
   reconnectMcpServer(name: string): Promise<boolean>
+  /** Sillage's own MCP server started, by its own word (`SILLAGE_MCP_ANNOUNCE`). Optional: the built-in CLIs report their servers. */
+  sillageToolsStarted?(): void
   /** CLI-derived title or null, replacing unhelpful 'New conversation' defaults. */
   suggestedTitle(): Promise<string | null>
   interrupt(): Promise<void>

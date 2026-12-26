@@ -3,6 +3,7 @@ import {
   CLI_DEFAULT,
   effortOf,
   withEffort,
+  type AcpOption,
   type AgentConfig,
   type AgentModelDto,
   type AgentModelsDto,
@@ -46,6 +47,8 @@ export interface SettingsContext<C extends AgentConfig> {
   t: Translate
   /** The CLI's model list, undefined until it answers. */
   catalog: AgentModelsDto | undefined
+  /** What the session of an added agent offers, which replaces the catalog's options; undefined until it says so. */
+  agentOptions: AcpOption[] | undefined
   /**
    * Actually effective model. `CLI_DEFAULT` matches no catalog entry: displaying it directly left
    * an empty selector and no effort choices. Display the model the CLI reports it would choose,
@@ -62,6 +65,8 @@ export interface SettingsContext<C extends AgentConfig> {
   libraryAvailable: boolean
   /** Rereads the model list past the server cache. */
   catalogRefresh: { run: () => void; busy: boolean }
+  /** Rereading the list of an added agent starts it, which is for an administrator to do. */
+  isAdmin: boolean
   /** Whether the host can run a Bash sandbox, for configurations that have one (Claude's). */
   bashSandbox: { support: ClaudeSandboxSupportDto | undefined; checking: boolean; refresh: { run: () => void; busy: boolean } }
 }
@@ -74,6 +79,8 @@ export interface SettingsModel {
   summary: SummarySegment[]
   /** Strict MCP isolation, for CLIs that can refuse servers they were not given (Claude). */
   strictMcp?: { value: boolean; onChange: (strict: boolean) => void }
+  /** The agent takes MCP servers without saying which it starts: the control says what is known of each. */
+  mcpUnconfirmed?: boolean
 }
 
 /** A model's context window as the picker shows it; nothing when no source knows it. */

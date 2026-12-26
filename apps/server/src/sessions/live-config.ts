@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { conversations, mcpServers, type ConversationRow, type Db } from '@sillage/db'
-import { parseAgentConfig, type ConversationStatus } from '@sillage/protocol'
+import { parseAgentConfig, tryParseAgentConfig, type ConversationStatus } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import { DomainError, conflict } from '../errors.js'
 import type { RunnerPool } from './runner-pool.js'
@@ -105,8 +105,9 @@ export class LiveConfig {
         .from(conversations)
         .where(eq(conversations.id, conversationId))
         .get()
-      if (!row) continue
-      const concerned = parseAgentConfig(row.config).mcpServers.includes(serverId)
+      const config = row && tryParseAgentConfig(row.config)
+      if (!config) continue
+      const concerned = config.mcpServers.includes(serverId)
         || (row.projectId !== null && (row.projectId === scopedProject || row.projectId === formerProjectId))
       if (!concerned) continue
       this.reload(conversationId).catch((err: unknown) => {

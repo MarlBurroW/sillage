@@ -7,12 +7,12 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { agentRequests, boardLinks, cardIssues, cardNotes, conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
-import { DEFAULT_BOARD_LINK_SETTINGS, type CardDto, type CardNoteDto } from '@sillage/protocol'
+import { agentRequests, boardLinks, cardIssues, cardNotes, conversations, openDatabase, projects, runMigrations, users, worktrees } from '@sillage/db'
+import { DEFAULT_BOARD_LINK_SETTINGS, DEFAULT_CLAUDE_CONFIG, type AgentKind, type BoardLinkStateDto, type CardDto, type CardNoteDto } from '@sillage/protocol'
 import { AttachmentStore } from '../src/attachments/store.js'
 import { BoardSync, splitMarker } from '../src/board/board-sync.js'
 import { BoardResponder, type MaintenanceEvent } from '../src/board/responder.js'
-import type { AgentRegistry } from '../src/agents/registry.js'
+import { AgentRegistry } from '../src/agents/registry.js'
 import type { Config } from '../src/config.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { githubRepoFromRemote, registerBoardLinkRoutes } from '../src/http/routes/board-link.js'
@@ -500,6 +500,36 @@ test('maintenance sessions: one per issue, comments follow it, archive restarts,
   assert.notEqual(sent.at(-1)!.to, conversation.id)
   assert.ok(!sent.at(-1)!.text.includes('Written by an AI agent') && sent.at(-1)!.text.includes('without a visible signature'))
   assert.ok(sent.at(-1)!.text.includes('Answer the question if you can.') && !sent.at(-1)!.text.includes('Reproduce, then fix'))
+})
+
+test('a maintenance agent only a newer version knows: the board keeps it, and no session is half opened', async (t) => {
+  const { app, db, board, github } = await harness(t)
+  github.add({ number: 7, title: 'Crash on start' })
+  const put = (settings: object) => app.inject({ method: 'PUT', url: '/api/projects/project/board-link', payload: settings })
+  await put(LINK)
+  await board.syncNow('project')
+  const newer = { sessionAgent: 'nextcli' as AgentKind, sessionConfig: '{"agent":"nextcli","model":"best"}' }
+  db.update(boardLinks).set(newer).run()
+  const link = () => db.select().from(boardLinks).get()!
+  const chosen = () => ({ sessionAgent: link().sessionAgent, sessionConfig: link().sessionConfig })
+
+  const responder = new BoardResponder({ db, config: {} as Config }, {} as SessionManager, new AppEvents(), new AgentRegistry([]))
+  await assert.rejects(responder.respond({ kind: 'issue', link: link(), issue: db.select().from(cardIssues).get()! }), /nextcli/)
+  assert.equal(db.select().from(cardIssues).get()!.responderId, null)
+  assert.deepEqual([db.select().from(worktrees).all(), db.select().from(conversations).all()], [[], []])
+
+  // The form sends everything back, the agent it cannot read included.
+  const shown = ((await app.inject('/api/projects/project/board-link')).json() as BoardLinkStateDto).link!
+  const settings = Object.fromEntries(Object.keys(LINK).map((key) => [key, shown[key as keyof typeof LINK]]))
+  const saved = await put({ ...settings, closedDays: 30 })
+  assert.equal(saved.statusCode, 200, saved.body)
+  assert.deepEqual([link().closedDays, chosen()], [30, newer])
+
+  assert.equal((await put({ ...settings, sessionAgent: 'othercli' })).statusCode, 400, 'only the one already there')
+  assert.equal((await put({ ...settings, sessionAgent: 'acp-y' })).json().error.code, 'agent_not_found', 'nor an added agent this server never had')
+  assert.equal((await put({ ...settings, closedDays: -1 })).statusCode, 400)
+  assert.equal((await put({ ...settings, sessionAgent: 'claude', sessionConfig: DEFAULT_CLAUDE_CONFIG })).statusCode, 200)
+  assert.deepEqual(chosen(), { sessionAgent: 'claude', sessionConfig: JSON.stringify(DEFAULT_CLAUDE_CONFIG) })
 })
 
 test('github remote URLs', () => {

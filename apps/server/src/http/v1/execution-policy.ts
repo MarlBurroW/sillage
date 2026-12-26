@@ -3,6 +3,7 @@ import { effortOf, hasBudgetCap, isPermissiveConfig, type AgentConfig, type Agen
 import { readExecutionPolicy } from '../../auth/api-tokens.js'
 import { forbidden } from '../errors.js'
 
+/** `policy` is null for a caller without a key, which nothing limits. */
 export function assertAgentAllowed(policy: ApiExecutionPolicy | null, agent: AgentKind): void {
   if (policy && !policy.agents.some((rule) => rule.agent === agent)) {
     throw forbidden('token_agent_denied', 'CLI {agent} is not allowed by this token.', { agent })

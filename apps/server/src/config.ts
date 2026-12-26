@@ -93,6 +93,8 @@ export interface Paths {
   attachments: string
   /** Managed CLI npm prefix under the data directory. Docker already mounts this volume, so CLIs survive container replacement without a second mount, and the directory already belongs to the service user. */
   agents: string
+  /** Agents installed from the ACP registry, one folder per installation; see docs/ACP-AGENTS.md. */
+  acpAgents: string
   worktrees: string
   /** Skill library; see `skill-library/layout.ts`. */
   skillLibrary: string
@@ -160,6 +162,7 @@ function resolvePaths(config: string): Paths {
     database: join(data, 'sillage.db'),
     attachments: join(data, 'attachments'),
     agents: join(data, 'agents'),
+    acpAgents: join(data, 'acp-agents'),
     worktrees: join(data, 'worktrees'),
     skillLibrary: join(data, 'skill-library'),
     memory: join(data, 'memory'),

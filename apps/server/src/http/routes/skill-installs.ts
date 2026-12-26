@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { conversations } from '@sillage/db'
 import { answerSkillInstallBodySchema, type LibrarySkillDto } from '@sillage/protocol'
 import { answerSkillInstall, pendingSkillInstall, type SkillInstallAnswerDeps } from '../../skill-library/agent-install.js'
+import { readStoredConfig } from '../../conversations/stored-config.js'
 import type { AppContext } from '../context.js'
 import { notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
@@ -22,6 +23,7 @@ export function registerSkillInstallRoutes(app: FastifyInstance, ctx: AppContext
 
     const conversation = ctx.db.select().from(conversations).where(and(eq(conversations.id, id), eq(conversations.userId, user.id))).get()
     if (!conversation) throw notFound('conversation_not_found', 'Conversation not found.')
+    readStoredConfig('conversation', conversation.config)
     const pending = pendingSkillInstall(deps.log, id)
     if (!pending || pending.requestId !== requestId) {
       throw notFound('skill_install_not_found', 'This proposal is no longer waiting for an answer.')

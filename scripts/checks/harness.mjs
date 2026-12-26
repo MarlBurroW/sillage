@@ -5,6 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { json } from 'node:stream/consumers'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import ts from 'typescript'
@@ -28,14 +29,18 @@ import ts from 'typescript'
  * config (`config`, TOML text or a function of the folder) and data in a temporary folder
  * (`stack.data`; the server's own lives in data/data), the demo database (`seed`: alex /
  * sillage-demo, three projects), the Vite dev server in front of it (`web: 'dist'` serves
- * apps/web/dist from the server instead: build it first), and a Chromium context signed in, whose
+ * apps/web/dist from the server instead: build it first; `'build'` builds the current sources in
+ * the folder and serves those), and a Chromium context signed in, whose
  * `baseURL` lets checks write `page.goto('/settings')`. `server: false` keeps Vite alone, for a
  * component whose API the check mocks with page.route(). The stack also gives `base`, `api`,
  * `env`, `browser`, `errors` (the page's uncaught errors), `newContext()` for more contexts with
  * the same defaults, `signIn(context, credentials)` and `run(label, args)` for another Node
- * process. stop() closes the browser, stops every process and removes the folder; when startStack
- * itself fails it has already done so, and a check that dies without calling it still loses its
- * processes and folder with it.
+ * process. `profile: 'desktop'` is the edition of Sillage Desktop without Electron: one account,
+ * which the server signs in for its launcher, the bridge the app's window gives the page, and a
+ * web build, since that server answers at its own address only and not behind Vite.
+ * stop() closes the browser, stops every process and removes the folder; when startStack itself
+ * fails it has already done so, and a check that dies without calling it still loses its processes
+ * and folder with it.
  *
  * mountComponent(page, 'src/components/chat/UsagePanel.tsx', props) renders one component through
  * the dev-only apps/web/check.html, inside the app's providers, instead of Vite internals.
@@ -50,6 +55,7 @@ import ts from 'typescript'
 const root = join(import.meta.dirname, '../..')
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
+const viteBin = join(webDir, 'node_modules/vite/bin/vite.js')
 
 export const DEMO_LOGIN = { username: 'alex', password: 'sillage-demo' }
 
@@ -93,9 +99,10 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 export async function startStack({
   config = '',
   server = true,
-  seed = server,
+  profile = 'server',
+  seed = server && profile === 'server',
   login = seed ? DEMO_LOGIN : null,
-  web = 'dev',
+  web = profile === 'desktop' ? 'build' : 'dev',
   browser: withBrowser = true,
   locale = 'fr',
   viewport = { width: 1440, height: 900 },
@@ -108,11 +115,12 @@ export async function startStack({
   const processes = []
   let browser
   let stopping
-  const stack = { data, processes }
+  const stack = { data, profile, processes }
+  const desktop = profile === 'desktop'
 
   /**
    * A Node process the stack stops with the rest; its output's tail explains a failure. `stdio`
-   * can open more pipes, e.g. the desktop profile's handshake on fd 3.
+   * can open more pipes: the desktop profile announces itself on fd 3.
    */
   stack.run = (label, args, { cwd = serverDir, env = stack.env, stdio = 'pipe' } = {}) => {
     const child = spawn(process.execPath, args, { cwd, env, stdio })
@@ -153,6 +161,14 @@ export async function startStack({
     if (web === 'dist' && !existsSync(join(webDir, 'dist/index.html'))) {
       throw new Error('apps/web/dist is missing: run NODE_ENV=production pnpm --filter @sillage/web build first')
     }
+    const webRoot = web === 'dist' ? join(webDir, 'dist') : join(data, 'web')
+    if (web === 'build') {
+      // Before the server, which looks for index.html once, at its start. The service worker's build
+      // leaves a folder in the temporary one, here gone with the stack.
+      const build = stack.run('web build', [viteBin, 'build', '--outDir', webRoot], { cwd: webDir, env: { ...process.env, NODE_ENV: 'production', TMPDIR: data } })
+      const [code] = await once(build, 'exit')
+      if (code !== 0) throw new Error(`The web build failed (${code}):\n${build.diagnostics}`)
+    }
     stack.env = {
       ...process.env,
       NODE_ENV: 'development',
@@ -161,7 +177,7 @@ export async function startStack({
       SILLAGE_CONFIG: configPath,
       SILLAGE_DATA_DIR: join(data, 'data'),
       // Behind Vite, a folder without index.html: the server then serves no web of its own.
-      SILLAGE_WEB_ROOT: web === 'dist' ? join(webDir, 'dist') : join(data, 'web'),
+      SILLAGE_WEB_ROOT: webRoot,
       ...extraEnv,
     }
     // Inherited from the daemon in an agent's shell, they would let this server update the
@@ -170,13 +186,16 @@ export async function startStack({
     delete stack.env.SILLAGE_UPDATE_CHANNEL
 
     const waits = []
+    let session
     if (server) {
-      const child = stack.run('server', ['--import', 'tsx', 'src/main.ts'])
+      const child = stack.run('server', ['--import', 'tsx', 'src/main.ts'], desktop
+        ? { env: { ...stack.env, SILLAGE_PROFILE: 'desktop', SILLAGE_HANDSHAKE_FD: '3' }, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] } : {})
       waits.push(waitReady(`${stack.api}/api/health`, child))
+      if (desktop) waits.push(json(child.stdio[3]).then((announced) => { session = announced.session }))
     }
     if (web === 'dev') {
       const webPort = await freePort()
-      const vite = stack.run('vite', [join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], { cwd: webDir })
+      const vite = stack.run('vite', [viteBin, '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], { cwd: webDir })
       stack.base = `http://127.0.0.1:${webPort}`
       waits.push(waitReady(stack.base, vite))
     } else {
@@ -194,16 +213,26 @@ export async function startStack({
       browser = await chromium.launch(launch)
       stack.browser = browser
       stack.signIn = async (context, credentials = login) => {
+        if (desktop) return context.addCookies([{ name: 'sillage_session', value: session, url: stack.base }])
         const response = await context.request.post('/api/auth/login', { data: credentials })
         if (!response.ok()) throw new Error(`Sign-in as ${credentials.username} failed: ${response.status()} ${await response.text()}`)
       }
       /** A context with the harness's defaults; `signIn: false` leaves it signed out. */
-      stack.newContext = async ({ locale: language = locale, signIn = Boolean(login), ...options } = {}) => {
+      stack.newContext = async ({ locale: language = locale, signIn = desktop || Boolean(login), ...options } = {}) => {
         const context = await browser.newContext({ baseURL: stack.base, viewport, locale: language === 'fr' ? 'fr-FR' : 'en-US', serviceWorkers: 'block', ...options })
         // Top frame of the app only: the PDF viewer's frame has no storage and would throw.
         await context.addInitScript(([origin, language]) => {
           if (window === window.top && location.origin === origin) localStorage.setItem('sillage.locale', language)
         }, [new URL(stack.base).origin, language])
+        if (desktop) {
+          await context.addInitScript(() => {
+            const nothing = async () => {}
+            window.sillageDesktop = {
+              window: { platform: 'linux', menu: nothing, colors: nothing, layout: nothing },
+              updates: { state: async () => ({ status: 'idle', checkedAt: null }), subscribe: () => () => {}, check: nothing, install: nothing },
+            }
+          })
+        }
         if (signIn) await stack.signIn(context)
         return context
       }
@@ -235,6 +264,23 @@ export async function mountComponent(page, modulePath, props = {}, options = {})
     calls: () => page.evaluate(() => window.__check.calls),
   }
 }
+
+/** Pastes `text` into a field, which Playwright only types or fills. */
+export const paste = (field, text) => field.evaluate((node, text) => {
+  const clipboardData = new DataTransfer()
+  clipboardData.setData('text/plain', text)
+  node.focus()
+  node.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+}, text)
+
+/** What the page still holds of what its forms sent, passwords included, and of what it read: only React leads to its query client. */
+export const sentAndKept = (page) => page.evaluate(() => {
+  const root = document.querySelector('#root')
+  let fiber = root[Object.keys(root).find((key) => key.startsWith('__reactContainer$'))].stateNode.current
+  while (!fiber.memoizedProps?.client) fiber = fiber.child
+  const { client } = fiber.memoizedProps
+  return JSON.stringify([client.getMutationCache().getAll().map(({ state }) => state.variables), client.getQueryCache().getAll().map(({ state }) => state.data)])
+})
 
 /**
  * Loads a catalog module and the relative modules it imports (catalog-en.ts spreads export-en.ts).

@@ -3,6 +3,7 @@ import { Archive, Brain, ChevronRight, FolderOpen } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useTranslate } from '../../lib/i18n'
+import { useUnreadableNotice } from '../../lib/unreadable'
 import { cx } from '../ui'
 import { ColumnHead, ColumnHeading, NewConversationLink, useNavChrome } from './chrome'
 import { SessionRow, type FavoriteMutation } from './SessionRow'
@@ -12,6 +13,7 @@ export function DiscussionsColumn({ conversations, toggleFavorite }: { conversat
   const t = useTranslate()
   const { onNavigate } = useNavChrome()
   const [archiveOpen, setArchiveOpen] = useState(false)
+  const unreadable = useUnreadableNotice('conversations')
   // Benchmark and personal automation runs live under their benchmark or task, as a project's runs do.
   const personal = conversations.filter((entry) => entry.projectId === null && !entry.benchmarkId && !entry.scheduleId)
   const active = personal.filter((entry) => entry.archivedAt === null)
@@ -33,7 +35,7 @@ export function DiscussionsColumn({ conversations, toggleFavorite }: { conversat
       <div className="nav-column-scroll sidebar-personal">
         <ul className="flex flex-col gap-px">
           {rows(active)}
-          {!active.length ? <li className="px-3 py-3 text-xs text-ink-faint">{t('discussions.empty')}</li> : null}
+          {!active.length && !unreadable ? <li className="px-3 py-3 text-xs text-ink-faint">{t('discussions.empty')}</li> : null}
         </ul>
       </div>
       {archived.length > 0 && <div className="sidebar-archives">

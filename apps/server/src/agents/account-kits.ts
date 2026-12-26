@@ -1,5 +1,5 @@
 import type { Db } from '@sillage/db'
-import type { AgentKind } from '@sillage/protocol'
+import type { AgentKind, BuiltinAgent } from '@sillage/protocol'
 import type { Paths } from '../config.js'
 import { AntigravityAccountHomes } from '../antigravity-accounts/homes.js'
 import { AntigravityLoginService } from '../antigravity-accounts/login.js'
@@ -137,5 +137,5 @@ export function createAccountKits(deps: AccountKitDeps): AccountKits {
     grok,
     antigravity,
     copilot,
-  } satisfies Record<AgentKind, AccountProvider>
+  } satisfies Record<BuiltinAgent, AccountProvider>
 }

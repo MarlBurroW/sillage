@@ -1,5 +1,5 @@
 ---
-source: cc684f940e7a
+source: bd5c48562086
 title: Garder Sillage à jour et lire ce qui change
 nav: Mises à jour et notes de version
 summary: Comment Server et Desktop apprennent qu’une mise à jour existe et l’appliquent, et où lire ce qu’apporte chaque version.
@@ -31,7 +31,7 @@ La façon de faire dépend de la manière dont Sillage a été installé. {{ui:s
 Les comptes qui ne sont pas administrateurs voient {{ui:about.update.askAdmin}}.
 
 > [!TIP]
-> Sauvegarde le dossier de données avant un grand saut, et restaure sur la même version ou une plus récente : une version plus ancienne refuse une base migrée par une plus récente. Voir [storage-and-backup](storage-and-backup.md).
+> Sauvegarde le dossier de données avant un grand saut, et restaure sur la même version ou une plus récente : une version plus ancienne ouvre une base migrée par une plus récente, mais peut ne pas tout y lire. Voir [storage-and-backup](storage-and-backup.md).
 
 ## Mettre Desktop à jour
 

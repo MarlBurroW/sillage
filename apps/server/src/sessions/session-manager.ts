@@ -13,15 +13,20 @@ import {
   type AgentKind,
   type BackgroundTaskOutput,
   type ConversationStatus,
+  type RestartResumeReason,
   type SideExchange,
   type SillageEvent,
 } from '@sillage/protocol'
 import { installedCapabilities, installedModels, type AgentRegistry } from '../agents/registry.js'
+import { readStoredConfig } from '../conversations/stored-config.js'
 import { adoptSessionTitle } from '../conversations/title.js'
 import { checkpointBeforeProjectMove } from '../conversations/project-transfer.js'
 import type { SecretStore } from '../secrets/store.js'
 import type { AccountProviders } from '../agents/accounts.js'
+import { AgentStartError } from '../agents/start-error.js'
+import { ghReceivesSillageToken } from '../git-credential/session-env.js'
 import type {
+  AgentRunner,
   ElicitationAnswer,
   OutgoingAttachment,
   OutgoingMention,
@@ -101,6 +106,8 @@ export class SessionManager {
   private readonly queue: MessageQueue
   private readonly restoring = new Map<string, Promise<RestoreResult>>()
   private readonly compacting = new Set<string>()
+  /** Runners whose agent was edited or turned off since they started: each stops as soon as nothing is lost. */
+  private readonly outdated = new WeakSet<AgentRunner>()
   /** `conversation:reviewId` of approvals in flight: a double click would add the approval twice. */
   private readonly allowing = new Set<string>()
   private readonly turnCheckpoints: TurnCheckpoints
@@ -166,6 +173,7 @@ export class SessionManager {
     this.contexts = new RunnerContextFactory(db, log, config, registry, secrets, this.accounts, usage, {
       closing: () => this.closing,
       liveLease: (conversationId) => this.runners.get(conversationId)?.lease,
+      delivering: (conversationId) => this.pendingDeliveries.get(conversationId)?.queueId,
       spoken: (conversationId) => this.queue.spoken(conversationId),
       setStatus: (conversationId, status) => this.setStatus(conversationId, status),
       setActivity: (conversationId, patch) => this.setActivity(conversationId, patch),
@@ -273,6 +281,7 @@ export class SessionManager {
       .run()
 
     this.broadcastStatus(conversationId, managed.status, true)
+    if (this.outdated.has(managed.runner)) detach(this.stopOutdated(conversationId), 'stopping an outdated runner')
   }
 
   /** Current number of background tasks for this conversation. */
@@ -325,7 +334,7 @@ export class SessionManager {
   }
 
   /** Reserve the CLI synchronously before awaiting checkpoints/startup, when runner status can still be idle. */
-  private useCli(kind: AgentKind): () => void {
+  useCli(kind: AgentKind): () => void {
     return this.cliGate.use(kind)
   }
 
@@ -402,8 +411,15 @@ export class SessionManager {
       await this.liveConfig.restart(conversationId, reason)
       return
     }
+    // What is queued then starts a process of the new definition, or is refused if there is none.
+    if (managed && this.outdated.has(managed.runner)) await this.stopOutdated(conversationId)
 
     await this.flushQueue(conversationId)
+  }
+
+  private async stopOutdated(conversationId: string): Promise<void> {
+    if (!this.isQuiescent(conversationId) || this.hasDetachedWork(conversationId)) return
+    await this.pool.stop(conversationId, { keepQueue: true })
   }
 
   /** Agents request their own move during a turn; acknowledge it before stopping their MCP process. */
@@ -436,14 +452,16 @@ export class SessionManager {
       await this.delivery.deliver(prepared.conversation, next.queueId, prepared.release, input.text, input.attachments, prepared.resolved, input.skills)
     } catch (err) {
       this.queue.fail(conversationId, next.queueId)
-      this.log.append(conversationId, {
-        type: 'error',
-        code: 'queued_message_failed',
-        message: `The queued message could not be sent: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-        recoverable: true,
-      })
+      this.log.append(conversationId, err instanceof AgentStartError
+        ? { type: 'error', code: err.code, message: err.message, recoverable: true }
+        : {
+            type: 'error',
+            code: 'queued_message_failed',
+            message: `The queued message could not be sent: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+            recoverable: true,
+          })
       // That message now waits for the user. No turn ran, so no turn end will come to send the
       // ones queued behind it: they stayed queued on an idle conversation, and the next message
       // typed went ahead of them.
@@ -520,6 +538,22 @@ export class SessionManager {
       if (config.agent !== agent || configAccount(config)) continue
       await this.releaseRunner(id).catch(() => false)
     }
+  }
+
+  /**
+   * After an added agent was edited or turned off: its idle processes are stopped, and the next
+   * message starts what the agent has become. The others finish what they do, turn and background
+   * work alike, on the definition they started with, then stop.
+   */
+  async releaseAgent(agent: AgentKind): Promise<void> {
+    const concerned = [...this.runners].filter(([, { runner }]) => runner.appliedConfig.agent === agent)
+    for (const [, { runner }] of concerned) this.outdated.add(runner)
+    await Promise.all(concerned.map(([id]) => this.stopOutdated(id)))
+  }
+
+  /** Whether a process started before the last `releaseAgent` still runs: the files of what the agent was are in use. */
+  runsOutdated(agent: AgentKind): boolean {
+    return [...this.runners.values()].some(({ runner }) => runner.appliedConfig.agent === agent && this.outdated.has(runner))
   }
 
   /**
@@ -643,6 +677,8 @@ export class SessionManager {
   /** Synchronous part of a send: the conversation, the CLI lock and the mentions. Invalid mentions must reject sends rather than leave launched sessions with lost messages. */
   private prepareSend(conversationId: string, mentions: string[]): { conversation: ConversationRow; release: () => void; resolved: OutgoingMention[] } {
     const conversation = this.loadConversation(conversationId)
+    // Whoever sends, Sillage itself included: refused here, nothing is written in a conversation only a newer version can go on with.
+    readStoredConfig('conversation', conversation.config)
     const release = this.useCli(conversation.agent)
     try {
       return { conversation, release, resolved: this.resolveMentions(this.resolveCwd(conversation), mentions) }
@@ -973,6 +1009,21 @@ export class SessionManager {
   /** Retries one failed MCP server in an open session; see `LiveConfig.reconnectMcpServer`. */
   async reconnectMcpServer(conversationId: string, name: string): Promise<boolean> {
     return this.liveConfig.reconnectMcpServer(conversationId, name)
+  }
+
+  /** Sillage's own MCP server says that this session's agent started it. */
+  sillageToolsStarted(conversationId: string): void {
+    this.runners.get(conversationId)?.runner.sillageToolsStarted?.()
+  }
+
+  /** Whether the `gh` of this agent's sessions takes its token from the account's Git access. */
+  ghGetsToken(agent: AgentKind): boolean {
+    return this.registry.adapter(agent).ghReceivesToken?.() ?? ghReceivesSillageToken(agent)
+  }
+
+  /** Why a session of this agent cut by a restart waits for its owner; null when it can resume by itself. */
+  resumeHold(agent: AgentKind): RestartResumeReason | null {
+    return this.registry.adapter(agent).resumeHold?.() ?? null
   }
 
   /** Reloads skills in affected open sessions; see `LiveConfig.reloadSkillLibrary`. */

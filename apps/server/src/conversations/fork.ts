@@ -7,7 +7,8 @@ import {
   type ConversationRow,
   type Db,
 } from '@sillage/db'
-import { AGENT_CAPABILITIES } from '@sillage/protocol'
+import { staticCapabilities } from '@sillage/protocol'
+import { addedAgents } from '../acp-agents/identities.js'
 import { ForkError } from '../agents/registry.js'
 import { conversationChange, type ListEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
@@ -44,8 +45,8 @@ export async function forkConversation(
   const moves = db.select().from(conversationProjectMoves).where(and(eq(conversationProjectMoves.conversationId, id), isNotNull(conversationProjectMoves.throughSeq))).all()
   try {
     // A moved session has several native histories. Its normalized journal alone covers every cut point.
-    portable = !AGENT_CAPABILITIES[source.agent].nativeFork || moves.length > 0
-      ? buildHandoff(readHandoffItems(log, id, throughSeq), { id, title: source.title, agent: source.agent }, source.agent, clampHandoffTokens(undefined), handoff?.fromConversationId === id ? undefined : handoff)
+    portable = !staticCapabilities(source.agent).nativeFork || moves.length > 0
+      ? buildHandoff(readHandoffItems(log, id, throughSeq), { id, title: source.title, agent: source.agent }, source.agent, clampHandoffTokens(undefined), addedAgents(db), handoff?.fromConversationId === id && moves.length > 0 ? undefined : handoff)
       : null
     agentSessionId = portable ? null : await sessions.forkSession(id, throughSeq)
   } catch (err) {
@@ -64,6 +65,7 @@ export async function forkConversation(
     titleSetByUser: title !== undefined,
     titleSetByAgent: false,
     agentSessionId,
+    instructionsSent: null,
     forkedFromId: source.id,
     // People open forks through the interface: inheriting source origin markers
     // would incorrectly attribute them to an unrelated token.

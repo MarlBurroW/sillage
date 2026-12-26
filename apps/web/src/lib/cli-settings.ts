@@ -1,4 +1,4 @@
-import type { AgentKind, CliSettingsTab } from '@sillage/protocol'
+import { builtinRow, type AgentAvailabilityDto, type AgentKind, type BuiltinAgent, type CliSettingsTab } from '@sillage/protocol'
 import type { MessageKey } from './i18n'
 
 /**
@@ -32,7 +32,7 @@ const PROVIDERS: Omit<CliPageLayout, 'keywords'> = {
   description: 'settings.section.cliPage.opencode',
 }
 
-export const CLI_PAGE_LAYOUT: Record<AgentKind, CliPageLayout> = {
+export const CLI_PAGE_LAYOUT: Record<BuiltinAgent, CliPageLayout> = {
   claude: { ...ACCOUNTS, keywords: 'settings.section.cliPage.keywords.claude' },
   codex: { ...ACCOUNTS, keywords: 'settings.section.cliPage.keywords.codex' },
   opencode: { ...PROVIDERS, keywords: 'settings.section.cliPage.keywords.opencode' },
@@ -41,7 +41,15 @@ export const CLI_PAGE_LAYOUT: Record<AgentKind, CliPageLayout> = {
   copilot: { ...ACCOUNTS, keywords: 'settings.section.cliPage.keywords.copilot' },
 }
 
-/** The tabs a CLI's settings page shows, in order. */
-export function cliSettingsTabs(agent: AgentKind, isAdmin: boolean): CliSettingsTab[] {
-  return ['general', 'defaults', 'accounts', ...(isAdmin ? CLI_PAGE_LAYOUT[agent].adminTabs : [])]
+/** The tabs an agent's settings page shows, in order; the first one is the page's own address. */
+export function cliSettingsTabs(agent: AgentKind, isAdmin: boolean): [CliSettingsTab, ...CliSettingsTab[]] {
+  const layout = builtinRow(CLI_PAGE_LAYOUT, agent)
+  // An agent an administrator added: Sillage keeps no account of it, and its command is theirs to know.
+  if (!layout) return isAdmin ? ['general', 'defaults'] : ['defaults']
+  return ['general', 'defaults', 'accounts', ...(isAdmin ? layout.adminTabs : [])]
+}
+
+/** The agents an administrator added, each with its page in the settings, those turned off included. */
+export function addedAgentPages(agents: readonly AgentAvailabilityDto[] | undefined): AgentKind[] {
+  return (agents ?? []).flatMap(({ agent, custom }) => (custom ? [agent] : []))
 }

@@ -1,4 +1,4 @@
-import type { AgentKind } from './events.js'
+import type { AgentKind, BuiltinAgent } from './events.js'
 import type { AgentUsage } from './usage.js'
 
 /**
@@ -41,4 +41,4 @@ export interface QuotasDto {
 }
 
 /** CLIs whose accounts have plan limits to watch. OpenCode bills whatever provider it points at. */
-export const QUOTA_AGENTS: AgentKind[] = ['claude', 'codex', 'copilot', 'grok', 'antigravity']
+export const QUOTA_AGENTS: BuiltinAgent[] = ['claude', 'codex', 'copilot', 'grok', 'antigravity']

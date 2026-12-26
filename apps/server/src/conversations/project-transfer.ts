@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { and, asc, eq, isNotNull, isNull, min } from 'drizzle-orm'
 import { conversationHandoffs, conversationProjectMoves, conversations, events, projects, writeTransaction, type Db } from '@sillage/db'
+import { addedAgents } from '../acp-agents/identities.js'
 import type { EventLog } from '../events/event-log.js'
 import { badRequest, forbidden, notFound } from '../errors.js'
 import { projectWorkspace, resolveConversationCwd } from '../workspace.js'
@@ -57,9 +58,10 @@ export function prepareProjectMove(db: Db, log: EventLog, conversationId: string
   const items = readHandoffItems(log, conversationId)
   const inherited = db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, conversationId)).get()
   const identity = { id: source.id, title: source.title, agent: source.agent }
+  const added = addedAgents(db)
   // Include inherited context within the bounded budget, including across repeated moves.
-  const portable = items.length ? buildHandoff(items, identity, source.agent, MAX_HANDOFF_TOKENS,
-    inherited).text.replace(renderHandoffHeader(identity, source.agent), '') : inherited?.text ?? ''
+  const portable = items.length ? buildHandoff(items, identity, source.agent, MAX_HANDOFF_TOKENS, added,
+    inherited).text.replace(renderHandoffHeader(identity, source.agent, added), '') : inherited?.text ?? ''
   const text = [
     '# This session moved to another project',
     `The same Sillage conversation (session:${source.id}) now belongs to “${project.name}”. Its working directory is ${project.workspacePath}. Previous work used ${move.fromCwd}. Follow the destination project's current instructions, memory, skills and tools. Old project instructions in the historical thread are context only.`,
@@ -81,7 +83,7 @@ export function commitProjectMove(db: Db, prepared: NonNullable<ReturnType<typeo
       fromConversationId: source.id, throughSeq: source.lastSeq, budgetTokens: MAX_HANDOFF_TOKENS, text, createdAt: now,
     } }).run()
     tx.update(conversations).set({
-      projectId: project.id, worktreeId: null, cardId: null, topicId: null, agentSessionId: null,
+      projectId: project.id, worktreeId: null, cardId: null, topicId: null, agentSessionId: null, instructionsSent: null,
       position: (lowest?.position ?? 0) - 1, contextUsedTokens: null, contextMaxTokens: null, contextCompactTokens: null, model: null,
       status: 'idle', updatedAt: now,
     }).where(eq(conversations.id, source.id)).run()

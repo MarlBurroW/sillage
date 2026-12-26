@@ -21,6 +21,7 @@ import {
   type BenchmarkShareOptions,
   type BenchmarkShareStateDto,
 } from '@sillage/protocol'
+import { addedAgents } from '../acp-agents/identities.js'
 import { publicShareRoot } from '../exports/public-root.js'
 import type { AppContext } from '../context.js'
 import { DomainError, badRequest, notFound, conflict } from '../errors.js'
@@ -215,7 +216,7 @@ export class BenchmarkShares {
         }
       : { page: 'index.html', slides: options.includeSlides ? BENCHMARK_SLIDES_FILE : null, exit: 'index.html' }
     return {
-      page: { benchmark, options, runs, order, sharedAt: Date.now(), live, links, comparisons: featuredComparisons(benchmark, options, order), inputs },
+      page: { benchmark, options, runs, order, sharedAt: Date.now(), live, links, comparisons: featuredComparisons(benchmark, options, order), inputs, added: addedAgents(this.ctx.db) },
       copies,
     }
   }
@@ -366,7 +367,7 @@ export class BenchmarkShares {
   }
 
   async revoke(benchmarkId: string, shareId: string, userId: string): Promise<void> {
-    this.runner.load(benchmarkId, userId)
+    this.runner.owned(benchmarkId, userId)
     const row = this.ctx.db
       .select({ id: benchmarkShares.id })
       .from(benchmarkShares)

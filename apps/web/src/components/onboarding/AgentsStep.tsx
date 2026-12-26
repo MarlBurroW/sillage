@@ -1,22 +1,23 @@
 import { Check, ChevronDown, Download, KeyRound, Loader, Plus, TerminalSquare, Wrench } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import type { AgentAvailabilityDto, AgentKind } from '@sillage/protocol'
+import type { BuiltinAgent } from '@sillage/protocol'
 import { isExtraAccountAgent, isHomeAccountAgent } from '../../lib/agent-accounts'
-import { useAgentAvailability, useAgentCapabilities, useAgentInstall } from '../../lib/agents'
+import { agentLabel } from '../../lib/agent-identities'
+import { builtinEntries, useAgentAvailability, useAgentCapabilities, useAgentInstall, type BuiltinAvailability } from '../../lib/agents'
 import { useExtraAccounts, type ExtraAccountAgent } from '../../lib/extra-accounts'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useAgentsUsage } from '../../lib/usage'
 import { useFirstRunAgent } from '../../lib/welcome'
 import { AddAccountCard as ClaudeAddAccountCard } from '../cli-settings/ClaudeAccountsTab'
 import { LoginControls } from '../AccountLogin'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { AgentInstallProgress } from '../AgentInstallProgress'
 import { InstanceAgentTools } from '../agent-tools/AgentTools'
 import { Badge, Banner, Button, Card, InfoHint, Select, cx } from '../ui'
 import { StepTitle, Tip, Why, useCommit, useGate, type StepProps } from './shell'
 
 /** How each CLI logs in from a machine terminal. */
-const CLI_LOGIN: Record<AgentKind, string> = {
+const CLI_LOGIN: Record<BuiltinAgent, string> = {
   claude: 'claude',
   codex: 'codex login',
   opencode: 'opencode auth login',
@@ -45,12 +46,12 @@ export function AgentsStep({ nav, profile, isAdmin, state, setAnswers }: StepPro
   const t = useTranslate()
   const { data: availability } = useAgentAvailability()
   const welcome = useFirstRunAgent(state.answers.welcomeAgent)
-  const offered = (availability?.agents ?? []).filter((entry) => entry.enabled)
+  const offered = builtinEntries(availability?.agents).filter((entry) => entry.enabled)
   const installed = offered.filter((entry) => entry.installed)
   // Usage-reported plans are the strongest sign-in evidence when available, but absence does not
   // prove disconnection.
   const usages = useAgentsUsage(installed.map((entry) => entry.agent))
-  const signIn = (entry: AgentAvailabilityDto) => {
+  const signIn = (entry: BuiltinAvailability) => {
     const usage = usages[installed.indexOf(entry)]
     return { plan: usage?.data?.plan ?? null, checking: entry.installed && usage?.isPending !== false }
   }
@@ -91,11 +92,11 @@ export function AgentsStep({ nav, profile, isAdmin, state, setAnswers }: StepPro
             {t('onboarding.agents.welcome')}
             <InfoHint label={t('onboarding.agents.welcome')}>{t('onboarding.agents.welcome.hint')}</InfoHint>
           </span>
-          <Select<AgentKind>
+          <Select<BuiltinAgent>
             placeholder={t('onboarding.agents.welcome')}
             value={welcome.agent}
             onChange={(agent) => setAnswers({ welcomeAgent: agent })}
-            options={welcome.agents.map((agent) => ({ value: agent, label: AGENT_LABELS[agent], icon: <AgentIcon agent={agent} size={14} /> }))}
+            options={welcome.agents.map((agent) => ({ value: agent, label: agentLabel(agent), icon: <AgentIcon agent={agent} size={14} /> }))}
             className="w-48"
           />
         </div>
@@ -135,10 +136,10 @@ function AgentToolsSection() {
   )
 }
 
-function AgentRow({ entry, plan, checking, opensItself }: { entry: AgentAvailabilityDto; plan: string | null; checking: boolean; opensItself: boolean }) {
+function AgentRow({ entry, plan, checking, opensItself }: { entry: BuiltinAvailability; plan: string | null; checking: boolean; opensItself: boolean }) {
   const t = useTranslate()
   const agent = entry.agent
-  const label = AGENT_LABELS[agent]
+  const label = agentLabel(agent)
   const install = useAgentInstall(entry, label)
   // A CLI without Sillage accounts (OpenCode logs into its providers through its own CLI): the
   // sign-in sentence must not point at an account section that is not there. The capability says

@@ -1,9 +1,10 @@
 import { FolderGit2, Laptop, Smartphone, TerminalSquare } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { agentKindSchema } from '@sillage/protocol'
+import { builtinAgentSchema } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { useAgentAvailability } from '../../lib/agents'
 import { useLocale, useTranslate } from '../../lib/i18n'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { StepTitle, Tip, useCommit, useGate, type StepProps } from './shell'
 
 /**
@@ -16,8 +17,8 @@ export function WelcomeStep({ nav, profile, user }: StepProps) {
   const locale = useLocale()
   const { data: availability } = useAgentAvailability()
   // Named from what this instance offers, so the sentence never falls behind the list of CLIs.
-  const offered = availability ? availability.agents.filter((entry) => entry.enabled).map((entry) => entry.agent) : agentKindSchema.options
-  const names = new Intl.ListFormat(locale, { type: 'conjunction' }).format(offered.map((agent) => AGENT_LABELS[agent]))
+  const offered = availability ? availability.agents.filter((entry) => entry.enabled).map((entry) => entry.agent) : builtinAgentSchema.options
+  const names = new Intl.ListFormat(locale, { type: 'conjunction' }).format(offered.map(agentLabel))
   const host = t(profile === 'desktop' ? 'onboarding.host.computer' : 'onboarding.host.server')
 
   useGate(nav, { canContinue: true, laterAllowed: false })

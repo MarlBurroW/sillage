@@ -92,8 +92,8 @@ async function harness(t: TestContext) {
     async interrupt(to: string) {
       gestures.push(`interrupt ${to}`)
     },
-    resolvePermission(to: string, requestId: string, decision: { decision: string; scope: string }) {
-      gestures.push(`permission ${to} ${requestId} ${decision.decision}/${decision.scope}`)
+    resolvePermission(to: string, requestId: string, decision: { decision: string; scope: string; option?: string }) {
+      gestures.push(`permission ${to} ${requestId} ${[decision.decision, decision.scope, decision.option].filter(Boolean).join('/')}`)
       return true
     },
     async answerQuestion(to: string, requestId: string, answer: { answers: Record<string, string[]> }) {
@@ -529,6 +529,8 @@ test('a global MCP client writes to, steers, interrupts and answers its own sess
   const allowed = await mcp('', 'reply_session', { project: 'project', session: 'busy-one', decision: 'allowed', scope: 'session' })
   assert.equal(allowed.isError, undefined, allowed.content[0]?.text)
   assert.equal(gestures.at(-1), 'permission busy-one perm-1 allowed/session')
+  await mcp('', 'reply_session', { project: 'project', session: 'busy-one', decision: 'allowed', option: 'proceed_always_user' })
+  assert.equal(gestures.at(-1), 'permission busy-one perm-1 allowed/once/proceed_always_user')
   log.append('busy-one', { type: 'permission.resolved', requestId: 'perm-1', decision: 'allowed', decidedBy: 'owner' } as never)
   log.append('busy-one', { type: 'question.requested', requestId: 'q-1', questions: [{ id: 'color', header: 'Couleur', question: 'Laquelle ?', options: [{ label: 'bleu', description: '' }], multiSelect: false, allowOther: false }] } as never)
   const answered = await mcp('', 'reply_session', { project: 'project', session: 'busy-one', request_id: 'q-1', answers: { color: ['bleu'] } })

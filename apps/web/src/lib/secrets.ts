@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { SecretListDto, StoredSecretsDto } from '@sillage/protocol'
+import { voiceSecrets, type Secret, type SecretListDto, type StoredSecretsDto } from '@sillage/protocol'
 import { api } from './api'
+import { useAppSettings } from './app-settings'
+import { useTranslate } from './i18n'
 import { queryKeys } from './query-keys'
 
 /**
@@ -15,6 +17,16 @@ export function useSecrets(enabled: boolean) {
     queryFn: () => api.get<SecretListDto>('/api/secrets'),
     enabled,
   })
+}
+
+/**
+ * Everything that takes the value of a secret. The server names the MCP servers and the added
+ * agents; voice is neither, but deleting its key silences it just as surely.
+ */
+export function useSecretUsers(): (secret: Secret) => string[] {
+  const t = useTranslate()
+  const { data: settings } = useAppSettings()
+  return ({ name, usedBy }) => [...usedBy, ...(settings && voiceSecrets(settings.voice).includes(name) ? [t('settings.section.voice')] : [])]
 }
 
 /**

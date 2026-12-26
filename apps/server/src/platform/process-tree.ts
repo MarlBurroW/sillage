@@ -57,11 +57,37 @@ export async function stopProcess(child: ChildProcess, { graceMs = STOP_GRACE_MS
  * as `stopChromium` waited before it shared `stopProcess`: a test clock that mocks the global
  * `setTimeout` leaves these waits real, so its browsers still end.
  */
-async function exitsWithin(exited: Promise<void>, ms: number): Promise<boolean> {
+export async function exitsWithin(exited: Promise<void>, ms: number): Promise<boolean> {
   const timer = new AbortController()
   try {
     return await Promise.race([exited.then(() => true), delay(ms, false, { signal: timer.signal })])
   } finally {
     timer.abort()
+  }
+}
+
+/** Between two looks at a group: the system tells a parent when its child exits, but nobody when a group empties. */
+const GROUP_POLL_MS = 25
+
+/**
+ * Whether the group `pid` leads (Linux, macOS) is empty within `ms`. The leader's own exit does not
+ * say so: a child that ignored the signal stays in the group after it.
+ */
+export async function groupEmptiesWithin(pid: number, ms: number): Promise<boolean> {
+  const deadline = performance.now() + ms
+  while (groupExists(pid)) {
+    if (performance.now() >= deadline) return false
+    await delay(GROUP_POLL_MS)
+  }
+  return true
+}
+
+/** Signal 0 only asks. Any refusal but ESRCH means that someone is there, whom this account may not signal. */
+function groupExists(pid: number): boolean {
+  try {
+    process.kill(-pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH'
   }
 }

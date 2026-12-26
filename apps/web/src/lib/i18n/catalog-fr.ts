@@ -1,4 +1,8 @@
 import type { Catalog } from './catalog-en'
+import { acpErrorsFr } from './acp-errors-fr'
+import { acpRegistryFr } from './acp-registry-fr'
+import { acpSettingsFr } from './acp-settings-fr'
+import { acpSignInFr } from './acp-sign-in-fr'
 import { exportFr } from './export-fr'
 
 /** French catalog. Typed from English so missing keys fail the build. */
@@ -166,6 +170,10 @@ export const fr: Catalog = {
   'wall.help.text': 'Cherche dans les titres',
   'wall.help.keyboard': 'Clavier : / va dans la requête, 1 à 9 ouvrent une session, Échap la referme.',
   ...exportFr,
+  ...acpErrorsFr,
+  ...acpSettingsFr,
+  ...acpRegistryFr,
+  ...acpSignInFr,
   "concentration.enter": "Activer le mode concentration",
   "concentration.exit": "Quitter le mode concentration",
   "concentration.actions": "Actions du message",
@@ -1550,6 +1558,12 @@ export const fr: Catalog = {
   'shell.project.automationsCount.one': '{count} tâche',
   'shell.project.automationsCount.many': '{count} tâches',
   'shell.project.automationsNext': 'prochaine {when}',
+  'shell.unreadable.conversations.one': 'Tous projets et discussions confondus, {count} conversation enregistrée par une version plus récente de Sillage n’est pas affichée.',
+  'shell.unreadable.conversations.many': 'Tous projets et discussions confondus, {count} conversations enregistrées par une version plus récente de Sillage ne sont pas affichées.',
+  'shell.unreadable.schedules.one': '{count} automatisation enregistrée par une version plus récente de Sillage n’est pas affichée.',
+  'shell.unreadable.schedules.many': '{count} automatisations enregistrées par une version plus récente de Sillage ne sont pas affichées.',
+  'shell.unreadable.benchmarks.one': '{count} benchmark enregistré par une version plus récente de Sillage n’est pas affiché.',
+  'shell.unreadable.benchmarks.many': '{count} benchmarks enregistrés par une version plus récente de Sillage ne sont pas affichés.',
   'shell.color': 'Couleur',
   'shell.conversations.empty': 'Aucune conversation',
   'shell.conversations.archived': 'Archivées ({count})',
@@ -2657,6 +2671,8 @@ export const fr: Catalog = {
   'apiTokens.empty.description': "Crée une clé, choisis ses permissions, puis branche ton client.",
   'apiTokens.hint': '{hint}…',
   'apiTokens.revoked': 'Révoqué',
+  'apiTokens.unreadable': 'Version plus récente',
+  'apiTokens.unreadable.hint': "Enregistré par une version plus récente de Sillage : ses appels sont refusés tant que Sillage n’est pas mis à jour. Tu peux toujours le révoquer.",
   'apiTokens.lastUsed': 'Dernier usage {date}',
   'apiTokens.lastUsed.never': 'Jamais utilisé',
   'apiTokens.action.revoke': 'Révoquer',
@@ -3494,6 +3510,7 @@ export const fr: Catalog = {
   "worktrees.bulk.reason.not_found": "n’apparaît plus dans la liste",
   "worktrees.bulk.reason.changed": "désormais : {state}",
   "worktrees.bulk.reason.busy": "une session s’y est mise au travail",
+  "worktrees.bulk.reason.unreadable": "une session y a été enregistrée par une version plus récente de Sillage",
   "worktrees.bulk.failedItem": "échec : {message}",
   "worktrees.bulk.close": "Fermer",
   'shell.project.worktrees': 'Worktrees',
@@ -4907,6 +4924,8 @@ export const fr: Catalog = {
   'restartResume.reason.crash_loop': "Sillage a planté plusieurs fois de suite : rien n’a repris tout seul.",
   'restartResume.reason.already_resumed': "Sillage a replanté après l’avoir reprise.",
   'restartResume.reason.failed': "La reprise automatique a échoué.",
+  'restartResume.reason.agent_unavailable': "Son agent ne peut pas démarrer sur ce serveur pour l’instant.",
+  'restartResume.reason.conversation_resent': "Son agent ne sait pas rouvrir une session : la reprise lui renvoie toute la conversation.",
   'usageLimit.stop.resume': 'levée à {reset} · Sillage reprend cette session à {resume}',
   'usageLimit.stop.noResume': 'levée à {reset} · pas de reprise automatique : {reason}',
   'usageLimit.stop.unknown': 'pas de reprise automatique : {reason}',
@@ -5047,7 +5066,11 @@ export const fr: Catalog = {
   'permission.title.past': 'Autorisation pour {tool}',
   'permission.allow': 'Autoriser',
   'permission.allowSession': 'Autoriser pour la session',
+  'permission.allowAlways': 'Toujours autoriser',
   'permission.deny': 'Refuser',
+  'permission.denyAlways': 'Toujours refuser',
+  'permission.agentKeeps': "L'agent garde lui-même un choix durable, peut-être pour tous les projets, et Sillage ne peut pas l'annuler.",
+  'permission.unsaid': "L'agent n'a rien dit de plus sur cet appel.",
 
   // Terminal view
   'terminal.view.connectionFailed': 'Connexion au terminal impossible.',
@@ -5338,6 +5361,7 @@ export const fr: Catalog = {
   'error.conversation_busy': "Un tour est en cours : attends sa fin avant de compacter.",
   'error.conversation_not_found': "Conversation introuvable.",
   'error.conversation_not_in_project': "La conversation {id} n'appartient pas à ce projet.",
+  'error.conversation_unreadable': "Cette conversation a été enregistrée par une version plus récente de Sillage.",
   'error.conversation_write_forbidden': "Seul le propriétaire de la conversation peut y écrire.",
   'error.create_failed': "Création de {name} impossible : {reason}.",
   'error.current_password_required': "Saisis ton mot de passe actuel.",
@@ -5383,6 +5407,7 @@ export const fr: Catalog = {
   'error.password_incorrect': "Mot de passe actuel incorrect.",
   'error.path_outside_workspace': "Le chemin {path} est hors du répertoire de travail.",
   'error.prompt_expired': "Cette demande n'attend plus de réponse.",
+  'error.permission_choice_unavailable': "L'agent ne propose pas cette réponse et attend toujours. Ses choix : {choices}.",
   'error.project_delete_forbidden': "Seul le propriétaire peut supprimer ce projet.",
   'error.project_edit_forbidden': "Seul le propriétaire peut modifier ce projet.",
   'error.project_not_found': "Projet introuvable.",
@@ -5398,6 +5423,7 @@ export const fr: Catalog = {
   'error.side_question_unavailable': "Cette session ne peut pas encore répondre en aparté : elle n'a pas de conversation avec son CLI, ou cette version du CLI ne le propose pas.",
   'error.steer_unavailable': "Aucun tour en cours à infléchir, ou ce CLI ne le gère pas.",
   'error.steer_timeout': "Le CLI n'a pas accusé réception du message en {seconds} s. Il attend dans la file.",
+  'error.steer_unacknowledged': "{agent} n'a pas dit s'il a pris le message. Il attend dans la file.",
   'error.outside_files_disabled': 'Les fichiers hors des projets sont désactivés. Un admin peut les activer dans Réglages › Fichiers.',
   'error.system_directory_denied': "Ce dossier système ne peut pas être parcouru.",
   'error.terminal_not_found': "Terminal introuvable.",
@@ -5436,6 +5462,7 @@ export const fr: Catalog = {
   'error.token_not_found': "Jeton introuvable.",
   'error.token_revoked': "Ce jeton est déjà révoqué.",
   'error.token_not_revoked': "Révoque le jeton avant de le supprimer.",
+  'error.token_unreadable': "Ce jeton a été enregistré par une version plus récente de Sillage.",
   'error.reply_request_not_found': "Aucune demande ouverte avec cet identifiant sur cette tâche.",
   'error.reply_kind_mismatch': "Cette demande est de type {kind}, pas {sent}.",
   'error.reply_expired': "Cette demande a expiré, la session s'est terminée.",
@@ -6181,6 +6208,7 @@ export const fr: Catalog = {
   "schedule.form.save": "Enregistrer",
   "schedule.form.create": "Créer la tâche",
   "error.schedule_not_found": "Tâche planifiée introuvable.",
+  "error.schedule_unreadable": "Cette tâche planifiée a été enregistrée par une version plus récente de Sillage.",
   "error.action_not_found": "Action introuvable.",
   "error.action_not_approved": "Relis cette action avant de la lancer.",
   "error.action_cwd_missing": "Le dossier {path} n’existe pas dans ce worktree.",
@@ -6899,6 +6927,7 @@ export const fr: Catalog = {
   'benchmark.metric.context': 'Contexte',
   // Benchmark errors from the server.
   'error.benchmark_not_found': 'Ce benchmark n’existe plus.',
+  'error.benchmark_unreadable': 'Ce benchmark a été enregistré par une version plus récente de Sillage.',
   'error.benchmark_run_not_found': 'Ce run n’existe plus.',
   'error.benchmark_share_too_large': 'Les productions sont trop volumineuses pour être partagées ensemble (au plus {maxMb} Mo).',
   'error.benchmark_share_unavailable': 'Les liens publics ne sont pas disponibles sur cette instance : télécharge plutôt l’archive.',

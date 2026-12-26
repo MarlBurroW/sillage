@@ -1,6 +1,7 @@
 import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AntigravityLoginStatusDto, StartAntigravityLogin } from '@sillage/protocol'
+import { callbackTarget, relayCallback } from '../acp-agents/callback-relay.js'
 import { AcpClient } from '../agents/acp/client.js'
 import { CLIENT_INFO } from '../agents/codex/client-info.js'
 import { antigravityArgs } from '../agents/antigravity/launch.js'
@@ -82,9 +83,7 @@ export class AntigravityLoginService {
     const auth = login?.status.verificationUrl
     if (!login || !auth) throw new Error('No Google sign-in is awaiting a callback.')
     const target = validateAntigravityCallback(auth, value)
-    const response = await fetch(target, { redirect: 'manual', signal: AbortSignal.timeout(10_000) })
-    await response.body?.cancel()
-    if (response.status >= 400) throw new Error('Google callback was rejected.')
+    if (!await relayCallback(target)) throw new Error('Google callback was rejected.')
   }
 
   private finish(id: string, client: AcpClient, status: AntigravityLoginStatusDto): void {
@@ -127,11 +126,10 @@ export class AntigravityLoginService {
   async closeAll(): Promise<void> { for (const id of new Set([...this.pending.keys(), ...this.closing.keys()])) await this.cancel(id) }
 }
 
+/** Stricter than any sign-in on the loopback: Google's own page, and the only host its agent listens on. */
 export function validateAntigravityCallback(authUrl: string, callback: string): URL {
-  const auth = new URL(authUrl)
-  const expected = new URL(auth.searchParams.get('redirect_uri') || '')
-  const target = new URL(callback)
-  if (auth.origin !== 'https://accounts.google.com' || expected.protocol !== 'http:' || expected.hostname !== '127.0.0.1' || !expected.port || target.origin !== expected.origin || target.pathname !== expected.pathname || target.username || target.password || target.hash || !auth.searchParams.get('state') || target.searchParams.get('state') !== auth.searchParams.get('state') || (!target.searchParams.has('code') && !target.searchParams.has('error'))) {
+  const target = callbackTarget(authUrl, callback)
+  if (!target || new URL(authUrl).origin !== 'https://accounts.google.com' || target.hostname !== '127.0.0.1') {
     throw new Error('This callback does not belong to the pending Google sign-in.')
   }
   return target

@@ -1,12 +1,20 @@
 import MarkdownIt from 'markdown-it'
-import { EXPORT_MAX_BYTES, type AgentKind } from '@sillage/protocol'
+import { EXPORT_MAX_BYTES, agentInitialsSvg, agentMarkOf, agentMarkSvg, builtinRow, type AgentKind, type BuiltinAgent } from '@sillage/protocol'
+import type { AddedAgents } from '../acp-agents/identities.js'
 import { badRequest } from '../errors.js'
 import { exportText } from './labels.js'
 import { toolCategory, type ExportDocument } from './source.js'
 
 export const EXPORT_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
 export const EXPORT_SANDBOX = 'sandbox allow-popups allow-popups-to-escape-sandbox'
-export const agents: Record<AgentKind, string> = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', grok: 'Grok Build', antigravity: 'Antigravity', copilot: 'GitHub Copilot' }
+const AGENT_NAMES: Record<BuiltinAgent, string> = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', grok: 'Grok Build', antigravity: 'Antigravity', copilot: 'GitHub Copilot' }
+/** Name of an agent on a shared page; its key when this server has no trace of it. */
+export const agentName = (agent: AgentKind, added: AddedAgents): string => builtinRow(AGENT_NAMES, agent) ?? added.get(agent)?.name ?? agent
+/** Mark of an agent there, as the app draws it: its initials when nobody gave it one. */
+export function agentIcon(agent: AgentKind, added: AddedAgents, size: number): string {
+  const own = added.get(agent)
+  return own && !own.mark ? agentInitialsSvg(own.name, size) : agentMarkSvg(own?.mark ?? agentMarkOf(agent), size)
+}
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, value => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[value]!)
 }
@@ -45,7 +53,7 @@ export function renderUnavailable(locale: 'en' | 'fr'): string {
     '</h1><p class="intro">' + escapeHtml(t('export.page.unavailableHint')) + '</p></header></div></body></html>'
 }
 
-export function renderExport(document: ExportDocument, masked: Map<string, string>, agent: AgentKind, publicRoot: string): string {
+export function renderExport(document: ExportDocument, masked: Map<string, string>, agent: AgentKind, publicRoot: string, added: AddedAgents): string {
   const t = exportText(document.options.locale)
   const e = escapeHtml
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
@@ -95,7 +103,7 @@ export function renderExport(document: ExportDocument, masked: Map<string, strin
     count++
     const anchor = 'exchange-' + count
     const speaker = entry.kind === 'question' ? t('export.page.question') : entry.kind === 'plan' ? t('export.page.plan') :
-      entry.role === 'user' ? author : agents[agent]
+      entry.role === 'user' ? author : agentName(agent, added)
     const summary = entry.fields.filter(f => f.kind !== 'caption').flatMap(f => md.parse(get(f.id), {}))
       .flatMap(token => token.type === 'inline' ? token.children ?? [] : [])
       .filter(token => token.type === 'text' || token.type === 'code_inline' || token.type === 'softbreak')
@@ -113,7 +121,7 @@ export function renderExport(document: ExportDocument, masked: Map<string, strin
     '<title>' + e(title) + ' · Sillage</title><style>' + css + '</style></head><body><div class="top"><span class="brand">' + logo + 'Sillage</span></div><div class="layout">' +
     '<header><p class="kicker">' + e(t('export.page.kicker')) + '</p><h1>' + e(title) + '</h1>' +
     (get('introduction') ? '<div class="intro prose">' + md.render(get('introduction')) + '</div>' : '') +
-    '<div class="meta"><span class="agent">' + e(agents[agent]) + '</span>' +
+    '<div class="meta"><span class="agent">' + e(agentName(agent, added)) + '</span>' +
     (document.excerpt ? '<p>' + e(t('export.page.excerpt')) + '</p>' : '') + '</div></header>' +
     '<aside><details open><summary>' + e(t('export.page.contents')) + '</summary><nav aria-label="' + e(t('export.page.contents')) + '"><ol>' + toc.join('') + '</ol></nav></details></aside>' +
     '<main>' + body.join('') + '</main><footer><span class="brand">' + logo + e(t('export.page.signature')) + '</span><p>' + e(t('export.page.footer')) +

@@ -1,13 +1,12 @@
 import { KeyRound, Plus, ShieldCheck, Trash2 } from 'lucide-react'
-import { useState } from 'react'
-import { voiceSecrets, type Secret } from '@sillage/protocol'
-import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
+import { useId, useState } from 'react'
+import type { Secret } from '@sillage/protocol'
+import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, ValueInput } from '../components/ui'
 import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
-import { useAppSettings } from '../lib/app-settings'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
-import { useDeleteSecret, usePutSecret, useSecrets } from '../lib/secrets'
+import { useDeleteSecret, usePutSecret, useSecretUsers, useSecrets } from '../lib/secrets'
 import { useCurrentUser } from '../lib/session'
 
 /**
@@ -31,6 +30,7 @@ export function SecretsSettingsPage() {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [value, setValue] = useState('')
+  const valueId = useId()
 
   if (!isAdmin) {
     return (
@@ -42,11 +42,12 @@ export function SecretsSettingsPage() {
     )
   }
 
-  const openForm = () => {
+  // Nothing of a secret stays in the page once it is sent, or given up.
+  const close = () => {
+    setAdding(false)
     setName('')
     setValue('')
     putSecret.reset()
-    setAdding(true)
   }
 
   const secrets = data?.secrets ?? []
@@ -57,7 +58,7 @@ export function SecretsSettingsPage() {
         title={t('secrets.section.title')}
         description={t('secrets.section.description')}
         hint={t('secrets.banner')}
-        action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('secrets.create.open')}</Button>}
+        action={<Button size="sm" icon={<Plus size={15} />} onClick={() => setAdding(true)}>{t('secrets.create.open')}</Button>}
       />
 
       {secrets.length === 0 ? (
@@ -70,14 +71,14 @@ export function SecretsSettingsPage() {
 
       <FormDialog
         open={adding}
-        onOpenChange={setAdding}
+        onOpenChange={close}
         title={t('secrets.create.title')}
         // Said where the value is typed, not on the page: a secret is never read back.
         hint={t('secrets.writeOnly')}
         submitLabel={putSecret.isPending ? t('secrets.create.pending') : t('secrets.create.action')}
         busy={putSecret.isPending}
         submitDisabled={!name.trim() || !value}
-        onSubmit={() => putSecret.mutate({ name: name.trim(), value }, { onSuccess: () => setAdding(false) })}
+        onSubmit={() => putSecret.mutate({ name: name.trim(), value }, { onSuccess: close })}
       >
         <Field
           label={t('secrets.name.label')}
@@ -90,16 +91,11 @@ export function SecretsSettingsPage() {
           autoFocus
           required
         />
-        <Field
-          label={t('secrets.value.label')}
-          hint={t('secrets.value.hint')}
-          type="password"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          // The browser password manager has nothing to save here.
-          autoComplete="off"
-          required
-        />
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={valueId} className="text-sm font-medium text-ink-soft">{t('secrets.value.label')}</label>
+          <ValueInput id={valueId} hidden value={value} onValue={setValue} aria-describedby={`${valueId}-hint`} required />
+          <p id={`${valueId}-hint`} className="text-xs text-ink-faint">{t('secrets.value.hint')}</p>
+        </div>
         {errorOf(putSecret.error) ? <Banner>{errorOf(putSecret.error)}</Banner> : null}
       </FormDialog>
     </div>
@@ -110,9 +106,7 @@ function SecretRow({ secret }: { secret: Secret }) {
   const t = useTranslate()
   const deleteSecret = useDeleteSecret()
   const [confirming, setConfirming] = useState(false)
-  const { data: settings } = useAppSettings()
-  // Voice is not an MCP server, but deleting its key silences it just as surely.
-  const usedBy = [...secret.usedBy, ...(settings && voiceSecrets(settings.voice).includes(secret.name) ? [t('settings.section.voice')] : [])]
+  const usedBy = useSecretUsers()(secret)
 
   return (
     <SettingsRow

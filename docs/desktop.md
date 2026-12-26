@@ -76,6 +76,12 @@ which brings its own npm. At launch, the app reads the environment of your login
 shell (on Windows, your user environment): CLIs installed with Homebrew, npm, nvm or
 their own installers are found as they are in your terminal.
 
+**Settings › Other agents (ACP)** adds agents beyond these six:
+[how to add one](guide/en/added-agents.md). Those distributed through npm run on the
+app's own Node.js, so nothing has to be installed first; the few written in Python need
+[uv](https://docs.astral.sh/uv/) on the computer. None has been tried in the desktop app
+yet.
+
 The agents use your own sign-ins and settings (`~/.claude`, `~/.codex`, …). A session
 started in Sillage can be resumed in the terminal and the other way round; do not
 drive the same session from both at once. Claude's automatic memory is the

@@ -3,7 +3,7 @@ import { ArrowDownUp, Bot, ChevronDown, CircleAlert, CircleX, Clock, Folder, Git
 import type { ReactNode } from 'react'
 import { useTranslate } from '../../lib/i18n'
 import { AgentIcon } from '../AgentIcon'
-import { cx, Menu, MenuCheckboxItem, MenuItem, MenuLabel, MenuSeparator } from '../ui'
+import { CutText, cx, Menu, MenuCheckboxItem, MenuItem, MenuLabel, MenuSeparator } from '../ui'
 import { MenuHint } from '../ui/Menu'
 import { WorktreeStateIcon } from '../WorktreeTag'
 import { KEY_HELP, keyValues } from './query-vocabulary'
@@ -47,8 +47,8 @@ export function WallFilters({ query, onChange, projects }: { query: string; onCh
       })}
       <span className="wall-filters-separator" aria-hidden />
       {MENUS.map((menu) => {
-        const options = keyValues(menu.key, projects, t).filter((option) => !MENU_VALUES[menu.key] || MENU_VALUES[menu.key]!.includes(option.value))
         const selected = queryValues(query, menu.key)
+        const options = keyValues(menu.key, projects, t, selected).filter((option) => !MENU_VALUES[menu.key] || MENU_VALUES[menu.key]!.includes(option.value))
         const labels = selected.map((value) => options.find((option) => option.value === value)?.label ?? value)
         const written = parseSessionQuery(query).find((token) => token.key === menu.key && !token.negated)?.raw
         return (
@@ -67,7 +67,7 @@ export function WallFilters({ query, onChange, projects }: { query: string; onCh
                 <span className={cx('flex min-w-0 items-center gap-2')}>
                   {menu.key === 'cli' ? <AgentIcon agent={option.value as Parameters<typeof AgentIcon>[0]['agent']} size={14} /> : null}
                   {menu.key === 'worktree' ? <WorktreeStateIcon state={option.value as Parameters<typeof WorktreeStateIcon>[0]['state']} /> : null}
-                  <span className="truncate">{option.label}</span>
+                  <CutText text={option.label} />
                 </span>
               </MenuCheckboxItem>
             ))}

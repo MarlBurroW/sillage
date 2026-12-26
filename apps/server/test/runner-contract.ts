@@ -16,7 +16,7 @@ import { assertTurnsBracketed, turnMarker, type TurnMarker } from './turn-invari
  * one fails the same test as its neighbours.
  */
 
-export type RunnerKind = 'claude' | 'codex' | 'opencode' | 'opencode2' | 'grok' | 'copilot' | 'antigravity'
+export type RunnerKind = 'claude' | 'codex' | 'opencode' | 'opencode2' | 'grok' | 'copilot' | 'antigravity' | 'acp'
 
 /** The steps of the common scenario, in the order they are played on one runner. */
 export const CONTRACT_STEPS = ['text', 'tool', 'permission', 'queued', 'interrupt', 'interrupt-queued', 'interrupt-early', 'interrupt-asking', 'watchdog', 'crash'] as const

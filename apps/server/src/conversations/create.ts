@@ -110,6 +110,7 @@ export async function createConversation(
     titleSetByAgent: false,
     agent: input.agent,
     agentSessionId: null,
+    instructionsSent: null,
     forkedFromId: null,
     handoffFromId: input.handoff?.fromConversationId ?? null,
     createdByTokenId: input.origin?.tokenId ?? null,

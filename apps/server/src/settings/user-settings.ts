@@ -14,6 +14,7 @@ import {
   type InterfaceLanguage,
   type SearchEngine,
   type BoardOrder,
+  type BuiltinAgent,
   type CliOptionsPatch,
   type ComposerLayout,
   type NotificationPrefs,
@@ -96,7 +97,7 @@ export function writeBoardOrder(db: Db, userId: string, projectId: string, order
 }
 
 /** Replaces the set of CLIs hidden while missing, like collapsed projects. */
-export function writeHiddenAgents(db: Db, userId: string, agents: AgentKind[]): void {
+export function writeHiddenAgents(db: Db, userId: string, agents: BuiltinAgent[]): void {
   const current = readUserSettings(db, userId)
   const data = JSON.stringify({ ...current, hiddenAgents: [...new Set(agents)] })
 

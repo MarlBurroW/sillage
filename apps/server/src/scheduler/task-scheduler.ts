@@ -11,9 +11,10 @@ import {
   type ScheduledRunRow,
   type ScheduledTaskRow,
 } from '@sillage/db'
-import { NOTIFICATIONS_PATH, conversationPath, nextScheduleRun, parseAgentConfig, schedulePath, type ScheduleCheckResultDto, type ScheduleRunTrigger } from '@sillage/protocol'
+import { NOTIFICATIONS_PATH, conversationPath, nextScheduleRun, parseAgentConfig, schedulePath, tryParseAgentConfig, type ScheduleCheckResultDto, type ScheduleRunTrigger } from '@sillage/protocol'
 import type { AgentRegistry } from '../agents/registry.js'
 import { createConversation } from '../conversations/create.js'
+import { UnreadableRow } from '../conversations/stored-config.js'
 import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
 import type { AppContext } from '../context.js'
@@ -162,6 +163,10 @@ export class TaskScheduler {
     for (const { task } of due) {
       // Launching one can take seconds: a stop meanwhile leaves the rest due for the next start.
       if (signal.aborted) return
+      if (!tryParseAgentConfig(task.config)) {
+        this.passOver(task, now)
+        continue
+      }
       if (this.firing.has(task.id)) continue
       const scheduledFor = task.nextRunAt ?? now
 
@@ -338,6 +343,15 @@ export class TaskScheduler {
         })
         continue
       }
+      if (!tryParseAgentConfig(task.config)) {
+        // Left queued, it would launch days later, once the newer version is back: from the log, that
+        // version can still replay it.
+        setDeliveryOutcome(this.ctx.db, delivery.id, {
+          verdict: 'launch_failed',
+          reason: { code: 'launch_failed', params: { message: new UnreadableRow('schedule').message } },
+        })
+        continue
+      }
       if (started.has(task.id) || this.firing.has(task.id) || this.openRun(task.id)) continue
       // Chains may grow while waiting: recheck limits at launch.
       if (delivery.originConversationId) {
@@ -369,6 +383,17 @@ export class TaskScheduler {
       .set({ nextRunAt, enabled: nextRunAt !== null && task.enabled })
       .where(eq(scheduledTasks.id, task.id))
       .run()
+  }
+
+  /**
+   * A due task saved by a newer version of Sillage: its next date moves on and nothing else does, so
+   * that version finds it enabled and has nothing to catch up on. A one-shot task has no other
+   * date: it stays due, since `advance` would pause it for good.
+   */
+  private passOver(task: ScheduledTaskRow, now: number): void {
+    const nextRunAt = nextScheduleRun(readCadence(task.cadence), now, now)
+    if (nextRunAt === null) return
+    this.ctx.db.update(scheduledTasks).set({ nextRunAt }).where(eq(scheduledTasks.id, task.id)).run()
   }
 
   private async fire(
@@ -512,13 +537,15 @@ export class TaskScheduler {
   /** Closes completed-session runs and stops overlong ones. Completion matches `notify_when_done`: no turn, background work or loop remains. Pending requests are not completion: humans may still answer, otherwise maximum duration eventually stops them. */
   private async settleRuns(now: number): Promise<void> {
     const open = this.ctx.db
-      .select({ run: scheduledRuns, maxDurationMinutes: scheduledTasks.maxDurationMinutes })
+      .select({ run: scheduledRuns, config: scheduledTasks.config, maxDurationMinutes: scheduledTasks.maxDurationMinutes })
       .from(scheduledRuns)
       .innerJoin(scheduledTasks, eq(scheduledTasks.id, scheduledRuns.taskId))
       .where(eq(scheduledRuns.status, 'running'))
       .all()
 
-    for (const { run, maxDurationMinutes } of open) {
+    for (const { run, config, maxDurationMinutes } of open) {
+      // A run the newer version left open: it settles it, and tells of it, itself.
+      if (!tryParseAgentConfig(config)) continue
       const thread = run.conversationId
         ? this.ctx.db
             .select({

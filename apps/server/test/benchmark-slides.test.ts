@@ -64,6 +64,7 @@ function pageOf(options: Partial<BenchmarkShareOptions> = {}, extra: { order?: s
     sharedAt: Date.UTC(2026, 10, 18),
     live: extra.live ?? false,
     inputs: [],
+    added: new Map(),
     // What the composition features: every saved comparison, as the share window leaves it.
     comparisons: (parsed.comparisons === null ? benchmark.comparisons : benchmark.comparisons.filter((entry) => parsed.comparisons!.includes(entry.id)))
       .filter((entry) => entry.variantIds.every((id) => (extra.order ?? ['v1', 'v2', 'v3']).includes(id))),

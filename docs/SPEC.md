@@ -1671,7 +1671,7 @@ Preview is a fake conversation reusing real thread components, including bubble,
 not a diverging imitation. No props needed: settings on `<html>` apply naturally.
 
 **CLI pages.** One entry per CLI under Agents (`/settings/<cli>`, one route per
-`agentKindSchema` kind) gathers what concerns that CLI in tabs (`?section=`, none for
+`builtinAgentSchema` kind) gathers what concerns that CLI in tabs (`?section=`, none for
 General): General (version against the recommended one, install and update for
 admins, CLI options below), Defaults, Accounts. OpenCode's Accounts tab holds its
 model providers, with Endpoints and Models tabs for admins. Entries by kind of setting

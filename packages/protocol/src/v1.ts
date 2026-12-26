@@ -3,7 +3,7 @@ import { agentConfigSchema, type AgentConfig } from './agent-config.js'
 import { permissionPosture, type AgentConfigOf } from './config-descriptors.js'
 import { conversationStatusSchema } from './api.js'
 import { elicitationActionSchema, elicitationContentSchema } from './elicitation.js'
-import { agentKindSchema, type AgentKind, type SillageEvent } from './events.js'
+import { agentKindSchema, builtinRow, type AgentKind, type BuiltinAgent, type SillageEvent } from './events.js'
 import type { TurnOutcome } from './turn-outcome.js'
 
 /**
@@ -59,6 +59,7 @@ export const taskReplyBodySchema = z.discriminatedUnion('kind', [
     kind: z.literal('permission'),
     decision: z.enum(['allowed', 'denied']),
     scope: z.enum(['once', 'session', 'always']).default('once'),
+    option: z.string().optional(),
   }),
   z.object({
     kind: z.literal('question'),
@@ -135,6 +136,8 @@ export interface TaskProjectDto {
 export interface TaskAgentDto {
   agent: AgentKind
   label: string
+  /** Added agents only, whose `agent` is a key: the name an administrator gave them. */
+  agentName?: string
   available: boolean
   effortField: string
   models: { value: string; displayName: string; isDefault: boolean; efforts: string[] }[]
@@ -276,7 +279,7 @@ export interface WebhookPayload {
  * account's resources, not the caller's, so remain token settings. Budget caps work the other
  * way, only reducing task spending, so callers may set them.
  */
-export const OVERRIDABLE_CONFIG_FIELDS: Record<AgentKind, readonly string[]> = {
+export const OVERRIDABLE_CONFIG_FIELDS: Record<BuiltinAgent, readonly string[]> = {
   claude: ['model', 'effort', 'outputStyle', 'maxBudgetUsd', 'maxTurns'],
   codex: ['model', 'reasoningEffort', 'collaborationMode'],
   opencode: ['model', 'variant', 'primaryAgent'],
@@ -285,12 +288,17 @@ export const OVERRIDABLE_CONFIG_FIELDS: Record<AgentKind, readonly string[]> = {
   copilot: ['model', 'reasoningEffort', 'autoTier'],
 }
 
+/** Fields a request may override. An added agent's mode and other options can lift what it asks for. */
+function overridableFields(agent: AgentKind): readonly string[] {
+  return builtinRow(OVERRIDABLE_CONFIG_FIELDS, agent) ?? ['model', 'effort']
+}
+
 /**
  * Overridable fields a caller may only lower, per CLI: caps that bound what a session spends. A
  * cap the token or project set cannot be erased or raised by a request, only tightened; without
  * one, the request may set any.
  */
-export const LOWER_ONLY_CONFIG_FIELDS: { [K in AgentKind]: readonly (keyof AgentConfigOf<K> & string)[] } = {
+export const LOWER_ONLY_CONFIG_FIELDS: { [K in BuiltinAgent]: readonly (keyof AgentConfigOf<K> & string)[] } = {
   claude: ['maxBudgetUsd', 'maxTurns'],
   codex: [],
   opencode: [],
@@ -301,13 +309,13 @@ export const LOWER_ONLY_CONFIG_FIELDS: { [K in AgentKind]: readonly (keyof Agent
 
 /**
  * A configuration without CLI safeguards: what it runs without asking a person is unconfined,
- * because nothing asks or because the sandbox is lifted (`PERMISSION_POSTURE`). Requires
- * `tasks:autonomous` regardless of source: token settings, project baseline or override. Check
- * the resolved configuration so no indirect path bypasses enforcement.
+ * because nothing asks, because the sandbox is lifted, or because nobody can tell
+ * (`permissionPosture`). Requires `tasks:autonomous` regardless of source: token settings, project
+ * baseline or override. Check the resolved configuration so no indirect path bypasses enforcement.
  */
 export function isPermissiveConfig(config: AgentConfig): boolean {
   const posture = permissionPosture(config)
-  return posture === 'autonomous' || posture === 'unsandboxed'
+  return posture === 'autonomous' || posture === 'unsandboxed' || posture === 'unknown'
 }
 
 export type CreateTaskBody = z.infer<typeof createTaskBodySchema>
@@ -325,12 +333,12 @@ export function mergeAgentConfig(
 ): { config: AgentConfig; rejected: string[] } {
   if (!override) return { config: agentConfigSchema.parse(base), rejected: [] }
 
-  const allowed = OVERRIDABLE_CONFIG_FIELDS[base.agent]
+  const allowed = overridableFields(base.agent)
   const rejected = Object.keys(override).filter((field) => !allowed.includes(field))
   if (rejected.length > 0) return { config: base, rejected }
 
   // A caller may lower a configured cap, never erase it or raise it.
-  for (const field of LOWER_ONLY_CONFIG_FIELDS[base.agent]) {
+  for (const field of builtinRow<readonly string[]>(LOWER_ONLY_CONFIG_FIELDS, base.agent) ?? []) {
     const cap = (base as Record<string, unknown>)[field]
     if (typeof cap === 'number' && field in override &&
       (typeof override[field] !== 'number' || (override[field] as number) > cap)) {

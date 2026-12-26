@@ -4,10 +4,21 @@ import { decryptValue, encryptValue } from './cipher.js'
 
 /** Instance secret store encrypted at rest by `cipher.ts`, which documents protection boundaries. */
 export class SecretStore {
+  private readonly listeners: ((name: string) => void)[] = []
+
   constructor(
     private readonly db: Db,
     private readonly key: Buffer,
   ) {}
+
+  /** Told the name of each secret written or deleted, for what was started with its former value. */
+  onChange(listener: (name: string) => void): void {
+    this.listeners.push(listener)
+  }
+
+  private changed(name: string): void {
+    for (const listener of this.listeners) listener(name)
+  }
 
   /** Names and dates only: values leave here solely through resolve. */
   list(): { name: string; createdAt: number; updatedAt: number }[] {
@@ -40,12 +51,14 @@ export class SecretStore {
         set: { ...encrypted, updatedAt: now },
       })
       .run()
+    this.changed(name)
   }
 
   delete(name: string): boolean {
     const existing = this.db.select().from(secrets).where(eq(secrets.name, name)).get()
     if (!existing) return false
     this.db.delete(secrets).where(eq(secrets.name, name)).run()
+    this.changed(name)
     return true
   }
 

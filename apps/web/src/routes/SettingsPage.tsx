@@ -1,16 +1,17 @@
-import { AppWindow, Archive, AudioLines, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, Terminal, TimerReset, ToggleRight, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
+import { AppWindow, Archive, AudioLines, Bell, BookOpen, Bot, Boxes, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, Terminal, TimerReset, ToggleRight, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { agentLabel, agentMeta } from '../lib/agent-identities'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate, type MessageKey } from '../lib/i18n'
-import { agentKindSchema, cliSettingsPath, foldForMatch, VOICE_PROVIDER_IDS, VOICE_PROVIDERS, type AgentKind, type CliSettingsTab, type InstanceCapabilities } from '@sillage/protocol'
+import { builtinAgentSchema, cliSettingsPath, foldForMatch, VOICE_PROVIDER_IDS, VOICE_PROVIDERS, type AgentKind, type CliSettingsTab, type InstanceCapabilities } from '@sillage/protocol'
 import { useInstance } from '../lib/instance'
 import { useCurrentUser } from '../lib/session'
 import { availabilityOf, cliNeedsUpdate, useAgentAvailability } from '../lib/agents'
-import { CLI_PAGE_LAYOUT } from '../lib/cli-settings'
+import { CLI_PAGE_LAYOUT, addedAgentPages } from '../lib/cli-settings'
 import { useVersionInfo } from '../lib/system'
 import { UpdateDot } from '../components/UpdateDot'
-import { AGENT_LABELS, AGENT_META, AgentIcon } from '../components/AgentIcon'
+import { AgentIcon } from '../components/AgentIcon'
 import { useMediaQuery } from '../lib/viewport'
 import { Field, IconButton, cx } from '../components/ui'
 
@@ -48,12 +49,24 @@ export function sectionLabel(section: SectionName, t: ReturnType<typeof useTrans
   return section.label ?? t(section.labelKey)
 }
 
+/** Where an administrator adds agents. Those of the server are listed just before it, for everyone. */
+const OTHER_AGENTS = 'other-agents'
+
+const addedAgentSection = (agent: AgentKind): Section => ({
+  to: agent,
+  group: 'agents',
+  label: agentLabel(agent),
+  descriptionKey: 'acp.settings.page',
+  keywords: (t) => [agentMeta(agent).vendor, t('settings.section.cliPage.keywords')].join(' '),
+  icon: <AgentIcon agent={agent} size={16} />,
+})
+
 /**
- * Categories visible to this user on this instance. Shared with search, which must not suggest
- * categories hidden by the page.
+ * Categories visible to this user on this instance, `added` being the agents an administrator added
+ * to it. Shared with search, which must not suggest categories hidden by the page.
  */
-export function visibleSections(isAdmin: boolean, capabilities: InstanceCapabilities | undefined): Section[] {
-  return SECTIONS.filter(
+export function visibleSections(isAdmin: boolean, capabilities: InstanceCapabilities | undefined, added: readonly AgentKind[] = []): Section[] {
+  return SECTIONS.flatMap((section) => (section.to === OTHER_AGENTS ? [...added.map(addedAgentSection), section] : [section])).filter(
     (section) =>
       (!section.adminOnly || isAdmin) && (!section.requires || (capabilities?.[section.requires] ?? true)),
   )
@@ -145,15 +158,24 @@ const SECTIONS: Section[] = [
    * One entry per CLI, with everything that belongs to it in tabs (version, defaults, accounts):
    * entries by kind of setting made the same CLI's settings three entries apart.
    */
-  ...agentKindSchema.options.map((agent): Section => ({
+  ...builtinAgentSchema.options.map((agent): Section => ({
     to: agent,
     group: 'agents',
-    label: AGENT_LABELS[agent],
+    label: agentLabel(agent),
     descriptionKey: CLI_PAGE_LAYOUT[agent].description,
-    keywords: (t) => [AGENT_META[agent].vendor, t('settings.section.cliPage.keywords'), t(CLI_PAGE_LAYOUT[agent].keywords)].join(' '),
+    keywords: (t) => [agentMeta(agent).vendor, t('settings.section.cliPage.keywords'), t(CLI_PAGE_LAYOUT[agent].keywords)].join(' '),
     icon: <AgentIcon agent={agent} size={16} />,
     agent,
   })),
+  {
+    to: OTHER_AGENTS,
+    group: 'agents',
+    labelKey: 'acp.settings.title',
+    descriptionKey: 'acp.settings.description',
+    keywords: (t) => t('acp.settings.keywords'),
+    icon: <Boxes size={16} />,
+    adminOnly: true,
+  },
   {
     to: 'limites',
     group: 'agents',
@@ -301,14 +323,14 @@ export function SettingsLayout() {
   const { data: user } = useCurrentUser()
   const { data: versionInfo } = useVersionInfo()
   // Same rule as the rail's notice (`useCliUpdateNotice`), per CLI: the dot sits on the CLI to update.
-  const { data: availability } = useAgentAvailability(user?.isAdmin === true)
+  const { data: availability } = useAgentAvailability()
   const cliToUpdate = (agent: AgentKind | undefined) => {
     const entry = user?.isAdmin === true ? availabilityOf(availability?.agents, agent) : undefined
     return entry !== undefined && cliNeedsUpdate(entry)
   }
   const { pathname } = useLocation()
   const { data: instance } = useInstance()
-  const sections = visibleSections(Boolean(user?.isAdmin), instance?.capabilities)
+  const sections = visibleSections(Boolean(user?.isAdmin), instance?.capabilities, addedAgentPages(availability?.agents))
   const [query, setQuery] = useState('')
   const terms = foldForMatch(query).trim().split(/\s+/).filter(Boolean)
   const filtered = sections.filter((entry) => {
@@ -435,6 +457,6 @@ export function LegacyCliSettingsRedirect({ agent, tab }: { agent?: AgentKind; t
   const { data: availability, isPending } = useAgentAvailability(pickOutdated)
   if (pickOutdated && isPending) return null
   const outdated = pickOutdated ? availability?.agents.find(cliNeedsUpdate)?.agent : undefined
-  const target = agent ?? outdated ?? agentKindSchema.options[0]
+  const target = agent ?? outdated ?? builtinAgentSchema.options[0]
   return <Navigate to={cliSettingsPath(target, tab, Object.fromEntries(new URLSearchParams(search)))} replace />
 }

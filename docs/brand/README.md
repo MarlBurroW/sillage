@@ -82,7 +82,7 @@ switch in the header. Their focusable target sits outside the decorative SVG.
 Keep it centred on (364, 206) if the lake changes. With view transitions the
 new theme spreads out from that point in three rings. Keep scrolling clear,
 stop drawing at rest or out of sight, and skip motion under `prefers-reduced-motion`.
-Run `node scripts/site-ui-check.mjs` to check the connections and fallback.
+Run `pnpm test:site-ui` to check the connections and fallback.
 
 The download comparison uses `cabin-{light,dark}.svg`, with Desktop above
 Server. On the home page they share a window onto the lake. In
@@ -457,7 +457,7 @@ answer above the composer and the quote ready to send.
    with the sources. The Pages workflow runs the same build.
 5. Run `node scripts/site-guide.mjs`, `node scripts/site-changelog.mjs` and
    `node scripts/site-social-image.mjs --devblog` to refresh the guide index,
-   localized release links and share cards. Check with `node scripts/site-ui-check.mjs`.
+   localized release links and share cards. Check with `pnpm test:site-ui`.
 6. Read both rendered articles on desktop and phone, switching themes. Check the
    images against their captions, try zoom and any video, and follow the guide
    links. Compare the result with the approved inventory. In the release report,
@@ -575,7 +575,7 @@ the website. Captures use an example project, and illustrative usage is labeled.
 Every section follows the selected light or dark theme; do not alternate them.
 Keep feature claims aligned with `docs/features.md` and the edition capabilities.
 
-Run `node scripts/site-ui-check.mjs` to check every page at desktop and mobile
+Run `pnpm test:site-ui` to check every page at desktop and mobile
 sizes, in both themes, with keyboard navigation and without JavaScript. The check
 starts its own temporary server at the root of an address, as the site is served at
 `usesillage.dev` (answering missing addresses with `404.html`, as Pages does) and checks internal links, theme

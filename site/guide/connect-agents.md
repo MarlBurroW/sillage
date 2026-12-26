@@ -11,7 +11,7 @@
 - Who: Installing, updating and renewing a CLI's own sign-in, an administrator. Anyone adds their own extra accounts (see agent-accounts) and sets their own defaults and Claude Code's commit signature. Enabling or disabling a CLI, whoever can edit Sillage's configuration file on the host.
 - Editions: Desktop and Server
 
-Sillage does not reimplement the agents: it runs the vendors' own command-line tools (CLIs) on the machine that hosts it. The six CLIs are Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI. This page covers getting each one installed, keeping its version in line with what Sillage expects, and signing it in.
+Sillage does not reimplement the agents: it runs the vendors' own command-line tools (CLIs) on the machine that hosts it. The six CLIs are Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI. An administrator can add others: see [added-agents](added-agents.md). This page covers getting each one installed, keeping its version in line with what Sillage expects, and signing it in.
 
 ## What "installed" and "signed in" mean
 

@@ -4,7 +4,7 @@ import type {
   ClaudePermissionMode,
   GrokPermissionMode,
 } from './agent-config.js'
-import type { AgentKind } from './events.js'
+import { builtinRow, isAcpAgent, type AgentKind, type BuiltinAgent } from './events.js'
 
 /**
  * Notions every CLI's configuration carries under its own vocabulary: the effort, and how far a
@@ -39,11 +39,16 @@ export const EFFORT_FIELD = {
   grok: 'reasoningEffort',
   antigravity: 'reasoningEffort',
   copilot: 'reasoningEffort',
-} as const satisfies { [K in AgentKind]: StringFieldOf<K> }
+} as const satisfies { [K in BuiltinAgent]: StringFieldOf<K> }
+
+/** Name of the field holding the effort in an agent's configuration, for callers that write it by name. */
+export function effortFieldOf(agent: AgentKind): string {
+  return builtinRow<string>(EFFORT_FIELD, agent) ?? 'effort'
+}
 
 /** The effort a configuration asks for, in its CLI's words; empty when the CLI chooses (`CLI_DEFAULT`). */
 export function effortOf(config: AgentConfig): string {
-  return (config as Record<string, unknown>)[EFFORT_FIELD[config.agent]] as string
+  return (config as Record<string, unknown>)[effortFieldOf(config.agent)] as string
 }
 
 /**
@@ -52,7 +57,7 @@ export function effortOf(config: AgentConfig): string {
  * the caller can say why.
  */
 export function withEffort<C extends AgentConfig>(config: C, effort: string): C {
-  return { ...config, [EFFORT_FIELD[config.agent]]: effort }
+  return { ...config, [effortFieldOf(config.agent)]: effort }
 }
 
 /**
@@ -65,15 +70,17 @@ export function withEffort<C extends AgentConfig>(config: C, effort: string): C 
  * - `autonomous`: nothing waits for a person. The mode allows everything, a model judges in a
  *   person's place, or there is no sandbox and the policy is the CLI's own, unknown here;
  * - `mixed`: neither. Some actions go through while others still ask or are refused, or the
- *   CLI's own settings decide and Sillage cannot read them.
+ *   CLI's own settings decide and Sillage cannot read them;
+ * - `unknown`: an agent an administrator added, whose modes are words nobody checked (`auto`,
+ *   `yolo`, `code`). Reading a guarantee into them would make Sillage vouch for it.
  *
- * The task API requires the `tasks:autonomous` scope for `autonomous` and `unsandboxed`
- * (`isPermissiveConfig`): what runs unasked is unconfined in both. An agent that launches a
+ * The task API requires the `tasks:autonomous` scope for `autonomous`, `unsandboxed` and `unknown`
+ * (`isPermissiveConfig`): what runs unasked is, or may be, unconfined. An agent that launches a
  * session is told it will ask for `asks` and `unsandboxed` (`describePermissions` on the server),
  * so it does not take a pending approval for progress. Both read this one table, so they cannot
  * drift apart.
  */
-export type PermissionPosture = 'asks' | 'unsandboxed' | 'autonomous' | 'mixed'
+export type PermissionPosture = 'asks' | 'unsandboxed' | 'autonomous' | 'mixed' | 'unknown'
 
 /**
  * Tables over the permission modes, rather than comparisons: a mode a CLI adds fails compilation
@@ -106,7 +113,7 @@ const ANTIGRAVITY_POSTURE: Record<AntigravityPermissionMode, PermissionPosture> 
   yolo: 'autonomous',
 }
 
-export const PERMISSION_POSTURE: { [K in AgentKind]: (config: AgentConfigOf<K>) => PermissionPosture } = {
+export const PERMISSION_POSTURE: { [K in BuiltinAgent]: (config: AgentConfigOf<K>) => PermissionPosture } = {
   claude: (config) => CLAUDE_POSTURE[config.permissionMode],
   codex: ({ askForApproval, sandbox }) => {
     if (askForApproval === 'never') return 'autonomous'
@@ -131,6 +138,7 @@ export const PERMISSION_POSTURE: { [K in AgentKind]: (config: AgentConfigOf<K>) 
 }
 
 export function permissionPosture(config: AgentConfig): PermissionPosture {
+  if (isAcpAgent(config.agent)) return 'unknown'
   // TypeScript cannot tie the row to the configuration's own CLI; the mapped type above does.
   return (PERMISSION_POSTURE[config.agent] as (config: AgentConfig) => PermissionPosture)(config)
 }

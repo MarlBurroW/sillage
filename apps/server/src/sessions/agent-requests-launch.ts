@@ -9,7 +9,7 @@ import type { AppEvents } from '../events/app-events.js'
 import { createWorktree } from '../worktrees/create.js'
 import type { WorktreeStatusService } from '../worktrees/status-service.js'
 import { findCard } from './agent-requests-cards.js'
-import { describeEffort, describeModel, describePermissions, type LaunchConfigs } from './agent-requests-models.js'
+import { describeAgent, describeEffort, describeModel, describePermissions, type LaunchConfigs } from './agent-requests-models.js'
 import { Refusal, topicParam, type Requester, type StartSessionPayload } from './agent-requests-shared.js'
 import { assertWorktreeName } from './agent-requests-worktrees.js'
 import type { SessionManager } from './session-manager.js'
@@ -49,7 +49,7 @@ export class SessionLaunches {
 
     this.assertLaunchAllowed(requester)
 
-    const agent = this.configs.parseAgent(payload.agent, requester.agent)
+    const agent = this.configs.parseAgent(payload.agent, requester.agent, requester.apiToken)
     const config = await this.configs.launchConfig(agent, project, requester.userId, payload, requester.apiToken)
     const worktreeId = await this.launchTree(requester, project, payload.worktree)
     const card = findCard(this.ctx.db, project.id, payload.card)
@@ -98,7 +98,7 @@ export class SessionLaunches {
       : null
     const lines = [
       `Session started: “${row.title}”, id ${row.id}.`,
-      `CLI ${agent}, model ${describeModel(config)}, effort ${describeEffort(config)}.`,
+      `CLI ${describeAgent(this.ctx.db, agent)}, model ${describeModel(config)}, effort ${describeEffort(config)}.`,
       tree ? `Working in worktree “${tree}”.` : 'Working at the project root.',
       card ? `Attached to card:${card.number} “${card.title}”.` : null,
       topic.name ? `Filed under topic “${topic.name}”${topic.created ? ' (new topic, created for it)' : ''}.` : null,

@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import xtermHeadless, { type ITerminalAddon } from '@xterm/headless'
+import xtermHeadless, { type IBufferCell, type ITerminalAddon } from '@xterm/headless'
 
 /**
  * The server's own copy of a terminal screen, kept by the same emulator the browser runs
@@ -41,6 +41,12 @@ interface XtermInternals {
   buffer?: { scrollTop?: number; scrollBottom?: number; x?: number; y?: number }
   /** 0 when the parser rests between sequences. */
   _inputHandler?: { _parser?: { currentState?: number } }
+  _oscLinkService?: { getLinkData?(id: number): { uri: string } | undefined }
+}
+
+/** Which hyperlink (OSC 8) a cell is part of, 0 for none. */
+interface CellInternals {
+  extended?: { urlId?: number }
 }
 
 /** A sequence still open after this many bytes is a broken stream, not one worth carrying over. */
@@ -85,6 +91,15 @@ export interface ScreenEvents {
   onAnswer?(data: string): void
   /** The colours to report; read at each query, so a viewer's theme change applies at once. */
   colors?(): TerminalColors
+}
+
+/** A row of the screen as it is drawn. */
+export interface ScreenRow {
+  text: string
+  /** It goes on in the next row: the terminal wrapped it, or the program filled it to its end. */
+  continues: boolean
+  /** Targets of the hyperlinks (OSC 8) in it, whole where the words that show them wrap or say something else. */
+  links: string[]
 }
 
 export class TerminalScreen {
@@ -240,6 +255,26 @@ export class TerminalScreen {
     // A full history has dropped its oldest lines.
     const truncated = this.terminal.buffer.normal.length >= SCROLLBACK_LINES + this.terminal.rows
     return { text: lines.join('\n'), truncated }
+  }
+
+  /** The rows in view as they are drawn, or the last `count` with those that scrolled away. */
+  lastRows(count = this.rows): ScreenRow[] {
+    if (this.disposed) return []
+    const { _oscLinkService: targets } = (this.terminal as unknown as { _core?: XtermInternals })._core ?? {}
+    const buffer = this.terminal.buffer.active
+    const end = buffer.baseY + this.rows
+    const start = Math.max(0, end - count)
+    return Array.from({ length: end - start }, (_, index) => {
+      const line = buffer.getLine(start + index)!
+      const cells = Array.from({ length: this.cols }, (_, column) => line.getCell(column) as IBufferCell & CellInternals)
+      const last = cells.at(-1)!
+      return {
+        text: line.translateToString(true),
+        // The second half of a wide character holds nothing, and has no width.
+        continues: buffer.getLine(start + index + 1)?.isWrapped === true || last.getChars() !== '' || last.getWidth() === 0,
+        links: [...new Set(cells.map(({ extended }) => extended?.urlId))].flatMap((id) => (id && targets?.getLinkData?.(id)?.uri) || []),
+      }
+    })
   }
 
   dispose(): void {

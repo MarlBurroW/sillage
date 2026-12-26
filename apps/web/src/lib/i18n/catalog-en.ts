@@ -6,6 +6,10 @@
  * change keys. Keep keys flat: nested objects complicate diffs and completeness checks. Parameters
  * use `{name}` and are substituted by `t()`.
  */
+import { acpErrorsEn } from './acp-errors-en'
+import { acpRegistryEn } from './acp-registry-en'
+import { acpSettingsEn } from './acp-settings-en'
+import { acpSignInEn } from './acp-sign-in-en'
 import { exportEn } from './export-en'
 
 export const en = {
@@ -172,6 +176,10 @@ export const en = {
   'wall.help.text': 'Searches titles',
   'wall.help.keyboard': 'Keyboard: / goes to the query, 1 to 9 open a session, Escape closes it.',
   ...exportEn,
+  ...acpErrorsEn,
+  ...acpSettingsEn,
+  ...acpRegistryEn,
+  ...acpSignInEn,
   "concentration.enter": "Enter focus mode",
   "concentration.exit": "Exit focus mode",
   "concentration.actions": "Message actions",
@@ -1560,6 +1568,12 @@ export const en = {
   'shell.project.automationsCount.one': '{count} task',
   'shell.project.automationsCount.many': '{count} tasks',
   'shell.project.automationsNext': 'next {when}',
+  'shell.unreadable.conversations.one': 'Across your projects and discussions, {count} conversation saved by a newer version of Sillage is not shown.',
+  'shell.unreadable.conversations.many': 'Across your projects and discussions, {count} conversations saved by a newer version of Sillage are not shown.',
+  'shell.unreadable.schedules.one': '{count} automation saved by a newer version of Sillage is not shown.',
+  'shell.unreadable.schedules.many': '{count} automations saved by a newer version of Sillage are not shown.',
+  'shell.unreadable.benchmarks.one': '{count} benchmark saved by a newer version of Sillage is not shown.',
+  'shell.unreadable.benchmarks.many': '{count} benchmarks saved by a newer version of Sillage are not shown.',
   'shell.color': 'Color',
   'shell.conversations.empty': 'No conversations',
   'shell.conversations.archived': 'Archived ({count})',
@@ -2667,6 +2681,8 @@ export const en = {
   'apiTokens.empty.description': "Create a key, choose its permissions, then connect your client.",
   'apiTokens.hint': '{hint}…',
   'apiTokens.revoked': 'Revoked',
+  'apiTokens.unreadable': 'Newer version',
+  'apiTokens.unreadable.hint': "Saved by a newer version of Sillage: its calls are refused until Sillage is updated. You can still revoke it.",
   'apiTokens.lastUsed': 'Last used {date}',
   'apiTokens.lastUsed.never': 'Never used',
   'apiTokens.action.revoke': 'Revoke',
@@ -3504,6 +3520,7 @@ export const en = {
   "worktrees.bulk.reason.not_found": "no longer in the list",
   "worktrees.bulk.reason.changed": "now {state}",
   "worktrees.bulk.reason.busy": "a session started working there",
+  "worktrees.bulk.reason.unreadable": "a session there was saved by a newer version of Sillage",
   "worktrees.bulk.failedItem": "failed: {message}",
   "worktrees.bulk.close": "Close",
   'shell.project.worktrees': 'Worktrees',
@@ -4917,6 +4934,8 @@ export const en = {
   'restartResume.reason.crash_loop': "Sillage crashed several times in a row: nothing resumed by itself.",
   'restartResume.reason.already_resumed': "Sillage crashed again after resuming it.",
   'restartResume.reason.failed': "The automatic resume failed.",
+  'restartResume.reason.agent_unavailable': "Its agent cannot start on this server right now.",
+  'restartResume.reason.conversation_resent': "Its agent cannot reopen a session: resuming sends it the whole conversation again.",
   'usageLimit.stop.resume': 'lifts at {reset} · Sillage resumes this session at {resume}',
   'usageLimit.stop.noResume': 'lifts at {reset} · no automatic resume: {reason}',
   'usageLimit.stop.unknown': 'no automatic resume: {reason}',
@@ -5057,7 +5076,11 @@ export const en = {
   'permission.title.past': 'Permission for {tool}',
   'permission.allow': 'Allow',
   'permission.allowSession': 'Allow for the session',
+  'permission.allowAlways': 'Always allow',
   'permission.deny': 'Deny',
+  'permission.denyAlways': 'Always deny',
+  'permission.agentKeeps': 'The agent keeps a lasting choice itself, maybe for every project, and Sillage cannot take it back.',
+  'permission.unsaid': 'The agent did not say anything more about this call.',
 
   // Terminal view
   'terminal.view.connectionFailed': 'Could not connect to the terminal.',
@@ -5348,6 +5371,7 @@ export const en = {
   'error.conversation_busy': "A turn is in progress: wait for it to finish before compacting.",
   'error.conversation_not_found': "Conversation not found.",
   'error.conversation_not_in_project': "Conversation {id} does not belong to this project.",
+  'error.conversation_unreadable': "This conversation was saved by a newer version of Sillage.",
   'error.conversation_write_forbidden': "Only the conversation owner can write to it.",
   'error.create_failed': "Could not create {name}: {reason}.",
   'error.current_password_required': "Enter your current password.",
@@ -5393,6 +5417,7 @@ export const en = {
   'error.password_incorrect': "Current password is incorrect.",
   'error.path_outside_workspace': "Path {path} is outside the working directory.",
   'error.prompt_expired': "This request is no longer awaiting an answer.",
+  'error.permission_choice_unavailable': "The agent offers no such answer, and still waits. Its choices: {choices}.",
   'error.project_delete_forbidden': "Only the owner can delete this project.",
   'error.project_edit_forbidden': "Only the owner can modify this project.",
   'error.project_not_found': "Project not found.",
@@ -5408,6 +5433,7 @@ export const en = {
   'error.side_question_unavailable': 'This session cannot answer a side question yet: it has no conversation with its CLI, or this CLI version does not offer it.',
   'error.steer_unavailable': "No turn in progress to steer, or this CLI does not support it.",
   'error.steer_timeout': "The CLI did not acknowledge the message within {seconds} s. It waits in the queue.",
+  'error.steer_unacknowledged': '{agent} did not say whether it took the message. It waits in the queue.',
   'error.outside_files_disabled': 'Files outside projects are turned off. An admin can turn them on in Settings › Files.',
   'error.system_directory_denied': "This system directory cannot be browsed.",
   'error.terminal_not_found': "Terminal not found.",
@@ -5446,6 +5472,7 @@ export const en = {
   'error.token_not_found': "Token not found.",
   'error.token_revoked': "This token is already revoked.",
   'error.token_not_revoked': "Revoke the token before deleting it.",
+  'error.token_unreadable': "This token was saved by a newer version of Sillage.",
   'error.reply_request_not_found': "No open request with this id on this task.",
   'error.reply_kind_mismatch': "This request is a {kind}, not a {sent}.",
   'error.reply_expired': "This request has expired, the session has ended.",
@@ -6192,6 +6219,7 @@ export const en = {
   'schedule.form.save': "Save",
   'schedule.form.create': "Create the task",
   'error.schedule_not_found': "Scheduled task not found.",
+  'error.schedule_unreadable': "This scheduled task was saved by a newer version of Sillage.",
   'error.action_not_found': "Action not found.",
   'error.action_not_approved': "Review this action before running it.",
   'error.action_cwd_missing': "The folder {path} does not exist in this worktree.",
@@ -6910,6 +6938,7 @@ export const en = {
   'benchmark.metric.context': 'Context',
   // Benchmark errors from the server.
   'error.benchmark_not_found': 'This benchmark no longer exists.',
+  'error.benchmark_unreadable': 'This benchmark was saved by a newer version of Sillage.',
   'error.benchmark_run_not_found': 'This run no longer exists.',
   'error.benchmark_share_too_large': 'The productions are too large to share together (maximum {maxMb} MB).',
   'error.benchmark_share_unavailable': 'Public links are unavailable on this instance: download the archive instead.',

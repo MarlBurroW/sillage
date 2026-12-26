@@ -6,6 +6,7 @@ import {
   featureOn,
   parsePullRequestWake,
   RESTART_RESUMED_NOTICE,
+  tryParseAgentConfig,
   type ContentBlock,
   type InstanceCapabilities,
   type JournalEntry,
@@ -53,7 +54,7 @@ export class RestartResumeService {
   constructor(
     private readonly db: Db,
     private readonly log: EventLog,
-    private readonly sessions: Pick<SessionManager, 'sendMessage'>,
+    private readonly sessions: Pick<SessionManager, 'sendMessage'> & Partial<Pick<SessionManager, 'resumeHold'>>,
     private readonly events: Pick<AppEvents, 'listsChanged'>,
     private readonly capabilities: InstanceCapabilities,
     private readonly previous: PreviousRun,
@@ -81,6 +82,11 @@ export class RestartResumeService {
       .where(inArray(restartResumes.status, ['cut', 'scheduled'])).all()
     let scheduled = 0
     for (const { row, conversation } of rows) {
+      // Saved by a newer version: its cut waits, undecided, for that version.
+      if (!tryParseAgentConfig(conversation.config)) {
+        this.update(row, { status: 'cut' })
+        continue
+      }
       const afterCrash = this.previous.crashed
       if (!this.resumable(row, conversation)) {
         this.update(row, { status: 'skipped', afterCrash, resolvedAt: Date.now() })
@@ -103,6 +109,8 @@ export class RestartResumeService {
   }
 
   private holdReason(conversation: ConversationRow): RestartResumeReason | null {
+    const held = this.sessions.resumeHold?.(conversation.agent)
+    if (held) return held
     if (!featureExists('restartResume', this.capabilities)) return 'manual'
     if (!featureOn(readUserSettings(this.db, conversation.userId), 'restartResume')) return 'manual'
     if (this.previous.crashLoop) return 'crash_loop'
@@ -130,6 +138,8 @@ export class RestartResumeService {
       .innerJoin(conversations, eq(conversations.id, restartResumes.conversationId))
       .where(and(eq(conversations.userId, userId), inArray(restartResumes.status, ['scheduled', 'offered']), eq(conversations.status, 'interrupted'), isNull(conversations.archivedAt)))
       .orderBy(asc(restartResumes.createdAt)).all()
+      // One a newer version offered stays its offer: this one can neither open nor resume the session.
+      .filter(({ conversation }) => tryParseAgentConfig(conversation.config))
   }
 
   /** The owner asks for these offered sessions, or for all of them: the first start at once, the others with the next passes. */
@@ -194,6 +204,12 @@ export class RestartResumeService {
       if (signal.aborted || started >= PER_PASS) return
       if (conversation.archivedAt !== null || conversation.status !== 'interrupted') {
         this.update(row, { status: 'cancelled', resolvedAt: Date.now() })
+        this.changed(conversation)
+        continue
+      }
+      // Its owner asked, or the agent went away since: said again rather than failed in the thread.
+      if (this.sessions.resumeHold?.(conversation.agent) === 'agent_unavailable') {
+        this.update(row, { status: 'offered', reason: 'agent_unavailable' })
         this.changed(conversation)
         continue
       }

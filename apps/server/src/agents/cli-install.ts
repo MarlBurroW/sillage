@@ -1,15 +1,14 @@
 import { installAntigravity } from './antigravity/install.js'
-import { spawn } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
 import {
   PREFERRED_CLI_RELEASES,
   type AgentKind,
+  type BuiltinAgent,
   type CliInstallStateDto,
 } from '@sillage/protocol'
 import { DomainError } from '../errors.js'
-import { resolveBinary } from './cli-binary.js'
-import { launchOf } from './launch.js'
 import { detach } from '../detach.js'
+import { MAX_ERROR_CHARS, runNpm } from './npm-run.js'
 
 /**
  * Sillage-managed agent CLI installation.
@@ -21,42 +20,40 @@ import { detach } from '../detach.js'
  * lifetime would be luck. State is queryable, not returned synchronously.
  */
 
-/** Timeout after which installation is considered lost rather than slow. */
-const INSTALL_TIMEOUT_MS = 15 * 60 * 1000
-
-/** Failure stderr retained: enough for diagnosis, bounded so verbose npm cannot fill daemon memory. */
-const MAX_ERROR_CHARS = 4_000
-
-/**
- * Registry request as npm http logs it: `npm http fetch GET 200
- * https://registry.npmjs.org/…/claude-code-2.1.301.tgz 1532ms`. Only nonterminal sign of life:
- * progress requires TTY, default logging silent until final report.
- */
-const FETCH_LINE = /^npm (?:http|verb http) fetch \w+ \d+ (\S+)/
-/** Error lines in npm 10 (npm error) and npm 9 (npm ERR!) formats. */
-const ERROR_LINE = /^npm (?:error|ERR!)\b/
-
 interface InstallHooks {
   /** Hold off new turns and release idle processes before touching executable files (Windows locks them). */
-  acquire?: (kind: AgentKind) => Promise<(() => void) | null>
+  acquire?: (kind: BuiltinAgent) => Promise<(() => void) | null>
   /** Verify the new binary and invalidate all account catalogs before reporting completion. */
-  onInstalled?: (kind: AgentKind) => Promise<void>
+  onInstalled?: (kind: BuiltinAgent) => Promise<void>
+}
+
+export type FailedInstall = Extract<CliInstallStateDto, { status: 'failed' }>
+
+/** Why an installation stopped, as its screen reads it. */
+export function failedInstall(version: string, err: unknown): FailedInstall {
+  return {
+    status: 'failed', version,
+    error: (err instanceof Error ? err.message : String(err)).slice(0, MAX_ERROR_CHARS),
+    ...(err instanceof DomainError ? { code: err.code, params: err.params } : {}),
+  }
 }
 
 export class CliInstaller {
-  private readonly states = new Map<AgentKind, CliInstallStateDto>()
+  private readonly states = new Map<BuiltinAgent, CliInstallStateDto>()
   private draining = false
   private timer: NodeJS.Timeout | null = null
   private closed = false
 
   constructor(private readonly prefix: string, private readonly hooks: InstallHooks = {}) {}
 
+  /** Of any agent: one Sillage does not install this way is idle. */
   state(kind: AgentKind): CliInstallStateDto {
-    return this.states.get(kind) ?? { status: 'idle' }
+    const states: ReadonlyMap<AgentKind, CliInstallStateDto> = this.states
+    return states.get(kind) ?? { status: 'idle' }
   }
 
   /** All agents share an npm prefix: serialize installs, including requests from different users. */
-  start(kind: AgentKind): boolean {
+  start(kind: BuiltinAgent): boolean {
     const status = this.state(kind).status
     if (this.closed || status === 'running' || status === 'queued') return false
     this.states.set(kind, { status: 'queued', version: PREFERRED_CLI_RELEASES[kind].version, reason: 'installation' })
@@ -64,7 +61,7 @@ export class CliInstaller {
     return true
   }
 
-  cancel(kind: AgentKind): boolean {
+  cancel(kind: BuiltinAgent): boolean {
     if (this.state(kind).status !== 'queued') return false
     this.states.set(kind, { status: 'idle' })
     return true
@@ -96,10 +93,7 @@ export class CliInstaller {
           await this.hooks.onInstalled?.(kind)
           this.states.set(kind, { status: 'idle' })
         } catch (err) {
-          this.states.set(kind, { status: 'failed', version: state.version,
-            error: (err instanceof Error ? err.message : String(err)).slice(0, MAX_ERROR_CHARS),
-            ...(err instanceof DomainError ? { code: err.code, params: err.params } : {}),
-          })
+          this.states.set(kind, failedInstall(state.version, err))
         } finally {
           release?.()
         }
@@ -113,7 +107,7 @@ export class CliInstaller {
     }
   }
 
-  protected async install(kind: AgentKind, version: string): Promise<void> {
+  protected async install(kind: BuiltinAgent, version: string): Promise<void> {
     await mkdir(this.prefix, { recursive: true })
     if (kind === 'antigravity') {
       await installAntigravity(this.prefix, version, (message) => this.progress(kind, message))
@@ -130,7 +124,7 @@ export class CliInstaller {
   }
 
   /** Record another registry request so interface shows progress. */
-  private progress(kind: AgentKind, url: string): void {
+  private progress(kind: BuiltinAgent, url: string): void {
     const state = this.states.get(kind)
     if (state?.status !== 'running') return
     // Filename suffices: full registry URL adds nothing and does not fit interface line.
@@ -138,67 +132,12 @@ export class CliInstaller {
     this.states.set(kind, { ...state, fetched: state.fetched + 1, current })
   }
 
-  private npm(kind: AgentKind, args: string[]): Promise<void> {
-    return new Promise((resolve, reject) => {
-      // Use --prefix instead of user npm config: install in Sillage storage without moving system
-      // packages. --no-fund/--no-audit suppress unread output. --loglevel=http reports downloads
-      // during installation minutes. Resolve npm like CLI: Windows npm.cmd cannot launch directly
-      // through Node without shell. Desktop bundles fallback last on PATH.
-      const npm = resolveBinary('npm')
-      if (!npm) {
-        reject(new Error("npm est introuvable sur le serveur : impossible d'installer un CLI."))
-        return
-      }
-      const launch = launchOf(npm)
-      const child = spawn(
-        launch.command,
-        [...launch.args, ...args],
-        { stdio: ['ignore', 'ignore', 'pipe'], timeout: INSTALL_TIMEOUT_MS, windowsHide: true },
-      )
-
-      // Keep error lines only: request logs matter during installation, and hundreds of package
-      // files would exceed retention cap.
-      const errors: string[] = []
-      let pending = ''
-      let errorChars = 0
-      const onLine = (line: string) => {
-        const fetch = FETCH_LINE.exec(line)
-        if (fetch?.[1]) {
-          this.progress(kind, fetch[1])
-        } else if (ERROR_LINE.test(line) && errorChars < MAX_ERROR_CHARS) {
-          errors.push(line)
-          errorChars += line.length + 1
-        }
-      }
-      child.stderr.setEncoding('utf8')
-      child.stderr.on('data', (chunk: string) => {
-        pending += chunk
-        const lines = pending.split(/\r?\n/)
-        pending = lines.pop() ?? ''
-        for (const line of lines) onLine(line)
-      })
-
-      child.on('error', (err) =>
-        reject(
-          // Missing npm is likely on minimal servers; “spawn npm ENOENT” does not explain to
-          // web-interface users.
-          (err as NodeJS.ErrnoException).code === 'ENOENT'
-            ? new Error("npm est introuvable sur le serveur : impossible d'installer un CLI.")
-            : err,
-        ),
-      )
-      child.on('close', (code, signal) => {
-        if (pending) onLine(pending)
-        if (code === 0) return resolve()
-        // npm stderr explains network/permissions/unknown-version failures; exit code alone says
-        // only exited with 1.
-        reject(
-          new Error(
-            errors.join('\n') ||
-              (signal ? `npm interrompu par ${signal}` : `npm a échoué (code ${code ?? '?'})`),
-          ),
-        )
-      })
-    })
+  /**
+   * Use --prefix instead of user npm config: install in Sillage storage without moving system
+   * packages. --no-fund/--no-audit suppress unread output. --loglevel=http reports downloads
+   * during installation minutes.
+   */
+  private async npm(kind: BuiltinAgent, args: string[]): Promise<void> {
+    await runNpm(args, (url) => this.progress(kind, url))
   }
 }

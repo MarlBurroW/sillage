@@ -1,6 +1,8 @@
 import { setTimeout as delay } from 'node:timers/promises'
+import { inArray } from 'drizzle-orm'
 import { conversations, projects } from '@sillage/db'
 import type { ServiceAppAction, ServiceAppDto, ServiceDto } from '@sillage/protocol'
+import { addedAgents } from '../acp-agents/identities.js'
 import type { AppContext } from '../context.js'
 import { notFound, conflict } from '../errors.js'
 import { controlServiceApp, scanServiceApps, serviceAppRunning, type ServiceApp } from './apps.js'
@@ -89,15 +91,26 @@ export function serviceView(ctx: Pick<AppContext, 'db' | 'config'>): ServiceView
     }
   }
 
+  /** Name of the added agent of each conversation that has one. */
+  const addedAgentNames = (): ReadonlyMap<string, string> => {
+    const added = addedAgents(ctx.db)
+    return new Map(ctx.db.select({ id: conversations.id, agent: conversations.agent }).from(conversations)
+      .where(inArray(conversations.agent, [...added.keys()])).all().map(({ id, agent }) => [id, added.get(agent)!.name]))
+  }
+
   const visible = (processes: ServiceProcess[], userId: string, isAdmin: boolean): ServiceDto[] => {
     const attribute = attribution(userId, isAdmin)
+    // Only administrators read what an added agent is started with; the others read its name instead.
+    const named = isAdmin ? null : addedAgentNames()
     return processes.flatMap((entry): ServiceDto[] => {
       const seen = attribute(entry.origin)
       if (!seen) return []
       const { project, conversation: linked } = seen
+      const agent = named?.get(entry.origin?.conversationId ?? '')
+      const hidden = agent !== undefined && entry.kind === 'launcher'
       return [{
-        id: entry.id, kind: entry.kind, pid: entry.pid, name: entry.name, command: entry.command,
-        parentPid: entry.parentPid, parentName: entry.parentName, launcherPid: entry.launcherPid,
+        id: entry.id, kind: entry.kind, pid: entry.pid, name: hidden ? agent : entry.name, command: hidden ? null : entry.command,
+        parentPid: entry.parentPid, parentName: agent !== undefined && entry.launcherPid !== null ? agent : entry.parentName, launcherPid: entry.launcherPid,
         stopsWithSillage: entry.stopsWithSillage, cwd: entry.cwd, ports: entry.ports,
         startedAt: entry.startedAt, memoryBytes: entry.memoryBytes,
         processCount: entry.processCount, processes: entry.processes,

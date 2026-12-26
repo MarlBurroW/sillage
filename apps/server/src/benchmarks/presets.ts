@@ -22,6 +22,7 @@ import {
   type BenchmarkPresetDto,
   type BenchmarkPresetVariantDto,
 } from '@sillage/protocol'
+import { assertKnownAgents } from '../acp-agents/known.js'
 import { conflict, notFound } from '../errors.js'
 import type { PriceCatalog } from '../pricing/catalog.js'
 
@@ -36,6 +37,8 @@ import type { PriceCatalog } from '../pricing/catalog.js'
 const STORED_VERSION = 1
 
 const nameKey = (name: string) => name.trim().toLowerCase()
+
+const agentsCompared = (preset: { variants: { config: AgentConfig | null }[] }) => preset.variants.flatMap(({ config }) => config?.agent ?? [])
 
 /** Folders granted to one conversation say nothing about the next benchmark, as for account defaults. */
 function storedConfig(config: AgentConfig): AgentConfig {
@@ -123,6 +126,7 @@ export class BenchmarkPresets {
     if (count >= MAX_BENCHMARK_PRESETS) {
       throw conflict('benchmark_preset_limit', 'An account keeps {max} presets at most: delete one first.', { max: MAX_BENCHMARK_PRESETS })
     }
+    assertKnownAgents(this.db, agentsCompared(body))
     this.assertNameFree(userId, body.name, null)
     const now = Date.now()
     const row: BenchmarkPresetRow = {
@@ -135,7 +139,7 @@ export class BenchmarkPresets {
 
   /** Whole replacement: renaming sends the preset back with its new name. */
   replace(userId: string, id: string, body: BenchmarkPresetData): BenchmarkPresetDto {
-    this.load(userId, id)
+    assertKnownAgents(this.db, agentsCompared(body), agentsCompared(presetToDto(this.load(userId, id))))
     this.assertNameFree(userId, body.name, id)
     this.db
       .update(benchmarkPresets)

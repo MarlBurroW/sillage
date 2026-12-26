@@ -24,6 +24,7 @@ import {
   MAX_ATTACHMENTS_PER_MESSAGE,
   NATIVE_SLASH_COMMANDS,
   parseSlashCommand,
+  type AcpOption,
   type AgentConfig,
   type AgentInfoDto,
   type AttachmentDto,
@@ -58,7 +59,7 @@ import { DictationStrip } from './DictationStrip'
 import { useAgentSettings } from './agent-settings'
 import { useComposerDictation } from './use-composer-dictation'
 import { TokenPicker } from './TokenPicker'
-import { ComposerQuickSettings, ComposerSettingsButton } from './ComposerSettings'
+import { ComposerQuickSettings, ComposerSettingsButton, FixedSettings } from './ComposerSettings'
 import { SaveAgentDefault } from './AgentDefaultControls'
 import { toolButtonClass } from './composer-buttons'
 import { SkillsControl } from './SkillsControl'
@@ -81,6 +82,8 @@ import { recallStep, type Recall } from '../../lib/composer-history'
 const NARROW_BAR_PX = 480
 /** Toolbar gap-1 spacing used to measure pinned settings. */
 const BAR_GAP_PX = 4
+/** An added agent whose layout nobody changed. One array, because the toolbar is measured again when its pins change. */
+const NO_PINS: string[] = []
 
 interface MentionToken {
   query: string
@@ -175,6 +178,8 @@ interface ComposerProps {
    * awaiting restart.
    */
   appliedConfig?: AgentConfig | null
+  /** See `useAgentSettings`: what the session of an added agent offers. */
+  agentOptions?: AcpOption[]
   /**
    * Slash commands recognized by the session CLI, empty until published. Keep suggestions closed
    * then rather than announcing an empty list.
@@ -245,7 +250,8 @@ interface ComposerProps {
   history?: string[]
   /**
    * The field, attachments and voice only: model, effort, context, tools and shortcuts stay out of
-   * the way of someone discovering Sillage. The welcome conversation's (`usePlainThread`), and
+   * the way of someone discovering Sillage. Only the mode of an added agent stays, which Sillage
+   * cannot vouch for. The welcome conversation's (`usePlainThread`), and
    * every one of someone who is not technical.
    */
   plain?: boolean
@@ -263,6 +269,7 @@ export const Composer = memo(function Composer({
   probeModels,
   mcpInventory,
   appliedConfig = null,
+  agentOptions,
   commands,
   skills,
   agents = [],
@@ -361,6 +368,7 @@ export const Composer = memo(function Composer({
     config,
     onConfigChange,
     appliedConfig,
+    agentOptions,
     mcpInventory,
     disabled,
     probeModels,
@@ -372,7 +380,7 @@ export const Composer = memo(function Composer({
   const { data: userSettings } = useUserSettings()
   const layout = userSettings?.composerLayout ?? DEFAULT_COMPOSER_LAYOUT
   const updateLayout = useUpdateComposerLayout()
-  const pinned = layout[config.agent]
+  const pinned = layout[config.agent] ?? NO_PINS
   const setPinned = (next: string[]) => updateLayout.mutate({ ...layout, [config.agent]: next })
 
   // Measure toolbar width rather than window width, which ignores sidebar and panel: below this
@@ -1160,10 +1168,11 @@ export const Composer = memo(function Composer({
   const preferences = (
     <div key="preferences" ref={prefs} className={cx(
       'flex min-w-0 items-center gap-1',
-      (quiet || plain || (dictating && !separate)) && 'hidden',
+      (quiet || (plain && !groups.some((group) => group.fixed)) || (dictating && !separate)) && 'hidden',
       separate && 'basis-full border-t border-line pt-1',
       separate && !narrow && 'flex-wrap',
     )}>
+      {plain ? <FixedSettings {...settingsProps} /> : null}
       {!quiet && !plain ? <>
         <ComposerQuickSettings {...settingsProps} />
         {micByModel ? dictate : null}

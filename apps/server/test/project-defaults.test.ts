@@ -6,8 +6,8 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { openDatabase, runMigrations, users } from '@sillage/db'
-import type { ProjectDto, ProjectMemoryDto } from '@sillage/protocol'
+import { acpAgents, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { NO_PROJECT_DEFAULTS, defaultConfigFor, type ProjectDto, type ProjectMemoryDto } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerMemoryRoutes } from '../src/http/routes/memory.js'
@@ -88,6 +88,22 @@ test('les défauts du compte s’appliquent quand la création ne dit rien, et s
   writeProjectDefaults(db, 'owner', { instructionsMode: 'repo', memoryMode: 'sillage' })
   const repo = await create({ name: 'Repo', directory: 'repo' })
   assert.equal(repo.instructionsMode, 'repo')
+})
+
+test('a project whose only preset is an added agent’s keeps it', async (t) => {
+  const { app, create, db } = await harness(t)
+  db.insert(acpAgents).values({ key: 'acp-goose', name: 'Goose', source: 'command', launch: '{}', createdAt: 1, updatedAt: 1 }).run()
+  const project = await create({ name: 'Goose', directory: 'goose' })
+  const patch = async (config: object | null) => {
+    const response = await app.inject({ method: 'PATCH', url: `/api/projects/${project.id}`, payload: { defaultConfig: { agent: 'acp-goose', config } } })
+    assert.equal(response.statusCode, 200, response.body)
+    return (await app.inject('/api/projects')).json<ProjectDto[]>()[0]!.defaultConfig
+  }
+  const preset = { ...defaultConfigFor('acp-goose'), model: 'gpt-6' }
+  assert.deepEqual(await patch(preset), { ...NO_PROJECT_DEFAULTS, 'acp-goose': preset })
+  // Cleared, the project is as new.
+  assert.deepEqual(await patch(null), NO_PROJECT_DEFAULTS)
+  assert.equal(db.select().from(projects).get()!.defaultConfig, null)
 })
 
 test('mode mémoire natif : rien à lire ni à écrire, et le retour vers Sillage rend le dossier', async (t) => {

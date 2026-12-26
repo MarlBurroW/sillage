@@ -100,6 +100,11 @@ export class OpencodeRunnerSwitch implements AgentRunner {
     return this.inner ? this.inner.reconnectMcpServer(...args) : false
   }
 
+  /** Neither major needs it: both report their servers. */
+  sillageToolsStarted(...args: Args<'sillageToolsStarted'>): void {
+    this.inner?.sillageToolsStarted?.(...args)
+  }
+
   async suggestedTitle(...args: Args<'suggestedTitle'>): Promise<string | null> {
     return this.inner ? this.inner.suggestedTitle(...args) : null
   }

@@ -50,7 +50,9 @@ n’exposent pas l’app.
 7. Règle ce que les sessions qu’il lance peuvent utiliser : CLI, modèles et effort autorisés, un
    plafond de budget par session facultatif (Claude seulement, **Budget maximal par session (USD)**), et,
    sous **Valeurs par défaut des nouvelles sessions**, le CLI, le modèle, l’effort et les
-   **Permissions** utilisés quand le client n’en choisit pas.
+   **Permissions** utilisés quand le client n’en choisit pas. Les
+   [agents ajoutés par un administrateur](added-agents.md) sont à part, sous
+   **Autres agents**, et désactivés au départ.
 8. Quand le jeton peut lancer des sessions, ouvre si tu veux **URL de webhook** :
    l’adresse est appelée quand une tâche se termine, se bloque sur une demande, échoue ou est
    arrêtée, et signée avec un secret affiché à la création.

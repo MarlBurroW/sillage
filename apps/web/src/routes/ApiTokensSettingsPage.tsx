@@ -2,11 +2,11 @@ import { ProjectSelector } from '../components/ProjectSelector'
 import { BookOpen, Check, Copy, KeyRound, List, Pencil, Plug, Plus, Terminal, Trash2, Unplug } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import {
-  DEFAULT_CONFIGS,
   DEFAULT_ANTIGRAVITY_CONFIG,
   DEFAULT_CLAUDE_CONFIG,
   DEFAULT_GROK_CONFIG,
   apiScopeSchema,
+  defaultConfigFor,
   isPermissiveConfig,
   withEffort,
   type AgentConfig,
@@ -34,10 +34,13 @@ import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../compo
 import { ApiTokenPermissionsEditor } from '../components/ApiTokenPermissionsEditor'
 import { ApiExecutionPolicyEditor, unrestrictedAgent } from '../components/ApiExecutionPolicyEditor'
 import { AccountChoice } from '../components/chat/AccountChoice'
-import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
+import { AgentIcon } from '../components/AgentIcon'
+import { agentLabel } from '../lib/agent-identities'
 import { ApiRequestError } from '../lib/api'
-import { useAgentModels, effortLabel, effortsFor } from '../lib/agents'
+import { useAgentModels, effortLabel, effortsFor, useConversationAgent } from '../lib/agents'
 import {
+  TOKEN_AGENTS,
+  impliedPolicyText,
   useApiTokens,
   useCreateApiToken,
   useDeleteApiToken,
@@ -95,7 +98,6 @@ const GROK_PERMISSION_MODE_KEYS = {
   auto: { label: 'composer.permission.auto', hint: 'composer.grokPermission.auto.hint' },
   bypassPermissions: { label: 'composer.permission.bypass', hint: 'composer.permission.bypass.hint' },
 } as const
-const AGENTS = Object.keys(AGENT_LABELS) as AgentKind[]
 
 /** Token purpose determines initially selected scopes and displayed fields. */
 const DEFAULT_SCOPES: ApiScope[] = ['projects:read', 'tasks:read', 'tasks:write', 'mcp']
@@ -411,7 +413,9 @@ function CreateTokenDialog({
   const [grokPermissionMode, setGrokPermissionMode] = useState<GrokApiPermissionMode>('default')
 
   const [google, setGoogle] = useState<AntigravityConfig>(DEFAULT_ANTIGRAVITY_CONFIG)
-  const { data: catalog } = useAgentModels(agent, true, agent === 'antigravity' ? google.account : null)
+  const { usable } = useConversationAgent(agent)
+  const { data: catalog } = useAgentModels(agent, usable, agent === 'antigravity' ? google.account : null)
+  const rules = policy.agents.map((entry) => entry.agent)
   const rule = policy.agents.find((entry) => entry.agent === agent)
   const models = (catalog?.models ?? []).filter((entry) => !rule?.models || rule.models.includes(entry.value))
   const efforts = effortsFor(models, model).filter((entry) => !rule?.efforts || rule.efforts.includes(entry.value))
@@ -420,7 +424,7 @@ function CreateTokenDialog({
     setPolicy(next)
     const nextAgent = next.agents.find((entry) => entry.agent === agent) ?? next.agents[0]
     if (!nextAgent) return
-    if (nextAgent.agent !== agent) setAgent(nextAgent.agent)
+    if (nextAgent.agent !== agent) chooseAgent(nextAgent.agent)
     if (nextAgent.models && !nextAgent.models.includes(model)) setModel(nextAgent.models[0] ?? '')
     if (nextAgent.efforts && !nextAgent.efforts.includes(effort)) setEffort(nextAgent.efforts[0] ?? '')
   }
@@ -436,10 +440,16 @@ function CreateTokenDialog({
     if (isPermissiveConfig(next) && !scopes.includes('tasks:autonomous')) setScopes([...scopes, 'tasks:autonomous'])
   }
 
+  /** A CLI whose defaults already ask nothing brings the scope with it, as a mode chosen by hand does. */
+  const chooseAgent = (next: AgentKind) => {
+    setAgent(next)
+    grantAutonomyIfNeeded(defaultConfigFor(next))
+  }
+
   const submit = () => {
     // Send a complete configuration built from CLI defaults: the form exposes only
     // what a caller might change; everything else retains its known value.
-    let config: AgentConfig = { ...(agent === 'antigravity' ? google : DEFAULT_CONFIGS[agent]), model }
+    let config: AgentConfig = { ...(agent === 'antigravity' ? google : defaultConfigFor(agent)), model }
     if (effort) config = withEffort(config, effort)
     if (config.agent === 'claude') config = { ...config, permissionMode }
     if (config.agent === 'grok') config = { ...config, permissionMode: grokPermissionMode }
@@ -542,14 +552,14 @@ function CreateTokenDialog({
                   label={t('apiTokens.agent.label')}
                   value={agent}
                   onChange={(value) => {
-                    setAgent(value)
+                    chooseAgent(value)
                     const next = policy.agents.find((entry) => entry.agent === value)
                     setModel(next?.models?.[0] ?? '')
                     setEffort(next?.efforts?.[0] ?? '')
                   }}
-                  options={AGENTS.filter((kind) => policy.agents.some((entry) => entry.agent === kind)).map((kind) => ({
+                  options={[...new Set<AgentKind>([...TOKEN_AGENTS, ...rules])].filter((kind) => rules.includes(kind)).map((kind) => ({
                     value: kind,
-                    label: AGENT_LABELS[kind],
+                    label: agentLabel(kind),
                     icon: <AgentIcon agent={kind} size={13} />,
                   }))}
                 />
@@ -677,17 +687,18 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
         <span className="truncate">{token.label}</span>
         <code className="font-mono text-xs font-normal text-ink-faint">{t('apiTokens.hint', { hint: token.hint })}</code>
         {revoked ? <Badge tone="critical">{t('apiTokens.revoked')}</Badge> : null}
+        {token.unreadable ? <Badge tone="caution">{t('apiTokens.unreadable')}</Badge> : null}
       </>}
       hintLabel={token.label}
       // What the key may do, behind the info icon: the row keeps to who uses it and when.
       hint={<div className="flex flex-col gap-2">
         <p>{token.scopes.map((scope) => t(SCOPE_LABEL_KEYS[scope])).join(', ')}</p>
         {token.executionPolicy ? token.executionPolicy.agents.map((rule) => <p key={rule.agent}>
-          <span className="font-medium">{AGENT_LABELS[rule.agent]}</span>
+          <span className="font-medium">{agentLabel(rule.agent)}</span>
           {' · '}{rule.models?.join(', ') ?? t('apiTokens.policy.allModels')}
           {' · '}{t('apiTokens.policy.efforts')}: {rule.efforts?.join(', ') ?? t('apiTokens.policy.allEfforts')}
           {rule.maxBudgetUsd !== null ? <>{' · '}{t('apiTokens.policy.cap', { value: rule.maxBudgetUsd })}</> : null}
-        </p>) : <p>{t('apiTokens.policy.legacy')}</p>}
+        </p>) : <p>{token.unreadable ? t('apiTokens.unreadable.hint') : impliedPolicyText(token.agent, t)}</p>}
       </div>}
       detail={[
         token.projectIds.length === 0 ? t('apiTokens.projects.all') : t('apiTokens.projects.count', { count: token.projectIds.length }),
@@ -700,7 +711,7 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
           <Trash2 size={15} />
         </IconButton>
       ) : <>
-        <IconButton label={t('apiTokens.edit.action')} onClick={() => setEditing(true)}><Pencil size={15} /></IconButton>
+        {token.unreadable ? null : <IconButton label={t('apiTokens.edit.action')} onClick={() => setEditing(true)}><Pencil size={15} /></IconButton>}
         <IconButton label={t('apiTokens.action.revoke')} onClick={() => setConfirming('revoke')} className="hover:text-critical">
           <Unplug size={15} />
         </IconButton>

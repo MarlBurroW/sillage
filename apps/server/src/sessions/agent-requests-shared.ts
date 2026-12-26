@@ -1,6 +1,6 @@
 import type { ApiTokenRow, ConversationRow, Db } from '@sillage/db'
 import { ZodError } from 'zod'
-import { DomainError, Refusal } from '../errors.js'
+import { Refusal } from '../errors.js'
 import type { ListEvents } from '../events/app-events.js'
 import { resolveAgentTopic, topicRefs } from '../topics/topics.js'
 
@@ -46,16 +46,10 @@ export function topicParam(
 }
 
 /**
- * What the agent reads when its request fails. A service error's `{param}` placeholders are filled
- * from its params: they are worded for the interface, which interpolates them, but a model reads
- * the message as is. A refusal has no params and is returned word for word, braces included. A
- * payload that failed a schema is described field by field rather than as the issues' raw JSON.
+ * What the agent reads when its request fails: the message, word for word. A payload that failed a
+ * schema is described field by field rather than as the issues' raw JSON.
  */
 export function describeError(err: unknown): string {
-  if (err instanceof DomainError && err.params) {
-    const params = err.params
-    return err.message.replace(/\{(\w+)\}/g, (_, key: string) => String(params[key] ?? key))
-  }
   if (err instanceof ZodError) return describeZod(err)
   return err instanceof Error ? err.message : String(err)
 }

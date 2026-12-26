@@ -7,6 +7,7 @@ import {
   type updateProjectBodySchema,
 } from '@sillage/protocol'
 import type { z } from 'zod'
+import { assertKnownAgents } from '../acp-agents/known.js'
 import { readProjectAgentTools } from '../agents/agent-tools.js'
 import { samePath } from '../agents/paths.js'
 import type { AppContext } from '../context.js'
@@ -34,6 +35,7 @@ export async function updateProject(
     // Read and rewrite the whole value: the screen edits one CLI at a time, and writing
     // both would overwrite a preset another tab may have just saved.
     const current = readProjectDefaults(project.defaultConfig)
+    assertKnownAgents(ctx.db, [body.defaultConfig.agent], Object.keys(current))
     patch.defaultConfig = serializeProjectDefaults({
       ...current,
       [body.defaultConfig.agent]: body.defaultConfig.config,

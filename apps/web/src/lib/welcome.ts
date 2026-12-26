@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { conversationPath, type AgentKind, type ConversationDto, type ResolveWelcomeCardBody, type UserSettingsDto, type WelcomeProfile } from '@sillage/protocol'
+import { conversationPath, type BuiltinAgent, type ConversationDto, type ResolveWelcomeCardBody, type UserSettingsDto, type WelcomeProfile } from '@sillage/protocol'
 import { api } from './api'
-import { useAgentAvailability } from './agents'
+import { builtinEntries, useAgentAvailability } from './agents'
 import { useAllConversations } from './conversations'
 import { useCurrentUser } from './session'
 import { useTranslate } from './i18n'
@@ -24,17 +24,21 @@ export function useWelcomeProfile(): WelcomeProfile | null {
   return settings?.onboarding.answers.profile ?? null
 }
 
-/** The installed and enabled CLIs, and among them the one the person last worked with. */
-function useWelcomeCandidates(enabled: boolean): { installed: AgentKind[]; last: AgentKind | null } {
+/**
+ * The installed and enabled CLIs, and among them the one the person last worked with. Built-in ones:
+ * a welcome conversation promises an agent that only reads (`readerConfig` on the server).
+ */
+function useWelcomeCandidates(enabled: boolean): { installed: BuiltinAgent[]; last: BuiltinAgent | null } {
   const { data: availability } = useAgentAvailability(enabled)
   const { data: conversations } = useAllConversations(enabled)
   const { data: user } = useCurrentUser()
   return useMemo(() => {
-    const installed = (availability?.agents ?? []).filter((entry) => entry.enabled && entry.installed).map((entry) => entry.agent)
-    let last: ConversationDto | null = null
-    for (const conversation of conversations ?? []) {
-      if (conversation.userId !== user?.id || !installed.includes(conversation.agent)) continue
-      if (!last || conversation.updatedAt > last.updatedAt) last = conversation
+    const installed = builtinEntries(availability?.agents).filter((entry) => entry.enabled && entry.installed).map((entry) => entry.agent)
+    let last: { agent: BuiltinAgent; updatedAt: number } | null = null
+    for (const { agent: used, updatedAt, userId } of conversations ?? []) {
+      const agent = installed.find((candidate) => candidate === used)
+      if (userId !== user?.id || !agent) continue
+      if (!last || updatedAt > last.updatedAt) last = { agent, updatedAt }
     }
     return { installed, last: last?.agent ?? null }
   }, [availability, conversations, user?.id])
@@ -44,7 +48,7 @@ function useWelcomeCandidates(enabled: boolean): { installed: AgentKind[]; last:
  * The CLIs a welcome conversation can start with: the installed ones, the person's last used first,
  * the safest default; they pick another when there are several.
  */
-export function useWelcomeAgents(enabled = true): AgentKind[] {
+export function useWelcomeAgents(enabled = true): BuiltinAgent[] {
   const { installed, last } = useWelcomeCandidates(enabled)
   return useMemo(() => welcomeAgentOrder(installed, last), [installed, last])
 }
@@ -56,7 +60,7 @@ export function useWelcomeAgents(enabled = true): AgentKind[] {
  * Null when none is installed. `ready` once the readings came back: before, no CLI would read as
  * none installed, and the button would name one CLI, then another.
  */
-export function useFirstRunAgent(picked: AgentKind | null, enabled = true): { agents: AgentKind[]; agent: AgentKind | null; ready: boolean } {
+export function useFirstRunAgent(picked: BuiltinAgent | null, enabled = true): { agents: BuiltinAgent[]; agent: BuiltinAgent | null; ready: boolean } {
   const { installed, last } = useWelcomeCandidates(enabled)
   // The agents step's sign-in checks, read from the cache: this never probes a CLI itself.
   const usages = useAgentsUsage(installed, false)
@@ -81,7 +85,7 @@ export function useStartWelcome({ firstRun = false }: { firstRun?: boolean } = {
   const navigate = useNavigate()
   const t = useTranslate()
   return useMutation({
-    mutationFn: (agent: AgentKind) => api.post<ConversationDto>('/api/welcome', { agent, title: t('welcome.title') }),
+    mutationFn: (agent: BuiltinAgent) => api.post<ConversationDto>('/api/welcome', { agent, title: t('welcome.title') }),
     onSuccess: (created) => {
       queryClient.setQueryData(queryKeys.conversation.detail(created.id), created)
       void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })

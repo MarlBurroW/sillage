@@ -4,16 +4,18 @@ import { join, relative, sep } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { agentKindSchema } from '@sillage/protocol'
+import { builtinAgentSchema } from '@sillage/protocol'
 
 /**
  * Differences between CLIs belong in data that typecheck holds complete: a capability
  * (`AGENT_CAPABILITIES`, adjusted by the adapter to the installed release), a descriptor
- * (`config-descriptors.ts`, `ACCOUNT_SOURCES`) or a `Record<AgentKind, …>` table. A literal
+ * (`config-descriptors.ts`, `ACCOUNT_SOURCES`) or a `Record<BuiltinAgent, …>` table. A literal
  * comparison of agent names compiles whatever CLI is added next, which then silently takes the
  * other branch (card 330). The adapters (`apps/server/src/agents/`) name their own CLI by design;
  * everywhere else, each comparison left is listed in the allowlist with its reason, so a new one
- * shows up in review instead of in a bug report.
+ * shows up in review instead of in a bug report. Asking whether an agent is one an administrator
+ * added is the same trap from the other side: a table read with `builtinRow` and a neutral answer
+ * holds for them without a branch, so those left are listed too.
  *
  * `LIST_AGENT_NAME_COMPARISONS=1` prints every comparison found, with its line.
  */
@@ -21,11 +23,15 @@ import { agentKindSchema } from '@sillage/protocol'
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const ALLOWLIST = fileURLToPath(new URL('./agent-name-comparisons.allowlist.json', import.meta.url))
 const ALLOWLIST_PATH = relative(ROOT, ALLOWLIST).split(sep).join('/')
-const KINDS: ReadonlySet<string> = new Set(agentKindSchema.options)
+const KINDS: ReadonlySet<string> = new Set(builtinAgentSchema.options)
 const SOURCE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/
 const MEMBERSHIP = new Set(['includes', 'has', 'indexOf', 'lastIndexOf'])
 /** Where naming the CLI is the point: each adapter and runner is one CLI's own code. */
 const EXCLUDED_DIRS = new Set(['apps/server/src/agents'])
+/** Where telling an added agent apart is the point too: what defines one, and the service that keeps them. */
+const ADDED_AGENT_DIRS = ['packages/protocol/src/', 'apps/server/src/acp-agents/']
+const ADDED_AGENT_TESTS = new Set(['isAcpAgent', 'isAcpConfig'])
+const ADDED_AGENT_PREFIX = 'acp-'
 
 interface Comparison {
   line: number
@@ -45,12 +51,16 @@ interface Allowlist {
   files: Record<string, AllowedComparison[]>
 }
 
-/** Every literal agent-name comparison in a source file: `===`/`!==`, `case`, and membership in a hand-written list. */
-function agentNameComparisons(fileName: string, text: string, kinds: ReadonlySet<string> = KINDS): Comparison[] {
+/**
+ * Every literal agent-name comparison in a source file: `===`/`!==`, `case`, and membership in a
+ * hand-written list. With `added`, also every test for an added agent: the two predicates, and the
+ * prefix of their keys written out.
+ */
+function agentNameComparisons(fileName: string, text: string, added = true): Comparison[] {
   const scriptKind = fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : /\.[mc]?ts$/.test(fileName) ? ts.ScriptKind.TS : ts.ScriptKind.JS
   const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, scriptKind)
   const isKind = (node: ts.Node | undefined): boolean =>
-    node !== undefined && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && kinds.has(node.text)
+    node !== undefined && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && KINDS.has(node.text)
   const unwrap = (node: ts.Node): ts.Node =>
     ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node) || ts.isTypeAssertionExpression(node) ? unwrap(node.expression) : node
   const isKindList = (node: ts.Node): boolean => {
@@ -78,6 +88,10 @@ function agentNameComparisons(fileName: string, text: string, kinds: ReadonlySet
     } else if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && MEMBERSHIP.has(node.expression.name.text)) {
       const list = node.expression.expression
       if (isKindList(list) || (ts.isIdentifier(list) && lists.has(list.text))) record(node, node.getText(source))
+    } else if (added && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && ADDED_AGENT_TESTS.has(node.expression.text)) {
+      record(node, node.getText(source))
+    } else if (added && (ts.isStringLiteral(node) || ts.isTemplateHead(node)) && node.text === ADDED_AGENT_PREFIX) {
+      record(node, node.parent.getText(source))
     }
     ts.forEachChild(node, visit)
   }
@@ -113,12 +127,12 @@ function sourceFiles(): string[] {
 
 /** Comparisons by file, then by text, each with the lines where it appears. */
 function inventory(): Map<string, Map<string, number[]>> {
-  const mention = new RegExp(`['"\`](${[...KINDS].join('|')})['"\`]`)
+  const mention = new RegExp(`['"\`](${[...KINDS].join('|')})['"\`]|\\b(${[...ADDED_AGENT_TESTS].join('|')})\\(|['"\`]${ADDED_AGENT_PREFIX}`)
   const byFile = new Map<string, Map<string, number[]>>()
   for (const file of sourceFiles()) {
     const text = readFileSync(join(ROOT, file), 'utf8')
     if (!mention.test(text)) continue
-    for (const { line, text: comparison } of agentNameComparisons(file, text)) {
+    for (const { line, text: comparison } of agentNameComparisons(file, text, !ADDED_AGENT_DIRS.some((dir) => file.startsWith(dir)))) {
       const entries = byFile.get(file) ?? new Map<string, number[]>()
       entries.set(comparison, [...(entries.get(comparison) ?? []), line])
       byFile.set(file, entries)
@@ -130,7 +144,7 @@ function inventory(): Map<string, Map<string, number[]>> {
 const ADVICE = [
   'Read the difference from data instead: a capability (`AGENT_CAPABILITIES` through `installedCapabilities`',
   'on the server, `useAgentCapabilities` on the web), a descriptor (`config-descriptors.ts`, `ACCOUNT_SOURCES`)',
-  'or a `Record<AgentKind, …>` table, so the next CLI has to fill in its entry. If naming the CLI is really the',
+  'or a `Record<BuiltinAgent, …>` table, so the next CLI has to fill in its entry. If naming the CLI is really the',
   `point (a feature only it has, or narrowing a configuration to read its own fields), add the comparison to`,
   `${ALLOWLIST_PATH} with the reason.`,
 ].join('\n')
@@ -145,10 +159,14 @@ test('the scanner finds every form of agent-name comparison and nothing else', (
     "const FAMILY = new Set<AgentKind>(['antigravity'])",
     'ACP.includes(agent); FAMILY.has(agent);',
     "['claude', 'codex'].indexOf(agent)",
+    "if (isAcpAgent(agent) || isAcpConfig(config)) run()",
+    "agent.startsWith('acp-')",
+    'const key = `acp-${slug}`',
     // Not comparisons: a name as data, a type, another string, two variables, a mixed list.
     "const row = { agent: 'claude' }; type Claude = 'claude'",
     "const close = agent === 'claudette' || agent === other",
     "['claude', 'shell'].includes(agent)",
+    "import { isAcpAgent } from '@sillage/protocol'; const file = 'acp-agents.ts'",
   ].join('\n'))
   assert.deepEqual(found.map((entry) => entry.text), [
     "config.agent === 'claude'",
@@ -158,8 +176,12 @@ test('the scanner finds every form of agent-name comparison and nothing else', (
     'ACP.includes(agent)',
     'FAMILY.has(agent)',
     "['claude', 'codex'].indexOf(agent)",
+    'isAcpAgent(agent)',
+    'isAcpConfig(config)',
+    "agent.startsWith('acp-')",
+    '`acp-${slug}`',
   ])
-  assert.deepEqual(found.map((entry) => entry.line), [1, 2, 3, 4, 7, 7, 8])
+  assert.deepEqual(found.map((entry) => entry.line), [1, 2, 3, 4, 7, 7, 8, 9, 9, 10, 11])
 })
 
 test('agent-name comparisons outside the adapters are the allowlisted ones', (t) => {

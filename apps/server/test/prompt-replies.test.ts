@@ -72,7 +72,7 @@ async function harness(t: TestContext) {
     plan: (requestId: string) => app.inject({ method: 'POST', url: `/api/conversations/c/plans/${requestId}`, payload: { decision: 'approved', followUpMode: null } }),
     elicitation: (requestId: string) => app.inject({ method: 'POST', url: `/api/conversations/c/elicitations/${requestId}`, payload: { action: 'decline', content: {} } }),
   }
-  return { log, open, answer, reached, stopRunner: () => { live = null } }
+  return { app, log, open, answer, reached, stopRunner: () => { live = null }, runner: () => live! }
 }
 
 const KINDS = ['permission', 'question', 'plan', 'elicitation'] as const
@@ -109,4 +109,21 @@ test('an answer of the wrong kind never reaches the runner', async (t) => {
   await assertStale(await h.answer.permission(question), 'permission', 'question id')
   assert.deepEqual(h.reached, [])
   assert.deepEqual(h.log.openPrompts('c'), [{ kind: 'question', requestId: question }])
+})
+
+test('asking for the session where the agent only knows for good is refused, and the request waits', async (t) => {
+  const h = await harness(t)
+  const requestId = h.runner().requestPermission({ toolName: 'Bash', input: null, exact: true, suggestions: [
+    { id: 'always', label: 'allow_always', scope: 'always', behavior: 'allow' }, { id: 'once', label: 'allow_once', scope: 'once', behavior: 'allow' },
+  ] }, () => {})
+  const reply = (payload: object) => h.app.inject({ method: 'POST', url: `/api/conversations/c/permissions/${requestId}`, payload: { decision: 'allowed', ...payload } })
+  const refused = await reply({ scope: 'session' })
+  assert.equal(refused.statusCode, 400, refused.body)
+  const choices = '"allow_always" ("always") · "allow_once" ("once")'
+  assert.deepEqual(refused.json().error, { code: 'permission_choice_unavailable', message: `The agent offers no such answer, and still waits. Its choices: ${choices}.`, params: { choices } })
+  assert.equal(h.log.openPrompts('c').length, 1)
+
+  assert.equal((await reply({ option: 'always' })).statusCode, 200)
+  const resolved = h.log.latest('c', ['permission.resolved'], 1)[0]!.event
+  assert.deepEqual(resolved, { type: 'permission.resolved', requestId, decision: 'allowed', scope: 'always', option: 'always', decidedBy: 'owner' })
 })

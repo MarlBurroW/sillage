@@ -1,5 +1,5 @@
 import type { AgentConfig } from './agent-config.js'
-import type { AgentKind } from './events.js'
+import { builtinRow, type AgentKind, type BuiltinAgent } from './events.js'
 
 /**
  * What each CLI can do beyond the shared contract.
@@ -81,7 +81,7 @@ export interface AgentCapabilities {
   mcpReconnect: boolean
 }
 
-export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
+export const AGENT_CAPABILITIES: Record<BuiltinAgent, AgentCapabilities> = {
   // The only CLI with a dollar cap per session (`maxBudgetUsd`, Agent SDK). Its command list mixes
   // skills with commands. The SDK reconnects one MCP server, or takes a new server list, mid-session.
   claude: {
@@ -211,6 +211,32 @@ export const AGENT_CAPABILITIES: Record<AgentKind, AgentCapabilities> = {
   },
 }
 
+/**
+ * Nothing beyond the shared contract: an agent an administrator added, until its adapter turns on
+ * what it announced, and an agent this build does not know.
+ */
+export const NO_CAPABILITIES: AgentCapabilities = {
+  steer: false,
+  compact: false,
+  resyncSessions: false,
+  planReview: false,
+  cliSessions: false,
+  stopBackgroundTask: false,
+  readBackgroundOutput: false,
+  draftCommands: false,
+  nativeFork: false,
+  sideQuestion: false,
+  skillsAsCommands: false,
+  accounts: false,
+  budgetCap: false,
+  mcpReconnect: false,
+}
+
+/** What an agent can do before its adapter adjusts it to the installed release. */
+export function staticCapabilities(agent: AgentKind): AgentCapabilities {
+  return builtinRow(AGENT_CAPABILITIES, agent) ?? NO_CAPABILITIES
+}
+
 /** Configurations of the CLIs with a dollar cap per session. */
 export type BudgetCappedConfig = Extract<AgentConfig, { maxBudgetUsd: number | null }>
 
@@ -219,5 +245,5 @@ export type BudgetCappedConfig = Extract<AgentConfig, { maxBudgetUsd: number | n
  * carrying `maxBudgetUsd`. A protocol test keeps the capability and the field in agreement.
  */
 export function hasBudgetCap(config: AgentConfig): config is BudgetCappedConfig {
-  return AGENT_CAPABILITIES[config.agent].budgetCap
+  return staticCapabilities(config.agent).budgetCap
 }

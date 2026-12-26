@@ -67,6 +67,7 @@ structure, not its turn handling: every runner's turns go through `TurnLifecycle
 | Grok Build | ACP | `grok agent stdio`, plus `_x.ai/…` extensions | `agents/grok/` | ACP SDK types |
 | GitHub Copilot CLI | ACP | `copilot --acp` | `agents/copilot/` | ACP SDK types |
 | Google Antigravity | ACP | Google's ACP server (`agy_acp_server`), installed from Google's archives pinned by SHA-256 | `agents/antigravity/` | ACP SDK types |
+| Agents an administrator adds ([ACP-AGENTS.md](ACP-AGENTS.md)) | ACP | The command they gave, or an entry of the official ACP registry; only what the agent announces is offered | `agents/acp/generic/`, and `acp-agents/` for the definitions, the installer and the sign-ins | ACP SDK types |
 
 The ACP runners share `agents/acp/client.ts`, a hand-written stdio transport (the SDK's own
 connection validates messages and would reject vendor extensions), and `AcpSessionRunner`
@@ -163,10 +164,13 @@ Sessions, routes and the journal reach a CLI through two interfaces, implemented
 and a few others, such as `consumption/` and `sessions/runner-context.ts`.
 
 - `AgentAdapter` (`agents/registry.ts`): one per CLI, built once by `createAgentRegistry` because it
-  owns catalog and quota caches. It reports capabilities for the installed version, creates runners,
-  cuts and forks native sessions, lists models, usage and slash commands, resolves `CLI_DEFAULT`
-  settings, rebuilds file edits from native payloads and may offer native sessions to adopt. Its
-  `rawFormat` is the default stamp on its runners' native payloads (section 6).
+  owns catalog and quota caches. The registry asks `AcpAgents` (`acp-agents/service.ts`) for those of
+  the added agents, which it rebuilds when their row changes; one that is removed or turned off still
+  has an adapter, which reads its journals and refuses to start. An adapter reports capabilities for
+  the installed version, creates runners, cuts and forks native sessions, lists models, usage and
+  slash commands, resolves `CLI_DEFAULT` settings, rebuilds file edits from native payloads and may
+  offer native sessions to adopt. Its `rawFormat` is the default stamp on its runners' native
+  payloads (section 6).
 - `AgentRunner` (`agents/types.ts`): one per live session. `start`, `send`, `steer`, `interrupt`,
   answers to permissions, questions, elicitations and plans, `compact`, `applyConfig`, `stop`, and
   optional `importHistory` and `askSideQuestion`. What the CLI cannot do returns `false` or `null`;
@@ -194,8 +198,10 @@ Differences between CLIs are data, not `agent === 'x'` branches:
 | `CLI_SETTINGS`, `ACCOUNT_SOURCES` | `apps/web/src/components/chat/agent-settings.tsx`, `apps/web/src/lib/agent-accounts.ts` | Each CLI's settings model; how its extra accounts sign in and what they pay with |
 
 Every table but `ACCOUNT_SOURCES`, which lists only the CLIs with extra accounts, is keyed by
-`AgentKind` (`agentKindSchema`, protocol `events.ts`) and exhaustive: a new CLI fails compilation
-until it has every row. `agent-name-comparisons.test.ts` (server) fails on a new literal comparison
+`BuiltinAgent` (`builtinAgentSchema`, protocol `events.ts`) and exhaustive: a new CLI fails compilation
+until it has every row. `AgentKind` is wider, since an administrator can add agents
+([ACP-AGENTS.md](ACP-AGENTS.md)): `builtinRow` reads such a table for any agent, and answers nothing
+for one of those. `agent-name-comparisons.test.ts` (server) fails on a new literal comparison
 of CLI names outside the adapters; the ones left are listed with a reason in its allowlist.
 
 ## 6. The journal
@@ -271,6 +277,7 @@ Desktop app sets it to `data/` in Electron's user-data folder and keeps `config.
 | `conversation-outputs/`, `conversation-mockups/`, `conversation-exports/` | Files agents make for the user, the version of each HTML mockup a message showed, exports | |
 | `discussions/`, `worktrees/` | Working folders of personal discussions, benchmark runs and personal automations; git worktrees Sillage creates | Sessions outside projects still need a working directory |
 | `agents/` | npm prefix of the CLIs Sillage installs, and Antigravity's unpacked archives (`agents/antigravity/<version>`) | Survives container replacement on Docker's data volume |
+| `acp-agents/` | Agents installed from the ACP registry, one folder per installation, the empty folders their checks open sessions in, and the last registry read | A new version installs beside the one running sessions use |
 | `codex-accounts/`, `grok-accounts/`, `copilot-accounts/`, `antigravity-accounts/` | One CLI home per extra account | Each account signs in on its own |
 | `skill-library/`, `memory/`, `copilot/` | Skill library and agent memory per project, shared by every CLI; Copilot's per-conversation instructions and MCP configurations, its catalog and quota readings | `copilot/` replaces the system temporary folder, shared with other local accounts |
 | `browser/` | Agent profiles (`profiles/`), browser profiles (`persistent/`), downloaded engines, `@playwright/mcp`, screenshots | Agent profiles go with their browser; browser profiles stay |

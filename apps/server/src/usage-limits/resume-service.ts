@@ -11,6 +11,7 @@ import {
   USAGE_LIMIT_STOP_NOTICE,
   type ContentBlock,
   type JournalEntry,
+  tryParseAgentConfig,
   turnOutcome,
   type UsageLimitResumeReason,
   type UsageLimitStopDetails,
@@ -278,7 +279,7 @@ export class UsageLimitResumeService {
 
   private async resume(row: UsageLimitResumeRow): Promise<void> {
     const conversation = this.db
-      .select({ status: conversations.status, archivedAt: conversations.archivedAt })
+      .select({ status: conversations.status, archivedAt: conversations.archivedAt, config: conversations.config })
       .from(conversations)
       .where(eq(conversations.id, row.conversationId))
       .get()
@@ -294,6 +295,8 @@ export class UsageLimitResumeService {
       this.resolve(row, { status: 'cancelled', reason: 'not_idle' })
       return
     }
+    // Saved by a newer version: it stays due for that version.
+    if (!tryParseAgentConfig(conversation.config)) return
 
     this.resuming.add(row.conversationId)
     try {

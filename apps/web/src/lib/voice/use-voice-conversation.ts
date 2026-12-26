@@ -1,21 +1,19 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
-import type { ChatItem, ChatState, MessageItem, PermissionItem, QuestionItem, ToolItem } from '../chat-fold'
+import type { ChatItem, ChatState, MessageItem, PermissionItem, QuestionItem } from '../chat-fold'
 import { answerQuestion, decidePermission, interruptConversation } from '../conversations'
 import { useTranslate } from '../i18n'
-import { toolSummary } from '../tool-presentation'
 import { useSpokenLanguage } from '../user-settings'
 import { uuidv4 } from '../uuid'
 import { spokenConsent, spokenOption, voiceCommand } from './answers'
 import type { VoiceSetup } from './api'
 import { voiceEngine, type VoiceSnapshot } from './engine'
 import { PHRASES } from './phrases'
+import { needsScreen, spokenPermission, spokenQuestion } from './requests'
 import { spokenPassages } from './spoken-text'
 import { closeVoice } from './target'
 
 /** The agent has been silent this long while working: a quiet sound says it still is. */
 const WORKING_CUE_MS = 14_000
-/** Longest part of a command or an address read before a yes or no. */
-const MAX_SUBJECT = 160
 
 export function useVoiceSnapshot(): VoiceSnapshot {
   return useSyncExternalStore(voiceEngine.subscribe, voiceEngine.getSnapshot, voiceEngine.getSnapshot)
@@ -40,28 +38,6 @@ type Request = PermissionItem | QuestionItem
 function pendingRequest(items: ChatItem[]): Request | null {
   const item = items.findLast((entry) => (entry.kind === 'permission' || entry.kind === 'question') && entry.status === 'pending') as Request | undefined
   return item ?? null
-}
-
-/** One that needs the screen: a form, a plan, an install, a secret. */
-function needsScreen(items: ChatItem[]): string | null {
-  const item = items.findLast((entry) => {
-    switch (entry.kind) {
-      case 'plan':
-      case 'elicitation':
-      case 'mcp_install':
-      case 'skill_install':
-      case 'browser_signin':
-      case 'git_access':
-      case 'welcome_card':
-      case 'feature_proposal':
-        return entry.status === 'pending'
-      case 'question':
-        return entry.status === 'pending' && entry.questions.some((question) => question.secret)
-      default:
-        return false
-    }
-  })
-  return item?.id ?? null
 }
 
 /**
@@ -129,16 +105,12 @@ export function useVoiceConversation({ conversationId, state, loaded, running, f
       voiceEngine.say([text], true)
     }
     if (request.kind === 'permission') {
-      const title = request.title ?? phrases.permission(request.toolName)
-      // Consent by voice needs to hear what it is for, cut where nobody would follow any more.
-      const subject = request.description ?? toolSummary({ name: request.toolName, input: request.input } as ToolItem)?.text ?? ''
-      const told = title.includes(subject) ? '' : subject.slice(0, MAX_SUBJECT)
-      say(title, told, told.length < subject.length && told ? phrases.cut : '', phrases.yesNo)
+      say(...spokenPermission(request, phrases))
       return
     }
     if (answers.current.id !== request.id) answers.current = { id: request.id, given: {} }
     const next = request.questions.find((entry) => !(entry.id in answers.current.given))
-    if (next) say(next.question, ...next.options.map((option, index) => `${index + 1}: ${option.label}.`))
+    if (next) say(...spokenQuestion(next))
   }, [phrases])
 
   useEffect(() => {

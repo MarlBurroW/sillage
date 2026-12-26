@@ -10,7 +10,9 @@ export type ErrorParams = Record<string, string | number>
  * including over WebSocket, which carries no language preference.
  *
  * `params` supplies interpolated values. Without it, client translations could not name files or
- * agents and would have to fall back to vague wording.
+ * agents and would have to fall back to vague wording. The `{param}` placeholders of the message
+ * are filled from it here, once for all its readers: the thread, the logs, agents and API callers
+ * read it as is. A word in braces that names no param is text and stays as written.
  *
  * `status` is the HTTP status a route answers with (`http/errors.ts`), 400 when absent: the
  * services that throw were written against HTTP statuses and still choose them, through the
@@ -21,12 +23,12 @@ export class DomainError extends Error {
   readonly params?: ErrorParams
   readonly status?: number
 
-  constructor(code: string, message: string, options: { params?: ErrorParams; status?: number } = {}) {
-    super(message)
+  constructor(code: string, message: string, { params, status }: { params?: ErrorParams; status?: number } = {}) {
+    super(params ? message.replace(/\{(\w+)\}/g, (whole, name: string) => String(params[name] ?? whole)) : message)
     this.name = 'DomainError'
     this.code = code
-    this.params = options.params
-    this.status = options.status
+    this.params = params
+    this.status = status
   }
 }
 

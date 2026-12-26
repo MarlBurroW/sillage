@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import type { FastifyRequest } from 'fastify'
 import { conversations, worktrees, type ApiTokenRow, type ProjectRow } from '@sillage/db'
+import { readStoredConfig } from '../../conversations/stored-config.js'
 import { publicUrlOf } from '../../settings/app-settings.js'
 import { requireReadableProject } from '../../projects/access.js'
 import type { AppContext } from '../context.js'
@@ -67,6 +68,7 @@ export function loadTaskForToken(
   } catch {
     throw notFound('task_not_found', 'Task not found.')
   }
+  readStoredConfig('conversation', conversation.config)
   return conversation
 }
 

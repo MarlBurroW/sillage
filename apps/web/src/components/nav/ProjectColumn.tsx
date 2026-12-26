@@ -11,6 +11,7 @@ import { useInstance } from '../../lib/instance'
 import { useLogoHue } from '../../lib/logo-hue'
 import { useUpdateProject } from '../../lib/projects'
 import type { RailProjects } from '../../lib/rail-projects'
+import { useUnreadableNotice } from '../../lib/unreadable'
 import { useWorktreeStatuses, worktreeCounts } from '../../lib/worktrees'
 import { useSchedules } from '../../lib/schedules'
 import { LoadError, Skeleton } from '../ui/Loading'
@@ -38,6 +39,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
 }) {
   const t = useTranslate()
   const sessions = useAllConversations()
+  const unreadable = useUnreadableNotice('conversations')
   const { data: instance } = useInstance()
   const logo = useLogoHue(project.image?.url)
   const conversations = useMemo(() => (sessions.data ?? []).filter((entry) => entry.projectId === project.id), [sessions.data, project.id])
@@ -127,7 +129,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
             <TopicList projectId={project.id} active={active} matches={matches} filtering={Boolean(query)} toggleFavorite={toggleFavorite}
               creating={creatingTopic} onCreated={() => setCreatingTopic(null)} />
           </TopicCreationContext.Provider>
-          {active.length === 0 ? <p className="px-3 py-3 text-xs text-ink-faint">{t('shell.conversations.empty')}</p> : null}
+          {active.length === 0 && !unreadable ? <p className="px-3 py-3 text-xs text-ink-faint">{t('shell.conversations.empty')}</p> : null}
           {query && active.length > 0 && !matching.length && <p role="status" className="px-3 py-3 text-xs text-ink-faint">{t('shell.sessions.noResults')}</p>}
         </>}
       </div>

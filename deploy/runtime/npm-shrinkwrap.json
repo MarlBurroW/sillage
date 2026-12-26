@@ -33,7 +33,9 @@
         "node-pty": "1.1.0",
         "pino": "10.3.1",
         "quickjs-emscripten": "0.32.0",
+        "semver": "7.8.6",
         "smol-toml": "1.7.0",
+        "tar": "8.1.12",
         "web-push": "3.6.7",
         "yaml": "2.9.1",
         "zod": "3.25.76"
@@ -3503,6 +3505,15 @@
       "license": "BSD-2-Clause",
       "dependencies": {
         "boundary": "^2.0.0"
+      }
+    },
+    "node_modules/tar": {
+      "version": "8.1.12",
+      "resolved": "https://registry.npmjs.org/tar/-/tar-8.1.12.tgz",
+      "integrity": "sha512-4XjYPYgLAbjmPxcXv/3CNUO3aNJ17yVhYGbGLlI7ZUnT9BU8Jy24Vs1+6IhLzx3DGPdTom1SNkuvvXblX4CH2w==",
+      "license": "BlueOak-1.0.0",
+      "engines": {
+        "node": ">=22"
       }
     },
     "node_modules/thread-stream": {

@@ -113,7 +113,8 @@ function installWallTurn() {
   /**
    * Against the conversation. That one alone may have the time and the actions of a message, and signals
    * above its composer; ready early enough, it has lent the picture its buttons and its composer's tools.
-   * On the way back, what acts on the live page of a mockup goes along itself, over the picture.
+   * What acts on the live page of a mockup is with that page, which no picture has: both come in as the
+   * picture dissolves, whenever that page is there, and on the way back they go along over the picture.
    */
   const atConversation = (scene) => {
     const frame = scene.querySelector('.wall-session-frame')
@@ -122,7 +123,7 @@ function installWallTurn() {
     const real = marksIn([frame.querySelector('.wall-session-content')], { through: '[data-shared]' })
     const shared = marksIn(rows.filter((row) => !row.closest('[data-signals]')), { through: '[data-shared]', except: '.sg-message-footer, .sr-only' })
     const drawn = scene.matches('[data-leaving]') ? marksIn(rows).filter(seen) : []
-    const itself = drawn.filter(({ parent }) => parent.closest('[data-mockup-tools]'))
+    const itself = [...shared, ...drawn].filter(({ parent }) => parent.closest('[data-mockup-tools]'))
     const shown = picture.filter(seen)
     return {
       letters: shown.length,
@@ -192,7 +193,11 @@ function installWallTurn() {
     /** Every piece as the picture arrives, left as it is: none is sent to its end by this check. */
     arrival: () => watch(() => {
       const now = scene()
-      return now?.querySelector('[data-behind]') ? atConversation(now) : undefined
+      if (!now?.querySelector('[data-behind]')) return undefined
+      const { missing, ...found } = atConversation(now)
+      // Ready early enough to have lent the tools of its composer: they are all there too, down to the last icon.
+      const lent = now.querySelector('.wall-own') ? marksIn([now.querySelector('.wall-session-content .sg-composer-frame')], { except: '.sr-only' }).filter(seen) : []
+      return { ...found, missing: [...missing, ...without(lent, inPicture(now).filter(perhaps))] }
     }),
     /** The picture held as it arrives over its tile. */
     landing: () => watch(() => {
@@ -312,9 +317,11 @@ export async function graphicsCardTurn(page, gesture, arrived) {
   }
   // In development React starts each effect twice: the first picture is out of the page at once.
   const gone = 1 << 5
+  // Nothing to see of it, such as a piece on its way outside the window: Chromium leaves it out altogether.
+  const unseen = 1 << 17
   const moves = [...animations.values()].filter(({ nodeName, compositeFailed }) => /class='[^']*\bwall-(layer|session)/.test(nodeName) && !(compositeFailed & gone))
   assert.ok(moves.length > 10, `the window moves through animations: ${moves.length}`)
-  assert.deepEqual(moves.filter(({ compositeFailed }) => compositeFailed).map(({ nodeName, compositeFailed }) => `${nodeName}: ${compositeFailed}`), [], 'the graphics card moves all of it')
+  assert.deepEqual(moves.filter(({ compositeFailed }) => compositeFailed & ~unseen).map(({ nodeName, compositeFailed }) => `${nodeName}: ${compositeFailed}`), [], 'the graphics card moves all of it')
 }
 
 /**

@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { eq, isNull } from 'drizzle-orm'
-import { conversationProjectMoves, type Db } from '@sillage/db'
+import { conversationProjectMoves, conversations, type Db } from '@sillage/db'
+import { tryParseAgentConfig } from '@sillage/protocol'
 import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
 import { conflict } from '../errors.js'
@@ -33,7 +34,15 @@ export class ProjectMoves {
 
   /** A move has been requested and not applied yet. */
   isPending(conversationId: string): boolean {
-    return Boolean(pendingProjectMove(this.db, conversationId))
+    return this.pending(conversationId) !== null
+  }
+
+  /** The move waiting to be applied. One of a conversation a newer version saved is left to that version. */
+  private pending(conversationId: string) {
+    const move = pendingProjectMove(this.db, conversationId)
+    if (!move) return null
+    const row = this.db.select({ config: conversations.config }).from(conversations).where(eq(conversations.id, conversationId)).get()
+    return row && tryParseAgentConfig(row.config) ? move : null
   }
 
   /** Agents request their own move during a turn; acknowledge it before stopping their MCP process. */
@@ -60,7 +69,7 @@ export class ProjectMoves {
 
   async apply(conversationId: string): Promise<void> {
     if (!this.hooks.canMove(conversationId)) return
-    const pending = pendingProjectMove(this.db, conversationId)
+    const pending = this.pending(conversationId)
     if (!pending) return
     this.locks.add(conversationId)
     try {

@@ -1,7 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { useMemo } from 'react'
-import { agentKindSchema, type ConversationDto, type ReviewTarget } from '@sillage/protocol'
+import { builtinAgentSchema, type ConversationDto, type ReviewTarget } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
 import { useCreateReviewGuide } from '../../lib/review-guides'
 import { Banner, Button, ChoiceList, IconButton, InfoHint, cx } from '../ui'
@@ -11,8 +11,9 @@ import { ModelChoice, useAgentChoice } from './agent-choice'
 /** Who reads the change. Always asked: writing a guide spends quota, so nothing starts one on its own. */
 export function ReviewDialog({ source, target, onClose }: { source: ConversationDto; target: ReviewTarget; onClose: () => void }) {
   const t = useTranslate()
-  // The conversation's own CLI first: signed in, for sure. Any other may give the second opinion.
-  const agents = useMemo(() => [source.agent, ...agentKindSchema.options.filter((agent) => agent !== source.agent)], [source.agent])
+  // The conversation's own CLI first: signed in, for sure. Any other may give the second opinion, but
+  // not an agent an administrator added, which nothing keeps from writing.
+  const agents = useMemo(() => [...builtinAgentSchema.options].sort((a, b) => Number(b === source.agent) - Number(a === source.agent)), [source.agent])
   const choice = useAgentChoice(source, agents, true)
   const create = useCreateReviewGuide(source.id)
 

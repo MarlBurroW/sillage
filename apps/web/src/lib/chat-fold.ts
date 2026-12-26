@@ -1,6 +1,6 @@
 export * from '@sillage/protocol/chat-state'
 import { isAwaitingUser, type ChatState, type ChatItem, type NoticeItem, type ToolItem } from '@sillage/protocol/chat-state'
-import { DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, RESTART_RESUMED_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE, type SessionMemoryReason } from '@sillage/protocol'
+import { ACP_MCP_NOTICE, ACP_OPTION_NOTICE, ACP_SESSION_NOTICE, ACP_TOOLS_NOTICE, DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, RESTART_RESUMED_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE, type AcpNoticeDetails, type SessionMemoryReason } from '@sillage/protocol'
 import { formatCount, formatTokens } from './format'
 import { locale, translate, type MessageKey } from './i18n'
 import { sessionMemoryText } from './session-memory'
@@ -146,6 +146,29 @@ function codexNoticeText(item: NoticeItem): string | null {
   }
 }
 
+/** What an added agent did otherwise than asked. Null for anything else, and for a notice without its details. */
+function acpNoticeText(item: NoticeItem): string | null {
+  if (!item.details) return null
+  switch (item.code) {
+    case ACP_OPTION_NOTICE: {
+      const { agent, kept, requested, reason } = item.details as AcpNoticeDetails[typeof ACP_OPTION_NOTICE]
+      return reason
+        ? translate('acp.notice.optionKeptReason', { agent, kept, requested, reason })
+        : translate('acp.notice.optionKept', { agent, kept, requested })
+    }
+    case ACP_MCP_NOTICE: {
+      const { agent, servers } = item.details as AcpNoticeDetails[typeof ACP_MCP_NOTICE]
+      return translate('acp.notice.mcpNotStarted', { agent, servers: servers.join(', ') })
+    }
+    case ACP_TOOLS_NOTICE:
+      return translate('acp.notice.toolsNotSeen', { agent: (item.details as AcpNoticeDetails[typeof ACP_TOOLS_NOTICE]).agent })
+    case ACP_SESSION_NOTICE:
+      return translate('acp.notice.sessionNotReopened', { agent: (item.details as AcpNoticeDetails[typeof ACP_SESSION_NOTICE]).agent })
+    default:
+      return null
+  }
+}
+
 export function noticeText(item: NoticeItem): string {
   if (item.code === 'claude_session_writes_lost') return translate('claude.notice.sessionWritesLost')
   if (item.code === 'claude_config_corrupted') {
@@ -187,6 +210,8 @@ export function noticeText(item: NoticeItem): string {
   }
   const codex = codexNoticeText(item)
   if (codex !== null) return codex
+  const acp = acpNoticeText(item)
+  if (acp !== null) return acp
   if (item.code === 'antigravity_account_signed_out') return translate('antigravity.logout.notice')
   if (item.code === 'portable_fork') return translate('antigravity.fork.notice')
   if (item.code === 'additional_directories_unsupported') return translate('antigravity.directories.notice')

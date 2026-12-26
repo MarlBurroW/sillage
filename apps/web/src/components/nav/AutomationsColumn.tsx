@@ -10,6 +10,7 @@ import { usePullRequests } from '../../lib/pull-requests'
 import { WatchChecks, WatchIcon, watchStatus } from '../pull-requests/WatchDialog'
 import { useProjects } from '../../lib/projects'
 import { PERSONAL_TASKS, SCHEDULE_STATE_LABELS, SCHEDULE_STATE_TONES, scheduleState, tasksByProject, useSchedules } from '../../lib/schedules'
+import { useUnreadableNotice } from '../../lib/unreadable'
 import { NewAutomationItems } from '../schedule/NewAutomationItems'
 import { Tooltip } from '../ui/Tooltip'
 import { IconButton, Menu, cx } from '../ui'
@@ -36,6 +37,7 @@ export function AutomationsColumn() {
   const [params] = useSearchParams()
   const { onNavigate } = useNavChrome()
   const { data: schedules } = useSchedules()
+  const unreadable = useUnreadableNotice('schedules')
   const { data: projects } = useProjects()
   // The rows' "in 2 hours" age with the clock, not only when the list is refetched with changes.
   useNow(60_000)
@@ -84,8 +86,9 @@ export function AutomationsColumn() {
             </ul>
           </section>
         ))}
-        {!all.length && schedules ? <p className="px-3 py-3 text-xs text-ink-faint">{t('schedule.emptyAll')}</p> : null}
+        {!all.length && schedules && !unreadable ? <p className="px-3 py-3 text-xs text-ink-faint">{t('schedule.emptyAll')}</p> : null}
         {query && all.length > 0 && !groups.length ? <p role="status" className="px-3 py-3 text-xs text-ink-faint">{t('schedule.column.noResults')}</p> : null}
+        {unreadable ? <p role="status" className="px-3 py-3 text-xs text-ink-faint">{unreadable}</p> : null}
       </div>}
     </>
   )

@@ -22,7 +22,6 @@ import {
   MAX_SCHEDULE_DURATION_MINUTES,
   MAX_SCHEDULE_NAME_CHARS,
   MIN_SCHEDULE_DURATION_MINUTES,
-  agentKindSchema,
   evaluateConditions,
   valueText,
   type AgentConfig,
@@ -36,7 +35,7 @@ import {
   type WebhookSettings,
   type WebhookVerification,
 } from '@sillage/protocol'
-import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
+import { AgentSelect } from '../components/AgentSelect'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { useAgentSettings } from '../components/chat/agent-settings'
 import { ConditionsEditor } from '../components/automation/ConditionsEditor'
@@ -45,6 +44,7 @@ import { AutomationJournal, TestBench, type BenchCall } from '../components/auto
 import { GroupField } from '../components/schedule/GroupField'
 import { DecisionSettingsField, decisionSettingsValid } from '../components/decisions/DecisionSettingsField'
 import { Badge, Banner, Button, Card, CardBody, CardHeader, ConfirmDialog, EmptyState, Field, IconButton, Select, cx } from '../components/ui'
+import { useConversationAgent } from '../lib/agents'
 import { automationSamples } from '../lib/automation-samples'
 import { startingConfig } from '../lib/card-launch'
 import {
@@ -66,6 +66,7 @@ import { useTranslate, type MessageKey } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
 import { useAutomationPaths, useSchedules, useUpdateSchedule } from '../lib/schedules'
 import { ScheduleTaskPage } from './SchedulePage'
+import { useUnreadableNotice } from '../lib/unreadable'
 import { useUserSettings } from '../lib/user-settings'
 import { NotificationMuteToggle } from '../components/notifications/NotificationMuteToggle'
 
@@ -142,6 +143,7 @@ export function AutomationPage() {
   const t = useTranslate()
   const paths = useAutomationPaths()
   const { data: schedules, isPending } = useSchedules()
+  const unreadable = useUnreadableNotice('schedules')
   const task = schedules?.find((entry) => entry.id === taskId)
 
   if (isPending) return <p className="p-6 text-sm text-ink-faint">{t('schedule.loading')}</p>
@@ -150,7 +152,7 @@ export function AutomationPage() {
       <div className="p-6">
         <EmptyState
           icon={<Webhook size={22} />}
-          title={t('automation.notFound')}
+          title={unreadable ?? t('automation.notFound')}
           action={<Link className="text-sm text-accent hover:underline" to={paths.list}>{t('automation.back')}</Link>}
         />
       </div>
@@ -523,25 +525,21 @@ function SessionCard({
 }) {
   const t = useTranslate()
   const { data: userSettings } = useUserSettings()
-  const { groups, catalogError } = useAgentSettings({ config: session.config, onConfigChange: (config) => onChange({ config }) })
+  const { refusal, usable } = useConversationAgent(session.agent)
+  const { groups, catalogError } = useAgentSettings({ config: session.config, onConfigChange: (config) => onChange({ config }), probeModels: usable })
 
   return (
     <Card>
       <CardHeader icon={<Bot size={16} />} title={t('automation.session.title')} description={t('automation.session.description')} />
       <CardBody className="flex flex-col gap-4">
-        <Select
-          label={t('draft.cli.legend')}
+        <AgentSelect
           value={session.agent}
           // Switching CLIs starts from its defaults: configurations cannot be converted.
           onChange={(agent) => onChange({ agent, config: startingConfig(project, userSettings, agent) })}
-          options={agentKindSchema.options.map((value) => ({
-            value,
-            label: AGENT_LABELS[value],
-            icon: <AgentIcon agent={value} size={16} />,
-          }))}
         />
+        {refusal ? <Banner>{refusal}</Banner> : null}
         {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 empty:hidden sm:grid-cols-2">
           {groups.map((group) => (
             <GroupField key={group.key} group={group} />
           ))}

@@ -27,7 +27,7 @@ Sillage applies one rule to everything that has a scope:
 
 | Scope | Belongs to | Examples |
 | --- | --- | --- |
-| Global: the whole instance | Administrators | Accounts, voice providers and models, archiving and storage, agent tools, secrets, OpenCode providers, the session limit, global instructions, global MCP servers and skills, installing and updating the agent CLIs and renewing their host sign-in |
+| Global: the whole instance | Administrators | Accounts, voice providers and models, archiving and storage, agent tools, secrets, OpenCode providers, [added agents](added-agents.md), the session limit, global instructions, global MCP servers and skills, installing and updating the agent CLIs and renewing their host sign-in |
 | Project | The project's owner, administrator or not | The project's name, folder, visibility and defaults, its instructions, memory, skills, MCP servers and browser profiles, its worktrees settings |
 | Personal | Each account | Appearance, language, time zone, voice, notifications, sounds, defaults for new conversations, personal instructions, extra agent accounts, git credentials, the status line |
 
