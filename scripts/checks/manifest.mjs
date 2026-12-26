@@ -127,6 +127,7 @@ export const CHECKS = {
   'test:thinking-ui': { tier: 'local' },
   'test:review-guide-ui': { tier: 'local' },
   'test:pull-request-guide-ui': { tier: 'local' },
+  'test:pull-request-work-ui': { tier: 'local' },
   'test:pull-requests-ui': { tier: 'local' },
   'test:pr-watch-ui': { tier: 'local' },
   'test:worktrees-ui': { tier: 'local' },

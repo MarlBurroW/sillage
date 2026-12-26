@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useSyncExternalStore } from 'react'
 import type {
-  CommentPullRequestBody, MergePullRequestResult, OpenPullRequestsDto, ProjectDto, PullRequestDetailDto, PullRequestFileDto,
-  PullRequestFilesDto, PullRequestInboxDto, PullRequestRef, PullRequestSummaryDto, ReviewPullRequestBody,
+  AgentConfig, CommentPullRequestBody, MergePullRequestResult, OpenPullRequestsDto, ProjectDto, PullRequestDetailDto, PullRequestFileDto,
+  PullRequestFilesDto, PullRequestInboxDto, PullRequestLinksDto, PullRequestRef, PullRequestSummaryDto,
+  PullRequestWorktreeDto, ReviewPullRequestBody,
 } from '@sillage/protocol'
 import { api } from './api'
 import { parseUnifiedDiff, type DiffHunk, type DiffLine } from './diff'
 import { remarkKey, type ReviewRemark, type ReviewRemarks } from './diff-remarks'
-import type { MessageKey } from './i18n'
+import { useCreateConversation } from './conversations'
+import { useTranslate, type MessageKey } from './i18n'
 import { usePullRequests } from './pull-requests'
 import { queryKeys } from './query-keys'
+import { uuidv4 } from './uuid'
 
 /**
  * Pull requests the account reads and answers itself. Sillage following one for a session is
@@ -217,4 +220,75 @@ export function placeRemarks(files: PullRequestFileDto[], remarks: ReviewRemarks
 
 export function reviewBody(message: string, stray: ReviewRemark[]): string {
   return [message.trim(), ...stray.map(({ path, line, comment }) => `\`${path}\`\n\`\`\`\`\n${line.text}\n\`\`\`\`\n${comment}`)].filter(Boolean).join('\n\n')
+}
+
+/** Cards and sessions of Sillage on this pull request. */
+export function usePullRequestLinks(ref: PullRequestRef) {
+  return useQuery({
+    queryKey: keys.links(ref),
+    queryFn: ({ signal }) => api.get<PullRequestLinksDto>(`${refPath(ref)}/links`, signal),
+    staleTime: 15_000,
+  })
+}
+
+/** Both ends show it: the pull request's page, and the card. */
+export function useLinkPullRequestCard() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ ref, cardId, remove = false }: { ref: PullRequestRef; cardId: string; remove?: boolean }) =>
+      remove ? api.delete<void>(`${refPath(ref)}/cards/${cardId}`) : api.post<void>(`${refPath(ref)}/cards`, { cardId }),
+    onSuccess: (_, { ref }) => Promise.all([
+      client.invalidateQueries({ queryKey: keys.links(ref) }),
+      client.invalidateQueries({ queryKey: queryKeys.cards.root() }),
+    ]),
+  })
+}
+
+type Translate = ReturnType<typeof useTranslate>
+export type PullTask = 'test' | 'fix'
+
+/**
+ * The first message of a session on a pull request. What its author wrote stays on GitHub, for the
+ * agent to read as material: only the title is quoted here.
+ */
+export function handoffPrompt(t: Translate, { pull, task, tree, remarks, instruction }: {
+  pull: Pick<PullRequestDetailDto, 'number' | 'title' | 'url' | 'author' | 'branch'>
+  task: PullTask
+  tree: Pick<PullRequestWorktreeDto, 'branch' | 'head'>
+  remarks: ReviewRemarks
+  instruction: string
+}): string {
+  const wanted = task === 'fix' ? Object.values(remarks) : []
+  return [
+    t('pulls.handoff.prompt.about', { number: pull.number, title: pull.title.replace(/\s+/g, ' '), author: pull.author ?? t('pulls.ghost'), url: pull.url, head: tree.head.slice(0, 10), local: tree.branch, branch: pull.branch }),
+    t(`pulls.handoff.prompt.${task}`),
+    wanted.length > 0 ? [t('pulls.handoff.prompt.remarks'), ...wanted.map(({ path, line, comment }) =>
+      `- \`${path}:${line.after ?? line.before}\` \`${line.text.trim().replaceAll('`', '\'')}\`\n  ${comment.replaceAll('\n', '\n  ')}`)].join('\n') : '',
+    instruction.trim(),
+    t('pulls.handoff.prompt.rules'),
+  ].filter(Boolean).join('\n\n')
+}
+
+/** Opens a worktree on the pull request's commit and starts a session there. The page stays: its review may be half written. */
+export function useHandOffPull(refOf: PullRequestRef, projectId: string | null) {
+  const t = useTranslate()
+  const client = useQueryClient()
+  const createConversation = useCreateConversation(projectId)
+  return useMutation({
+    mutationFn: async ({ pull, task, remarks, instruction, config, cardId }: {
+      pull: PullRequestDetailDto; task: PullTask; remarks: ReviewRemarks; instruction: string; config: AgentConfig; cardId: string | null
+    }) => {
+      const tree = await api.post<PullRequestWorktreeDto>(`${refPath(refOf)}/worktree`)
+      return createConversation.mutateAsync({
+        agent: config.agent, config, worktreeId: tree.worktreeId, cardId,
+        title: t(`pulls.handoff.session.${task}`, { title: `#${pull.number} ${pull.title}` }).slice(0, 200),
+        firstMessage: { clientMessageId: uuidv4(), text: handoffPrompt(t, { pull, task, tree, remarks, instruction }), attachmentIds: [], mentions: [], skills: [] },
+      })
+    },
+    // After a refusal too: the worktree may exist without its session.
+    onSettled: () => {
+      if (projectId) for (const family of [queryKeys.worktrees, queryKeys.worktreeStatus]) void client.invalidateQueries({ queryKey: family.ofProject(projectId) })
+      return client.invalidateQueries({ queryKey: keys.links(refOf) })
+    },
+  })
 }

@@ -52,6 +52,23 @@ Le lecteur a besoin du code : le dépôt doit être un projet dans Sillage, et u
 > [!WARNING]
 > Une pull request peut contenir un texte écrit pour tromper un agent. Le lecteur a pour consigne de ne pas le suivre, et Sillage refuse ses modifications et toute commande pour laquelle son CLI demande une permission. Avec OpenCode, Grok, Copilot et Antigravity, une règle que tu as ajoutée pour toujours autoriser une commande peut encore la laisser passer. Pour la pull request d’un inconnu, préfère Claude Code ou Codex.
 
+## La confier à un agent
+
+Pour voir le changement tourner, ou le faire corriger, clique sur **Confier à un agent** en haut de la pull request.
+
+1. Choisis **L’essayer** pour faire lancer les tests et comparer le changement à sa description, ou **Préparer une correction** pour le faire corriger et commiter sur une branche locale.
+2. Choisis le CLI, le modèle et les permissions, et ajoute une consigne si tu veux. Une correction peut emporter tes remarques pas encore envoyées ; elles restent dans ta revue.
+3. Clique sur **Lancer**. La session apparaît au-dessus des onglets et tu peux continuer à lire.
+
+L’agent travaille dans un worktree sur le commit de la pull request, celui d’un fork aussi, dans une branche nommée `pr-482` pour le numéro 482. Un lancement suivant reprend ce worktree si aucune session n’y travaille et s’il peut contenir le dernier commit. L’agent a pour consigne de ne rien publier sur GitHub sans ton accord. Les six CLI en sont capables, ainsi que les agents ajoutés par ton administrateur. Le dépôt doit être un projet dans Sillage.
+
+> [!WARNING]
+> Ici, le code de l’auteur s’exécute sur la machine qui héberge Sillage, avec les permissions que tu donnes à la session. Le panneau te prévient quand GitHub indique que l’auteur n’est pas membre du dépôt, et nomme les fichiers modifiés qu’un CLI suit ou exécute en ouvrant le dossier, comme `CLAUDE.md` ou `.claude/settings.json`. Lis-les avant de lancer.
+
+## La lier à une carte
+
+**Lier à une carte**, au-dessus des onglets, rattache la pull request à une carte du board du projet, ou en crée une. La carte montre alors la pull request et son état, et **Lier une pull request** fait la même chose depuis la carte. Une pull request ouverte par une session de la carte y apparaît d’elle-même quand Sillage la suit. Si une seule carte du projet est liée, une session lancée depuis la pull request la rejoint.
+
 ## Fusionner les tiennes
 
 Sur ta propre pull request, **Fusionner** demande confirmation, puis laisse GitHub appliquer les règles, la méthode et la file de fusion du dépôt. Le bouton demande un droit d’écriture et reste inactif pour un brouillon ou un conflit. Quand une session suit la pull request, **Ouvrir la session**, en haut, y mène.

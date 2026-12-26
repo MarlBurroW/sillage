@@ -7,7 +7,7 @@ import {
   type Repo,
 } from '../checkpoints.js'
 import { resolveConversationCwd } from '../workspace.js'
-import { GitRunError, runGit } from '../platform/git-runner.js'
+import { withPullCommits } from '../pull-requests/commits.js'
 import { defaultBase } from '../worktrees/assess.js'
 
 /** The change a guided review reads: two Git trees, frozen when it is asked for. */
@@ -58,14 +58,7 @@ export async function branchChange(cwd: string): Promise<ReviewChange> {
   return { before, after, branch, base, files: scoped(repo, await changedFiles(repo, before, after)) }
 }
 
-/** Commits a slow connection can bring; a first fetch of a busy repository is long. */
-const FETCH_MS = 180_000
-
-/**
- * A pull request's change, as GitHub shows it: from where its branch left the base to its last
- * commit. GitHub keeps that commit in the base repository, a fork's too, so its author's own
- * repository is never contacted. Only objects arrive: no branch, no tree on disk, nothing to run.
- */
+/** A pull request's change, as GitHub shows it: from where its branch left the base to its last commit. */
 export async function pullChange(
   cwd: string,
   pull: { url: string; number: number; base: string; branch: string },
@@ -73,25 +66,13 @@ export async function pullChange(
   env: NodeJS.ProcessEnv,
 ): Promise<ReviewChange & { head: string }> {
   const repo = await repoAt(cwd)
-  const ref = (name: string) => `refs/sillage/fetch/${guideId}/${name}`
-  try {
-    const fetched = await runGit(repo.top, [
-      'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules', '--no-auto-maintenance', '--refmap=', pull.url,
-      `+refs/pull/${pull.number}/head:${ref('head')}`, `+refs/heads/${pull.base}:${ref('base')}`,
-    ], { mode: 'write', timeout: FETCH_MS, env }).catch((error: unknown) => {
-      if (error instanceof GitRunError) throw new CheckpointError('review_fetch_failed', error.message)
-      throw error
-    })
-    if (fetched.code !== 0) throw new CheckpointError('review_fetch_failed', 'GitHub did not give this pull request\'s commits.')
-    const fork = await run(repo.top, 'read', ['merge-base', ref('base'), ref('head')])
+  return withPullCommits(repo, pull, guideId, env, async (refs) => {
+    const fork = await run(repo.top, 'read', ['merge-base', refs.base, refs.head])
     if (fork.code !== 0) throw new CheckpointError('review_no_base', 'This branch has no commit in common with the default branch.')
-    const [before, after, head] = (await checked(repo.top, 'read', ['rev-parse', `${fork.stdout.trim()}^{tree}`, `${ref('head')}^{tree}`, ref('head')])).trim().split('\n')
+    const [before, after, head] = (await checked(repo.top, 'read', ['rev-parse', `${fork.stdout.trim()}^{tree}`, `${refs.head}^{tree}`, refs.head])).trim().split('\n')
     // From the root whatever folder the project is: GitHub's paths, which the remarks go back to.
     return { before: before!, after: after!, head: head!, branch: pull.branch, base: pull.base, files: await changedFiles({ ...repo, prefix: '' }, before!, after!) }
-  } finally {
-    // The trees are pinned next. A failure here leaves two refs behind, not a wrong guide.
-    await deleteRefs(repo, `refs/sillage/fetch/${guideId}/`).catch(() => {})
-  }
+  })
 }
 
 /** Where the guides of pull requests pin their trees, no conversation owning them. */

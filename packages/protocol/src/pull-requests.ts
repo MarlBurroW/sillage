@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import type { CardLinkDto } from './cards.js'
+import type { AgentKind } from './events.js'
 import type { PullRequestChecks } from './pull-request-watch.js'
 
 /**
@@ -97,7 +99,28 @@ export interface PullRequestDetailDto extends PullRequestSummaryDto {
   /** Older entries GitHub holds and this list does not. */
   truncated: boolean
   canMerge: boolean
+  /** GitHub does not count its author among the repository's people. */
+  outsider: boolean
 }
+
+/** What of Sillage works on a pull request, among what the account may read. */
+export interface PullRequestLinksDto {
+  cards: (CardLinkDto & { projectId: string })[]
+  /** Sessions started in one of its worktrees, archived ones aside, newest first. */
+  sessions: { id: string; projectId: string; title: string; agent: AgentKind; worktree: string }[]
+}
+
+export const linkPullRequestCardBodySchema = z.object({ cardId: z.string().uuid() }).strict()
+
+/** The worktree an agent starts in: the pull request's own commit, on a local branch. */
+export interface PullRequestWorktreeDto { projectId: string; worktreeId: string; branch: string; head: string }
+
+/**
+ * Files a CLI obeys or runs as soon as it opens the folder: instructions, settings, hooks, MCP
+ * servers. A pull request changing them speaks to the agent before the person does.
+ */
+const AGENT_FILES = /(^|\/)(\.(claude|codex|opencode|grok|gemini|copilot|agents|antigravity|husky|githooks)\/|\.mcp\.json$|opencode\.jsonc?$|\.github\/(copilot-instructions\.md$|instructions\/|hooks\/|agents\/)|(CLAUDE(\.local)?|AGENTS(\.override)?|GEMINI|SILLAGE)\.md$)/i
+export const isAgentFile = (path: string): boolean => AGENT_FILES.test(path)
 
 export interface PullRequestFileDto {
   path: string

@@ -43,6 +43,7 @@ import { createCard, readNotes, updateCard } from '../../board/cards.js'
 import { linkCards, listCardRelations, unlinkCards } from '../../board/card-relations.js'
 import { createTag, deleteTag, loadTag, mergeTags, readTagCatalog, setCardTags, tagsOfCards, updateTag } from '../../board/card-tags.js'
 import { assertTopicInProject } from '../../topics/topics.js'
+import { pullsOfCards } from '../../pull-requests/work.js'
 import { requireReadableProject } from '../../projects/access.js'
 
 const MENTION_LIMIT = 20
@@ -202,6 +203,7 @@ export function registerCardRoutes(
     )
 
     const tags = tagsOfCards(ctx.db, ids)
+    const pulls = pullsOfCards(ctx.db, ids)
 
     const authors = new Map(
       ctx.db
@@ -238,6 +240,7 @@ export function registerCardRoutes(
       references: outgoing.get(row.id) ?? [],
       referencedBy: incoming.get(row.id) ?? [],
       external: issues.get(row.id) ?? null,
+      pulls: pulls.get(row.id) ?? [],
       tags: tags.get(row.id) ?? [],
       topicId: row.topicId,
     }))

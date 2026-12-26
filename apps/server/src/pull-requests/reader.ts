@@ -39,7 +39,7 @@ const DETAIL = `query SillagePullDetail($owner:String!, $name:String!, $number:I
     viewerPermission
     pullRequest(number:$number) {
       ...Summary
-      state body
+      state body authorAssociation
       reviews(last:100) { pageInfo { hasPreviousPage } nodes { id state body submittedAt url author { login } } }
       discussion: comments(last:100) { pageInfo { hasPreviousPage } nodes { id body createdAt url author { login } } }
       reviewThreads(last:100) {
@@ -84,6 +84,7 @@ const said = { id: z.string(), body: z.string(), url: z.string(), author: actor 
 const detailSchema = summarySchema.extend({
   state: z.enum(['OPEN', 'MERGED', 'CLOSED']),
   body: z.string(),
+  authorAssociation: z.string(),
   reviews: page(z.object({ ...said, state: z.string(), submittedAt: z.string().nullable() })),
   discussion: page(z.object({ ...said, createdAt: z.string() })),
   reviewThreads: page(z.object({
@@ -276,6 +277,7 @@ export class PullRequestReader extends GitHubClient {
       head: pull.headRefOid, body: visible(pull.body), checkRuns: checkRunsOf(pull), entries: entriesOf(pull),
       truncated: [pull.reviews, pull.discussion, pull.reviewThreads].some((list) => list.pageInfo.hasPreviousPage),
       canMerge: ['ADMIN', 'MAINTAIN', 'WRITE'].includes(repository.viewerPermission ?? ''),
+      outsider: !pull.viewerDidAuthor && !['OWNER', 'MEMBER', 'COLLABORATOR'].includes(pull.authorAssociation),
     }
   }
 

@@ -133,7 +133,7 @@ const page = (nodes: unknown[], more = false) => ({ pageInfo: { hasPreviousPage:
 test('a pull request in full: one timeline, hidden comments left out, unsafe check links dropped', async (t) => {
   const by = { login: 'yanis' }
   const { inbox } = fixture(t, () => ({ data: { viewer: { login: 'me' }, repository: { viewerPermission: 'WRITE', pullRequest: {
-    ...pull(), state: 'OPEN', body: 'Why\n<!-- template -->',
+    ...pull(), state: 'OPEN', authorAssociation: 'CONTRIBUTOR', body: 'Why\n<!-- template -->',
     reviews: page([
       { id: 'r1', state: 'COMMENTED', body: '', submittedAt: '2026-12-21T09:00:00Z', url: 'u', author: by },
       { id: 'r2', state: 'APPROVED', body: '', submittedAt: '2026-12-21T12:00:00Z', url: 'u', author: by },
@@ -153,7 +153,7 @@ test('a pull request in full: one timeline, hidden comments left out, unsafe che
   assert.ok(thread?.kind === 'thread' && thread.replyTo === 987 && thread.side === 'old')
   assert.equal(detail.body, 'Why')
   assert.equal(detail.truncated, true)
-  assert.equal(detail.canMerge, true)
+  assert.deepEqual([detail.canMerge, detail.outsider], [true, true])
   assert.deepEqual(detail.checkRuns, [
     { name: 'test', state: 'failure', url: 'https://ci.example.org/1' }, { name: 'lint', state: 'pending', url: null }, { name: 'deploy', state: 'success', url: null }])
 })

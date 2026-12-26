@@ -11,7 +11,7 @@ const by = (login) => (login ? { login } : null)
 
 function pull({ repo, number, title, author, branch, hours, files, body = '', checks = [], asked = [], mine = author === 'you', ...over }) {
   return {
-    repo, number, title, body, files, asked, checks, mine, state: 'OPEN', draft: false, mergeable: 'MERGEABLE', decision: null, mineReview: null,
+    repo, number, title, body, files, asked, checks, mine, state: 'OPEN', draft: false, mergeable: 'MERGEABLE', decision: null, mineReview: null, association: 'MEMBER',
     author, branch, hours, head: sha(number), comments: [], reviews: [], threads: [], ...over,
   }
 }
@@ -45,7 +45,7 @@ export function samplePulls() {
     }),
     pull({ repo: 'acme/billing', number: 479, title: 'Export invoices as PDF', author: 'yanis', branch: 'billing/pdf-export', hours: 20, files: one('src/export.ts'), checks: [['Unit tests', 'FAILURE']], mineReview: { state: 'CHANGES_REQUESTED', head: sha(1) } }),
     pull({ repo: 'acme/workshop', number: 475, title: 'Store calendar dates in UTC', author: 'ines', branch: 'fix/calendar-utc', hours: 70, files: one('src/calendar.ts'), checks: [['Unit tests', 'SUCCESS']], asked: ['team:Core'] }),
-    pull({ repo: 'acme/infra', number: 91, title: 'Open the new relay’s port', author: 'marc', branch: 'net/relay', hours: 5, files: one('net/relay.ts'), checks: [['Plan', 'SUCCESS']], asked: ['you'] }),
+    pull({ repo: 'acme/infra', number: 91, title: 'Open the new relay’s port', author: 'marc', association: 'NONE', branch: 'net/relay', hours: 5, files: one('net/relay.ts'), checks: [['Plan', 'SUCCESS']], asked: ['you'] }),
     pull({ repo: 'acme/billing', number: 481, title: 'Fix the rounding of discounts', author: 'you', branch: 'fix/discount-rounding', hours: 1, files: one('src/discount.ts'), checks: [['Unit tests', 'FAILURE']] }),
     pull({ repo: 'acme/workshop', number: 474, title: 'Group the morning’s notifications', author: 'you', branch: 'feat/morning-digest', hours: 95, files: one('src/digest.ts'), checks: [['Unit tests', 'SUCCESS']], decision: 'APPROVED' }),
     pull({ repo: 'acme/billing', number: 477, title: 'Update test dependencies', author: 'noe', branch: 'chore/test-deps', hours: 48, files: one('src/deps.ts'), checks: [['Unit tests', 'SUCCESS']] }),
@@ -65,7 +65,7 @@ function graph(entry) {
     comments: { totalCount: entry.comments.length },
     reviewRequests: { nodes: entry.asked.map((name) => ({ requestedReviewer: name.startsWith('team:') ? { __typename: 'Team' } : { __typename: 'User', login: name } })) },
     viewerLatestReview: entry.mineReview ? { state: entry.mineReview.state, commit: { oid: entry.mineReview.head } } : null,
-    state: entry.state, body: entry.body,
+    state: entry.state, body: entry.body, authorAssociation: entry.association,
     reviews: page(entry.reviews.map((review) => ({ id: review.id, state: review.state, body: review.body, submittedAt: at(review.hours), url, author: by(review.author) }))),
     discussion: page(entry.comments.map((comment) => ({ id: comment.id, body: comment.body, createdAt: at(comment.hours), url, author: by(comment.author) }))),
     reviewThreads: page(entry.threads.map((thread) => ({

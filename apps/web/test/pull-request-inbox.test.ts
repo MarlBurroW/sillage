@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { isAgentFile } from '@sillage/protocol'
 import type { OpenPullRequestsDto, ProjectDto, PullRequestFileDto, PullRequestInboxDto, PullRequestSummaryDto } from '@sillage/protocol'
 import './helpers/storage'
 
@@ -8,7 +9,8 @@ Object.assign(globalThis, {
   window: Object.assign(new EventTarget(), { setTimeout, clearTimeout, setInterval, clearInterval }),
   document: Object.assign(new EventTarget(), { visibilityState: 'hidden' }),
 })
-const { groupPulls, hunksOf, mergeLists, placeRemarks, pullNote, pullPath, pullRefOf, remarksKeyOf, reviewBody } = await import('../src/lib/pull-request-inbox')
+const { groupPulls, handoffPrompt, hunksOf, mergeLists, placeRemarks, pullNote, pullPath, pullRefOf, remarksKeyOf, reviewBody } = await import('../src/lib/pull-request-inbox')
+const { translate } = await import('../src/lib/i18n')
 const { remarkKey, withRemark } = await import('../src/lib/diff-remarks')
 
 const pull = (over: Partial<PullRequestSummaryDto> = {}): PullRequestSummaryDto => ({
@@ -64,4 +66,20 @@ test('remarks leave on their line, and with the message once new commits took th
   assert.equal(reviewBody(' Thanks ', stray), 'Thanks\n\n`a.ts`\n````\nTWO\n````\nWhy?')
   assert.equal(reviewBody('  ', []), '')
   assert.deepEqual(withRemark(withRemark({}, 'a.ts', added!, 'x'), 'a.ts', added!, '  '), {})
+})
+
+test('the agent is told what to do, with the remarks only when it corrects', () => {
+  const line = { kind: 'added', before: null, after: 6, text: '  entry.until = Date.now() + `15`' } as const
+  const remarks = withRemark({}, 'src/throttle.ts', line as never, 'Make it configurable.\nPer project.')
+  const input = { pull: { ...pull({ title: 'Limit\nsign-in' }) }, tree: { branch: 'pr-42', head: 'a'.repeat(40) }, remarks, instruction: ' Look at the proxy. ' }
+  const tried = handoffPrompt(translate, { ...input, task: 'test' })
+  assert.match(tried, /#42 .*camille.*Limit sign-in.*pull\/42\n.*a{10}\W.*`pr-42`.*`auth\/throttle`/s)
+  assert.match(tried, /\n\nLook at the proxy\.\n\n/)
+  assert.doesNotMatch(tried, /configurable/)
+  assert.match(handoffPrompt(translate, { ...input, task: 'fix' }), /- `src\/throttle\.ts:6` `entry\.until = Date\.now\(\) \+ '15'`\n {2}Make it configurable\.\n {2}Per project\./)
+})
+
+test('files an agent obeys or runs on opening are told apart from the code', () => {
+  for (const path of ['CLAUDE.md', 'pkg/AGENTS.md', '.claude/settings.json', 'web/.mcp.json', '.codex/config.toml', '.husky/pre-commit', 'opencode.json', '.github/copilot-instructions.md', '.github/hooks/a.json']) assert.ok(isAgentFile(path), path)
+  for (const path of ['src/claude.ts', 'docs/agents.html', '.github/workflows/ci.yml', 'README.md', 'src/mcp.json']) assert.ok(!isAgentFile(path), path)
 })

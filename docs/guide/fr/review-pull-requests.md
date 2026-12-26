@@ -1,5 +1,5 @@
 ---
-source: e150ff119b58
+source: 0798db017273
 title: Relire les pull requests GitHub
 nav: Relire les pull requests
 summary: Retrouve les pull requests qui attendent ta revue dans tous tes dépôts, lis-les, commente des lignes et envoie ton verdict sans quitter Sillage.
@@ -7,7 +7,7 @@ who: Chaque compte lit et répond avec son propre jeton GitHub. Tu vois ce que G
 editions: [desktop, server]
 where: ["{{ui:pulls.title}} | /pulls", "{{ui:shell.project.views > pulls.title}} | /p/:project/pulls", "{{ui:settings.title > settings.section.git}} | /settings/git"]
 keywords: [github, pull request, PR, revue, relecture, revue guidée, approuver, demander des modifications, fusionner, commentaire de ligne, collègues, SSO, jeton]
-related: [pull-requests, secrets-and-git, projects, features]
+related: [pull-requests, board, secrets-and-git, projects, features]
 ---
 
 {{ui:pulls.title}}, dans le rail, rassemble ce que tes collègues te demandent de relire, tous dépôts confondus. Un dépôt sans projet dans Sillage compte aussi. Lis la discussion et les fichiers, écris des remarques sur les lignes, puis envoie le tout en une seule revue.
@@ -53,6 +53,23 @@ Le lecteur a besoin du code : le dépôt doit être un projet dans Sillage, et u
 
 > [!WARNING]
 > Une pull request peut contenir un texte écrit pour tromper un agent. Le lecteur a pour consigne de ne pas le suivre, et Sillage refuse ses modifications et toute commande pour laquelle son CLI demande une permission. Avec OpenCode, Grok, Copilot et Antigravity, une règle que tu as ajoutée pour toujours autoriser une commande peut encore la laisser passer. Pour la pull request d’un inconnu, préfère Claude Code ou Codex.
+
+## La confier à un agent
+
+Pour voir le changement tourner, ou le faire corriger, clique sur {{ui:pulls.handoff}} en haut de la pull request.
+
+1. Choisis {{ui:pulls.handoff.test}} pour faire lancer les tests et comparer le changement à sa description, ou {{ui:pulls.handoff.fix}} pour le faire corriger et commiter sur une branche locale.
+2. Choisis le CLI, le modèle et les permissions, et ajoute une consigne si tu veux. Une correction peut emporter tes remarques pas encore envoyées ; elles restent dans ta revue.
+3. Clique sur {{ui:board.launch.submit}}. La session apparaît au-dessus des onglets et tu peux continuer à lire.
+
+L’agent travaille dans un worktree sur le commit de la pull request, celui d’un fork aussi, dans une branche nommée `pr-482` pour le numéro 482. Un lancement suivant reprend ce worktree si aucune session n’y travaille et s’il peut contenir le dernier commit. L’agent a pour consigne de ne rien publier sur GitHub sans ton accord. Les six CLI en sont capables, ainsi que les agents ajoutés par ton administrateur. Le dépôt doit être un projet dans Sillage.
+
+> [!WARNING]
+> Ici, le code de l’auteur s’exécute sur la machine qui héberge Sillage, avec les permissions que tu donnes à la session. Le panneau te prévient quand GitHub indique que l’auteur n’est pas membre du dépôt, et nomme les fichiers modifiés qu’un CLI suit ou exécute en ouvrant le dossier, comme `CLAUDE.md` ou `.claude/settings.json`. Lis-les avant de lancer.
+
+## La lier à une carte
+
+{{ui:pulls.card.link}}, au-dessus des onglets, rattache la pull request à une carte du board du projet, ou en crée une. La carte montre alors la pull request et son état, et {{ui:pulls.card.add}} fait la même chose depuis la carte. Une pull request ouverte par une session de la carte y apparaît d’elle-même quand Sillage la suit. Si une seule carte du projet est liée, une session lancée depuis la pull request la rejoint.
 
 ## Fusionner les tiennes
 

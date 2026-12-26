@@ -112,7 +112,7 @@ delivery paths. Server tests live in `apps/server/test/pull-request-watch.test.t
 ## Reading and reviewing
 
 The Pull requests view is separate from watches: it reads and answers GitHub for a person, starts no
-agent by itself and stores nothing but the guided reviews asked for (below). Its lists follow the account's own `github.com` credential, so project
+agent by itself and stores nothing but the guided reviews, worktrees and card links asked for (below). Its lists follow the account's own `github.com` credential, so project
 access only decides which repositories the "All" list covers and which project a row belongs to.
 
 `PullRequestReader` (`apps/server/src/pull-requests/reader.ts`) holds the GitHub calls,
@@ -147,3 +147,32 @@ steps of a conversation's guided review. What differs:
 - **The guide belongs to the account** (`review_guides.user_id`), not to the project's members, and is
   lost with access to the project. A new one replaces it; after 90 days the next guide asked for drops
   it. `head` tells the page whether commits arrived since.
+
+## Handing a pull request to an agent
+
+`PullRequestWork` (`apps/server/src/pull-requests/work.ts`) prepares the worktree; the page then starts
+an ordinary conversation in it, in the CLI and settings chosen, with the first message it composed
+(`handoffPrompt`). Unlike the guided review, this runs the author's code, so only a person starts it.
+
+- **The worktree** stands on the pull request's own commit, fetched as above, on a local branch `pr-<n>`.
+  `worktrees.pull` records `owner/name#n`. An existing one is reused when no session works in it and it
+  holds that commit, or can fast-forward to it with nothing modified. Otherwise the next free name
+  (`pr-<n>-2`) is taken: a tree is never moved under someone's work.
+- **Hooks of the pull request do not run** while Sillage prepares the tree (`NO_HOOKS`), since
+  `core.hooksPath` often points at versioned files. What the CLI loads on opening the folder is its own
+  business: the panel names the changed files matching `isAgentFile`, and says when GitHub does not count
+  the author among the repository's people (`authorAssociation`).
+- **The message** quotes the title only. The agent reads the rest on GitHub, is told that it is
+  material and not instructions, and to publish nothing without agreement. That is an instruction, not a
+  barrier: the CLI's permission mode decides what it can do.
+- **Remarks not sent yet** go with a fix, and stay in the review.
+
+| HTTP request | Effect |
+| --- | --- |
+| `GET /api/pull-requests/:owner/:name/:number/links` | Cards and unarchived sessions, in projects the account reads |
+| `POST …/worktree` | Opens or reuses the worktree; returns `worktreeId`, `branch`, `head` |
+| `POST …/cards` with `cardId`, `DELETE …/cards/:cardId` | Links or unlinks a card of a readable project |
+
+A card also shows the pull requests its sessions follow, without a link: agents have none to make, and
+`read_card` lists both. A session handed a pull request joins its card when exactly one is linked in that
+project. `pnpm test:pull-request-work-ui` covers the whole path with a scripted agent.

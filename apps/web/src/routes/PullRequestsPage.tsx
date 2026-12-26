@@ -6,6 +6,8 @@ import { MobileNavigationButton } from '../components/MobileNavigation'
 import { PullDiscussion } from '../components/pulls/PullDiscussion'
 import { initiallyOpen, PullFiles, useSaidOnLines } from '../components/pulls/PullFiles'
 import { PullGuide } from '../components/pulls/PullGuide'
+import { PullHandoff } from '../components/pulls/PullHandoff'
+import { PullLinks } from '../components/pulls/PullLinks'
 import { GitHubNeeded, PullList } from '../components/pulls/PullList'
 import { usePullSearch } from '../components/pulls/PullSearch'
 import { ReviewDialog } from '../components/pulls/ReviewDialog'
@@ -189,7 +191,8 @@ function PullRequest({ refOf, projectId, back }: { refOf: PullRequestRef; projec
           {pull.decision === 'changesRequested' && active ? <Badge tone="caution">{t('pulls.verdict.changesRequested')}</Badge> : null}
         </p>
       }
-      actions={<div className="flex shrink-0">
+      actions={<div className="flex shrink-0 items-center">
+        {active ? <PullHandoff pull={pull} refOf={refOf} files={files.data} filesFailed={files.isError} remarks={remarks} /> : null}
         {session ? (
           <Tooltip label={t('pr.session')}>
             <Link to={conversationPath({ id: session.conversationId, projectId: session.projectId })} aria-label={t('pr.session')} className={buttonClass({ variant: 'ghost', size: 'sm', className: 'w-11 px-0 md:w-9 pointer-coarse:w-11' })}><MessageSquare size={16} className="shrink-0" /></Link>
@@ -207,6 +210,7 @@ function PullRequest({ refOf, projectId, back }: { refOf: PullRequestRef; projec
         </footer>
       ) : null}>
       <div ref={panel}>
+        <PullLinks pull={pull} refOf={refOf} />
         <Tabs label={`#${pull.number}`} value={tab} onChange={setTab} tabs={[
           { value: 'talk', label: t('pulls.talk') },
           // Once merged, the base holds the change: there is nothing left to compare.

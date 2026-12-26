@@ -41,7 +41,7 @@ export type LaunchPlace = 'worktree' | 'root'
  * Launch settings remembered per project on this device. Starting several cards in a row should
  * cost one click each, so the panel reopens on what the last launch used rather than on defaults.
  */
-interface LaunchMemory {
+export interface LaunchMemory {
   agent: AgentKind | null
   configs: Partial<Record<AgentKind, AgentConfig>>
   place: LaunchPlace

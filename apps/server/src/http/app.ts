@@ -307,7 +307,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   })
   registerWorktreeRoutes(app, ctx, worktreeStatus, worktreeCleanup)
   registerPullRequestRoutes(app, ctx, services.pullRequests)
-  registerPullRequestInboxRoutes(app, services.pullRequestInbox)
+  registerPullRequestInboxRoutes(app, services.pullRequestInbox, services.pullRequestWork)
   registerReviewGuideRoutes(app, services.reviewGuides)
   registerCardRoutes(app, ctx, attachments, board)
   registerTopicRoutes(app, ctx, services)

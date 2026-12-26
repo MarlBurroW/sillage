@@ -1,25 +1,18 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CornerDownLeft, GitBranch, Play } from 'lucide-react'
-import { newConversationPath, type AgentConfig, type AgentKind, type CardDto } from '@sillage/protocol'
-import { agentLabel } from '../../lib/agent-identities'
-import { availabilityOf, useAgentAvailability, unavailableReason } from '../../lib/agents'
-import { cardTreeName, cardWorktree, startingConfig, useCardLaunch, useLaunchMemory, type LaunchPlace } from '../../lib/card-launch'
+import { newConversationPath, type CardDto } from '@sillage/protocol'
+import { cardTreeName, cardWorktree, useCardLaunch, type LaunchPlace } from '../../lib/card-launch'
 import { useTranslate } from '../../lib/i18n'
 import { useProjects } from '../../lib/projects'
 import { useTopics } from '../../lib/topics'
+import { useAgentLaunch } from '../AgentLaunch'
 import { TopicMark } from '../TopicMark'
 import { pushToast } from '../../lib/toasts'
-import { useUserSettings } from '../../lib/user-settings'
 import { uuidv4 } from '../../lib/uuid'
-import { AgentIcon } from '../AgentIcon'
-import { useAgentSettings } from '../chat/agent-settings'
-import { ComposerQuickSettings, ComposerSettingsButton, SettingsSurface } from '../chat/ComposerSettings'
+import { SettingsSurface } from '../chat/ComposerSettings'
 import { SettingsHeading } from '../chat/SettingsPanel'
 import { Banner, Button, Segmented, Select, cx } from '../ui'
-
-/** No pins beside the model chip: the full settings button is right next to it. */
-const NO_PINS: string[] = []
 
 /**
  * Starts sessions on cards without leaving the board: the trigger opens a small panel with the CLI,
@@ -80,33 +73,8 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
   const { data: projects } = useProjects()
   const project = projects?.find((entry) => entry.id === projectId)
   const isRepository = project !== undefined && project.git !== null
-  const { data: userSettings } = useUserSettings()
-  const { data: availability } = useAgentAvailability()
-  const { memory, remember } = useLaunchMemory(projectId)
   const { launch, progress, worktrees } = useCardLaunch(projectId, isRepository)
-
-  // Only installed CLIs are offered: the draft is where missing ones get installed.
-  const installed = (availability?.agents ?? []).filter((entry) => entry.installed).map((entry) => entry.agent)
-  const remembered = memory.agent && (availability === undefined || installed.includes(memory.agent)) ? memory.agent : null
-  const [chosenAgent, setChosenAgent] = useState<AgentKind | null>(null)
-  const agent: AgentKind = chosenAgent ?? remembered ?? installed[0] ?? 'claude'
-  const selected = availabilityOf(availability?.agents, agent)
-  const blocked = unavailableReason(selected)
-  const usable = selected?.installed === true
-
-  // Last launch's settings for this CLI, else the same defaults as the draft.
-  const [edited, setEdited] = useState<AgentConfig | null>(null)
-  const config = edited?.agent === agent ? edited : (memory.configs[agent] ?? startingConfig(project, userSettings, agent))
-  const settings = useAgentSettings({ config, onConfigChange: setEdited, probeModels: usable, projectId })
-  const settingsProps = {
-    groups: settings.groups,
-    summary: settings.summary,
-    pinned: NO_PINS,
-    narrow: false,
-    mcp: settings.mcpPanel,
-    disabled: progress !== null,
-    inputRef: textarea,
-  }
+  const { config, blocked, usable, memory, remember, controls } = useAgentLaunch({ projectId, busy: progress !== null, inputRef: textarea })
 
   const [place, setPlace] = useState<LaunchPlace>(memory.place)
   const effectivePlace: LaunchPlace = isRepository ? place : 'root'
@@ -143,22 +111,7 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
           <p className="-mt-1 line-clamp-2 text-xs text-ink-faint">{cards.map((card) => `#${card.number}`).join(' · ')}</p>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {installed.length > 1 ? (
-            <Segmented
-              wrap
-              label={t('board.launch.agent')}
-              value={agent}
-              onChange={(next) => setChosenAgent(next)}
-              options={installed.map((kind) => ({ value: kind, label: agentLabel(kind), icon: <AgentIcon agent={kind} size={15} /> }))}
-            />
-          ) : null}
-          {/* The composer's own controls: same catalog, same effort slider, same full panel. */}
-          <ComposerQuickSettings {...settingsProps} />
-          <ComposerSettingsButton {...settingsProps} />
-        </div>
-        {blocked ? <Banner>{blocked}</Banner> : null}
-        {settings.catalogError ? <p className="text-xs text-ink-faint">{t('board.launch.catalogError')}</p> : null}
+        {controls}
 
         {isRepository ? (
           <div className="flex flex-col gap-1.5">

@@ -67,6 +67,8 @@ async function run(profile) {
     const column = page.locator('[data-nav-column="pulls"]')
     const rows = (scope = column) => scope.locator('[data-pull]').evaluateAll((links) => links.map((link) => link.getAttribute('data-pull')))
     await column.locator('[data-pull]').first().waitFor()
+    // Rows group by repository until the projects are known.
+    await column.getByText('acme/workshop', { exact: true }).waitFor({ state: 'detached' })
     assert.deepEqual(await rows(), ['acme/billing#479', 'acme/workshop#482', 'acme/workshop#475', 'acme/infra#91'])
     for (const reason of ['requested', 'team', 'newCommits']) await column.getByText(t(`pulls.reason.${reason}`)).first().waitFor()
     await page.getByRole('main').getByText(t('pulls.pick')).waitFor()

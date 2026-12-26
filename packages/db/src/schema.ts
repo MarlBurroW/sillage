@@ -197,6 +197,8 @@ export const worktrees = sqliteTable(
     name: text('name').notNull(),
     path: text('path').notNull(),
     baseRef: text('base_ref').notNull(),
+    /** GitHub pull request the tree was opened on, as `owner/name#12` in lowercase; null for any other. */
+    pull: text('pull'),
     createdBy: text('created_by')
       .notNull()
       .references(() => users.id),
@@ -444,6 +446,27 @@ export const cardRelations = sqliteTable(
     uniqueIndex('idx_card_relations_unique').on(t.sourceId, t.targetId, t.kind),
     index('idx_card_relations_target').on(t.targetId),
   ],
+)
+
+/**
+ * GitHub pull requests a person linked to a card. Those its sessions follow are found through
+ * `pull_request_watches` instead. The title is GitHub's when linked: a reader without a token
+ * still needs to know which one it is.
+ */
+export const cardPulls = sqliteTable(
+  'card_pulls',
+  {
+    cardId: text('card_id')
+      .notNull()
+      .references(() => cards.id, { onDelete: 'cascade' }),
+    /** `owner/name`, in lowercase. */
+    repo: text('repo').notNull(),
+    number: integer('number').notNull(),
+    title: text('title').notNull(),
+    createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cardId, t.repo, t.number] }), index('idx_card_pulls_pull').on(t.repo, t.number)],
 )
 
 /**

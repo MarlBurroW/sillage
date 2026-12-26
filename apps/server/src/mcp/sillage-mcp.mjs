@@ -2877,6 +2877,14 @@ function readCard(number) {
     'SELECT filename, mime_type AS mimeType, size_bytes AS sizeBytes, storage_path AS path FROM attachments WHERE card_id = ? ORDER BY created_at'
   ).all(card.id)
   card.issue = cardIssue(card.id)
+  // Linked by a person, then followed by one of its sessions; repositories are in lowercase in both.
+  card.pulls = db.prepare(
+    `SELECT repo, number, max(title) AS title FROM (
+       SELECT repo, number, title FROM card_pulls WHERE card_id = ?
+       UNION ALL
+       SELECT w.repo, w.number, NULL FROM pull_request_watches w JOIN conversations v ON v.id = w.conversation_id WHERE v.card_id = ?
+     ) GROUP BY repo, number ORDER BY number`
+  ).all(card.id, card.id)
   card.tags = cardTagsOf([card.id]).get(card.id) ?? []
   return card
 }
@@ -3307,6 +3315,9 @@ function renderCard(card) {
 
   if (card.tags.length > 0) parts.push(`Tags: ${card.tags.join(', ')}`)
   if (card.topic) parts.push(`Topic: ${card.topic}; sessions launched for this card start under it.`)
+  if (card.pulls.length) {
+    parts.push(`GitHub pull requests:\n${card.pulls.map((pull) => `- https://github.com/${pull.repo}/pull/${pull.number}${pull.title ? ` — ${pull.title}` : ''}`).join('\n')}`)
+  }
   parts.push(card.description.trim() || '(no description)')
   if (card.attachments.length) {
     parts.push('Attachments — local files to inspect with your reading tools:\n' +

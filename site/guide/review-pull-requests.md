@@ -52,6 +52,23 @@ The reader needs the code, so the repository must be a project in Sillage, and a
 > [!WARNING]
 > A pull request can hold text written to mislead an agent. The reader is told not to follow it, and Sillage refuses its edits and any command its CLI asks permission for. With OpenCode, Grok, Copilot and Antigravity, a rule you added yourself to always allow a command may still let it run. For a stranger's pull request, prefer Claude Code or Codex.
 
+## Hand it over to an agent
+
+To see the change run, or to have it corrected, click **Hand over to an agent** at the top of the pull request.
+
+1. Choose **Try it** to have the tests run and the change checked against its description, or **Prepare a fix** to have it corrected and committed on a local branch.
+2. Choose the CLI, model and permissions, and add an instruction if you like. A fix can take the remarks you have not sent yet; they stay in your review.
+3. Click **Start**. The session appears above the tabs and you can go on reading.
+
+The agent works in a worktree on the pull request's commit, on a branch named `pr-482` for number 482, a fork's too. A later launch reuses that worktree if no session is working in it and it can hold the latest commit. The agent is told to publish nothing on GitHub without your agreement. All six CLIs and any agent your administrator added can do this. The repository must be a project in Sillage.
+
+> [!WARNING]
+> Here the author's code runs on the machine that hosts Sillage, with the permissions you give the session. The panel warns you when GitHub says the author is not a member of the repository, and names the changed files a CLI obeys or runs when it opens the folder, such as `CLAUDE.md` or `.claude/settings.json`. Read those files before you launch.
+
+## Link it to a card
+
+**Link to a card**, above the tabs, ties the pull request to a card on the project's board or creates one. The card then shows the pull request with its state, and **Link a pull request** does the same from the card. A pull request opened by a card's own session appears there by itself while Sillage follows it. If exactly one card of the project is linked, a session you launch from the pull request joins it.
+
 ## Merge your own
 
 On your own pull request, **Merge** asks for confirmation, then lets GitHub apply the repository's rules, method and merge queue. The button needs write access, and stays off for a draft or a conflict. When a session follows the pull request, **Open session** at the top leads to it.

@@ -188,6 +188,7 @@ const FAMILIES: readonly Family[] = [
   { keys: 'pulls.reason.*', file: `${WEB}lib/pull-request-inbox.ts`, source: '`pulls.reason.${pull.reason}`', reason: 'why a pull request awaits its reader', values: { in: ['packages/protocol/src/pull-requests.ts'] } },
   { keys: 'pulls.verdict.*', file: `${WEB}components/pulls/PullDiscussion.tsx`, source: '`pulls.verdict.${entry.verdict}`', reason: 'verdict of a review', values: { in: ['packages/protocol/src/pull-requests.ts'] } },
   { keys: 'pulls.send.*', file: `${WEB}components/pulls/ReviewDialog.tsx`, source: '`pulls.send.${verdict}`', reason: 'the button that publishes a verdict', values: { in: ['packages/protocol/src/pull-requests.ts'] } },
+  { keys: 'pulls.handoff.prompt.*', file: `${WEB}lib/pull-request-inbox.ts`, source: '`pulls.handoff.prompt.${task}`', reason: 'what an agent does of a pull request', values: { in: ['apps/web/src/lib/pull-request-inbox.ts'] } },
   { keys: 'pulls.merge.*', file: `${WEB}routes/PullRequestsPage.tsx`, source: '`pulls.merge.${status}`', reason: 'what became of a merge', values: { in: ['packages/protocol/src/pull-requests.ts'] } },
   { keys: 'worktrees.bulk.reason.*', file: `${WEB}components/WorktreeBulkCleanupDialog.tsx`, source: '`worktrees.bulk.reason.${item.reason}`', reason: 'why a bulk cleanup skipped a worktree' },
   { keys: 'worktrees.conversation.{merged,unpushed}', file: `${WEB}components/chat/ConversationWorktreeBar.tsx`, source: '`worktrees.conversation.${shown}`', reason: 'the two states the conversation bar words with their base branch' },

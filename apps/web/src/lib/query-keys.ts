@@ -82,6 +82,7 @@ export const queryKeys = {
     open: (projectId: string | null) => [...root, 'open', projectId] as const,
     detail: (ref: PullRequestRef | null) => [...root, 'detail', ref] as const,
     files: (ref: PullRequestRef, head: string | undefined) => [...root, 'files', ref, head] as const,
+    links: (ref: PullRequestRef) => [...root, 'links', ref] as const,
   })),
   pullRequestPolicies: family('pr-watch-settings', (root) => ({
     ofProject: (id: string) => [...root, id] as const,

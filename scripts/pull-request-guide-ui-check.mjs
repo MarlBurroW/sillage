@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { chmod, copyFile, mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { disabledAgents, startStack, translator } from './checks/harness.mjs'
+import { forkedPull } from './checks/forked-pull.mjs'
 import { readerTool } from './checks/review-reader.mjs'
 import { startFakeGitHub } from './fake-github.mjs'
 import { reviewableApi, samplePulls } from './fake-github-pulls.mjs'
@@ -17,13 +17,6 @@ const shots = process.env.PULLS_SHOTS
 const wide = { width: 1440, height: 900 }
 const phone = { width: 390, height: 844 }
 if (shots) await mkdir(shots, { recursive: true })
-const identity = { GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.org', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.org' }
-const LOGIN = ['export async function login(email: string, password: string) {', '  const user = await verify(email, password)', '  return user', '}', ''].join('\n')
-const THROTTLE = [
-  'const failures = new Map<string, { count: number; until?: number }>()', '',
-  'export function registerFailure(key: string) {', '  const entry = failures.get(key) ?? { count: 0 }', '  entry.count += 1',
-  '  if (entry.count >= 5) entry.until = Date.now() + 15 * 60_000', '  failures.set(key, entry)', '}', '',
-].join('\n')
 
 async function run(profile) {
   const desktop = profile === 'desktop'
@@ -71,36 +64,7 @@ async function run(profile) {
     })
     await call('PUT', '/api/git-credentials', { host: 'github.com', token: 'fake-token' })
 
-    // The clone, its origin, and a pull request no branch of the origin holds.
-    const workspacePath = join(stack.data, 'workshop')
-    const origin = join(stack.data, 'origin/acme/workshop.git')
-    const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: { ...process.env, ...identity }, encoding: 'utf8' })
-    await mkdir(join(workspacePath, 'src'), { recursive: true })
-    await mkdir(origin, { recursive: true })
-    git(origin, 'init', '-q', '--bare', '-b', 'main')
-    git(workspacePath, 'init', '-q', '-b', 'main')
-    await writeFile(join(workspacePath, 'src/login.ts'), LOGIN)
-    git(workspacePath, 'add', '-A')
-    git(workspacePath, 'commit', '-qm', 'Initial')
-    git(workspacePath, 'push', '-q', origin, 'main')
-    const fork = join(stack.data, 'fork')
-    git(stack.data, 'clone', '-q', origin, fork)
-    await writeFile(join(fork, 'src/throttle.ts'), THROTTLE)
-    await writeFile(join(fork, 'src/login.ts'), LOGIN.replace('  const user', '  if (blockedFor(email) > 0) throw tooMany()\n  const user'))
-    await writeFile(join(fork, 'src/index.ts'), "export * from './throttle'\n")
-    git(fork, 'add', '-A')
-    git(fork, 'commit', '-qm', 'Limit sign-in attempts')
-    git(fork, 'push', '-q', 'origin', 'HEAD:refs/pull/482/head')
-    entry.head = git(fork, 'rev-parse', 'HEAD').trim()
-    Object.assign(entry.threads[0], { path: 'src/login.ts', line: 2 })
-    entry.files = ['src/index.ts', 'src/login.ts', 'src/throttle.ts'].map((filename) => {
-      const patch = git(fork, 'diff', 'HEAD~', 'HEAD', '--', filename).replace(/^[\s\S]*?(?=^@@)/m, '').trimEnd()
-      const count = (sign) => patch.split('\n').filter((line) => line.startsWith(sign)).length
-      return { filename, status: filename === 'src/login.ts' ? 'modified' : 'added', additions: count('+'), deletions: count('-'), patch }
-    })
-    // SSH, so that the rewrite below reaches the fetch and not what the project calls its origin.
-    git(workspacePath, 'remote', 'add', 'origin', 'git@github.com:acme/workshop.git')
-    git(workspacePath, 'config', `url.${join(stack.data, 'origin')}/.insteadOf`, 'https://github.com/')
+    const { workspacePath, git } = await forkedPull(stack.data, entry)
     const project = await call('POST', '/api/projects', { name: 'Workshop', workspacePath, visibility: 'private' })
 
     // A repository Sillage has no clone of can be reviewed by hand, not by a reader.
