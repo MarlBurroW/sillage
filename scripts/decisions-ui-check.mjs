@@ -85,8 +85,10 @@ try {
   const session = randomUUID()
   db.prepare(
     `INSERT INTO conversations (id, project_id, user_id, title, agent, config, status, schedule_id, created_at, updated_at)
-     VALUES (?, ?, ?, 'Veille des dépendances · 12/10 09:00', 'codex', '{}', 'idle', 'task', ?, ?)`,
+     VALUES (?, ?, ?, 'Veille des dépendances · 12/10 09:00', 'codex', '{"agent":"codex"}', 'idle', 'task', ?, ?)`,
   ).run(session, project.id, project.ownerId, now, now)
+  // One of the demo's sessions waits for an answer: only the decisions may, here.
+  db.prepare("UPDATE conversations SET status = 'idle' WHERE status = 'awaiting_input'").run()
   const ask = (payload) =>
     db.prepare("INSERT INTO agent_requests (id, project_id, conversation_id, kind, payload, created_at) VALUES (?, ?, ?, 'request_decision', ?, ?)")
       .run(randomUUID(), project.id, session, JSON.stringify(payload), Date.now())
@@ -105,7 +107,8 @@ try {
   // its "awaiting" section; that section only exists while something waits.
   await page.locator('[data-nav-space="activity"]').click()
   const section = page.locator('[data-activity-section="awaiting"]')
-  await page.locator('[data-nav-activity]').waitFor()
+  // The demo's session at work: the list is there.
+  await page.locator('[data-activity-section="running"]').waitFor()
   assert.equal(await section.count(), 0, 'No awaiting section without pending decisions')
 
   // Session asks: toast and section appear without reload.

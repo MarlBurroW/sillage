@@ -1,7 +1,8 @@
 import { ChartColumn, HardDrive, MemoryStick } from 'lucide-react'
 import type { AgentKind, ConsumptionReport, QuotaSubject, ResourcesDto, UsageWindow } from '@sillage/protocol'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { cx } from '../ui'
+import { agentLabel } from '../../lib/agent-identities'
 import { totalTokens, useTodayConsumption } from '../../lib/consumption'
 import { formatBytes, formatCompactCount, formatUsd } from '../../lib/format'
 import { useLocale, useTranslate } from '../../lib/i18n'
@@ -30,17 +31,17 @@ type Measured = UsageWindow & { utilization: number }
 
 /** The account's own name, or the CLI's for its login: the icon beside it already says which CLI. */
 function subjectLabel(subject: QuotaSubject): string {
-  return subject.label ?? AGENT_LABELS[subject.agent]
+  return subject.label ?? agentLabel(subject.agent)
 }
 
 /** In the full list, which has no icons: the CLI alone is its login, an account adds its name. */
 function subjectName(subject: QuotaSubject): string {
-  return subject.label ? `${AGENT_LABELS[subject.agent]} · ${subject.label}` : AGENT_LABELS[subject.agent]
+  return subject.label ? `${agentLabel(subject.agent)} · ${subject.label}` : agentLabel(subject.agent)
 }
 
 /** Heads the tooltip, saying in words which login it is. */
 function subjectTitle(subject: QuotaSubject, t: PieceContext['t']): string {
-  return `${AGENT_LABELS[subject.agent]} · ${subject.label ?? t('composer.account.cli')}`
+  return `${agentLabel(subject.agent)} · ${subject.label ?? t('composer.account.cli')}`
 }
 
 /** Every line of a quota's hover detail: one per window, then where the figure comes from. */
@@ -135,7 +136,10 @@ export function indicatorPieces(item: WallIndicator, data: IndicatorData, contex
       return (data.quotas ?? []).flatMap((subject) => quotaPiece(subject, item, context) ?? [])
     case 'today': {
       if (!data.today) return []
-      const { total, sessions } = data.today
+      const { total, sessions, unreported = [] } = data.today
+      // Agents that report no tokens did work: they are named, and alone they leave no figure to show.
+      const counted = totalTokens(total) > 0 || unreported.length === 0
+      const notReported = t('acp.consumption.notReported')
       const tokens = t('usage.tokens.total', { count: formatCompactCount(totalTokens(total), locale) })
       const cost = formatUsd(total.costUsd, locale)
       const name = t('wall.indicator.today.name')
@@ -145,13 +149,18 @@ export function indicatorPieces(item: WallIndicator, data: IndicatorData, contex
           <span className="flex items-center gap-1.5" data-wall-indicator="today">
             <ChartColumn size={12} aria-hidden />
             {compact ? null : <span className="text-ink-soft">{name}</span>}
-            <span className="tabular-nums">{tokens}</span>
-            <span className="tabular-nums text-ink-faint">{cost}</span>
+            {counted ? <>
+              <span className="tabular-nums">{tokens}</span>
+              <span className="tabular-nums text-ink-faint">{cost}</span>
+            </> : <span className="text-ink-faint">{notReported}</span>}
           </span>
         ),
         name,
-        value: <span className="tabular-nums">{tokens} · {cost}</span>,
-        detail: t('wall.today.detail', { sessions, cost }),
+        value: counted ? <span className="tabular-nums">{tokens} · {cost}</span> : notReported,
+        detail: [
+          counted ? t('wall.today.detail', { sessions, cost }) : null,
+          unreported.length > 0 ? `${unreported.map(agentLabel).join(', ')} · ${notReported}` : null,
+        ].filter(Boolean).join('\n'),
         opens: { kind: 'page', to: '/consumption' },
       }]
     }

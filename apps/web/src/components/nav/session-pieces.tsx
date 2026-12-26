@@ -1,6 +1,7 @@
 import { agentConfigSchema, effortOf, type ConversationDto, type ConversationMetrics, type WorktreeStatusDto } from '@sillage/protocol'
 import { ArrowDown, ArrowRightLeft, ArrowUp, CalendarDays, CircleCheck, CircleX, Clock, GitFork, GitMerge, GitPullRequest, KeyRound, TriangleAlert, Zap } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
+import { agentLabel } from '../../lib/agent-identities'
 import { formatCompactCount, formatUsd } from '../../lib/format'
 import { useAllConversations } from '../../lib/conversations'
 import { formatShortDate } from '../../lib/dates'
@@ -8,7 +9,6 @@ import { EFFORT_KEYS } from '../../lib/effort-labels'
 import { useLocale, useTranslate } from '../../lib/i18n'
 import type { SessionRowField } from '../../lib/session-rows'
 import { useSessionAccountName } from '../../lib/account-name'
-import { AGENT_LABELS } from '../AgentIcon'
 import { CRITICAL_RATIO, WARN_RATIO } from '../chat/ContextMeter'
 import { readContext } from '../../lib/context-usage'
 
@@ -58,7 +58,7 @@ export function useSessionPieces(conversation: ConversationDto, metrics: Convers
   }
   if (has('origin')) {
     const origin = conversation.origin ? { Icon: Zap, text: t('shell.conversation.origin', { label: conversation.origin.label }) }
-      : conversation.handoffFromId ? { Icon: ArrowRightLeft, text: source ? t('sessionRows.origin.handoff', { agent: AGENT_LABELS[source.agent] }) : t('sessionRows.origin.handoffElsewhere') }
+      : conversation.handoffFromId ? { Icon: ArrowRightLeft, text: source ? t('sessionRows.origin.handoff', { agent: agentLabel(source.agent) }) : t('sessionRows.origin.handoffElsewhere') }
         : conversation.forkedFromId ? { Icon: GitFork, text: source ? t('sessionRows.origin.fork', { title: source.title }) : t('sessionRows.origin.forkElsewhere') }
           : null
     if (origin) pieces.set('origin', <span className="sidebar-session-item sidebar-session-grow"><origin.Icon size={11} aria-hidden /><span>{origin.text}</span></span>)

@@ -1,5 +1,6 @@
 import type { ConversationRow } from '@sillage/db'
 import { AgentSignInError } from '../agents/sign-in-error.js'
+import { AgentStartError } from '../agents/start-error.js'
 import type { ConversationStatus } from '@sillage/protocol'
 import { describeOutgoingMessage } from '../agents/outgoing.js'
 import type { OutgoingAttachment, OutgoingMention } from '../agents/types.js'
@@ -131,8 +132,9 @@ export class MessageDelivery {
       // journaling must not throw past the status reset below, or the thread stays busy.
       try {
         this.queue.fail(conversationId, queueId)
-        // A CLI refusing its sign-in says so with its own code, which the thread turns into the fix.
-        this.log.append(conversationId, err instanceof AgentSignInError
+        // A CLI refusing its sign-in says so with its own code, which the thread turns into the fix,
+        // and so does an added agent that cannot start.
+        this.log.append(conversationId, err instanceof AgentSignInError || err instanceof AgentStartError
           ? { type: 'error', code: err.code, message: err.message, recoverable: true }
           : timedOut ? {
               type: 'error',

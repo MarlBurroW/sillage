@@ -13,6 +13,7 @@ import { Badge, Banner, Button, EmptyState, InfoHint, Menu, Select, Tabs, button
 import { useTranslate } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
 import { PERSONAL_TASKS, inAutomationFilter, tasksByProject, useAutomationPaths, useSchedules } from '../lib/schedules'
+import { useUnreadableNotice } from '../lib/unreadable'
 
 /** The filter's value for every project: Radix refuses an empty one. */
 const ALL = 'all'
@@ -35,6 +36,7 @@ export function SchedulePage() {
   const paths = useAutomationPaths()
   const { data: projects } = useProjects()
   const { data: schedules, isPending, isError } = useSchedules()
+  const unreadable = useUnreadableNotice('schedules')
   const [searchParams, setSearchParams] = useSearchParams()
   // In the Automations space the filter is part of the address: the column's project headings lead to it.
   const filter = routeProject ?? searchParams.get('project')
@@ -100,7 +102,7 @@ export function SchedulePage() {
     ) : tasks.length === 0 ? (
       <EmptyState
         icon={<CalendarClock size={22} />}
-        title={t(personal ? 'schedule.emptyPersonal' : filter ? 'schedule.empty' : 'schedule.emptyAll')}
+        title={unreadable ?? t(personal ? 'schedule.emptyPersonal' : filter ? 'schedule.empty' : 'schedule.emptyAll')}
         description={t('schedule.emptyHint')}
       />
     ) : filter ? (

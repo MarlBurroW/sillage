@@ -16,6 +16,7 @@ import {
   automationConditionsSchema,
   effectiveMinGapMinutes,
   effortOf,
+  isAcpAgent,
   isTimeZone,
   newScheduleSeed,
   upcomingScheduleRuns,
@@ -33,13 +34,14 @@ import {
 } from '@sillage/protocol'
 import { createWebhook, readSettings, revealSecret, webhookUrl } from '../automations/webhooks.js'
 import type { AppContext } from '../context.js'
+import { listReadable, readStoredConfig } from '../conversations/stored-config.js'
 import type { AppEvents } from '../events/app-events.js'
 import { DomainError } from '../errors.js'
 import { assertTokenExecution } from '../http/v1/execution-policy.js'
 import type { TaskScheduler } from '../scheduler/task-scheduler.js'
 import { createScheduledTask, readCadence, taskDirectory, updateScheduledTask, type ScheduledTaskInput, type TaskOwner } from '../scheduler/tasks.js'
 import { readUserSettings } from '../settings/user-settings.js'
-import { describeEffort, describeModel, describePermissions, type LaunchConfigs } from './agent-requests-models.js'
+import { describeAgent, describeEffort, describeModel, describePermissions, type LaunchConfigs } from './agent-requests-models.js'
 import { describeZod, Refusal, type Requester } from './agent-requests-shared.js'
 
 /** Unattended work agents set up: `schedule_task`, `list_schedules`, `update_schedule`, `run_schedule` and `create_automation`, with the caps that keep it from multiplying. */
@@ -136,7 +138,7 @@ export class ScheduleRequests {
     const checkScript = readCheckScript(payload.check_script ?? null)
     const checkTimeoutSeconds = readCheckTimeout(payload.check_timeout_seconds ?? DEFAULT_CHECK_TIMEOUT_SECONDS)
 
-    const agent = this.configs.parseAgent(payload.agent, requester.agent)
+    const agent = this.configs.parseAgent(payload.agent, requester.agent, requester.apiToken)
     const config = await this.configs.launchConfig(agent, project, requester.userId, payload, requester.apiToken)
     const task = createScheduledTask(
       this.ctx.db,
@@ -159,7 +161,7 @@ export class ScheduleRequests {
     const lines = [
       `Scheduled task “${task.name}” created, id ${task.id}.`,
       ...describeTiming(cadence, task.nextRunAt),
-      `Each run opens a new session: CLI ${agent}, model ${describeModel(config)}, effort ${describeEffort(config)}, maximum ${task.maxDurationMinutes} min, ${project ? 'at the project root' : `in the task's own directory, shared by its runs: ${this.directoryOf(task)}`}.`,
+      `Each run opens a new session: CLI ${describeAgent(this.ctx.db, agent)}, model ${describeModel(config)}, effort ${describeEffort(config)}, maximum ${task.maxDurationMinutes} min, ${project ? 'at the project root' : `in the task's own directory, shared by its runs: ${this.directoryOf(task)}`}.`,
       project ? null : 'It is a personal task: only this account sees it, and it belongs to no project.',
       describePermissions(config)
         ? `Warning: with ${project ? 'project' : 'account'} default permissions, runs may stop for approval nobody will provide, until their maximum duration. Tell the user to adjust task permissions in ${placeOf(project)}.`
@@ -187,20 +189,26 @@ export class ScheduleRequests {
       return `No scheduled task or automation ${scope}. schedule_task creates one when the user asks for recurring work.`
     }
     const date = (ts: number | null) => (ts ? new Date(ts).toISOString() : 'never')
-    const entries = rows.map((row) => {
+    let unreadable = 0
+    const entries = listReadable(rows, (row) => {
       const cadence = readCadence(row.cadence)
-      const config = parseAgentConfig(row.config)
+      const config = readStoredConfig('schedule', row.config)
       const state = row.enabled ? 'active' : cadence.kind === 'once' && row.lastRunAt ? 'done' : 'paused'
       const writable = canChange(row, project, requester.userId)
       const prompt = row.prompt.replace(/\s+/g, ' ')
       return [
         `- “${row.name}”, id ${row.id}: ${state}${writable ? '' : ', read-only for you (only its creator or the project owner changes it)'}.`,
         `  When: ${describeCadence(cadence)}.${cadence.kind === 'webhook' ? '' : ` Next run: ${row.nextRunAt ? date(row.nextRunAt) : 'none'}.`} Last run: ${date(row.lastRunAt)}.`,
-        `  Runs: CLI ${row.agent}, model ${describeModel(config)}, effort ${describeEffort(config)}, at most ${row.maxDurationMinutes} min, ${row.overlapPolicy === 'wait' ? 'waits for' : 'skips while'} a previous run${row.checkScript ? `, check script ${row.checkApprovedAt ? 'approved' : 'awaiting approval'}` : ''}.`,
+        `  Runs: CLI ${describeAgent(this.ctx.db, row.agent)}, model ${describeModel(config)}, effort ${describeEffort(config)}, at most ${row.maxDurationMinutes} min, ${row.overlapPolicy === 'wait' ? 'waits for' : 'skips while'} a previous run${row.checkScript ? `, check script ${row.checkApprovedAt ? 'approved' : 'awaiting approval'}` : ''}.`,
         `  Prompt: ${prompt.length > 300 ? `${prompt.slice(0, 300)}…` : prompt}`,
       ].join('\n')
-    })
-    return [`${rows.length} task(s) ${scope}:`, ...entries, `update_schedule changes a task; the user also manages them in ${placeOf(project)}.`].join('\n')
+    }, (count) => { unreadable = count })
+    return [
+      `${entries.length} task(s) ${scope}:`,
+      ...entries,
+      unreadable > 0 ? `${unreadable} more, saved by a newer version of Sillage, cannot be read, changed or run by this one.` : null,
+      `update_schedule changes a task; the user also manages them in ${placeOf(project)}.`,
+    ].filter(Boolean).join('\n')
   }
 
   /**
@@ -231,6 +239,7 @@ export class ScheduleRequests {
     if (!canChange(task, project, requester.userId)) {
       throw new Refusal(`Refused: only the creator of “${task.name}” or the project owner can change it. Tell the user what you would change.`)
     }
+    const currentConfig = readStoredConfig('schedule', task.config)
     const current = readCadence(task.cadence)
     const webhook = current.kind === 'webhook'
     const patch: Partial<ScheduledTaskInput> = {}
@@ -271,11 +280,11 @@ export class ScheduleRequests {
     }
 
     if (given('agent') || given('model') || given('effort')) {
-      const agent = this.configs.parseAgent(payload.agent, task.agent)
+      const agent = this.configs.parseAgent(payload.agent, task.agent, requester.apiToken)
       const resolved = await this.configs.launchConfig(agent, project, requester.userId, { model: payload.model, effort: payload.effort }, requester.apiToken)
       if (agent === task.agent) {
         // Only what was asked moves: the task's permissions and other settings stay.
-        let next = parseAgentConfig(task.config)
+        let next = currentConfig
         if (given('model')) next = { ...next, model: resolved.model }
         if (given('effort')) next = withEffort(next, effortOf(resolved))
         patch.config = next
@@ -285,6 +294,9 @@ export class ScheduleRequests {
       }
       changed.push(agent === task.agent ? 'model or effort' : 'CLI')
     }
+    // A prompt or a cadence gives work too: a key gives none to an added agent it does not name.
+    const runs = patch.config ?? currentConfig
+    if (requester.apiToken && isAcpAgent(runs.agent)) assertTokenExecution(requester.apiToken, runs)
 
     if (given('max_duration_minutes')) {
       patch.maxDurationMinutes = readDuration(payload.max_duration_minutes)
@@ -319,7 +331,7 @@ export class ScheduleRequests {
       run ? 'This run changed the cadence of its own task; the user sees this call in the run\'s session.' : null,
       ...(cadence.kind === 'webhook' ? [`Trigger: ${describeCadence(cadence)}.`] : describeTiming(cadence, next.nextRunAt)),
       next.enabled ? null : 'It is paused: no scheduled run until it is resumed (`enabled: true`).',
-      `Each run: CLI ${next.agent}, model ${describeModel(config)}, effort ${describeEffort(config)}, maximum ${next.maxDurationMinutes} min.`,
+      `Each run: CLI ${describeAgent(this.ctx.db, next.agent)}, model ${describeModel(config)}, effort ${describeEffort(config)}, maximum ${next.maxDurationMinutes} min.`,
       patch.agent && describePermissions(config)
         ? `Warning: the new CLI takes the ${project ? 'project' : 'account'} default permissions, so runs may stop for approval nobody will provide. Tell the user to adjust them in ${placeOf(project)}.`
         : null,
@@ -345,6 +357,7 @@ export class ScheduleRequests {
     if (!canChange(task, project, requester.userId)) {
       throw new Refusal(`Refused: only the creator of “${task.name}” or the project owner can run it by hand. Tell the user they can click “Run now” on the task.`)
     }
+    const config = readStoredConfig('schedule', task.config)
     if (readCadence(task.cadence).kind === 'webhook') {
       throw new Refusal(`“${task.name}” is a webhook automation: a received call starts it. The user can replay a call from its log in ${placeOf(project)}.`)
     }
@@ -355,7 +368,6 @@ export class ScheduleRequests {
     if (task.checkScript && !task.checkApprovedAt && !skipCheck) {
       throw new Refusal(`The check script of “${task.name}” awaits user approval, so a run would start nothing. Ask the user to approve it (below the call that proposed it, or in ${placeOf(project)}), or pass \`skip_check: true\` to test the prompt without the script.`)
     }
-    const config = parseAgentConfig(task.config)
     // A key launches only what its policy allows, whoever set up the task.
     if (requester.apiToken) assertTokenExecution(requester.apiToken, config)
 
@@ -377,7 +389,7 @@ export class ScheduleRequests {
     }
     return [
       `Run of “${task.name}” started, id ${run.id}, in session ${run.conversationId}${skipCheck && task.checkScript ? ', without its check script' : ''}.`,
-      `It runs unattended with the task's own settings: CLI ${task.agent}, model ${describeModel(config)}, effort ${describeEffort(config)}, at most ${task.maxDurationMinutes} min. The schedule is unchanged.`,
+      `It runs unattended with the task's own settings: CLI ${describeAgent(this.ctx.db, task.agent)}, model ${describeModel(config)}, effort ${describeEffort(config)}, at most ${task.maxDurationMinutes} min. The schedule is unchanged.`,
       `Give the user the link session:${run.conversationId}; notify_when_done on that session resumes you when it finishes, and read_conversation reads its result.`,
       describePermissions(config)
         ? 'Warning: with these permissions the run may stop for approval nobody will provide, until its maximum duration.'
@@ -476,7 +488,7 @@ export class ScheduleRequests {
       throw new Refusal(`Refused: agents already created ${MAX_AGENT_SCHEDULES_PER_PROJECT} scheduled tasks and automations ${project ? 'in this project' : 'among the personal ones'}. The user can remove some in ${placeOf(project)}.`)
     }
 
-    const agent = this.configs.parseAgent(payload.agent, requester.agent)
+    const agent = this.configs.parseAgent(payload.agent, requester.agent, requester.apiToken)
     const config = await this.configs.launchConfig(agent, project, requester.userId, payload, requester.apiToken)
     const key = this.encryptionKey
     const { task, hook } = this.ctx.db.transaction(() => {
@@ -508,7 +520,7 @@ export class ScheduleRequests {
         ? 'Verification: none; the URL alone is sufficient. Tell the user.'
         : `Signing secret: ${secret} (${verification.kind === 'hmac' ? `HMAC ${verification.algorithm} in header ${verification.header}` : `token in header ${verification.header}`}). Copy it only into the webhook configuration.`,
       'For GitHub: `gh api repos/OWNER/REPO/hooks -f name=web -F active=true -f "events[]=issues" -f config[url]=<url> -f config[content_type]=json -f config[secret]=<secret>` (adapt events to conditions).',
-      `Each accepted call opens a new session (CLI ${agent}, model ${describeModel(config)}), one at a time, maximum ${DEFAULT_SCHEDULE_DURATION_MINUTES} min; exceeding ${readSettings(hook).maxRunsPerHour} launches per hour pauses it.`,
+      `Each accepted call opens a new session (CLI ${describeAgent(this.ctx.db, agent)}, model ${describeModel(config)}), one at a time, maximum ${DEFAULT_SCHEDULE_DURATION_MINUTES} min; exceeding ${readSettings(hook).maxRunsPerHour} launches per hour pauses it.`,
       `The user adjusts conditions, script and prompt in ${placeOf(project)}, which also shows received calls and their outcomes.`,
       project ? null : `It is a personal automation: only this account sees it, and each session works in its own directory, shared by its runs: ${this.directoryOf(task)}.`,
     ].filter(Boolean).join('\n')

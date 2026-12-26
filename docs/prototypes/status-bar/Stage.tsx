@@ -5,7 +5,8 @@ import {
   SlidersHorizontal, Sparkles, Square, SquareKanban, UsersRound, Zap,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { AGENT_LABELS, AgentIcon } from '../../../apps/web/src/components/AgentIcon'
+import { AgentIcon } from '../../../apps/web/src/components/AgentIcon'
+import { agentLabel } from '../../../apps/web/src/lib/agent-identities'
 import { ContextMeter } from '../../../apps/web/src/components/chat/ContextMeter'
 import { toolButtonClass } from '../../../apps/web/src/components/chat/composer-buttons'
 import { Logo } from '../../../apps/web/src/components/Logo'
@@ -131,7 +132,7 @@ function Header({ agent, narrow, onOpen }: { agent: AgentKind; narrow: boolean; 
   return (
     <header className="surface sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-2 py-1 @min-[44rem]/thread:gap-3 @min-[44rem]/thread:px-4">
       {narrow ? <IconButton label="Navigation"><Menu size={18} /></IconButton> : null}
-      <span role="img" aria-label={AGENT_LABELS[agent]} className="flex size-8 shrink-0 items-center justify-center">
+      <span role="img" aria-label={agentLabel(agent)} className="flex size-8 shrink-0 items-center justify-center">
         <AgentIcon agent={agent} size={20} />
       </span>
       <div className="min-w-0 flex-1">

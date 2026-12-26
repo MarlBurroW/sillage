@@ -79,6 +79,7 @@ test('the agent reaches the panel\'s browser only with the family on, strict MCP
 
   await installMcp()
   assert.deepEqual(browserToolsAvailability(db, config, browsers, plain), { available: true })
+  assert.throws(() => browserToolsAvailability(db, config, browsers, { ...plain, config: '{"agent":"claude","model":7}' }), { code: 'conversation_unreadable' })
 })
 
 test('running sessions that started without the tools get them once ready, and only those', async (t) => {

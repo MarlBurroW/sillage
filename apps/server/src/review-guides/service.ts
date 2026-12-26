@@ -24,6 +24,7 @@ import { resolveConversationCwd } from '../workspace.js'
 import { listWorktrees } from '../worktrees/assess.js'
 import { branchChange, changeMoved, pinChange, reviewDirectory, readChangePatch, turnChange, unpinChange, type ReviewChange } from './change.js'
 import { acceptGuide, fileList, numberedPatch, patchLines, reviewPrompt } from './guide.js'
+import { readerConfig } from '../welcome/policy.js'
 import { reviewConfig } from './policy.js'
 
 /** Characters of diff per `read_review_change` answer: past it the agent asks for the next part. */
@@ -87,8 +88,9 @@ export class ReviewGuideService {
   }
 
   async create(conversationId: string, userId: string, input: CreateReviewGuideBody): Promise<ReviewGuideDto> {
-    const { target, config, title } = createReviewGuideBodySchema.parse(input)
+    const { target, config: requested, title } = createReviewGuideBodySchema.parse(input)
     const conversation = this.writable(conversationId, userId)
+    const config = readerConfig(requested)
     if (!conversation.projectId) throw badRequest('review_project_only', 'Guided reviews need a project conversation.')
     if (!this.ctx.config.mcp.sillageServer) throw badRequest('review_needs_tools', 'Guided reviews need Sillage\'s agent tools, turned off on this server.')
     this.assertIdle(conversationId, target)

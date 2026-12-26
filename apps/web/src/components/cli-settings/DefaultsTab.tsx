@@ -1,12 +1,13 @@
 import { Plug, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
-import { defaultConfigFor, type AgentConfig, type AgentKind } from '@sillage/protocol'
+import { defaultConfigFor, isAcpAgent, type AgentConfig, type AgentKind } from '@sillage/protocol'
 import { useAgentSettings } from '../chat/agent-settings'
 import type { SettingGroup } from '../chat/ComposerSettings'
 import { isSearchableModels } from '../chat/SettingsPanel'
 import { ModelField } from '../schedule/GroupField'
 import { SettingsGroup, SettingsRow } from '../settings/SettingsKit'
 import { Banner, Select } from '../ui'
+import { useConversationAgent } from '../../lib/agents'
 import { useTranslate } from '../../lib/i18n'
 import { useUpdateAgentDefault, useUserSettings } from '../../lib/user-settings'
 
@@ -38,10 +39,12 @@ export function DefaultsTab({ agent }: { agent: AgentKind }) {
     update.mutate(next)
   }
 
-  const { groups, mcp, catalogError } = useAgentSettings({ config, onConfigChange: save })
+  const { refusal, usable } = useConversationAgent(agent)
+  const { groups, mcp, catalogError } = useAgentSettings({ config, onConfigChange: save, probeModels: usable })
 
   return (
     <div className="flex flex-col gap-4">
+      {refusal ? <Banner tone="caution">{refusal}</Banner> : null}
       {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
       {update.isError ? <Banner>{t('cliDefaults.save.error')}</Banner> : null}
 
@@ -50,7 +53,7 @@ export function DefaultsTab({ agent }: { agent: AgentKind }) {
        * not the user's, and clicking would save them permanently.
        */}
       {settings ? (
-        <SettingsGroup title={t('cliDefaults.group.title')} hint={t('cliDefaults.group.hint')}>
+        <SettingsGroup title={t('cliDefaults.group.title')} hint={<>{t('cliDefaults.group.hint')}{isAcpAgent(agent) ? <><br /><br />{t('acp.defaults.hint')}</> : null}</>}>
           {groups.map((group) => (
             <GroupRow key={group.key} group={group} />
           ))}

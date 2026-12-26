@@ -15,8 +15,8 @@ import type { IPty } from 'node-pty'
  * and node-pty, which waits for the pty to close before reporting an exit, gives up after 200 ms
  * and destroys its socket: that call is the sign the process ended. It is deferred until reading
  * has gone quiet; then the descriptor closes, the stream ends after its last byte, and node-pty
- * reports the exit. Internals of the pinned node-pty (`_pty`, `_socket`): if a bump renames them,
- * nothing is held and `test/terminal-manager.test.ts` catches the lost output.
+ * reports the exit. Internals of the pinned node-pty (`_pty`, `_socket`, `_writeStream`): if a bump
+ * renames them, nothing is held and `test/terminal-manager.test.ts` catches the lost output.
  */
 
 /** No output for this long, across a turn of the event loop, means everything was read. */
@@ -30,6 +30,8 @@ interface PtyInternals {
   /** Path of the slave device, `/dev/pts/N`. */
   _pty?: unknown
   _socket?: { destroy(error?: Error): unknown; destroyed?: boolean }
+  /** What is still to be written, the first of which may be on its way, on another thread. */
+  _writeStream?: { _writeQueue?: { buffer: Buffer; offset: number }[] }
 }
 
 /**
@@ -53,7 +55,8 @@ export function holdPtyUntilDrained(pty: IPty, readingPaused: () => boolean = ()
   pty.onData(() => {
     lastData = Date.now()
   })
-  const quiet = () => !readingPaused() && Date.now() - lastData >= QUIET_MS
+  const typed = internals._writeStream?._writeQueue ?? []
+  const quiet = () => !readingPaused() && typed.length === 0 && Date.now() - lastData >= QUIET_MS
 
   const destroy = socket.destroy.bind(socket)
   let draining = false
@@ -61,6 +64,11 @@ export function holdPtyUntilDrained(pty: IPty, readingPaused: () => boolean = ()
     if (slave === null) return destroy(error)
     if (draining) return socket
     draining = true
+    // Nobody reads any more what was still to be typed. node-pty would go on writing it once the pty is
+    // closed, to whatever file or connection then has its number: what waits is left with nothing to
+    // write, and `quiet` waits for the write on its way.
+    pty.write = () => {}
+    for (const write of typed) write.offset = write.buffer.byteLength
     const started = Date.now()
     const release = () => {
       if (slave !== null) {

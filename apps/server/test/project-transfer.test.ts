@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { conversationHandoffs, conversationProjectMoves, conversations, events, openDatabase, projects, runMigrations, users } from '@sillage/db'
-import { AGENT_CAPABILITIES, defaultConfigFor, agentKindSchema } from '@sillage/protocol'
+import { AGENT_CAPABILITIES, builtinAgentSchema, defaultConfigFor } from '@sillage/protocol'
 import { AgentRegistry, type AgentAdapter } from '../src/agents/registry.js'
 import type { RunnerContext } from '../src/agents/types.js'
 import { loadConfig } from '../src/config.js'
@@ -49,7 +49,7 @@ async function harness(t: TestContext) {
   const contexts: RunnerContext[] = []
   const sent: string[] = []
   let stops = 0
-  const registry = new AgentRegistry(agentKindSchema.options.map(kind => ({
+  const registry = new AgentRegistry(builtinAgentSchema.options.map(kind => ({
     kind, label: kind, binary: 'sillage-test-no-cli', rawFormat: 'test',
     cli: fakeCli(config.paths.agents),
     capabilities: () => AGENT_CAPABILITIES[kind],
@@ -65,7 +65,7 @@ async function harness(t: TestContext) {
   const log = new EventLog(db)
   const manager = () => makeSessionManager({ db, log, config, registry })
   const sessions = manager()
-  const create = (id = 'session', userId = 'owner', agent = 'codex' as typeof agentKindSchema.options[number]) => {
+  const create = (id = 'session', userId = 'owner', agent = 'codex' as typeof builtinAgentSchema.options[number]) => {
     db.insert(conversations).values({ id, projectId: 'source', userId, agent, config: JSON.stringify(defaultConfigFor(agent)), title: id, status: 'idle', createdAt: 1, updatedAt: 1 }).run()
     return id
   }
@@ -98,7 +98,7 @@ async function harness(t: TestContext) {
 
 test('moves preserve the same journal and resume every CLI with the destination cwd and portable context', async t => {
   const h = await harness(t)
-  for (const agent of agentKindSchema.options) {
+  for (const agent of builtinAgentSchema.options) {
     const id = h.create(agent, 'owner', agent)
     const expected = h.sent.length + 1
     await h.sessions.sendMessage(id, 'first-' + agent, 'Keep the warm beige office')
@@ -107,10 +107,12 @@ test('moves preserve the same journal and resume every CLI with the destination 
     previous.emit({ type: 'message.completed', messageId: agent, role: 'assistant', parentToolCallId: null, blocks: [{ type: 'text', text: 'The office is painted; next fix the niche.' }] })
     previous.setStatus('idle')
     const before = h.db.select().from(events).where(eq(events.conversationId, id)).all()
+    h.db.update(conversations).set({ instructionsSent: '{"instructions":"digest"}' }).where(eq(conversations.id, id)).run()
     await h.sessions.moveToProject(id, 'owner', 'target')
     assert.equal(h.row(id).id, id)
     assert.equal(h.row(id).projectId, 'target')
     assert.equal(h.row(id).agentSessionId, null)
+    assert.equal(h.row(id).instructionsSent, null, 'the next native session has read none of them')
     assert.deepEqual(h.db.select().from(events).where(eq(events.conversationId, id)).all().slice(0, before.length), before)
     const context = h.db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, id)).get()!.text
     assert.match(context, /warm beige office/)
@@ -190,6 +192,23 @@ test('pending moves survive recovery, reject lost access, and never apply twice'
   await recovered.applyPendingProjectMoves()
   assert.equal(h.row('other').projectId, 'source')
   assert.ok(h.db.select().from(conversationProjectMoves).all().find(move => move.conversationId === 'other')?.error)
+})
+
+test('a pending move of a session a newer version saved waits for that version', async t => {
+  const h = await harness(t)
+  await requestProjectMove(h.db, 'session', 'owner', 'target')
+  const { config } = h.row()
+  h.db.update(conversations).set({ config: '{"agent":"codex","model":7}' }).run()
+  const stored = () => [conversations, conversationProjectMoves, events].map(table => h.db.select().from(table).all())
+  const before = stored()
+  await assert.rejects(h.sessions.sendMessage('session', 'message', 'Go on'), { code: 'conversation_unreadable' })
+  await h.sessions.applyPendingProjectMoves()
+  assert.deepEqual(stored(), before)
+  assert.equal(h.stops(), 0)
+
+  h.db.update(conversations).set({ config }).run()
+  await h.sessions.applyPendingProjectMoves()
+  assert.equal(h.row().projectId, 'target')
 })
 
 test('old screenshots stay readable, old checkpoints cannot restore into the new project, and stale editors cannot overwrite it', async t => {

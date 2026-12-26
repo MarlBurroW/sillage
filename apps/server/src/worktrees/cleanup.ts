@@ -1,12 +1,13 @@
 import { rm, stat } from 'node:fs/promises'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { cards, conversations, worktreeKeptFiles, worktrees, type Db, type ProjectRow } from '@sillage/db'
-import type {
-  WorktreeBulkCleanupItemDto,
-  WorktreeBulkCleanupResultDto,
-  WorktreeCleanupPlanDto,
-  WorktreeCleanupResultDto,
-  WorktreeStatusDto,
+import {
+  tryParseAgentConfig,
+  type WorktreeBulkCleanupItemDto,
+  type WorktreeBulkCleanupResultDto,
+  type WorktreeCleanupPlanDto,
+  type WorktreeCleanupResultDto,
+  type WorktreeStatusDto,
 } from '@sillage/protocol'
 import { GitError, removeWorktree } from '../git.js'
 import { deleteBranch } from '../git-workflow.js'
@@ -124,13 +125,18 @@ export class WorktreeCleanup {
       const living = tree.conversations.filter((entry) => entry.link === 'worktree').map((entry) => entry.id)
       const rows = living.length
         ? this.db
-            .select({ id: conversations.id, status: conversations.status })
+            .select({ id: conversations.id, status: conversations.status, config: conversations.config })
             .from(conversations)
             .where(and(inArray(conversations.id, living), isNull(conversations.archivedAt)))
             .all()
         : []
       if (rows.some((row) => row.status === 'running' || row.status === 'awaiting_input')) {
         items.push({ path, name: tree.name, outcome: 'skipped', reason: 'busy', state: tree.state })
+        continue
+      }
+      // The confirmation could not name a session missing from every list, and archived it could not come back here.
+      if (rows.some((row) => !tryParseAgentConfig(row.config))) {
+        items.push({ path, name: tree.name, outcome: 'skipped', reason: 'unreadable', state: tree.state })
         continue
       }
       try {

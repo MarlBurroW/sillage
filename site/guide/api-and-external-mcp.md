@@ -50,7 +50,8 @@ the app.
 7. Set what sessions it launches may use: allowed CLIs, models and effort, an optional budget cap
    per session (Claude only, **Maximum budget per session (USD)**), and, under
    **Defaults for new sessions**, the CLI, model, effort and **Permissions** used
-   when the client omits a choice.
+   when the client omits a choice. The [agents an administrator added](added-agents.md) are apart,
+   under **Other agents**, and off at first.
 8. When the token can launch sessions, optionally open **Webhook URL**: the address is
    called when a task finishes, blocks on a request, fails or is stopped, signed with a secret shown
    at creation.

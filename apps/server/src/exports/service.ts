@@ -8,9 +8,11 @@ import {
   type ExportDraftDto, type ExportFinding, type ExportItemsDto, type ExportOptions, type ExportSelectionOptions,
   type ExportRenderRequest, type ConversationShareDto, type AgentKind,
 } from '@sillage/protocol'
+import { addedAgents } from '../acp-agents/identities.js'
 import type { AppContext } from '../context.js'
 import { DomainError, badRequest, forbidden, notFound } from '../errors.js'
 import { readableConversation } from '../conversations/access.js'
+import { readStoredConfig } from '../conversations/stored-config.js'
 import type { EventLog } from '../events/event-log.js'
 import { publicShareRoot } from './public-root.js'
 import { instanceCapabilities, INSTANCE_PROFILE } from '../instance/profile.js'
@@ -93,6 +95,7 @@ export class ConversationExports {
 
   create(conversationId: string, userId: string, locale: 'en' | 'fr'): ExportDraftDto {
     const source = this.owner(conversationId, userId)
+    readStoredConfig('conversation', source.config)
     const active = [...this.drafts.values()].filter(draft => draft.expiresAt > Date.now())
     if (active.length >= 8 || active.filter(draft => draft.userId === userId).length >= 2) throw badRequest('export_busy', 'Another export is already active.')
     const draft: Draft = {
@@ -102,7 +105,7 @@ export class ConversationExports {
     }
     this.drafts.set(draft.id, draft)
     this.run(draft, async signal => {
-      draft.entries = await captureEntries(this.log, conversationId, draft.throughSeq, locale, signal, p => { draft.progress = p })
+      draft.entries = await captureEntries(this.log, conversationId, draft.throughSeq, locale, addedAgents(this.ctx.db), signal, p => { draft.progress = p })
       draft.status = 'ready'
     })
     return this.dto(draft)
@@ -199,7 +202,7 @@ export class ConversationExports {
     this.run(draft, async signal => {
       await mkdir(this.directory, { recursive: true, mode: 0o700 })
       signal.throwIfAborted()
-      const html = renderExport(document, masked, draft.agent, this.root())
+      const html = renderExport(document, masked, draft.agent, this.root(), addedAgents(this.ctx.db))
       const file = join(this.directory, 'draft-' + draft.id + '-' + revision + '.html')
       await writeFile(file, html, { mode: 0o600, flag: 'wx' })
       if (signal.aborted || draft.revision !== revision) { await rm(file, { force: true }); return }

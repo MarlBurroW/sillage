@@ -1,5 +1,5 @@
 {
-  "about": "Literal agent-name comparisons outside apps/server/src/agents/, checked by agent-name-comparisons.test.ts (card 330). Each entry names the comparison as written, with whitespace collapsed, how many times the file holds it, and why a name is the right tool there. A reason that says 'Candidate' marks a difference that could become a capability or a descriptor when a second CLI needs it. Prefer that over adding an entry.",
+  "about": "Literal agent-name comparisons, and tests for an added agent, outside apps/server/src/agents/, checked by agent-name-comparisons.test.ts (card 330). Each entry names the comparison as written, with whitespace collapsed, how many times the file holds it, and why a name is the right tool there. A reason that says 'Candidate' marks a difference that could become a capability or a descriptor when a second CLI needs it. Prefer that over adding an entry.",
   "files": {
     "apps/server/src/benchmarks/metrics.ts": [
       {
@@ -40,6 +40,18 @@
         "reason": "A member branching another user's Antigravity conversation starts from their own Antigravity defaults: the source configuration names the owner's Google account. Other CLIs keep the source configuration. Candidate for an account-source rule if another CLI needs the same."
       }
     ],
+    "apps/server/src/conversations/handoff.ts": [
+      {
+        "comparison": "isAcpAgent(target)",
+        "reason": "The built-in CLIs read a handoff before the first message, in their instructions. An added agent reads it in a message, after what the person wrote, and the header has to say where the request is."
+      }
+    ],
+    "apps/server/src/exports/source.ts": [
+      {
+        "comparison": "isAcpAgent(peer.agent)",
+        "reason": "A message from another session is exported in its envelope, which names the sender's CLI by its value. The key of an added agent is not a name anybody chose, so its messages are exported by title, name and text; those of the built-in CLIs stay as they were."
+      }
+    ],
     "apps/server/src/git-credential/session-env.ts": [
       {
         "comparison": "agent !== 'copilot'",
@@ -50,6 +62,17 @@
       {
         "comparison": "kind === 'opencode'",
         "reason": "Before a managed update, OpenCode's providers page server must let go of the binary. That server exists only on OpencodeAdapter."
+      }
+    ],
+    "apps/server/src/http/routes/agents.ts": [
+      {
+        "comparison": "isAcpAgent(adapter.kind)",
+        "count": 2,
+        "reason": "Installing and cancelling here is npm's or the vendor's channel at the release Sillage targets, which an added agent does not have: it installs from the administrator's own routes."
+      },
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "Everybody may ask a built-in CLI for its models again. Asking an added agent starts a program of the administrator's, a check of its service whose answer the whole instance then reads."
       }
     ],
     "apps/server/src/http/routes/claude-sessions.ts": [
@@ -64,10 +87,39 @@
         "reason": "Workflow sub-agent threads are read from Claude Code's transcript files; no other CLI writes them."
       }
     ],
+    "apps/server/src/http/routes/native-sessions.ts": [
+      {
+        "comparison": "isAcpAgent(kind)",
+        "reason": "The routes of the built-in CLIs are named after them and set once, at boot. Added agents come and go while the server runs, and what they can do changes with each check: they share one pair of paths, which asks for the agent at each request."
+      },
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "The other side of the same line: the shared paths answer for added agents only, so that a built-in CLI keeps one address."
+      }
+    ],
+    "apps/server/src/http/v1/discovery.ts": [
+      {
+        "comparison": "isAcpAgent(adapter.kind)",
+        "reason": "The entries of the built-in CLIs stay as machine clients read them: only an added agent, known by its key, also gets the name its administrator gave it."
+      }
+    ],
     "apps/server/src/scheduler/tasks.ts": [
       {
         "comparison": "thread.agent !== 'claude'",
         "reason": "Only Claude's model aliases (haiku, fable, default) move between CLI releases, so only its runs report what an alias resolved to (see resolvedModelOf)."
+      }
+    ],
+    "apps/server/src/sessions/agent-requests-models.ts": [
+      {
+        "comparison": "isAcpAgent(agent)",
+        "count": 2,
+        "reason": "The refusals of a model or an effort print an added agent as every tool does, `Goose (acp-goose)`, where they name nothing or its bare key otherwise. The built-in CLIs keep the exact words machine clients read."
+      }
+    ],
+    "apps/server/src/sessions/agent-requests-schedules.ts": [
+      {
+        "comparison": "isAcpAgent(runs.agent)",
+        "reason": "A key gives no work to an added agent it does not name, whatever update_schedule changes. For the built-in CLIs that tool checks the key only when the CLI, model or effort changes, as it always did."
       }
     ],
     "apps/server/src/sessions/runner-context.ts": [
@@ -117,6 +169,16 @@
       {
         "comparison": "asking.agent === 'codex'",
         "reason": "Narrows to Codex's configuration to put the welcome conversation in its read-only sandbox, a field only Codex has."
+      },
+      {
+        "comparison": "isAcpConfig(config)",
+        "reason": "Only a CLI whose modes Sillage knows can be held to reading: the refusal is about being an added agent, and narrows the configuration for the policy."
+      }
+    ],
+    "apps/web/src/App.tsx": [
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "The address of an added agent's page is its key: the server alone knows which exist, so no route names them. Any other word there is an address the router does not know."
       }
     ],
     "apps/web/src/components/ApiTokenPermissionsEditor.tsx": [
@@ -144,6 +206,38 @@
         "reason": "Claude renews its host sign-in through its own dialog (HostSignInFix); the others through the device-code flow of HOST_LOGIN_AGENTS (HostLoginFix). The comparison narrows hostAuthFailureAgent's result to those."
       }
     ],
+    "apps/web/src/components/chat/MessageBubble.tsx": [
+      {
+        "comparison": "isAcpAgent(envelope.agent)",
+        "reason": "The sender of a message between sessions shows as the CLI's value, short and known; an added agent goes by the name its administrator gave it, which can be long and is then cut."
+      }
+    ],
+    "apps/web/src/components/chat/SkillsControl.tsx": [
+      {
+        "comparison": "isAcpAgent(config.agent)",
+        "reason": "The built-in CLIs find the library by themselves or list what they loaded; an added agent has no channel for either and receives only the skills picked in a message, so the panel must not say otherwise."
+      }
+    ],
+    "apps/web/src/components/chat/UsagePanel.tsx": [
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "A built-in CLI without plan limits is billed as it is used. ACP has no way to read limits, so the same absence says nothing of how an added agent is billed."
+      }
+    ],
+    "apps/web/src/components/chat/agent-choice.tsx": [
+      {
+        "comparison": "isAcpConfig(effective)",
+        "count": 2,
+        "reason": "The built-in CLIs say which model they take by default, written out at launch; an added agent's choice is unknown and stays left to it, and it may have no model to offer."
+      }
+    ],
+    "apps/web/src/components/chat/agent-settings.tsx": [
+      {
+        "comparison": "isAcpConfig(config)",
+        "count": 2,
+        "reason": "The settings of the built-in CLIs are one table row each; those of an added agent are read from the options it reports, and the check narrows the configuration to theirs. In a conversation its session reports them, so a list that cannot be read matters to nobody."
+      }
+    ],
     "apps/web/src/components/chat/cli-settings/claude.tsx": [
       {
         "comparison": "config.agent !== 'claude'",
@@ -152,6 +246,18 @@
       {
         "comparison": "applied?.agent !== 'claude'",
         "reason": "Same narrowing as above, for the applied configuration."
+      }
+    ],
+    "apps/web/src/components/cli-settings/DefaultsTab.tsx": [
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "An option set over ACP may become the agent's own default on the machine. Nobody checked it for a program Sillage does not know, and the page says so."
+      }
+    ],
+    "apps/web/src/components/cli-settings/GeneralTab.tsx": [
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "A built-in CLI has a version Sillage targets and options of its own. An added agent has a definition an administrator wrote, with its check and its removal: another tab."
       }
     ],
     "apps/web/src/lib/account-name.ts": [
@@ -165,6 +271,21 @@
         "comparison": "agent === 'opencode'",
         "count": 2,
         "reason": "Only OpenCode delegates when a message @-mentions one of its sub-agents (@explore). Candidate for a capability once a second CLI does."
+      },
+      {
+        "comparison": "isAcpAgent(agent)",
+        "count": 3,
+        "reason": "The lists of an added agent are what its last check read: asking for them starts nothing, and reading them again is a check, which changes its state. It can also be turned off or removed while its conversations stay, which no built-in CLI is."
+      },
+      {
+        "comparison": "isAcpAgent(entry.agent)",
+        "reason": "builtinEntries, the one place that keeps the CLIs Sillage ships an adapter for out of a server's list: installing, hiding and the first run concern only them."
+      }
+    ],
+    "apps/web/src/lib/api-tokens.ts": [
+      {
+        "comparison": "isAcpAgent(defaultAgent)",
+        "reason": "A key without a policy allows the built-in CLIs, and an added agent only when it is its own default one (impliedExecutionPolicy): the sentence has to name it."
       }
     ],
     "apps/web/src/lib/benchmark-lineup.ts": [
@@ -175,6 +296,12 @@
       {
         "comparison": "config.agent !== 'claude'",
         "reason": "withCatalogModel: Claude's effort is an enum (a level it does not know keeps the current one), and fast mode and Ultracode exist only there."
+      }
+    ],
+    "apps/web/src/lib/claude-sessions.ts": [
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "The addresses of the sessions to import: a built-in CLI has its own, set when the server starts; the added agents share one, since they come and go while it runs."
       }
     ],
     "apps/web/src/routes/ApiTokensSettingsPage.tsx": [

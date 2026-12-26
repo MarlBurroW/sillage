@@ -7,6 +7,7 @@ import { publicUrlOf } from '../../settings/app-settings.js'
 import { automationWebhooks, projects, scheduledRuns, scheduledTasks, type ProjectRow, type ScheduledTaskRow } from '@sillage/db'
 import {
   AUTOMATION_TEMPLATES,
+  UNREADABLE_HEADER,
   approveScheduleCheckBodySchema,
   createScheduledTaskBodySchema,
   runScheduleBodySchema,
@@ -16,6 +17,7 @@ import {
   type ScheduledTaskDto,
 } from '@sillage/protocol'
 import { createWebhook } from '../../automations/webhooks.js'
+import { listReadable } from '../../conversations/stored-config.js'
 import { checkStateDir } from '../../scheduler/check.js'
 import {
   approveScheduleCheck,
@@ -24,7 +26,7 @@ import {
   readCadence,
   runToDto,
   taskDirectory,
-  tasksToDto,
+  taskToDto,
   updateScheduledTask,
   writableTask,
   type TaskOwner,
@@ -46,10 +48,10 @@ export function registerScheduleRoutes(
   const loadProject = (projectId: string, userId: string) => requireReadableProject(ctx.db, projectId, userId, { archived: 'include' })
   const loadWritable = (taskId: string, userId: string): ScheduledTaskRow => writableTask(ctx.db, taskId, userId)
 
-  const one = (row: ScheduledTaskRow): ScheduledTaskDto => tasksToDto(ctx.db, [row], publicUrl())[0]!
+  const one = (row: ScheduledTaskRow): ScheduledTaskDto => taskToDto(ctx.db, row, publicUrl())
 
   /** All visible tasks across projects, and this account's personal ones; the Automations space groups them. */
-  app.get('/api/schedules', async (request): Promise<ScheduledTaskDto[]> => {
+  app.get('/api/schedules', async (request, reply): Promise<ScheduledTaskDto[]> => {
     const user = requireUser(request)
     const rows = ctx.db
       .select({ task: scheduledTasks })
@@ -62,11 +64,7 @@ export function registerScheduleRoutes(
       ))
       .orderBy(asc(scheduledTasks.createdAt))
       .all()
-    return tasksToDto(
-      ctx.db,
-      rows.map((row) => row.task),
-      publicUrl(),
-    )
+    return listReadable(rows, (row) => one(row.task), (count) => reply.header(UNREADABLE_HEADER, count))
   })
 
   const create = async (owner: TaskOwner, raw: unknown): Promise<ScheduledTaskDto> => {

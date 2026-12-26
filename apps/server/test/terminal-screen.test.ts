@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import xtermHeadless from '@xterm/headless'
-import { DEFAULT_TERMINAL_COLORS, TerminalScreen, colorAnswers, cwdFromOsc7, normalScreenOf, snapshotText } from '../src/terminals/screen.js'
+import { DEFAULT_TERMINAL_COLORS, TerminalScreen, colorAnswers, cwdFromOsc7, normalScreenOf, snapshotText, type ScreenRow } from '../src/terminals/screen.js'
 
 async function fed(screen: TerminalScreen, data: string): Promise<void> {
   screen.write(data)
@@ -115,6 +115,47 @@ test('an ended screen reads back as text, and its normal screen continues withou
   const normal = await normalScreenOf(snapshot, 30, 5)
   assert.ok(!normal.includes('?1049h') && !normal.includes('?2004h'), normal)
   assert.equal((await snapshotText(normal, 30, 5)).text, 'line one\nline two')
+})
+
+test('the last rows are those in view, or more of what scrolled away', async () => {
+  const screen = new TerminalScreen(10, 3)
+  const last = (count?: number) => screen.lastRows(count).map(({ text }) => text)
+  await fed(screen, 'one\r\ntwo\r\n0123456789wrapped\r\n')
+  assert.deepEqual(last(), ['0123456789', 'wrapped', ''])
+  assert.deepEqual(last(4), ['two', '0123456789', 'wrapped', ''])
+  assert.deepEqual(last(200), ['one', 'two', '0123456789', 'wrapped', ''])
+  // A program that takes the whole screen shows nothing of what came before.
+  await fed(screen, '\x1b[?1049h\x1b[HTUI')
+  assert.deepEqual(last(200), ['TUI', '', ''])
+  screen.dispose()
+  assert.deepEqual(screen.lastRows(), [])
+})
+
+test('a row says whether it goes on in the next, however wide its characters are', async () => {
+  const goesOn = async (written: string) => {
+    const screen = new TerminalScreen(10, 3)
+    await fed(screen, written)
+    const [{ text, continues }] = screen.lastRows() as [ScreenRow]
+    screen.dispose()
+    return [text, continues]
+  }
+  assert.deepEqual(await goesOn('short\r\nnext'), ['short', false])
+  assert.deepEqual(await goesOn('0123456789next'), ['0123456789', true])
+  // By the program itself, as one that draws the whole screen does.
+  assert.deepEqual(await goesOn('0123456789\r\nnext'), ['0123456789', true])
+  assert.deepEqual(await goesOn('01234567\u5bc6\r\nnext'), ['01234567\u5bc6', true])
+  // Wrapped one column early: a wide character does not fit in the last.
+  assert.deepEqual(await goesOn('012345678\u5bc6'), ['012345678', true])
+})
+
+test('a row gives the targets of its hyperlinks, on the screen of a full-screen program too', async () => {
+  const screen = new TerminalScreen(10, 3)
+  const link = (target: string, words: string) => `\x1b]8;id=1;${target}\x1b\\${words}\x1b]8;;\x1b\\`
+  await fed(screen, `${link('https://example.test/?a=1;b=2', 'over two rows')} ${link('https://example.test/docs', 'docs')}`)
+  assert.deepEqual(screen.lastRows().map(({ links }) => links), [['https://example.test/?a=1;b=2'], ['https://example.test/?a=1;b=2', 'https://example.test/docs'], []])
+  await fed(screen, `\x1b[?1049h\x1b[H${link('https://example.test/login', 'here')}`)
+  assert.deepEqual(screen.lastRows().map(({ links }) => links), [['https://example.test/login'], [], []])
+  screen.dispose()
 })
 
 test('OSC 7 reports decode to a path', () => {

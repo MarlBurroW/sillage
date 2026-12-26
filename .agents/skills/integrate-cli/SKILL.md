@@ -15,6 +15,13 @@ Integrations take many sessions and touch around a hundred files (Antigravity's
 that never renders, an account that silently uses another payer's login, a native signal
 swallowed. This skill exists to prevent that.
 
+**An agent that speaks ACP may need no integration.** An administrator can already add it from
+**Settings › Other agents** (`docs/ACP-AGENTS.md`), and conversations, the board, automations and
+benchmarks then use it. Try that first, on a disposable server. An adapter of its own is worth it for
+what the generic one leaves out: accounts per person, quotas, tokens and cost, native forks, read-only
+sessions (guided review, welcome conversation), options or tools ACP has no word for. A defect of the
+generic support is fixed there, in `apps/server/src/agents/acp/generic/`, for every added agent.
+
 ## Principles
 
 1. **Contract, not branches.** Server code outside adapters talks to `AgentAdapter`
@@ -76,7 +83,7 @@ Copy this progress list into the conversation's plan and keep it updated:
 
   | Native protocol | Integrations to copy |
   |---|---|
-  | ACP over stdio | `grok/`, `antigravity/`, `copilot/`, with `acp/` shared |
+  | ACP over stdio | `grok/`, `antigravity/`, `copilot/`, with `acp/` shared; `acp/generic/` for a CLI that follows the specification |
   | JSON-RPC app server | `codex/` |
   | HTTP server and SSE | `opencode/` |
   | Vendor SDK | `claude/` |

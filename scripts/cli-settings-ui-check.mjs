@@ -19,7 +19,7 @@ await mkdir(shots, { recursive: true })
 // Transitions finished: the list entry just left fades out over 150 ms and would still look selected.
 const shoot = (page, name) => page.screenshot({ path: join(shots, name), animations: 'disabled' })
 
-/** agentKindSchema's order (packages/protocol/src/events.ts), with AGENT_META's names and vendors. */
+/** builtinAgentSchema's order (packages/protocol/src/events.ts), with agentMeta's names and vendors. */
 const CLIS = [
   { agent: 'claude', label: 'Claude Code', vendor: 'Anthropic', state: 'current' },
   { agent: 'codex', label: 'Codex', vendor: 'OpenAI', state: 'outdated', installed: '0.150.0' },
@@ -108,6 +108,7 @@ async function agentEntries(page) {
 const agentGroup = ({ admin }) => [
   // An administrator sees a dot on each CLI older than the version this release recommends.
   ...CLIS.map((cli) => ({ to: `/settings/${cli.agent}`, name: cli.label, icon: cli.label, dot: admin && cli.state === 'outdated' })),
+  ...(admin ? [{ to: '/settings/other-agents', name: t('acp.settings.title'), icon: null, dot: false }] : []),
   { to: '/settings/limites', name: t('settings.section.usageLimits'), icon: null, dot: false },
   ...(admin ? [{ to: '/settings/outils-agents', name: t('settings.section.agentTools'), icon: null, dot: false }] : []),
 ]
@@ -247,7 +248,7 @@ try {
   const created = await context.request.post('/api/users', { data: { ...MEMBER, displayName: 'Sam', isAdmin: false } })
   assert.ok(created.ok(), await created.text())
 
-  // 1. The list: the six CLIs in the Agents group, in agentKindSchema's order, before the usage
+  // 1. The list: the six CLIs in the Agents group, in builtinAgentSchema's order, before the usage
   //    limits and the agents' tools; a vendor's name finds its CLI.
   await page.goto('/settings')
   const list = page.locator('[data-settings-list]')

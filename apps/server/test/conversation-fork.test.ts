@@ -5,12 +5,13 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq, sql } from 'drizzle-orm'
-import { appSettings, conversationHandoffs, conversations, events, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { acpAgents, appSettings, conversationHandoffs, conversations, events, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import { defaultConfigFor, type AgentKind } from '@sillage/protocol'
 import { AgentRegistry, ForkError, type AgentAdapter } from '../src/agents/registry.js'
 import { canReadConversation } from '../src/conversations/access.js'
 import { loadConfig } from '../src/config.js'
 import { forkConversation } from '../src/conversations/fork.js'
+import { carryConversation } from '../src/conversations/self-handoff.js'
 import { AppEvents } from '../src/events/app-events.js'
 import { EventLog } from '../src/events/event-log.js'
 import { searchMessages } from '../src/search/search-messages.js'
@@ -89,13 +90,14 @@ test('a native fork belongs to the member who forks, keeps the journal up to the
 
 test('a CLI without native forks gets the retained journal as portable context, under the title asked for', async (t) => {
   const h = await harness(t)
-  h.create('source', 'copilot')
+  h.create('source', 'copilot', { instructionsSent: '{"instructions":"digest"}' })
   const cut = h.seqs('source')[0]!
 
   const fork = await forkConversation(h.deps, h.row('source'), 'owner', { throughSeq: cut, title: 'Try blue' })
 
   assert.deepEqual(h.cuts, [])
   assert.equal(fork.agentSessionId, null)
+  assert.equal(h.row(fork.id).instructionsSent, null, 'its own session has read none of them')
   assert.equal(fork.title, 'Try blue')
   assert.equal(fork.titleSetByUser, true)
   const handoff = h.db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, fork.id)).get()!
@@ -109,6 +111,37 @@ test('a CLI without native forks gets the retained journal as portable context, 
   const notice = h.log.read(fork.id, cut, 10).at(-1)!.event
   assert.equal(notice.type, 'agent.notice')
   assert.equal(notice.type === 'agent.notice' && notice.code, 'portable_fork')
+})
+
+test('the context of a fork names the added agent it continues, removed since, and never its key', async (t) => {
+  const h = await harness(t)
+  h.db.insert(acpAgents).values({ key: 'acp-goose', name: 'Goose', source: 'command', launch: '{}', createdAt: 1, updatedAt: 2, removedAt: 2 }).run()
+  h.create('source', 'acp-goose')
+
+  const fork = await forkConversation(h.deps, h.row('source'), 'owner', { throughSeq: h.seqs('source')[0]! })
+
+  const { text } = h.db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, fork.id)).get()!
+  assert.match(text, /^# Continuing a conversation with Goose$/m)
+  assert.doesNotMatch(text, /acp-/)
+})
+
+test('a fork and a new session of the same conversation hand its thread over once, with what it continued', async (t) => {
+  const h = await harness(t)
+  h.create('source', 'acp-goose')
+  h.db.insert(conversationHandoffs).values({ conversationId: 'source', fromConversationId: 'earlier', throughSeq: 7, budgetTokens: 1, text: 'The house has two floors.', createdAt: 1 }).run()
+  const context = (id: string) => h.db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, id)).get()!.text
+  const once = (id: string) => {
+    for (const words of ['The house has two floors.', 'Keep the beige office', 'Later choice to leave out']) assert.equal(context(id).split(words).length, 2, `${id}: ${words}`)
+  }
+
+  assert.equal(carryConversation(h.db, h.log, 'source'), true)
+  once('source')
+  const fork = await forkConversation(h.deps, h.row('source'), 'owner', { throughSeq: h.row('source').lastSeq })
+  once(fork.id)
+  // The journal of the fork has the thread of its source.
+  assert.equal(carryConversation(h.db, h.log, fork.id), true)
+  once(fork.id)
+  assert.match(context(fork.id), new RegExp(`id ${fork.id}`))
 })
 
 test('a cut past the end or a refusal by the CLI leaves nothing behind', async (t) => {

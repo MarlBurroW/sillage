@@ -1,13 +1,14 @@
-import type { ConsumptionAmount, ConsumptionReport } from '@sillage/protocol'
+import type { AgentKind, ConsumptionAmount, ConsumptionReport } from '@sillage/protocol'
 import { conversationPath } from '@sillage/protocol'
 import { ChartColumn, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
+import { AgentIcon } from '../components/AgentIcon'
 import { ConsumptionChart, Swatch, type ChartMetric } from '../components/consumption/ConsumptionChart'
 import { SupervisionHeader } from '../components/supervision/SupervisionHeader'
 import { Banner, Button, Card, EmptyState, Segmented, Select, Tabs } from '../components/ui'
-import { CONSUMPTION_PERIODS, PERIOD_LABELS, totalTokens, useConsumption, useRefreshPrices, type ConsumptionPeriod } from '../lib/consumption'
+import { agentLabel } from '../lib/agent-identities'
+import { CONSUMPTION_PERIODS, PERIOD_LABELS, seriesOf, totalTokens, useConsumption, useRefreshPrices, type ConsumptionPeriod } from '../lib/consumption'
 import { formatCompactCount, formatCount, formatUsd } from '../lib/format'
 import { formatDate, formatDateTime } from '../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
@@ -64,7 +65,10 @@ export function ConsumptionPage() {
           {query.error ? <Banner>{t('consumption.loadError')} {query.error.message}</Banner> : null}
           {report && !report.historyReady ? <Banner tone="info">{t('consumption.history.reading')}</Banner> : null}
           {query.isPending ? <p role="status" className="text-sm text-ink-faint">{t('consumption.loading')}</p>
-            : report && totalTokens(report.total) === 0 ? <EmptyState icon={<ChartColumn size={22} />} title={t('consumption.empty')} description={t('consumption.emptyHint')} />
+            : report && totalTokens(report.total) === 0
+              // Agents that report nothing did work: they are named, without a page of zeros around them.
+              ? report.unreported?.length ? <BreakdownTable report={report} breakdown="agents" />
+                : <EmptyState icon={<ChartColumn size={22} />} title={t('consumption.empty')} description={t('consumption.emptyHint')} />
               : report ? (
                 <>
                   <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -130,18 +134,29 @@ function Tile({ label, value, detail, hero }: { label: string; value: string; de
   )
 }
 
-interface Row extends ConsumptionAmount { key: string; name: ReactNode; detail?: ReactNode; unpriced?: boolean }
+interface Row {
+  key: string
+  name: ReactNode
+  /** Null when the agent does not report what it consumes, which is not zero. */
+  amount: ConsumptionAmount | null
+  detail?: ReactNode
+  unpriced?: boolean
+}
 
 function BreakdownTable({ report, breakdown }: { report: ConsumptionReport; breakdown: Breakdown }) {
   const t = useTranslate()
   const lang = locale()
   const rate = (value: number) => formatUsd(value, lang)
+  const agentName = (agent: AgentKind) => <span className="flex items-center gap-2"><Swatch series={seriesOf(agent)} /><AgentIcon agent={agent} size={15} /><span className="truncate">{agentLabel(agent)}</span></span>
 
   const rows: Row[] = breakdown === 'agents'
-    ? report.agents.map((row) => ({ ...row, key: row.agent, name: <span className="flex items-center gap-2"><Swatch agent={row.agent} /><AgentIcon agent={row.agent} size={15} />{AGENT_LABELS[row.agent]}</span> }))
+    ? [
+        ...report.agents.map((row) => ({ key: row.agent, name: agentName(row.agent), amount: row })),
+        ...(report.unreported ?? []).map((agent) => ({ key: agent, name: agentName(agent), amount: null, detail: t('acp.consumption.notReported') })),
+      ]
     : breakdown === 'models'
       ? report.models.map((row) => ({
-          ...row,
+          amount: row,
           key: `${row.agent}:${row.model}`,
           name: <span className="flex items-center gap-2"><AgentIcon agent={row.agent} size={15} /><span className="truncate">{row.model || t('consumption.model.unknown')}</span></span>,
           detail: row.price ? t('consumption.model.rates', { input: rate(row.price.input), output: rate(row.price.output) }) : t('consumption.model.unpriced'),
@@ -149,16 +164,16 @@ function BreakdownTable({ report, breakdown }: { report: ConsumptionReport; brea
         }))
       : breakdown === 'projects'
         ? report.projects.map((row) => ({
-            ...row,
+            amount: row,
             key: row.projectId ?? '',
             name: row.projectId === null ? t('consumption.project.none')
               : row.name === null ? <span className="text-ink-faint">{t('consumption.project.deleted')}</span>
                 : <Link to={`/p/${row.projectId}`} className="hover:text-accent hover:underline">{row.name}</Link>,
           }))
         : breakdown === 'accounts'
-          ? report.accounts.map((row) => ({ ...row, key: row.userId, name: row.name ?? <span className="text-ink-faint">{t('consumption.account.deleted')}</span> }))
+          ? report.accounts.map((row) => ({ amount: row, key: row.userId, name: row.name ?? <span className="text-ink-faint">{t('consumption.account.deleted')}</span> }))
           : report.conversations.map((row) => ({
-              ...row,
+              amount: row,
               key: row.conversationId,
               name: <span className="flex min-w-0 items-center gap-2"><AgentIcon agent={row.agent} size={15} />
                 {row.title === null ? <span className="text-ink-faint">{t('consumption.conversation.deleted')}</span>
@@ -166,7 +181,9 @@ function BreakdownTable({ report, breakdown }: { report: ConsumptionReport; brea
               </span>,
             }))
 
-  const top = Math.max(0, ...rows.map((row) => row.costUsd))
+  const top = Math.max(0, ...rows.map((row) => row.amount?.costUsd ?? 0))
+  const unknown = <span className="font-normal text-ink-faint">—</span>
+  const count = (value: number | undefined) => (value === undefined ? unknown : formatCompactCount(value, lang))
   const numeric = 'px-2 py-2.5 text-right tabular-nums whitespace-nowrap'
   const detail = `${numeric} hidden text-ink-soft md:table-cell`
 
@@ -191,14 +208,14 @@ function BreakdownTable({ report, breakdown }: { report: ConsumptionReport; brea
                 <div className="truncate text-ink">{row.name}</div>
                 {row.detail ? <div className="mt-0.5 truncate text-xs text-ink-faint">{row.detail}</div> : null}
                 {/* Share of the costliest row: where the money goes, at a glance down the column. */}
-                <div aria-hidden className="mt-1.5 h-1 rounded-full bg-accent/70" style={{ width: top > 0 ? `max(2px, ${(row.costUsd / top) * 100}%)` : 0 }} />
+                <div aria-hidden className="mt-1.5 h-1 rounded-full bg-accent/70" style={{ width: top > 0 && row.amount ? `max(2px, ${(row.amount.costUsd / top) * 100}%)` : 0 }} />
               </th>
-              <td className={detail}>{formatCompactCount(row.inputTokens, lang)}</td>
-              <td className={detail}>{formatCompactCount(row.outputTokens, lang)}</td>
-              <td className={detail}>{formatCompactCount(row.cacheReadTokens, lang)}</td>
-              <td className={detail}>{formatCompactCount(row.cacheWriteTokens, lang)}</td>
-              <td className={`${numeric} text-ink-soft md:hidden`}>{formatCompactCount(totalTokens(row), lang)}</td>
-              <td className={`${numeric} font-medium text-ink`}>{row.unpriced ? <span className="font-normal text-ink-faint">—</span> : formatUsd(row.costUsd, lang)}</td>
+              <td className={detail}>{count(row.amount?.inputTokens)}</td>
+              <td className={detail}>{count(row.amount?.outputTokens)}</td>
+              <td className={detail}>{count(row.amount?.cacheReadTokens)}</td>
+              <td className={detail}>{count(row.amount?.cacheWriteTokens)}</td>
+              <td className={`${numeric} text-ink-soft md:hidden`}>{count(row.amount ? totalTokens(row.amount) : undefined)}</td>
+              <td className={`${numeric} font-medium text-ink`}>{row.unpriced || !row.amount ? unknown : formatUsd(row.amount.costUsd, lang)}</td>
             </tr>
           ))}
         </tbody>

@@ -1,4 +1,4 @@
-import type { AgentKind } from './events.js'
+import { builtinRow, type AgentKind, type BuiltinAgent } from './events.js'
 
 /**
  * Each CLI's distribution and the version targeted by this Sillage release.
@@ -32,7 +32,7 @@ export interface PreferredCliRelease {
   readonly replaces?: readonly string[]
 }
 
-export const PREFERRED_CLI_RELEASES: Record<AgentKind, PreferredCliRelease> = {
+export const PREFERRED_CLI_RELEASES: Record<BuiltinAgent, PreferredCliRelease> = {
   claude: { package: '@anthropic-ai/claude-code', version: '2.1.358' },
   codex: { package: '@openai/codex', version: '0.180.0' },
   // OpenCode 2 moved to another package. Its first start migrates the machine's 1.x session
@@ -41,6 +41,11 @@ export const PREFERRED_CLI_RELEASES: Record<AgentKind, PreferredCliRelease> = {
   antigravity: { package: 'antigravity-acp', version: '1.5.2' },
   grok: { package: '@xai-official/grok', version: '1.0.116' },
   copilot: { package: '@github/copilot', version: '1.0.129' },
+}
+
+/** The release Sillage targets for an agent; null for one an administrator added, who chooses its version. */
+export function cliRelease(agent: AgentKind): PreferredCliRelease | null {
+  return builtinRow(PREFERRED_CLI_RELEASES, agent) ?? null
 }
 
 interface Parsed {

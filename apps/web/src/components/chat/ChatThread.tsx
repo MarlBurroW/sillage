@@ -10,6 +10,7 @@ import { MessageTurnContext, messageTurn, type MessageTurn } from '../../lib/fil
 import type { ChatRow } from '../../lib/tool-rows'
 import { translate, translateError } from '../../lib/i18n'
 import { Banner, cx } from '../ui'
+import { AgentFailure, isAgentFailure } from './AgentFailure'
 import { ElicitationPrompt } from './ElicitationPrompt'
 import { McpInstallPrompt } from './McpInstallPrompt'
 import { SkillInstallPrompt } from './SkillInstallPrompt'
@@ -283,6 +284,13 @@ export function ChatThread({
               />
             )
           case 'error': {
+            if (isAgentFailure(item.code)) {
+              return (
+                <Banner key={item.id} tone={item.recoverable ? 'caution' : 'critical'}>
+                  <AgentFailure conversationId={conversationId} code={item.code} message={item.message} />
+                </Banner>
+              )
+            }
             // Translate only the code: CLI messages contain details catalogs cannot know, such as
             // quota reset times. Unknown codes have no title and rely on the message.
             const title = translateError(item.code, '')

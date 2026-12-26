@@ -20,7 +20,9 @@ export async function copyText(text: string): Promise<boolean> {
   staging.setAttribute('readonly', '')
   staging.style.position = 'fixed'
   staging.style.opacity = '0'
-  document.body.appendChild(staging)
+  // A dialog or a menu takes the focus back from anything outside it, and the copy would be empty.
+  const holder = document.activeElement?.closest('[role=dialog], [role=alertdialog], [role=menu]') ?? document.body
+  holder.appendChild(staging)
 
   try {
     staging.select()

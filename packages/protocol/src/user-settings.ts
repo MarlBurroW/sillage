@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { MAX_RADIO_URL_CHARS, youtubeVideoId } from './radio.js'
 import { DEFAULT_SEARCH_ENGINE, searchEngineSchema, type SearchEngine } from './browser.js'
 import { DEFAULT_VOICE_PREFS, voicePrefsSchema, type VoicePrefs } from './voice.js'
-import { agentKindSchema, type AgentKind } from './events.js'
+import { agentKindSchema, builtinAgentSchema, type AcpAgentKey, type AgentKind, type BuiltinAgent } from './events.js'
 import { instructionsModeSchema } from './instructions.js'
 import { memoryModeSchema, type MemoryMode } from './memory.js'
 import { DEFAULT_NOTIFICATION_PREFS, notificationPrefsSchema, type NotificationPrefs } from './notifications.js'
@@ -14,19 +14,24 @@ import { featureIdSchema, storedFeatureSwitchesSchema, type FeatureSwitches } fr
 import { DEFAULT_CLI_OPTIONS, cliOptionsPatchSchema, cliOptionsSchema, type CliOptions } from './cli-settings.js'
 import { WELCOME_PROFILES, type WelcomeProfile } from './welcome-cards.js'
 import {
+  acpConfigOf,
   agentConfigSchema,
+  agentRecord,
   claudeConfigSchema,
   codexConfigSchema,
   opencodeConfigSchema,
   grokConfigSchema,
   antigravityConfigSchema,
   copilotConfigSchema,
+  defaultConfigFor,
   DEFAULT_CLAUDE_CONFIG,
   DEFAULT_CODEX_CONFIG,
   DEFAULT_OPENCODE_CONFIG,
   DEFAULT_GROK_CONFIG,
   DEFAULT_ANTIGRAVITY_CONFIG,
   DEFAULT_COPILOT_CONFIG,
+  type AcpAgentConfig,
+  type AgentConfig,
   type ClaudeConfig,
   type CodexConfig,
   type OpencodeConfig,
@@ -73,9 +78,10 @@ export interface UserSettingsDto {
    *
    * Someone using only Claude Code need not see three “Install” buttons for every new session.
    * Hiding is not disabling: a hidden CLI reappears if installed, and one click reopens the
-   * list. Account-level, like collapsed projects, so the choice applies across devices.
+   * list. Account-level, like collapsed projects, so the choice applies across devices. The
+   * built-in CLIs only: an administrator turns an added agent off for everyone.
    */
-  hiddenAgents: AgentKind[]
+  hiddenAgents: BuiltinAgent[]
   /**
    * Options set once per CLI and applied to each of this account's sessions at launch (Settings ›
    * <CLI> › General). Account-level like the defaults: one person dropping Claude's signature from
@@ -281,9 +287,10 @@ export interface OnboardingAnswers {
   profile: WelcomeProfile | null
   /**
    * The CLI the first run's welcome conversation starts with, picked on the agents step when
-   * several are installed; `null` leaves it to the order Sillage proposes.
+   * several are installed; `null` leaves it to the order Sillage proposes. A built-in one: that
+   * conversation promises an agent that cannot write.
    */
-  welcomeAgent: AgentKind | null
+  welcomeAgent: BuiltinAgent | null
 }
 
 export interface OnboardingState {
@@ -321,7 +328,7 @@ export const DEFAULT_ONBOARDING: OnboardingState = {
 export const onboardingAnswersSchema = z.object({
   permission: z.enum(['manual', 'auto', 'acceptEdits', 'bypass']).default('auto').catch('auto'),
   profile: z.enum(WELCOME_PROFILES).nullable().default(null).catch(null),
-  welcomeAgent: agentKindSchema.nullable().default(null).catch(null),
+  welcomeAgent: builtinAgentSchema.nullable().default(null).catch(null),
 })
 
 export const onboardingStateSchema = z.object({
@@ -358,8 +365,8 @@ export const whatsNewStateSchema = z.object({
 })
 
 /**
- * Pinned category keys per CLI. Unknown keys are ignored on display, as are `model` and
- * `effort` saved by earlier versions.
+ * Pinned category keys per agent; none for an added agent without an entry. Unknown keys are
+ * ignored on display, as are `model` and `effort` saved by earlier versions.
  */
 export interface ComposerLayout {
   claude: string[]
@@ -368,6 +375,7 @@ export interface ComposerLayout {
   grok: string[]
   antigravity: string[]
   copilot: string[]
+  [agent: AcpAgentKey]: string[]
 }
 
 /** Nothing pinned: only the model/effort chip. */
@@ -383,14 +391,14 @@ export const DEFAULT_COMPOSER_LAYOUT: ComposerLayout = {
 /** A category key as named by `agent-settings`, with no longer values allowed. */
 const pinnedKeysSchema = z.array(z.string().min(1).max(40)).max(16)
 
-export const composerLayoutSchema = z.object({
+export const composerLayoutSchema = agentRecord({
   claude: pinnedKeysSchema.default(DEFAULT_COMPOSER_LAYOUT.claude).catch(DEFAULT_COMPOSER_LAYOUT.claude),
   codex: pinnedKeysSchema.default(DEFAULT_COMPOSER_LAYOUT.codex).catch(DEFAULT_COMPOSER_LAYOUT.codex),
   opencode: pinnedKeysSchema.default(DEFAULT_COMPOSER_LAYOUT.opencode).catch(DEFAULT_COMPOSER_LAYOUT.opencode),
   grok: pinnedKeysSchema.default(DEFAULT_COMPOSER_LAYOUT.grok).catch(DEFAULT_COMPOSER_LAYOUT.grok),
   antigravity: pinnedKeysSchema.default(DEFAULT_COMPOSER_LAYOUT.antigravity).catch(DEFAULT_COMPOSER_LAYOUT.antigravity),
   copilot: pinnedKeysSchema.default(DEFAULT_COMPOSER_LAYOUT.copilot).catch(DEFAULT_COMPOSER_LAYOUT.copilot),
-})
+}, () => pinnedKeysSchema)
 
 /**
  * The server knows neither themes nor sliders: it stores UI-provided data within size limits.
@@ -413,7 +421,8 @@ export interface AppearancePrefs {
 }
 
 /**
- * Complete defaults per CLI, never shared defaults.
+ * Complete defaults per agent, never shared defaults. An added agent has an entry once someone
+ * saved some (`agentDefaultOf`).
  *
  * Same reason as `AgentConfig`: Claude permission modes and Codex approval/sandbox pairs do not
  * map onto each other; a single setting would invent that mapping.
@@ -425,6 +434,7 @@ export interface AgentDefaults {
   grok: GrokConfig
   antigravity: AntigravityConfig
   copilot: CopilotConfig
+  [agent: AcpAgentKey]: AcpAgentConfig
 }
 
 export const DEFAULT_AGENT_DEFAULTS: AgentDefaults = {
@@ -436,6 +446,11 @@ export const DEFAULT_AGENT_DEFAULTS: AgentDefaults = {
   copilot: DEFAULT_COPILOT_CONFIG,
 }
 
+/** What an agent's new conversations start with: the account's choice, else what the agent decides. */
+export function agentDefaultOf(defaults: AgentDefaults, agent: AgentKind): AgentConfig {
+  return defaults[agent] ?? defaultConfigFor(agent)
+}
+
 /**
  * Reads stored account settings.
  *
@@ -443,7 +458,7 @@ export const DEFAULT_AGENT_DEFAULTS: AgentDefaults = {
  * records fall back to CLI defaults instead of making settings unreadable. These are
  * conversation starting points; none warrants an error.
  */
-export const agentDefaultsSchema = z.object({
+export const agentDefaultsSchema = agentRecord({
   claude: claudeConfigSchema.catch(DEFAULT_CLAUDE_CONFIG),
   codex: codexConfigSchema.catch(DEFAULT_CODEX_CONFIG),
   // `default` as well as `catch`: settings predating opencode lack the key.
@@ -451,7 +466,7 @@ export const agentDefaultsSchema = z.object({
   grok: grokConfigSchema.default(DEFAULT_GROK_CONFIG).catch(DEFAULT_GROK_CONFIG),
   antigravity: antigravityConfigSchema.default(DEFAULT_ANTIGRAVITY_CONFIG).catch(DEFAULT_ANTIGRAVITY_CONFIG),
   copilot: copilotConfigSchema.default(DEFAULT_COPILOT_CONFIG).catch(DEFAULT_COPILOT_CONFIG),
-})
+}, acpConfigOf)
 
 export const appearancePrefsSchema = z.object({
   theme: z.string().max(40).nullable(),
@@ -476,6 +491,13 @@ const radioUrlSchema = z.string().trim().max(MAX_RADIO_URL_CHARS)
 export const interfaceLanguageSchema = z.enum(['en', 'fr'])
 export type InterfaceLanguage = z.infer<typeof interfaceLanguageSchema>
 
+/**
+ * The agents this version can name. One that only a newer version knows is dropped alone: a list
+ * read all or nothing would come back empty, and the next setting saved would store it so.
+ */
+const storedAgentsSchema = z.array(z.unknown())
+  .transform((agents) => agents.filter((agent): agent is AgentKind => agentKindSchema.safeParse(agent).success))
+
 export const storedUserSettingsSchema = z
   .object({
     news: newsPreferencesSchema.default(DEFAULT_NEWS_PREFERENCES).catch(DEFAULT_NEWS_PREFERENCES),
@@ -485,9 +507,9 @@ export const storedUserSettingsSchema = z
     // including for accounts that no longer sign in.
     collapsedProjects: z.array(z.string()).default([]).catch([]),
     collapsedTopics: z.array(z.string()).default([]).catch([]),
-    hiddenAgents: z.array(agentKindSchema).default([]).catch([]),
+    hiddenAgents: z.array(builtinAgentSchema).default([]).catch([]),
     cliOptions: cliOptionsSchema.default(DEFAULT_CLI_OPTIONS).catch(DEFAULT_CLI_OPTIONS),
-    agentDefaultsOffered: z.array(agentKindSchema).default([]).catch([]),
+    agentDefaultsOffered: storedAgentsSchema.default([]).catch([]),
     boardOrder: z.record(z.string(), boardOrderSchema).default({}).catch({}),
     projectsDir: z.string().nullable().default(null).catch(null),
     appearance: appearancePrefsSchema.nullable().default(null).catch(null),
@@ -557,7 +579,7 @@ export const updateUserSettingsBodySchema = z.object({
   /** Whole list, for the same reason. */
   collapsedTopics: z.array(z.string().uuid()).optional(),
   /** Whole list, for the same reason. */
-  hiddenAgents: z.array(agentKindSchema).optional(),
+  hiddenAgents: z.array(builtinAgentSchema).optional(),
   /** Merged per option: the General tab sends the one switch it flipped. */
   cliOptions: cliOptionsPatchSchema.optional(),
   /** Whole list, like hidden CLIs. */

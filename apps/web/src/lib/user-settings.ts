@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect } from 'react'
-import { DEFAULT_PROJECT_DEFAULTS, DEFAULT_VOICE_PREFS, type AgentConfig, type AgentKind, type BoardOrder, type CliOptionsPatch, type ComposerLayout, type NotificationPrefs, type OnboardingState, type ProjectDefaults, type SearchEngine, type SpokenLanguage, type UsageLimitResumePrefs, type UserSettingsDto, type VoicePrefs, type WhatsNewState } from '@sillage/protocol'
+import { DEFAULT_PROJECT_DEFAULTS, DEFAULT_VOICE_PREFS, type AgentConfig, type BoardOrder, type BuiltinAgent, type CliOptionsPatch, type ComposerLayout, type NotificationPrefs, type OnboardingState, type ProjectDefaults, type SearchEngine, type SpokenLanguage, type UsageLimitResumePrefs, type UserSettingsDto, type VoicePrefs, type WhatsNewState } from '@sillage/protocol'
 import { api } from './api'
 import { setDateFormat } from './dates'
 import { useLocale } from './i18n'
@@ -156,7 +156,7 @@ export function useBoardOrder(projectId: string | undefined): [BoardOrder, (orde
 export function useUpdateHiddenAgents() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (hiddenAgents: AgentKind[]) => api.patch<UserSettingsDto>('/api/me/settings', { hiddenAgents }),
+    mutationFn: (hiddenAgents: BuiltinAgent[]) => api.patch<UserSettingsDto>('/api/me/settings', { hiddenAgents }),
     onMutate: async (hiddenAgents) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.userSettings.root() })
       const previous = queryClient.getQueryData<UserSettingsDto>(queryKeys.userSettings.root())

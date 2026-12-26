@@ -2,10 +2,12 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
-import { agentKindSchema, compareCliVersions, parseAgentConfig, PREFERRED_CLI_RELEASES, type AgentAvailabilityDto, type AgentAvailabilityListDto, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
+import { PREFERRED_CLI_RELEASES, agentKindSchema, cliRelease, compareCliVersions, isAcpAgent, parseAgentConfig, type AgentAvailabilityDto, type AgentAvailabilityListDto, type AgentKind, type AgentModelsDto, type ProjectCommandsDto } from '@sillage/protocol'
+import type { AcpAgents } from '../../acp-agents/service.js'
 import type { CliDescription } from '../../agents/cli-binary.js'
 import type { CliInstaller } from '../../agents/cli-install.js'
 import { installedModels, type AgentAdapter } from '../../agents/registry.js'
+import { AgentStartError } from '../../agents/start-error.js'
 import type { PriceCatalog } from '../../pricing/catalog.js'
 import type { QuotaBoard } from '../../quotas/board.js'
 import type { AccountProviders } from '../../agents/accounts.js'
@@ -36,6 +38,8 @@ function cliUnavailable(
   message: string,
   err: unknown,
 ): DomainError {
+  // Nothing was probed: the agent an administrator added is removed, turned off or unknown.
+  if (err instanceof AgentStartError) return err
   return new DomainError(code, message, {
     status: 502,
     params: { label: adapter.label, error: err instanceof Error ? err.message : String(err) },
@@ -47,6 +51,8 @@ type AgentRouteServices = Pick<Services, 'registry'> & {
   accounts: AccountProviders
   /** Built with the application, which closes it. */
   installer: CliInstaller
+  /** Absent in tests that have no added agent. */
+  acpAgents?: AcpAgents
   /** Absent in tests that do not look at prices: models are then listed as the CLI reports them. */
   prices?: PriceCatalog | null
   /** Told every read, so the wall's quotas need not read again. Absent in tests that do not look. */
@@ -58,7 +64,7 @@ export function registerAgentRoutes(
   ctx: AppContext,
   services: AgentRouteServices,
 ): void {
-  const { registry, installer, accounts } = services
+  const { registry, installer, accounts, acpAgents } = services
   const prices = services.prices ?? null
   const quotas = services.quotas ?? null
   /** CLI names come from requests: unknown names return 404 rather than silently defaulting. */
@@ -81,34 +87,41 @@ export function registerAgentRoutes(
   }
   const paramsAgent = (params: unknown) => (params as { agent: string }).agent
 
-  /** CLI presence and versions across agents. Sillage no longer bundles binaries: system-installed CLIs require the screen to explain which is missing and why rather than offer agents the server cannot launch. `?refresh=1` forces a probe after an external installation. */
+  /** CLI presence and versions across agents. Sillage no longer bundles binaries: system-installed CLIs require the screen to explain which is missing and why rather than offer agents the server cannot launch. `?refresh=1` forces a probe after an external installation. Reading an added agent starts nothing, refreshed or not. */
   app.get('/api/agents', async (request) => {
     requireUser(request)
     const force = parseQuery(refreshQuerySchema, request).refresh
+
+    // An added agent that is turned off stays, for screens that name it to say so: the registry leaves it out.
+    const added: ReturnType<AcpAgents['described']> = acpAgents?.described() ?? new Map()
+    const adapters = [...registry.all().filter(({ kind }) => !added.has(kind)), ...[...added.keys()].map((key) => registry.adapter(key))]
 
     // Run concurrently: missing CLIs require PATH resolution, installed CLIs require
     // process launches, and serializing them would delay
     // the screen unnecessarily.
     const agents = await Promise.all(
-      registry.all().map(async (adapter): Promise<AgentAvailabilityDto> => {
+      adapters.map(async (adapter): Promise<AgentAvailabilityDto> => {
         const description = await describe(adapter, force)
+        const custom = added.get(adapter.kind)
         return {
           ...description,
-          preferredVersion: PREFERRED_CLI_RELEASES[adapter.kind].version,
+          preferredVersion: cliRelease(adapter.kind)?.version ?? null,
           install: installer.state(adapter.kind),
           // From the same version the screen shows, so what it offers matches the release it names.
           capabilities: adapter.capabilities(description.version),
+          ...(custom ? { custom } : {}),
         }
       }),
     )
-    return { agents } satisfies AgentAvailabilityListDto
+    const retired = acpAgents?.retired() ?? []
+    return { agents, ...(retired.length > 0 ? { retired } : {}) } satisfies AgentAvailabilityListDto
   })
 
   /** Installs the recommended CLI version in Sillage's managed prefix. Returns before completion: packages weigh hundreds of megabytes, and waiting inside the request would depend on proxy patience. Progress is available through `GET /api/agents`. */
   app.post('/api/agents/:agent/install', async (request, reply) => {
     requireAdmin(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
-    if (!adapter.cli.installable) {
+    if (isAcpAgent(adapter.kind) || !adapter.cli.installable) {
       throw conflict('cli_install_unmanaged', 'This CLI is disabled or uses a custom executable. Update it outside Sillage.')
     }
     const installed = await describe(adapter)
@@ -129,7 +142,7 @@ export function registerAgentRoutes(
   app.delete('/api/agents/:agent/install', async (request, reply) => {
     requireAdmin(request)
     const adapter = resolveAdapter(paramsAgent(request.params))
-    if (!installer.cancel(adapter.kind)) {
+    if (isAcpAgent(adapter.kind) || !installer.cancel(adapter.kind)) {
       throw conflict('cli_install_not_queued', 'Only a waiting installation can be cancelled.')
     }
     return reply.status(204).send()
@@ -194,11 +207,17 @@ export function registerAgentRoutes(
     return { outcome, resumed }
   })
 
-  /** Model catalog of the CLI's own login, or of an additional account with `?account=` because plans decide the list. `?refresh=1` bypasses the cache like `/usage`, for a list that changed after a login. */
+  /** Model catalog of the CLI's own login, or of an additional account with `?account=` because plans decide the list. `?refresh=1` bypasses the cache like `/usage`, for a list that changed after a login; that starts an added agent, hence for an administrator only. */
   app.get('/api/agents/:agent/models', async (request) => {
     const user = requireUser(request)
-    const adapter = resolveAdapter(paramsAgent(request.params))
+    const agent = paramsAgent(request.params)
     const { account, refresh } = parseQuery(accountQuerySchema, request)
+    if (refresh && isAcpAgent(agent)) {
+      requireAdmin(request)
+      // What it finds, a failure included, is the agent's state: the lists below are the last ones it gave.
+      await acpAgents?.check(agent)
+    }
+    const adapter = resolveAdapter(agent)
     const credential = account ? accountCredential(adapter.kind, user.id, account) : undefined
     if (account && credential == null) throw notFound('agent_account_not_found', 'Unknown account for this CLI.')
 

@@ -1,5 +1,5 @@
 ---
-source: 5dbe3054f38b
+source: 1284e2828f34
 title: Installer et connecter tes agents
 nav: Les CLI des agents
 summary: Installe les six CLI d’agents depuis leurs pages dans les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.
@@ -8,10 +8,10 @@ editions: [desktop, server]
 where: ['{{ui:settings.title > "Claude Code"}} | /settings/claude', '{{ui:settings.title > "Codex"}} | /settings/codex', '{{ui:settings.title > "OpenCode"}} | /settings/opencode', '{{ui:settings.title > "Grok Build"}} | /settings/grok', '{{ui:settings.title > "Google Antigravity"}} | /settings/antigravity', '{{ui:settings.title > "GitHub Copilot"}} | /settings/copilot']
 keywords: [connecter Claude Code, claude code, nouveau modèle absent, codex, opencode, grok build, antigravity, copilot, cli, installer, mise à jour, version, connexion, expirée, jeton, npm, co-authored-by, generated with claude code, attribution, signature des commits]
 features: [native-agents, cli-updates, cli-settings, sign-in-renewal]
-related: [agent-accounts, usage-limits, switch-agents, desktop-or-server, users-and-permissions]
+related: [added-agents, agent-accounts, usage-limits, switch-agents, desktop-or-server, users-and-permissions]
 ---
 
-Sillage ne réimplémente pas les agents : il lance les outils en ligne de commande (CLI) des éditeurs, sur la machine qui l’héberge. Les six CLI sont Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI. Cette page explique comment installer chacun, garder sa version alignée sur celle que Sillage attend et le connecter.
+Sillage ne réimplémente pas les agents : il lance les outils en ligne de commande (CLI) des éditeurs, sur la machine qui l’héberge. Les six CLI sont Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI. Un administrateur peut en ajouter d’autres : voir [added-agents](added-agents.md). Cette page explique comment installer chacun, garder sa version alignée sur celle que Sillage attend et le connecter.
 
 ## Ce que « installé » et « connecté » veulent dire
 

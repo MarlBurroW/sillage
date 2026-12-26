@@ -7,8 +7,8 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { unzipSync } from 'fflate'
-import { benchmarkRuns, benchmarkShares, benchmarks, conversations, openDatabase, personalWorkspaces, runMigrations, users } from '@sillage/db'
-import { BENCHMARK_SHARE_PREFIX, benchmarkLiveUrl, benchmarkShareOptionsSchema, publishBenchmarkShareBodySchema, type BenchmarkDto } from '@sillage/protocol'
+import { acpAgents, benchmarkRuns, benchmarkShares, benchmarks, conversations, openDatabase, personalWorkspaces, runMigrations, users } from '@sillage/db'
+import { AGENT_MARKS, BENCHMARK_SHARE_PREFIX, benchmarkLiveUrl, benchmarkShareOptionsSchema, defaultConfigFor, publishBenchmarkShareBodySchema, type BenchmarkDto } from '@sillage/protocol'
 import { eq } from 'drizzle-orm'
 import { assessRunFolder, pageNeedsBuild } from '../src/benchmarks/exportability.js'
 import { BenchmarkRunner } from '../src/benchmarks/runner.js'
@@ -100,7 +100,7 @@ function sharePage(benchmark: BenchmarkDto, change: Omit<Partial<SharePage>, 'op
   const { options, ...rest } = change
   return {
     benchmark, order: benchmark.variants.map((variant) => variant.id), sharedAt: Date.UTC(2026, 10, 16), live: false,
-    links: { page: 'index.html', slides: 'slides.html', exit: 'index.html' }, comparisons: [], inputs: [],
+    links: { page: 'index.html', slides: 'slides.html', exit: 'index.html' }, comparisons: [], inputs: [], added: new Map(),
     options: benchmarkShareOptionsSchema.parse({ title: 'Piano <battle>', locale: 'fr', ...options }),
     runs: benchmark.runs.map((run, index) => index === 0
       ? { run, mode: 'page' as const, reason: null, dir: 'runs/1', entry: 'my page/index.html', files: [], excerpts: {} }
@@ -432,6 +432,39 @@ test('benchmark sharing: a frozen public snapshot, an identical archive, revocat
 function readdirNames(path: string): string[] {
   return existsSync(path) ? readdirSync(path).sort() : []
 }
+
+test('the page and the slides give the added agents their name and mark, removed ones included', async (t) => {
+  const { db, sqlite } = openDatabase(':memory:')
+  t.after(() => sqlite.close())
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'owner', passwordHash: '', createdAt: 1 }).run()
+  const mark = { viewBox: '0 0 7 7', color: '#123456', paths: [{ d: 'M1 2h3v4z' }] }
+  const agent = { source: 'command', launch: '{}', createdAt: 1, updatedAt: 1 } as const
+  db.insert(acpAgents).values([
+    { ...agent, key: 'acp-goose', name: 'Goose <b>', mark: JSON.stringify(mark), removedAt: 2 },
+    // A mark this version cannot read never reaches a public page.
+    { ...agent, key: 'acp-kimi', name: 'Kimi', mark: JSON.stringify({ ...mark, viewBox: '"><script>' }) },
+    { ...agent, key: 'acp-pi', name: '& pi' },
+  ]).run()
+  const lineup = (['acp-goose', 'acp-kimi', 'acp-pi', 'claude'] as const).map((key, index) => ({ id: `v${index}`, label: `Variant ${index}`, config: defaultConfigFor(key) }))
+  db.insert(benchmarks).values({ id: 'bench', userId: 'owner', name: 'Piano', prompt: 'p', variants: JSON.stringify(lineup), maxDurationMinutes: 10, createdAt: 1, updatedAt: 1 }).run()
+  for (const { id } of lineup) {
+    db.insert(benchmarkRuns).values({ id: `run-${id}`, benchmarkId: 'bench', variantId: id, repetition: 1, status: 'succeeded', finishedAt: 5, metrics: JSON.stringify(metrics(30_000, null)), response: 'Done', cliVersion: '9.8.7' }).run()
+  }
+  const ctx = { db, config: { paths: { data: tmpdir() }, server: { publicUrl: 'https://sillage.example' } } } as unknown as AppContext
+  const runner = new BenchmarkRunner(ctx, {} as never, new AppEvents(), {} as never, {} as never, {} as never)
+  const options = benchmarkShareOptionsSchema.parse({ title: 'Piano', includeSlides: true })
+  for (const document of ['page', 'slides'] as const) {
+    const html = await new BenchmarkShares(ctx, runner).live('bench', 'owner', options, document)
+    for (const text of ['Goose &lt;b&gt;', 'Kimi', 'Claude Code', '<path d="M1 2h3v4z"/>', 'fill="#123456"', AGENT_MARKS.claude.paths[0]!.d]) assert.ok(html.includes(text), `${document}: ${text}`)
+    // Without a mark, the initials the app shows: escaped, and one where two would not be readable.
+    const initials = new Set([...html.matchAll(/font-size="(?:11|15)" font-weight="600" fill="currentColor">([^<]*)<\/text>/g)].map(([, letters]) => letters))
+    assert.deepEqual(initials, new Set(document === 'page' ? ['K', '&amp;'] : ['K', '&amp;P']), document)
+    assert.doesNotMatch(html, /acp-|viewBox="&quot;|viewBox="0 0 10 10"/, document)
+  }
+  const slides = await new BenchmarkShares(ctx, runner).live('bench', 'owner', options, 'slides')
+  assert.match(slides, /class="versions">[^<]*Goose &lt;b&gt; 9\.8\.7 · Kimi 9\.8\.7 · &amp; pi 9\.8\.7 · Claude Code 9\.8\.7/)
+})
 
 test('benchmark share page: a run a human followed up says so, with what was written, escaped', () => {
   const followUps = [{ text: 'The keys <b>do not</b> play: fix it.', sentAt: Date.UTC(2026, 10, 17) }, { text: 'Now the colors.', sentAt: Date.UTC(2026, 10, 17, 1) }]

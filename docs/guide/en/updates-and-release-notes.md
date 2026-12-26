@@ -30,7 +30,7 @@ How you update depends on how Sillage was installed. {{ui:settings.title > setti
 Accounts that are not administrators see {{ui:about.update.askAdmin}}.
 
 > [!TIP]
-> Back up the data directory before a big jump, and restore onto the same release or a newer one: an older release refuses a database a newer one migrated. See [storage-and-backup](storage-and-backup.md).
+> Back up the data directory before a big jump, and restore onto the same release or a newer one: an older release opens a database a newer one migrated, but may not read everything in it. See [storage-and-backup](storage-and-backup.md).
 
 ## Update Desktop
 

@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { reviewGuides, type Db } from '@sillage/db'
-import { sillageToolOf, type AgentConfig } from '@sillage/protocol'
+import { sillageToolOf, type BuiltinAgentConfig } from '@sillage/protocol'
 import type { PermissionDecision } from '../agents/types.js'
 import { welcomeConfig } from '../welcome/policy.js'
 
@@ -12,8 +12,8 @@ export const REVIEW_TOOLS = ['read_review_change', 'publish_review_guide']
  * before acting, and the decision below answers no in the person's place. Reading files never
  * asks. Personal servers and skills would only widen what it has to consider.
  */
-export function reviewConfig(config: AgentConfig): AgentConfig {
-  return { ...welcomeConfig(config), mcpServers: [], additionalDirectories: [], sillageMcp: true, skillLibrary: false, ...('strictMcp' in config ? { strictMcp: false } : {}) } as AgentConfig
+export function reviewConfig(config: BuiltinAgentConfig): BuiltinAgentConfig {
+  return { ...welcomeConfig(config), mcpServers: [], additionalDirectories: [], sillageMcp: true, skillLibrary: false, ...('strictMcp' in config ? { strictMcp: false } : {}) } as BuiltinAgentConfig
 }
 
 export function reviewToolDecision(toolName: string): PermissionDecision {

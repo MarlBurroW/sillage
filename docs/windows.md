@@ -82,6 +82,10 @@ account; to use a provider of yours, sign in once:
 ~/.local/share/sillage/agents/bin/opencode auth login
 ```
 
+Other agents can be [added from the settings](guide/en/added-agents.md). They are
+programs of the Linux distribution too: a command given there is one of Ubuntu's, not
+of Windows.
+
 ## Everyday use
 
 - **Open Sillage** from the Start menu, or at `http://localhost:7317`. The Start

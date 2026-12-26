@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
-import { defaultConfigFor, type AgentConfig, type AgentKind, type McpServer, type UserSettingsDto } from '@sillage/protocol'
+import { agentDefaultOf, defaultConfigFor, type AgentConfig, type AgentKind, type McpServer, type UserSettingsDto } from '@sillage/protocol'
 import { api } from './api'
 import { useMcpServers } from './mcp'
 import { useProjects } from './projects'
@@ -117,7 +117,7 @@ export function offerAgentDefault(
 ): void {
   if (!settings || projectOverride || settings.agentDefaultsOffered.includes(config.agent)) return
   const candidate = defaultableConfig(config, servers)
-  if (sameConfig(candidate, defaultableConfig(settings.agentDefaults[config.agent], servers))) return
+  if (sameConfig(candidate, defaultableConfig(agentDefaultOf(settings.agentDefaults, config.agent), servers))) return
   offers.set(conversationId, candidate)
   emit()
 }

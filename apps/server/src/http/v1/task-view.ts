@@ -1,13 +1,13 @@
 import { conversationPath } from '@sillage/protocol'
 import type { ConversationRow } from '@sillage/db'
 import {
-  parseAgentConfig,
   type SillageEvent,
   type TaskActivityDto,
   type TaskDto,
   type TaskPendingDto,
   type TaskSummaryDto,
 } from '@sillage/protocol'
+import { readStoredConfig } from '../../conversations/stored-config.js'
 import type { EventLog } from '../../events/event-log.js'
 
 /**
@@ -165,7 +165,7 @@ export function taskToDto(log: EventLog, row: ConversationRow, baseUrl: string):
 
   return {
     ...taskToSummaryDto(row, baseUrl),
-    config: parseAgentConfig(row.config),
+    config: readStoredConfig('conversation', row.config),
     turns: log.count(row.id, 'turn.completed'),
     activity: row.status === 'running' ? activity : null,
     lastMessage,

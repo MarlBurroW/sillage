@@ -13,7 +13,6 @@ import {
   MAX_SCHEDULE_INTERVAL_MINUTES,
   MIN_SCHEDULE_DURATION_MINUTES,
   AUTOMATION_TEMPLATES,
-  agentKindSchema,
   nextScheduleRun,
   scheduleCadenceSchema,
   upcomingScheduleRuns,
@@ -26,13 +25,15 @@ import {
   type ScheduleOverlapPolicy,
   type ScheduledTaskDto,
 } from '@sillage/protocol'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentSelect } from '../AgentSelect'
 import { useAgentSettings } from '../chat/agent-settings'
 import { CheckSection } from './CheckSection'
 import { WindowsCadenceField, windowsCandidate, windowsDraftFrom, type WindowsDraft } from './WindowsCadenceField'
 import { GroupField } from './GroupField'
 import { DecisionSettingsField, decisionSettingsValid } from '../decisions/DecisionSettingsField'
 import { Banner, Button, Field, IconButton, Select, cx } from '../ui'
+import { agentLabel } from '../../lib/agent-identities'
+import { useConversationAgent } from '../../lib/agents'
 import { cronToHuman } from '../../lib/cron'
 import { deviceTimeZone, formatDayTime, fromLocalInput, toLocalInput } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
@@ -146,7 +147,8 @@ export function ScheduleDialog({
   // converting.
   const defaults = startingConfig(project ?? undefined, userSettings, agent)
   const config = edited?.agent === agent ? edited : defaults
-  const { groups, catalogError } = useAgentSettings({ config, onConfigChange: setEdited })
+  const { refusal, usable } = useConversationAgent(agent)
+  const { groups, catalogError } = useAgentSettings({ config, onConfigChange: setEdited, probeModels: usable })
 
   const cadence = useMemo((): ScheduleCadence | null => {
     if (trigger === 'webhook') return { kind: 'webhook' }
@@ -483,19 +485,11 @@ export function ScheduleDialog({
 
                 </>) : null}
                 {panel('agent', <>
-                  <Select
-                    label={t('draft.cli.legend')}
-                    value={agent}
-                    onChange={setAgent}
-                    options={agentKindSchema.options.map((value) => ({
-                      value,
-                      label: AGENT_LABELS[value],
-                      icon: <AgentIcon agent={value} size={16} />,
-                    }))}
-                  />
+                  <AgentSelect value={agent} onChange={setAgent} />
+                  {refusal ? <Banner>{refusal}</Banner> : null}
 
                   {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-4 empty:hidden sm:grid-cols-2">
                     {groups.map((group) => (
                       <GroupField key={group.key} group={group} />
                     ))}
@@ -544,7 +538,7 @@ export function ScheduleDialog({
             <footer className="flex shrink-0 flex-col gap-3 border-t border-line px-5 py-3">
               {mutation.isError ? <Banner>{mutation.error.message}</Banner> : null}
               {webhookCreation ? null : <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-faint">
-                <span>{AGENT_LABELS[agent]}{cadence ? ` · ${describeCadence(cadence, (expression) => cronToHuman(expression, locale()))}` : ''}</span>
+                <span>{agentLabel(agent)}{cadence ? ` · ${describeCadence(cadence, (expression) => cronToHuman(expression, locale()))}` : ''}</span>
                 {invalidSection ? <button type="button" className="text-accent underline underline-offset-2" onClick={() => {
                   setSection(invalidSection)
                   document.getElementById(`${sectionId}-${invalidSection}-tab`)?.focus()

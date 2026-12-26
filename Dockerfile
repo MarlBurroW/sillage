@@ -32,7 +32,8 @@ RUN SILLAGE_VERSION=$SILLAGE_VERSION pnpm build \
 # ---- runtime ----
 FROM node:22-bookworm-slim
 
-# git is essential (worktrees, diffs); tini reaps PTY children.
+# git is essential (worktrees, diffs); tini reaps PTY children; bzip2 opens the
+# archive of an agent added from the ACP registry, which Node cannot.
 #
 # Agent CLIs are not bundled: at 263/347 MB they made up 73% of image size,
 # increasing with each CLI. Sillage installs on demand through interface into
@@ -45,7 +46,7 @@ FROM node:22-bookworm-slim
 # emoji, and Unifont so that no script shows as empty boxes. 28 MB compressed in all.
 # Its sandbox needs an option of the container too: deploy/docker-compose.example.yml.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git ca-certificates openssh-client tini \
+ && apt-get install -y --no-install-recommends git ca-certificates openssh-client tini bzip2 \
       libasound2 libatk-bridge2.0-0 libatk1.0-0 libatspi2.0-0 libcairo2 libcups2 \
       libdbus-1-3 libdrm2 libgbm1 libglib2.0-0 libnspr4 libnss3 libpango-1.0-0 libx11-6 \
       libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \

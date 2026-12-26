@@ -4,7 +4,7 @@ import { AccountStep } from '../components/onboarding/AccountStep'
 import { AgentsStep } from '../components/onboarding/AgentsStep'
 import { WelcomeStep } from '../components/onboarding/WelcomeStep'
 import { OnboardingShell, type ShellStep, type StepGate, type StepProps } from '../components/onboarding/shell'
-import { AGENT_LABELS } from '../components/AgentIcon'
+import { agentLabel } from '../lib/agent-identities'
 import { useAppearanceSync } from '../lib/appearance-sync'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import { useInstance } from '../lib/instance'
@@ -143,7 +143,7 @@ export function OnboardingPage() {
       : current === 'welcome'
         ? t('onboarding.shell.start')
         : last && welcome.ready
-          ? welcome.agent ? t('onboarding.shell.welcome', { agent: AGENT_LABELS[welcome.agent] }) : t('onboarding.shell.finish')
+          ? welcome.agent ? t('onboarding.shell.welcome', { agent: agentLabel(welcome.agent) }) : t('onboarding.shell.finish')
           : t('onboarding.shell.continue')
 
   const Step = STEPS[current]

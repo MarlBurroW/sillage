@@ -36,7 +36,7 @@ Partir d'une carte du board suggère le worktree de la carte, ou une branche nom
 
 ### Reprendre une session lancée dans un terminal
 
-Pour Claude Code, OpenCode (2.x), Antigravity et Copilot, un brouillon dans le dossier du projet liste les sessions antérieures du CLI sous « Ou reprendre une session … ». Clique sur l'une d'elles pour l'adopter : Sillage ne copie rien et la conversation continue la même session. Évite de l'utiliser des deux côtés en même temps. La liste est masquée quand un worktree est sélectionné.
+Pour Claude Code, OpenCode (2.x), Antigravity, Copilot et les [agents ajoutés](added-agents.md) qui savent lister et rouvrir leurs sessions, un brouillon dans le dossier du projet liste les sessions antérieures de l'agent sous « Ou reprendre une session … ». Clique sur l'une d'elles pour l'adopter : Sillage ne copie rien et la conversation continue la même session. Évite de l'utiliser des deux côtés en même temps. La liste est masquée quand un worktree est sélectionné.
 
 ## Envoyer, mettre en file et infléchir
 

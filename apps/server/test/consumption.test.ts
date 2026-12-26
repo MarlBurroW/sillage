@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { benchmarkRuns, benchmarks, conversations, events, openDatabase, projects, runMigrations, turnUsage, users } from '@sillage/db'
-import type { ConsumptionReport, ConversationStatsDto, SillageEvent } from '@sillage/protocol'
+import type { AgentKind, ConsumptionReport, ConversationStatsDto, SillageEvent } from '@sillage/protocol'
 import { antigravityTurnTokens } from '../src/agents/antigravity/usage.js'
 import { runCostUsd } from '../src/benchmarks/cost.js'
 import { computeRunMetrics } from '../src/benchmarks/metrics.js'
@@ -47,7 +47,7 @@ function database(t: TestContext) {
   return db
 }
 
-function conversation(db: ReturnType<typeof database>, id: string, agent: 'claude' | 'codex' | 'antigravity', extra: Partial<typeof conversations.$inferInsert> = {}) {
+function conversation(db: ReturnType<typeof database>, id: string, agent: AgentKind, extra: Partial<typeof conversations.$inferInsert> = {}) {
   db.insert(conversations).values({ id, projectId: 'p', userId: 'alice', title: id, agent, status: 'idle', config: '{}', createdAt: 1, updatedAt: 1, ...extra } as typeof conversations.$inferInsert).run()
 }
 
@@ -424,6 +424,32 @@ test('the report prices groups, buckets them on the reader\'s calendar and names
   // Nothing recorded at all: an empty range rather than a bucket per day since 1970.
   db.delete(turnUsage).run()
   assert.deepEqual(consumptionReport(db, prices, { from: null, to: 5, timeZone: 'UTC' }, true).series, [])
+})
+
+test('an added agent that reports no tokens is named in the ranges it worked in, and never counts as zero', (t) => {
+  const db = database(t)
+  const recorder = new TurnUsageRecorder(db)
+  const answered = (id: string, agent: AgentKind, ts: number, event = completed(0, 0)) => {
+    conversation(db, id, agent)
+    db.insert(events).values({ conversationId: id, seq: 1, ts, type: event.type, payload: JSON.stringify(event) }).run()
+    recorder.observe(id, { seq: 1, ts, event }, undefined)
+  }
+  answered('silent', 'acp-goose', 100)
+  answered('again', 'acp-goose', 150)
+  answered('later', 'acp-kimi', 900)
+  // One that measures its turns belongs to the figures, like a built-in CLI that reported nothing does not.
+  answered('measured', 'acp-vibe', 100, completed(10, 20))
+  answered('unmeasured', 'acp-vibe', 110)
+  answered('codex', 'codex', 100)
+  conversation(db, 'opened', 'acp-opened')
+
+  const report = (from: number | null, to: number) => consumptionReport(db, catalog(db), { from, to, timeZone: 'UTC' }, true)
+  assert.deepEqual(report(0, 500).unreported, ['acp-goose'])
+  assert.deepEqual(report(500, 1000).unreported, ['acp-kimi'])
+  // Nothing recorded in the whole range, or a silent agent older than the first recorded turn.
+  assert.deepEqual(report(null, 1000).unreported!.toSorted(), ['acp-goose', 'acp-kimi'])
+  assert.deepEqual(report(0, 500).agents.map(({ agent }) => agent), ['acp-vibe'])
+  assert.equal(report(0, 500).sessions, 1)
 })
 
 test('the catalog ships prices, adopts fetched lists and keeps them through failures', async (t) => {

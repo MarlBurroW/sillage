@@ -180,6 +180,8 @@ test('editing a key affects connected clients and resumption; revocation still r
 
 test('legacy null policies preserve model freedom and configured budget caps cannot be raised', async (t) => {
   const h = await harness(t, { policy: null })
+  const discovered = (await h.app.inject({ url: '/api/v1/agents', headers: h.headers })).json()
+  assert.deepEqual([discovered.agents.map((entry: { agent: string }) => entry.agent), discovered.executionPolicy], [['claude', 'codex', 'opencode'], null])
   assert.equal((await h.post('/api/v1/projects/project/tasks', { prompt: 'Legacy', model: 'expensive', effort: 'high' })).statusCode, 201)
   h.db.update(apiTokens).set({ config: JSON.stringify({ ...h.initial, maxBudgetUsd: 1, maxTurns: 5 }) }).where(eq(apiTokens.id, h.token.id)).run()
   for (const config of [{ maxBudgetUsd: 2 }, { maxBudgetUsd: null }, { maxTurns: 6 }, { maxTurns: null }]) {

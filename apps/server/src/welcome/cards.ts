@@ -3,6 +3,7 @@ import { personalWorkspaceRoot } from '../conversations/personal-workspaces.js'
 import type { ConversationRow } from '@sillage/db'
 import {
   MAX_INSTRUCTIONS_CHARS,
+  agentDefaultOf,
   welcomeCardSchema,
   type InstanceProfile,
   type ResolveWelcomeCardBody,
@@ -18,7 +19,7 @@ import { instanceCapabilities } from '../instance/profile.js'
 import type { AppContext } from '../context.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { readUserSettings, writeOnboarding } from '../settings/user-settings.js'
-import { welcomeConfig } from './policy.js'
+import { readerConfig, welcomeConfig } from './policy.js'
 import { Refusal } from '../errors.js'
 
 type Requested = Extract<SillageEvent, { type: 'welcome.card_requested' }>
@@ -68,9 +69,9 @@ export class WelcomeConversations {
 
   /** The account's own defaults for the chosen CLI, made to ask before acting (`welcomeConfig`). */
   async start(userId: string, body: StartWelcomeBody): Promise<ConversationRow> {
+    const defaults = readerConfig(agentDefaultOf(readUserSettings(this.ctx.db, userId).agentDefaults, body.agent))
     this.sessions.assertCliEnabled(body.agent)
-    const defaults = readUserSettings(this.ctx.db, userId).agentDefaults[body.agent]
-    const config = welcomeConfig(await this.registry.adapter(body.agent).resolveDefaults(defaults))
+    const config = await this.registry.adapter(body.agent).resolveDefaults(welcomeConfig(defaults))
     const row = await createConversation({ db: this.ctx.db, sessions: this.sessions, events: this.events }, {
       projectId: null,
       workspaceRoot: personalWorkspaceRoot(this.ctx.config.paths.data),

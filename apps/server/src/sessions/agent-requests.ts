@@ -304,6 +304,12 @@ export class AgentRequests {
       const user = userId ? this.ctx.db.select().from(users).where(eq(users.id, userId)).get() : undefined
       if (!userId || !user) throw new Refusal('The requesting account no longer exists.')
 
+      if (request.kind === 'mcp_started') {
+        if (!conversation) throw new Refusal('Only the server of a session announces its start.')
+        this.sessions.sillageToolsStarted(conversation.id)
+        this.settle(request.id, 'Noted.', false)
+        return
+      }
       if (request.kind === 'rename_session') {
         if (!conversation) throw new Refusal('This tool only renames your own session.')
         const { title } = renameSessionBodySchema.parse(payload)

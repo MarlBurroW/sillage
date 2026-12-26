@@ -7,7 +7,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import { conversations, openDatabase, projects, runMigrations, sessionMessages, sessionWatches, users } from '@sillage/db'
-import { formatSessionMessage, parseSessionMessage } from '@sillage/protocol'
+import { DEFAULT_CLAUDE_CONFIG, formatSessionMessage, parseSessionMessage } from '@sillage/protocol'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import { SessionRelay } from '../src/sessions/session-relay.js'
 import { AppEvents } from '../src/events/app-events.js'
@@ -31,7 +31,7 @@ async function harness(t: TestContext) {
   }
   const conversation = (id: string, status: Status, projectId = 'project') =>
     db.insert(conversations).values({
-      id, projectId, userId: 'owner', title: `Session ${id}`, agent: 'claude', config: '{}', status,
+      id, projectId, userId: 'owner', title: `Session ${id}`, agent: 'claude', config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), status,
       createdAt: 1, updatedAt: Date.now(),
     }).run()
 
@@ -224,6 +224,31 @@ test('a person can deliver or discard a held message', async (t) => {
     .filter((event) => event.type === 'session_message.released')
     .map((event) => event.type === 'session_message.released' && [event.messageId, event.reason])
   assert.deepEqual(reasons, [['keep', 'delivered'], ['drop', 'discarded']])
+})
+
+test('the mailbox and the notices of a session a newer version saved wait for that version', async (t) => {
+  const { db, conversation, mcp, relay, calls, journal } = await harness(t)
+  conversation('a', 'idle')
+  conversation('b', 'idle')
+  // Six wakes, then a message held and announced, before the version changed.
+  for (let i = 0; i < 7; i++) mcp('a', 'send_session_message', { to: 'b', body: `message ${i}` })
+  await relay.sweep()
+  const config = (value: object) => db.update(conversations).set({ config: JSON.stringify(value) }).where(eq(conversations.id, 'b')).run()
+  config({ agent: 'claude', model: 7 })
+  mcp('a', 'send_session_message', { to: 'b', body: 'message 7' })
+  mcp('b', 'read_session_messages', {})
+  mcp('a', 'send_session_message', { to: 'b', body: 'message 8' })
+  const mailbox = () => db.select().from(sessionMessages).all()
+  const before = [mailbox(), journal('b')]
+
+  await relay.sweep()
+  assert.deepEqual([mailbox(), journal('b')], before)
+  assert.equal(calls.length, 6)
+
+  // That version is back: it holds the last message, and closes the notice of the one read meanwhile.
+  config(DEFAULT_CLAUDE_CONFIG)
+  await relay.sweep()
+  assert.deepEqual(journal('b').map((event) => event.type), ['session_message.held', 'session_message.held', 'session_message.released'])
 })
 
 test('a broadcast reaches only the sessions at work, and never wakes one', async (t) => {

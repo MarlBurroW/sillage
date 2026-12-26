@@ -7,7 +7,7 @@ import {
   OVERRIDABLE_CONFIG_FIELDS,
   PERMISSION_POSTURE,
   agentConfigSchema,
-  agentKindSchema,
+  builtinAgentSchema,
   defaultVariantLabel,
   effortOf,
   hasBudgetCap,
@@ -16,7 +16,8 @@ import {
   permissionPosture,
   withEffort,
   type AgentConfig,
-  type AgentKind,
+  type BuiltinAgent,
+  type BuiltinAgentConfig,
 } from '@sillage/protocol'
 import { describePermissions } from '../src/sessions/agent-requests-models.js'
 
@@ -27,9 +28,11 @@ import { describePermissions } from '../src/sessions/agent-requests-models.js'
  * CLI's representative configurations, except where a difference is listed and explained.
  */
 
+const parsed = (config: unknown) => agentConfigSchema.parse(config) as BuiltinAgentConfig
+
 // ---- Legacy readers ----------------------------------------------------------------------------
 
-function legacyIsPermissiveConfig(config: AgentConfig): boolean {
+function legacyIsPermissiveConfig(config: BuiltinAgentConfig): boolean {
   if (config.agent === 'claude') return config.permissionMode === 'bypassPermissions'
   if (config.agent === 'opencode') {
     return config.permissions.edit !== 'ask' && config.permissions.edit !== 'deny' &&
@@ -41,7 +44,7 @@ function legacyIsPermissiveConfig(config: AgentConfig): boolean {
   return config.askForApproval === 'never' || config.sandbox === 'danger-full-access'
 }
 
-function legacyDescribePermissions(config: AgentConfig): string | null {
+function legacyDescribePermissions(config: BuiltinAgentConfig): string | null {
   if (config.agent === 'claude' && config.permissionMode === 'manual') {
     return 'Permissions are manual, following project defaults: it will pause to ask the user before acting.'
   }
@@ -60,19 +63,19 @@ function legacyDescribePermissions(config: AgentConfig): string | null {
   return null
 }
 
-function legacyWithEffort(config: AgentConfig, effort: string): AgentConfig {
+function legacyWithEffort(config: BuiltinAgentConfig, effort: string): BuiltinAgentConfig {
   if (config.agent === 'claude') return { ...config, effort: effort as typeof config.effort }
   if (config.agent === 'codex' || config.agent === 'grok' || config.agent === 'antigravity' || config.agent === 'copilot') return { ...config, reasoningEffort: effort }
   return { ...config, variant: effort }
 }
 
-function legacyEffortOf(config: AgentConfig): string {
+function legacyEffortOf(config: BuiltinAgentConfig): string {
   if (config.agent === 'claude') return config.effort
   if (config.agent === 'opencode') return config.variant
   return config.reasoningEffort
 }
 
-function legacyVariantEffort(config: AgentConfig): string | null {
+function legacyVariantEffort(config: BuiltinAgentConfig): string | null {
   switch (config.agent) {
     case 'claude':
       return config.effort
@@ -87,10 +90,10 @@ function legacyVariantEffort(config: AgentConfig): string | null {
 }
 
 function legacyMergeAgentConfig(
-  base: AgentConfig,
+  base: BuiltinAgentConfig,
   override: Record<string, unknown> | undefined,
-): { config: AgentConfig; rejected: string[] } {
-  if (!override) return { config: agentConfigSchema.parse(base), rejected: [] }
+): { config: BuiltinAgentConfig; rejected: string[] } {
+  if (!override) return { config: parsed(base), rejected: [] }
 
   const allowed = OVERRIDABLE_CONFIG_FIELDS[base.agent]
   const rejected = Object.keys(override).filter((field) => !allowed.includes(field))
@@ -109,16 +112,16 @@ function legacyMergeAgentConfig(
   for (const field of allowed) {
     if (field in override) merged[field] = override[field]
   }
-  return { config: agentConfigSchema.parse(merged), rejected: [] }
+  return { config: parsed(merged), rejected: [] }
 }
 
 // ---- Representative configurations ------------------------------------------------------------
 
 /** Every value of every field a posture reads, crossed, on each CLI's default configuration. */
-function postureConfigs(): AgentConfig[] {
-  const configs: AgentConfig[] = []
-  const add = (agent: AgentKind, fields: Record<string, unknown>) =>
-    configs.push(agentConfigSchema.parse({ ...DEFAULT_CONFIGS[agent], ...fields }))
+function postureConfigs(): BuiltinAgentConfig[] {
+  const configs: BuiltinAgentConfig[] = []
+  const add = (agent: BuiltinAgent, fields: Record<string, unknown>) =>
+    configs.push(parsed({ ...DEFAULT_CONFIGS[agent], ...fields }))
   for (const permissionMode of ['manual', 'auto', 'acceptEdits', 'plan', 'dontAsk', 'bypassPermissions']) {
     add('claude', { permissionMode })
   }
@@ -147,14 +150,14 @@ function postureConfigs(): AgentConfig[] {
  * Antigravity had no sentence, though its `default` mode asks before tools; it is now said as
  * Grok's is.
  */
-function expectedDescriptionChange(config: AgentConfig): { from: string | null; to: string | null } | null {
+function expectedDescriptionChange(config: BuiltinAgentConfig): { from: string | null; to: string | null } | null {
   if (config.agent === 'antigravity' && config.permissionMode === 'default') {
     return { from: null, to: 'It will ask for user permission before writing or executing, following project defaults.' }
   }
   return null
 }
 
-const label = (config: AgentConfig) => JSON.stringify(config)
+const label = (config: BuiltinAgentConfig) => JSON.stringify(config)
 
 // ---- Permission posture ----------------------------------------------------------------------
 
@@ -191,7 +194,7 @@ test('both readings come from the posture, so they cannot disagree', () => {
 
 test('Codex: an asking policy without the sandbox still asks, yet needs tasks:autonomous', () => {
   const codex = (askForApproval: unknown, sandbox: string) =>
-    agentConfigSchema.parse({ ...DEFAULT_CONFIGS.codex, askForApproval, sandbox })
+    parsed({ ...DEFAULT_CONFIGS.codex, askForApproval, sandbox })
   const granular = { granular: { sandbox_approval: true, rules: true, skill_approval: true, request_permissions: true, mcp_elicitations: true } }
   // `untrusted` lets only commands it knows to be safe through, sandbox or not: the session stops
   // for the others, and the launching agent must hear it.
@@ -210,13 +213,13 @@ test('Codex: an asking policy without the sandbox still asks, yet needs tasks:au
 })
 
 test('every CLI has a posture row, and its default configuration asks', () => {
-  assert.deepEqual(Object.keys(PERMISSION_POSTURE).sort(), [...agentKindSchema.options].sort())
+  assert.deepEqual(Object.keys(PERMISSION_POSTURE).sort(), [...builtinAgentSchema.options].sort())
   // Sillage starts every CLI on the mode that asks before writing or executing.
-  for (const agent of agentKindSchema.options) assert.equal(permissionPosture(DEFAULT_CONFIGS[agent]), 'asks', agent)
+  for (const agent of builtinAgentSchema.options) assert.equal(permissionPosture(DEFAULT_CONFIGS[agent]), 'asks', agent)
 })
 
 test('Antigravity: default asks, auto_edit is partial, yolo is autonomous', () => {
-  const posture = (permissionMode: string) => permissionPosture(agentConfigSchema.parse({ ...DEFAULT_CONFIGS.antigravity, permissionMode }))
+  const posture = (permissionMode: string) => permissionPosture(parsed({ ...DEFAULT_CONFIGS.antigravity, permissionMode }))
   assert.equal(posture('default'), 'asks')
   assert.equal(posture('auto_edit'), 'mixed')
   assert.equal(posture('yolo'), 'autonomous')
@@ -225,11 +228,11 @@ test('Antigravity: default asks, auto_edit is partial, yolo is autonomous', () =
 // ---- Effort ------------------------------------------------------------------------------------
 
 /** Each CLI at the CLI's own effort (Claude has none: its levels are an enum) and at set levels. */
-function effortConfigs(): AgentConfig[] {
-  return agentKindSchema.options.flatMap((agent) =>
+function effortConfigs(): BuiltinAgentConfig[] {
+  return builtinAgentSchema.options.flatMap((agent) =>
     ['', 'low', 'high', 'max'].flatMap((effort) => {
-      const parsed = agentConfigSchema.safeParse(legacyWithEffort(DEFAULT_CONFIGS[agent], effort))
-      return parsed.success ? [parsed.data] : []
+      const result = agentConfigSchema.safeParse(legacyWithEffort(DEFAULT_CONFIGS[agent], effort))
+      return result.success ? [result.data as BuiltinAgentConfig] : []
     }))
 }
 
@@ -239,7 +242,7 @@ test('effortOf reads what every former reader read', () => {
     // Benchmarks, the session rows and the composer treated an empty effort as none.
     assert.equal(effortOf(config) || null, legacyVariantEffort(config), label(config))
   }
-  for (const agent of agentKindSchema.options) {
+  for (const agent of builtinAgentSchema.options) {
     assert.equal(effortOf(DEFAULT_CONFIGS[agent]), legacyEffortOf(DEFAULT_CONFIGS[agent]), agent)
     assert.equal(defaultVariantLabel({ ...DEFAULT_CONFIGS[agent], model: 'm' }), legacyVariantEffort(DEFAULT_CONFIGS[agent]) ? `m · ${legacyVariantEffort(DEFAULT_CONFIGS[agent])}` : 'm')
   }
@@ -255,7 +258,7 @@ test('withEffort writes where the former writer wrote, and only there', () => {
 })
 
 test('EFFORT_FIELD names a field each CLI configuration has', () => {
-  for (const agent of agentKindSchema.options) {
+  for (const agent of builtinAgentSchema.options) {
     assert.ok(EFFORT_FIELD[agent] in DEFAULT_CONFIGS[agent], agent)
     assert.equal(typeof (DEFAULT_CONFIGS[agent] as Record<string, unknown>)[EFFORT_FIELD[agent]], 'string', agent)
     // Callers of the task API may choose the effort, under its native name.
@@ -266,7 +269,7 @@ test('EFFORT_FIELD names a field each CLI configuration has', () => {
 // ---- Caps a request may only lower -------------------------------------------------------------
 
 test('LOWER_ONLY_CONFIG_FIELDS: overridable caps, the budget where the CLI has one', () => {
-  for (const agent of agentKindSchema.options) {
+  for (const agent of builtinAgentSchema.options) {
     const fields: readonly string[] = LOWER_ONLY_CONFIG_FIELDS[agent]
     for (const field of fields) {
       assert.ok(OVERRIDABLE_CONFIG_FIELDS[agent].includes(field), `${agent}.${field}`)
@@ -290,11 +293,11 @@ test('mergeAgentConfig answers as before for every CLI', () => {
     { maxBudgetUsd: 1, maxTurns: 30 },
     { permissionMode: 'bypassPermissions' },
   ]
-  const bases: AgentConfig[] = agentKindSchema.options.map((agent) => DEFAULT_CONFIGS[agent])
+  const bases: BuiltinAgentConfig[] = builtinAgentSchema.options.map((agent) => DEFAULT_CONFIGS[agent])
   bases.push(
-    agentConfigSchema.parse({ ...DEFAULT_CONFIGS.claude, maxBudgetUsd: 5, maxTurns: 10 }),
-    agentConfigSchema.parse({ ...DEFAULT_CONFIGS.claude, maxBudgetUsd: 5 }),
-    agentConfigSchema.parse({ ...DEFAULT_CONFIGS.claude, maxTurns: 10 }),
+    parsed({ ...DEFAULT_CONFIGS.claude, maxBudgetUsd: 5, maxTurns: 10 }),
+    parsed({ ...DEFAULT_CONFIGS.claude, maxBudgetUsd: 5 }),
+    parsed({ ...DEFAULT_CONFIGS.claude, maxTurns: 10 }),
   )
   const outcome = (run: () => { config: AgentConfig; rejected: string[] }) => {
     try {

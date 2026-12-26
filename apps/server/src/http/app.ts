@@ -39,6 +39,9 @@ import { registerScheduleRoutes } from './routes/schedules.js'
 import { registerActionRoutes } from './routes/actions.js'
 import { HOOKS_PREFIX, registerAutomationRoutes } from './routes/automations.js'
 import { registerAgentRoutes } from './routes/agents.js'
+import { registerAcpAgentRoutes } from './routes/acp-agents.js'
+import { registerAcpRegistryRoutes } from './routes/acp-registry.js'
+import { registerAcpSignInRoutes } from './routes/acp-sign-in.js'
 import { registerMcpRoutes } from './routes/mcp.js'
 import { MCP_PROXY_PREFIX, registerMcpOAuthRoutes } from '../mcp-oauth/routes.js'
 import { MCP_OAUTH_CALLBACK_PATH } from '../mcp-oauth/service.js'
@@ -140,7 +143,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   const {
     log, sessions, registry, attachments, terminals, push, secrets, gitCredentials, accounts, scheduler, relay, tasks,
     actions, automations, board, notifications, decisions, worktreeStatus, worktreeCleanup, benchmarkRunner, prices,
-    turnUsage, browsers, parakeet, previews, storage, mcpOAuth: oauth, userBrowsers, userBrowserOffers,
+    turnUsage, browsers, parakeet, previews, storage, mcpOAuth: oauth, userBrowsers, userBrowserOffers, acpAgents,
   } = services
   const ctx: AppContext = { db: services.db, config: services.config }
   const child = (subsystem: string) => services.logger.child({ subsystem })
@@ -260,7 +263,10 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   lifecycle.add({ name: 'cliInstaller', stop: () => cliInstaller.close() })
   const quotas = new QuotaBoard(ctx.db, log)
   lifecycle.add({ name: 'quotas', start: () => quotas.start(), stop: () => quotas.stop() })
-  registerAgentRoutes(app, ctx, { registry, installer: cliInstaller, accounts, prices, quotas })
+  registerAgentRoutes(app, ctx, { registry, installer: cliInstaller, acpAgents, accounts, prices, quotas })
+  registerAcpAgentRoutes(app, acpAgents)
+  registerAcpSignInRoutes(app, acpAgents)
+  registerAcpRegistryRoutes(app, acpAgents)
   registerQuotaRoutes(app, ctx, quotas, accounts)
   registerMcpRoutes(app, ctx, (serverId, formerProjectId) => sessions.reloadMcpServer(serverId, formerProjectId), { log, secrets, sessions }, oauth)
   await registerMcpOAuthRoutes(app, ctx, oauth, secrets, (serverId) => sessions.reloadMcpServer(serverId))

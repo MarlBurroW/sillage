@@ -10,7 +10,9 @@ import { newConversationPath, SEARCH_MIN_QUERY, sessionReference } from '@sillag
 import type { ProjectActionDto } from '@sillage/protocol'
 import { useQueryClient } from '@tanstack/react-query'
 import { actionView, useActions, useRunAction } from '../lib/actions'
+import { useAgentAvailability } from '../lib/agents'
 import { useCreateCard } from '../lib/cards'
+import { addedAgentPages } from '../lib/cli-settings'
 import { copyText } from '../lib/clipboard'
 import { saveDraft } from '../lib/composer-drafts'
 import { prefillComposer } from '../lib/composer-ref'
@@ -200,6 +202,7 @@ export function CommandPalette({
 
   const { data: user } = useCurrentUser()
   const { data: instance } = useInstance()
+  const { data: availability } = useAgentAvailability()
   const { data: projects } = useProjects()
   const { data: conversations } = useAllConversations()
   const { data: schedules } = useSchedules()
@@ -318,8 +321,8 @@ export function CommandPalette({
   }, [step])
 
   const settings = useMemo(
-    () => visibleSections(Boolean(user?.isAdmin), instance?.capabilities),
-    [user?.isAdmin, instance?.capabilities],
+    () => visibleSections(Boolean(user?.isAdmin), instance?.capabilities, addedAgentPages(availability?.agents)),
+    [user?.isAdmin, instance?.capabilities, availability],
   )
 
   const currentConversation = useMemo(

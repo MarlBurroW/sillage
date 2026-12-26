@@ -182,19 +182,17 @@ function parseList(raw, file) {
   return items
 }
 
-/* The app's i18n catalogs, read without TypeScript: each is one object literal (plus the export dialog's). */
+/* The app's i18n catalogs, read without TypeScript: each is one object literal, which spreads those of the files it imports. */
 
 function loadCatalog(lang) {
   const dir = new URL('apps/web/src/lib/i18n/', root)
-  const objectIn = (text, marker) => {
-    const start = text.indexOf('{', text.indexOf(marker))
-    const end = text.indexOf('\n}', start)
-    return text.slice(start, end + 2)
+  const load = (file, name) => {
+    const text = readFileSync(new URL(`${file}.ts`, dir), 'utf8')
+    const parts = [...text.matchAll(/^import \{ (\w+) \} from '\.\/([\w-]+)'/gm)].map(([, part, source]) => [part, load(source, part)])
+    const start = text.indexOf('{', text.indexOf(`export const ${name}`))
+    return vm.runInNewContext(`(${text.slice(start, text.indexOf('\n}', start) + 2)})`, Object.fromEntries(parts))
   }
-  const capital = lang[0].toUpperCase() + lang.slice(1)
-  const exported = vm.runInNewContext(`(${objectIn(readFileSync(new URL(`export-${lang}.ts`, dir), 'utf8'), `export const export${capital}`)})`)
-  const catalog = objectIn(readFileSync(new URL(`catalog-${lang}.ts`, dir), 'utf8'), `export const ${lang}`)
-  return vm.runInNewContext(`(${catalog.replace(`...export${capital}`, '...__exported')})`, { __exported: exported })
+  return load(`catalog-${lang}`, lang)
 }
 
 /* Interface references */

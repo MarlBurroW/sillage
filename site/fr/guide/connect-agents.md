@@ -11,7 +11,7 @@
 - Qui : Installer, mettre à jour et renouveler la connexion propre d’un CLI, un administrateur. Chacun ajoute ses propres comptes supplémentaires (voir agent-accounts) et règle ses propres défauts et la signature des commits de Claude Code. Activer ou désactiver un CLI, qui peut modifier le fichier de configuration de Sillage sur l’hôte.
 - Éditions : Desktop et Server
 
-Sillage ne réimplémente pas les agents : il lance les outils en ligne de commande (CLI) des éditeurs, sur la machine qui l’héberge. Les six CLI sont Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI. Cette page explique comment installer chacun, garder sa version alignée sur celle que Sillage attend et le connecter.
+Sillage ne réimplémente pas les agents : il lance les outils en ligne de commande (CLI) des éditeurs, sur la machine qui l’héberge. Les six CLI sont Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI. Un administrateur peut en ajouter d’autres : voir [added-agents](added-agents.md). Cette page explique comment installer chacun, garder sa version alignée sur celle que Sillage attend et le connecter.
 
 ## Ce que « installé » et « connecté » veulent dire
 

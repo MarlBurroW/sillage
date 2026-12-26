@@ -1,5 +1,5 @@
 ---
-source: f0b8cf4df4c5
+source: 111e3458f6f1
 title: Piloter Sillage depuis tes propres outils
 nav: API et MCP externe
 summary: Crée des jetons d’API, appelle l’API des tâches ou le catalogue d’outils partagé depuis des scripts, et connecte un CLI ou une application externe au serveur MCP de Sillage.
@@ -55,7 +55,9 @@ n’exposent pas l’app.
 7. Règle ce que les sessions qu’il lance peuvent utiliser : CLI, modèles et effort autorisés, un
    plafond de budget par session facultatif (Claude seulement, {{ui:apiTokens.policy.budget}}), et,
    sous {{ui:apiTokens.defaults.title}}, le CLI, le modèle, l’effort et les
-   {{ui:apiTokens.permission.label}} utilisés quand le client n’en choisit pas.
+   {{ui:apiTokens.permission.label}} utilisés quand le client n’en choisit pas. Les
+   [agents ajoutés par un administrateur](added-agents.md) sont à part, sous
+   {{ui:acp.agents.others}}, et désactivés au départ.
 8. Quand le jeton peut lancer des sessions, ouvre si tu veux {{ui:apiTokens.webhook.label}} :
    l’adresse est appelée quand une tâche se termine, se bloque sur une demande, échoue ou est
    arrêtée, et signée avec un secret affiché à la création.

@@ -27,6 +27,13 @@ mv docker-compose.example.yml docker-compose.yml   # then adjust the mounted pat
 docker compose up -d
 ```
 
+An agent [added by an administrator](guide/en/added-agents.md) is installed in the data
+volume too, but signs in and keeps its sessions in a folder of its own under `/home/node`,
+which no volume of the example keeps: `.config/goose` for goose, `.kimi-code` for Kimi
+Code, `.qwen` for Qwen Code. Create it on the host for the user 1000, then add it to
+`volumes`, as in `~/.config/goose:/home/node/.config/goose`. A key saved as a secret in
+Sillage needs none of this. The image has no `uv`, which a few of these agents need.
+
 Then open Sillage in your browser: with no account yet, it starts on the first-run
 tour, which creates the first account (admin) and walks you through agents,
 permissions, where instructions and memory live, your general instructions and
@@ -239,6 +246,7 @@ its own, listed in the [desktop guide](desktop.md). Back these up together:
 | `vapid.json` | the push notification keys: losing it unsubscribes every device |
 | `attachments/`, `conversation-outputs/`, `memory/`, `skill-library/`, `worktrees/` | files the database refers to |
 | `codex-accounts/`, `grok-accounts/`, `antigravity-accounts/`, `copilot-accounts/` | sign-ins of additional Codex, Grok, Antigravity and Copilot accounts |
+| `acp-agents/` | agents installed from the ACP registry: without it, install them again from their page |
 
 Do not copy `sillage.db` while the server writes to it: the copy can be torn.
 Either stop the server first, or take an online copy with SQLite, which is

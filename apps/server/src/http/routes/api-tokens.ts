@@ -5,20 +5,26 @@ import {
   createApiTokenBodySchema,
   isPermissiveConfig,
   updateApiTokenBodySchema,
+  type ApiExecutionPolicy,
   type CreatedApiTokenDto,
 } from '@sillage/protocol'
+import { assertKnownAgents } from '../../acp-agents/known.js'
 import type { AgentRegistry } from '../../agents/registry.js'
 import {
   apiTokenToDto,
+  assertTokenReadable,
   createApiToken,
   findApiToken,
   listApiTokens,
+  readExecutionPolicy,
 } from '../../auth/api-tokens.js'
 import type { AppContext } from '../context.js'
 import { assertExecutionAllowed } from '../v1/execution-policy.js'
 import { badRequest, conflict, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
 import { canReadProject } from '../../projects/access.js'
+
+const agentsAllowed = (policy: ApiExecutionPolicy | null) => policy?.agents.map((rule) => rule.agent) ?? []
 
 /**
  * API token administration, reserved for session cookies.
@@ -67,6 +73,7 @@ export function registerApiTokenRoutes(
       )
     }
     assertProjectsVisible(user.id, body.projectIds)
+    assertKnownAgents(ctx.db, agentsAllowed(body.executionPolicy))
 
     // Resolve `CLI_DEFAULT` once here, as when creating conversations:
     // the token then carries an explicit, stable configuration.
@@ -112,7 +119,10 @@ export function registerApiTokenRoutes(
     }
 
     if ('executionPolicy' in body) {
+      // New limits would erase what the newer version saved: this one only revokes.
+      assertTokenReadable(row)
       if (body.config.agent !== body.agent) throw badRequest('config_agent_mismatch', 'The configuration does not match the selected CLI.')
+      assertKnownAgents(ctx.db, agentsAllowed(body.executionPolicy), agentsAllowed(readExecutionPolicy(row)))
       const config = await registry.adapter(body.agent).resolveDefaults(body.config)
       if (isPermissiveConfig(config) && !(JSON.parse(row.scopes) as string[]).includes('tasks:autonomous')) {
         throw badRequest('config_requires_autonomous', 'A configuration without guardrails requires the tasks:autonomous scope.')

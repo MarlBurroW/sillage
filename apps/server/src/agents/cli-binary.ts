@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { accessSync, constants } from 'node:fs'
 import nodePath from 'node:path'
 import { promisify } from 'node:util'
-import { PREFERRED_CLI_RELEASES, compareCliVersions, isCompatibleVersion, type AgentAvailabilityDto, type AgentKind } from '@sillage/protocol'
+import { PREFERRED_CLI_RELEASES, builtinRow, compareCliVersions, isCompatibleVersion, type AgentAvailabilityDto, type AgentKind, type BuiltinAgent } from '@sillage/protocol'
 import { CachedProbe } from './cached-probe.js'
 import { DomainError } from '../errors.js'
 import { launchOf } from './launch.js'
@@ -206,11 +206,11 @@ export class CliBinary {
 
   /** Only default executable names resolve to the package Sillage installs. */
   get installable(): boolean {
-    const names: Record<AgentKind, string> = {
+    const names: Record<BuiltinAgent, string> = {
       claude: 'claude', codex: 'codex', opencode: 'opencode', grok: 'grok', copilot: 'copilot',
       antigravity: process.platform === 'win32' ? 'agy_acp_server.exe' : 'agy_acp_server.par',
     }
-    return this.enabled && names[this.kind] === this.configured
+    return this.enabled && builtinRow(names, this.kind) === this.configured
   }
 
   /** Screen-visible state. Do not probe configuration-disabled agents: launching explicitly excluded CLIs wastes work, and 'missing' misstates why they are unavailable. */

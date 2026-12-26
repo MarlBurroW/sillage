@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { gitHostSchema, type AgentKind, type SillageEvent } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
-import { ghReceivesSillageToken } from '../git-credential/session-env.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { GITHUB_HOST } from './github.js'
 import type { GitCredentialStore } from './store.js'
@@ -56,10 +55,10 @@ export function remoteHost(remote: string): string {
 export class GitAccessRequests {
   constructor(
     private readonly log: EventLog,
-    private readonly sessions: Pick<SessionManager, 'sendMessage' | 'notifyRequest' | 'releaseRunner'>,
+    private readonly sessions: Pick<SessionManager, 'sendMessage' | 'notifyRequest' | 'releaseRunner' | 'ghGetsToken'>,
     private readonly credentials: Pick<GitCredentialStore, 'resolve'>,
     /** Whether a session's `gh` takes its token from Git access; depends on the machine, so tests set it. */
-    private readonly ghGetsToken: (agent: AgentKind) => boolean = (agent) => ghReceivesSillageToken(agent),
+    private readonly ghGetsToken: (agent: AgentKind) => boolean = (agent) => sessions.ghGetsToken(agent),
     private readonly logger: Logger = subsystemLogger('git-access'),
   ) {}
 

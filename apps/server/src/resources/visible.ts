@@ -34,11 +34,15 @@ export function visibleConsumers(raw: RawConsumer[], options: {
       else hidden.push(entry)
       continue
     }
-    const seen = entry.processIds.map((id) => processes.get(id)).find((dto) => dto !== undefined)
+    const shown = entry.processIds.flatMap((id) => processes.get(id) ?? [])
+    const [seen] = shown
     if (!seen) { hidden.push(entry); continue }
+    // Named as Services names it to the account: a member does not read the program of an added agent.
+    const launcher = shown.findLast((dto) => dto.kind === 'launcher')?.name
     consumers.push({
       ...base,
-      name: entry.kind === 'session' ? seen.conversationTitle ?? entry.name : entry.name,
+      name: entry.kind === 'session' ? seen.conversationTitle ?? launcher ?? entry.name : entry.name,
+      detail: launcher ?? entry.detail,
       agent: seen.conversationId ? options.agents.get(seen.conversationId) ?? null : null,
       projectId: seen.projectId, projectName: seen.projectName, conversationId: seen.conversationId,
     })

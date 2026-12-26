@@ -1,4 +1,5 @@
 export * from './events.js'
+export * from './acp-agents.js'
 export * from './turn-outcome.js'
 export * from './agent-config.js'
 export * from './config-descriptors.js'

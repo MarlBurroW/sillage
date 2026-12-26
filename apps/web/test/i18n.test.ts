@@ -73,7 +73,7 @@ const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const SOURCES = ['apps/web/src', 'apps/server/src', 'packages/protocol/src', 'scripts', 'docs/prototypes']
 
 /** Where the keys are defined, not read. */
-const DEFINITIONS = /^apps\/web\/src\/lib\/i18n\/(?:(?:catalog|export)-\w+\.ts$|prototypes\/)/
+const DEFINITIONS = /^apps\/web\/src\/lib\/i18n\/(?:(?:catalog|export|acp-[a-z-]+)-\w+\.ts$|prototypes\/)/
 
 const GUIDE = 'docs/guide'
 
