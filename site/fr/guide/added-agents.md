@@ -119,7 +119,7 @@ En décembre 2026, sur Linux seulement :
 
 | Ce que nous avons fait | Agents |
 | --- | --- |
-| De vraies conversations, avec une clé et le même modèle pour les trois : outils, autorisations, images, arrêt, suite après un redémarrage | Kimi Code 2.11.0, goose 1.64.0, Qwen Code 0.31.1 |
+| De vraies conversations, avec une clé et le même modèle pour les trois : outils, autorisations, images, arrêt, suite après un redémarrage ou une mise à jour, reprise d’une session antérieure | Kimi Code 2.11.0, goose 1.64.0, Qwen Code 0.31.1 |
 | Démarrés, sans jamais envoyer de message | Cline, DeepAgents, Factory Droid, fast-agent, Gemini CLI, GLM Agent, Junie, Poolside, siGit Code, Stakpak |
 | Installés, mais inutilisables tels quels | pi ACP, qui a besoin du programme `pi` sur la machine, et Minion Code, qui n’a pas démarré |
 | Seule leur fiche dans le registre a été lue | Tous les autres |

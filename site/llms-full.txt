@@ -800,7 +800,7 @@ In December 2026, on Linux only:
 
 | What we did | Agents |
 | --- | --- |
-| Real conversations, with a key and the same model for the three: tools, permissions, images, stopping, going on after a restart | Kimi Code 2.11.0, goose 1.64.0, Qwen Code 0.31.1 |
+| Real conversations, with a key and the same model for the three: tools, permissions, images, stopping, going on after a restart or an update, taking over an earlier session | Kimi Code 2.11.0, goose 1.64.0, Qwen Code 0.31.1 |
 | Started, without ever sending a message | Cline, DeepAgents, Factory Droid, fast-agent, Gemini CLI, GLM Agent, Junie, Poolside, siGit Code, Stakpak |
 | Installed, but not usable as they came | pi ACP, which needs the `pi` program on the machine, and Minion Code, which did not start |
 | Only read their entry in the registry | All the others |

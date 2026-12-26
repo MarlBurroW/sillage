@@ -1112,27 +1112,34 @@ and `acp-errors-{en,fr}.ts`, spread into the catalogs like `export-{en,fr}.ts`.
 
 ## Not yet verified
 
-Three agents ran real turns, on Linux x64, on 25 December 2026: Kimi Code 2.11.0, goose 1.64.0 and Qwen Code
-0.31.1, all with kimi-k2.7-code. Observed with the three: streaming, tools, a permission allowed once, always
-and refused, a Stop during a command, an image, Sillage's MCP server started and one of its tools called, a
-session reopened with its history, one it had lost carried over, a turn cut by a restart and resumed, a wrong key.
-With kimi and qwen, a question by form, which goose does not have. With kimi alone, steering, which the two others
-do not announce. In several of these turns 27 agents ran at once, around 500 MB each.
+Three agents ran real turns, on Linux x64, on 25 and 26 December 2026: Kimi Code 2.11.0, goose 1.64.0 and Qwen
+Code 0.31.1, all with kimi-k2.7-code, all installed by Sillage from the registry. The last run was on the code as it
+is described here. Observed with the three: streaming, tools, a permission allowed once, always and refused, a Stop
+during a command, an image, Sillage's MCP server started and one of its tools called, a session reopened with its
+history, one it had lost carried over, a turn cut by a killed server and resumed, a wrong key, an address that
+answers nothing, a session listed, imported and continued, one deleted by `session/delete`. With kimi and qwen, a
+question by form, which goose does not have. With kimi alone, steering, which the two others do not announce. In
+several of these turns 27 agents ran at once, around 500 MB each.
+
+In the interface, on the same day: a permission of goose allowed on a desktop, one of qwen refused on a phone, and a
+question of qwen shown, not answered there; goose installed again from its page after its folder had disappeared;
+qwen updated from 0.31.0 to 0.31.1 while a turn ran, which ended on the former version, then brought back, its
+conversation going on each time; kimi removed, its conversation still readable, then restored and continued.
 
 Not observed with them:
 
-- the card, voice and the tools with the choices as they are told now: these were built on the frames of those
-  turns, that the scripted agent sends again, and no real agent has yet been answered through them;
+- voice, `reply_session` and the task API answering a permission with the agent's own choices: only the scripted
+  agent was answered that way;
 - a permission of kimi for an edit, whose `diff` comes from its sources; the review of a plan by qwen, whose
   choices come from its sources too; what qwen writes for "Always Allow for user";
+- the import of a session begun in the agent's own terminal: those imported had been begun by Sillage;
 - the other answers to a steering.
 
 For every other agent, these rest on the specification or on the scripted agent: streaming, tools,
 permissions and cancellation of a real turn; steering, which pi-acp announces too; reopening a session that
-has history. For all: `usage` that counts a whole turn; `session/delete`; a URL elicitation from a real
-agent; whether cline, pi-acp and deepagents start their MCP servers at the first message; every real
-sign-in; whether an option set by Sillage becomes the agent's own default; the list and the import of a session begun
-outside Sillage, whose replay was only recorded on goose sessions that Sillage had begun. An agent that gives
+has history; listing, importing and deleting one. For all: `usage` that counts a whole turn; a URL elicitation
+from a real agent; whether cline, pi-acp and deepagents start their MCP servers at the first message; every real
+sign-in; whether an option set by Sillage becomes the agent's own default. An agent that gives
 again, after a restart, the start of an earlier message as a title is not recognised, unless Sillage's words are
 in it.
 
