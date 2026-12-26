@@ -92,6 +92,7 @@ export const queryKeys = {
   })),
   reviewGuides: family('review-guides', (root) => ({
     ofConversation: (id: string) => [...root, 'list', id] as const,
+    ofPull: ({ owner, name, number }: PullRequestRef) => [...root, 'pull', owner, name, number] as const,
     detail: (id: string) => [...root, 'detail', id] as const,
   })),
   actions: family('actions', () => ({})),

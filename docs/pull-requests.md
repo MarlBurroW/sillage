@@ -112,7 +112,7 @@ delivery paths. Server tests live in `apps/server/test/pull-request-watch.test.t
 ## Reading and reviewing
 
 The Pull requests view is separate from watches: it reads and answers GitHub for a person, starts no
-agent and stores nothing. Its lists follow the account's own `github.com` credential, so project
+agent by itself and stores nothing but the guided reviews asked for (below). Its lists follow the account's own `github.com` credential, so project
 access only decides which repositories the "All" list covers and which project a row belongs to.
 
 `PullRequestReader` (`apps/server/src/pull-requests/reader.ts`) holds the GitHub calls,
@@ -126,3 +126,24 @@ access only decides which repositories the "All" list covers and which project a
 - A review carries the commit that was read. Approving or merging another head is refused with
   `pull_request_moved`. Line remarks live in the browser's storage until sent.
 - `scripts/fake-github-pulls.mjs` scripts the whole of it for `pnpm test:pull-requests-ui`.
+
+## Guided review of a pull request
+
+`ReviewGuideService.createPull` (`apps/server/src/review-guides`) reuses the reader, the tools and the
+steps of a conversation's guided review. What differs:
+
+- **The commits** come from `refs/pull/<n>/head` of the base repository, where GitHub keeps a fork's
+  too, fetched with the account's token into the project's clone. The temporary references live under
+  `refs/sillage/fetch/<guide>` and go once the two trees are pinned under
+  `refs/sillage/reviews/pulls/<guide>`. No branch, no worktree, nothing checked out: a stranger's code
+  is never run, and its hooks, instructions and settings never reach the reader's CLI.
+- **The change** starts at the merge base, like GitHub's own diff, and its paths start at the
+  repository's root even for a project in one of its folders. The remarks therefore share the files'
+  drafts (`remarksKeyOf`) and leave with the same review.
+- **The code around it** is not on disk at that version: `read_review_change` with `whole` returns any
+  file as the pull request leaves it.
+- **The author is not trusted.** The description is quoted as material to judge, without the HTML
+  comments GitHub hides from the person.
+- **The guide belongs to the account** (`review_guides.user_id`), not to the project's members, and is
+  lost with access to the project. A new one replaces it; after 90 days the next guide asked for drops
+  it. `head` tells the page whether commits arrived since.

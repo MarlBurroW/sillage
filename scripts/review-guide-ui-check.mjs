@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { chmod, copyFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { readerTool } from './checks/review-reader.mjs'
 import { DEMO_LOGIN, disabledAgents, freePort, startStack, translator, waitReady } from './checks/harness.mjs'
 
 // Guided reviews end to end, without a model: a scripted Grok holds each turn open, the check edits
@@ -101,21 +102,7 @@ async function instance(profile, webRoot) {
   const project = await api('POST', '/api/projects', { name: 'Nimbus Mobile', workspacePath, visibility: 'private' })
   const tree = await api('POST', `/api/projects/${project.id}/worktrees`, { name: 'feat/login-throttle' })
 
-  /** One call to the reader's own MCP server, settled by the running daemon. */
-  const tool = async (writerId, name, args) => {
-    const child = spawn(process.execPath, [join(root, 'apps/server/src/mcp/sillage-mcp.mjs')], {
-      env: { ...env, SILLAGE_MCP_DB: join(data, 'sillage.db'), SILLAGE_MCP_PROJECT: project.id, SILLAGE_MCP_CONVERSATION: writerId, SILLAGE_MCP_REVIEW: '1' },
-    })
-    let out = ''
-    child.stdout.on('data', (chunk) => { out += chunk })
-    child.stderr.on('data', (chunk) => { child.diagnostics = (child.diagnostics ?? '') + chunk })
-    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })}\n`)
-    await until(`${name} (${child.diagnostics ?? ''})`, () => out.includes('\n'))
-    child.kill()
-    const { result, error } = JSON.parse(out)
-    assert.ok(result && !result.isError, JSON.stringify(result ?? error))
-    return result.content[0].text
-  }
+  const tool = readerTool({ env, data, projectId: project.id })
   const capture = async (name) => {
     await page.evaluate(() => document.fonts.ready)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Layout overflow in ${name}`)

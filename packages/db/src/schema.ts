@@ -2746,13 +2746,17 @@ export const reviewGuides = sqliteTable(
   'review_guides',
   {
     id: text('id').primaryKey(),
-    /** The conversation whose changes are reviewed, and which receives the remarks. */
-    conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
+    /** The conversation whose changes are reviewed, and which receives the remarks. Null for a pull request. */
+    conversationId: text('conversation_id').references(() => conversations.id, { onDelete: 'cascade' }),
+    /** For a pull request only: the account reading it, alone to see the guide, and the project whose clone holds the commits. */
+    userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
     /** The reading session. No reference: the row is written first, so the session starts knowing its role. */
     writerId: text('writer_id').notNull(),
     target: text('target', { mode: 'json' }).$type<ReviewTarget>().notNull(),
     branch: text('branch'),
     base: text('base'),
+    head: text('head'),
     agent: text('agent').$type<AgentKind>().notNull(),
     model: text('model').notNull(),
     state: text('state').$type<ReviewGuideState>().notNull(),
@@ -2764,7 +2768,7 @@ export const reviewGuides = sqliteTable(
     read: text('read', { mode: 'json' }).$type<number[]>().notNull(),
     createdAt: integer('created_at').notNull(),
   },
-  (t) => [index('review_guides_conversation').on(t.conversationId, t.createdAt), uniqueIndex('review_guides_writer').on(t.writerId)],
+  (t) => [index('review_guides_conversation').on(t.conversationId, t.createdAt), index('review_guides_user').on(t.userId, t.createdAt), uniqueIndex('review_guides_writer').on(t.writerId)],
 )
 export type ReviewGuideRow = typeof reviewGuides.$inferSelect
 

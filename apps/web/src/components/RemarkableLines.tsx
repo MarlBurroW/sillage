@@ -12,25 +12,25 @@ export interface Remarking {
   remarks: ReviewRemarks
   /** Absent for those who can only read. */
   save?: (path: string, line: DiffLine, comment: string) => void
+  /** What was already said about a line, shown under it. */
+  said?: (path: string, line: DiffLine) => ReactNode
 }
 
 /**
  * Lines of a diff the reader can remark on, one press per line, as the guided review and a pull
  * request's files show them.
  */
-export function RemarkableLines({ path, lines, remarking, divided, said }: {
+export function RemarkableLines({ path, lines, remarking, divided }: {
   path: string
   lines: DiffLine[]
   remarking: Remarking
   divided: boolean
-  /** What was already said about a line, shown under it. */
-  said?: (line: DiffLine) => ReactNode
 }) {
   const t = useTranslate()
   const ready = useHighlighterReady()
   const language = ready ? languageFromPath(path) : ''
   const [editing, setEditing] = useState<string | null>(null)
-  const { remarks, save } = remarking
+  const { remarks, save, said } = remarking
 
   return (
     // A container, so that a remark keeps the visible width while the code scrolls under it.
@@ -60,7 +60,7 @@ export function RemarkableLines({ path, lines, remarking, divided, said }: {
                   {code}
                 </button>
               ) : <div className={cx('flex', tone)}>{code}</div>}
-              {said?.(line)}
+              {said?.(path, line)}
               {editing === key ? (
                 <RemarkEditor
                   initial={remark?.comment ?? ''}

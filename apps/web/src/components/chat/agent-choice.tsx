@@ -15,7 +15,7 @@ import { acpSettings } from './cli-settings/acp'
 import { ModelField } from '../schedule/GroupField'
 
 /** CLI, model and account for a session started from another one: a handoff, a guided review. */
-export function useAgentChoice(source: ConversationDto, candidates: readonly AgentKind[], open: boolean) {
+export function useAgentChoice(source: Pick<ConversationDto, 'projectId'>, candidates: readonly AgentKind[], open: boolean) {
   const t = useTranslate()
   const { data: availability } = useAgentAvailability()
   const { data: projects } = useProjects()

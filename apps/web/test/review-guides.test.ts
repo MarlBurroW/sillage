@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { ReviewGuideDto } from '@sillage/protocol'
 import './helpers/storage'
 import { parseUnifiedDiff } from '../src/lib/diff'
+import type { ConversationGuide } from '../src/lib/review-guides'
 
 // The status socket, reached through the features hook, registers page listeners when it loads.
 Object.assign(globalThis, {
@@ -37,7 +37,7 @@ test('a removed line and the new line of the same number keep separate remarks',
 
 test('a guide being rewritten comes before the one it replaces', () => {
   const target = { scope: 'turn', turnKey: 'k' } as const
-  const guides = [{ id: 'new', target }, { id: 'old', target }, { id: 'branch', target: { scope: 'branch', path: '/t' } }] as unknown as ReviewGuideDto[]
+  const guides = [{ id: 'new', target }, { id: 'old', target }, { id: 'branch', target: { scope: 'branch', path: '/t' } }] as unknown as ConversationGuide[]
   assert.equal(guideOf(guides, target)?.id, 'new')
   guides[0]!.state = 'failed'
   assert.equal(guideOf(guides, target)?.id, 'old')
@@ -50,8 +50,8 @@ test('unsent remarks survive a new review of the same change', () => {
   const change = { conversationId: 'c', target: { scope: 'branch', path: '/t' } } as const
   const line = hunks[0]!.lines[3]!
   const remarks = { [remarkKey('a.ts', line)]: { path: 'a.ts', line, comment: 'Why?' } }
-  storeRemarks(guideRemarksKey({ ...change, id: 'first' } as ReviewGuideDto), remarks)
-  assert.deepEqual(readRemarks(guideRemarksKey({ ...change, id: 'second' } as ReviewGuideDto)), remarks)
+  storeRemarks(guideRemarksKey({ ...change, id: 'first' } as ConversationGuide), remarks)
+  assert.deepEqual(readRemarks(guideRemarksKey({ ...change, id: 'second' } as ConversationGuide)), remarks)
   assert.deepEqual(readRemarks(guideRemarksKey({ ...change, target: { scope: 'branch', path: '/other' } })), {})
   // The number now holds other code: the remark must not show under it.
   assert.notEqual(remarkKey('a.ts', line), remarkKey('a.ts', { ...line, text: 'else' }))

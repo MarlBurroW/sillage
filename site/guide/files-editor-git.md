@@ -93,7 +93,7 @@ Each citation waits above the composer with a field for an optional comment: sev
 
 ## Review a change step by step
 
-A guided review has a second agent read a change and order it into steps, most important first, so that you start with what matters rather than with the first file in the list. It works for one turn and for a whole worktree, with any of the six CLIs, in project conversations inside a Git repository.
+A guided review has a second agent read a change and order it into steps, most important first, so that you start with what matters rather than with the first file in the list. It works for one turn and for a whole worktree, with any of the six CLIs, in project conversations inside a Git repository. For a colleague's work, see [Review GitHub pull requests](review-pull-requests.md).
 
 1. Click **Guided review** on the turn's line in the thread, or **Start a guided review** in the worktree bar above it. For a worktree, the change is everything its branch adds to the default branch, uncommitted files included.
 2. Choose who reads: CLI, model and account. The review uses that account's quota, so Sillage never starts one by itself.

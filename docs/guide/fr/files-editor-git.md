@@ -1,5 +1,5 @@
 ---
-source: f3e7d7a444e4
+source: edddba3cee70
 title: Parcourir les fichiers, éditer le code et relire les changements Git
 nav: Fichiers, éditeur et Git
 summary: Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.
@@ -95,7 +95,7 @@ Chaque citation attend au-dessus du composeur avec un champ pour un commentaire 
 
 ## Relire un changement étape par étape
 
-Pour une revue guidée, un second agent lit un changement et le range en étapes, la plus importante d’abord : tu commences par ce qui compte, pas par le premier fichier de la liste. Elle marche pour un tour ou pour un worktree entier, avec chacun des six CLI, dans les conversations de projet d’un dépôt Git.
+Pour une revue guidée, un second agent lit un changement et le range en étapes, la plus importante d’abord : tu commences par ce qui compte, pas par le premier fichier de la liste. Elle marche pour un tour ou pour un worktree entier, avec chacun des six CLI, dans les conversations de projet d’un dépôt Git. Pour le travail d’un collègue, voir [Relire les pull requests GitHub](review-pull-requests.md).
 
 1. Clique sur {{ui:review.title}} sur la ligne du tour dans le fil, ou sur {{ui:review.launch.action}} dans la barre du worktree au-dessus. Pour un worktree, le changement est tout ce que sa branche ajoute à la branche par défaut, fichiers non commités compris.
 2. Choisis qui lit : CLI, modèle et compte. La revue consomme le quota de ce compte, donc Sillage n’en lance jamais une de lui-même.

@@ -898,12 +898,13 @@ const TOOLS = [
   },
   {
     name: 'read_review_change',
-    description: 'Read the change this guided review is about. Without `path`, lists the changed files. With `path`, returns that file\'s diff with line numbers, to cite in publish_review_guide.',
+    description: 'Read the change this guided review is about. Without `path`, lists the changed files. With `path`, returns that file\'s diff with line numbers, to cite in publish_review_guide. With `path` and `whole`, returns any file of the repository in full, as the change leaves it.',
     inputSchema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'A changed file, exactly as listed.' },
-        offset: { type: 'integer', description: 'Where to continue a long diff, as given by the previous call.' },
+        path: { type: 'string', description: 'A changed file, exactly as listed. With `whole`, any file, named the same way.' },
+        whole: { type: 'boolean', description: 'The whole file rather than its diff: the code around a change, or a file it does not touch.' },
+        offset: { type: 'integer', description: 'Where to continue a long answer, as given by the previous call.' },
       },
       additionalProperties: false,
     },

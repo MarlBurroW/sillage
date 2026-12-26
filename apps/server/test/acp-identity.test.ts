@@ -290,8 +290,10 @@ test('the migration only adds to a database that has every earlier one', (t) => 
   const journalPath = join(earlier, 'meta/_journal.json')
   const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: { tag: string }[] }
   const added = journal.entries.findIndex(({ tag }) => readFileSync(join(MIGRATIONS, `${tag}.sql`), 'utf8').includes('CREATE TABLE `acp_agents`'))
-  journal.entries = journal.entries.slice(0, added)
-  writeFileSync(journalPath, JSON.stringify(journal))
+  // Up to the last migration of that work: a later one may well rebuild a table of its own.
+  const through = journal.entries.findLastIndex(({ tag }) => /acp_agents|instructions_sent/.test(readFileSync(join(MIGRATIONS, `${tag}.sql`), 'utf8')))
+  const upTo = (count: number) => writeFileSync(journalPath, JSON.stringify({ ...journal, entries: journal.entries.slice(0, count) }))
+  upTo(added)
 
   const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
   t.after(() => { sqlite.close(); rmSync(dir, { recursive: true, force: true }) })
@@ -306,7 +308,8 @@ test('the migration only adds to a database that has every earlier one', (t) => 
   const before = { tables: tables(), conversations: rows('conversations') as object[], resumes: rows('restart_resumes') }
   assert.ok(before.tables.some(({ name }) => name === 'restart_resumes') && !before.tables.some(({ name }) => name === 'acp_agents'))
 
-  runMigrations(db, MIGRATIONS)
+  upTo(through + 1)
+  runMigrations(db, earlier)
   const after = new Map(tables().map(({ name, sql }) => [name, sql]))
   for (const { name, sql } of before.tables) if (name !== 'conversations') assert.equal(after.get(name), sql, name)
   assert.deepEqual(rows('restart_resumes'), before.resumes)

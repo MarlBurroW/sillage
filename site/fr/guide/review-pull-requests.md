@@ -37,6 +37,21 @@ Un projet dont l’`origin` est sur GitHub a aussi une vue **Pull requests** sou
 
 Une revue porte sur le commit que tu as lu. Si de nouveaux commits arrivent entre-temps, Sillage refuse de les approuver sans lecture. Une remarque dont la ligne a changé part dans le message.
 
+## Faire ordonner la lecture par un agent
+
+Sur une grosse pull request, **Revue guidée** la fait d’abord lire par un agent, qui la range en étapes, la plus importante d’abord. La revue reste la tienne.
+
+1. Ouvre l’onglet **Revue guidée** et clique sur **Lancer une revue guidée**.
+2. Choisis qui lit : un des six CLI, un modèle et un compte. La revue consomme le quota de ce compte, donc Sillage n’en lance jamais une de lui-même.
+3. Lis les étapes, clique sur des lignes pour écrire des remarques, et passe à la suite avec **Marquer comme lu**. L’onglet compte les étapes lues.
+
+Ce sont les mêmes remarques que dans **Fichiers** : elles partent ensemble quand tu cliques sur **Terminer ma revue**. Si de nouveaux commits arrivent, le guide le signale et propose **Refaire la revue**.
+
+Le lecteur a besoin du code : le dépôt doit être un projet dans Sillage, et un jeton à accès fin doit pouvoir en lire le contenu. Sillage récupère les commits dans le clone de ce projet, ceux d’un fork aussi. Il ne touche ni à tes fichiers ni à tes branches, ne crée pas de worktree et n’exécute rien de ce code. Toi seul vois le guide. Ceux de plus de trois mois sont effacés quand tu en lances un autre.
+
+> [!WARNING]
+> Une pull request peut contenir un texte écrit pour tromper un agent. Le lecteur a pour consigne de ne pas le suivre, et Sillage refuse ses modifications et toute commande pour laquelle son CLI demande une permission. Avec OpenCode, Grok, Copilot et Antigravity, une règle que tu as ajoutée pour toujours autoriser une commande peut encore la laisser passer. Pour la pull request d’un inconnu, préfère Claude Code ou Codex.
+
 ## Fusionner les tiennes
 
 Sur ta propre pull request, **Fusionner** demande confirmation, puis laisse GitHub appliquer les règles, la méthode et la file de fusion du dépôt. Le bouton demande un droit d’écriture et reste inactif pour un brouillon ou un conflit. Quand une session suit la pull request, **Ouvrir la session**, en haut, y mène.

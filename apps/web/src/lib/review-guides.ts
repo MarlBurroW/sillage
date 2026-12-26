@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useSyncExternalStore } from 'react'
 import type {
-  CheckpointFile, ConversationDto, CreateReviewGuideBody, ReviewExcerpt, ReviewGuideDetailDto, ReviewGuideDto, ReviewTarget,
+  CheckpointFile, ConversationDto, ConversationReviewTarget, CreatePullReviewGuideBody, CreateReviewGuideBody, PullRequestRef, ReviewExcerpt,
+  ReviewGuideDetailDto, ReviewGuideDto,
 } from '@sillage/protocol'
 import { api } from './api'
 import type { DiffHunk, DiffLine } from './diff'
@@ -11,13 +12,26 @@ import { queryKeys } from './query-keys'
 
 /** Guided reviews: a change ordered into steps by an agent that did not write it. */
 
+/** One about a conversation's work, as opposed to a pull request's. */
+export type ConversationGuide = ReviewGuideDto & { conversationId: string; target: ConversationReviewTarget }
+
 export function useReviewGuides(conversation: Pick<ConversationDto, 'id' | 'projectId'> | null | undefined) {
   const available = useFeature('git')
   const id = conversation?.id ?? ''
   return useQuery({
     queryKey: queryKeys.reviewGuides.ofConversation(id),
-    queryFn: ({ signal }) => api.get<ReviewGuideDto[]>(`/api/conversations/${id}/review-guides`, signal),
+    queryFn: ({ signal }) => api.get<ConversationGuide[]>(`/api/conversations/${id}/review-guides`, signal),
     enabled: available && Boolean(conversation?.projectId),
+    staleTime: 15_000,
+  })
+}
+
+const pullGuides = ({ owner, name, number }: PullRequestRef) => `/api/pull-requests/${owner}/${name}/${number}/review-guides`
+
+export function usePullReviewGuides(ref: PullRequestRef) {
+  return useQuery({
+    queryKey: queryKeys.reviewGuides.ofPull(ref),
+    queryFn: ({ signal }) => api.get<ReviewGuideDto[]>(pullGuides(ref), signal),
     staleTime: 15_000,
   })
 }
@@ -43,48 +57,61 @@ export function useReviewFileDiff(guideId: string, path: string) {
 export function useCreateReviewGuide(conversationId: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (body: CreateReviewGuideBody) => api.post<ReviewGuideDto>(`/api/conversations/${conversationId}/review-guides`, body),
+    mutationFn: (body: CreateReviewGuideBody) => api.post<ConversationGuide>(`/api/conversations/${conversationId}/review-guides`, body),
     onSuccess: (guide) => {
-      client.setQueryData<ReviewGuideDto[]>(queryKeys.reviewGuides.ofConversation(conversationId), (list = []) => [guide, ...list.filter((entry) => entry.id !== guide.id)])
+      client.setQueryData<ConversationGuide[]>(queryKeys.reviewGuides.ofConversation(conversationId), (list = []) => [guide, ...list.filter((entry) => entry.id !== guide.id)])
       showReviewGuide(guide.id)
     },
   })
 }
 
-export function useMarkReviewRead(guide: Pick<ReviewGuideDto, 'id' | 'conversationId'>) {
+export function useCreatePullReviewGuide(ref: PullRequestRef) {
   const client = useQueryClient()
-  const list = queryKeys.reviewGuides.ofConversation(guide.conversationId)
   return useMutation({
-    mutationFn: (read: number[]) => api.patch<void>(`/api/review-guides/${guide.id}`, { read }),
+    mutationFn: (body: CreatePullReviewGuideBody) => api.post<ReviewGuideDto>(pullGuides(ref), body),
+    onSuccess: (guide) => {
+      client.setQueryData<ReviewGuideDto[]>(queryKeys.reviewGuides.ofPull(ref), (list = []) => [guide, ...list.filter((entry) => entry.id !== guide.id)])
+    },
+  })
+}
+
+export function useMarkReviewRead({ id, conversationId, target }: Pick<ReviewGuideDto, 'id' | 'conversationId' | 'target'>) {
+  const client = useQueryClient()
+  const list = target.scope === 'pull' ? queryKeys.reviewGuides.ofPull(target) : queryKeys.reviewGuides.ofConversation(conversationId ?? '')
+  return useMutation({
+    mutationFn: (read: number[]) => api.patch<void>(`/api/review-guides/${id}`, { read }),
     // At once: the next step opens on the same click.
-    onMutate: (read) => client.setQueryData<ReviewGuideDto[]>(list, (entries) => entries?.map((entry) => (entry.id === guide.id ? { ...entry, read } : entry))),
+    onMutate: (read) => client.setQueryData<ReviewGuideDto[]>(list, (entries) => entries?.map((entry) => (entry.id === id ? { ...entry, read } : entry))),
     onError: () => client.invalidateQueries({ queryKey: list }),
   })
 }
 
-export function sameReviewTarget(a: ReviewTarget, b: ReviewTarget): boolean {
+export function sameReviewTarget(a: ConversationReviewTarget, b: ConversationReviewTarget): boolean {
   return a.scope === 'turn' ? b.scope === 'turn' && a.turnKey === b.turnKey : b.scope === 'branch' && a.path === b.path
 }
 
 /**
- * The list is newest first: a guide being rewritten comes before the one it replaces. A rewrite
- * that failed does not: the earlier guide is still good.
+ * Which of one change's guides to show. The list is newest first: a guide being rewritten comes
+ * before the one it replaces. A rewrite that failed does not: the earlier guide is still good.
  */
-export function guideOf(guides: ReviewGuideDto[] | undefined, target: ReviewTarget): ReviewGuideDto | null {
-  const matching = guides?.filter((guide) => sameReviewTarget(guide.target, target)) ?? []
-  return matching.find((guide) => guide.state !== 'failed') ?? matching[0] ?? null
+export function currentGuide<Guide extends ReviewGuideDto>(guides: Guide[] | undefined): Guide | null {
+  return guides?.find((guide) => guide.state !== 'failed') ?? guides?.[0] ?? null
+}
+
+export function guideOf(guides: ConversationGuide[] | undefined, target: ConversationReviewTarget): ConversationGuide | null {
+  return currentGuide(guides?.filter((guide) => sameReviewTarget(guide.target, target)))
 }
 
 /** Change waiting for the launch dialog, asked from the thread, the worktree bar, the palette or the guide itself. */
-let request: ReviewTarget | null = null
+let request: ConversationReviewTarget | null = null
 const listeners = new Set<() => void>()
 
-export function requestReview(target: ReviewTarget | null): void {
+export function requestReview(target: ConversationReviewTarget | null): void {
   request = target
   for (const listener of listeners) listener()
 }
 
-export function useReviewRequest(): ReviewTarget | null {
+export function useReviewRequest(): ConversationReviewTarget | null {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener)
@@ -99,7 +126,7 @@ export function useReviewRequest(): ReviewTarget | null {
  * One action wherever a change shows: open its guide, or offer to have one written. Null where it
  * would lead nowhere: a personal discussion, the Git feature off, a reader with no guide to open.
  */
-export function useReviewAction(conversation: ConversationDto): (target: ReviewTarget) => { guide: ReviewGuideDto | null; open: () => void } | null {
+export function useReviewAction(conversation: ConversationDto): (target: ConversationReviewTarget) => { guide: ConversationGuide | null; open: () => void } | null {
   const available = useFeature('git') && conversation.projectId !== null
   const { data } = useReviewGuides(conversation)
   const { isOwner } = conversation
@@ -135,5 +162,5 @@ export function sumFiles(files: CheckpointFile[]): { added: number; removed: num
 }
 
 /** By change rather than by guide: a new review of the same change must not lose what was not sent yet. */
-export const guideRemarksKey = ({ conversationId, target }: Pick<ReviewGuideDto, 'conversationId' | 'target'>) =>
+export const guideRemarksKey = ({ conversationId, target }: Pick<ConversationGuide, 'conversationId' | 'target'>) =>
   `sillage.review.${conversationId}.${target.scope === 'turn' ? target.turnKey : target.path}`

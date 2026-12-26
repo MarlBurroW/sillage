@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { MobileNavigationButton } from '../components/MobileNavigation'
 import { PullDiscussion } from '../components/pulls/PullDiscussion'
-import { initiallyOpen, PullFiles } from '../components/pulls/PullFiles'
+import { initiallyOpen, PullFiles, useSaidOnLines } from '../components/pulls/PullFiles'
+import { PullGuide } from '../components/pulls/PullGuide'
 import { GitHubNeeded, PullList } from '../components/pulls/PullList'
 import { usePullSearch } from '../components/pulls/PullSearch'
 import { ReviewDialog } from '../components/pulls/ReviewDialog'
@@ -18,6 +19,7 @@ import { useTranslate } from '../lib/i18n'
 import {
   pullRefOf, remarksKeyOf, useMergePullRequest, useOpenPullRequests, usePullRequest, usePullRequestFiles, usePullRequestSession,
 } from '../lib/pull-request-inbox'
+import { currentGuide, usePullReviewGuides } from '../lib/review-guides'
 import { useNavColumnFolded } from '../lib/sidebar'
 import { useMediaQuery } from '../lib/viewport'
 
@@ -131,7 +133,10 @@ function PullRequest({ refOf, projectId, back }: { refOf: PullRequestRef; projec
   const { data: pull, error, refetch } = usePullRequest(refOf)
   const files = usePullRequestFiles(refOf, pull?.head)
   const session = usePullRequestSession({ repo: `${refOf.owner}/${refOf.name}`, number: refOf.number })
-  const [tab, setTab] = useState<'talk' | 'files'>('talk')
+  const [tab, setTab] = useState<'talk' | 'guide' | 'files'>('talk')
+  const guides = usePullReviewGuides(refOf)
+  const guide = currentGuide(guides.data)
+  const said = useSaidOnLines(pull?.entries, refOf)
   const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map())
   const [remarks, setRemarks] = useState(() => readRemarks(remarksKeyOf(refOf)))
   const [finishing, setFinishing] = useState(false)
@@ -167,6 +172,7 @@ function PullRequest({ refOf, projectId, back }: { refOf: PullRequestRef; projec
   const open = new Set(files.data?.files.map((file) => file.path).filter(isOpen))
   const count = Object.keys(remarks).length
   const active = pull.state === 'open'
+  const remarking = { remarks, save: active ? save : undefined, said }
 
   return (
     <Frame back={back} title={<>{pull.title} {number}</>}
@@ -202,12 +208,18 @@ function PullRequest({ refOf, projectId, back }: { refOf: PullRequestRef; projec
       ) : null}>
       <div ref={panel}>
         <Tabs label={`#${pull.number}`} value={tab} onChange={setTab} tabs={[
-          { value: 'talk', label: t('pulls.talk') }, { value: 'files', label: `${t('pulls.files')} ${pull.files}` },
+          { value: 'talk', label: t('pulls.talk') },
+          // Once merged, the base holds the change: there is nothing left to compare.
+          ...(active || guide ? [{ value: 'guide' as const, label: guide?.state === 'ready' ? `${t('review.title')} ${guide.read.length}/${guide.steps.length}` : t('review.title') }] : []),
+          { value: 'files', label: `${t('pulls.files')} ${pull.files}` },
         ]}>
           {tab === 'talk' ? (
             <PullDiscussion pull={pull} refOf={refOf} onFile={(path) => { setToggled(new Map(toggled).set(path, true)); setTab('files'); setTarget(path) }} />
+          ) : tab === 'guide' ? (
+            guides.isPending ? <Loading /> : guides.error ? <div className="px-4 md:px-6"><Banner>{guides.error.message}</Banner></div>
+              : <PullGuide pull={pull} refOf={refOf} guide={guide} remarking={remarking} />
           ) : files.data ? (
-            <PullFiles pull={pull} refOf={refOf} files={files.data} open={open} remarking={{ remarks, save: active ? save : undefined }}
+            <PullFiles pull={pull} files={files.data} open={open} remarking={remarking}
               onToggle={(path) => setToggled((current) => new Map(current).set(path, !(current.get(path) ?? defaults.has(path))))} />
           ) : files.error ? <div className="px-4 md:px-6"><Banner>{files.error.message}</Banner></div> : <Loading />}
         </Tabs>

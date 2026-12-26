@@ -118,6 +118,7 @@
     "test:tool-styles-ui": "node scripts/tool-styles-ui-check.mjs",
     "test:thinking-ui": "node scripts/thinking-ui-check.mjs",
     "test:review-guide-ui": "node scripts/review-guide-ui-check.mjs",
+    "test:pull-request-guide-ui": "node scripts/pull-request-guide-ui-check.mjs",
     "test:pull-requests-ui": "node scripts/pull-requests-ui-check.mjs",
     "test:pr-watch-ui": "node scripts/pr-watch-ui-check.mjs",
     "test:worktrees-ui": "node scripts/worktree-status-ui-check.mjs",

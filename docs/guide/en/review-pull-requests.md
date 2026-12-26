@@ -5,7 +5,7 @@ summary: Find the pull requests that await your review across all your repositor
 who: Each account reads and answers with its own GitHub token, so you see what GitHub shows you and reviews go out under your name.
 editions: [desktop, server]
 where: ["{{ui:pulls.title}} | /pulls", "{{ui:shell.project.views > pulls.title}} | /p/:project/pulls", "{{ui:settings.title > settings.section.git}} | /settings/git"]
-keywords: [github, pull request, PR, review, code review, approve, request changes, merge, line comment, colleagues, SSO, token]
+keywords: [github, pull request, PR, review, code review, guided review, approve, request changes, merge, line comment, colleagues, SSO, token]
 related: [pull-requests, secrets-and-git, projects, features]
 ---
 
@@ -37,6 +37,21 @@ A project whose `origin` is on GitHub also has a {{ui:pulls.title}} view under i
 4. Click {{ui:pulls.finish}}, add a message if you wish, then choose {{ui:pulls.choice.comment}}, {{ui:pulls.choice.approve}} or {{ui:pulls.choice.requestChanges}}. GitHub wants a message for the last one.
 
 A review is attached to the commit you read. If new commits arrive meanwhile, Sillage refuses to approve them unread. A remark whose line has changed goes in the message instead.
+
+## Have an agent order the reading
+
+On a large pull request, {{ui:review.title}} has an agent read it first and order it into steps, most important first. You still write the review.
+
+1. Open the {{ui:review.title}} tab and click {{ui:review.launch.action}}.
+2. Choose who reads: one of the six CLIs, a model and an account. The review uses that account's quota, so Sillage never starts one by itself.
+3. Read the steps, click lines to write remarks, and use {{ui:review.read.mark}} to move on. The tab counts the steps you have read.
+
+These are the same remarks as in {{ui:pulls.files}}: they leave together when you click {{ui:pulls.finish}}. If new commits arrive, the guide says so and offers {{ui:review.again}}.
+
+The reader needs the code, so the repository must be a project in Sillage, and a fine-grained token must be able to read its contents. Sillage fetches the commits into that project's clone, a fork's too. It changes neither your files nor your branches, creates no worktree and runs none of the code. Only you see the guide. Guides older than three months are cleared when you start another.
+
+> [!WARNING]
+> A pull request can hold text written to mislead an agent. The reader is told not to follow it, and Sillage refuses its edits and any command its CLI asks permission for. With OpenCode, Grok, Copilot and Antigravity, a rule you added yourself to always allow a command may still let it run. For a stranger's pull request, prefer Claude Code or Codex.
 
 ## Merge your own
 

@@ -342,8 +342,8 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   const decisions = new DecisionService(ctx, sessions, notifications, child('decisions'))
   const pullRequests = new PullRequestWatchService(db, log, sessions, gitCredentials, notifications, { events, logger: child('pull-requests') })
   const pullRequestInbox = new PullRequestInbox(db, gitCredentials)
-  // Guided reviews of a conversation's changes, written by read-only sessions.
-  const reviewGuides = new ReviewGuideService(ctx, { sessions, events, registry, log, notifications, logger: child('review-guides') })
+  // Guided reviews of a conversation's changes or of a pull request, written by read-only sessions.
+  const reviewGuides = new ReviewGuideService(ctx, { sessions, events, registry, log, notifications, pulls: pullRequestInbox, logger: child('review-guides') })
   // Sessions stopped by a usage limit: one notification, and a resume after the reset when the
   // account allows it.
   const usageLimits = new UsageLimitResumeService(db, log, sessions, notifications, child('usage-limits'))

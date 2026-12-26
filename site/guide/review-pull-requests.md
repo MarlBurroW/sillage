@@ -37,6 +37,21 @@ A project whose `origin` is on GitHub also has a **Pull requests** view under it
 
 A review is attached to the commit you read. If new commits arrive meanwhile, Sillage refuses to approve them unread. A remark whose line has changed goes in the message instead.
 
+## Have an agent order the reading
+
+On a large pull request, **Guided review** has an agent read it first and order it into steps, most important first. You still write the review.
+
+1. Open the **Guided review** tab and click **Start a guided review**.
+2. Choose who reads: one of the six CLIs, a model and an account. The review uses that account's quota, so Sillage never starts one by itself.
+3. Read the steps, click lines to write remarks, and use **Mark as read** to move on. The tab counts the steps you have read.
+
+These are the same remarks as in **Files**: they leave together when you click **Finish my review**. If new commits arrive, the guide says so and offers **Review again**.
+
+The reader needs the code, so the repository must be a project in Sillage, and a fine-grained token must be able to read its contents. Sillage fetches the commits into that project's clone, a fork's too. It changes neither your files nor your branches, creates no worktree and runs none of the code. Only you see the guide. Guides older than three months are cleared when you start another.
+
+> [!WARNING]
+> A pull request can hold text written to mislead an agent. The reader is told not to follow it, and Sillage refuses its edits and any command its CLI asks permission for. With OpenCode, Grok, Copilot and Antigravity, a rule you added yourself to always allow a command may still let it run. For a stranger's pull request, prefer Claude Code or Codex.
+
 ## Merge your own
 
 On your own pull request, **Merge** asks for confirmation, then lets GitHub apply the repository's rules, method and merge queue. The button needs write access, and stays off for a draft or a conflict. When a session follows the pull request, **Open session** at the top leads to it.

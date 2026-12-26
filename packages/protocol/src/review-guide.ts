@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { agentConfigSchema } from './agent-config.js'
 import type { AgentKind, CheckpointFile } from './events.js'
+import type { PullRequestRef } from './pull-requests.js'
 
 /**
  * Guided review (card 361): an agent that did not write the change reads it and orders it into
@@ -47,15 +48,21 @@ export const reviewTargetSchema = z.discriminatedUnion('scope', [
   z.object({ scope: z.literal('turn'), turnKey: z.string().regex(/^[0-9a-f-]{8,64}$/) }),
   z.object({ scope: z.literal('branch'), path: z.string().min(1).max(4096) }),
 ])
-export type ReviewTarget = z.infer<typeof reviewTargetSchema>
+export type ConversationReviewTarget = z.infer<typeof reviewTargetSchema>
+/** Someone's pull request: it belongs to no conversation, but to the account that reads it. */
+export type PullReviewTarget = { scope: 'pull' } & PullRequestRef
+export type ReviewTarget = ConversationReviewTarget | PullReviewTarget
 
-export const createReviewGuideBodySchema = z.object({
-  target: reviewTargetSchema,
+/** A pull request is named by the address: only the reader is left to choose. */
+export const createPullReviewGuideBodySchema = z.object({
   /** CLI, model and account of the reader. Sillage replaces its permissions: it only reads. */
   config: agentConfigSchema,
   /** Title of the reading session, in the interface's language. */
   title: z.string().trim().min(1).max(200),
 })
+export type CreatePullReviewGuideBody = z.input<typeof createPullReviewGuideBodySchema>
+
+export const createReviewGuideBodySchema = createPullReviewGuideBodySchema.extend({ target: reviewTargetSchema })
 export type CreateReviewGuideBody = z.input<typeof createReviewGuideBodySchema>
 
 export const readReviewStepsBodySchema = z.object({
@@ -64,13 +71,16 @@ export const readReviewStepsBodySchema = z.object({
 
 export interface ReviewGuideDto {
   id: string
-  conversationId: string
+  /** Null for a pull request. */
+  conversationId: string | null
   /** The reading session, null once deleted. */
   writerId: string | null
   target: ReviewTarget
   /** Branch reviewed and the base it is compared with; null for a turn. */
   branch: string | null
   base: string | null
+  /** A pull request's commit when the guide was asked for: another one means it moved since. */
+  head: string | null
   agent: AgentKind
   model: string
   state: ReviewGuideState
@@ -84,6 +94,9 @@ export interface ReviewGuideDto {
 }
 
 export interface ReviewGuideDetailDto extends ReviewGuideDto {
-  /** The branch moved since the guide was written. A turn never does: it is a snapshot. */
+  /**
+   * The branch moved since the guide was written. A turn never does: it is a snapshot. For a pull
+   * request, only GitHub knows: compare `head`.
+   */
   stale: boolean
 }
