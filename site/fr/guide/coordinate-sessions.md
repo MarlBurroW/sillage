@@ -48,7 +48,9 @@ Une session lancée par un agent apparaît dans la liste des sessions comme les 
 
 Dans le fil du destinataire, un message d’une autre session porte la mention **Message de la session**,
 une annonce **Annonce de la session**, et un avis de fin **Fin de travail de la session**. Un message qui
-attend la fin d’un tour en cours s’affiche dans la file avec le titre de l’expéditeur.
+attend la fin d’un tour en cours s’affiche dans la file avec le titre de l’expéditeur. Tant qu’une
+session attend ta réponse (une permission, une question, un plan), les messages des autres sessions
+attendent aussi : ils rejoignent son tour dès que tu as répondu.
 
 Sillage arrête les conversations qui s’emballent. Un message qui réveillerait une session au repos est
 retenu quand il répond à une chaîne de six réponses ou plus, ou quand d’autres sessions ont déjà

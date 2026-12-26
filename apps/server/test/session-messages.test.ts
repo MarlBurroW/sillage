@@ -124,7 +124,7 @@ test('wakes are capped, held messages show in the thread once, and the tool read
   conversation('b', 'idle')
 
   for (let i = 0; i < 6; i++) mcp('a', 'send_session_message', { to: 'b', body: `message ${i}` })
-  await relay.sweep()
+  for (let i = 0; i < 6; i++) await relay.sweep()
   assert.equal(calls.length, 6)
 
   // Senders learn during send, not afterward.
@@ -152,7 +152,7 @@ test('a held message to a deleted session no longer fails every sweep', async (t
   conversation('a', 'idle')
   conversation('b', 'idle')
   for (let i = 0; i < 7; i++) mcp('a', 'send_session_message', { to: 'b', body: `message ${i}` })
-  await relay.sweep()
+  for (let i = 0; i < 7; i++) await relay.sweep()
   const held = db.select().from(sessionMessages).all().filter((row) => row.heldAt !== null)
   assert.equal(held.length, 1)
 
@@ -173,7 +173,7 @@ test('deleting a session settles its mailbox', async (t) => {
   conversation('b', 'idle')
   conversation('c', 'running')
   for (let i = 0; i < 7; i++) mcp('a', 'send_session_message', { to: 'b', body: `message ${i}` })
-  await relay.sweep()
+  for (let i = 0; i < 7; i++) await relay.sweep()
   // Only a working session can be watched.
   setStatus('b', 'running')
   assert.ok(!mcp('b', 'notify_when_done', { session: 'c' }).isError)
@@ -319,6 +319,52 @@ test('a steer that misses the turn falls back to an ordinary message', async (t)
   assert.equal(calls.length, 1)
   assert.equal(calls[0]!.kind, 'send')
   assert.equal(db.select().from(sessionMessages).get()!.deliveredVia, 'queue')
+})
+
+test('messages wait while the recipient awaits a person, then are steered into its turn', async (t) => {
+  const { db, conversation, mcp, relay, calls, setStatus } = await harness(t)
+  conversation('a', 'running')
+  conversation('b', 'awaiting_input')
+  // Announcements reach a session awaiting a person only when it also has work in the background.
+  db.update(conversations).set({ backgroundCount: 1 }).where(eq(conversations.id, 'b')).run()
+
+  assert.match(mcp('a', 'send_session_message', { to: 'b', body: 'one' }).content[0]!.text, /awaiting a user reply/)
+  mcp('a', 'broadcast_session_message', { body: 'two' })
+  await relay.sweep()
+  assert.equal(calls.length, 0, 'not queued behind the end of the turn')
+  assert.ok(db.select().from(sessionMessages).all().every((row) => row.deliveredAt === null))
+
+  setStatus('b', 'running')
+  await relay.sweep()
+  assert.deepEqual(calls.map((call) => [call.kind, call.to]), [['steer', 'b'], ['steer', 'b']])
+})
+
+test('a mailbox waiting for a person neither blocks the others nor outlives its deadline', async (t) => {
+  const { db, conversation, relay, calls } = await harness(t)
+  conversation('a', 'idle')
+  conversation('b', 'awaiting_input')
+  conversation('c', 'running')
+  const insert = (id: string, to: string, createdAt: number) =>
+    db.insert(sessionMessages).values({ id, projectId: 'project', fromConversationId: 'a', toConversationId: to, body: id, createdAt }).run()
+  insert('old', 'b', Date.now() - 25 * 3600_000)
+  for (let i = 0; i < 100; i++) insert(`b${i}`, 'b', Date.now() - 1000)
+  insert('c0', 'c', Date.now())
+
+  await relay.sweep()
+  assert.deepEqual(calls.map((call) => call.to), ['c'])
+  assert.equal(db.select().from(sessionMessages).where(eq(sessionMessages.id, 'old')).get()!.deliveredVia, 'expired')
+})
+
+test('messages reaching an idle session together share the turn the first one opens', async (t) => {
+  const { conversation, mcp, relay, calls, setStatus } = await harness(t)
+  conversation('a', 'running')
+  conversation('b', 'idle')
+  for (const body of ['one', 'two', 'three']) mcp('a', 'send_session_message', { to: 'b', body })
+
+  await relay.sweep()
+  setStatus('b', 'running')
+  await relay.sweep()
+  assert.deepEqual(calls.map((call) => call.kind), ['send', 'steer', 'steer'])
 })
 
 test('the envelope survives quotes and a body that quotes the tag', () => {

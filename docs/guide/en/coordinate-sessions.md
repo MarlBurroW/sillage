@@ -48,7 +48,9 @@ back to the session that wrote the brief.
 
 In the recipient's thread, a message from another session is marked {{ui:message.peer.from}}, an
 announcement {{ui:message.peer.broadcast}}, and a completion notice {{ui:message.peer.done}}. A
-message waiting behind a running turn shows in the queue with the sender's title.
+message waiting behind a running turn shows in the queue with the sender's title. While a session
+waits for your answer (a permission, a question, a plan), messages from other sessions wait too:
+they join its turn as soon as you have answered.
 
 Sillage stops runaway conversations. A message that would wake an idle session is held when it
 answers a chain of six or more replies, or when other sessions have already woken that session six

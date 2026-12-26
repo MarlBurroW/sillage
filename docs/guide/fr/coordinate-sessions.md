@@ -1,5 +1,5 @@
 ---
-source: a76babf629c3
+source: 1552cf24b7a2
 title: Faire travailler des sessions ensemble
 nav: Sessions qui coopèrent
 summary: Laisse une session écrire à une autre, attendre qu’elle ait fini, déléguer du travail à une nouvelle session et atteindre tes autres projets.
@@ -52,7 +52,9 @@ Une session lancée par un agent apparaît dans la liste des sessions comme les 
 
 Dans le fil du destinataire, un message d’une autre session porte la mention {{ui:message.peer.from}},
 une annonce {{ui:message.peer.broadcast}}, et un avis de fin {{ui:message.peer.done}}. Un message qui
-attend la fin d’un tour en cours s’affiche dans la file avec le titre de l’expéditeur.
+attend la fin d’un tour en cours s’affiche dans la file avec le titre de l’expéditeur. Tant qu’une
+session attend ta réponse (une permission, une question, un plan), les messages des autres sessions
+attendent aussi : ils rejoignent son tour dès que tu as répondu.
 
 Sillage arrête les conversations qui s’emballent. Un message qui réveillerait une session au repos est
 retenu quand il répond à une chaîne de six réponses ou plus, ou quand d’autres sessions ont déjà
