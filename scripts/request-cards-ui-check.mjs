@@ -262,60 +262,59 @@ try {
 
   // Tall windows: the longest cards must fit whole, clear of the header and composer.
   const VIEWS = { desktop: { viewport: { width: 1440, height: 2000 } }, phone: { viewport: { width: 390, height: 2000 }, isMobile: true, hasTouch: true } }
-  for (const theme of ['dark', 'light']) {
-    for (const [view, options] of Object.entries(VIEWS)) {
-      const { context, show } = await open({ theme, ...options })
-      let frame
-      for (const fixture of fixtures) {
-        const name = `${fixture.card.key} ${fixture.state} (${view}, ${theme})`
-        const card = await show(fixture)
-        const seen = await card.evaluate(measure)
-        const { x, y, width, height } = await card.boundingBox()
-        await card.page().screenshot({ path: join(shots, `${fixture.card.key}-${fixture.state}-${view}-${theme}.png`), clip: { x: Math.max(0, x - 12), y: Math.max(0, y - 12), width: Math.min(width + 24, options.viewport.width), height: height + 36 } })
-        // One box and one header for all.
-        frame ??= seen.frame
-        assert.deepEqual(seen.frame, frame, `${name}: frame`)
-        assert.equal(seen.overflow, false, `${name}: page overflow`)
-        assert.deepEqual(seen.strays, [], `${name}: content outside the card's edges`)
-        assert.equal(seen.edge, 0, `${name}: content starts on the card's edge`)
-        assert.deepEqual(seen.paragraphs, [], `${name}: long explanations belong behind the info icon`)
-        // The rim says an answer is expected, and nothing else.
-        assert.equal(seen.awaiting, fixture.state === 'pending', `${name}: rim`)
-        assert.equal(seen.layers, fixture.state === 'pending' ? 3 : 1, `${name}: rim, glow and surface`)
-        if (fixture.state !== 'pending') {
-          assert.equal(seen.buttons.length, 0, `${name}: no answer left to give`)
-          assert.equal(seen.badge?.positive, fixture.state === 'answer', `${name}: badge ${JSON.stringify(seen.badge)}`)
-          assert.equal(seen.badge.right, 0, `${name}: badge on the right edge`)
-          if (fixture.state === 'refusal' && fixture.card.exit === 'Refuser') assert.equal(seen.badge.text, 'Refusé', name)
-          // A choice that was more than a yes or a no stays readable.
-          if (fixture.card.told) assert.deepEqual(await card.locator('[data-request-answer]').allInnerTexts(), [fixture.card.told[fixture.state]].filter(Boolean), name)
-          continue
-        }
-        assert.equal(seen.badge, null, name)
-        assert.deepEqual(seen.buttons.map((button) => button.primary), seen.buttons.map((_, index) => index === 0 && !fixture.card.lasting), `${name}: one main answer, first, and never a lasting one`)
-        assert.equal(seen.buttons.at(-1).label, fixture.card.exit, `${name}: way out last`)
-        // Phones shorten "for the session": the count holds everywhere, the wording on wide screens.
-        if (fixture.card.answers) {
-          assert.equal(seen.buttons.length, fixture.card.answers.length, `${name}: ${seen.buttons.map((button) => button.label)}`)
-          if (view === 'desktop') assert.deepEqual(seen.buttons.map((button) => button.label), fixture.card.answers, name)
-        }
-        const refusals = fixture.card.refusals ?? ['Refuser', 'Toujours refuser']
-        assert.deepEqual(seen.buttons.map((button) => button.danger), seen.buttons.map((button) => refusals.includes(button.label)), `${name}: refusing is the only red`)
-        const line = view === 'phone' ? 44 : 36
-        if (fixture.card.tall) assert.ok(seen.buttons.every((button) => button.height >= line && button.whole) && seen.buttons.some((button) => button.height > line), `${name}: labels wrap, whole: ${JSON.stringify(seen.buttons)}`)
-        else assert.ok(seen.buttons.every((button) => button.height === line && button.whole), `${name}: button heights`)
-        // Narrow cards: each line of answers spans the card, so none is left alone in a corner.
-        const lines = Object.values(Object.groupBy(seen.buttons, (button) => button.top))
-        if (view === 'phone') {
-          for (const line of lines) {
-            assert.ok(Math.abs(line[0].left - seen.left) < 1 && Math.abs(line.at(-1).right - seen.right) < 1, `${name}: ${line.map((button) => button.label)} fill the line`)
-          }
-          if (!fixture.card.key.startsWith('plan') && !fixture.card.several) assert.equal(lines.length, 1, `${name}: answers on one line, got ${lines.map((line) => line.map((button) => button.label)).join(' / ')}`)
-        } else if (!fixture.card.several) assert.equal(lines.length, 1, `${name}: answers on one line`)
+  // Over two hundred pages: the four walks share nothing, and one after the other they outlast a sweep's limit.
+  await Promise.all(['dark', 'light'].flatMap((theme) => Object.entries(VIEWS).map(async ([view, options]) => {
+    const { context, show } = await open({ theme, ...options })
+    let frame
+    for (const fixture of fixtures) {
+      const name = `${fixture.card.key} ${fixture.state} (${view}, ${theme})`
+      const card = await show(fixture)
+      const seen = await card.evaluate(measure)
+      const { x, y, width, height } = await card.boundingBox()
+      await card.page().screenshot({ path: join(shots, `${fixture.card.key}-${fixture.state}-${view}-${theme}.png`), clip: { x: Math.max(0, x - 12), y: Math.max(0, y - 12), width: Math.min(width + 24, options.viewport.width), height: height + 36 } })
+      // One box and one header for all.
+      frame ??= seen.frame
+      assert.deepEqual(seen.frame, frame, `${name}: frame`)
+      assert.equal(seen.overflow, false, `${name}: page overflow`)
+      assert.deepEqual(seen.strays, [], `${name}: content outside the card's edges`)
+      assert.equal(seen.edge, 0, `${name}: content starts on the card's edge`)
+      assert.deepEqual(seen.paragraphs, [], `${name}: long explanations belong behind the info icon`)
+      // The rim says an answer is expected, and nothing else.
+      assert.equal(seen.awaiting, fixture.state === 'pending', `${name}: rim`)
+      assert.equal(seen.layers, fixture.state === 'pending' ? 3 : 1, `${name}: rim, glow and surface`)
+      if (fixture.state !== 'pending') {
+        assert.equal(seen.buttons.length, 0, `${name}: no answer left to give`)
+        assert.equal(seen.badge?.positive, fixture.state === 'answer', `${name}: badge ${JSON.stringify(seen.badge)}`)
+        assert.equal(seen.badge.right, 0, `${name}: badge on the right edge`)
+        if (fixture.state === 'refusal' && fixture.card.exit === 'Refuser') assert.equal(seen.badge.text, 'Refusé', name)
+        // A choice that was more than a yes or a no stays readable.
+        if (fixture.card.told) assert.deepEqual(await card.locator('[data-request-answer]').allInnerTexts(), [fixture.card.told[fixture.state]].filter(Boolean), name)
+        continue
       }
-      await context.close()
+      assert.equal(seen.badge, null, name)
+      assert.deepEqual(seen.buttons.map((button) => button.primary), seen.buttons.map((_, index) => index === 0 && !fixture.card.lasting), `${name}: one main answer, first, and never a lasting one`)
+      assert.equal(seen.buttons.at(-1).label, fixture.card.exit, `${name}: way out last`)
+      // Phones shorten "for the session": the count holds everywhere, the wording on wide screens.
+      if (fixture.card.answers) {
+        assert.equal(seen.buttons.length, fixture.card.answers.length, `${name}: ${seen.buttons.map((button) => button.label)}`)
+        if (view === 'desktop') assert.deepEqual(seen.buttons.map((button) => button.label), fixture.card.answers, name)
+      }
+      const refusals = fixture.card.refusals ?? ['Refuser', 'Toujours refuser']
+      assert.deepEqual(seen.buttons.map((button) => button.danger), seen.buttons.map((button) => refusals.includes(button.label)), `${name}: refusing is the only red`)
+      const line = view === 'phone' ? 44 : 36
+      if (fixture.card.tall) assert.ok(seen.buttons.every((button) => button.height >= line && button.whole) && seen.buttons.some((button) => button.height > line), `${name}: labels wrap, whole: ${JSON.stringify(seen.buttons)}`)
+      else assert.ok(seen.buttons.every((button) => button.height === line && button.whole), `${name}: button heights`)
+      // Narrow cards: each line of answers spans the card, so none is left alone in a corner.
+      const lines = Object.values(Object.groupBy(seen.buttons, (button) => button.top))
+      if (view === 'phone') {
+        for (const line of lines) {
+          assert.ok(Math.abs(line[0].left - seen.left) < 1 && Math.abs(line.at(-1).right - seen.right) < 1, `${name}: ${line.map((button) => button.label)} fill the line`)
+        }
+        if (!fixture.card.key.startsWith('plan') && !fixture.card.several) assert.equal(lines.length, 1, `${name}: answers on one line, got ${lines.map((line) => line.map((button) => button.label)).join(' / ')}`)
+      } else if (!fixture.card.several) assert.equal(lines.length, 1, `${name}: answers on one line`)
     }
-  }
+    await context.close()
+  })))
   console.log('frame, edges, answers and badges: the same on every card')
 
   // The CLI's reason for asking stays one hover or one tap away while the request is open.
