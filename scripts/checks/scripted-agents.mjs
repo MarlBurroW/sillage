@@ -45,14 +45,14 @@ export function scriptedAgents(prefix, common = {}) {
   }
 }
 
-/** Someone of their own for each tour, since the theme is kept with the account. `shots` is where the screenshots go, if anywhere. */
+/** Someone of their own for each tour, since the theme is kept with the account; on Desktop, its one account. `shots` is where the screenshots go, if anywhere. */
 export async function openAs(stack, { locale, theme, name, ...options }, role, { password, shots }) {
   const credentials = { username: `${name.toLowerCase()}-${role}`, password }
   const sent = async (method, path, data, { request }) => {
     const response = await request[method](path, { data })
     assert.ok(response.ok(), await response.text())
   }
-  await sent('post', '/api/users', { ...credentials, displayName: 'Sam', isAdmin: role === 'admin' }, stack.context)
+  if (stack.profile !== 'desktop') await sent('post', '/api/users', { ...credentials, displayName: 'Sam', isAdmin: role === 'admin' }, stack.context)
   const context = await stack.newContext({ locale, signIn: false, ...options })
   await context.addInitScript((theme) => { if (window === window.top) localStorage.setItem('sillage.theme', theme) }, theme)
   await stack.signIn(context, credentials)

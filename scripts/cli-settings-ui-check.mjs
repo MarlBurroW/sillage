@@ -248,7 +248,7 @@ try {
   const created = await context.request.post('/api/users', { data: { ...MEMBER, displayName: 'Sam', isAdmin: false } })
   assert.ok(created.ok(), await created.text())
 
-  // 1. The list: the six CLIs in the Agents group, in agentKindSchema's order, before the usage
+  // 1. The list: the six CLIs in the Agents group, in builtinAgentSchema's order, before the usage
   //    limits and the agents' tools; a vendor's name finds its CLI.
   await page.goto('/settings')
   const list = page.locator('[data-settings-list]')

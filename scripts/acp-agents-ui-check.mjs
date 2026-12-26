@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { disabledAgents, paste, sentAndKept, startStack, translator } from './checks/harness.mjs'
 import { openAs, scriptedAgents } from './checks/scripted-agents.mjs'
 
 /**
- * Settings › Other agents (docs/ACP-AGENTS.md, lot 14), against the scripted agent: an administrator
+ * Settings › Other agents (docs/ACP-AGENTS.md), against the scripted agent: an administrator
  * adds it with a secret, checks it, talks to it, reads why it stopped working, edits it, turns it
  * off, removes it and brings it back. On a computer in French and dark, then on a phone in English
  * and light; a member reads the same agent's page without what is between administrators. Then what
  * goes wrong or happens twice: a refusal, a double click, a turn that starts or an agent that goes
- * meanwhile. No agent may be left running at the end.
+ * meanwhile. Last, its whole life on Server and on Desktop, in both languages and at both widths:
+ * added, signed in through a dropped connection, a session begun outside Sillage taken over, turned
+ * off, removed, and its conversation read again. No agent may be left running at the end.
  */
 const shots = process.env.SILLAGE_UI_SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
@@ -25,12 +28,144 @@ const TOURS = [
   { name: 'Workshop', locale: 'en', theme: 'light', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
 ]
 const agents = [...TOURS.map(({ name }) => name), 'Banc'].map((name) => kit.scripted(name))
+const LIVES = [
+  { name: 'Quai', locale: 'fr', theme: 'dark', viewport: { width: 1440, height: 900 } },
+  { name: 'Ponton', locale: 'fr', theme: 'light', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  { name: 'Harbour', locale: 'en', theme: 'light', viewport: { width: 1440, height: 900 } },
+  { name: 'Jetty', locale: 'en', theme: 'dark', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+]
 
+/** An agent from its addition to its removal, as an administrator of `stack` lives it. */
+async function life(stack, tour) {
+  const t = translator(tour.locale)
+  const name = `${tour.name}-${stack.profile}`
+  const agent = kit.scripted(name)
+  const { context, page, shot } = await openAs(stack, { ...tour, name }, 'admin', { password: PASSWORD, shots })
+  const { request } = context
+  const dialog = page.getByRole('dialog')
+  const button = (name, within = page) => within.getByRole('button', { name: t(name), exact: true })
+  const said = (name, values) => page.getByText(t(name, values), { exact: true })
+  /** Of the thread: the outline of a long one repeats its replies. */
+  const reads = (words) => page.getByText(words, { exact: true }).first().waitFor()
+  const sockets = new Set()
+  await page.routeWebSocket('**/api/ws', (socket) => {
+    socket.connectToServer()
+    sockets.add(socket)
+  })
+
+  // Two projects, whose sessions the agent lists whichever is asked for.
+  const [own, other] = await Promise.all(['own', 'other'].map(async (folder) => {
+    const workspacePath = join(stack.data, `${name}-${folder}`)
+    mkdirSync(workspacePath)
+    const response = await request.post('/api/projects', { data: { name: `${name} ${folder}`, workspacePath } })
+    assert.ok(response.ok(), await response.text())
+    return response.json()
+  }))
+  const text = (sessionUpdate, words) => ({ update: { sessionUpdate, content: { type: 'text', text: words } } })
+  agent.answers({
+    signIn: { error: { code: -32000, message: 'Authentication required' }, kept: true },
+    login: { args: ['login'], screen: 'Word: ', code: 'open sesame' },
+    initialize: {
+      authMethods: [{ id: 'login', name: 'Fixture account', type: 'terminal', args: ['login'] }],
+      agentCapabilities: { loadSession: true, sessionCapabilities: { list: {} } },
+    },
+    replies: {
+      'session/list': { result: { sessions: [
+        { sessionId: 'outside_1', cwd: own.workspacePath, title: 'Begun in a terminal', updatedAt: '2026-12-20T10:00:00Z' },
+        { sessionId: 'outside_2', cwd: other.workspacePath, title: 'Of another project' },
+        { sessionId: 'outside_3', cwd: own.workspacePath, title: 'Without a date' },
+      ] } },
+      'session/load': { before: [
+        text('user_message_chunk', 'What did we decide?\n\n<sillage-context>\nAttached files\n</sillage-context>'),
+        text('agent_message_chunk', 'To take the ferry.'),
+      ] },
+    },
+  })
+
+  // Added, and checked: it wants a sign-in.
+  await page.goto('/settings/other-agents')
+  await button('acp.list.add').click()
+  await dialog.getByLabel(t('mcp.name.label'), { exact: true }).fill(name)
+  await dialog.getByLabel(t('mcp.command.label'), { exact: true }).fill(process.execPath)
+  for (const [position, value] of agent.args.entries()) {
+    await button('mcp.args.add', dialog).click()
+    await dialog.getByLabel(t('mcp.args.placeholder'), { exact: true }).nth(position).fill(value)
+  }
+  await button('acp.form.add.action', dialog).click()
+  const key = `acp-${name.toLowerCase()}`
+  await page.waitForURL(`**/settings/${key}`)
+  await said('acp.state.signIn').first().waitFor()
+
+  // Signed in, though the page loses its socket, then the network, in the middle.
+  await button('acp.signIn.action').click()
+  await button('acp.signIn.action', dialog).click()
+  const screen = dialog.getByRole('region', { name: t('acp.signIn.screen') }).getByText('Word:')
+  await screen.waitFor()
+  const former = [...sockets]
+  assert.ok(former.length > 0)
+  await context.setOffline(true)
+  await Promise.all(former.map((socket) => socket.close({ code: 1001 })))
+  await delay(1_500)
+  await context.setOffline(false)
+  await dialog.getByLabel(t('acp.signIn.answer'), { exact: true }).fill('open sesame')
+  await button('acp.signIn.enter', dialog).click()
+  await dialog.getByText(t('acp.signIn.done'), { exact: true }).waitFor()
+  await button('common.close', dialog).last().click()
+  await said('acp.state.ready').first().waitFor()
+
+  // A session begun outside Sillage goes on here. That of the other project is not offered.
+  await page.goto(`/p/${own.id}/c/new?agent=${key}`)
+  await page.getByRole('radio', { name, checked: true }).waitFor()
+  await said('draft.cliSessions.title', { label: name }).click()
+  const outside = page.getByRole('button', { name: /^Begun in a terminal/ })
+  await outside.waitFor()
+  assert.equal(await page.getByText('Of another project').count(), 0)
+  const dates = (row) => row.locator('time').count()
+  assert.deepEqual([await dates(outside), await dates(page.getByRole('button', { name: /^Without a date/ }))], [1, 0])
+  await shot('sessions')
+  await outside.click()
+  await reads('What did we decide?')
+  await reads('To take the ferry.')
+  assert.equal(await page.getByText('Attached files').count(), 0)
+  assert.ok(sockets.size > former.length, 'the page is connected again')
+  const conversation = new URL(page.url()).pathname
+  await page.locator('textarea').fill('Good')
+  await page.locator('textarea').press('Enter')
+  await reads('Fixture reply.')
+  await shot('session-taken-over')
+  const loaded = agent.traced().flatMap(({ received }) => (received?.method === 'session/load' ? [received.params.sessionId] : []))
+  assert.deepEqual(loaded, ['outside_1', 'outside_1'], 'read once, then reopened for the message')
+
+  // Its last start failed: asked for its sessions it would fail again, under the warning that says so.
+  agent.answers({ exit: 3 })
+  await page.goto(`/settings/${key}`)
+  await button('acp.check.action').click()
+  await said('acp.check.failed.start').waitFor()
+  const listings = []
+  page.on('request', (request) => { if (request.url().includes('/agent-sessions/')) listings.push(request.url()) })
+  await page.goto(`/p/${own.id}/c/new?agent=${key}`)
+  await said('error.acp_start_failed', { agent: name }).waitFor()
+  await page.waitForLoadState('networkidle')
+  assert.deepEqual(listings, [])
+
+  // Turned off, then removed: the conversation stays.
+  await page.goto(`/settings/${key}`)
+  await page.getByRole('switch', { name: t('acp.offer.label', { agent: name }), exact: true }).click()
+  await said('cliUpdates.disabled').first().waitFor()
+  await button('acp.remove.action').click()
+  await button('acp.remove.action', dialog).click()
+  await page.waitForURL('**/settings/other-agents')
+  await page.goto(conversation)
+  await page.getByText(t('error.agent_removed', { agent: name })).waitFor()
+  for (const words of ['What did we decide?', 'To take the ferry.', 'Good', 'Fixture reply.']) await reads(words)
+  await shot('conversation-kept')
+  await context.close()
+}
+
+const config = disabledAgents('claude', 'codex', 'opencode', 'grok', 'copilot', 'antigravity')
 let left = []
-const stack = await startStack({
-  config: disabledAgents('claude', 'codex', 'opencode', 'grok', 'copilot', 'antigravity'),
-  env: { FIXTURE_SERVER_TOKEN: 'server-value' },
-})
+let desktop
+const stack = await startStack({ config, env: { FIXTURE_SERVER_TOKEN: 'server-value' } })
 try {
   const sent = async (method, path, data, request = stack.context.request) => {
     const response = await request[method](path, { data })
@@ -407,10 +542,17 @@ try {
     await context.close()
   }
 
+  for (const tour of LIVES) await life(stack, tour)
   assert.deepEqual(stack.errors, [])
+  await stack.stop()
+
+  desktop = await startStack({ config, profile: 'desktop' })
+  for (const tour of LIVES) await life(desktop, tour)
+  assert.deepEqual(desktop.errors, [])
 } finally {
   await stack.stop()
+  await desktop?.stop()
   left = kit.remove()
 }
 assert.deepEqual(left, [], 'no agent outlives the server')
-console.log('other agents: added, checked, used, explained, edited, turned off, removed and restored')
+console.log('other agents: added, checked, signed in, used, explained, edited, turned off, removed and restored, on Server and on Desktop')

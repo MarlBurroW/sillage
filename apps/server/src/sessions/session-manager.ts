@@ -334,7 +334,7 @@ export class SessionManager {
   }
 
   /** Reserve the CLI synchronously before awaiting checkpoints/startup, when runner status can still be idle. */
-  private useCli(kind: AgentKind): () => void {
+  useCli(kind: AgentKind): () => void {
     return this.cliGate.use(kind)
   }
 

@@ -34,10 +34,9 @@ import { TextLanes } from '../text-lanes.js'
 import { AcpToolTracker } from '../tool-tracker.js'
 import type { AcpAgentHost, AcpStartReport } from './adapter.js'
 import { isUnknownSession } from './continuity.js'
-import { abilitiesOf, AgentStart, ANSWER_TIMEOUT_MS, AcpProtocolError, identityOf, isSignInAnswer } from './handshake.js'
-import { AcpLaunchError } from './launch-env.js'
+import { abilitiesOf, AgentStart, ANSWER_TIMEOUT_MS, identityOf, isSignInAnswer, startErrorCode } from './handshake.js'
 import { mergeChoices, SessionOptions, type AppliedOptions } from './options.js'
-import { dueContext, librarySkills, messageBlocks, repeatsMessage, systemContext, wordsOf, type LibrarySkill } from './prompt.js'
+import { askedBlocks, dueContext, librarySkills, messageBlocks, repeatsMessage, systemContext, wordsOf, type LibrarySkill } from './prompt.js'
 import { elicit, ownChoices } from './questions.js'
 import { agentErrorText, mcpHiddenValues, redactWords } from './redact.js'
 import { changesOf, describeTool, mcpCall, outputOf, permissionSubject } from './tools.js'
@@ -168,8 +167,7 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
       this.host.recordStart({ answer, failure: null })
       this.openedWith = this.openingOf(this.config)
       this.adopt(requested, applied)
-      const model = this.options.current.find(({ role }) => role === 'model')?.current
-      this.ctx.emit({ type: 'session.started', agent: this.config.agent, agentSessionId: this.sessionId!, model: typeof model === 'string' ? model : this.config.model, cwd: this.ctx.cwd, tools: [] }, session)
+      this.started(session)
       if (carried) {
         this.notice(ACP_SESSION_NOTICE, `${this.label} could not reopen its session: the conversation goes on in a new one, from a copy of its messages`, 'warning', { agent: this.label, formerSessionId: former! } satisfies AcpNoticeDetails[typeof ACP_SESSION_NOTICE])
       }
@@ -188,13 +186,87 @@ export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implement
     } catch (error) {
       this.opened = false
       this.sessionId = former
-      const failure = await start.failure(error, error instanceof AcpLaunchError ? error.code
-        : error instanceof AcpProtocolError ? 'acp_protocol_unsupported'
-        : isSignInAnswer(error) ? 'acp_sign_in_required' : 'acp_start_failed')
-      // Stopped by Sillage, it says nothing of the agent.
-      if (!this.stopped) this.host.recordStart({ answer, failure })
-      throw new AgentStartError(failure.code, this.label)
+      throw await this.notStarted(start, answer, error)
     }
+  }
+
+  private started(session: Fields): void {
+    const model = this.options.current.find(({ role }) => role === 'model')?.current
+    this.ctx.emit({ type: 'session.started', agent: this.config.agent, agentSessionId: this.sessionId!, model: typeof model === 'string' ? model : this.config.model, cwd: this.ctx.cwd, tools: [] }, session)
+  }
+
+  private async notStarted(start: AgentStart, answer: AcpStartReport['answer'], error: unknown): Promise<AgentStartError> {
+    const failure = await start.failure(error, startErrorCode(error))
+    // Stopped by Sillage, it says nothing of the agent.
+    if (!this.stopped) this.host.recordStart({ answer, failure })
+    return new AgentStartError(failure.code, this.label)
+  }
+
+  /**
+   * Journals an adopted session from what `session/load` replays: no prompt is sent. The agent gets
+   * neither options nor MCP servers, which it may keep with the session: the first message brings them.
+   */
+  async importHistory(): Promise<void> {
+    const launch = this.host.resolveLaunch()
+    const start = new AgentStart()
+    const replayed: Fields[] = []
+    let answer: AcpStartReport['answer'] = null
+    let session: Fields
+    try {
+      this.client = start.launch(launch, this.ctx.cwd, {
+        onNotification: (method, params) => {
+          const said = fields(params)
+          if (method === 'session/update' && said.sessionId === this.sessionId) replayed.push(said)
+        },
+        onRequest: (method, params) => this.request(method, fields(params)),
+        onStderr: (lines) => this.log.info({ stderr: lines.trimEnd() }, 'CLI stderr'),
+      })
+      this.redact = start.redact
+      const init = await start.initialize()
+      answer = { agent: redactWords(identityOf(init), this.redact), capabilities: abilitiesOf(init) }
+      session = fields(await start.call('session/load', { sessionId: this.sessionId, cwd: this.ctx.cwd, mcpServers: [] }))
+    } catch (error) {
+      throw await this.notStarted(start, answer, error)
+    }
+    this.host.recordStart({ answer, failure: null })
+    this.options = new SessionOptions(session)
+    this.started(session)
+    this.publishOptions(session)
+    this.replay(replayed)
+  }
+
+  /** One turn per message of the person. */
+  private replay(replayed: Fields[]): void {
+    let pieces: Fields[] = []
+    const ask = () => {
+      const blocks = askedBlocks(pieces.map(({ content }) => fields(content)))
+      pieces = []
+      // Sillage's own words alone, which an agent may give as a message.
+      if (blocks.length === 0) return
+      this.replayedTurn()
+      this.ctx.emit({ type: 'message.completed', messageId: randomUUID(), role: 'user', blocks, parentToolCallId: null })
+      this.turn.begin({ status: false })
+    }
+    for (const params of replayed) {
+      const update = fields(params.update)
+      const kind = update.sessionUpdate
+      if (kind === 'user_message_chunk') {
+        if (pieces.length > 0 && pieces[0]!.messageId !== update.messageId) ask()
+        pieces.push(update)
+        continue
+      }
+      ask()
+      // The answer told the options as they are now, after these.
+      if (kind === 'config_option_update' || kind === 'current_mode_update') continue
+      if (!STATE_UPDATES.has(kind)) this.turn.begin({ status: false })
+      this.onSessionUpdate(update, params)
+    }
+    ask()
+    this.replayedTurn()
+  }
+
+  private replayedTurn(): void {
+    if (this.turn.open) this.endTurn('completed', null, this.turn.token!)
   }
 
   /**

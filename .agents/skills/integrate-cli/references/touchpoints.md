@@ -99,9 +99,9 @@ Server:
 - The adapter's `nativeSessions` when `cliSessions` is true: `sessionId` (the ID shape),
   `perAccount` (sessions live in each account's home) and `list(workspace, home)`.
   `http/routes/native-sessions.ts` then serves `/api/projects/:id/<kind>-sessions` and its
-  `/import`, the paths the web builds by kind (`lib/claude-sessions.ts`). There is no route
-  to write; `native-session-import.test.ts` fails while `cliSessions` and `nativeSessions`
-  disagree.
+  `/import`, the paths the web builds by kind (`lib/claude-sessions.ts`); the added agents share
+  `/api/projects/:id/agent-sessions/<key>`. There is no route to write;
+  `native-session-import.test.ts` fails while `cliSessions` and `nativeSessions` disagree.
 - `instructions/store.ts`: the string that lists the CLIs.
 - `memory/store.ts`: `memoryAppendixForCodex(…, nativeFileAccess)`, which
   `sessions/runner-context.ts` calls for every CLI but Claude.

@@ -49,6 +49,7 @@ Good to know:
 - Cache reads and writes are priced at their own rates, and today's price applies to past tokens, so a price correction also corrects the past.
 - The calculation leaves out long-context tiers, priority processing and per-request tools such as web search. {{ui:consumption.method.title}} at the foot of the page spells it out.
 - A model without a public price keeps its tokens counted but shows no cost, and a notice names it ({{ui:consumption.model.unpriced}}).
+- The [agents an administrator added](added-agents.md) do not report their tokens. The {{ui:consumption.by.agents}} tab names those that worked, with {{ui:acp.consumption.notReported}}, and no figure counts them.
 - Right after an update, past sessions may still be read, and the figures grow for a moment.
 - Prices come from public lists (LiteLLM and models.dev) and a copy shipped with Sillage as a fallback. The page says which one is in use and when it was last checked. An administrator can click {{ui:consumption.prices.refresh}}.
 

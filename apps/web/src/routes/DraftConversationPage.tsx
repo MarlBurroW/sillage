@@ -249,10 +249,11 @@ export function DraftConversationPage() {
   const mentionable = useMentionableAgents(agent, usable)
 
   // Load only when the selected CLI persists readable local sessions.
-  // A worktree hides the list: these sessions live in the project root.
+  // A worktree hides the list: these sessions live in the project root. An added agent whose last
+  // start failed would fail again here, under the warning that already says so.
   const { data: cliSessions, error: cliSessionsError } = useCliSessions(
     projectId,
-    capabilities.cliSessions && !effectiveWorktreeId && Boolean(project && userSettings) && availability !== undefined && blocked === null && !simple,
+    capabilities.cliSessions && !effectiveWorktreeId && Boolean(project && userSettings) && availability !== undefined && blocked === null && warning === null && !simple,
     agent,
     configAccount(effective),
   )
@@ -579,9 +580,12 @@ export function DraftConversationPage() {
                       ) : null}
                     </span>
                     <span className="shrink-0 text-right text-[0.6875rem] leading-tight text-ink-faint">
-                      <time dateTime={new Date(session.lastModified).toISOString()}>
-                        {formatDay(session.lastModified)}
-                      </time>
+                      {/* An added agent may not tell the date. */}
+                      {session.lastModified > 0 ? (
+                        <time dateTime={new Date(session.lastModified).toISOString()}>
+                          {formatDay(session.lastModified)}
+                        </time>
+                      ) : null}
                       {session.gitBranch ? (
                         <span className="block max-w-32 truncate">{session.gitBranch}</span>
                       ) : null}

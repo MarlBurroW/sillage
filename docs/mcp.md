@@ -92,7 +92,7 @@ expires.
 
 ## Agents an administrator added
 
-The agents added over ACP ([contract](ACP-AGENTS.md)) are used through the same tools as
+The [agents added over ACP](ACP-AGENTS.md) are used through the same tools as
 the built-in CLIs. The `agent` parameters list those that can start, read at each
 `tools/list`: turning one on or off changes the next list, without restarting a session.
 Without any, the lists are those of the six.

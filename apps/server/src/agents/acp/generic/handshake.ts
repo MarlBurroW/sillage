@@ -120,6 +120,13 @@ export class AcpProtocolError extends Error {
   }
 }
 
+/** What everyone may know of why an agent did not start, or did not open a session. */
+export function startErrorCode(error: unknown) {
+  if (error instanceof AcpLaunchError) return error.code
+  if (error instanceof AcpProtocolError) return 'acp_protocol_unsupported'
+  return isSignInAnswer(error) ? 'acp_sign_in_required' : 'acp_start_failed'
+}
+
 /** What a check and a session do differently with the agent they start. */
 interface AgentStartHooks extends Pick<AcpClientOptions, 'onNotification' | 'onRequest' | 'onExit' | 'onStrayLine'> {
   /** What the session adds to the environment (`launchEnv`). */

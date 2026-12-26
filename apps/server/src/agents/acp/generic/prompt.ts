@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { ContentBlock as AcpContent } from '@agentclientprotocol/sdk'
-import { BUILTIN_MCP_SERVER_NAME, type AcpAgentAbilities, type AgentSkillDto } from '@sillage/protocol'
+import { BUILTIN_MCP_SERVER_NAME, type AcpAgentAbilities, type AgentSkillDto, type ContentBlock } from '@sillage/protocol'
 import { parseSkillMarkdown } from '../../../skill-library/frontmatter.js'
 import { skillDirs } from '../../copilot/launch.js'
 import { describeOutgoingMessage } from '../../outgoing.js'
 import type { OutgoingAttachment, OutgoingMention, OverviewParts, PartDigests } from '../../types.js'
-import { promptAttachments } from '../session-runner.js'
+import { fields } from '../content.js'
+import { promptAttachments, richContentBlock } from '../session-runner.js'
 
 /** What an added agent is sent: the person's message, and what Sillage tells it of the conversation. */
 
@@ -23,6 +24,29 @@ const SENT_ONCE: ReadonlySet<keyof OverviewParts> = new Set(['handoff', 'memory'
 /** Marks what Sillage says: an agent may show a message again, or take its title from it. */
 const TAG = '<sillage-context'
 const marked = (text: string, attributes = '') => `${TAG}${attributes}>\n${text}\n</sillage-context>`
+
+/** What the person wrote of a text the agent gives back. All that Sillage adds comes last, and goose joins the blocks of a message. */
+export const withoutContext = (text: string) => text.split(TAG, 1)[0]!.trim()
+
+/** What the person wrote and attached, from the pieces the agent gives one of their messages back in. */
+export function askedBlocks(pieces: Record<string, unknown>[]): ContentBlock[] {
+  const blocks: ContentBlock[] = []
+  let written = ''
+  const write = () => {
+    const text = withoutContext(written)
+    written = ''
+    if (text) blocks.push({ type: 'text', text })
+  }
+  for (const piece of pieces) {
+    if (piece.type === 'text') { written += String(piece.text ?? ''); continue }
+    write()
+    // A file sent whole, a skill for one, goes by its address: its text is not the person's.
+    const block = piece.type === 'resource' ? { type: 'text' as const, text: String(fields(piece.resource).uri) } : richContentBlock(piece)
+    if (block) blocks.push(block)
+  }
+  write()
+  return blocks
+}
 
 const digestOf = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16)
 

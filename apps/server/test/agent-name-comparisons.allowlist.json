@@ -87,6 +87,16 @@
         "reason": "Workflow sub-agent threads are read from Claude Code's transcript files; no other CLI writes them."
       }
     ],
+    "apps/server/src/http/routes/native-sessions.ts": [
+      {
+        "comparison": "isAcpAgent(kind)",
+        "reason": "The routes of the built-in CLIs are named after them and set once, at boot. Added agents come and go while the server runs, and what they can do changes with each check: they share one pair of paths, which asks for the agent at each request."
+      },
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "The other side of the same line: the shared paths answer for added agents only, so that a built-in CLI keeps one address."
+      }
+    ],
     "apps/server/src/http/v1/discovery.ts": [
       {
         "comparison": "isAcpAgent(adapter.kind)",
@@ -286,6 +296,12 @@
       {
         "comparison": "config.agent !== 'claude'",
         "reason": "withCatalogModel: Claude's effort is an enum (a level it does not know keeps the current one), and fast mode and Ultracode exist only there."
+      }
+    ],
+    "apps/web/src/lib/claude-sessions.ts": [
+      {
+        "comparison": "isAcpAgent(agent)",
+        "reason": "The addresses of the sessions to import: a built-in CLI has its own, set when the server starts; the added agents share one, since they come and go while it runs."
       }
     ],
     "apps/web/src/routes/ApiTokensSettingsPage.tsx": [

@@ -28,7 +28,7 @@ export interface TraceEntry {
 }
 
 /** Ready, and the version its sessions tell too: another one would be checked again, over what a session left. */
-const check: AcpCheck = async ({ revision }) => ({
+const ready: AcpCheck = async ({ revision }) => ({
   check: {
     outcome: 'ready', ms: 0,
     handshake: { revision, at: 0, outcome: 'ready', agent: { name: 'scripted', title: 'Scripted agent', version: '1.0.0' }, capabilities: null, authMethods: [], options: [], commands: [] },
@@ -36,8 +36,8 @@ const check: AcpCheck = async ({ revision }) => ({
   announced: null,
 })
 
-/** Sessions of an added agent, « Goose », with the daemon's own parts from the database to the process. Only its check is a stand-in. */
-export async function acpSessions(t: TestContext) {
+/** Sessions of an added agent, « Goose », with the daemon's own parts from the database to the process. Only its check is a stand-in, unless `check` is the real one. */
+export async function acpSessions(t: TestContext, check = ready) {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'sillage-acp-sessions-')))
   const cwd = join(dir, 'work')
   await mkdir(cwd)

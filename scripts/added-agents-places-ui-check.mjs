@@ -6,7 +6,7 @@ import { staticCapabilities } from '../packages/protocol/dist/index.js'
 import { disabledAgents, mountComponent, startStack, translator } from './checks/harness.mjs'
 
 /**
- * Agents an administrator adds (docs/ACP-AGENTS.md, lot 15), in every place outside the composer that
+ * Agents an administrator adds (docs/ACP-AGENTS.md), in every place outside the composer that
  * names or offers an agent: threads, filters, schedules, board, benchmarks, consumption, API keys and
  * projects. One that was removed or turned off keeps its name there and is asked nothing, and no page
  * shows a raw key. On a computer in French and light, then on a phone in English and dark.

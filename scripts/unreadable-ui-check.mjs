@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { disabledAgents, startStack, t } from './checks/harness.mjs'
 
 /**
- * Rows a newer version of Sillage saved (docs/ACP-AGENTS.md, lot 1): every list that leaves some out
+ * Rows a newer version of Sillage saved (docs/ACP-AGENTS.md): every list that leaves some out
  * says how many, instead of the text of an empty list, in its column as in its page, and the address
  * of a missing one says the same instead of claiming it is gone. On a phone the page says it without
  * the drawer, whose own line stays above the home indicator. The line leaves once the rows read again.

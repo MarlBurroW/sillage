@@ -79,7 +79,8 @@ async function fixture(t: TestContext) {
     { type: 'turn.completed', stopReason: 'completed', outcome: 'completed', costUsd: 0.1, inputTokens: 10, outputTokens: 2, cacheCreationTokens: 0, cacheReadTokens: 0 },
   ]
   // What the routes and `createConversation` use, typed so a changed signature fails the typecheck.
-  const sessions: Pick<SessionManager, 'sendMessage' | 'accountHome' | 'importNativeHistory'> = {
+  const sessions: Pick<SessionManager, 'sendMessage' | 'accountHome' | 'importNativeHistory' | 'useCli'> = {
+    useCli: () => assert.fail('only the listing of an added agent is held'),
     // Imports send no first message.
     sendMessage: async () => assert.fail('an import sends no message'),
     accountHome: (agent, userId, account) => {

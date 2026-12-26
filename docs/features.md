@@ -67,6 +67,11 @@ The periodic cleanup removes expired, revoked and orphaned files.
 - **One grammar for every CLI.** Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI are translated
   into a single event schema, so history, search, the board and the panel behave the
   same way whichever one ran the conversation.
+- **Agents beyond the six.** An administrator adds any agent that speaks the Agent
+  Client Protocol, from its public registry or by its command (Settings › Other agents).
+  It is then offered for conversations, cards, scheduled tasks and benchmarks, with the
+  models and modes it announces. Sillage offers only what the agent says it can do, and
+  does not count its tokens. [How to add one, and which were tried](guide/en/added-agents.md).
 - **The repository, one panel away.** File explorer, editor, diffs, a branch graph
   and terminals, beside the conversation that changed them. Stage changes, commit,
   manage branches and remotes, or copy and move several files at once. The commit

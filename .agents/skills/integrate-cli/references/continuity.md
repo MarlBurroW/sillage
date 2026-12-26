@@ -101,6 +101,9 @@ correctly after a restart. Inject on creation only, never on resume, and keep th
   `endTurn`, a user `message.completed` and `turn.started`, the last through
   `TurnLifecycle.begin({ status: false })` so the conversation is not shown as working.
   Permission requests are cancelled during the replay.
+- An added agent (`acp/generic/sessions.ts`) may list the sessions of every folder: the listing keeps
+  those whose own folder is the project's, and nothing is loaded for another. Never trust the filter
+  sent to the CLI.
 - Native listing is often sparse. Antigravity has no cursor and no stable message ids. Say
   in the coverage doc whether later turns made outside Sillage are resynced
   (`resyncSessions`, Claude only, `claude/transcript-sync.ts`).

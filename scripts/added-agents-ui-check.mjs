@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { disabledAgents, mountComponent, startStack, t } from './checks/harness.mjs'
 
 /**
- * Agents an administrator adds (docs/ACP-AGENTS.md, lot 13), in the draft and in conversations: named
+ * Agents an administrator adds (docs/ACP-AGENTS.md), in the draft and in conversations: named
  * wherever they show as soon as the server described them, warned about or refused, their mode always
  * in sight, and the options of the conversation's own session rather than those of the last check. As
  * an administrator on a computer, then as a member who is not technical on a phone.

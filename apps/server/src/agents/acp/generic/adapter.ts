@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import {
   NO_CAPABILITIES,
   type AcpAgentKey,
@@ -15,12 +16,13 @@ import {
 import type { AcpResolvedLaunch } from '../../../acp-agents/service.js'
 import { ghReceivesSillageToken } from '../../../git-credential/session-env.js'
 import type { CliBinary } from '../../cli-binary.js'
-import { ForkError, type AgentAdapter, type DescribeEditArgs } from '../../registry.js'
+import { ForkError, type AgentAdapter, type DescribeEditArgs, type NativeSessionSource } from '../../registry.js'
 import type { AgentRunner, RunnerContext } from '../../types.js'
 import { describeEdit } from '../content.js'
 import type { GenericAcpBinary } from './binary.js'
 import { launchEnv, resolveCommand } from './launch-env.js'
 import { GenericAcpRunner } from './runner.js'
+import { listAcpSessions } from './sessions.js'
 
 /** How the start of a session went. */
 export interface AcpStartReport {
@@ -91,6 +93,17 @@ export class AcpAdapter extends AcpJournalAdapter {
   }
 
   createRunner(ctx: RunnerContext): AgentRunner { return new GenericAcpRunner(ctx, this.label, this.host) }
+
+  /** Only of an agent that lists its sessions and replays them: `session/resume` tells nothing of what was said. */
+  get nativeSessions(): NativeSessionSource | undefined {
+    if (!this.capabilities().cliSessions) return undefined
+    return {
+      // Each agent has its own: `20261225_1`, `session_<uuid>`, `1798107998470_kSGDs_cli`.
+      sessionId: z.string().min(1),
+      perAccount: false,
+      list: async (workspace) => listAcpSessions(this.host.resolveLaunch(), this.label, workspace),
+    }
+  }
 
   /** Only when the administrator lets it, and as for the built-in CLIs when nothing else signs `gh` in. */
   ghReceivesToken(): boolean {

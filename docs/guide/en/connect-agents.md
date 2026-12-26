@@ -7,10 +7,10 @@ editions: [desktop, server]
 where: ['{{ui:settings.title > "Claude Code"}} | /settings/claude', '{{ui:settings.title > "Codex"}} | /settings/codex', '{{ui:settings.title > "OpenCode"}} | /settings/opencode', '{{ui:settings.title > "Grok Build"}} | /settings/grok', '{{ui:settings.title > "Google Antigravity"}} | /settings/antigravity', '{{ui:settings.title > "GitHub Copilot"}} | /settings/copilot']
 keywords: [connect Claude Code, claude code, new model missing, codex, opencode, grok build, antigravity, copilot, cli, install, update, version, login, sign in, expired, token, npm, co-authored-by, generated with claude code, attribution, commit signature]
 features: [native-agents, cli-updates, cli-settings, sign-in-renewal]
-related: [agent-accounts, usage-limits, switch-agents, desktop-or-server, users-and-permissions]
+related: [added-agents, agent-accounts, usage-limits, switch-agents, desktop-or-server, users-and-permissions]
 ---
 
-Sillage does not reimplement the agents: it runs the vendors' own command-line tools (CLIs) on the machine that hosts it. The six CLIs are Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI. This page covers getting each one installed, keeping its version in line with what Sillage expects, and signing it in.
+Sillage does not reimplement the agents: it runs the vendors' own command-line tools (CLIs) on the machine that hosts it. The six CLIs are Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI. An administrator can add others: see [added-agents](added-agents.md). This page covers getting each one installed, keeping its version in line with what Sillage expects, and signing it in.
 
 ## What "installed" and "signed in" mean
 
