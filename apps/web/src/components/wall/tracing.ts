@@ -343,9 +343,21 @@ function whole(sheet: Sheet, node: HTMLElement | SVGElement, twin: Element | nul
   if (!size.width || !size.height) return
   const copy = node.cloneNode(true) as HTMLElement | SVGElement
   copy.classList.add('wall-ink')
+  settled(node, copy)
   Object.assign(copy.style, { color: style.color, opacity: String(dim ?? 1), whiteSpace: style.whiteSpace })
   sheet.add(copy, wayOf(here && twin && upright(here, getComputedStyle(twin)), size, tracing), fade)
   if (style.animationName !== 'none' || node.matches(BUSY)) copied(twin ?? node, copy)
+}
+
+/** What a rule may give by the room there is around (`@container`), which a copy has none of. */
+const BY_ROOM = ['display', 'padding', 'gap'] as const
+
+/** Holds a copy, and all that is in it, to how the page has them laid out. */
+function settled(node: Element, copy: Element): void {
+  if (!(copy instanceof HTMLElement || copy instanceof SVGSVGElement)) return
+  const style = getComputedStyle(node)
+  for (const name of BY_ROOM) copy.style[name] = style[name]
+  ;[...node.children].forEach((child, index) => settled(child, copy.children[index]!))
 }
 
 /** An image, whose frame keeps its line and its corners while it takes another size. */

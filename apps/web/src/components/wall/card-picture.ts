@@ -313,6 +313,8 @@ export function drawPicture(host: HTMLElement, card: HTMLElement, { width, heigh
   for (const [from, copy] of copies) inStep(from, copy)
   const rests = new Map<Layer, string>()
   let complete = false
+  /** Signals that only the conversation has, where they were as they joined: a notice that comes above its composer pushes them up. */
+  const lent = new Map<string, { whole: Layer; at: Box }>()
 
   return {
     node: root.node,
@@ -338,6 +340,10 @@ export function drawPicture(host: HTMLElement, card: HTMLElement, { width, heigh
         if (key === keys[ask]) shift(whole, there.x + there.width - at.x - at.width, inReach(there, real) + there.height - at.y - at.height)
         else shift(whole, there.x - at.x, there.y - at.y)
       }
+      for (const [key, { whole, at }] of lent) {
+        const there = real.drawn.get(key)
+        if (there) shift(whole, there.x - at.x, there.y - at.y)
+      }
       // Not in the thread on screen, what was asked is further up still.
       const asked = askAt && (real.drawn.get(keys[ask]!) ?? { ...askAt, y: -Infinity })
       moved.push(...cut.aim('window', threadInWindow(real)), ...answer.aim('window', answerInWindow(real, asked)))
@@ -350,7 +356,7 @@ export function drawPicture(host: HTMLElement, card: HTMLElement, { width, heigh
       if (barLayer) shift(barLayer, 0, barInWindow(real).y - bar.y)
       return moved
     },
-    complete: (content, { composer }) => {
+    complete: (content, { composer, drawn }) => {
       if (complete) return []
       complete = true
       const known = layers.length
@@ -369,7 +375,13 @@ export function drawPicture(host: HTMLElement, card: HTMLElement, { width, heigh
       const { tools, around } = composerOf(content)
       const down = { ...HOME, y: onGrid(footInCard.y + footInCard.height - composer.y - composer.height) }
       const within = { here: footInCard, there: composer }
-      draw(own(), [...signals, ...around], down, within)
+      const above = own()
+      for (const chip of signals) {
+        const { whole, sheet: alone } = above.part()
+        draw(alone, [chip], down, within)
+        lent.set(signalKey(chip), { whole, at: drawn.get(signalKey(chip))! })
+      }
+      draw(above, around, down, within)
       // Uncovered by the edges of the composer: it is not as tall yet as what is written in it.
       draw(own().cut(footInCard, composer).sheet, tools, down, within)
       prune(layers)
