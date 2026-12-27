@@ -54,7 +54,8 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
   const back = () => setView(null)
   useEffect(() => {
     if (view !== null || !returnTo.current) return
-    list.current?.querySelector<HTMLElement>(`[data-setting-row="${returnTo.current}"]`)?.focus({ preventScroll: false })
+    // The key of an added agent's option holds the ID that agent gave it, whatever is in there.
+    list.current?.querySelector<HTMLElement>(`[data-setting-row="${window.CSS.escape(returnTo.current)}"]`)?.focus({ preventScroll: false })
   }, [view])
 
   const detail = view === null || view === MCP_VIEW ? null : groups.find((group) => group.key === view) ?? null
@@ -66,9 +67,13 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
 
   const present = new Set(groups.map((group) => group.key))
   // Model and effort always occupy their shared composer chip; they cannot be pinned or reordered.
-  const fixed = MODEL_EFFORT_KEYS.flatMap((key) => groups.find((group) => group.key === key) ?? [])
+  // On a computer so does the mode of an added agent, on its own chip.
+  const fixed = [
+    ...MODEL_EFFORT_KEYS.flatMap((key) => groups.find((group) => group.key === key) ?? []),
+    ...groups.filter((group) => onPinnedChange && group.fixed),
+  ]
   const pinnedGroups = onPinnedChange ? pinnedExtras(groups, pinned) : []
-  const pinnedKeys = new Set([...MODEL_EFFORT_KEYS, ...pinnedGroups.map((group) => group.key)])
+  const pinnedKeys = new Set([...fixed, ...pinnedGroups].map((group) => group.key))
   const others = groups.filter((group) => !pinnedKeys.has(group.key))
   const togglePin = onPinnedChange
     ? (key: string) => {
@@ -101,7 +106,7 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
       <>
         <SettingsHeading title={detail.label} onClose={onClose} onBack={back}
           action={detail.refresh ? <RefreshButton group={detail} refresh={detail.refresh} />
-            : togglePin && !MODEL_EFFORT_KEYS.includes(detail.key) ? <PinButton group={detail} pinned={pinnedKeys.has(detail.key)} onToggle={togglePin} /> : null} />
+            : togglePin && !fixed.includes(detail) ? <PinButton group={detail} pinned={pinnedKeys.has(detail.key)} onToggle={togglePin} /> : null} />
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
           {detail.notice ? <p className="mb-2 text-xs sg-notice sg-notice-caution sg-notice-message">{detail.notice}</p> : null}
           {/* Selection returns to the overview, confirming the applied value and allowing the next setting. */}
@@ -129,7 +134,7 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
     <>
       <SettingsHeading title={t('composer.settings.title')} onClose={onClose} />
       <div ref={list} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
-        {togglePin ? (
+        {groups.length === 0 ? null : togglePin ? (
           <section aria-labelledby="settings-pinned" className="mb-2">
             <h3 id="settings-pinned" className="px-2 pt-1 pb-1.5 text-xs font-medium text-ink-faint">{t('composer.settings.pinnedSection')}</h3>
             <ul className="flex flex-col">

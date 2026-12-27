@@ -6,19 +6,21 @@ import {
   MAX_BOARD_INSTRUCTIONS_CHARS,
   MAX_BOARD_SESSIONS_PER_HOUR,
   MAX_BOARD_SIGNATURE_CHARS,
-  agentKindSchema,
   githubRepoSchema,
   type BoardLinkSettings,
   type BoardLinkStateDto,
   type ProjectDto,
 } from '@sillage/protocol'
+import { useAgentList } from '../../lib/agent-identities'
+import { useConversationAgent } from '../../lib/agents'
 import { useResetHiddenIssues, useSaveBoardLink, useSyncBoard, useUnlinkBoard } from '../../lib/board-link'
 import { startingConfig } from '../../lib/card-launch'
 import { translateError, useTranslate } from '../../lib/i18n'
 import { formatAgo } from '../../lib/format'
 import { useUserSettings } from '../../lib/user-settings'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentSelect } from '../AgentSelect'
 import { useAgentSettings } from '../chat/agent-settings'
+import type { SettingGroup } from '../chat/ComposerSettings'
 import { GroupField } from '../schedule/GroupField'
 import { Banner, Button, ChoiceList, ConfirmDialog, Field, Select, Switch, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
@@ -282,36 +284,31 @@ export function BoardLinkDialog({
 }
 
 /**
- * Maintenance-relevant session settings: model, effort, and permissions. Collapse other
- * CLI-specific details.
+ * Maintenance-relevant session settings: model, effort, and permissions, the mode of an added agent
+ * standing for them. Collapse other CLI-specific details.
  */
 const PRIMARY_SETTINGS = new Set(['model', 'effort', 'permission', 'approval', 'sandbox'])
+const isPrimary = (group: SettingGroup) => group.fixed || PRIMARY_SETTINGS.has(group.key)
 
 type SetSetting = <K extends keyof BoardLinkSettings>(key: K, value: BoardLinkSettings[K]) => void
+
+interface MaintenanceSettingsProps {
+  settings: BoardLinkSettings
+  set: SetSetting
+  project: ProjectDto
+  readOnly: boolean
+}
 
 /**
  * Maintenance sessions: triggers, actions, replies, and settings. Mount only in their tab because
  * model selection probes the server CLI unnecessarily for synchronization-only viewers.
  */
-function MaintenanceSettings({
-  settings,
-  set,
-  project,
-  readOnly,
-}: {
-  settings: BoardLinkSettings
-  set: SetSetting
-  project: ProjectDto
-  readOnly: boolean
-}) {
+export function MaintenanceSettings({ settings, set, project, readOnly }: MaintenanceSettingsProps) {
   const t = useTranslate()
-  const { data: userSettings } = useUserSettings()
   const agent = settings.sessionAgent
-  // What a new conversation would start with. Until edited the board follows those settings (null
-  // in the database).
-  const defaults = startingConfig(project, userSettings, agent)
-  const config = settings.sessionConfig?.agent === agent ? settings.sessionConfig : defaults
-  const { groups, catalogError } = useAgentSettings({ config, onConfigChange: (next) => set('sessionConfig', next), disabled: readOnly })
+  const { refusal, usable } = useConversationAgent(agent)
+  // A newer version may have chosen an agent this one does not know: named too, it has no settings here.
+  const known = useAgentList().includes(agent)
 
   return (
     <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-6">
@@ -384,26 +381,16 @@ function MaintenanceSettings({
       </Group>
 
       <Group title={t('board.github.session')}>
-        <Select
-          label={t('draft.cli.legend')}
+        <AgentSelect
           value={agent}
           onChange={(value) => {
             set('sessionAgent', value)
             // Never convert settings from other CLIs: use the selected CLI's own defaults.
             set('sessionConfig', null)
           }}
-          options={agentKindSchema.options.map((value) => ({ value, label: AGENT_LABELS[value], icon: <AgentIcon agent={value} size={16} /> }))}
         />
-        {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
-        {groups.filter((group) => PRIMARY_SETTINGS.has(group.key)).map((group) => <GroupField key={group.key} group={group} />)}
-        {groups.some((group) => !PRIMARY_SETTINGS.has(group.key)) ? (
-          <details className="rounded-xl border border-line">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-ink-soft">{t('board.github.session.more')}</summary>
-            <div className="flex flex-col gap-4 border-t border-line p-4">
-              {groups.filter((group) => !PRIMARY_SETTINGS.has(group.key)).map((group) => <GroupField key={group.key} group={group} />)}
-            </div>
-          </details>
-        ) : null}
+        {refusal ? <Banner>{refusal}</Banner> : null}
+        {known && usable ? <SessionSettings settings={settings} set={set} project={project} readOnly={readOnly} /> : null}
         <ChoiceList
           label={t('board.github.workspace')}
           value={settings.workspace}
@@ -433,6 +420,33 @@ function MaintenanceSettings({
         />
       </Group>
     </fieldset>
+  )
+}
+
+/** The chosen CLI's own settings. Mount only for one that can answer: another has none to start from. */
+function SessionSettings({ settings, set, project, readOnly }: MaintenanceSettingsProps) {
+  const t = useTranslate()
+  const { data: userSettings } = useUserSettings()
+  const agent = settings.sessionAgent
+  // What a new conversation would start with. Until edited the board follows those settings (null
+  // in the database).
+  const defaults = startingConfig(project, userSettings, agent)
+  const config = settings.sessionConfig?.agent === agent ? settings.sessionConfig : defaults
+  const { groups, catalogError } = useAgentSettings({ config, onConfigChange: (next) => set('sessionConfig', next), disabled: readOnly })
+
+  return (
+    <>
+      {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
+      {groups.filter(isPrimary).map((group) => <GroupField key={group.key} group={group} />)}
+      {groups.some((group) => !isPrimary(group)) ? (
+        <details className="rounded-xl border border-line">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-ink-soft">{t('board.github.session.more')}</summary>
+          <div className="flex flex-col gap-4 border-t border-line p-4">
+            {groups.filter((group) => !isPrimary(group)).map((group) => <GroupField key={group.key} group={group} />)}
+          </div>
+        </details>
+      ) : null}
+    </>
   )
 }
 

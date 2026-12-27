@@ -1,4 +1,5 @@
 import type {
+  AcpAgentKey,
   AgentKind,
   BrowserSiteStatus,
   BoardCommentDelivery,
@@ -196,6 +197,8 @@ export const worktrees = sqliteTable(
     name: text('name').notNull(),
     path: text('path').notNull(),
     baseRef: text('base_ref').notNull(),
+    /** GitHub pull request the tree was opened on, as `owner/name#12` in lowercase; null for any other. */
+    pull: text('pull'),
     createdBy: text('created_by')
       .notNull()
       .references(() => users.id),
@@ -443,6 +446,27 @@ export const cardRelations = sqliteTable(
     uniqueIndex('idx_card_relations_unique').on(t.sourceId, t.targetId, t.kind),
     index('idx_card_relations_target').on(t.targetId),
   ],
+)
+
+/**
+ * GitHub pull requests a person linked to a card. Those its sessions follow are found through
+ * `pull_request_watches` instead. The title is GitHub's when linked: a reader without a token
+ * still needs to know which one it is.
+ */
+export const cardPulls = sqliteTable(
+  'card_pulls',
+  {
+    cardId: text('card_id')
+      .notNull()
+      .references(() => cards.id, { onDelete: 'cascade' }),
+    /** `owner/name`, in lowercase. */
+    repo: text('repo').notNull(),
+    number: integer('number').notNull(),
+    title: text('title').notNull(),
+    createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cardId, t.repo, t.number] }), index('idx_card_pulls_pull').on(t.repo, t.number)],
 )
 
 /**
@@ -778,6 +802,8 @@ export const agentRequests = sqliteTable(
         // A guided review's reading session: the change it reads and the guide it writes (card 361).
         'read_review_change',
         'publish_review_guide',
+        // Not a tool: the server says that the agent it was given to started it (docs/ACP-AGENTS.md).
+        'mcp_started',
       ],
     }).notNull(),
     /** Tool arguments as JSON, exactly as supplied by the agent. */
@@ -1029,6 +1055,12 @@ export const conversations = sqliteTable(
     agent: text('agent').$type<AgentKind>().notNull(),
     /** Native CLI ID, for `--resume` or `thread/resume`. */
     agentSessionId: text('agent_session_id'),
+    /**
+     * JSON digest of each part of Sillage's instructions this native session received in a message,
+     * for an added agent without a channel of their own; NULL when it received none. Cleared
+     * wherever `agentSessionId` is: a new native session has read nothing.
+     */
+    instructionsSent: text('instructions_sent'),
     /**
      * Conversation this one was forked from, if any.
      *
@@ -2737,13 +2769,17 @@ export const reviewGuides = sqliteTable(
   'review_guides',
   {
     id: text('id').primaryKey(),
-    /** The conversation whose changes are reviewed, and which receives the remarks. */
-    conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
+    /** The conversation whose changes are reviewed, and which receives the remarks. Null for a pull request. */
+    conversationId: text('conversation_id').references(() => conversations.id, { onDelete: 'cascade' }),
+    /** For a pull request only: the account reading it, alone to see the guide, and the project whose clone holds the commits. */
+    userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
     /** The reading session. No reference: the row is written first, so the session starts knowing its role. */
     writerId: text('writer_id').notNull(),
     target: text('target', { mode: 'json' }).$type<ReviewTarget>().notNull(),
     branch: text('branch'),
     base: text('base'),
+    head: text('head'),
     agent: text('agent').$type<AgentKind>().notNull(),
     model: text('model').notNull(),
     state: text('state').$type<ReviewGuideState>().notNull(),
@@ -2755,6 +2791,40 @@ export const reviewGuides = sqliteTable(
     read: text('read', { mode: 'json' }).$type<number[]>().notNull(),
     createdAt: integer('created_at').notNull(),
   },
-  (t) => [index('review_guides_conversation').on(t.conversationId, t.createdAt), uniqueIndex('review_guides_writer').on(t.writerId)],
+  (t) => [index('review_guides_conversation').on(t.conversationId, t.createdAt), index('review_guides_user').on(t.userId, t.createdAt), uniqueIndex('review_guides_writer').on(t.writerId)],
 )
 export type ReviewGuideRow = typeof reviewGuides.$inferSelect
+
+/**
+ * Agents an administrator added (docs/ACP-AGENTS.md). Their only writer is `AcpAgents`.
+ *
+ * Conversations, tokens and schedules name an agent by its key without a foreign key: a removed one
+ * keeps its row, emptied of what launched it, and an imported or restored database must open
+ * without it. Each JSON column is parsed row by row, so an unreadable one spoils its agent only.
+ */
+export const acpAgents = sqliteTable('acp_agents', {
+  /** Value of `agent` everywhere else. Never changes and is never given to another agent. */
+  key: text('key').$type<AcpAgentKey>().primaryKey(),
+  name: text('name').notNull(),
+  source: text('source', { enum: ['command', 'registry'] }).notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  /** JSON `AcpLaunch`; '{}' once removed. */
+  launch: text('launch').notNull(),
+  /** JSON `AcpInstall`; registry agents only. */
+  install: text('install'),
+  /** JSON `AcpHandshake` and its sign-in forms; null until the first check. */
+  handshake: text('handshake'),
+  /** JSON `AcpFailure`. */
+  failure: text('failure'),
+  vendor: text('vendor'),
+  description: text('description'),
+  website: text('website'),
+  /** JSON `AgentMark`; null shows initials. */
+  mark: text('mark'),
+  /** Raised by any change of what is launched; a handshake of another revision is stale. */
+  revision: integer('revision').notNull().default(1),
+  createdAt: timestamp('created_at').notNull(),
+  updatedAt: timestamp('updated_at').notNull(),
+  removedAt: timestamp('removed_at'),
+})
+export type AcpAgentRow = typeof acpAgents.$inferSelect

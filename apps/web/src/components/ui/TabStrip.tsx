@@ -127,7 +127,7 @@ export function TabStrip<T extends string>({ label, items, value, onChange, look
             'relative flex min-h-11 shrink-0 items-center justify-center gap-1.5 pb-0.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
             dense ? 'roomy:text-xs' : 'roomy:text-sm',
             // Plain labels sharing the width give up their margins first: five of them fit a narrow phone.
-            fill === 'even' ? 'grow basis-0 px-1' : fill && !icons ? 'grow px-1 sm:px-3' : cx('px-3', fill && 'grow', dense && 'roomy:px-2'),
+            fill === 'even' ? 'grow basis-0 px-1' : fill && !icons ? cx('grow px-1', !dense && 'sm:px-3') : cx('px-3', fill && 'grow', dense && 'roomy:px-2'),
             item.divider && 'ml-3 before:absolute before:top-1/2 before:-left-1.5 before:h-4 before:w-px before:-translate-y-1/2 before:bg-line',
             active ? 'text-accent' : cx('text-ink-faint hover:text-ink', icons && 'hover:bg-sunken'),
           ),

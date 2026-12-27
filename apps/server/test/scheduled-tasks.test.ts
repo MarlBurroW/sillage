@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,6 +9,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { asc, eq } from 'drizzle-orm'
 import {
+  acpAgents,
   conversations,
   openDatabase,
   personalWorkspaces,
@@ -21,14 +23,17 @@ import {
   CHECK_SKIP_EXIT_CODE,
   DEFAULT_CLAUDE_CONFIG,
   DEFAULT_CODEX_CONFIG,
+  defaultConfigFor,
   nextScheduleRun,
   type AgentConfig,
   type ScheduleCadence,
   type ScheduleOverlapPolicy,
 } from '@sillage/protocol'
-import type { AgentRegistry } from '../src/agents/registry.js'
+import { AcpAgents } from '../src/acp-agents/service.js'
+import { AgentRegistry } from '../src/agents/registry.js'
 import type { Config } from '../src/config.js'
 import { EventLog } from '../src/events/event-log.js'
+import { SecretStore } from '../src/secrets/store.js'
 import { TaskScheduler, buildRunPrompt } from '../src/scheduler/task-scheduler.js'
 import { runCheck, runScript, signalCheckTree, verdictOf } from '../src/scheduler/check.js'
 import { parseCheckNotice } from '../src/scheduler/check-notice.js'
@@ -149,7 +154,7 @@ async function harness(t: TestContext) {
   const reload = (id: string) => db.select().from(scheduledTasks).where(eq(scheduledTasks.id, id)).get()!
 
   return {
-    db, dir, dbPath, log, sessions, registry, config, scheduler, task, checkedTask, settled, finish, runs, reload, sent, terminated, notified, resolved,
+    db, dir, dbPath, log, sessions, registry, config, notifications, scheduler, task, checkedTask, settled, finish, runs, reload, sent, terminated, notified, resolved,
     failNextSends: () => { failSend = true },
     restoreSends: () => { failSend = false },
   }
@@ -345,6 +350,28 @@ test('the owner hears when a task starts failing, once per series of failures', 
   failNextSends()
   await scheduler.runNow(nightly.id)
   assert.equal(notified.length, 2)
+})
+
+test('a task whose added agent was turned off or removed fails with the name of that agent', async (t) => {
+  const h = await harness(t)
+  const agent = { source: 'command', launch: '{}', createdAt: 1, updatedAt: 1 } as const
+  h.db.insert(acpAgents).values([{ ...agent, key: 'acp-goose', name: 'Goose', enabled: false }, { ...agent, key: 'acp-kimi', name: 'Kimi', removedAt: 2 }]).run()
+  const agents = new AcpAgents({ db: h.db, root: join(h.dir, 'acp-agents'), secrets: new SecretStore(h.db, randomBytes(32)), check: () => Promise.reject(new Error('unused')), sessions: () => h.sessions })
+  t.after(() => agents.close())
+  const scheduler = new TaskScheduler({ db: h.db, config: h.config }, h.sessions, new AppEvents(), new AgentRegistry([], agents), h.log, h.notifications)
+  const reasons = { 'acp-goose': 'Goose is turned off on this server.', 'acp-kimi': 'Kimi was removed from this server' }
+  for (const [key, reason] of Object.entries(reasons) as ['acp-goose' | 'acp-kimi', string][]) {
+    const task = createScheduledTask(h.db, new AppEvents(), { projectId: 'project', userId: 'owner' }, {
+      name: key, agent: key, config: defaultConfigFor(key), prompt: 'x', cadence: { kind: 'interval', minutes: 60 }, overlapPolicy: 'skip', maxDurationMinutes: 30, enabled: true,
+    })
+    const run = await scheduler.runNow(task.id)
+    assert.equal(run.status, 'failed')
+    assert.ok(run.error!.includes(reason), run.error!)
+    const toast = h.notified.at(-1)!.notification.toast
+    assert.ok(toast?.kind === 'scheduleFailed' && toast.error?.includes(reason), 'the owner reads the same reason')
+  }
+  // Refused before anything was written or sent.
+  assert.deepEqual([h.db.select().from(conversations).all(), h.sent], [[], []])
 })
 
 test('run now refuses to double a run in flight and leaves the schedule alone', async (t) => {

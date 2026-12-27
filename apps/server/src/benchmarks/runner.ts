@@ -57,6 +57,7 @@ import { isInlineImage, type AttachmentStore } from '../attachments/store.js'
 import { createConversation } from '../conversations/create.js'
 import { deleteConversation } from '../conversations/delete.js'
 import { createPersonalWorkspace, personalWorkspaceRoot } from '../conversations/personal-workspaces.js'
+import { listReadable, UnreadableRow } from '../conversations/stored-config.js'
 import type { AppEvents } from '../events/app-events.js'
 import { EventLog } from '../events/event-log.js'
 import type { AppContext } from '../context.js'
@@ -87,8 +88,19 @@ const LIVE_TOKEN_MS = 12 * 60 * 60 * 1000
 /** Answers longer than this are rare and stay whole in the run's conversation. */
 const MAX_RESPONSE_CHARS = 20000
 
+/** The lineup, or null when a newer version saved one this version cannot run. */
+function tryReadVariants(raw: string): BenchmarkVariant[] | null {
+  try {
+    return benchmarkVariantsSchema.parse(JSON.parse(raw))
+  } catch {
+    return null
+  }
+}
+
 export function readVariants(raw: string): BenchmarkVariant[] {
-  return benchmarkVariantsSchema.parse(JSON.parse(raw))
+  const variants = tryReadVariants(raw)
+  if (!variants) throw new UnreadableRow('benchmark')
+  return variants
 }
 
 function readInputs(raw: string): BenchmarkInput[] {
@@ -209,12 +221,11 @@ function pendingRun(benchmarkId: string, variantId: string, repetition: number):
 }
 
 /** With `prices`, each run's cost is recomputed at today's public prices (see `runCostUsd`); without, the stored one stands. */
-export function benchmarksToDto(db: Db, rows: BenchmarkRow[], prices: PriceCatalog | null = null): BenchmarkDto[] {
-  if (rows.length === 0) return []
+export function benchmarkToDto(db: Db, row: BenchmarkRow, prices: PriceCatalog | null): BenchmarkDto {
   const runs = db
     .select()
     .from(benchmarkRuns)
-    .where(inArray(benchmarkRuns.benchmarkId, rows.map((row) => row.id)))
+    .where(eq(benchmarkRuns.benchmarkId, row.id))
     .orderBy(asc(benchmarkRuns.variantId), asc(benchmarkRuns.repetition))
     .all()
   // Repair persisted measurements once, so existing benchmarks and exports benefit too.
@@ -224,8 +235,7 @@ export function benchmarksToDto(db: Db, rows: BenchmarkRow[], prices: PriceCatal
     if (!run.metrics || run.finishedAt === null) continue
     const metrics = JSON.parse(run.metrics) as BenchmarkRunMetrics
     if ((metrics.version ?? 0) >= RUN_METRICS_VERSION) continue
-    const benchmark = rows.find((row) => row.id === run.benchmarkId)!
-    const agent = readVariants(benchmark.variants).find((variant) => variant.id === run.variantId)?.config.agent
+    const agent = readVariants(row.variants).find((variant) => variant.id === run.variantId)?.config.agent
     // A deleted thread keeps its id here (no foreign key): folding its missing journal would
     // replace the stored measures with nulls stamped current, beyond any later repair.
     const journal = run.conversationId
@@ -237,36 +247,33 @@ export function benchmarksToDto(db: Db, rows: BenchmarkRow[], prices: PriceCatal
     run.metrics = JSON.stringify(updated)
     db.update(benchmarkRuns).set({ metrics: run.metrics }).where(eq(benchmarkRuns.id, run.id)).run()
   }
-  return rows.map((row) => {
-    const variants = readVariants(row.variants)
-    const position = new Map(variants.map((variant, index) => [variant.id, index]))
-    const effortsDiffer = lineupEffortsDiffer(variants.map((variant) => variant.config))
-    const at = (variantId: string) => position.get(variantId) ?? Number.MAX_SAFE_INTEGER
-    return {
-      id: row.id,
-      name: row.name,
-      prompt: row.prompt,
-      variants: variants.map((variant) => variantToDto(variant, announcedModel(db, runs, row.id, variant.id), effortsDiffer, prices)),
-      comparisons: readComparisons(row.comparisons, new Set(position.keys())),
-      repetitions: row.repetitions,
-      concurrency: row.maxConcurrentRuns ?? (row.concurrency === 'parallel' ? 4 : 1),
-      maxDurationMinutes: row.maxDurationMinutes,
-      inputs: readInputs(row.inputs).map(({ filename, mimeType, sizeBytes }) => ({ filename, mimeType, sizeBytes })),
-      checkScript: row.checkScript,
-      checkTimeoutSeconds: row.checkTimeoutSeconds,
-      seriesId: row.seriesId,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      // In lineup order, not by id: as strings, v10 sorts before v2.
-      runs: runs
-        .filter((run) => run.benchmarkId === row.id)
-        .sort((a, b) => at(a.variantId) - at(b.variantId) || a.repetition - b.repetition)
-        .map((run) => {
-          const dto = runToDto(run)
-          return prices && dto.metrics ? { ...dto, metrics: { ...dto.metrics, costUsd: runCostUsd(db, prices, run, dto.metrics) } } : dto
-        }),
-    }
-  })
+  const variants = readVariants(row.variants)
+  const position = new Map(variants.map((variant, index) => [variant.id, index]))
+  const effortsDiffer = lineupEffortsDiffer(variants.map((variant) => variant.config))
+  const at = (variantId: string) => position.get(variantId) ?? Number.MAX_SAFE_INTEGER
+  return {
+    id: row.id,
+    name: row.name,
+    prompt: row.prompt,
+    variants: variants.map((variant) => variantToDto(variant, announcedModel(db, runs, row.id, variant.id), effortsDiffer, prices)),
+    comparisons: readComparisons(row.comparisons, new Set(position.keys())),
+    repetitions: row.repetitions,
+    concurrency: row.maxConcurrentRuns ?? (row.concurrency === 'parallel' ? 4 : 1),
+    maxDurationMinutes: row.maxDurationMinutes,
+    inputs: readInputs(row.inputs).map(({ filename, mimeType, sizeBytes }) => ({ filename, mimeType, sizeBytes })),
+    checkScript: row.checkScript,
+    checkTimeoutSeconds: row.checkTimeoutSeconds,
+    seriesId: row.seriesId,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    // In lineup order, not by id: as strings, v10 sorts before v2.
+    runs: runs
+      .sort((a, b) => at(a.variantId) - at(b.variantId) || a.repetition - b.repetition)
+      .map((run) => {
+        const dto = runToDto(run)
+        return prices && dto.metrics ? { ...dto, metrics: { ...dto.metrics, costUsd: runCostUsd(db, prices, run, dto.metrics) } } : dto
+      }),
+  }
 }
 
 /**
@@ -795,6 +802,8 @@ export class BenchmarkRunner {
       .where(eq(benchmarkRuns.status, 'pending'))
       .orderBy(asc(benchmarks.createdAt), asc(benchmarkRuns.variantId), asc(benchmarkRuns.repetition))
       .all()
+      // The runs of a benchmark a newer version saved stay pending for that version.
+      .filter(({ benchmark }) => tryReadVariants(benchmark.variants))
     if (pending.length === 0) return
 
     // A run under check still occupies its slot: the script competes for the machine like the
@@ -924,6 +933,8 @@ export class BenchmarkRunner {
       .all()
 
     for (const { run, benchmark } of open) {
+      // A run the newer version left open: it settles it itself.
+      if (!tryReadVariants(benchmark.variants)) continue
       const thread = run.conversationId
         ? this.ctx.db
             .select({ status: conversations.status, background: conversations.backgroundCount, loops: conversations.loopCount })
@@ -1077,17 +1088,26 @@ export class BenchmarkRunner {
 
   // --- Reads ---------------------------------------------------------------------
 
-  list(userId: string): BenchmarkDto[] {
+  /** The account's benchmarks, newest first; `leftOut` receives how many a newer version saved. */
+  list(userId: string, leftOut?: (count: number) => void): BenchmarkDto[] {
     const rows = this.ctx.db.select().from(benchmarks).where(eq(benchmarks.userId, userId)).orderBy(desc(benchmarks.createdAt)).all()
-    return benchmarksToDto(this.ctx.db, rows, this.prices)
+    return listReadable(rows, (row) => this.dto(row), leftOut)
   }
 
   /** One benchmark as the interface, the exports and the share pages read it. */
   dto(row: BenchmarkRow): BenchmarkDto {
-    return benchmarksToDto(this.ctx.db, [row], this.prices)[0]!
+    return benchmarkToDto(this.ctx.db, row, this.prices)
   }
 
+  /** The account's own benchmark; one a newer version saved answers `benchmark_unreadable`. */
   load(id: string, userId: string): BenchmarkRow {
+    const row = this.owned(id, userId)
+    readVariants(row.variants)
+    return row
+  }
+
+  /** The same without reading its variants: whoever saved the benchmark, its public links can be revoked. */
+  owned(id: string, userId: string): BenchmarkRow {
     const row = this.ctx.db.select().from(benchmarks).where(and(eq(benchmarks.id, id), eq(benchmarks.userId, userId))).get()
     if (!row) throw notFound('benchmark_not_found', 'Benchmark not found.')
     return row

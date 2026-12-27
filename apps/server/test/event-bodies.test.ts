@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test'
 import { eq } from 'drizzle-orm'
 import Fastify from 'fastify'
 import { conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
-import type { ServerMessage, SillageEvent } from '@sillage/protocol'
+import { DEFAULT_CLAUDE_CONFIG, type ServerMessage, type SillageEvent } from '@sillage/protocol'
 import { EventLog } from '../src/events/event-log.js'
 import { imageDimensions } from '../src/events/event-bodies.js'
 import { registerErrorHandler } from '../src/http/errors.js'
@@ -40,7 +40,7 @@ function fixture(t: TestContext) {
   t.after(() => sqlite.close())
   for (const id of ['owner', 'reader']) db.insert(users).values({ id, username: id, displayName: id, passwordHash: '', createdAt: 1 }).run()
   db.insert(projects).values({ id: 'p', ownerId: 'owner', name: 'p', workspacePath: '/tmp', visibility: 'private', createdAt: 1 }).run()
-  for (const id of ['c', 'empty']) db.insert(conversations).values({ id, projectId: 'p', userId: 'owner', title: id, agent: 'claude', config: '{}', status: 'idle', createdAt: 1, updatedAt: 1 }).run()
+  for (const id of ['c', 'empty']) db.insert(conversations).values({ id, projectId: 'p', userId: 'owner', title: id, agent: 'claude', config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), status: 'idle', createdAt: 1, updatedAt: 1 }).run()
   const log = new EventLog(db)
   for (const event of journal) log.append('c', event)
   const ctx = { db, config: { paths: { data: '/tmp' } } } as AppContext

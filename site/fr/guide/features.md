@@ -37,6 +37,7 @@ Les agents gardent leurs outils quand tu masques une fonction. Cinq interrupteur
 
 | Fonctionnalité | Quand elle est éteinte |
 | --- | --- |
+| **Pull requests** | Son entrée quitte le rail, sa vue quitte la colonne du projet, et ses commandes quittent la palette. |
 | **Benchmarks** | Son entrée quitte le rail (ou son menu **Plus**), et ses commandes quittent la palette. |
 | **Consommation**, **Services**, **Ressources** | Leur onglet quitte la page **Supervision**, et leurs commandes quittent la palette. Quand les trois sont éteintes, **Supervision** quitte le rail. |
 | **Radio** | Son bouton quitte le rail (ou son menu **Plus**) et la musique s’arrête. |

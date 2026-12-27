@@ -42,6 +42,8 @@ export const RESTART_RESUME_REASONS: Partial<Record<RestartResumeReason, Message
   crash_loop: 'restartResume.reason.crash_loop',
   already_resumed: 'restartResume.reason.already_resumed',
   failed: 'restartResume.reason.failed',
+  agent_unavailable: 'restartResume.reason.agent_unavailable',
+  conversation_resent: 'restartResume.reason.conversation_resent',
 }
 
 // --- The dialog, opened from Activity whatever the page -----------------------

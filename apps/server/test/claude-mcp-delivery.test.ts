@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test, type TestContext } from 'node:test'
-import { DEFAULT_CLAUDE_CONFIG, type ClaudeConfig, type CliOptions, type McpServer, type SillageEvent } from '@sillage/protocol'
+import { DEFAULT_CLAUDE_CONFIG, DEFAULT_CLI_OPTIONS, type ClaudeConfig, type CliOptions, type McpServer, type SillageEvent } from '@sillage/protocol'
 import { INITIALIZE_DELIVERY_MIN_VERSION, SETTINGS_INITIALIZE_MIN_VERSION, mcpServersDelivery, settingsDelivery } from '../src/agents/claude/mcp-delivery.js'
 import { ClaudeRunner } from '../src/agents/claude/runner.js'
 import type { RunnerContext } from '../src/agents/types.js'
@@ -88,11 +88,11 @@ test('a recent CLI receives its settings, sandbox included, over stdin and not o
 })
 
 test('the owner turning off Claude’s signature reaches the CLI with the launch settings', async (t) => {
-  const off = await setup(t, { cliVersion: '9.0.0', env: { CLAUDE_FIXTURE_MCP_APPLIED: 'true' }, cliOptions: { claude: { attribution: false } } })
+  const off = await setup(t, { cliVersion: '9.0.0', env: { CLAUDE_FIXTURE_MCP_APPLIED: 'true' }, cliOptions: { claude: { ...DEFAULT_CLI_OPTIONS.claude, attribution: false } } })
   const initialize = (await off.trace()).find((message) => message.request?.subtype === 'initialize')
   assert.deepEqual(initialize?.request.settings?.attribution, { commit: '', pr: '' })
   // Left on, nothing is sent: the CLI and the repository's own settings decide.
-  const on = await setup(t, { cliVersion: '9.0.0', env: { CLAUDE_FIXTURE_MCP_APPLIED: 'true' }, cliOptions: { claude: { attribution: true } } })
+  const on = await setup(t, { cliVersion: '9.0.0', env: { CLAUDE_FIXTURE_MCP_APPLIED: 'true' }, cliOptions: { claude: { ...DEFAULT_CLI_OPTIONS.claude, attribution: true } } })
   const settings = (await on.trace()).find((message) => message.request?.subtype === 'initialize')?.request.settings
   assert.equal('attribution' in (settings ?? {}), false)
 })

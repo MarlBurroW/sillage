@@ -27,7 +27,7 @@ La façon de faire dépend de la manière dont Sillage a été installé. **Rég
 Les comptes qui ne sont pas administrateurs voient **Demande à un administrateur d'effectuer la mise à jour.**.
 
 > [!TIP]
-> Sauvegarde le dossier de données avant un grand saut, et restaure sur la même version ou une plus récente : une version plus ancienne refuse une base migrée par une plus récente. Voir [storage-and-backup](storage-and-backup.md).
+> Sauvegarde le dossier de données avant un grand saut, et restaure sur la même version ou une plus récente : une version plus ancienne ouvre une base migrée par une plus récente, mais peut ne pas tout y lire. Voir [storage-and-backup](storage-and-backup.md).
 
 ## Mettre Desktop à jour
 

@@ -1,5 +1,5 @@
 ---
-source: 082ad2aa3b3d
+source: 26a8d1c5be82
 title: Suivre plusieurs sessions côte à côte
 nav: Mur de sessions
 summary: Regarde plusieurs sessions sur un seul mur avec les quotas de tes abonnements au-dessus, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.
@@ -22,9 +22,11 @@ question sans quitter le mur.
 
 Choisis {{ui:shell.overview.heading}} dans le rail. La page est le mur, et la colonne à côté liste
 les mêmes sessions par section. Cliquer sur le titre d’une section dans la colonne remplit le mur
-avec cette section ; cliquer sur une ligne ouvre sa session par-dessus le mur. Sur téléphone, le mur
-ne peut pas tenir à côté de la liste : utilise {{ui:shell.activity.wall}}, ou ouvre une ligne pour
-lire la conversation.
+avec cette section ; cliquer sur une ligne ouvre sa session par-dessus le mur.
+
+Sur téléphone, l’activité s’ouvre en liste : ce qui t’attend, avec la demande et ses réponses, puis ce
+qui travaille et ce qui vient de finir. {{ui:activityList.wall}}, en haut, affiche le mur à la place,
+et {{ui:activityList.list}} fait revenir la liste. Le téléphone garde ton choix.
 
 Les onglets du haut choisissent ce que le mur affiche :
 
@@ -96,7 +98,7 @@ une demande, réponds à une question, écris, change de modèle.
 - Une autre ligne de la colonne, ou les raccourcis vers la session précédente et la suivante,
   change la session au premier plan. Revenir en arrière ramène toujours au mur en une seule fois.
 - {{ui:wall.session.page}} quitte le mur pour la page de la session.
-- Sur téléphone, la session remplit l’écran, et {{ui:wall.session.back}} ramène au mur.
+- Sur téléphone, la session s’ouvre comme une page à part, et la flèche en haut à gauche ramène au mur.
 
 Clavier : <kbd>1</kbd> à <kbd>9</kbd> ouvrent une session, <kbd>Échap</kbd> la referme, et dans une
 vue enregistrée <kbd>/</kbd> va à la requête.

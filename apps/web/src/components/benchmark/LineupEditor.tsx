@@ -3,7 +3,7 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { ArrowUpDown, ListPlus, Plus, Undo2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
-import { defaultConfigFor, type AgentAvailabilityDto, type AgentConfig, type AgentKind, type ModelListPrice } from '@sillage/protocol'
+import { defaultConfigFor, type AgentAvailabilityListDto, type AgentConfig, type AgentKind, type ModelListPrice } from '@sillage/protocol'
 import {
   anyPriced,
   arrangeRows,
@@ -15,7 +15,7 @@ import {
   type LineupRow,
   type MeasuredRows,
 } from '../../lib/benchmark-lineup'
-import { availabilityOf, unavailableReason } from '../../lib/agents'
+import { availabilityOf, startRefusal } from '../../lib/agents'
 import { useDragSensors } from '../../lib/drag-sensors'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { Button, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui'
@@ -85,7 +85,7 @@ export function LineupEditor({
   addLimit?: string
   defaults: (agent: AgentKind) => AgentConfig | undefined
   firstAgent: () => AgentKind
-  availability: AgentAvailabilityDto[] | undefined
+  availability: AgentAvailabilityListDto | undefined
   locked?: Map<string, LockedRow>
   removed?: Set<string>
   onRemoveLocked?: (key: string) => void
@@ -98,8 +98,7 @@ export function LineupEditor({
   const t = useTranslate()
   const [announcement, setAnnouncement] = useState('')
   const [addingModels, setAddingModels] = useState(false)
-  const entry = (agent: AgentKind) => availabilityOf(availability, agent)
-  const installed = (agent: AgentKind) => entry(agent)?.installed === true
+  const installed = (agent: AgentKind) => availabilityOf(availability?.agents, agent)?.installed === true
   const catalogFacts = useLineupFacts(rows, installed)
   // An existing variant is named after what its runs announced, not what its alias means today.
   const facts = useMemo(() => {
@@ -273,7 +272,7 @@ export function LineupEditor({
                   config={row.config}
                   label={row.label}
                   facts={facts.get(row.key)}
-                  unavailable={unavailableReason(entry(row.agent))}
+                  unavailable={startRefusal(availability, row.agent)}
                   sameAs={sameAs.get(row.key) ?? null}
                   defaults={defaults}
                   probeModels={installed(row.agent)}
@@ -310,7 +309,7 @@ export function LineupEditor({
       {addingModels ? (
         <AddModelsDialog
           rows={rows}
-          availability={availability}
+          availability={availability?.agents}
           remaining={remaining}
           defaults={defaults}
           onAdd={(added) => { onRowsChange([...rows, ...added]); setAddingModels(false) }}

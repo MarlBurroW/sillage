@@ -35,7 +35,7 @@ test('CLI options belong to the account, merge option by option and keep the CLI
   const patch = (payload: Record<string, unknown>) => app.inject({ method: 'PATCH', url: '/api/me/settings', headers: { 'x-user': 'owner' }, payload })
 
   // Nothing stored: Claude signs, as it does on its own.
-  assert.deepEqual((await read('owner')).cliOptions, { claude: { attribution: true } })
+  assert.deepEqual((await read('owner')).cliOptions, { claude: { attribution: true, neverAskInBypass: false } })
 
   const saved = await patch({ cliOptions: { claude: { attribution: false } } })
   assert.equal(saved.statusCode, 200, saved.body)
@@ -43,20 +43,24 @@ test('CLI options belong to the account, merge option by option and keep the CLI
   // A patch naming no option changes nothing it does not name.
   assert.equal((await patch({ cliOptions: { claude: {} } })).json().cliOptions.claude.attribution, false)
   assert.equal((await patch({ cliOptions: {} })).json().cliOptions.claude.attribution, false)
+  // Each option keeps the other's value.
+  assert.deepEqual((await patch({ cliOptions: { claude: { neverAskInBypass: true } } })).json().cliOptions.claude, { attribution: false, neverAskInBypass: true })
+  assert.equal((await read('admin')).cliOptions.claude.neverAskInBypass, false)
   // Personal: an administrator's sessions keep their own.
   assert.equal((await read('admin')).cliOptions.claude.attribution, true)
 
   // Unknown CLIs, unknown options and wrong types are refused rather than stored.
   assert.equal((await patch({ cliOptions: { claude: { attribution: 'no' } } })).statusCode, 400)
+  assert.equal((await patch({ cliOptions: { claude: { neverAskInBypass: 1 } } })).statusCode, 400)
   assert.equal((await patch({ cliOptions: { claude: { colour: 'red' } } })).statusCode, 400)
   assert.equal((await patch({ cliOptions: { codex: { attribution: false } } })).statusCode, 400)
   assert.equal((await read('owner')).cliOptions.claude.attribution, false)
 
   // A stored value a later version cannot read falls back to the default, the rest of the row intact.
-  db.update(userSettings).set({ data: JSON.stringify({ hiddenAgents: ['grok'], cliOptions: { claude: { attribution: 'maybe' } } }) })
+  db.update(userSettings).set({ data: JSON.stringify({ hiddenAgents: ['grok'], cliOptions: { claude: { attribution: 'maybe', neverAskInBypass: 'yes' } } }) })
     .where(eq(userSettings.userId, 'owner')).run()
   const settings = readUserSettings(db, 'owner')
-  assert.equal(settings.cliOptions.claude.attribution, true)
+  assert.deepEqual(settings.cliOptions.claude, { attribution: true, neverAskInBypass: false })
   assert.deepEqual(settings.hiddenAgents, ['grok'])
 })
 
@@ -89,4 +93,11 @@ test("a session's CLI starts with the options of the conversation's owner, read 
   assert.equal(starts.get('owner')?.cliOptions?.claude.attribution, false, "the owner's choice reaches the CLI")
   // Another account's session keeps the CLI's own behaviour: the option is personal, not the instance's.
   assert.equal(starts.get('other')?.cliOptions?.claude.attribution, true)
+  // Read live, unlike the signature: running sessions follow the switch both ways, each its owner's.
+  assert.equal(starts.get('owner')?.neverAskInBypass?.(), false)
+  writeCliOptions(db, 'owner', { claude: { neverAskInBypass: true } })
+  assert.equal(starts.get('owner')?.neverAskInBypass?.(), true)
+  assert.equal(starts.get('other')?.neverAskInBypass?.(), false)
+  writeCliOptions(db, 'owner', { claude: { neverAskInBypass: false } })
+  assert.equal(starts.get('owner')?.neverAskInBypass?.(), false)
 })

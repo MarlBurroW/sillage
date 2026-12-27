@@ -54,23 +54,23 @@ export function BrowserTabs({ tabs, watching, loading, agentTab = null, onWatch,
         const active = tab.targetId === watching
         return (
           <div key={tab.targetId} className={cx(
-            'group relative flex h-8 w-56 min-w-20 shrink items-center gap-2 rounded-t-lg pr-1 pl-2.5 text-xs transition-colors',
+            'group relative flex h-8 w-56 min-w-20 shrink items-center rounded-t-lg text-xs transition-colors',
             active ? 'z-10 border border-b-0 border-line bg-surface text-ink' : 'text-ink-soft hover:bg-surface/55 hover:text-ink',
           )}>
-            {active && loading
-              ? <LoaderCircle size={14} aria-hidden className="shrink-0 text-accent motion-safe:animate-spin" />
-              : <SiteIcon host={hostOf(tab.url)} size={14} />}
             <button type="button" role="tab" aria-selected={active}
               title={[tab.url, tab.targetId === agentTab ? t('browser.tab.agent') : null, tab.conversationTitle ? t('browser.tab.conversation', { title: tab.conversationTitle }) : null].filter(Boolean).join('\n')}
-              onClick={() => onWatch(tab.targetId)} className="min-w-0 flex-1 truncate py-1 text-left" data-browser-tab>
-              {tabLabel(tab, blank)}
+              onClick={() => onWatch(tab.targetId)} className="flex h-full min-w-0 flex-1 items-center gap-2 pr-2 pl-2.5 text-left" data-browser-tab>
+              {active && loading
+                ? <LoaderCircle size={14} aria-hidden className="shrink-0 text-accent motion-safe:animate-spin" />
+                : <SiteIcon host={hostOf(tab.url)} size={14} />}
+              <span className="min-w-0 flex-1 truncate">{tabLabel(tab, blank)}</span>
+              {tab.targetId === agentTab ? <Bot size={12} aria-label={t('browser.tab.agent')} className="shrink-0 text-accent" data-browser-agent-tab /> : null}
+              {tab.conversationTitle ? <span className="max-w-[42%] truncate rounded-sm bg-accent/10 px-1 text-3xs text-accent" title={t('browser.tab.conversation', { title: tab.conversationTitle })}>{tab.conversationTitle}</span> : null}
             </button>
-            {tab.targetId === agentTab ? <Bot size={12} aria-label={t('browser.tab.agent')} className="shrink-0 text-accent" data-browser-agent-tab /> : null}
-            {tab.conversationTitle ? <span className="max-w-20 shrink-0 truncate rounded-sm bg-accent/10 px-1 text-3xs text-accent" title={t('browser.tab.conversation', { title: tab.conversationTitle })}>{tab.conversationTitle}</span> : null}
             {/* The last tab stays: there would be nothing left to show or type an address into. */}
             {onClose && tabs.length > 1 ? (
               <button type="button" aria-label={t('browser.closeTab')} onClick={() => onClose(tab.targetId)}
-                className={cx('shrink-0 rounded-full p-1 text-ink-faint hover:bg-sunken hover:text-ink', !active && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100')}
+                className={cx('mr-1 shrink-0 rounded-full p-1 text-ink-faint hover:bg-sunken hover:text-ink', !active && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100')}
                 data-browser-close-tab>
                 <X size={12} />
               </button>

@@ -44,6 +44,7 @@ const NOBODY = [] as const
 
 /** In display order, group by group. */
 export const FEATURES = {
+  pullRequests: { group: 'spaces', preset: DEVELOPER, setup: 'git' },
   benchmarks: { group: 'spaces', preset: DEVELOPER },
   radio: { group: 'spaces', preset: NOBODY },
   consumption: { group: 'spaces', preset: TECHNICAL },

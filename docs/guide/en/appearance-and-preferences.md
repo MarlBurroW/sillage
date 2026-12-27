@@ -28,7 +28,7 @@ Open {{ui:settings.title > settings.section.appearance}}. Six tabs split the pag
 
 The {{ui:settings.appearance.title}} entry of the rail opens a short panel over the page, so you see each change on the conversation behind it. It waits in the rail's {{ui:toolbar.more}} menu, just above {{ui:shell.settings.label}}, unless you keep it in view ([interface-tour](interface-tour.md#choose-what-stays-in-view)); chosen from the menu, the panel opens beside it. It holds the theme, the {{ui:appearance.hue.title}}, {{ui:appearance.tint.title}} and {{ui:appearance.lift.title}}, the {{ui:appearance.readingSize.title}} and {{ui:appearance.conversationWidth.title}}, the tool display, the thinking display and the activity indicator. {{ui:quickAppearance.all}} opens the full page for the rest.
 
-On a phone, the rail is in the drawer: the entry, or its row in {{ui:toolbar.more}}, closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with {{ui:common.close}}.
+On a phone, the entry is in {{ui:toolbar.more}}, or in the bar at the bottom when you keep it there, and opens the panel at the bottom of the screen, with the page still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with {{ui:common.close}}.
 
 ### Interface: theme and session list
 

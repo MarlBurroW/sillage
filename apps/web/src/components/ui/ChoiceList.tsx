@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { usePhoneLayout } from '../../lib/viewport'
+import { CutText } from './CutText'
 import { cx } from './cx'
 import { ListRow } from './ListRow'
 
@@ -38,7 +39,7 @@ export function ChoiceList<T extends string>({
       <div role="radiogroup" aria-label={label} className="list-group">
         {options.map((option) => (
           <ListRow key={option.value} role="radio" aria-checked={option.value === value} onClick={() => onChange(option.value)} icon={option.icon} title={option.label}
-            detail={option.hint ? <span className="whitespace-normal">{option.hint}</span> : undefined}
+            detail={option.hint ? <span className="break-words whitespace-normal">{option.hint}</span> : undefined}
             trailing={option.value === value ? <Check aria-hidden size={19} strokeWidth={2.2} className="text-accent" /> : undefined} />
         ))}
       </div>
@@ -70,11 +71,9 @@ export function ChoiceList<T extends string>({
                 </span>
               ) : null}
               <span className="min-w-0 flex-1">
-                <span className={cx('block truncate text-sm', selected ? 'text-ink' : 'text-ink-soft')}>
-                  {option.label}
-                </span>
+                <CutText text={option.label} className={cx('block text-sm', selected ? 'text-ink' : 'text-ink-soft')} />
                 {option.hint ? (
-                  <span className={cx('block text-xs text-ink-faint', !wrapHints && 'truncate')}>{option.hint}</span>
+                  <span className={cx('block text-xs text-ink-faint', wrapHints ? 'break-words' : 'truncate')}>{option.hint}</span>
                 ) : null}
               </span>
               {/* Always reserve checkmark space to prevent selection shifting labels. */}

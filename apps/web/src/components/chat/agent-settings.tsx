@@ -1,15 +1,17 @@
 import { useCliSignInLabel } from '../../lib/account-name'
 import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { configAccount, type AgentConfig, type AgentConfigOf, type AgentKind, type McpServerStatus } from '@sillage/protocol'
+import { builtinRow, configAccount, isAcpConfig, type AcpOption, type AgentConfig, type AgentConfigOf, type BuiltinAgent, type McpServerStatus } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { useAgentModels, useRefreshAgentModels } from '../../lib/agents'
 import { useClaudeSandboxSupport, useRefreshClaudeSandboxSupport } from '../../lib/claude-sandbox'
 import { isExtraAccountAgent, useAgentAccounts, useCatalogAccount } from '../../lib/agent-accounts'
 import { serversForProject, useMcpServers } from '../../lib/mcp'
+import { useCurrentUser } from '../../lib/session'
 import { useSkillLibrary } from '../../lib/skill-library'
 import { useTranslate } from '../../lib/i18n'
 import type { SettingChoice, SettingGroup, SummarySegment } from './ComposerSettings'
 import { McpControl, type McpControlProps } from './McpControl'
-import { AGENT_LABELS } from '../AgentIcon'
+import { acpSettings } from './cli-settings/acp'
 import { antigravitySettings } from './cli-settings/antigravity'
 import { claudeSettings } from './cli-settings/claude'
 import { codexSettings } from './cli-settings/codex'
@@ -37,10 +39,10 @@ export { contextMeta } from './cli-settings/shared'
  */
 
 /**
- * Each CLI's settings, one row per CLI in `cli-settings/`. Exhaustive: a CLI added to `AgentKind`
+ * Each CLI's settings, one row per CLI in `cli-settings/`. Exhaustive: a CLI added to `BuiltinAgent`
  * fails compilation here until it has its row, where an if/else chain left it without settings.
  */
-const CLI_SETTINGS: { [K in AgentKind]: (ctx: SettingsContext<AgentConfigOf<K>>) => SettingsModel } = {
+const CLI_SETTINGS: { [K in BuiltinAgent]: (ctx: SettingsContext<AgentConfigOf<K>>) => SettingsModel } = {
   claude: claudeSettings,
   codex: codexSettings,
   opencode: opencodeSettings,
@@ -49,11 +51,13 @@ const CLI_SETTINGS: { [K in AgentKind]: (ctx: SettingsContext<AgentConfigOf<K>>)
   copilot: copilotSettings,
 }
 
-/** Null for a CLI a newer server knows but this build does not: it has no settings to show. */
+/** Null for a CLI a newer server knows but this build does not: it has no row to show. */
 function settingsFor(ctx: SettingsContext<AgentConfig>): SettingsModel | null {
-  if (!Object.hasOwn(CLI_SETTINGS, ctx.config.agent)) return null
+  const { config } = ctx
+  if (isAcpConfig(config)) return acpSettings({ ...ctx, config })
   // TypeScript cannot tie the row to the configuration's own CLI; the mapped type above does.
-  return (CLI_SETTINGS[ctx.config.agent] as (ctx: SettingsContext<AgentConfig>) => SettingsModel)(ctx)
+  const rows = CLI_SETTINGS as Record<BuiltinAgent, (ctx: SettingsContext<AgentConfig>) => SettingsModel>
+  return builtinRow(rows, config.agent)?.(ctx) ?? null
 }
 
 interface AgentSettings {
@@ -81,6 +85,11 @@ interface AgentSettingsParams {
    */
   appliedConfig?: AgentConfig | null
   /**
+   * What the conversation's own session offers, for an added agent. Absent in a draft and until the
+   * session said so, where the lists of its last check stand in.
+   */
+  agentOptions?: AcpOption[]
+  /**
    * MCP inventory reported by the running session. Absent outside started conversations, where
    * controls fall back to configured state.
    */
@@ -101,6 +110,7 @@ export function useAgentSettings({
   config,
   onConfigChange,
   appliedConfig = null,
+  agentOptions,
   mcpInventory = NO_INVENTORY,
   disabled = false,
   probeModels = true,
@@ -133,6 +143,8 @@ export function useAgentSettings({
   })
   const change = useCallback((next: AgentConfig) => latestChange.current(next), [])
 
+  const isAdmin = useCurrentUser().data?.isAdmin === true
+
   // The registry is instance-wide: React Query caches it instead of requesting for each opened conversation.
   const mcpRegistry = useMcpServers().data
   // Omit when the instance disables the library: ineffective settings should not occupy the panel,
@@ -151,7 +163,7 @@ export function useAgentSettings({
     const accounts = (accountList ?? []).filter((account) => account.ready)
     if (accounts.length === 0 && !chosen) return []
     const known: SettingChoice<string>[] = [
-      { value: CLI_DEFAULT_CHOICE, label: cliSignIn, hint: t('composer.account.cli.hint', { cli: AGENT_LABELS[config.agent] }) },
+      { value: CLI_DEFAULT_CHOICE, label: cliSignIn, hint: t('composer.account.cli.hint', { cli: agentLabel(config.agent) }) },
       ...accounts.map((account) => ({ value: account.id, label: account.label })),
     ]
     // For deleted accounts still referenced by conversations, the server falls back to CLI login;
@@ -185,15 +197,17 @@ export function useAgentSettings({
       change,
       t,
       catalog,
+      agentOptions,
       resolvedModel,
       modelOptions: modelChoices(catalog, config.model, t),
       effortOptions: effortChoices(catalog, config, resolvedModel, t),
       accountOptions,
       libraryAvailable,
       catalogRefresh,
+      isAdmin,
       bashSandbox,
     })
-  }, [config, appliedConfig, change, t, catalog, accountOptions, libraryAvailable, catalogRefresh, bashSandbox])
+  }, [config, appliedConfig, change, t, catalog, agentOptions, accountOptions, libraryAvailable, catalogRefresh, isAdmin, bashSandbox])
 
   const strictMcp = model?.strictMcp ?? null
   const mcp = useMemo(
@@ -208,11 +222,14 @@ export function useAgentSettings({
           onSillageChange={(sillageMcp) => change({ ...config, sillageMcp })}
           strict={strictMcp?.value ?? null}
           onStrictChange={strictMcp?.onChange ?? (() => {})}
+          unconfirmed={model.mcpUnconfirmed}
           disabled={disabled}
         />
       ) : null,
     [model, strictMcp, mcpServers, mcpInventory, config, change, sillageAvailable, disabled],
   )
+  // What its session offers replaces the list of an added agent, and one that is off or gone is not asked for it.
+  const listMatters = !isAcpConfig(config) || (probeModels && !agentOptions)
   const mcpPanel = useMemo(() => (mcp ? cloneElement(mcp, { presentation: 'panel' }) : null), [mcp])
 
   return {
@@ -221,7 +238,7 @@ export function useAgentSettings({
     mcp,
     mcpPanel,
     // Lost by the network, the list is asked for again as soon as the server is back: nothing to say yet.
-    catalogError: catalogError instanceof TypeError && catalogFetching ? null : catalogError,
+    catalogError: listMatters && !(catalogError instanceof TypeError && catalogFetching) ? catalogError : null,
     refreshCatalog,
   }
 }

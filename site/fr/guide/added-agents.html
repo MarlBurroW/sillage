@@ -1,0 +1,341 @@
+<!-- Built by scripts/site-guide.mjs from docs/guide/fr/added-agents.md: edit the source, not this file. -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ajouter d’autres agents : guide de Sillage</title>
+  <meta name="description" content="Ajoute un agent de code en plus des six CLI intégrés, depuis une liste publique ou par sa commande, donne-lui une clé ou connecte-le, et sache ce qu’il ne fait pas.">
+  <link rel="canonical" href="https://usesillage.dev/fr/guide/added-agents.html">
+  <link rel="alternate" type="text/markdown" href="added-agents.md">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/guide/added-agents.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/guide/added-agents.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/guide/added-agents.html">
+  <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="preload" href="../../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=trace-7">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Ajouter d’autres agents">
+  <meta property="og:description" content="Ajoute un agent de code en plus des six CLI intégrés, depuis une liste publique ou par sa commande, donne-lui une clé ou connecte-le, et sache ce qu’il ne fait pas.">
+  <meta property="og:url" content="https://usesillage.dev/fr/guide/added-agents.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/docs.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un guide ouvert et un crayon illustrent la documentation de Sillage.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <script src="../../guide-search.js?v=trace-7" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="../index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="../features.html">Fonctionnalités</a> <a href="../agents.html">Agents</a> <a href="../docs.html" aria-current="page">Docs</a> <a href="../devblog.html">Devblog</a> <a href="../changelog.html">Nouveautés</a> <a href="../download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../guide/added-agents.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="../download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <header class="guide-hero" data-section="agents">
+      <div class="guide-hero-inner wrap">
+        <div class="guide-heading">
+          <p class="guide-crumbs"><a href="../docs.html">Docs</a><span aria-hidden="true">/</span><a href="../docs.html#guide-agents">Agents et comptes</a></p>
+          <h1>Ajouter d’autres agents</h1>
+          <p class="lede">Ajoute un agent de code en plus des six CLI intégrés, depuis une liste publique ou par sa commande, donne-lui une clé ou connecte-le, et sache ce qu’il ne fait pas.</p>
+          <p class="guide-version">Ce guide inclut des fonctions en développement. <a class="link" href="../changelog.html">Vérifie ta version</a></p>
+        </div>
+        <aside class="guide-card" aria-label="Où le trouver">
+          <button type="button" class="guide-card-toggle" aria-expanded="false" aria-controls="guide-facts"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Où le trouver</span><span>Desktop et Server</span></button>
+          <div id="guide-facts">
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Où le trouver</p><ul><li><span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Autres agents (ACP)</span></span></li></ul></div>
+          <dl class="guide-card-meta"><div><dt>Qui</dt><dd>Ajouter, régler, connecter et retirer un agent, un administrateur. Chacun peut ensuite s’en servir et régler ses propres défauts pour lui.</dd></div><div><dt>Éditions</dt><dd>Desktop et Server</dd></div></dl>
+          </div>
+        </aside>
+      </div>
+    </header>
+    <div class="guide-page wrap">
+      <nav class="guide-nav" aria-label="Pages du guide">
+        <div class="guide-search-slot"></div>
+        <details class="guide-nav-fold" name="guide-menu"><summary>Guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group" open><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="added-agents.html" aria-current="page">Autres agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="review-pull-requests.html">Relire les pull requests</a></li><li><a href="pull-requests.html">Pull requests</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="features.html">Fonctionnalités</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details>
+        <details class="guide-section-fold" name="guide-menu"><summary>Sur cette page</summary><ol><li><a href="#ajouter-un-agent-depuis-le-registre">Ajouter un agent depuis le registre</a></li><li><a href="#ajouter-un-agent-par-sa-commande">Ajouter un agent par sa commande</a></li><li><a href="#lui-donner-une-cle">Lui donner une clé</a></li><li><a href="#le-connecter">Le connecter</a></li><li><a href="#lui-parler">Lui parler</a></li><li><a href="#quand-l-agent-retient-une-autorisation">Quand l’agent retient une autorisation</a></li><li><a href="#ce-qu-un-agent-ajoute-ne-fait-pas">Ce qu’un agent ajouté ne fait pas</a></li><li><a href="#les-agents-que-nous-avons-essayes">Les agents que nous avons essayés</a></li><li><a href="#laisser-gemini-cli-travailler-dans-tes-dossiers">Laisser Gemini CLI travailler dans tes dossiers</a></li><li><a href="#garder-sa-connexion-avec-docker">Garder sa connexion avec Docker</a></li><li><a href="#le-mettre-a-jour-le-desactiver-ou-le-retirer">Le mettre à jour, le désactiver ou le retirer</a></li></ol></details>
+        <div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group" open><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="added-agents.html" aria-current="page">Autres agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group"><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="review-pull-requests.html">Relire les pull requests</a></li><li><a href="pull-requests.html">Pull requests</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="features.html">Fonctionnalités</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div>
+      </nav>
+      <article class="guide-article">
+        <div class="guide-body">
+<p>Sillage est livré avec six agents : voir <a href="connect-agents.html">Les CLI des agents</a>. Un administrateur peut en ajouter d’autres, comme goose, Kimi Code ou Qwen Code. Tu les choisis ensuite comme les six, dans les conversations, les cartes du tableau, les tâches planifiées et les benchmarks.</p>
+<p>Un agent peut être ajouté quand il parle ACP, l’Agent Client Protocol : une langue commune entre les agents de code et les applications qui les pilotent. Tu n’as pas besoin d’en savoir plus. Si la documentation d’un agent mentionne ACP, ou s’il est dans la liste que montre Sillage, tu peux l’essayer.</p>
+<aside class="callout callout-warning" data-label="Attention">
+<p>Un agent ajouté tourne sur la machine qui héberge Sillage, avec les mêmes droits que Sillage, et chaque membre peut s’en servir. Sillage ne vérifie pas ces agents. N’ajoute que ceux dont tu crois l’éditeur digne de confiance.</p>
+</aside>
+<h2 id="ajouter-un-agent-depuis-le-registre" data-alternate="add-an-agent-from-the-registry">Ajouter un agent depuis le registre<a class="anchor" href="#ajouter-un-agent-depuis-le-registre" aria-label="Lien vers cette section">#</a></h2>
+<p>Le registre est une liste publique d’agents, tenue par les auteurs du protocole.</p>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Autres agents (ACP)</span></span> et clique sur <span class="ui-path"><span class="ui">Depuis le registre</span></span>.</li>
+<li>Cherche l’agent et choisis-le. Un agent qui ne peut pas s’installer sur cette machine dit pourquoi.</li>
+<li>Lis ce qui serait installé : son éditeur, sa version et l’adresse d’où il vient.</li>
+<li>Si une case te demande d’accepter quelque chose, lis-la d’abord. Elle apparaît quand rien ne garantit le téléchargement, ou quand l’agent veut exécuter du code pendant son installation.</li>
+<li>Clique sur <strong>Installer</strong>, suivi de la version. La page de l’agent s’ouvre et montre la progression.</li>
+</ol>
+<p>Sillage vérifie ensuite l’agent : il le démarre et ouvre une session, sans envoyer de message, donc sans rien coûter. Le groupe <span class="ui-path"><span class="ui">État</span></span> de sa page donne le résultat :</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>État</th>
+<th>Que faire</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Prêt</span></span></th>
+<td>Envoie-lui un premier message. Lui seul prouve que sa clé et son modèle marchent.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Non connecté</span></span></th>
+<td><a href="#lui-donner-une-cle">Donne-lui une clé</a> ou <a href="#le-connecter">connecte-le</a>.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Échec de la vérification</span></span></th>
+<td>Lis la raison sous l’état. Certains agents disent ici qu’il manque une clé ou un réglage.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Introuvable</span></span></th>
+<td>La commande de l’agent n’est pas sur cette machine : corrige-la.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="ajouter-un-agent-par-sa-commande" data-alternate="add-an-agent-with-its-command">Ajouter un agent par sa commande<a class="anchor" href="#ajouter-un-agent-par-sa-commande" aria-label="Lien vers cette section">#</a></h2>
+<p>À faire quand l’agent est déjà installé sur la machine, ou n’est pas dans le registre.</p>
+<ol>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Autres agents (ACP)</span></span> et clique sur <span class="ui-path"><span class="ui">Par une commande</span></span>.</li>
+<li>Écris un <span class="ui-path"><span class="ui">Nom</span></span> : celui que chacun verra.</li>
+<li>Dans <span class="ui-path"><span class="ui">Commande</span></span>, écris le programme seul, par exemple <code>goose</code>. Donne son chemin complet si Sillage ne le trouve pas.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Ajouter un argument</span></span> pour chaque mot qui le suit. Pour goose, il y en a un : <code>acp</code>. La documentation de l’agent dit quels mots le démarrent en mode ACP.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Vérifier</span></span> pour l’essayer, puis sur <span class="ui-path"><span class="ui">Ajouter</span></span>.</li>
+</ol>
+<h2 id="lui-donner-une-cle" data-alternate="give-it-a-key">Lui donner une clé<a class="anchor" href="#lui-donner-une-cle" aria-label="Lien vers cette section">#</a></h2>
+<p>La plupart des agents ont besoin d’une clé, fournie par l’entreprise dont ils utilisent le modèle. Elle facture tout ce que chacun fait avec cet agent.</p>
+<ol>
+<li>Ouvre la page de l’agent : son nom est dans <span class="ui-path"><span class="ui">Réglages</span></span>, sous <span class="ui-path"><span class="ui">Agents</span></span>.</li>
+<li>Dans le groupe <span class="ui-path"><span class="ui">Lancement</span></span>, clique sur <span class="ui-path"><span class="ui">Modifier</span></span>.</li>
+<li>Sous <span class="ui-path"><span class="ui">Variables d'environnement</span></span>, clique sur <span class="ui-path"><span class="ui">Ajouter une variable</span></span>. Écris le nom que l’agent attend, choisis <span class="ui-path"><span class="ui">Nouveau secret</span></span> et colle la clé.</li>
+<li>Ajoute les autres variables dont l’agent a besoin, comme le nom d’un modèle, en <span class="ui-path"><span class="ui">Texte clair</span></span>.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Enregistrer</span></span>, puis envoie un premier message à l’agent.</li>
+</ol>
+<p>Un secret est enregistré chiffré et n’est plus jamais affiché. Voici les noms qui ont marché dans nos essais :</p>
+<div class="table-scroll"><table class="stack-rows">
+<thead>
+<tr>
+<th>Agent</th>
+<th>La clé</th>
+<th>Les autres variables</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Kimi Code</th>
+<td><div class="column-label" aria-hidden="true">La clé</div><div><code>KIMI_MODEL_API_KEY</code></div></td>
+<td><div class="column-label" aria-hidden="true">Les autres variables</div><div><code>KIMI_MODEL_NAME</code>, <code>KIMI_MODEL_BASE_URL</code></div></td>
+</tr>
+<tr>
+<th scope="row">goose</th>
+<td><div class="column-label" aria-hidden="true">La clé</div><div>Celle de son fournisseur, comme <code>MOONSHOT_API_KEY</code></div></td>
+<td><div class="column-label" aria-hidden="true">Les autres variables</div><div><code>GOOSE_PROVIDER</code>, <code>GOOSE_MODEL</code></div></td>
+</tr>
+<tr>
+<th scope="row">Qwen Code</th>
+<td><div class="column-label" aria-hidden="true">La clé</div><div><code>OPENAI_API_KEY</code></div></td>
+<td><div class="column-label" aria-hidden="true">Les autres variables</div><div><code>OPENAI_MODEL</code>, <code>OPENAI_BASE_URL</code></div></td>
+</tr>
+</tbody>
+</table></div>
+<p>L’agent ne reçoit pas les clés que le serveur a déjà pour lui-même. S’il a besoin de l’une d’elles, coche-la sous <span class="ui-path"><span class="ui">Variables du serveur</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Choisir</span></span>.</p>
+<h2 id="le-connecter" data-alternate="sign-it-in">Le connecter<a class="anchor" href="#le-connecter" aria-label="Lien vers cette section">#</a></h2>
+<p>Certains agents se connectent plutôt à un compte.</p>
+<ol>
+<li>Sur la page de l’agent, clique sur <span class="ui-path"><span class="ui">Connecter</span></span> dans le groupe <span class="ui-path"><span class="ui">État</span></span>.</li>
+<li>Choisis une <span class="ui-path"><span class="ui">Méthode</span></span> que propose l’agent. Si aucune ne convient, choisis <span class="ui-path"><span class="ui">Une commande de l’agent</span></span> et écris les mots que donne sa documentation : <code>configure</code> pour goose.</li>
+<li>Suis ce qui apparaît : une page à ouvrir avec <span class="ui-path"><span class="ui">Ouvrir la page de connexion</span></span>, un code à copier, ou l’écran de l’agent, où tu écris tes réponses.</li>
+<li>Si ton navigateur finit sur une page qui ne s’ouvre pas, copie son adresse entière, colle-la dans <span class="ui-path"><span class="ui ui-long">Adresse où ton navigateur s’est arrêté</span></span> et clique sur <span class="ui-path"><span class="ui">Terminer la connexion</span></span>. Cela arrive quand ton navigateur n’est pas sur la machine qui héberge Sillage.</li>
+</ol>
+<p>Tu peux fermer la fenêtre et revenir : la connexion continue pendant 15 minutes.</p>
+<p>Il y a une seule connexion par agent, pour tout le serveur. Toute conversation avec cet agent s’en sert, quelle que soit la personne qui écrit. Pour déconnecter l’agent, passe par sa propre commande sur la machine : Sillage n’a pas de bouton pour cela.</p>
+<h2 id="lui-parler" data-alternate="talk-to-it">Lui parler<a class="anchor" href="#lui-parler" aria-label="Lien vers cette section">#</a></h2>
+<p>Choisis l’agent quand tu commences une conversation : il vient après les six. Le composeur montre les réglages que l’agent propose, comme <span class="ui-path"><span class="ui">Modèle</span></span> ou <span class="ui-path"><span class="ui">Mode</span></span>. Laissé sur <span class="ui-path"><span class="ui">Choix de l’agent</span></span>, un réglage n’est pas envoyé et l’agent décide.</p>
+<aside class="callout callout-note" data-label="Note">
+<p>Les noms des modes sont ceux de l’agent. Sillage ne peut pas dire lesquels sont sûrs. Des mots comme <code>auto</code> ou <code>yolo</code> veulent souvent dire qu’il ne demande plus rien avant d’agir : lis sa documentation. Un agent qui demande peut laisser une tâche planifiée en attente d’une réponse.</p>
+</aside>
+<p>Un agent qui sait lister ses anciennes sessions propose celles du dossier du projet sur la page de nouvelle conversation : voir <a href="conversations.html#reprendre-une-session-lancee-dans-un-terminal">Conversations</a>.</p>
+<h2 id="quand-l-agent-retient-une-autorisation" data-alternate="when-the-agent-remembers-a-permission">Quand l’agent retient une autorisation<a class="anchor" href="#quand-l-agent-retient-une-autorisation" aria-label="Lien vers cette section">#</a></h2>
+<p>Un agent peut demander avant de lancer une commande ou de changer un fichier. La carte dit ce qu’il veut faire. <span class="ui-path"><span class="ui">Autoriser</span></span> vaut pour cette fois seulement, et <span class="ui-path"><span class="ui">Refuser</span></span> refuse.</p>
+<p>Certains agents ajoutent des choix qui durent, comme « Always Allow for user ». Sillage les montre avec les mots de l’agent, parce que c’est l’agent qui garde la réponse. C’est lui qui décide pour combien de temps, et pour quels projets. Voici ce que nous avons vu :</p>
+<ul>
+<li><strong>goose</strong> retient l’outil pour tous les projets de la machine. Si tu autorises toujours son outil <code>shell</code>, tu autorises toutes les commandes, partout.</li>
+<li><strong>Qwen Code</strong> a un choix pour le projet et un pour l’utilisateur. Le premier est écrit dans le dossier du projet, dans <code>.qwen/settings.json</code> : il peut finir dans un commit.</li>
+<li><strong>Kimi Code</strong> retient jusqu’à la fin de la session.</li>
+</ul>
+<p>Sillage ne peut pas annuler une telle réponse, même si tu retires l’agent. Annule-la dans les réglages de l’agent : <code>~/.config/goose/permission.yaml</code> pour goose, <code>.qwen/settings.json</code> pour Qwen Code. Dans le doute, clique sur <span class="ui-path"><span class="ui">Autoriser</span></span> à chaque fois.</p>
+<h2 id="ce-qu-un-agent-ajoute-ne-fait-pas" data-alternate="what-an-added-agent-does-not-do">Ce qu’un agent ajouté ne fait pas<a class="anchor" href="#ce-qu-un-agent-ajoute-ne-fait-pas" aria-label="Lien vers cette section">#</a></h2>
+<p>À côté d’un CLI intégré, il manque certaines choses :</p>
+<ul>
+<li><strong>Un seul compte pour tous.</strong> Personne ne peut ajouter le sien, comme dans <a href="agent-accounts.html">Comptes par agent</a>.</li>
+<li><strong>Les tokens et le coût ne sont pas communiqués.</strong> La <a href="consumption.html">consommation</a> affiche <span class="ui-path"><span class="ui">Tokens non communiqués</span></span>. Regarde la facture du fournisseur de l’agent.</li>
+<li><strong>Aucune limite affichée.</strong> Sillage ne voit pas son quota, ne te prévient pas avant la fin et ne reprend pas la session après.</li>
+<li><strong>Un fork commence une nouvelle session</strong>, qui reçoit une copie de la conversation.</li>
+<li><strong>Ni revue guidée, ni discussion de premier lancement.</strong> Les deux demandent un agent qui ne fait que lire, et Sillage ne peut pas le garantir ici.</li>
+<li><strong>Ni question en aparté, ni compactage à la demande, ni plafond de budget.</strong> Les commandes slash de l’agent marchent quand même.</li>
+<li><strong>Les skills seulement quand tu les choisis</strong>, avec <code>$</code> dans ton message. L’agent n’en cherche pas de lui-même.</li>
+<li><strong>Écrire dans un tour en cours dépend de l’agent.</strong> <span class="ui-path"><span class="ui">Maintenant</span></span> apparaît pour celui qui annonce pouvoir recevoir le message, comme Kimi Code. Sans lui, ton message attend la fin du tour.</li>
+<li><strong>Aucune mise à jour toute seule.</strong> Un administrateur installe chacune.</li>
+<li><strong>Un jeton d’API doit nommer l’agent</strong>, et avoir la portée <span class="ui-path"><span class="ui">Exécuter sans validation</span></span> pour le démarrer : voir <a href="api-and-external-mcp.html">API et MCP externe</a>.</li>
+</ul>
+<p>Deux choses dépendent de l’agent : s’il se sert des <a href="agent-tools.html">outils</a> de Sillage et de tes <a href="mcp-servers.html">serveurs MCP</a>, et s’il retrouve sa session après un redémarrage. Quand il ne le fait pas, un avis le dit dans la conversation.</p>
+<h2 id="les-agents-que-nous-avons-essayes" data-alternate="which-agents-we-tried">Les agents que nous avons essayés<a class="anchor" href="#les-agents-que-nous-avons-essayes" aria-label="Lien vers cette section">#</a></h2>
+<p>En décembre 2026, sur Linux seulement :</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Ce que nous avons fait</th>
+<th>Agents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">De vraies conversations, avec une clé et le même modèle pour les trois : outils, autorisations, images, arrêt, suite après un redémarrage ou une mise à jour, reprise d’une session antérieure</th>
+<td>Kimi Code 2.11.0, goose 1.64.0, Qwen Code 0.31.1</td>
+</tr>
+<tr>
+<th scope="row">Démarrés, sans jamais envoyer de message</th>
+<td>Cline, DeepAgents, Factory Droid, fast-agent, Gemini CLI, GLM Agent, Junie, Poolside, siGit Code, Stakpak</td>
+</tr>
+<tr>
+<th scope="row">Installés, mais inutilisables tels quels</th>
+<td>pi ACP, qui a besoin du programme <code>pi</code> sur la machine, et Minion Code, qui n’a pas démarré</td>
+</tr>
+<tr>
+<th scope="row">Seule leur fiche dans le registre a été lue</th>
+<td>Tous les autres</td>
+</tr>
+</tbody>
+</table></div>
+<p>Aucun agent ajouté n’a tourné sur macOS, sur Windows ni dans Sillage Desktop, et aucun n’a été connecté à un vrai compte depuis Sillage : les trois utilisaient une clé. Un autre agent peut bien marcher, ou non : un premier message le dit.</p>
+<h2 id="laisser-gemini-cli-travailler-dans-tes-dossiers" data-alternate="let-gemini-cli-work-in-your-folders">Laisser Gemini CLI travailler dans tes dossiers<a class="anchor" href="#laisser-gemini-cli-travailler-dans-tes-dossiers" aria-label="Lien vers cette section">#</a></h2>
+<p>Gemini CLI ne fait pas confiance à un dossier tant que personne ne le lui dit. Dans un dossier sans cette confiance, il ignore les réglages du projet, ne démarre aucun serveur MCP, n’a donc aucun des outils de Sillage, et refuse ses modes les plus libres. Sillage ne répond pas à ta place. Tu peux :</p>
+<ul>
+<li><strong>Faire confiance à un dossier.</strong> Sur la machine, lance <code>gemini</code> dans ce dossier et accepte sa question. Il retient la réponse. Quand Sillage l’a installé depuis le registre, cette commande n’existe pas : lance <code>node</code> suivi du chemin indiqué dans <span class="ui-path"><span class="ui">Commande du registre</span></span> sur la page de l’agent, sans les mots en dessous.</li>
+<li><strong>Faire confiance à tous les dossiers.</strong> Sur la page de l’agent, ajoute la variable <code>GEMINI_CLI_TRUST_WORKSPACE</code> avec la valeur <code>true</code>, en <span class="ui-path"><span class="ui">Texte clair</span></span>. Gemini CLI fait alors confiance à tout projet où il travaille, pour chaque membre, y compris un dépôt cloné il y a une minute. Les réglages, les commandes et les serveurs MCP trouvés dans ce dépôt prennent effet.</li>
+</ul>
+<h2 id="garder-sa-connexion-avec-docker" data-alternate="keep-its-sign-in-with-docker">Garder sa connexion avec Docker<a class="anchor" href="#garder-sa-connexion-avec-docker" aria-label="Lien vers cette section">#</a></h2>
+<p>Ce que Sillage enregistre est dans son volume de données : l’agent installé, ses réglages dans Sillage et les clés enregistrées comme secrets. Ce que l’agent écrit lui-même n’y est pas : sa connexion, ses propres réglages et ses sessions vont dans son dossier à lui, sous <code>/home/node</code>. Ils sont perdus quand le conteneur est remplacé.</p>
+<p>Une clé enregistrée comme secret ne demande rien de plus. Pour garder le reste, monte le dossier de l’agent, à côté de ceux des CLI intégrés dans <code>docker-compose.yml</code> :</p>
+<div class="guide-snippet"><div><span>yaml</span><button class="copy-button" type="button" data-copy="#guide-snippet-435" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-435"><code class="language-yaml">    volumes:
+      - ~/.config/goose:/home/node/.config/goose
+</code></pre>
+</div>
+<p>Le dossier est <code>.config/goose</code> pour goose, <code>.kimi-code</code> pour Kimi Code et <code>.qwen</code> pour Qwen Code. Pour un autre agent, sa documentation le dit. Crée d’abord le dossier sur l’hôte : Docker le créerait pour <code>root</code>, et l’agent ne pourrait pas y écrire. Le chart Helm n’a pas de réglage pour un tel dossier : sur Kubernetes, utilise une clé.</p>
+<p>L’image ne contient pas <code>uv</code>, dont quelques agents du registre ont besoin. Le registre le dit à côté d’eux.</p>
+<h2 id="le-mettre-a-jour-le-desactiver-ou-le-retirer" data-alternate="update-turn-off-or-remove-it">Le mettre à jour, le désactiver ou le retirer<a class="anchor" href="#le-mettre-a-jour-le-desactiver-ou-le-retirer" aria-label="Lien vers cette section">#</a></h2>
+<p>Tout cela se fait sur la page de l’agent.</p>
+<ul>
+<li><strong>Mettre à jour.</strong> <span class="ui-path"><span class="ui">Mise à jour disponible</span></span> apparaît pour un agent du registre. Sillage installe la nouvelle version à côté de l’actuelle, la vérifie, puis passe à elle. <span class="ui-path"><span class="ui">Y revenir</span></span> ramène l’ancienne.</li>
+<li><strong>Désactiver.</strong> <span class="ui-path"><span class="ui">Proposer cet agent</span></span> retire l’agent à tout le monde. Ses conversations restent lisibles.</li>
+<li><strong>Retirer.</strong> <span class="ui-path"><span class="ui">Retirer cet agent</span></span> supprime son installation ou sa commande, et les secrets créés pour lui. Ses conversations restent lisibles et peuvent continuer <a href="switch-agents.html">avec un autre agent</a>. Ses fichiers du dossier personnel restent, sa connexion comprise.</li>
+<li><strong>Le faire revenir.</strong> Un agent retiré est dans l’onglet <span class="ui-path"><span class="ui">Retirés</span></span> de <span class="ui-path"><span class="ui">Autres agents (ACP)</span></span>, avec <span class="ui-path"><span class="ui">Restaurer</span></span>. Ses conversations, ses jetons d’API et ses tâches planifiées marchent à nouveau.</li>
+</ul>
+<aside class="callout callout-warning" data-label="Attention">
+<p>Une fois qu’un agent ajouté a servi, Sillage 0.63.1 et les versions d’avant ne peuvent plus afficher les listes de conversations, de tâches planifiées, de benchmarks et de jetons d’API, même si l’agent a été retiré. Fais une <a href="storage-and-backup.html">sauvegarde</a> avant d’ajouter le premier. Si tu es revenu à une telle version, réinstalle la plus récente : les listes reviennent.</p>
+</aside>
+        </div>
+        <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
+        <footer class="guide-footer">
+          <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="connect-agents.html"><strong>Installer et connecter tes agents</strong><span>Installe les six CLI d’agents depuis leurs pages dans les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.</span></a><a href="conversations.html"><strong>Travailler dans une conversation</strong><span>Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.</span></a><a href="secrets-and-git.html"><strong>Stocker des secrets et donner un accès Git aux agents</strong><span>Garde les jetons dans le coffre chiffré de Sillage, référence-les depuis des serveurs MCP, et laisse les commandes git et gh de tes agents utiliser ton jeton GitHub.</span></a><a href="users-and-permissions.html"><strong>Gérer les comptes et savoir qui peut changer quoi</strong><span>Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.</span></a><a href="api-and-external-mcp.html"><strong>Piloter Sillage depuis tes propres outils</strong><span>Crée des jetons d’API, appelle l’API des tâches ou le catalogue d’outils partagé depuis des scripts, et connecte un CLI ou une application externe au serveur MCP de Sillage.</span></a><a href="consumption.html"><strong>Comprendre la consommation de tokens et le coût</strong><span>Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.</span></a></div></section>
+          <nav class="guide-pager" aria-label="Précédent / Suivant"><a class="guide-pager-previous" href="connect-agents.html" rel="prev"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Précédent</span><strong>Installer et connecter tes agents</strong></a><a class="guide-pager-next" href="agent-accounts.html" rel="next"><span>Suivant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><strong>Utiliser plusieurs comptes par agent</strong></a></nav>
+          <p class="guide-tools"><a href="added-agents.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/added-agents.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
+        </footer>
+      </article>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#ajouter-un-agent-depuis-le-registre">Ajouter un agent depuis le registre</a></li><li><a href="#ajouter-un-agent-par-sa-commande">Ajouter un agent par sa commande</a></li><li><a href="#lui-donner-une-cle">Lui donner une clé</a></li><li><a href="#le-connecter">Le connecter</a></li><li><a href="#lui-parler">Lui parler</a></li><li><a href="#quand-l-agent-retient-une-autorisation">Quand l’agent retient une autorisation</a></li><li><a href="#ce-qu-un-agent-ajoute-ne-fait-pas">Ce qu’un agent ajouté ne fait pas</a></li><li><a href="#les-agents-que-nous-avons-essayes">Les agents que nous avons essayés</a></li><li><a href="#laisser-gemini-cli-travailler-dans-tes-dossiers">Laisser Gemini CLI travailler dans tes dossiers</a></li><li><a href="#garder-sa-connexion-avec-docker">Garder sa connexion avec Docker</a></li><li><a href="#le-mettre-a-jour-le-desactiver-ou-le-retirer">Le mettre à jour, le désactiver ou le retirer</a></li></ol></div></aside>
+    </div>
+  </main>
+  <button type="button" class="guide-search-open" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg> <span>Rechercher dans le guide</span> <kbd></kbd></button>
+  <dialog class="guide-search" aria-label="Rechercher dans le guide">
+    <div class="guide-query">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input type="search" role="combobox" aria-controls="guide-results" aria-expanded="false" aria-autocomplete="list" aria-label="Rechercher dans le guide" placeholder="Rechercher dans le guide" autofocus autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <button type="button" data-dialog-close>Fermer</button>
+    </div>
+    <p class="guide-search-status" role="status" aria-live="polite"></p>
+    <ul id="guide-results" class="guide-results" role="listbox" aria-label="Résultats de recherche"></ul>
+    <div class="guide-directory" hidden>
+      <div class="guide-sections" role="group" aria-label="Thèmes du guide"></div>
+      <div class="guide-chapter">
+        <button type="button" class="guide-return"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> <span>Tous les thèmes</span></button>
+        <h2 id="guide-topic-title" tabindex="-1"></h2>
+        <nav class="guide-articles" aria-labelledby="guide-topic-title"></nav>
+      </div>
+    </div>
+    <a class="link guide-browse" href="../docs.html#guides"><span>Parcourir par thème</span><span hidden>Ouvrir tout le guide</span></a>
+  </dialog>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.63.1"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.63.1</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-22">22 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="../index.html">Présentation</a></li>
+            <li><a href="../features.html">Fonctionnalités</a></li>
+            <li><a href="../agents.html">Agents</a></li>
+            <li><a href="../download.html">Télécharger</a></li>
+            <li><a href="../devblog.html">Devblog</a></li>
+            <li><a href="../changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="../docs.html">Documentation</a></li>
+            <li><a href="../docs.html#start">Premiers pas</a></li>
+            <li><a href="../security.html">Sécurité et confidentialité</a></li>
+            <li><a href="../download.html#compare">Desktop ou Server</a></li>
+            <li><a href="../index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../../guide/added-agents.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

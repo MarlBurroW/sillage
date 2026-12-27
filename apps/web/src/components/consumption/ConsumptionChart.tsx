@@ -1,10 +1,10 @@
-import type { AgentKind, ConsumptionReport } from '@sillage/protocol'
+import type { ConsumptionReport } from '@sillage/protocol'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { SERIES_AGENTS, formatBucket, totalTokens } from '../../lib/consumption'
+import { agentLabel } from '../../lib/agent-identities'
+import { CONSUMPTION_SERIES, formatBucket, seriesOf, totalTokens, type ConsumptionSeries } from '../../lib/consumption'
 import { formatCompactCount, formatUsd } from '../../lib/format'
 import { locale, useTranslate } from '../../lib/i18n'
 import { usePhoneLayout } from '../../lib/viewport'
-import { AGENT_LABELS } from '../AgentIcon'
 import { cx } from '../ui'
 
 export type ChartMetric = 'cost' | 'tokens'
@@ -17,9 +17,10 @@ function niceCeiling(max: number): number {
 }
 
 /**
- * Consumption over time, one stacked bar per day or month, one color per CLI. A CLI keeps its
- * color and its place in the stack whatever the period holds. Pointing at a bar, or moving along
- * them with the arrow keys, details it; the tables below the chart carry the same figures.
+ * Consumption over time, one stacked bar per day or month, one color per CLI and one for all the
+ * agents an administrator added. A CLI keeps its color and its place in the stack whatever the
+ * period holds. Pointing at a bar, or moving along them with the arrow keys, details it; the tables
+ * below the chart carry the same figures.
  */
 export function ConsumptionChart({ series, metric }: { series: ConsumptionReport['series']; metric: ChartMetric }) {
   const t = useTranslate()
@@ -32,14 +33,14 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
   const valueOf = (amount: ConsumptionReport['series'][number]['agents'][number]) => (metric === 'cost' ? amount.costUsd : totalTokens(amount))
   const format = (value: number) => (metric === 'cost' ? formatUsd(value, lang) : formatCompactCount(value, lang))
   const buckets = series.map((entry) => {
-    const parts = SERIES_AGENTS.flatMap((agent) => {
-      const amount = entry.agents.find((candidate) => candidate.agent === agent)
-      const value = amount ? valueOf(amount) : 0
-      return value > 0 ? [{ agent, value }] : []
+    const parts = CONSUMPTION_SERIES.flatMap((key) => {
+      const value = entry.agents.filter((amount) => seriesOf(amount.agent) === key).reduce((sum, amount) => sum + valueOf(amount), 0)
+      return value > 0 ? [{ series: key, value }] : []
     })
     return { date: entry.date, parts, total: parts.reduce((sum, part) => sum + part.value, 0) }
   })
-  const present = SERIES_AGENTS.filter((agent) => buckets.some((bucket) => bucket.parts.some((part) => part.agent === agent)))
+  const present = CONSUMPTION_SERIES.filter((key) => buckets.some((bucket) => bucket.parts.some((part) => part.series === key)))
+  const nameOf = (key: ConsumptionSeries) => (key === 'other' ? t('acp.agents.others') : agentLabel(key))
   const ceiling = niceCeiling(Math.max(0, ...buckets.map((bucket) => bucket.total)))
   // A label per bar would collide: a handful, evenly spread, the last one included.
   const every = Math.max(1, Math.ceil(buckets.length / (phone ? 4 : 6)))
@@ -73,8 +74,8 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
     <div className="consumption-viz flex flex-col gap-3" data-consumption-chart={metric}>
       {present.length > 1 ? (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft" aria-label={t('consumption.chart.legend')}>
-          {present.map((agent) => (
-            <li key={agent} className="flex items-center gap-1.5"><Swatch agent={agent} />{AGENT_LABELS[agent]}</li>
+          {present.map((key) => (
+            <li key={key} className="flex items-center gap-1.5"><Swatch series={key} />{nameOf(key)}</li>
           ))}
         </ul>
       ) : null}
@@ -113,7 +114,7 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
                   <div className="flex w-full max-w-6 flex-col" style={{ height: `${(bucket.total / ceiling) * 100}%` }}>
                     {/* Top of the stack first: it carries the rounded end. */}
                     {[...bucket.parts].reverse().map((part) => (
-                      <span key={part.agent} className="consumption-segment" style={{ flexGrow: part.value, flexBasis: 0, background: `var(--series-${part.agent})` }} />
+                      <span key={part.series} className="consumption-segment" style={{ flexGrow: part.value, flexBasis: 0, background: `var(--series-${part.series})` }} />
                     ))}
                   </div>
                 </div>
@@ -130,8 +131,8 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
                 {shown.parts.length ? (
                   <ul className="mt-1.5 flex flex-col gap-1">
                     {[...shown.parts].reverse().map((part) => (
-                      <li key={part.agent} className="flex items-center gap-1.5 text-ink-soft">
-                        <Swatch agent={part.agent} />{AGENT_LABELS[part.agent]}
+                      <li key={part.series} className="flex items-center gap-1.5 text-ink-soft">
+                        <Swatch series={part.series} />{nameOf(part.series)}
                         <span className="ml-auto pl-4 tabular-nums text-ink">{format(part.value)}</span>
                       </li>
                     ))}
@@ -157,6 +158,6 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
   )
 }
 
-export function Swatch({ agent }: { agent: AgentKind }) {
-  return <span aria-hidden className="consumption-viz size-2.5 shrink-0 rounded-sm" style={{ background: `var(--series-${agent})` }} />
+export function Swatch({ series }: { series: ConsumptionSeries }) {
+  return <span aria-hidden className="consumption-viz size-2.5 shrink-0 rounded-sm" style={{ background: `var(--series-${series})` }} />
 }

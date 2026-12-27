@@ -3,6 +3,7 @@ import { useRef, useState, type ComponentPropsWithRef, type ReactElement, type R
 import { Link } from 'react-router-dom'
 import { worktreeDisplayState, type CardLinkDto, type ConversationDto, type ConversationMetrics, type ConversationStatsDto, type WorktreeStatusDto } from '@sillage/protocol'
 import { useSessionAccountName } from '../lib/account-name'
+import { agentLabel } from '../lib/agent-identities'
 import { cardHref } from '../lib/card-refs'
 import { useConversationStats } from '../lib/conversation-stats'
 import { COLUMN_DOTS, columnLabel } from './board/columns'
@@ -16,7 +17,7 @@ import type { Signal } from '../lib/signals'
 import { formatBytes, formatCompactCount, formatTokens, formatUsd } from '../lib/format'
 import { useConversationWorktree } from '../lib/worktrees'
 import { useMediaQuery } from '../lib/viewport'
-import { AgentIcon, AGENT_LABELS } from './AgentIcon'
+import { AgentIcon } from './AgentIcon'
 import { SignalRow } from './chat/Signals'
 import { cx, IconButton, Popover } from './ui'
 import { Tooltip } from './ui/Tooltip'
@@ -100,7 +101,7 @@ export function SessionDetails({ conversation, metrics, signals }: {
     <div className="session-preview-hero">
       <header className="session-preview-head">
         <div className="session-preview-cli">
-          <AgentIcon agent={conversation.agent} size={14} /><span>{AGENT_LABELS[conversation.agent]}</span>
+          <AgentIcon agent={conversation.agent} size={14} /><span>{agentLabel(conversation.agent)}</span>
           {project && <><span aria-hidden className="session-preview-sep" /><span className="truncate">{project.name}</span></>}
           {conversation.favorite && <Star size={12} className="ml-auto shrink-0 fill-current text-caution" aria-label={t('shell.favorites.heading')} />}
         </div>

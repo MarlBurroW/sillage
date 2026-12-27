@@ -26,11 +26,12 @@
         "fr": "Agents et comptes"
       },
       "summary": {
-        "en": "The six agent CLIs, the accounts they run on, and their usage limits.",
-        "fr": "Les six CLI d’agents, les comptes qu’ils utilisent et leurs limites d’usage."
+        "en": "The six agent CLIs, the ones you can add, the accounts they run on, and their usage limits.",
+        "fr": "Les six CLI d’agents, ceux que tu peux ajouter, les comptes qu’ils utilisent et leurs limites d’usage."
       },
       "pages": [
         "connect-agents",
+        "added-agents",
         "agent-accounts",
         "usage-limits"
       ]
@@ -122,6 +123,7 @@
       "pages": [
         "scheduled-tasks",
         "webhooks-and-issues",
+        "review-pull-requests",
         "pull-requests",
         "activity-and-notifications",
         "api-and-external-mcp"

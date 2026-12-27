@@ -21,6 +21,7 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 | {{ui:shell.overview.heading}} | Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall ([session-wall](session-wall.md)). |
 | {{ui:notifications.page.title}} | Messages from Sillage and from your automations, read or not. |
 | {{ui:discussions.title}} | Conversations held outside any project. |
+| {{ui:pulls.title}} | GitHub pull requests that await your review, in every repository: [review-pull-requests](review-pull-requests.md). A number badge counts them. |
 | Your projects | One mark per project. Right-click a mark for {{ui:shell.project.settings}} and {{ui:shell.rail.remove}}. Drag marks to reorder them. |
 | {{ui:shell.rail.add}} | Choose which projects the rail keeps, or create one ({{ui:projects.create.title}}). A project opened this way and not kept stays in the rail until you pick another space. |
 | {{ui:toolbar.more}} | The entries you keep out of view (table below). A dot shows news inside, such as the radio playing or a benchmark waiting, and the entry shows as current while one of its pages is open. |
@@ -37,7 +38,7 @@ By default, {{ui:toolbar.more}} holds these entries:
 | {{ui:supervision.title}} | One full-width page with a tab each for {{ui:consumption.title}}, {{ui:resources.title}} and {{ui:services.title}}: [consumption](consumption.md) and [services-and-resources](services-and-resources.md). |
 | {{ui:settings.appearance.title}} | A panel with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). Chosen from {{ui:toolbar.more}}, it opens beside the menu. |
 
-These five and {{ui:discussions.title}} can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, {{ui:discussions.title}}, {{ui:benchmark.title}} and {{ui:schedule.title}} sit under {{ui:notifications.page.title}}; {{ui:radio.title}}, {{ui:supervision.title}} and {{ui:settings.appearance.title}} sit above {{ui:toolbar.more}}.
+These five, {{ui:discussions.title}} and {{ui:pulls.title}} can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, {{ui:discussions.title}}, {{ui:pulls.title}}, {{ui:benchmark.title}} and {{ui:schedule.title}} sit under {{ui:notifications.page.title}}; {{ui:radio.title}}, {{ui:supervision.title}} and {{ui:settings.appearance.title}} sit above {{ui:toolbar.more}}.
 
 On a wide screen, pressing the space you are already in folds its column; press again to show it. The shortcut is <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on a Mac). The column can be dragged wider or narrower.
 
@@ -48,6 +49,7 @@ The column lists what the selected space holds. {{ui:supervision.title}} and {{u
 - **{{ui:shell.overview.heading}}**: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
 - **{{ui:notifications.page.title}}**: the messages, with buttons to mark all read, delete read ones and open the notification settings.
 - **{{ui:discussions.title}}**: personal conversations, plus {{ui:discussions.memory}} and {{ui:discussions.files}}.
+- **{{ui:pulls.title}}**: those to review, yours, and every open one, grouped by project ([review-pull-requests](review-pull-requests.md)).
 - **{{ui:benchmark.title}}**: your model comparisons ([benchmarks](benchmarks.md)).
 - **{{ui:schedule.title}}**: your personal automations, then those of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
 - **A project**: its name and folder at the top, a menu of project actions, then the **views bar**, then the sessions.
@@ -60,6 +62,7 @@ A row of icons under the project name. Each has a tooltip, and most show a count
 | --- | --- |
 | {{ui:shell.project.board}} | The project's cards: [board](board.md). The figure counts open cards, in amber when some await review. |
 | {{ui:shell.project.worktrees}} | Appears once the project has extra worktrees: [worktrees](worktrees.md). |
+| {{ui:pulls.title}} | Appears when the project's origin is on GitHub: [review-pull-requests](review-pull-requests.md). The figure counts those awaiting your review. |
 | {{ui:schedule.sidebar.heading}} | The project's scheduled tasks and automations: [scheduled-tasks](scheduled-tasks.md). |
 | {{ui:shell.project.settingsLine}} | The project's settings. Members see them read-only. |
 
@@ -133,11 +136,13 @@ A project's settings are separate: open the project's {{ui:shell.project.setting
 
 ## On a phone
 
-There is no rail on screen. The menu button at the top left ({{ui:shell.nav.open}}) opens a drawer holding the rail and the column. Choosing a space with a list keeps the drawer open on it; choosing a session or a tool page closes it. The panel covers the page instead of sitting beside it.
+There is no rail: a bar at the bottom of the screen holds {{ui:phoneNav.projects}}, {{ui:shell.overview.heading}}, {{ui:notifications.page.title}}, then the rail entries you keep in view, as many as fit, such as {{ui:discussions.title}} and {{ui:pulls.title}}. {{ui:toolbar.more}} holds the others, the settings and your account, and {{ui:phoneNav.edit}} there chooses what the bar shows. The round button beside it starts a conversation; hold it to create a project or a personal discussion instead.
 
-- **Windows** come up from the bottom of the screen. Pull one down to close it; if you typed something in it, it asks first. The drawer and the panel slide away toward their side.
-- **Back** (Android's button or gesture, the edge swipe on iPhone) closes what is on top, a window, the drawer, the panel, an image or a menu, and leaves you on the page.
-- **Hold a finger** on a session, a topic, a project, a card, a file or a terminal tab to open its menu. Keep it down and move to carry a session, a card or a project of the rail. Held on an icon, it shows the icon's name and presses nothing.
+What the column lists is a page here. {{ui:phoneNav.projects}} shows one project at a time: the marks at the top go from one to another, its views are under them, then its sessions. What you open takes the whole screen, without the bar, and the arrow at the top left leads back to the list. The panel covers the conversation instead of sitting beside it.
+
+- **Windows** come up from the bottom of the screen. Pull one down to close it; if you typed something in it, it asks first. The panel slides away to the right.
+- **Back** (Android's button or gesture, the edge swipe on iPhone) closes what is on top, a window, the panel, an image or a menu, and leaves you on the page. With nothing on top, it goes back to the list.
+- **Hold a finger** on a session, a topic, a project, a card, a file or a terminal tab to open its menu. Keep it down and move to carry a session, a card or a project's mark. Held on an icon, it shows the icon's name and presses nothing.
 - **Tap the bar** at the top of a page, or the tab already open, to go back to the top.
 - **Notifications** come one at a time under the bar. Swipe one up or sideways to dismiss it.
 - **An image** opens full screen: pinch or double tap to zoom, drag it down to close it.
@@ -146,4 +151,4 @@ Sillage opens on the last screen you were on, even without a network, with what 
 
 ## Have a part pointed out
 
-In the welcome conversation, ask the agent where something is: it can point at the rail, the column, the composer, the panel or the palette, which then stands out with a short caption. On a phone, it points at the menu button that opens the rail and the column. {{ui:settings.title > settings.section.about > about.tour.welcome}} opens a new welcome conversation; nothing you set is undone. See [getting-started](getting-started.md).
+In the welcome conversation, ask the agent where something is: it can point at the rail, the column, the composer, the panel or the palette, which then stands out with a short caption. On a phone, the bar at the bottom stands for the rail and the list of sessions for the column; from a page opened there, it points at the arrow that leads back to them. {{ui:settings.title > settings.section.about > about.tour.welcome}} opens a new welcome conversation; nothing you set is undone. See [getting-started](getting-started.md).

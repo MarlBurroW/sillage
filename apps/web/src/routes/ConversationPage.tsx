@@ -1,11 +1,11 @@
 import { ConversationLoading, isNotFound, PageLoadError, PageNotFound } from '../components/PageLoading'
 import { conversationPath, newConversationPath, type ConversationDto } from '@sillage/protocol'
+import { agentLabel } from '../lib/agent-identities'
 import { useConcentration } from '../lib/concentration'
 import { ThreadLoading } from '../components/ThreadLoading'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { AGENT_LABELS } from '../components/AgentIcon'
 import { ApiRequestError, outOfReach } from '../lib/api'
 import { refreshFileLinks } from '../lib/file-links'
 import { Composer } from '../components/chat/Composer'
@@ -14,9 +14,9 @@ import { ConversationStatusBar } from '../components/chat/status-bar/Conversatio
 import { ConversationWorktreeBar } from '../components/chat/ConversationWorktreeBar'
 import { ThreadSearch } from '../components/chat/ThreadSearch'
 import { SideQuestionPanel } from '../components/chat/SideQuestionPanel'
-import { useAgentCapabilities, useAgentModels, useMentionableAgents } from '../lib/agents'
+import { useAgentCapabilities, useAgentModels, useConversationAgent, useMentionableAgents } from '../lib/agents'
 import { syncClaudeConversation } from '../lib/claude-sessions'
-import { cx } from '../components/ui'
+import { Banner, cx } from '../components/ui'
 import {
   useHandoff,
   interruptConversation,
@@ -152,7 +152,8 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // The catalog carries account type, determining whether a monetary amount is meaningful.
   // Like all hooks, keep this before the first early return. Probing starts the CLI
   // server-side, so only probe the conversation's agent.
-  const { data: catalog } = useAgentModels(conversation?.agent ?? 'claude', Boolean(conversation))
+  const { refusal, usable } = useConversationAgent(conversation?.agent)
+  const { data: catalog } = useAgentModels(conversation?.agent ?? 'claude', usable)
   const mentionable = useMentionableAgents(conversation?.agent ?? 'claude', Boolean(conversation))
   const capabilities = useAgentCapabilities(conversation?.agent)
   const { data: worktrees } = useWorktrees(conversation?.projectId)
@@ -478,6 +479,8 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             config={config}
             onConfigChange={updateConfig}
             appliedConfig={stream.appliedConfig}
+            agentOptions={stream.state.agentOptions}
+            usable={usable}
             mcpInventory={stream.state.mcp}
             commands={stream.state.commands}
             skills={stream.state.skills}
@@ -615,7 +618,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
               thread={thread}
               turns={turns}
               turnAnchors={turnAnchors}
-              agentLabel={AGENT_LABELS[conversation.agent]}
+              agentLabel={agentLabel(conversation.agent)}
               onJump={jumpToTurn}
             />
           ) : null}
@@ -675,6 +678,12 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
               <AgentDefaultOfferBar conversationId={conversationId} />
             </div>
           ) : null}
+          {/* The field stays open: the server decides, and what is typed is not lost. */}
+          {isOwner && refusal ? (
+            <div className="px-3 pb-2">
+              <div className="mx-auto sg-conversation-width px-1.5"><Banner tone="caution">{refusal}</Banner></div>
+            </div>
+          ) : null}
 
           {/* Gone while one types, when the field needs its room and says the model by itself. */}
           {phone && !concentration ? (
@@ -688,6 +697,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             config={config}
             status={stream.status}
             disabled={!isOwner}
+            probeModels={usable}
             context={contextInBar ? null : stream.state.context}
             plain={plain || novice}
             onSteer={canSteer ? steer : undefined}
@@ -703,6 +713,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             commands={stream.state.commands}
             skills={stream.state.skills}
             appliedConfig={stream.appliedConfig}
+            agentOptions={stream.state.agentOptions}
             projectId={conversation.projectId}
             worktreeId={conversation.worktreeId}
             history={history}

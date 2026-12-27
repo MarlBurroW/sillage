@@ -7,6 +7,8 @@ import { slashCommandSchema } from './commands.js'
 import { agentSkillSchema } from './skills.js'
 import { turnOutcomeSchema } from './turn-outcome.js'
 import { toolPresentationSchema } from './tools.js'
+import { acpOptionSchema } from './acp-agents.js'
+import { ChosenSchema } from './chosen-schema.js'
 
 /**
  * Normalized event schema (spec invariant I3).
@@ -16,8 +18,39 @@ import { toolPresentationSchema } from './tools.js'
  * `events.raw` for specialized renderers.
  */
 
-export const agentKindSchema = z.enum(['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'])
-export type AgentKind = z.infer<typeof agentKindSchema>
+/** The CLIs Sillage ships an adapter for. Code that lists them, or keeps a row for each, names these. */
+export const builtinAgentSchema = z.enum(['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot'])
+export type BuiltinAgent = z.infer<typeof builtinAgentSchema>
+
+/**
+ * An agent an administrator added (docs/ACP-AGENTS.md): `acp-` and a slug, valid as a file name, a CSS
+ * identifier and a URL segment on every system. The key never changes and is never reused.
+ */
+export const ACP_AGENT_KEY = /^acp-[a-z0-9][a-z0-9-]{0,39}$/
+export type AcpAgentKey = `acp-${string}`
+
+/** Whatever can hold a conversation. */
+export type AgentKind = BuiltinAgent | AcpAgentKey
+
+export const isAcpAgent = (agent: string): agent is AcpAgentKey => ACP_AGENT_KEY.test(agent)
+
+export const acpAgentKeySchema = z.custom<AcpAgentKey>((value) => typeof value === 'string' && isAcpAgent(value))
+
+/**
+ * Accepts both. An unknown value reports the built-in enum's own issue. No `.options`: a list of six
+ * that calls itself every agent must not compile, `builtinAgentSchema.options` says what it is.
+ */
+export const agentKindSchema: z.ZodType<AgentKind, z.ZodTypeDef, unknown> = new ChosenSchema<AgentKind, unknown>(
+  (value) => (typeof value === 'string' && isAcpAgent(value) ? acpAgentKeySchema : builtinAgentSchema),
+)
+
+/**
+ * The row of a table about the built-in CLIs. Undefined for any other agent, so the caller has to
+ * say what holds for one nobody described; indexing such a table directly does not compile.
+ */
+export function builtinRow<Row>(table: Partial<Record<BuiltinAgent, Row>>, agent: AgentKind): Row | undefined {
+  return isAcpAgent(agent) || !Object.hasOwn(table, agent) ? undefined : table[agent]
+}
 
 export const planStatusSchema = z.enum(['pending', 'in_progress', 'completed'])
 
@@ -472,6 +505,12 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
     input: z.unknown(),
     suggestions: z.array(permissionOptionSchema),
     /**
+     * The suggestions are the agent's own choices, in its words, and the answer is one of them. Set
+     * for an added agent, which alone knows how long and how widely it keeps a lasting one: Sillage
+     * says no more than it does, and cannot take it back.
+     */
+    exact: z.literal(true).optional(),
+    /**
      * Labels written by the CLI itself. They describe the action better than text reconstructed
      * from a tool name, which lacks context (path outside allowed directories, triggered rule,
      * requested scope).
@@ -493,6 +532,8 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
     requestId: z.string(),
     decision: z.enum(['allowed', 'denied', 'expired']),
     scope: z.enum(['once', 'session', 'always']),
+    /** The choice of an `exact` request that the agent was given. */
+    option: z.string().optional(),
     decidedBy: z.string().nullable(),
   }),
 
@@ -900,6 +941,16 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
   }),
 
   /**
+   * What an added agent lets this session choose, with the values in force: the settings its composer
+   * shows. Same replacement semantics as `commands.updated`, journaled when the list or a current
+   * value changed. The built-in CLIs describe their settings through their catalog instead.
+   */
+  z.object({
+    type: z.literal('agent_options.updated'),
+    options: z.array(acpOptionSchema),
+  }),
+
+  /**
    * Loops armed for this session: sampled at the end of every turn for Claude, published as
    * Copilot announces each `/every` or `/after` schedule and its end.
    *
@@ -1171,6 +1222,10 @@ export const AUTO_REVIEW_ALLOWED_NOTICE = 'codex_auto_review_allowed'
 
 /** Notice journaled when the session limit stops a CLI that still hosted background tasks or loops. */
 export const DETACHED_WORK_EVICTED_NOTICE = 'detached_work_evicted'
+/** A request Claude Code made in `bypassPermissions`, accepted without asking (`ClaudeOptions.neverAskInBypass`). */
+export const PERMISSION_AUTO_ACCEPTED_NOTICE = 'claude_permission_auto_accepted'
+/** Its details: the tool, and Claude Code's own words on why it asked, null when it gave none. */
+export interface PermissionAutoAcceptedDetails { tool: string; reason: string | null }
 
 /** Notice journaled when the kernel ended a process of the session for memory; `details` carry `reason` and `limitMb`. */
 export const MEMORY_LIMIT_NOTICE = 'memory_limit_reached'

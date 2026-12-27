@@ -1,11 +1,12 @@
 import { SearchX } from 'lucide-react'
-import type { ComponentPropsWithRef } from 'react'
+import { useContext, type ComponentPropsWithRef } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ApiRequestError } from '../lib/api'
 import { useTranslate } from '../lib/i18n'
 import { usePhoneBack } from '../lib/phone-nav'
 import { usePhoneLayout } from '../lib/viewport'
 import { NavColumnUnfoldButton } from './NavColumnUnfoldButton'
+import { SettingsBarContext, SettingsHeader } from './settings/SettingsKit'
 import { Button } from './ui/Button'
 import { EmptyState } from './ui/feedback'
 import { LoadError, LoadingStatus, Skeleton } from './ui/Loading'
@@ -143,6 +144,7 @@ export function PageNotFound({ title, back, menu = true }: { title: string; back
   const t = useTranslate()
   const phone = usePhoneLayout()
   const navigate = useNavigate()
+  const section = useContext(SettingsBarContext)
   const resumed = (useLocation().state as { resumed?: boolean } | null)?.resumed
   const target = back ?? { to: '/', label: t('notFound.home') }
   // Nobody asked for this page: the app reopened where it was left, before the lists could tell
@@ -150,6 +152,8 @@ export function PageNotFound({ title, back, menu = true }: { title: string; back
   if (resumed) return <Navigate to="/" replace />
   const said = <EmptyState alone icon={<SearchX size={22} />} title={title}
     action={<Button variant="secondary" onClick={() => navigate(target.to, { replace: true })}>{target.label}</Button>} />
+  // An address taken for a section of the settings, whose screen stands around it already.
+  if (section) return <div data-page-not-found=""><SettingsHeader title={t('settings.title')} />{said}</div>
   if (phone) return <PhoneFrame data-page-not-found="">{said}</PhoneFrame>
   return <div className="flex h-full flex-col" data-page-not-found>
     {menu && <div className="page-bar border-b border-line"><NavColumnUnfoldButton /></div>}

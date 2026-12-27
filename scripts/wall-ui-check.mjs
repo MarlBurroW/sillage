@@ -183,10 +183,11 @@ try {
   await page.getByRole('menuitem', { name: 'Indicateurs' }).click()
   const bandSettings = page.getByRole('dialog', { name: 'Indicateurs d’Activité' })
   const onSwitches = bandSettings.getByRole('switch', { checked: true })
-  for (let left = await onSwitches.count(); left > 0; left--) {
+  // One by one, each seen off before the next: a switch answers a moment after its press, and asked
+  // too soon the one just clicked still counts as on.
+  for (let left = await onSwitches.count(); left > 0; left -= 1) {
     await onSwitches.first().click()
-    // A switch answers a moment after its press: asked too soon, the next one may be this one again.
-    while (await onSwitches.count() >= left) await delay(20)
+    await page.waitForFunction((count) => document.querySelectorAll('[role="dialog"] [role="switch"][aria-checked="true"]').length < count, left)
   }
   await page.locator('[data-wall-indicators]').waitFor({ state: 'detached' })
   await bandSettings.getByRole('button', { name: 'Rétablir les défauts' }).click()

@@ -52,6 +52,7 @@ import { formatBytes, formatMinutes } from '../lib/format'
 import { downloadText } from '../lib/download'
 import { relativeDate } from '../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
+import { useUnreadableNotice } from '../lib/unreadable'
 import { usePhoneLayout } from '../lib/viewport'
 
 // Only people who share, continue or compare pay for these: they stay out of the page's chunk.
@@ -95,6 +96,7 @@ function BenchmarkView({ id }: { id: string }) {
   const [params, setParams] = useSearchParams()
   const phone = usePhoneLayout()
   const { data: benchmarks, isPending, isError, refetch } = useBenchmarks()
+  const unreadable = useUnreadableNotice('benchmarks')
   const cancel = useCancelBenchmark()
   const updateSettings = useUpdateBenchmarkSettings()
   // Null while the dialog is closed: the draft is taken from the benchmark each time it opens.
@@ -160,7 +162,7 @@ function BenchmarkView({ id }: { id: string }) {
   if (phone && !benchmark) {
     if (isPending) return <PageLoading />
     if (isError) return <PageLoadError retry={() => refetch()} />
-    return <PageNotFound title={t('benchmark.notFound')} back={{ to: '/benchmarks', label: t('benchmark.back') }} />
+    return <PageNotFound title={unreadable ?? t('benchmark.notFound')} back={{ to: '/benchmarks', label: t('benchmark.back') }} />
   }
   if (isPending) return <p role="status" className="p-6 text-sm text-ink-faint">{t('schedule.loading')}</p>
   if (isError) return <div className="p-6"><Banner>{t('benchmark.loadError')}</Banner></div>
@@ -168,7 +170,7 @@ function BenchmarkView({ id }: { id: string }) {
     return (
       <EmptyState
         icon={<FlaskConical size={22} />}
-        title={t('benchmark.notFound')}
+        title={unreadable ?? t('benchmark.notFound')}
         action={<Link to="/benchmarks"><Button size="sm" variant="secondary">{t('benchmark.back')}</Button></Link>}
       />
     )

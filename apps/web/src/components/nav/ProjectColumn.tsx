@@ -1,5 +1,5 @@
 import type { ProjectDto } from '@sillage/protocol'
-import { Archive, CalendarClock, ChevronRight, Folder, FolderGit2, FolderPlus, Minus, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban, SquareTerminal, Users, X } from 'lucide-react'
+import { Archive, CalendarClock, ChevronRight, Folder, FolderGit2, FolderPlus, GitPullRequestArrow, Minus, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban, SquareTerminal, Users, X } from 'lucide-react'
 import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useRefreshLists } from '../../lib/conversation-status'
@@ -10,6 +10,7 @@ import { useInstance } from '../../lib/instance'
 import { useLogoHue } from '../../lib/logo-hue'
 import { useUpdateProject } from '../../lib/projects'
 import type { RailProjects } from '../../lib/rail-projects'
+import { useUnreadableNotice } from '../../lib/unreadable'
 import { LoadError, Skeleton } from '../ui/Loading'
 import { SessionListLoading } from './ProjectLoading'
 import { ProjectMark } from '../ProjectMark'
@@ -36,6 +37,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
 }) {
   const t = useTranslate()
   const sessions = useProjectSessions(project.id)
+  const unreadable = useUnreadableNotice('conversations')
   const { data: instance } = useInstance()
   const logo = useLogoHue(project.image?.url)
   const navigate = useNavigate()
@@ -112,7 +114,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
             <TopicList projectId={project.id} active={active} matches={matches} filtering={filtering} toggleFavorite={toggleFavorite}
               creating={creatingTopic} onCreated={() => setCreatingTopic(null)} />
           </TopicCreationContext.Provider>
-          {active.length === 0 ? <p className="px-3 py-3 text-xs text-ink-faint">{t('shell.conversations.empty')}</p> : null}
+          {active.length === 0 && !unreadable ? <p className="px-3 py-3 text-xs text-ink-faint">{t('shell.conversations.empty')}</p> : null}
           {sessions.none && <p role="status" className="px-3 py-3 text-xs text-ink-faint">{t('shell.sessions.noResults')}</p>}
         </>}
       </div>
@@ -132,7 +134,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
  */
 function ViewBar({ project, onWorktrees, onSettings }: { project: ProjectDto; onWorktrees: boolean; onSettings: boolean }) {
   const t = useTranslate()
-  const { features, review, open, trees, tasks, tasksPending } = useProjectFigures(project)
+  const { features, review, open, trees, toReview, tasks, tasksPending } = useProjectFigures(project)
   const boardDetail = open > 0
     ? [t(open > 1 ? 'shell.project.boardOpen.many' : 'shell.project.boardOpen.one', { count: String(open) }),
       review > 0 ? t('shell.project.boardReview', { count: String(review) }) : null].filter(Boolean).join(' · ')
@@ -151,6 +153,9 @@ function ViewBar({ project, onWorktrees, onSettings }: { project: ProjectDto; on
         figure={review > 0 ? <span className="nav-view-figure" data-tone="caution">{review}</span> : open > 0 ? <span className="nav-view-figure">{open}</span> : null} /> : null}
       {trees ? <ViewCell to={`/p/${project.id}#worktrees`} current={onWorktrees} icon={<FolderGit2 size={15} />} label={t('shell.project.worktrees')} detail={treesDetail}
         figure={done > 0 ? <span className="nav-view-figure" data-tone="positive">{done}</span> : <span className="nav-view-figure">{active}</span>} /> : null}
+      {toReview !== null ? <ViewCell to={`/p/${project.id}/pulls`} icon={<GitPullRequestArrow size={15} />} label={t('pulls.title')}
+        detail={toReview > 0 ? t(toReview > 1 ? 'pulls.rail.many' : 'pulls.rail.one', { count: toReview }) : undefined}
+        figure={toReview > 0 ? <span className="nav-view-figure" data-tone="caution">{toReview}</span> : null} /> : null}
       {features('schedules') ? <ViewCell to={`/p/${project.id}/schedules`} icon={<CalendarClock size={15} />} label={t('schedule.sidebar.heading')} detail={tasksDetail}
         figure={tasks ? (tasks.length > 0 ? <span className="nav-view-figure">{tasks.length}</span> : null) : tasksPending ? <Skeleton className="h-3 w-3" /> : null} /> : null}
       {/* Members open it too: the page shows them the configuration they work under, read-only. */}

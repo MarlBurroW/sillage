@@ -1,13 +1,14 @@
 import { Minimize2, PanelRight, SquareKanban } from 'lucide-react'
 import { memo } from 'react'
 import type { ConversationDto, ProjectDto } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { toggleConcentration } from '../../lib/concentration'
 import { useToggleFavorite } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
 import { setPanelOpen, usePanelOpen } from '../../lib/panel'
 import { usePhoneBack, useWaitingElsewhere } from '../../lib/phone-nav'
 import type { Signal, SignalKind } from '../../lib/signals'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { SIGNAL_ICONS, SIGNAL_TEXT } from '../chat/Signals'
 import { ConversationMenuItems } from '../nav/SessionRow'
 import { tourAnchor } from '../tour/anchors'
@@ -52,7 +53,7 @@ export const ConversationBar = memo(function ConversationBar({ conversation, pro
           // Held sideways, the keyboard leaves room for the thread and the field alone.
           className="conversation-bar sideways:kb:hidden"
           title={conversation.title}
-          mark={<span role="img" aria-label={AGENT_LABELS[conversation.agent]}><AgentIcon agent={conversation.agent} size={24} /></span>}
+          mark={<span role="img" aria-label={agentLabel(conversation.agent)}><AgentIcon agent={conversation.agent} size={24} /></span>}
           back={onClose ? { label: t('wall.session.back'), go: onClose } : page}
           waiting={onClose ? 0 : waiting}
           detail={

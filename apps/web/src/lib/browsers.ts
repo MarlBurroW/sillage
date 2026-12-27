@@ -478,13 +478,23 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
     let closed = false
     let retry: ReturnType<typeof setTimeout> | null = null
     let current: string | null = null
+    const pendingCopies = copies.current
 
+    const clearPage = () => {
+      if (current) URL.revokeObjectURL(current)
+      current = null
+      setFrame(null)
+      setEditable(null)
+      setLoading(false)
+    }
     const connect = () => {
+      let tab: string | null = null
       let first = true
       const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}`)
       socket.current = ws
-      ws.onopen = () => setConnected(true)
+      ws.onopen = () => { if (!closed) setConnected(true) }
       ws.onmessage = (event) => {
+        if (closed) return
         const message = JSON.parse(String(event.data)) as BrowserServerMessage
         if (message.t === 'state') {
           setBrowser(message.browser)
@@ -492,14 +502,14 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
           setWatching(message.watching)
           // Over with the connection that told it (the server may have restarted since), and with
           // the browser or the lack of one it is about.
-          const fresh = first
+          const changed = tab !== message.watching
+          const fresh = first || (changed && message.browser !== null)
+          if (first || changed) clearPage()
+          tab = message.watching
           setError((last) => (last && !fresh && OF_A_PAGE.includes(last.code) === (message.browser !== null) ? last : null))
           first = false
-          if (!message.browser) {
-            setFrame(null)
-            setLoading(false)
-          }
         } else if (message.t === 'frame') {
+          if (!tab || (message.targetId && message.targetId !== tab)) return
           const bytes = Uint8Array.from(atob(message.data), (char) => char.charCodeAt(0))
           const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }))
           if (current) URL.revokeObjectURL(current)
@@ -511,18 +521,20 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
         } else if (message.t === 'loading') {
           setLoading(message.value)
         } else if (message.t === 'clipboard') {
-          copies.current.shift()?.(message.text)
+          pendingCopies.shift()?.(message.text)
         } else {
           setError({ code: message.code, message: message.message })
           setStarting(false)
         }
       }
       ws.onclose = (event) => {
+        if (closed) return
+        clearPage()
         setConnected(false)
-        for (const resolve of copies.current.splice(0)) resolve('')
+        for (const resolve of pendingCopies.splice(0)) resolve('')
         // Refused (a profile this person may not use): asked again slowly, the conversation may
         // go back to its own browser; the refusal stays on screen meanwhile.
-        if (!closed) retry = setTimeout(connect, event.code === 4403 ? 15_000 : 2000)
+        retry = setTimeout(connect, event.code === 4403 ? 15_000 : 2000)
       }
     }
     connect()
@@ -531,20 +543,36 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
       if (retry) clearTimeout(retry)
       socket.current?.close()
       socket.current = null
-      if (current) URL.revokeObjectURL(current)
+      for (const resolve of pendingCopies.splice(0)) resolve('')
+      clearPage()
+      setConnected(false)
+      setWatching(null)
       setBrowser(null)
       setStarting(null)
       setError(null)
-      setFrame(null)
     }
   }, [path])
 
   const forgetError = useCallback(() => setError(null), [])
 
+  const hasFrame = frame !== null
   const send = useCallback((message: BrowserClientMessage) => {
     const ws = socket.current
-    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message))
-  }, [])
+    if (ws?.readyState !== WebSocket.OPEN) return
+    if (!hasFrame && (message.t === 'mouse' || message.t === 'wheel' || message.t === 'text' || message.t === 'key')) return
+    // Bind page actions to the tab that rendered this handler, even if a popup opened in transit.
+    switch (message.t) {
+      case 'watch':
+      case 'control':
+      case 'open':
+      case 'newTab':
+      case 'closeTab':
+        ws.send(JSON.stringify(message))
+        return
+      default:
+        ws.send(JSON.stringify({ ...message, watching }))
+    }
+  }, [watching, hasFrame])
 
   const selection = useCallback(() => new Promise<string>((resolve) => {
     const ws = socket.current
@@ -553,8 +581,8 @@ export function useBrowserLive(target: BrowserTarget): BrowserLive {
       return
     }
     copies.current.push(resolve)
-    ws.send(JSON.stringify({ t: 'copy' } satisfies BrowserClientMessage))
-  }), [])
+    ws.send(JSON.stringify({ t: 'copy', watching } satisfies BrowserClientMessage))
+  }), [watching])
 
   return { connected, browser, starting, watching, frame, error, forgetError, editable, loading, send, selection }
 }

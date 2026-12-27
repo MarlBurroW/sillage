@@ -4,7 +4,7 @@ import { TooltipButton } from './Tooltip'
 import { cx } from './cx'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
-type ButtonSize = 'sm' | 'md'
+type ButtonSize = 'sm' | 'md' | 'wrap'
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'sg-primary',
@@ -24,6 +24,8 @@ const TRANSITIONS: Record<ButtonVariant, string> = {
 const SIZES: Record<ButtonSize, string> = {
   sm: 'h-11 px-3 text-sm gap-1.5 md:h-9 pointer-coarse:h-11',
   md: 'tap-target px-4 text-sm gap-2',
+  // As `sm`, and as tall as its label, which someone else wrote and nobody may cut.
+  wrap: 'min-h-11 min-w-0 px-3 py-1.5 text-sm gap-1.5 md:min-h-9 pointer-coarse:min-h-11',
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

@@ -16,6 +16,8 @@ import { OpencodeCustomProviders } from './agents/opencode/custom-providers.js'
 import { OpencodeModelFilter } from './agents/opencode/model-filter.js'
 import { familyWantedAnywhere } from './agents/agent-tools.js'
 import { createAgentRegistry, type AgentRegistry } from './agents/registry.js'
+import { checkAgent } from './agents/acp/generic/handshake.js'
+import { AcpAgents } from './acp-agents/service.js'
 import { purgeIdempotencyKeys } from './auth/api-tokens.js'
 import { WebhookService } from './webhooks/service.js'
 import { purgeExpiredSessions } from './auth/sessions.js'
@@ -59,6 +61,8 @@ import { TaskScheduler } from './scheduler/task-scheduler.js'
 import { BenchmarkRunner } from './benchmarks/runner.js'
 import { TurnUsageRecorder } from './consumption/recorder.js'
 import { PriceCatalog } from './pricing/catalog.js'
+import { PullRequestInbox } from './pull-requests/inbox.js'
+import { PullRequestWork } from './pull-requests/work.js'
 import { PullRequestWatchService } from './pull-requests/service.js'
 import { ReviewGuideService } from './review-guides/service.js'
 import { AgentRequests } from './sessions/agent-requests.js'
@@ -121,6 +125,8 @@ export interface Services {
   opencodeProviders: OpencodeCustomProviders
   /** Models offered per OpenCode provider (its Models tab), which the adapter reads too. */
   opencodeModels: OpencodeModelFilter
+  /** The agents an administrator added, which the registry lists after the built-in CLIs. */
+  acpAgents: AcpAgents
   /** Adapters own catalog and quota caches, which must exist only once. */
   registry: AgentRegistry
   secrets: SecretStore
@@ -156,6 +162,8 @@ export interface Services {
   worktreeStatus: WorktreeStatusService
   decisions: DecisionService
   pullRequests: PullRequestWatchService
+  pullRequestInbox: PullRequestInbox
+  pullRequestWork: PullRequestWork
   reviewGuides: ReviewGuideService
   usageLimits: UsageLimitResumeService
   restartResumes: RestartResumeService
@@ -242,15 +250,17 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
     opencode.invalidateCatalogs()
   })
   const opencodeModels = new OpencodeModelFilter(db)
-  // Shared by session managers and routes: adapters own catalog and quota caches,
-  // which must exist only once.
-  const registry = createAgentRegistry(config, {
-    opencode: { declaredProviders: () => opencodeProviders.config(), shownModels: () => opencodeModels.read() },
-  })
   // Keys live beside databases rather than inside them, so copying databases alone
   // does not reveal their secrets.
   const encryptionKey = loadOrCreateKey(config.paths.data)
   const secrets = new SecretStore(db, encryptionKey)
+  // An edit or a removal stops the agent's sessions, long after `sessions` exists.
+  const acpAgents = new AcpAgents({ db, root: config.paths.acpAgents, secrets, check: checkAgent, sessions: () => sessions })
+  // Shared by session managers and routes: adapters own catalog and quota caches,
+  // which must exist only once.
+  const registry = createAgentRegistry(config, {
+    opencode: { declaredProviders: () => opencodeProviders.config(), shownModels: () => opencodeModels.read() },
+  }, acpAgents)
   const gitCredentials = new GitCredentialStore(db, encryptionKey)
   // Second Claude logins once kept here for usage gauges are unused now that the account
   // token reads usage itself: remove their credentials rather than leave refresh tokens behind.
@@ -335,8 +345,10 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   const worktreeStatus = new WorktreeStatusService(db, log, new WorktreeRemoteStatus(db, gitCredentials, config.paths), child('worktrees'))
   const decisions = new DecisionService(ctx, sessions, notifications, child('decisions'))
   const pullRequests = new PullRequestWatchService(db, log, sessions, gitCredentials, notifications, { events, logger: child('pull-requests') })
-  // Guided reviews of a conversation's changes, written by read-only sessions.
-  const reviewGuides = new ReviewGuideService(ctx, { sessions, events, registry, log, notifications, logger: child('review-guides') })
+  const pullRequestInbox = new PullRequestInbox(db, gitCredentials)
+  const pullRequestWork = new PullRequestWork(ctx, { pulls: pullRequestInbox, treesChanged: (projectId) => worktreeStatus.forget(projectId) })
+  // Guided reviews of a conversation's changes or of a pull request, written by read-only sessions.
+  const reviewGuides = new ReviewGuideService(ctx, { sessions, events, registry, log, notifications, pulls: pullRequestInbox, logger: child('review-guides') })
   // Sessions stopped by a usage limit: one notification, and a resume after the reset when the
   // account allows it.
   const usageLimits = new UsageLimitResumeService(db, log, sessions, notifications, child('usage-limits'))
@@ -397,10 +409,10 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   const scheduler = new Scheduler(child('scheduler'))
 
   const services: Services = {
-    config, logger, db, sqlite, lock, memoryScopes, journalMediaStore, log, events, journalMedia, opencodeProviders, opencodeModels, registry,
+    config, logger, db, sqlite, lock, memoryScopes, journalMediaStore, log, events, journalMedia, opencodeProviders, opencodeModels, acpAgents, registry,
     secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers, parakeet,
     userBrowsers, mcpOAuth, sessions, browserSignins, previews, mockups, terminals, actions, webhooks, relay,
-    worktreeStatus, decisions, usageLimits, restartResumes, pullRequests, reviewGuides, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
+    worktreeStatus, decisions, usageLimits, restartResumes, pullRequests, pullRequestInbox, pullRequestWork, reviewGuides, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
     agentRequests, benchmarkRunner, storage, automations, scheduler,
     background: new BackgroundJobs(child('background')), lifecycle: new LifecycleRegistry(child('lifecycle')),
   }
@@ -420,7 +432,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
  */
 function registerDaemonLifecycle(services: Services, boot: BootReport): void {
   const {
-    lifecycle, logger, db, events, config, attachments, notifications, previews, memoryScopes, terminals, sessions, browsers, parakeet, accounts, webhooks, scheduler,
+    lifecycle, logger, db, events, config, attachments, notifications, previews, memoryScopes, terminals, sessions, browsers, parakeet, accounts, acpAgents, webhooks, scheduler,
     relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, restartResumes, pullRequests, reviewGuides, prices, storage, background, log,
   } = services
   lifecycle
@@ -439,6 +451,8 @@ function registerDaemonLifecycle(services: Services, boot: BootReport): void {
     // Ended through a signal or a restart, a sign-in still waiting (`grok login --device-auth`
     // ignores stdin) would outlive the daemon on Desktop or launchd, its half-made account home left.
     .add({ name: 'accountLogins', stop: () => accounts.closeAll() })
+    // So would an agent started by a check.
+    .add({ name: 'acpAgents', start: () => acpAgents.start(), stop: () => acpAgents.close() })
     // Every producer of new work, in the order `main.ts` started them before the registry. They
     // stop together, before the runners: each waits a moment for its pass in progress
     // (`PeriodicTask`), and one at a time those moments would add up against the deadline.

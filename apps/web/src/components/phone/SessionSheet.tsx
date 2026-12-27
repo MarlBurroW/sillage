@@ -5,7 +5,7 @@ import {
 import { memo, useState, type ReactNode } from 'react'
 import {
   benchmarkPath, conversationPath, schedulePath,
-  type AgentConfig, type AgentSkillDto, type ConversationDto, type McpServerStatus, type ProjectDto, type SlashCommandDto,
+  type AcpOption, type AgentConfig, type AgentSkillDto, type ConversationDto, type McpServerStatus, type ProjectDto, type SlashCommandDto,
 } from '@sillage/protocol'
 import { TOOL_ICONS, useConversationTools, type ConversationTool, type ConversationToolsProps } from '../../routes/conversation/use-conversation-tools'
 import { useAgentInstalled } from '../../lib/agents'
@@ -28,7 +28,7 @@ import { WorktreeCleanupDialog } from '../WorktreeCleanupDialog'
 import { WorktreeLeftoversDialog } from '../WorktreeLeftoversDialog'
 import { SaveAgentDefault } from '../chat/AgentDefaultControls'
 import { useAgentSettings } from '../chat/agent-settings'
-import { valueLabel } from '../chat/ComposerSettings'
+import { chipValue, MODEL_EFFORT_KEYS } from '../chat/ComposerSettings'
 import { mcpCount } from '../chat/McpControl'
 import { SettingsPanel } from '../chat/SettingsPanel'
 import { OPENS_PANEL, SIGNAL_ICONS, SIGNAL_TEXT } from '../chat/Signals'
@@ -72,6 +72,10 @@ interface SessionSheetProps extends ConversationToolsProps {
   config: AgentConfig
   onConfigChange: (config: AgentConfig) => void
   appliedConfig: AgentConfig | null
+  /** See `useAgentSettings`: what the session of an added agent offers. */
+  agentOptions: AcpOption[] | undefined
+  /** The agent's lists can be asked for (`useConversationAgent`). */
+  usable: boolean
   mcpInventory: McpServerStatus[]
   commands: SlashCommandDto[]
   skills: AgentSkillDto[]
@@ -234,7 +238,7 @@ function PlaceGroup({ conversation, project, canClean, over, setOver, leaving }:
 }
 
 /** What runs the session: its model, its context, what it can reach, and what it spent. */
-function AgentGroup({ conversation, config, onConfigChange, appliedConfig, mcpInventory, commands, skills, isOwner, stream, compact, over, setOver, close, ...props }: Omit<SessionSheetProps, 'project' | 'canClean' | 'signals' | 'linked' | 'plain' | 'compact'> & {
+function AgentGroup({ conversation, config, onConfigChange, appliedConfig, agentOptions, usable, mcpInventory, commands, skills, isOwner, stream, compact, over, setOver, close, ...props }: Omit<SessionSheetProps, 'project' | 'canClean' | 'signals' | 'linked' | 'plain' | 'compact'> & {
   compact: ConversationTool | undefined
   over: Over | null
   setOver: (over: Over | null) => void
@@ -244,13 +248,15 @@ function AgentGroup({ conversation, config, onConfigChange, appliedConfig, mcpIn
   const features = useFeatures()
   const { projectId } = conversation
   const { groups, summary, mcp, mcpPanel } = useAgentSettings({
-    config, onConfigChange, appliedConfig, mcpInventory, disabled: !isOwner, projectId,
+    config, onConfigChange, appliedConfig, agentOptions, mcpInventory, disabled: !isOwner, probeModels: usable, projectId,
   })
   const library = useSkillLibrary(projectId ?? null).data
   const inLibrary = config.skillLibrary && library?.enabled ? library.skills.filter((skill) => skill.enabled && !skill.problem).length : 0
   const back = (open: boolean) => { if (!open) setOver(null) }
 
-  const values = ['model', 'effort'].flatMap((key) => groups.find((group) => group.key === key) ?? []).map((group) => valueLabel(group, t))
+  const values = MODEL_EFFORT_KEYS.flatMap((key) => groups.find((group) => group.key === key) ?? []).map((group) => chipValue(group, t))
+  // The mode of an added agent has its own row: after the name of a model, it would be cut.
+  const mode = groups.find((group) => group.fixed)
   // Plan mode, or a safeguard taken off: on the model's row, as on the composer's chip.
   const caution = summary.some((segment) => segment.tone === 'caution')
   const context = readContext(stream.state.context)
@@ -264,6 +270,7 @@ function AgentGroup({ conversation, config, onConfigChange, appliedConfig, mcpIn
           <ListRow data-session-model icon={<Cpu />} title={t('session.model')} value={values.join(' · ')} chevron onClick={() => setOver('model')}
             trailing={caution ? <i className="size-2 rounded-full bg-caution" /> : undefined} />
         ) : null}
+        {mode ? <ListRow data-session-mode icon={mode.icon} title={mode.label} value={chipValue(mode, t)} chevron onClick={() => setOver('model')} /> : null}
         {compact ? (
           <ListRow data-tool="compact" icon={TOOL_ICONS.compact} title={compact.label} disabled={compact.disabled} onClick={() => { close(); compact.run() }}
             value={context ? `${Math.round(context.ratio * 100)} %` : undefined} />

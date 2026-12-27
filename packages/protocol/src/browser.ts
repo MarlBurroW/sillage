@@ -294,11 +294,15 @@ export type UpdateBrowserProfileBody = z.infer<typeof updateBrowserProfileBodySc
 
 const modifiers = z.number().int().min(0).max(15).default(0)
 
+/** The tab the viewer saw when acting. Older clients omit it. */
+const watching = z.string().min(1).nullable().optional()
+
 /** Viewer → daemon, over `/api/conversations/:id/browser/live`. Coordinates are CSS pixels of the page. */
 export const browserClientMessageSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('watch'), targetId: z.string().min(1).nullable() }),
   z.object({
     t: z.literal('mouse'),
+    watching,
     type: z.enum(['mousePressed', 'mouseReleased', 'mouseMoved']),
     x: z.number(),
     y: z.number(),
@@ -306,9 +310,10 @@ export const browserClientMessageSchema = z.discriminatedUnion('t', [
     clickCount: z.number().int().min(0).max(3).default(1),
     modifiers,
   }),
-  z.object({ t: z.literal('wheel'), x: z.number(), y: z.number(), deltaX: z.number(), deltaY: z.number(), modifiers }),
+  z.object({ watching, t: z.literal('wheel'), x: z.number(), y: z.number(), deltaX: z.number(), deltaY: z.number(), modifiers }),
   z.object({
     t: z.literal('key'),
+    watching,
     type: z.enum(['keyDown', 'keyUp']),
     key: z.string().max(32),
     code: z.string().max(32),
@@ -318,13 +323,13 @@ export const browserClientMessageSchema = z.discriminatedUnion('t', [
     modifiers,
   }),
   /** Pasted or composed text (IME, phone keyboards), inserted at the caret. */
-  z.object({ t: z.literal('text'), text: z.string().max(10_000) }),
-  z.object({ t: z.literal('navigate'), url: z.string().min(1).max(4096) }),
-  z.object({ t: z.literal('history'), action: z.enum(['back', 'forward', 'reload', 'stop']) }),
+  z.object({ watching, t: z.literal('text'), text: z.string().max(10_000) }),
+  z.object({ watching, t: z.literal('navigate'), url: z.string().min(1).max(4096) }),
+  z.object({ watching, t: z.literal('history'), action: z.enum(['back', 'forward', 'reload', 'stop']) }),
   /** Opens a tab and shows it: on the page given, else a profile's home page, else blank. */
   z.object({ t: z.literal('newTab'), url: z.string().min(1).max(4096).optional() }),
   /** Loads a profile's home page in the watched tab. */
-  z.object({ t: z.literal('home') }),
+  z.object({ watching, t: z.literal('home') }),
   /**
    * Starts the browser being watched when it is not running: from a conversation's panel, the one
    * its agent works in, for a person preparing a page for it (signing in, opening a form).
@@ -334,7 +339,7 @@ export const browserClientMessageSchema = z.discriminatedUnion('t', [
    * Asks for the text selected in the watched page, answered by a `clipboard` message: the page
    * runs in a browser on the server, whose clipboard is not the viewer's.
    */
-  z.object({ t: z.literal('copy') }),
+  z.object({ watching, t: z.literal('copy') }),
   /**
    * Closes a tab, such as a sign-in popup ("Continue with Google") left open after a failed or
    * abandoned login; the view falls back to another tab. The last tab is kept.
@@ -352,6 +357,7 @@ export const browserClientMessageSchema = z.discriminatedUnion('t', [
    */
   z.object({
     t: z.literal('viewport'),
+    watching,
     size: z.object({ width: z.number().int().min(200).max(2000), height: z.number().int().min(200).max(2000), scale: z.number().min(1).max(3) }).nullable(),
   }),
 ])
@@ -362,7 +368,7 @@ export type BrowserServerMessage =
   /** With no browser, `starting` says that one is on its way. */
   | { t: 'state'; browser: BrowserDto | null; watching: string | null; starting?: boolean }
   /** JPEG frame (base64) with the page size it was drawn at, for mapping pointer coordinates. */
-  | { t: 'frame'; data: string; width: number; height: number }
+  | { t: 'frame'; targetId: string; data: string; width: number; height: number }
   /** After a tap or click: whether the page now has a text field focused, for a phone to open its keyboard. */
   | { t: 'editable'; value: boolean }
   /** The watched tab started or finished loading its page. */

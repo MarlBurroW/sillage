@@ -267,6 +267,16 @@ export interface CardExternalDto {
   detached: boolean
 }
 
+export interface CardPullDto {
+  /** `owner/name`. */
+  repo: string
+  number: number
+  /** As it was when linked; null for one only known through the session following it. */
+  title: string | null
+  /** Linked by a person, who may unlink it. */
+  linked: boolean
+}
+
 export interface CardDto {
   id: string
   projectId: string
@@ -292,6 +302,8 @@ export interface CardDto {
   referencedBy: CardLinkDto[]
   /** Linked GitHub issue for a connected board card; null for local cards. */
   external: CardExternalDto | null
+  /** GitHub pull requests linked by a person, then those its sessions follow. */
+  pulls: CardPullDto[]
   /** Sorted by name. */
   tags: CardTagRefDto[]
   /** Topic the card belongs to; null outside every topic. */

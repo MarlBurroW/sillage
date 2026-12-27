@@ -7,7 +7,7 @@ editions: [desktop, server]
 where: ["{{ui:project.settings.title > project.section.pullRequests}} | /p/:project?section=pullRequests", "{{ui:schedule.title > pr.watches}} | /automations?tab=pulls", "{{ui:settings.title > settings.section.git}} | /settings/git"]
 keywords: [github, pull request, PR, CI, status checks, reviews, branch, push, auto-merge, queue, gh pr create, watch_pull_request]
 features: [pull-request-watch]
-related: [worktrees, secrets-and-git, files-editor-git, activity-and-notifications, webhooks-and-issues, features]
+related: [review-pull-requests, worktrees, secrets-and-git, files-editor-git, activity-and-notifications, webhooks-and-issues, features]
 ---
 
 Ask an agent to open a pull request. By default, a failed CI check, a merge conflict or a request for changes wakes that same session to fix the problem, run tests and push to the PR branch. You decide when to merge.

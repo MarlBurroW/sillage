@@ -1,13 +1,14 @@
-import { ChevronDown, Ellipsis, ExternalLink, FileText, FolderPlus, GitBranch, Link2, Paperclip, Pencil, Play, Plus, SendHorizontal, Tag, Trash2, Unlink } from 'lucide-react'
+import { ChevronDown, Ellipsis, ExternalLink, FileText, FolderPlus, GitBranch, GitPullRequest, Link2, Paperclip, Pencil, Play, Plus, SendHorizontal, Tag, Trash2, Unlink } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { conversationPath, isAudioType, isPlayableMediaType, MAX_ATTACHMENT_BYTES, worktreeDisplayState, type BoardLinkDto, type CardConversationDto, type CardDto, type CardExternalDto } from '@sillage/protocol'
+import { conversationPath, isAudioType, isPlayableMediaType, MAX_ATTACHMENT_BYTES, worktreeDisplayState, type BoardLinkDto, type CardConversationDto, type CardDto, type CardExternalDto, type CardPullDto } from '@sillage/protocol'
 import { useCardFiles } from '../../lib/card-files'
 import { useCardNotes, useCardRelations, useChangeCardRelation } from '../../lib/cards'
 import { liveStatus, subscribeStatus } from '../../lib/conversation-status'
 import { compactRelativeDate } from '../../lib/dates'
 import { formatBytes } from '../../lib/format'
 import { useTranslate } from '../../lib/i18n'
+import { pullPath } from '../../lib/pull-request-inbox'
 import { useWaitingElsewhere, type PhoneBack } from '../../lib/phone-nav'
 import { useTopics } from '../../lib/topics'
 import { typingIndicator } from '../../lib/typing-indicator'
@@ -17,6 +18,7 @@ import { CardEditor } from '../board/CardEditor'
 import { CardLaunch } from '../board/CardLaunch'
 import { CardColumnItems, CardGitHubItems, CardTopicItems, ColumnDot, PublishCardDialog } from '../board/CardMenus'
 import { NoteByline } from '../board/CardNotes'
+import { useCardPull, useCardPulls } from '../board/CardPulls'
 import { RelationForm } from '../board/CardRelations'
 import { TagPicker } from '../board/CardTags'
 import { columnLabel } from '../board/columns'
@@ -58,6 +60,7 @@ export function CardScreen({ card, projectId, link, back, menu, conversationId, 
   const [relating, setRelating] = useState(false)
   const relations = useCardRelations(card.id)
   const change = useChangeCardRelation(card.id)
+  const pulls = useCardPulls(card, projectId)
   const files = useCardFiles(card.id, projectId)
   const picker = useRef<HTMLInputElement>(null)
   const { ref: title, past } = usePastBar()
@@ -153,6 +156,12 @@ export function CardScreen({ card, projectId, link, back, menu, conversationId, 
           </Part>
         ) : null}
         {relations.isError || (change.isError && !relating) ? <div className="px-4 pt-2"><Banner>{(relations.error ?? change.error)?.message}</Banner></div> : null}
+        {pulls.pulls.length > 0 ? (
+          <Part title={t('pulls.title')} count={pulls.pulls.length} action={pulls.linkable ? <AddButton label={t('pulls.card.add')} onClick={pulls.pick} /> : null}>
+            {pulls.pulls.map((pull) => <PullLine key={`${pull.repo}#${pull.number}`} pull={pull} busy={pulls.busy} onUnlink={() => pulls.unlink(pull)} />)}
+          </Part>
+        ) : null}
+        {pulls.error ? <div className="px-4 pt-2"><Banner>{pulls.error.message}</Banner></div> : null}
         {card.references.length > 0 ? (
           <Part title={t('board.card.references')} count={card.references.length}>
             {card.references.map((entry) => <LinkedCard key={entry.id} card={entry} detail={columnLabel(entry.column)} onSelect={onSelectCard} />)}
@@ -170,6 +179,7 @@ export function CardScreen({ card, projectId, link, back, menu, conversationId, 
 
         <ListGroup className="mx-3 mt-4">
           {relations.data?.length ? null : <ListRow icon={<Link2 />} title={t('board.relations.add')} onClick={() => { change.reset(); setRelating(true) }} />}
+          {pulls.linkable && pulls.pulls.length === 0 ? <ListRow icon={<GitPullRequest />} title={t('pulls.card.add')} onClick={pulls.pick} /> : null}
           <ListRow icon={<Paperclip />} title={t(files.uploading ? 'board.files.uploading' : 'board.files.add')} disabled={files.uploading} onClick={() => picker.current?.click()} />
         </ListGroup>
         <p className="type-13 px-4 pt-4 pb-2 text-center text-ink-faint">
@@ -201,6 +211,7 @@ export function CardScreen({ card, projectId, link, back, menu, conversationId, 
           </Sheet.Body>
         </Sheet.Content>
       </Sheet.Root>
+      {pulls.picker}
       <PublishCardDialog card={card} link={link} publish={publish} open={publishing} onOpenChange={setPublishing} />
     </Screen>
   )
@@ -288,6 +299,23 @@ function LinkedCard({ card, detail, onSelect, children }: { card: CardDto['refer
         </span>
       </button>
       {children}
+    </div>
+  )
+}
+
+function PullLine({ pull, busy, onUnlink }: { pull: CardPullDto; busy: boolean; onUnlink: () => void }) {
+  const t = useTranslate()
+  const { title, badge } = useCardPull(pull)
+  return (
+    <div className="flex items-center pr-1">
+      <Link to={pullPath(pull, null)} className="list-line min-w-0 flex-1">
+        <span className="grid w-6 shrink-0 place-items-center text-ink-faint"><GitPullRequest aria-hidden size={18} /></span>
+        <span className="list-line-text">
+          <span className="list-line-title"><span className="text-ink-faint">#{pull.number}</span> {title}</span>
+          {badge ? <span className="list-line-detail">{badge}</span> : null}
+        </span>
+      </Link>
+      {pull.linked ? <IconButton label={t('pulls.card.unlink', { number: pull.number })} disabled={busy} onClick={onUnlink}><Unlink size={17} /></IconButton> : null}
     </div>
   )
 }

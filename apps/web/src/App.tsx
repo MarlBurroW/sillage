@@ -1,7 +1,7 @@
 import { useTranslate } from './lib/i18n'
 import { Suspense, useEffect, useState } from 'react'
 import { lazyWithReload } from './lib/lazy-reload'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AppRouter } from './components/AppRouter'
 import { AppShell } from './components/AppShell'
 import { lazyPage, PageRoutes, usePagesAtRest } from './components/LazyPage'
@@ -22,7 +22,7 @@ import { ConversationPage } from './routes/ConversationPage'
 import { DraftConversationPage } from './routes/DraftConversationPage'
 import { HomePage } from './routes/HomePage'
 import { LoginPage } from './routes/LoginPage'
-import { agentKindSchema, newConversationPath, USER_BROWSER_LINK_BROWSER_PATH, type AgentKind } from '@sillage/protocol'
+import { builtinAgentSchema, isAcpAgent, newConversationPath, USER_BROWSER_LINK_BROWSER_PATH, type AgentKind } from '@sillage/protocol'
 import { NewProjectPage } from './routes/NewProjectPage'
 import { LegacyCliSettingsRedirect, SettingsLayout, SettingsSectionLoading } from './routes/SettingsPage'
 
@@ -54,6 +54,8 @@ const ReleaseNotesSection = settingsPage(() => import('./routes/ReleaseNotesSect
 // must stay under the PWA precache limit, and every lazy chunk is precached all the same.
 const DiscussionFilesPage = lazyPage(() => import('./routes/DiscussionFilesPage').then((module) => ({ default: module.DiscussionFilesPage })))
 const PersonalMemoryPage = lazyPage(() => import('./routes/PersonalMemoryPage').then((module) => ({ default: module.PersonalMemoryPage })))
+const PullRequestsPage = lazyPage(() => import('./routes/PullRequestsPage').then((module) => ({ default: module.PullRequestsPage })), { ready: true })
+const PullRequestPage = lazyPage(() => import('./routes/PullRequestsPage').then((module) => ({ default: module.PullRequestPage })), { ready: true })
 const BenchmarksPage = lazyPage(() => import('./routes/BenchmarksPage').then((module) => ({ default: module.BenchmarksPage })), { ready: true })
 const ResourcesPage = lazyPage(() => import('./routes/ResourcesPage').then((module) => ({ default: module.ResourcesPage })), { ready: true })
 const ServicesPage = lazyPage(() => import('./routes/ServicesPage').then((module) => ({ default: module.ServicesPage })), { ready: true })
@@ -70,6 +72,7 @@ const RemoteAccessSettingsPage = settingsPage(() => import('./routes/RemoteAcces
 const GeneralSection = settingsPage(() => import('./routes/GeneralSection').then((module) => ({ default: module.GeneralSection })), { ready: true })
 const AppearanceSection = settingsPage(() => import('./routes/AppearanceSection').then((module) => ({ default: module.AppearanceSection })), { ready: true })
 const CliSettingsPage = settingsPage(() => import('./routes/CliSettingsPage').then((module) => ({ default: module.CliSettingsPage })), { ready: true })
+const OtherAgentsPage = settingsPage(() => import('./routes/OtherAgentsPage').then((module) => ({ default: module.OtherAgentsPage })))
 const VoiceSettingsPage = settingsPage(() => import('./routes/VoiceSettingsPage').then((module) => ({ default: module.VoiceSettingsPage })))
 const McpSettingsPage = settingsPage(() => import('./routes/McpSettingsPage').then((module) => ({ default: module.McpSettingsPage })))
 const InstructionsSettingsPage = settingsPage(() => import('./routes/InstructionsSettingsPage').then((module) => ({ default: module.InstructionsSettingsPage })))
@@ -115,6 +118,12 @@ function OnboardingExit() {
 function NotFoundRoute() {
   const t = useTranslate()
   return <PageNotFound title={t('notFound.page')} menu={false} />
+}
+
+/** The page of an agent an administrator added: which ones exist is known by the server alone, so no route names them. */
+function AddedAgentRoute() {
+  const { agent = '' } = useParams()
+  return isAcpAgent(agent) ? <CliSettingsPage key={agent} agent={agent} /> : <NotFoundRoute />
 }
 
 /** To the sign-in page, which must lead back here: the address may come from a notification. */
@@ -257,6 +266,8 @@ export function App() {
           <Route path="/discussions/files" element={<Suspense fallback={null}><DiscussionFilesPage /></Suspense>} />
           <Route path="/discussions/memory" element={<Suspense fallback={null}><PersonalMemoryPage /></Suspense>} />
           <Route path="/discussions/:conversationId" element={<ConversationPage key="personal" />} />
+          <Route path="/pulls" element={<Suspense fallback={null}><PullRequestsPage /></Suspense>} />
+          <Route path="/pulls/:owner/:name/:number" element={<Suspense fallback={null}><PullRequestPage /></Suspense>} />
           <Route path="/benchmarks" element={<Suspense fallback={null}><BenchmarksPage /></Suspense>} />
           <Route path="/benchmarks/new" element={<Suspense fallback={null}><NewBenchmarkPage /></Suspense>} />
           <Route path="/benchmarks/:id" element={<Suspense fallback={null}><BenchmarkPage /></Suspense>} />
@@ -273,6 +284,8 @@ export function App() {
           <Route path="/wall" element={<Suspense fallback={null}><WallPage /></Suspense>} />
           <Route path="/p/:projectId" element={<ProjectPage />} />
           <Route path="/p/:projectId/board" element={<BoardPage />} />
+          <Route path="/p/:projectId/pulls" element={<Suspense fallback={null}><PullRequestsPage /></Suspense>} />
+          <Route path="/p/:projectId/pulls/:number" element={<Suspense fallback={null}><PullRequestPage /></Suspense>} />
           <Route path="/p/:projectId/schedules" element={<Suspense fallback={null}><SchedulePage /></Suspense>} />
           <Route path="/p/:projectId/schedules/:taskId" element={<Suspense fallback={null}><AutomationPage /></Suspense>} />
           {/* Before ID routes so new is not mistaken for a conversation. */}
@@ -290,9 +303,11 @@ export function App() {
             <Route path="navigateurs-sillage" element={<Suspense fallback={null}><BrowserProfilesSettingsPage /></Suspense>} />
             <Route path="notifications" element={<Suspense fallback={null}><NotificationsSection /></Suspense>} />
             {/* One page per CLI, keyed so a dialog or a pending choice never carries over to another CLI. */}
-            {agentKindSchema.options.map((agent) => (
+            {builtinAgentSchema.options.map((agent) => (
               <Route key={agent} path={agent} element={<Suspense fallback={null}><CliSettingsPage key={agent} agent={agent} /></Suspense>} />
             ))}
+            <Route path="other-agents" element={<Suspense fallback={null}><OtherAgentsPage /></Suspense>} />
+            <Route path=":agent" element={<AddedAgentRoute />} />
             {/* Where CLI settings lived before each CLI had its page: links in notifications, guides and bookmarks. */}
             <Route path="cli" element={<LegacyCliSettingsRedirect tab="defaults" />} />
             <Route path="cli-versions" element={<LegacyCliSettingsRedirect tab="general" />} />

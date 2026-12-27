@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
-import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import {
   apiIdempotency,
   apiTaskOptions,
@@ -11,6 +11,7 @@ import {
 } from '@sillage/db'
 import {
   DEFAULT_REPLY_DEADLINE_SEC,
+  UNREADABLE_HEADER,
   V1_NOISY_EVENT_TYPES,
   createTaskBodySchema,
   parseAgentConfig,
@@ -23,6 +24,7 @@ import {
 } from '@sillage/protocol'
 import { createConversation } from '../../conversations/create.js'
 import { deliverMessage } from '../../conversations/send.js'
+import { listReadable, readStoredConfig } from '../../conversations/stored-config.js'
 import { readableProjectsFilter } from '../../projects/access.js'
 import { replyToPrompt, type PromptReply } from '../../sessions/prompt-replies.js'
 import { readUserSettings } from '../../settings/user-settings.js'
@@ -66,6 +68,7 @@ export function registerTaskRoutes(
    */
   const listTasks = (
     request: FastifyRequest,
+    reply: FastifyReply,
     token: ApiTokenRow,
     filter: {
       userId: string
@@ -96,7 +99,11 @@ export function registerTaskRoutes(
       .orderBy(desc(conversations.updatedAt))
       .all()
 
-    return rows.map((row) => taskToSummaryDto(row.conversation, publicBaseUrl(ctx, request)))
+    return listReadable(rows, ({ conversation }) => {
+      // Summaries carry no configuration: nothing else would notice a task no other route can open.
+      readStoredConfig('conversation', conversation.config)
+      return taskToSummaryDto(conversation, publicBaseUrl(ctx, request))
+    }, (count) => reply.header(UNREADABLE_HEADER, count))
   }
 
   /**
@@ -220,13 +227,13 @@ export function registerTaskRoutes(
     return reply.status(201).send(view(request, row))
   })
 
-  app.get('/api/v1/projects/:id/tasks', async (request) => {
+  app.get('/api/v1/projects/:id/tasks', async (request, reply) => {
     const { token, user } = requireScope(request, 'tasks:read')
     const { id } = request.params as { id: string }
     loadProjectForToken(ctx, token, user.id, id)
     const query = parseQuery(taskListQuerySchema, request)
 
-    return listTasks(request, token, {
+    return listTasks(request, reply, token, {
       userId: user.id,
       projectId: id,
       status: query.status,
@@ -235,12 +242,12 @@ export function registerTaskRoutes(
   })
 
   /** Cross-project view of everything launched by the caller. */
-  app.get('/api/v1/tasks', async (request) => {
+  app.get('/api/v1/tasks', async (request, reply) => {
     const { token, user } = requireScope(request, 'tasks:read')
     const query = parseQuery(taskListQuerySchema, request)
     if (query.projectId) loadProjectForToken(ctx, token, user.id, query.projectId)
 
-    return listTasks(request, token, {
+    return listTasks(request, reply, token, {
       userId: user.id,
       projectId: query.projectId,
       status: query.status,
@@ -386,7 +393,7 @@ export function registerTaskRoutes(
     const decidedBy = user.id
     const reply = ((): PromptReply => {
       switch (body.kind) {
-        case 'permission': return { kind: 'permission', decision: { decision: body.decision, scope: body.scope, decidedBy } }
+        case 'permission': return { kind: 'permission', decision: { decision: body.decision, scope: body.scope, option: body.option, decidedBy } }
         case 'question': return { kind: 'question', answer: { status: body.status, answers: body.answers, decidedBy } }
         case 'plan': return { kind: 'plan', review: { decision: body.decision, followUpMode: body.followUpMode, decidedBy } }
         case 'elicitation': return { kind: 'elicitation', answer: { action: body.action, content: body.content, decidedBy } }

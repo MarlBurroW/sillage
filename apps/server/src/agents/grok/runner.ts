@@ -39,6 +39,7 @@ import { builtInModels, MODELS_UPDATE_WAIT_MS } from './catalog.js'
 import { grokHome, outputFiles, readOutputTail, runningTasks, type GrokBackgroundTask } from './background.js'
 import { consumedAnything, parseSessionUsage, toTurnUsage, usageSince, type SessionUsage } from './session-usage.js'
 import { grokLaunch, sameLaunch, toAcpMcpServer, type GrokLaunch } from './launch.js'
+import { approvalKey, honoured, outlivesSession, reasonOf } from './permissions.js'
 import {
   commandOutput,
   contentText,
@@ -148,6 +149,8 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
   private readonly closedTools = new Set<string>()
   /** Cardless calls (`ask_user_question`) whose later updates must remain hidden. */
   private readonly silentTools = new Set<string>()
+  /** What the user allowed for the session and Grok would have kept for the project (permissions.ts). */
+  private readonly allowedForSession = new Set<string>()
   private mcpNames: string[] = []
   private mcpFailures: McpServerStatus[] = []
   private readonly mcpStatus = new Map<string, McpServerStatus>()
@@ -660,15 +663,27 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
     }
   }
 
-  /** Permission requests. Grok proposes native options (`allow-once`, `allow-edits-session`, `always-allow`, `reject-once`…) and reads responses by kind; choose the user action's option while retaining its native ID. Rejections end whole turns (`PermissionRejected`), not just calls. */
-  private onPermission(request: RequestPermissionRequest): Promise<RequestPermissionResponse> {
-    const call = request.toolCall
-    const described = describeTool(nativeToolName(call._meta, call.title, call.name), call.rawInput)
+  /** Permission requests. Grok proposes native options (`allow-once`, `allow-edits-session`, `always-allow`, `reject-once`…) and reads responses by kind; choose the user action's option while retaining its native ID, except `always-allow`, never sent (permissions.ts). Rejections end whole turns (`PermissionRejected`), not just calls. */
+  private onPermission({ toolCall: call, options: listed, _meta }: RequestPermissionRequest): Promise<RequestPermissionResponse> {
+    const options = honoured(listed, _meta)
+    const native = nativeToolName(call._meta, call.title, call.name)
+    const described = describeTool(native, call.rawInput)
+    const held = outlivesSession(options)
+    const key = approvalKey(native, described)
+    if (held && this.allowedForSession.has(key)) {
+      return Promise.resolve(permissionAnswer(options, { decision: 'allowed', scope: 'once', decidedBy: null }))
+    }
     return new Promise((resolve) => {
       this.interactions.requestPermission(
-        // Grok's own options, so the card offers "for the session" only when Grok can keep it.
-        { toolName: described.name, input: described.input, title: typeof call.title === 'string' ? call.title : null, suggestions: permissionSuggestions(request.options) },
-        (decision) => resolve(permissionAnswer(request.options, decision)),
+        // Grok's own options, so the card offers "for the session" only where the answer can last.
+        { toolName: described.name, input: described.input, title: typeof call.title === 'string' ? call.title : null, reason: reasonOf(_meta), suggestions: permissionSuggestions(options) },
+        (decision) => {
+          const lasts = held && decision?.decision === 'allowed' && decision.scope !== 'once'
+          const response = permissionAnswer(options, lasts ? { ...decision, scope: 'once' } : decision)
+          // Not an answer Grok had no option for: it would be given again, without anyone being asked.
+          if (lasts && response.outcome.outcome === 'selected') this.allowedForSession.add(key)
+          resolve(response)
+        },
       )
     })
   }

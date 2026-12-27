@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { conversations, openDatabase, runMigrations, users } from '@sillage/db'
-import { DEFAULT_ONBOARDING, featureOn, requestableFeatures, type FeatureSetup, type InstanceProfile, type UserSettingsDto, type WelcomeProfile } from '@sillage/protocol'
+import { DEFAULT_CLAUDE_CONFIG, DEFAULT_ONBOARDING, featureOn, requestableFeatures, type FeatureSetup, type InstanceProfile, type UserSettingsDto, type WelcomeProfile } from '@sillage/protocol'
 import { applyEvent, emptyChatState, type FeatureProposalItem } from '@sillage/protocol/chat-state'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import type { AppContext } from '../src/http/context.js'
@@ -34,7 +34,7 @@ async function harness(t: TestContext, { profile = 'server' as InstanceProfile, 
   t.after(() => sqlite.close())
   for (const id of ['owner', 'other']) db.insert(users).values({ id, username: id, displayName: id, passwordHash: '', createdAt: 1 }).run()
   db.insert(conversations).values({
-    id: 'talk', projectId: null, userId: 'owner', agent: 'claude', title: 'Discussion', status: 'idle', config: '{}', createdAt: 1, updatedAt: 1,
+    id: 'talk', projectId: null, userId: 'owner', agent: 'claude', title: 'Discussion', status: 'idle', config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), createdAt: 1, updatedAt: 1,
   } as typeof conversations.$inferInsert).run()
   if (welcomeProfile) writeOnboarding(db, 'owner', { ...DEFAULT_ONBOARDING, answers: { ...DEFAULT_ONBOARDING.answers, profile: welcomeProfile } })
 
@@ -135,7 +135,7 @@ test('a declined offer keeps the feature off and is never made again', async (t)
   assert.ok(!proposals.proposable('owner').includes('radio'))
   // Not even from another conversation: the switch is the account's.
   db.insert(conversations).values({
-    id: 'later', projectId: null, userId: 'owner', agent: 'claude', title: 'Later', status: 'idle', config: '{}', createdAt: 2, updatedAt: 2,
+    id: 'later', projectId: null, userId: 'owner', agent: 'claude', title: 'Later', status: 'idle', config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), createdAt: 2, updatedAt: 2,
   } as typeof conversations.$inferInsert).run()
   assert.throws(() => proposals.propose({ id: 'later', userId: 'owner' }, { feature: 'radio' }), /switched it off themselves/)
 })

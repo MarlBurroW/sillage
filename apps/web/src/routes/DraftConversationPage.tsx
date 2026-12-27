@@ -2,6 +2,7 @@ import { PageLoading, PageLoadError, PageNotFound } from '../components/PageLoad
 import { cliSettingsPath, configAccount, conversationPath } from '@sillage/protocol'
 import { EyeOff, History, SquareKanban, X } from 'lucide-react'
 import { Suspense, useEffect, useMemo, useState } from 'react'
+import { agentLabel, useAgentList } from '../lib/agent-identities'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -9,13 +10,13 @@ import {
   cardBranchName,
   type AgentConfig,
   type AgentKind,
-  type AgentAvailabilityDto,
 } from '@sillage/protocol'
 import type { AgentSkillDto, AttachmentDto, McpServerStatus, SlashCommandDto } from '@sillage/protocol'
-import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
+import { AgentIcon } from '../components/AgentIcon'
 import { AgentTiles } from '../components/AgentTiles'
 import { AgentInstallProgress } from '../components/AgentInstallProgress'
 import { useConcentration } from '../lib/concentration'
+import { AgentCauseLink } from '../components/chat/AgentFailure'
 import { ConcentrationButton } from '../components/chat/ConcentrationButton'
 import { Composer } from '../components/chat/Composer'
 import { AccountChoice, AccountGlance } from '../components/chat/AccountChoice'
@@ -29,14 +30,17 @@ import { offerAgentDefault } from '../lib/agent-defaults'
 import { useMcpServers } from '../lib/mcp'
 import {
   availabilityOf,
+  builtinEntries,
+  checkWarning,
   hiddenAgent,
   useAgentAvailability,
   useAgentCapabilities,
   useAgentInstall,
   useHiddenAgents,
   useMentionableAgents,
-  unavailableReason,
+  startRefusal,
   versionMismatch,
+  type BuiltinAvailability,
 } from '../lib/agents'
 import { useCliSessions, useImportCliSession } from '../lib/claude-sessions'
 import { useProjectCommands } from '../lib/commands'
@@ -44,10 +48,12 @@ import { useFileDrop } from '../lib/file-drop'
 import { useAllConversations, useCreateConversation } from '../lib/conversations'
 import { outgoingRow, posted } from '../lib/outbox'
 import { useProjects } from '../lib/projects'
+import { queryKeys } from '../lib/query-keys'
 import { useRememberProjectView } from '../lib/project-view'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
 import { showTerminal, usePanelPresence } from '../lib/panel'
+import { useAnswered } from '../lib/use-answered'
 import { useUserSettings } from '../lib/user-settings'
 import { useWelcomeAgents, useWelcomeProfile } from '../lib/welcome'
 import { useTopics } from '../lib/topics'
@@ -67,9 +73,6 @@ const SidePanel = lazyWithReload(() =>
 )
 
 const VoiceMode = lazyWithReload(() => import('../components/voice/VoiceMode'))
-
-/** Choice tiles follow the protocol enum: newly added CLIs appear automatically. */
-const AGENTS = agentKindSchema.options
 
 /** Short date and time: enough to locate a session without consuming the row. */
 function formatDay(ts: number): string {
@@ -92,9 +95,9 @@ const NO_THREAD = emptyChatState()
  * Missing CLI: availability, install button and option to stop suggesting it. During
  * installation, the row becomes its progress display.
  */
-function InstallRow({ entry, onDismiss }: { entry: AgentAvailabilityDto; onDismiss: () => void }) {
+function InstallRow({ entry, onDismiss }: { entry: BuiltinAvailability; onDismiss: () => void }) {
   const t = useTranslate()
-  const label = AGENT_LABELS[entry.agent]
+  const label = agentLabel(entry.agent)
   const install = useAgentInstall(entry, label)
   if (install.progress) {
     return (
@@ -143,16 +146,18 @@ export function DraftConversationPage() {
     ? requested.data
     : (conversations?.find((c) => c.projectId === (projectId ?? null))?.agent ?? (novice ? lastAgent : undefined) ?? 'claude')
 
+  const agents = useAgentList()
   const [chosenAgent, setChosenAgent] = useState<AgentKind | null>(null)
   const { data: availability } = useAgentAvailability()
+  // What the device kept of the last visit draws the page; what starts a CLI waits for the server's own word.
+  const answered = useAnswered(queryKeys.agents.availability())
   const t = useTranslate()
   const features = useFeatures()
   // Account-hidden CLIs are neither offered for installation nor selectable while
   // missing: Claude-only users should not have to skip past them.
   const hiddenAgents = useHiddenAgents()
-  const hiddenRows = (availability?.agents ?? []).filter(
-    (entry) => entry.reason !== 'disabled' && hiddenAgent(entry, hiddenAgents.hidden),
-  )
+  const missingClis = builtinEntries(availability?.agents).filter((entry) => !entry.installed && entry.reason !== 'disabled')
+  const hiddenRows = missingClis.filter((entry) => hiddenAgent(entry, hiddenAgents.hidden))
 
   // Suggested CLI falls back to an installed one. Otherwise the form would open on
   // a disabled card yet still allow sending, since disabling only blocks clicks:
@@ -162,11 +167,9 @@ export function DraftConversationPage() {
   // Never replace an explicit choice, whether a click or URL `?agent=`:
   // switching under someone who just selected a CLI would be worse
   // than letting them see it is missing.
-  const installed = (kind: AgentKind) =>
-    availabilityOf(availability?.agents, kind)?.installed !== false
   const fallback = availability?.agents.find((a) => a.installed)?.agent
   const agent =
-    chosenAgent ?? (requested.success || installed(suggested) ? suggested : (fallback ?? suggested))
+    chosenAgent ?? (requested.success || startRefusal(availability, suggested) === null ? suggested : (fallback ?? suggested))
 
   // Last activity per CLI where this draft starts (the project, or project-less discussions):
   // tells which agent this work usually goes to, from the list already loaded.
@@ -181,11 +184,18 @@ export function DraftConversationPage() {
 
   const selectedAvailability = availabilityOf(availability?.agents, agent)
   const capabilities = useAgentCapabilities(agent)
-  const blocked = unavailableReason(selectedAvailability)
+  const blocked = startRefusal(availability, agent)
   // Model and usage probes launch the CLI server-side: wait until it is known to be installed,
   // otherwise a disabled or missing CLI only answers with refusals shown under its banner.
   const usable = selectedAvailability?.installed === true
   const selectedVersionNotice = versionMismatch(selectedAvailability)
+  const warning = checkWarning(selectedAvailability)
+  const selectedWarning = warning ? (
+    <p className="text-xs sg-notice sg-notice-caution sg-notice-message">
+      <span>{warning}</span>
+      <AgentCauseLink agent={agent} signIn={selectedAvailability?.custom?.state === 'sign_in_required'} />
+    </p>
+  ) : null
 
   // Arriving from the board does not count: neither a card launch carrying its
   // reference nor the board's explicitly marked new-conversation button.
@@ -253,10 +263,11 @@ export function DraftConversationPage() {
   const mentionable = useMentionableAgents(agent, usable)
 
   // Load only when the selected CLI persists readable local sessions.
-  // A worktree hides the list: these sessions live in the project root.
+  // A worktree hides the list: these sessions live in the project root. An added agent whose last
+  // start failed would fail again here, under the warning that already says so.
   const { data: cliSessions, error: cliSessionsError } = useCliSessions(
     projectId,
-    capabilities.cliSessions && !effectiveWorktreeId && Boolean(project && userSettings) && availability !== undefined && blocked === null && !simple,
+    capabilities.cliSessions && !effectiveWorktreeId && Boolean(project && userSettings) && answered && blocked === null && warning === null && !simple,
     agent,
     configAccount(effective),
   )
@@ -275,7 +286,7 @@ export function DraftConversationPage() {
     agent,
     effectiveWorktreeId,
     capabilities.draftCommands &&
-      availability !== undefined &&
+      answered &&
       blocked === null &&
       !cardPending,
     effective.agent === 'antigravity' ? effective.account : null,
@@ -351,8 +362,8 @@ export function DraftConversationPage() {
 
   // One row per missing CLI. Disabled CLIs are a configuration issue; installation would not
   // resolve their unavailability.
-  const installRows = availability?.agents
-    .filter((entry) => !entry.installed && entry.reason !== 'disabled' && !hiddenAgent(entry, hiddenAgents.hidden))
+  const installRows = missingClis
+    .filter((entry) => !hiddenAgent(entry, hiddenAgents.hidden))
     .map((entry) => (
       <InstallRow key={entry.agent} entry={entry} onDismiss={() => hiddenAgents.hide(entry.agent)} />
     ))
@@ -360,7 +371,7 @@ export function DraftConversationPage() {
   // visiting settings.
   const hiddenNotice = hiddenRows.length > 0 ? (
     <p className="text-xs text-ink-faint">
-      {t('agent.install.hidden', { labels: hiddenRows.map((entry) => AGENT_LABELS[entry.agent]).join(', ') })}{' '}
+      {t('agent.install.hidden', { labels: hiddenRows.map((entry) => agentLabel(entry.agent)).join(', ') })}{' '}
       <button type="button" className="underline hover:text-ink" onClick={hiddenAgents.reveal}>
         {t('agent.install.reveal')}
       </button>
@@ -432,7 +443,7 @@ export function DraftConversationPage() {
         projectId={projectId}
         agent={agent}
         leaving={leaving}
-        notice={blocked ? <Banner>{blocked}</Banner> : null}
+        notice={blocked ? <Banner>{blocked}</Banner> : selectedWarning}
         usage={simple || !usable ? null : <AccountGlance config={effective} onChange={setConfig} enabled={usable} />}
         voice={voiceMode}
         panel={sidePanel}
@@ -442,7 +453,7 @@ export function DraftConversationPage() {
             project={project}
             folding={novice ? { less: simple, toggle: () => setMoreOptions((open) => !open) } : undefined}
             agent={agent}
-            agents={AGENTS.filter((option) => !availabilityOf(hiddenRows, option))}
+            agents={agents.filter((option) => !availabilityOf(hiddenRows, option))}
             onAgent={setChosenAgent}
             availability={availability?.agents}
             lastUsed={lastUsed}
@@ -555,7 +566,7 @@ export function DraftConversationPage() {
                 {simple ? (
                   <>
                     <AgentIcon agent={agent} size={16} />
-                    <span className="truncate">{t('draft.simple.agent', { agent: AGENT_LABELS[agent] })}</span>
+                    <span className="truncate">{t('draft.simple.agent', { agent: agentLabel(agent) })}</span>
                   </>
                 ) : null}
               </span>
@@ -564,15 +575,16 @@ export function DraftConversationPage() {
               </Button>
             </div>
           ) : null}
-          {/* The reason the field refuses input, whatever is folded. */}
+          {/* The reason the field refuses input, or the agent may not answer, whatever is folded. */}
           {simple && blocked ? <Banner>{blocked}</Banner> : null}
+          {simple ? selectedWarning : null}
 
           {/* Native radio buttons inside the tiles: arrow keys move between agents. */}
           {simple ? null : <fieldset className="flex flex-col gap-1.5">
             <legend className="mb-1.5 text-xs font-medium text-ink-soft">{t('draft.cli.legend')}</legend>
             <AgentTiles
               name="draft-agent"
-              agents={AGENTS.filter((option) => !availabilityOf(hiddenRows, option))}
+              agents={agents.filter((option) => !availabilityOf(hiddenRows, option))}
               value={agent}
               onChange={setChosenAgent}
               availability={availability?.agents}
@@ -581,6 +593,7 @@ export function DraftConversationPage() {
             {selectedVersionNotice ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{selectedVersionNotice}{' '}
               <Link className="underline hover:text-ink" to={cliSettingsPath(agent)}>{t('cliUpdates.manage')}</Link>
             </p> : null}
+            {selectedWarning}
             {/*
              * No installed CLI, or `?agent=` naming a missing one: options alone would not
              * explain why the composer refuses input.
@@ -651,7 +664,7 @@ export function DraftConversationPage() {
           {capabilities.cliSessions && cliSessionList.length > 0 && !simple ? (
             <details className="rounded-lg border border-line px-3 pb-2">
               <summary className="cursor-pointer py-3 text-xs font-medium text-ink-soft">
-                {t('draft.cliSessions.title', { label: AGENT_LABELS[agent] })}
+                {t('draft.cliSessions.title', { label: agentLabel(agent) })}
               </summary>
               <p className="mb-2 text-xs leading-snug text-ink-faint">
                 {t('draft.cliSessions.description')}
@@ -675,9 +688,12 @@ export function DraftConversationPage() {
                       ) : null}
                     </span>
                     <span className="shrink-0 text-right text-[0.6875rem] leading-tight text-ink-faint">
-                      <time dateTime={new Date(session.lastModified).toISOString()}>
-                        {formatDay(session.lastModified)}
-                      </time>
+                      {/* An added agent may not tell the date. */}
+                      {session.lastModified > 0 ? (
+                        <time dateTime={new Date(session.lastModified).toISOString()}>
+                          {formatDay(session.lastModified)}
+                        </time>
+                      ) : null}
                       {session.gitBranch ? (
                         <span className="block max-w-32 truncate">{session.gitBranch}</span>
                       ) : null}

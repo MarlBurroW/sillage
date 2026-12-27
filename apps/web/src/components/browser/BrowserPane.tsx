@@ -442,6 +442,7 @@ export function BrowserPane({ target, onSites }: {
         {coarse && control ? <PhoneKeyboard ref={keyboard} send={live.send} label={t('browser.keyboard.field')} /> : null}
         {live.frame ? (
           <img
+            key={live.watching}
             ref={image}
             src={live.frame.url}
             alt={current?.title ?? ''}

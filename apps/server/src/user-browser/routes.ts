@@ -11,6 +11,7 @@ import {
 } from '@sillage/protocol'
 import { eq } from 'drizzle-orm'
 import { conversations } from '@sillage/db'
+import { readStoredConfig } from '../conversations/stored-config.js'
 import type { AppContext } from '../context.js'
 import { notFound, conflict, unauthorized } from '../errors.js'
 import { requireUser } from '../http/require-user.js'
@@ -61,8 +62,9 @@ export function registerUserBrowserSettingsRoutes(app: FastifyInstance, ctx: App
   /** Only the owner answers an offer: it concerns their own browser, not a project member's. */
   app.post<{ Params: { id: string; requestId: string } }>('/api/conversations/:id/user-browser-offers/:requestId/dismiss', async (request, reply) => {
     const user = requireUser(request)
-    const owner = ctx.db.select({ userId: conversations.userId }).from(conversations).where(eq(conversations.id, request.params.id)).get()
+    const owner = ctx.db.select({ userId: conversations.userId, config: conversations.config }).from(conversations).where(eq(conversations.id, request.params.id)).get()
     if (!owner || owner.userId !== user.id) throw notFound('conversation_not_found', 'Conversation not found.')
+    readStoredConfig('conversation', owner.config)
     if (!(await offers.dismiss(request.params.id, request.params.requestId))) throw notFound('user_browser_offer_not_found', 'This offer is no longer waiting for an answer.')
     return reply.status(204).send()
   })

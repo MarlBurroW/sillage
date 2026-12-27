@@ -3,7 +3,7 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { NOTIFICATION_INBOX_SIZE, type ProjectDto } from '@sillage/protocol'
-import { Activity, Bell, CalendarClock, FlaskConical, Gauge, LogOut, MessageSquare, Minus, MoreHorizontal, Palette, Plus, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react'
+import { Activity, Bell, CalendarClock, FlaskConical, Gauge, GitPullRequestArrow, LogOut, MessageSquare, Minus, MoreHorizontal, Palette, Plus, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useState, type ComponentPropsWithRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import { activityTone, type ActivityCounts } from '../../lib/activity'
 import { dragSurface, useDragSensors } from '../../lib/drag-sensors'
@@ -35,7 +35,7 @@ const FADE = 22
  * The rail: every entry does the same thing, it selects a space. Icons carry a name and their
  * state in a tooltip, and in their accessible name for keyboard and screen-reader users.
  */
-export function NavRail({ space, total, notifications, benchmarks, automations, personal, rail, countsOf, hidden, updateNotice, username, onSpace, onProjectSettings, onReorder, onSearch, onLogout, addProject }: {
+export function NavRail({ space, total, notifications, benchmarks, automations, personal, pulls, rail, countsOf, hidden, updateNotice, username, onSpace, onProjectSettings, onReorder, onSearch, onLogout, addProject }: {
   space: NavSpace | null
   /** Across every project and discussion; decisions count as awaiting. */
   total: ActivityCounts
@@ -47,6 +47,8 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
   automations: ActivityCounts
   /** Discussions held outside any project. */
   personal: ActivityCounts
+  /** Pull requests awaiting the account's review. */
+  pulls: number
   /** Projects shown as marks, and what adds or removes one. */
   rail: RailProjects
   countsOf: (projectId: string) => ActivityCounts
@@ -118,6 +120,24 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
       </RailEntry>
     ),
   })
+  if (features('pullRequests')) {
+    const detail = pulls === 0 ? t('pulls.rail.quiet') : t(pulls > 1 ? 'pulls.rail.many' : 'pulls.rail.one', { count: pulls })
+    movable.set('pulls', {
+      entry: {
+        key: 'pulls', label: t('pulls.title'), icon: <GitPullRequestArrow size={16} />, run: () => onSpace('pulls'),
+        pressed: space === 'pulls', indicator: dot(pulls > 0 ? 'awaiting' : null),
+        indicatorLabel: pulls > 0 ? `${t('pulls.title')} · ${detail}` : undefined,
+      },
+      tone: pulls > 0 ? 'awaiting' : null,
+      current: space === 'pulls',
+      pinned: (
+        <RailEntry data-rail-entry="pulls" label={t('pulls.title')} detail={detail} current={space === 'pulls'} onClick={() => onSpace('pulls')} data-nav-space="pulls">
+          <GitPullRequestArrow size={18} />
+          {pulls > 0 ? <span className="nav-rail-badge">{pulls}</span> : null}
+        </RailEntry>
+      ),
+    })
+  }
   if (features('benchmarks')) {
     const tone = activityTone(benchmarks)
     movable.set('benchmarks', {

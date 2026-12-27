@@ -21,6 +21,7 @@ import { CardEditor } from './CardEditor'
 import { CardLaunch } from './CardLaunch'
 import { CardColumnItems, CardGitHubItems, CardTopicItems, ColumnDot, PublishCardDialog } from './CardMenus'
 import { CardNotes } from './CardNotes'
+import { CardPulls } from './CardPulls'
 import { CardRelations } from './CardRelations'
 import { CardTagsField } from './CardTags'
 import { COLUMN_TONES, columnLabel } from './columns'
@@ -242,6 +243,7 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
           {updateCard.isError ? <p role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.card.saveError')}</p> : null}
         </div>
         <CardRelations key={`relations-${card.id}`} card={card} projectId={projectId} onSelect={onSelectCard} />
+        <CardPulls key={`pulls-${card.id}`} card={card} projectId={projectId} />
         <CardAttachments key={card.id} cardId={card.id} projectId={projectId} />
         <CardLinkList title={t('board.card.references')} links={card.references} onSelect={onSelectCard} />
         <CardLinkList title={t('board.card.referencedBy')} links={card.referencedBy} onSelect={onSelectCard} />

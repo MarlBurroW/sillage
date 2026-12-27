@@ -115,6 +115,7 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 | **Activity** | Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall ([session-wall](session-wall.md)). |
 | **Notifications** | Messages from Sillage and from your automations, read or not. |
 | **Discussions** | Conversations held outside any project. |
+| **Pull requests** | GitHub pull requests that await your review, in every repository: [review-pull-requests](review-pull-requests.md). A number badge counts them. |
 | Your projects | One mark per project. Right-click a mark for **Project settings** and **Remove from the rail**. Drag marks to reorder them. |
 | **Add to the rail** | Choose which projects the rail keeps, or create one (**New project**). A project opened this way and not kept stays in the rail until you pick another space. |
 | **More** | The entries you keep out of view (table below). A dot shows news inside, such as the radio playing or a benchmark waiting, and the entry shows as current while one of its pages is open. |
@@ -131,7 +132,7 @@ By default, **More** holds these entries:
 | **Monitoring** | One full-width page with a tab each for **Consumption**, **Resources** and **Services**: [consumption](consumption.md) and [services-and-resources](services-and-resources.md). |
 | **Appearance** | A panel with the main appearance settings, not a space: [appearance-and-preferences](appearance-and-preferences.md#from-the-rail). Chosen from **More**, it opens beside the menu. |
 
-These five and **Discussions** can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, **Discussions**, **Benchmarks** and **Automations** sit under **Notifications**; **Radio**, **Monitoring** and **Appearance** sit above **More**.
+These five, **Discussions** and **Pull requests** can be kept in view or put away ([below](#choose-what-stays-in-view)). Kept in view, **Discussions**, **Pull requests**, **Benchmarks** and **Automations** sit under **Notifications**; **Radio**, **Monitoring** and **Appearance** sit above **More**.
 
 On a wide screen, pressing the space you are already in folds its column; press again to show it. The shortcut is <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> on a Mac). The column can be dragged wider or narrower.
 
@@ -142,6 +143,7 @@ The column lists what the selected space holds. **Monitoring** and **Settings** 
 - ****Activity****: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
 - ****Notifications****: the messages, with buttons to mark all read, delete read ones and open the notification settings.
 - ****Discussions****: personal conversations, plus **Personal memory** and **Discussion folders**.
+- ****Pull requests****: those to review, yours, and every open one, grouped by project ([review-pull-requests](review-pull-requests.md)).
 - ****Benchmarks****: your model comparisons ([benchmarks](benchmarks.md)).
 - ****Automations****: your personal automations, then those of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
 - **A project**: its name and folder at the top, a menu of project actions, then the **views bar**, then the sessions.
@@ -154,6 +156,7 @@ A row of icons under the project name. Each has a tooltip, and most show a count
 | --- | --- |
 | **Board** | The project's cards: [board](board.md). The figure counts open cards, in amber when some await review. |
 | **Worktrees** | Appears once the project has extra worktrees: [worktrees](worktrees.md). |
+| **Pull requests** | Appears when the project's origin is on GitHub: [review-pull-requests](review-pull-requests.md). The figure counts those awaiting your review. |
 | **Automations** | The project's scheduled tasks and automations: [scheduled-tasks](scheduled-tasks.md). |
 | **Settings** | The project's settings. Members see them read-only. |
 
@@ -227,11 +230,13 @@ A project's settings are separate: open the project's **Settings** view, or **Pr
 
 ### On a phone
 
-There is no rail on screen. The menu button at the top left (**Open navigation**) opens a drawer holding the rail and the column. Choosing a space with a list keeps the drawer open on it; choosing a session or a tool page closes it. The panel covers the page instead of sitting beside it.
+There is no rail: a bar at the bottom of the screen holds **Projects**, **Activity**, **Notifications**, then the rail entries you keep in view, as many as fit, such as **Discussions** and **Pull requests**. **More** holds the others, the settings and your account, and **Edit** there chooses what the bar shows. The round button beside it starts a conversation; hold it to create a project or a personal discussion instead.
 
-- **Windows** come up from the bottom of the screen. Pull one down to close it; if you typed something in it, it asks first. The drawer and the panel slide away toward their side.
-- **Back** (Android's button or gesture, the edge swipe on iPhone) closes what is on top, a window, the drawer, the panel, an image or a menu, and leaves you on the page.
-- **Hold a finger** on a session, a topic, a project, a card, a file or a terminal tab to open its menu. Keep it down and move to carry a session, a card or a project of the rail. Held on an icon, it shows the icon's name and presses nothing.
+What the column lists is a page here. **Projects** shows one project at a time: the marks at the top go from one to another, its views are under them, then its sessions. What you open takes the whole screen, without the bar, and the arrow at the top left leads back to the list. The panel covers the conversation instead of sitting beside it.
+
+- **Windows** come up from the bottom of the screen. Pull one down to close it; if you typed something in it, it asks first. The panel slides away to the right.
+- **Back** (Android's button or gesture, the edge swipe on iPhone) closes what is on top, a window, the panel, an image or a menu, and leaves you on the page. With nothing on top, it goes back to the list.
+- **Hold a finger** on a session, a topic, a project, a card, a file or a terminal tab to open its menu. Keep it down and move to carry a session, a card or a project's mark. Held on an icon, it shows the icon's name and presses nothing.
 - **Tap the bar** at the top of a page, or the tab already open, to go back to the top.
 - **Notifications** come one at a time under the bar. Swipe one up or sideways to dismiss it.
 - **An image** opens full screen: pinch or double tap to zoom, drag it down to close it.
@@ -240,7 +245,7 @@ Sillage opens on the last screen you were on, even without a network, with what 
 
 ### Have a part pointed out
 
-In the welcome conversation, ask the agent where something is: it can point at the rail, the column, the composer, the panel or the palette, which then stands out with a short caption. On a phone, it points at the menu button that opens the rail and the column. **Settings › About › Open the welcome conversation** opens a new welcome conversation; nothing you set is undone. See [getting-started](getting-started.md).
+In the welcome conversation, ask the agent where something is: it can point at the rail, the column, the composer, the panel or the palette, which then stands out with a short caption. On a phone, the bar at the bottom stands for the rail and the list of sessions for the column; from a page opened there, it points at the arrow that leads back to them. **Settings › About › Open the welcome conversation** opens a new welcome conversation; nothing you set is undone. See [getting-started](getting-started.md).
 
 
 ## Choose between Desktop and Server
@@ -419,7 +424,7 @@ Keep projects in the Linux file system (`~/projects`), not under `/mnt/c`: Windo
 
 ### Docker
 
-The agent CLIs are not in the image: install the ones you use from the interface and they land in the data volume. Mount your credential directories to reuse sign-ins done on the host, and your projects.
+The agent CLIs are not in the image: install the ones you use from the interface and they land in the data volume. Mount your credential directories to reuse sign-ins done on the host, and your projects. An [added agent](added-agents.md#keep-its-sign-in-with-docker) keeps its sign-in in a folder of its own, to mount too.
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/MarlBurroW/sillage/main/deploy/docker-compose.example.yml
@@ -583,10 +588,10 @@ Notifications are per device and need HTTPS.
 - Where: **Settings › Grok Build** (address in Sillage `/settings/grok`)
 - Where: **Settings › Google Antigravity** (address in Sillage `/settings/antigravity`)
 - Where: **Settings › GitHub Copilot** (address in Sillage `/settings/copilot`)
-- Who: Installing, updating and renewing a CLI's own sign-in, an administrator. Anyone adds their own extra accounts (see agent-accounts) and sets their own defaults and Claude Code's commit signature. Enabling or disabling a CLI, whoever can edit Sillage's configuration file on the host.
+- Who: Installing, updating and renewing a CLI's own sign-in, an administrator. Anyone adds their own extra accounts (see agent-accounts) and sets their own defaults and Claude Code's options (commit signature, never asking). Enabling or disabling a CLI, whoever can edit Sillage's configuration file on the host.
 - Editions: Desktop and Server
 
-Sillage does not reimplement the agents: it runs the vendors' own command-line tools (CLIs) on the machine that hosts it. The six CLIs are Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI. This page covers getting each one installed, keeping its version in line with what Sillage expects, and signing it in.
+Sillage does not reimplement the agents: it runs the vendors' own command-line tools (CLIs) on the machine that hosts it. The six CLIs are Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI. An administrator can add others: see [added-agents](added-agents.md). This page covers getting each one installed, keeping its version in line with what Sillage expects, and signing it in.
 
 ### What "installed" and "signed in" mean
 
@@ -670,6 +675,17 @@ When the host sign-in of Claude Code, Codex, Grok Build or Copilot expires, turn
 
 For Claude, the **Host CLI sign-in** row also shows the estimated expiry date, and warns before it: the date can be an estimate, and the sign-in may stop working up to three days earlier. Older CLI versions, API keys and environment tokens report no date. Administrators also get a notification as the date nears; its **Sign in again** button opens the tab and starts the sign-in.
 
+### Stop Claude Code asking in "Allow everything"
+
+Even in **Allow everything**, Claude Code asks before a removal it cannot verify: an `rm` on a variable that may be empty, an `rm ./*` after a `cd`, or a command it cannot read with certainty. The session waits until someone answers. To have Sillage accept these requests for you:
+
+1. Open **Settings › Claude Code › General**.
+2. Under **Permissions**, turn on **Never ask**.
+
+> This check is the last safety net against an `rm -rf $VAR/*` whose variable is empty, which would delete from the root of the disk. With the switch on, nothing stops that command.
+
+The switch is off by default and yours alone: it applies at once to your sessions, running ones included, never to other accounts. A request already on screen still waits for your answer. Each acceptance covers one call and leaves a line in the conversation with Claude Code's reason. The agent's questions, plans to approve, and the `ask` rules and hooks of your own Claude Code settings still wait for you, and so does everything in the other permission modes, plan mode included. The other CLIs have no such switch.
+
 ### Turn off Claude Code's commit signature
 
 Claude Code ends the commits it writes with a `Co-Authored-By: Claude` trailer, and its pull requests with a "Generated with Claude Code" line. To leave both out:
@@ -686,6 +702,169 @@ If the CLI's `.claude.json` is damaged, every Claude conversation fails at once.
 ### Enable or disable a CLI
 
 Enabling or disabling a CLI is part of the server configuration, not a switch in the interface. Each CLI has an `enabled` setting (on by default) and the executable to run, in the `[agents.<name>]` tables of the configuration file: `~/.config/sillage/config.toml` on Server (or the path in `SILLAGE_CONFIG`), `config.toml` in the app's data folder on Desktop (see [install-desktop](install-desktop.md)). For example, `enabled = false` under `[agents.copilot]`. A disabled CLI is not probed, not offered for install, shows **Disabled** on its page in **Settings**, and refuses to start a conversation. Restart Sillage after editing the file.
+
+
+## Add other agents
+
+> Add a coding agent beyond the six built-in CLIs, from a public list or by its command, give it a key or sign it in, and know what it does not do.
+
+- Where: **Settings › Other agents (ACP)** (address in Sillage `/settings/other-agents`)
+- Who: Adding, setting, signing in and removing an agent, an administrator. Everyone can then use it and set their own defaults for it.
+- Editions: Desktop and Server
+
+Sillage comes with six agents: see [connect-agents](connect-agents.md). An administrator can add others, such as goose, Kimi Code or Qwen Code. You then choose them like the six, in conversations, board cards, scheduled tasks and benchmarks.
+
+An agent can be added when it speaks ACP, the Agent Client Protocol: a common language between coding agents and the apps that drive them. You do not need to know more about it. If an agent's documentation mentions ACP, or if it is in the list Sillage shows, you can try it.
+
+> [!WARNING]
+> An added agent runs on the machine that hosts Sillage, with the same rights as Sillage, and every member can use it. Sillage does not review these agents. Add only the ones whose publisher you trust.
+
+### Add an agent from the registry
+
+The registry is a public list of agents, kept by the authors of the protocol.
+
+1. Open **Settings › Other agents (ACP)** and click **From the registry**.
+2. Search for the agent and choose it. An agent that cannot be installed on this machine says why.
+3. Read what would be installed: its publisher, its version, and the address it comes from.
+4. If a box asks you to accept something, read it first. It appears when nothing vouches for the download, or when the agent wants to run code while it is installed.
+5. Click **Install**, followed by the version. The agent's page opens and shows the progress.
+
+Sillage then checks the agent: it starts it and opens a session, without sending any message, so this costs nothing. The **State** group of its page gives the result:
+
+| State | What to do |
+| --- | --- |
+| **Ready** | Send it a first message. Only this proves that its key and its model work. |
+| **Not signed in** | [Give it a key](#give-it-a-key) or [sign it in](#sign-it-in). |
+| **Check failed** | Read the reason under the state. Some agents say here that a key or a setting is missing. |
+| **Not found** | The command of the agent is not on this machine: correct it. |
+
+### Add an agent with its command
+
+Use this when the agent is already installed on the machine, or is not in the registry.
+
+1. Open **Settings › Other agents (ACP)** and click **With a command**.
+2. Type a **Name**: the one everyone will see.
+3. In **Command**, type the program alone, for example `goose`. Give its full path if Sillage does not find it.
+4. Click **Add an argument** for each word that follows it. For goose, there is one: `acp`. The agent's documentation says which words start it in ACP mode.
+5. Click **Check** to try it, then **Add**.
+
+### Give it a key
+
+Most agents need a key from the company whose model they use. That company bills what everyone does with this agent.
+
+1. Open the agent's page: its name is in **Settings**, under **Agents**.
+2. In the **Launch** group, click **Edit**.
+3. Under **Environment variables**, click **Add a variable**. Type the name the agent expects, choose **New secret**, and paste the key.
+4. Add the other variables the agent needs, such as the name of a model, as **Plain text**.
+5. Click **Save**, then send the agent a first message.
+
+A secret is stored encrypted and never shown again. These are the names that worked in our tests:
+
+| Agent | The key | The other variables |
+| --- | --- | --- |
+| Kimi Code | `KIMI_MODEL_API_KEY` | `KIMI_MODEL_NAME`, `KIMI_MODEL_BASE_URL` |
+| goose | The one of its provider, such as `MOONSHOT_API_KEY` | `GOOSE_PROVIDER`, `GOOSE_MODEL` |
+| Qwen Code | `OPENAI_API_KEY` | `OPENAI_MODEL`, `OPENAI_BASE_URL` |
+
+The agent does not receive the keys the server already has for itself. If it needs one of them, tick it under **Server variables › Choose**.
+
+### Sign it in
+
+Some agents sign in to an account instead.
+
+1. On the agent's page, click **Sign in** in the **State** group.
+2. Choose a **Method** the agent offers. If none suits, choose **A command of the agent** and type the words its documentation gives: `configure` for goose.
+3. Follow what appears: a page to open with **Open the sign-in page**, a code to copy, or the agent's own screen, where you type your answers.
+4. If your browser ends on a page that does not open, copy its whole address, paste it in **Address your browser ended on** and click **Finish the sign-in**. This happens when your browser is not on the machine that hosts Sillage.
+
+You can close the window and come back: the sign-in goes on for 15 minutes.
+
+There is one sign-in per agent, for the whole server. Every conversation with this agent uses it, whoever writes. To sign out, use the agent's own command on the machine: Sillage has no button for it.
+
+### Talk to it
+
+Choose the agent when you start a conversation: it comes after the six. The composer shows the settings the agent offers, such as **Model** or **Mode**. Left on **Agent’s choice**, a setting is not sent and the agent decides.
+
+> [!NOTE]
+> The names of the modes are the agent's. Sillage cannot tell which ones are safe. Words like `auto` or `yolo` usually mean that it no longer asks before it acts: read its documentation. An agent that does ask may leave a scheduled task waiting for an answer.
+
+An agent that can list its past sessions offers those of the project's folder on the new-conversation page: see [conversations](conversations.md#resume-a-session-started-in-a-terminal).
+
+### When the agent remembers a permission
+
+An agent may ask before it runs a command or changes a file. The card says what it wants to do. **Allow** is for this time only, and **Deny** refuses.
+
+Some agents add choices that last, such as "Always Allow for user". Sillage shows them in the agent's own words, because the agent keeps the answer itself. It decides how long, and for which projects. Here is what we saw:
+
+- **goose** remembers the tool for every project on the machine. If you always allow its `shell` tool, you allow every command, everywhere.
+- **Qwen Code** has a choice for the project and one for the user. The first is written in the project's folder, in `.qwen/settings.json`: it can end up in a commit.
+- **Kimi Code** remembers until the end of the session.
+
+Sillage cannot take such an answer back, even if you remove the agent. Undo it in the agent's own settings: `~/.config/goose/permission.yaml` for goose, `.qwen/settings.json` for Qwen Code. When in doubt, click **Allow** each time.
+
+### What an added agent does not do
+
+Beside a built-in CLI, some things are missing:
+
+- **One account for everyone.** Nobody can add their own, as they can in [agent-accounts](agent-accounts.md).
+- **Tokens and cost are not reported.** [Consumption](consumption.md) shows **Tokens not reported**. Look at the bill of the agent's provider.
+- **No limits shown.** Sillage does not see its quota, does not warn you before it ends, and does not resume the session afterwards.
+- **A fork starts a new session**, which receives a copy of the conversation.
+- **No guided review and no first-run chat.** Both need an agent that only reads, and Sillage cannot guarantee it here.
+- **No side question, no compaction on request, no budget cap.** The agent's own slash commands still work.
+- **Skills only when you pick them**, with `$` in your message. The agent does not look for one by itself.
+- **Writing into a running turn depends on the agent.** **Now** appears for one that says it can take the message, such as Kimi Code. Without it, your message waits for the end of the turn.
+- **No update by itself.** An administrator installs each one.
+- **An API token must name the agent**, and have the scope **Run without approval** to start it: see [api-and-external-mcp](api-and-external-mcp.md).
+
+Two things depend on the agent: whether it uses Sillage's [tools](agent-tools.md) and your [MCP servers](mcp-servers.md), and whether it finds its session again after a restart. When it does not, a notice says so in the conversation.
+
+### Which agents we tried
+
+In December 2026, on Linux only:
+
+| What we did | Agents |
+| --- | --- |
+| Real conversations, with a key and the same model for the three: tools, permissions, images, stopping, going on after a restart or an update, taking over an earlier session | Kimi Code 2.11.0, goose 1.64.0, Qwen Code 0.31.1 |
+| Started, without ever sending a message | Cline, DeepAgents, Factory Droid, fast-agent, Gemini CLI, GLM Agent, Junie, Poolside, siGit Code, Stakpak |
+| Installed, but not usable as they came | pi ACP, which needs the `pi` program on the machine, and Minion Code, which did not start |
+| Only read their entry in the registry | All the others |
+
+No added agent was run on macOS, on Windows or in Sillage Desktop, and none was signed in to a real account from Sillage: the three used a key. Another agent may work well, or not: a first message tells.
+
+### Let Gemini CLI work in your folders
+
+Gemini CLI does not trust a folder until someone says so. In a folder it does not trust, it ignores the project's settings, starts no MCP server, so it has none of Sillage's tools, and refuses its freer modes. Sillage does not answer in your place. You can:
+
+- **Trust one folder.** On the machine, run `gemini` in this folder and accept its question. It remembers the answer. When Sillage installed it from the registry, that command does not exist: run `node` followed by the path shown in **Command from the registry** on the agent's page, without the words under it.
+- **Trust every folder.** On the agent's page, add the variable `GEMINI_CLI_TRUST_WORKSPACE` with the value `true`, as **Plain text**. Gemini CLI then trusts every project it works in, for every member, a repository someone has cloned a minute ago included. The settings, commands and MCP servers found in that repository take effect.
+
+### Keep its sign-in with Docker
+
+What Sillage stores is in its data volume: the installed agent, its settings in Sillage, and the keys saved as secrets. What the agent writes itself is not: its sign-in, its own settings and its sessions go in its own folder of `/home/node`. They are lost when the container is replaced.
+
+A key saved as a secret needs nothing more. To keep the rest, mount the agent's folder, next to those of the built-in CLIs in `docker-compose.yml`:
+
+```yaml
+    volumes:
+      - ~/.config/goose:/home/node/.config/goose
+```
+
+The folder is `.config/goose` for goose, `.kimi-code` for Kimi Code and `.qwen` for Qwen Code. For another agent, its documentation says. Create the folder on the host first: Docker would create it for `root`, and the agent could not write in it. The Helm chart has no setting for such a folder: on Kubernetes, use a key.
+
+The image does not contain `uv`, which a few agents of the registry need. The registry says so beside them.
+
+### Update, turn off or remove it
+
+All of this is on the agent's page.
+
+- **Update.** **Update available** appears for an agent of the registry. Sillage installs the new version beside the current one, checks it, then switches. **Go back to it** returns to the former one.
+- **Turn off.** **Offer this agent** withdraws the agent from everyone. Its conversations stay readable.
+- **Remove.** **Remove this agent** deletes its installation or its command, and the secrets made for it. Its conversations stay readable and can go on [with another agent](switch-agents.md). Its files in the home folder stay, its sign-in included.
+- **Bring it back.** A removed agent is in the **Removed** tab of **Other agents (ACP)**, with **Restore**. Its conversations, API tokens and scheduled tasks work again.
+
+> [!WARNING]
+> Once an added agent has been used, Sillage 0.63.1 and earlier can no longer show the lists of conversations, scheduled tasks, benchmarks and API tokens, even if the agent was removed. Make a [backup](storage-and-backup.md) before you add the first one. If you have gone back to such a version, install the newer one again: the lists return.
 
 
 ## Use several accounts per agent
@@ -907,7 +1086,7 @@ Starting from a board card suggests the card's worktree, or a branch named after
 
 #### Resume a session started in a terminal
 
-For Claude Code, OpenCode (2.x), Antigravity and Copilot, a draft in the project folder lists the CLI's own earlier sessions under "Or resume a … session". Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.
+For Claude Code, OpenCode (2.x), Antigravity, Copilot and the [added agents](added-agents.md) that can list and reopen their sessions, a draft in the project folder lists the agent's own earlier sessions under "Or resume a … session". Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.
 
 ### Send, queue and steer
 
@@ -1687,7 +1866,7 @@ Each citation waits above the composer with a field for an optional comment: sev
 
 ### Review a change step by step
 
-A guided review has a second agent read a change and order it into steps, most important first, so that you start with what matters rather than with the first file in the list. It works for one turn and for a whole worktree, with any of the six CLIs, in project conversations inside a Git repository.
+A guided review has a second agent read a change and order it into steps, most important first, so that you start with what matters rather than with the first file in the list. It works for one turn and for a whole worktree, with any of the six CLIs, in project conversations inside a Git repository. For a colleague's work, see [Review GitHub pull requests](review-pull-requests.md).
 
 1. Click **Guided review** on the turn's line in the thread, or **Start a guided review** in the worktree bar above it. For a worktree, the change is everything its branch adds to the default branch, uncommitted files included.
 2. Choose who reads: CLI, model and account. The review uses that account's quota, so Sillage never starts one by itself.
@@ -2169,6 +2348,10 @@ The kinds are: **Blocks** and **Is blocked by**,
 direction. Relations are informational: they stay in Sillage, even for cards that come from GitHub
 issues, and they block nothing.
 
+### Link GitHub pull requests
+
+When the project's repository is on GitHub, a card also has a **Pull requests** section. **Link a pull request** ties an open one to the card and shows its state. See [Review GitHub pull requests](review-pull-requests.md).
+
 ### Show a repository's GitHub issues
 
 You can link the board to one GitHub repository. Its issues then appear as cards next to your local
@@ -2364,7 +2547,9 @@ back to the session that wrote the brief.
 
 In the recipient's thread, a message from another session is marked **Message from session**, an
 announcement **Announcement from session**, and a completion notice **Session finished**. A
-message waiting behind a running turn shows in the queue with the sender's title.
+message waiting behind a running turn shows in the queue with the sender's title. While a session
+waits for your answer (a permission, a question, a plan), messages from other sessions wait too:
+they join its turn as soon as you have answered.
 
 Sillage stops runaway conversations. A message that would wake an idle session is held when it
 answers a chain of six or more replies, or when other sessions have already woken that session six
@@ -3571,6 +3756,89 @@ The **Decisions** page lists what is **Pending** and, under
 [activity and notifications](activity-and-notifications.md).
 
 
+## Review GitHub pull requests
+
+> Find the pull requests that await your review across all your repositories, read them, comment on lines and send your verdict without leaving Sillage.
+
+- Where: **Pull requests** (address in Sillage `/pulls`)
+- Where: **Project views › Pull requests** (address in Sillage `/p/:project/pulls`)
+- Where: **Settings › Git access** (address in Sillage `/settings/git`)
+- Who: Each account reads and answers with its own GitHub token, so you see what GitHub shows you and reviews go out under your name.
+- Editions: Desktop and Server
+
+**Pull requests**, in the rail, gathers what your colleagues ask you to read, in every repository at once. A repository without a project in Sillage counts too. Read the discussion and the files, write remarks on lines, then send everything as one review.
+
+To have a session follow a pull request it opened and fix what fails, see [Watch GitHub pull requests](pull-requests.md).
+
+### Connect GitHub
+
+Open **Settings › Git access** and add a github.com token. A classic token needs the `repo` scope. A fine-grained token needs, for each repository you review, write access to pull requests and read access to checks and commit statuses. Merging also needs write access to contents. If your organization uses single sign-on, authorize the token for it on GitHub: until then its pull requests are missing and the list says so.
+
+### Find what to review
+
+| List | What it holds |
+| --- | --- |
+| **To review** | Pull requests that ask for your review, by name or through a team, and those that received commits since you last commented or requested changes. The rail shows how many. |
+| **Mine** | Your open pull requests, with what holds each one back: conflicts, failed checks, requested changes. |
+| **All** | Every open pull request of your projects' repositories, and the two lists above. |
+
+Rows are grouped by project. **Search pull requests** finds one by title, author, branch, number or repository. The lists refresh about every three minutes while Sillage is open; **Refresh from GitHub** asks again now.
+
+A project whose `origin` is on GitHub also has a **Pull requests** view under its name, limited to its repository.
+
+### Read and send a review
+
+1. Open a pull request. **Discussion** shows its checks, its description and what was said, oldest first. Reply to a thread there, or add a general comment: both go out at once.
+2. Open **Files** and click a line to write a remark. Remarks others left on a line show under it.
+3. Your remarks stay on this device until you send them, even after a reload. The bottom bar counts them.
+4. Click **Finish my review**, add a message if you wish, then choose **Comment**, **Approve** or **Request changes**. GitHub wants a message for the last one.
+
+A review is attached to the commit you read. If new commits arrive meanwhile, Sillage refuses to approve them unread. A remark whose line has changed goes in the message instead.
+
+### Have an agent order the reading
+
+On a large pull request, **Guided review** has an agent read it first and order it into steps, most important first. You still write the review.
+
+1. Open the **Guided review** tab and click **Start a guided review**.
+2. Choose who reads: one of the six CLIs, a model and an account. The review uses that account's quota, so Sillage never starts one by itself.
+3. Read the steps, click lines to write remarks, and use **Mark as read** to move on. The tab counts the steps you have read.
+
+These are the same remarks as in **Files**: they leave together when you click **Finish my review**. If new commits arrive, the guide says so and offers **Review again**.
+
+The reader needs the code, so the repository must be a project in Sillage, and a fine-grained token must be able to read its contents. Sillage fetches the commits into that project's clone, a fork's too. It changes neither your files nor your branches, creates no worktree and runs none of the code. Only you see the guide. Guides older than three months are cleared when you start another.
+
+> [!WARNING]
+> A pull request can hold text written to mislead an agent. The reader is told not to follow it, and Sillage refuses its edits and any command its CLI asks permission for. With OpenCode, Grok, Copilot and Antigravity, a rule you added yourself to always allow a command may still let it run. For a stranger's pull request, prefer Claude Code or Codex.
+
+### Hand it over to an agent
+
+To see the change run, or to have it corrected, click **Hand over to an agent** at the top of the pull request.
+
+1. Choose **Try it** to have the tests run and the change checked against its description, or **Prepare a fix** to have it corrected and committed on a local branch.
+2. Choose the CLI, model and permissions, and add an instruction if you like. A fix can take the remarks you have not sent yet; they stay in your review.
+3. Click **Start**. The session appears above the tabs and you can go on reading.
+
+The agent works in a worktree on the pull request's commit, on a branch named `pr-482` for number 482, a fork's too. A later launch reuses that worktree if no session is working in it and it can hold the latest commit. The agent is told to publish nothing on GitHub without your agreement. All six CLIs and any agent your administrator added can do this. The repository must be a project in Sillage.
+
+> [!WARNING]
+> Here the author's code runs on the machine that hosts Sillage, with the permissions you give the session. The panel warns you when GitHub says the author is not a member of the repository, and names the changed files a CLI obeys or runs when it opens the folder, such as `CLAUDE.md` or `.claude/settings.json`. Read those files before you launch.
+
+### Link it to a card
+
+**Link to a card**, above the tabs, ties the pull request to a card on the project's board or creates one. The card then shows the pull request with its state, and **Link a pull request** does the same from the card. A pull request opened by a card's own session appears there by itself while Sillage follows it. If exactly one card of the project is linked, a session you launch from the pull request joins it.
+
+### Merge your own
+
+On your own pull request, **Merge** asks for confirmation, then lets GitHub apply the repository's rules, method and merge queue. The button needs write access, and stays off for a draft or a conflict. When a session follows the pull request, **Open session** at the top leads to it.
+
+### What it does not do
+
+- Only github.com is supported.
+- GitHub gives no diff for binary or very large files. Those link to GitHub.
+- Marking a thread resolved, editing a comment and changing labels or reviewers stay on GitHub.
+- To hide it all, turn off **Pull requests** in **Settings › Features**. Watches keep running: they have their own switch.
+
+
 ## Watch GitHub pull requests
 
 > Have the session that opened a PR fix a failed check, resolve a conflict or respond to a review, and decide who merges.
@@ -3796,7 +4064,8 @@ the app.
 7. Set what sessions it launches may use: allowed CLIs, models and effort, an optional budget cap
    per session (Claude only, **Maximum budget per session (USD)**), and, under
    **Defaults for new sessions**, the CLI, model, effort and **Permissions** used
-   when the client omits a choice.
+   when the client omits a choice. The [agents an administrator added](added-agents.md) are apart,
+   under **Other agents**, and off at first.
 8. When the token can launch sessions, optionally open **Webhook URL**: the address is
    called when a task finishes, blocks on a request, fails or is stopped, signed with a secret shown
    at creation.
@@ -3900,8 +4169,11 @@ you follow parallel work and answer a permission or a question without leaving t
 
 Choose **Activity** in the rail. The page is the wall, and the column beside it
 lists the same sessions by section. Clicking a section heading in the column fills the wall with
-that section; clicking a row opens its session over the wall. On a phone the wall cannot stand
-beside the list: use **See the sessions side by side**, or open a row to read the conversation.
+that section; clicking a row opens its session over the wall.
+
+On a phone Activity starts as a list: what waits for you, with the request and its answers, then what
+works and what has just finished. **Show the wall of cards**, at the top, shows the wall instead, and
+**Show the list** brings the list back. The phone keeps your choice.
 
 The tabs at the top choose what the wall shows:
 
@@ -3972,7 +4244,7 @@ question, write, change the model.
 - Another row of the column, or the shortcuts to the previous and next session, changes the session
   in front. Going back still returns to the wall in one step.
 - **Open as a full page** leaves the wall for the session's own page.
-- On a phone the session fills the screen, and **Back to Activity** returns to the wall.
+- On a phone the session opens as a page of its own, and the arrow at the top left returns to the wall.
 
 Keyboard: <kbd>1</kbd> to <kbd>9</kbd> open a session, <kbd>Esc</kbd> closes it, and in a saved view
 <kbd>/</kbd> goes to the query.
@@ -4063,6 +4335,7 @@ Good to know:
 - Cache reads and writes are priced at their own rates, and today's price applies to past tokens, so a price correction also corrects the past.
 - The calculation leaves out long-context tiers, priority processing and per-request tools such as web search. **How this is computed** at the foot of the page spells it out.
 - A model without a public price keeps its tokens counted but shows no cost, and a notice names it (**No public price**).
+- The [agents an administrator added](added-agents.md) do not report their tokens. The **CLI** tab names those that worked, with **Tokens not reported**, and no figure counts them.
 - Right after an update, past sessions may still be read, and the figures grow for a moment.
 - Prices come from public lists (LiteLLM and models.dev) and a copy shipped with Sillage as a fallback. The page says which one is in use and when it was last checked. An administrator can click **Update prices**.
 
@@ -4310,7 +4583,7 @@ Sillage applies one rule to everything that has a scope:
 
 | Scope | Belongs to | Examples |
 | --- | --- | --- |
-| Global: the whole instance | Administrators | Accounts, voice providers and models, archiving and storage, agent tools, secrets, OpenCode providers, the session limit, global instructions, global MCP servers and skills, installing and updating the agent CLIs and renewing their host sign-in |
+| Global: the whole instance | Administrators | Accounts, voice providers and models, archiving and storage, agent tools, secrets, OpenCode providers, [added agents](added-agents.md), the session limit, global instructions, global MCP servers and skills, installing and updating the agent CLIs and renewing their host sign-in |
 | Project | The project's owner, administrator or not | The project's name, folder, visibility and defaults, its instructions, memory, skills, MCP servers and browser profiles, its worktrees settings |
 | Personal | Each account | Appearance, language, time zone, voice, notifications, sounds, defaults for new conversations, personal instructions, extra agent accounts, git credentials, the status line |
 
@@ -4386,7 +4659,7 @@ Open **Settings › Appearance**. Six tabs split the page: **Interface**, **Read
 
 The **Appearance** entry of the rail opens a short panel over the page, so you see each change on the conversation behind it. It waits in the rail's **More** menu, just above **Settings**, unless you keep it in view ([interface-tour](interface-tour.md#choose-what-stays-in-view)); chosen from the menu, the panel opens beside it. It holds the theme, the **Hue**, **Tint** and **Brightness**, the **Text size** and **Conversation width**, the tool display, the thinking display and the activity indicator. **All appearance settings** opens the full page for the rest.
 
-On a phone, the rail is in the drawer: the entry, or its row in **More**, closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with **Close**.
+On a phone, the entry is in **More**, or in the bar at the bottom when you keep it there, and opens the panel at the bottom of the screen, with the page still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with **Close**.
 
 #### Interface: theme and session list
 
@@ -4482,6 +4755,7 @@ Agents keep their tools when you hide a feature. Five switches also stop work on
 
 | Feature | When it is off |
 | --- | --- |
+| **Pull requests** | Its entry leaves the rail, its view leaves the project column, and its commands leave the palette. |
 | **Benchmarks** | Its entry leaves the rail (or its **More** menu), and its commands leave the palette. |
 | **Consumption**, **Services**, **Resources** | Their tab leaves the **Monitoring** page, and their commands leave the palette. With all three off, **Monitoring** leaves the rail. |
 | **Radio** | Its button leaves the rail (or its **More** menu) and the music stops. |
@@ -4603,7 +4877,7 @@ How you update depends on how Sillage was installed. **Settings › About** know
 Accounts that are not administrators see **Ask an administrator to perform the update.**.
 
 > [!TIP]
-> Back up the data directory before a big jump, and restore onto the same release or a newer one: an older release refuses a database a newer one migrated. See [storage-and-backup](storage-and-backup.md).
+> Back up the data directory before a big jump, and restore onto the same release or a newer one: an older release opens a database a newer one migrated, but may not read everything in it. See [storage-and-backup](storage-and-backup.md).
 
 ### Update Desktop
 

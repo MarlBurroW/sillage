@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, lt, ne } from 'drizzle-orm'
 import { conversations, projects, reviewGuides, worktrees, type ConversationRow, type ReviewGuideRow } from '@sillage/db'
 import {
-  conversationPath, type CheckpointFile, type CreateReviewGuideBody, type ReviewGuideDetailDto, type ReviewGuideDto, type ReviewTarget,
-  createReviewGuideBodySchema,
+  conversationPath, createPullReviewGuideBodySchema, createReviewGuideBodySchema, type AgentConfig, type CheckpointFile, type ConversationReviewTarget,
+  type CreatePullReviewGuideBody, type CreateReviewGuideBody, type PullRequestRef, type PullReviewTarget, type ReviewGuideDetailDto,
+  type ReviewGuideDto, type ReviewTarget,
 } from '@sillage/protocol'
 import type { AgentRegistry } from '../agents/registry.js'
 import { CheckpointError } from '../checkpoints.js'
@@ -16,20 +17,29 @@ import { detach } from '../detach.js'
 import { Refusal, badRequest, conflict, forbidden, notFound } from '../errors.js'
 import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
+import { credentialEnv } from '../git-credential/helper.js'
 import { subsystemLogger, type Logger } from '../logging/logger.js'
 import type { Notifications } from '../notifications/dispatcher.js'
+import { findReadableProject } from '../projects/access.js'
+import type { PullRequestInbox } from '../pull-requests/inbox.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { readUserSettings } from '../settings/user-settings.js'
 import { resolveConversationCwd } from '../workspace.js'
 import { listWorktrees } from '../worktrees/assess.js'
-import { branchChange, changeMoved, pinChange, reviewDirectory, readChangePatch, turnChange, unpinChange, type ReviewChange } from './change.js'
-import { acceptGuide, fileList, numberedPatch, patchLines, reviewPrompt } from './guide.js'
+import {
+  PULL_REFS, branchChange, changeMoved, pinChange, pullChange, readChangePatch, readChangedTree, repositoryRoot, reviewDirectory, turnChange,
+  unpinChange, type ReviewChange,
+} from './change.js'
+import { acceptGuide, fileList, numberedPatch, numberedText, patchLines, reviewPrompt } from './guide.js'
+import { readerConfig } from '../welcome/policy.js'
 import { reviewConfig } from './policy.js'
 
 /** Characters of diff per `read_review_change` answer: past it the agent asks for the next part. */
 const READ_CHARS = 30_000
 const REQUEST_CHARS = 2_000
 const MAX_REQUESTS = 8
+/** A pull request is read around the days it is open: its guide does not hold its commits in the clone forever. */
+const PULL_GUIDE_MS = 90 * 86_400_000
 
 interface Deps {
   sessions: Pick<SessionManager, 'sendMessage' | 'dropCheckpoints' | 'reloadConfig'>
@@ -37,11 +47,29 @@ interface Deps {
   registry: AgentRegistry
   log: EventLog
   notifications?: Pick<Notifications, 'dispatch'>
+  /** Reads the pull requests to review, with the account's own token. */
+  pulls?: Pick<PullRequestInbox, 'detail'>
   logger?: Logger
 }
 
-const sameTarget = (a: ReviewTarget, b: ReviewTarget) =>
-  a.scope === 'turn' ? b.scope === 'turn' && a.turnKey === b.turnKey : b.scope === 'branch' && a.path === b.path
+function targetKey(target: ReviewTarget): string {
+  if (target.scope === 'turn') return `turn:${target.turnKey}`
+  return target.scope === 'branch' ? `branch:${target.path}` : `pull:${target.owner}/${target.name}#${target.number}`.toLowerCase()
+}
+const sameTarget = (a: ReviewTarget, b: ReviewTarget) => targetKey(a) === targetKey(b)
+
+/** Whose guides these are: a conversation's, or for a pull request an account's. */
+type Subject = Pick<ReviewGuideRow, 'conversationId' | 'userId'>
+const ofSubject = ({ conversationId, userId }: Subject) => (conversationId ? eq(reviewGuides.conversationId, conversationId) : eq(reviewGuides.userId, userId!))
+const refScope = (guide: Pick<ReviewGuideRow, 'conversationId'>) => guide.conversationId ?? PULL_REFS
+
+/** One answer's worth of a long text, and how to ask for what follows. */
+function part(payload: Record<string, unknown>, text: string, heading: string, ending: string | null = null): string {
+  const from = typeof payload.offset === 'number' && payload.offset > 0 ? Math.floor(payload.offset) : 0
+  const shown = text.slice(from, from + READ_CHARS)
+  const next = from + shown.length
+  return [heading, shown || '(no text to show)', next < text.length ? `[Continues: call again with offset ${next}.]` : ending].filter(Boolean).join('\n')
+}
 
 /**
  * Guided reviews: freezes a change, starts a read-only session to order it into steps, and keeps
@@ -73,62 +101,125 @@ export class ReviewGuideService {
     return this.dtos(this.ctx.db.select().from(reviewGuides).where(eq(reviewGuides.conversationId, conversationId)).orderBy(desc(reviewGuides.createdAt)).all())
   }
 
+  /** The account's guides of one pull request. They are its own: a review is written in one's own name. */
+  listPull(userId: string, ref: PullRequestRef): ReviewGuideDto[] {
+    const target: PullReviewTarget = { scope: 'pull', ...ref }
+    return this.dtos(this.ctx.db.select().from(reviewGuides).where(eq(reviewGuides.userId, userId)).orderBy(desc(reviewGuides.createdAt)).all()
+      .filter((guide) => sameTarget(guide.target, target) && this.ownPull(guide, userId)))
+  }
+
   async detail(id: string, userId: string): Promise<ReviewGuideDetailDto> {
-    const { guide, conversation } = this.load(id, userId)
-    const stale = guide.target.scope === 'branch' && guide.state === 'ready' && (await changeMoved(this.directory(guide, conversation), guide.afterTree))
+    const guide = this.load(id, userId)
+    const stale = guide.target.scope === 'branch' && guide.state === 'ready' && (await changeMoved(await this.directory(guide), guide.afterTree))
     return { ...this.dtos([guide])[0]!, stale }
   }
 
   async fileDiff(id: string, userId: string, path: string): Promise<{ patch: string; truncated: boolean }> {
-    const { guide, conversation } = this.load(id, userId)
+    const guide = this.load(id, userId)
     const file = guide.files.find((entry) => entry.path === path)
     if (!file) throw notFound('review_file_missing', 'This file is not part of the reviewed change.')
-    return this.git(() => this.patch(guide, conversation, file))
+    return this.git(() => this.patch(guide, file))
   }
 
   async create(conversationId: string, userId: string, input: CreateReviewGuideBody): Promise<ReviewGuideDto> {
     const { target, config, title } = createReviewGuideBodySchema.parse(input)
     const conversation = this.writable(conversationId, userId)
     if (!conversation.projectId) throw badRequest('review_project_only', 'Guided reviews need a project conversation.')
-    if (!this.ctx.config.mcp.sillageServer) throw badRequest('review_needs_tools', 'Guided reviews need Sillage\'s agent tools, turned off on this server.')
-    this.assertIdle(conversationId, target)
-
-    const change = await this.git(() => this.change(conversation, target))
-    if (change.files.length === 0) throw badRequest('review_empty', 'There is nothing to review here.')
+    const subject = { conversationId, userId: null }
+    this.assertReady(config, subject, target)
     const cwd = target.scope === 'branch' ? target.path : resolveConversationCwd(this.ctx.db, conversation)
-    const resolved = await this.deps.registry.adapter(config.agent).resolveDefaults(reviewConfig(config))
+    return this.launch({
+      id: randomUUID(), subject, userId, projectId: conversation.projectId, target, config, title, cwd, directory: cwd,
+      change: await this.git(() => this.change(conversation, target)),
+      worktreeId: target.scope === 'branch' ? this.worktreeAt(conversation.projectId, target.path) : conversation.worktreeId,
+      topicId: conversation.topicId,
+      prompt: { requests: this.requests(conversationId, target) },
+    })
+  }
+
+  /**
+   * Someone's pull request. Its commits are fetched into the clone of the project working in that
+   * repository, where nothing checks them out: a change from a stranger is read, never run.
+   */
+  async createPull(userId: string, ref: PullRequestRef, input: CreatePullReviewGuideBody): Promise<ReviewGuideDto> {
+    const { config, title } = createPullReviewGuideBodySchema.parse(input)
+    const target: PullReviewTarget = { scope: 'pull', owner: ref.owner, name: ref.name, number: ref.number }
+    const subject = { conversationId: null, userId }
+    this.assertReady(config, subject, target)
+    const pull = await this.deps.pulls!.detail(userId, ref)
+    const project = pull.projectId ? findReadableProject(this.ctx.db, pull.projectId, userId, { archived: 'exclude' }) : null
+    if (!project) throw badRequest('review_pull_project', 'Add this repository as a project first: the reader needs its code.')
+    this.forgetOldPulls(userId)
+    const id = randomUUID()
+    const directory = await this.git(() => repositoryRoot(project.workspacePath))
+    const change = await this.git(() => pullChange(directory, {
+      url: `https://github.com/${pull.repo}.git`, number: pull.number, base: pull.base, branch: pull.branch,
+    }, id, credentialEnv(this.ctx.config.paths, userId)))
+    return this.launch({
+      id, subject, userId, projectId: project.id, target, config, title, cwd: project.workspacePath, directory, change,
+      worktreeId: null, topicId: null, prompt: { requests: [], pull },
+    })
+  }
+
+  /** Everything that can be refused before the change is read, which takes a moment. */
+  private assertReady(config: AgentConfig, subject: Subject, target: ReviewTarget): void {
+    readerConfig(config)
+    if (!this.ctx.config.mcp.sillageServer) throw badRequest('review_needs_tools', 'Guided reviews need Sillage\'s agent tools, turned off on this server.')
+    this.assertIdle(subject, target)
+  }
+
+  private async launch({ id, subject, userId, projectId, target, config, title, cwd, directory, change, worktreeId, topicId, prompt }: {
+    id: string
+    subject: Subject
+    userId: string
+    projectId: string
+    target: ReviewTarget
+    config: AgentConfig
+    title: string
+    /** Where the reader works, and where the change's paths start. */
+    cwd: string
+    directory: string
+    change: ReviewChange & { head?: string }
+    worktreeId: string | null
+    topicId: string | null
+    prompt: Pick<Parameters<typeof reviewPrompt>[0], 'requests' | 'pull'>
+  }): Promise<ReviewGuideDto> {
+    if (change.files.length === 0) throw badRequest('review_empty', 'There is nothing to review here.')
+    const reader = readerConfig(config)
+    const resolved = await this.deps.registry.adapter(reader.agent).resolveDefaults(reviewConfig(reader))
     // Reading the change took a moment: another tab may have asked for the same guide.
-    this.assertIdle(conversationId, target)
+    this.assertIdle(subject, target)
 
     const guide: ReviewGuideRow = {
-      id: randomUUID(), conversationId, writerId: randomUUID(), target, branch: change.branch, base: change.base,
+      id, ...subject, projectId: subject.conversationId ? null : projectId, writerId: randomUUID(), target,
+      branch: change.branch, base: change.base, head: change.head ?? null,
       agent: resolved.agent, model: resolved.model, state: 'writing', error: null, beforeTree: change.before, afterTree: change.after,
       files: change.files, steps: [], read: [], createdAt: Date.now(),
     }
     // Before the session: it learns from this row that it only reads, and which tools it has.
     this.ctx.db.insert(reviewGuides).values(guide).run()
     try {
-      await this.git(() => pinChange(cwd, conversationId, guide.id, change))
+      await this.git(() => pinChange(directory, refScope(guide), guide.id, change))
       await createConversation({ db: this.ctx.db, sessions: this.deps.sessions, events: this.deps.events }, {
         id: guide.writerId,
-        projectId: conversation.projectId,
+        projectId,
         userId,
         agent: resolved.agent,
         config: resolved,
-        worktreeId: target.scope === 'branch' ? this.worktreeAt(conversation.projectId, target.path) : conversation.worktreeId,
+        worktreeId,
         cardId: null,
-        topicId: conversation.topicId,
+        topicId,
         title,
         origin: null,
         firstMessage: {
           clientMessageId: randomUUID(),
-          text: reviewPrompt({ files: change.files, requests: this.requests(conversationId, target), language: this.language(userId), directory: cwd }),
+          text: reviewPrompt({ files: change.files, language: this.language(userId), directory: cwd, ...prompt }),
           attachments: [], mentions: [], skills: [],
         },
       })
     } catch (err) {
       this.ctx.db.delete(reviewGuides).where(eq(reviewGuides.id, guide.id)).run()
-      detach(unpinChange(cwd, conversationId, guide.id), 'review refs cleanup')
+      detach(unpinChange(directory, refScope(guide), guide.id), 'review refs cleanup')
       throw err
     }
     this.changed()
@@ -136,7 +227,7 @@ export class ReviewGuideService {
   }
 
   markRead(id: string, userId: string, read: number[]): void {
-    const { guide } = this.load(id, userId, 'write')
+    const guide = this.load(id, userId, 'write')
     const steps = [...new Set(read)].filter((index) => index < guide.steps.length).sort((a, b) => a - b)
     this.ctx.db.update(reviewGuides).set({ read: steps }).where(eq(reviewGuides.id, id)).run()
     this.changed()
@@ -145,33 +236,35 @@ export class ReviewGuideService {
   /** The reading session's tools. Nothing else reaches them: the guide is found by its writer. */
   async tool(writerId: string, kind: string, payload: Record<string, unknown>): Promise<string> {
     const guide = this.ctx.db.select().from(reviewGuides).where(eq(reviewGuides.writerId, writerId)).get()
-    const conversation = guide && this.ctx.db.select().from(conversations).where(eq(conversations.id, guide.conversationId)).get()
-    if (!guide || !conversation) throw new Refusal('This tool belongs to a guided review started from Sillage.')
-    if (kind === 'read_review_change') return this.readChange(guide, conversation, payload)
+    if (!guide) throw new Refusal('This tool belongs to a guided review started from Sillage.')
+    if (kind === 'read_review_change') return this.readChange(guide, payload)
 
-    const steps = await acceptGuide(payload, guide.files, async (file) => patchLines((await this.patch(guide, conversation, file)).patch))
+    const steps = await acceptGuide(payload, guide.files, async (file) => patchLines((await this.patch(guide, file)).patch))
     this.ctx.db.update(reviewGuides).set({ steps, state: 'ready', error: null, read: [] }).where(eq(reviewGuides.id, guide.id)).run()
-    this.replaceOlder(guide, conversation)
+    this.replaceOlder(guide)
     this.changed()
-    if (guide.state !== 'ready') this.announce(conversation)
+    if (guide.state !== 'ready') this.announce(guide)
     const forgotten = steps.at(-1)?.rest ? steps.at(-1)!.files.length : 0
     return `Guide published${forgotten ? `. ${forgotten} changed file(s) belonged to no step: Sillage listed them at the end` : ''}. End your turn now.`
   }
 
-  private async readChange(guide: ReviewGuideRow, conversation: ConversationRow, payload: Record<string, unknown>): Promise<string> {
+  private async readChange(guide: ReviewGuideRow, payload: Record<string, unknown>): Promise<string> {
     if (payload.path === undefined || payload.path === null || payload.path === '') return `Changed files:\n${fileList(guide.files)}`
+    if (payload.whole === true) return this.readWhole(guide, payload)
     const file = guide.files.find((entry) => entry.path === payload.path)
-    if (!file) throw new Refusal(`\`${String(payload.path)}\` is not a changed file. Call without \`path\` for the list.`)
-    const { patch, truncated } = await this.patch(guide, conversation, file)
-    const text = numberedPatch(patch)
-    const from = typeof payload.offset === 'number' && payload.offset > 0 ? Math.floor(payload.offset) : 0
-    const part = text.slice(from, from + READ_CHARS)
-    const next = from + part.length
-    return [
-      `${file.path} (${file.kind}). Numbers are those of the new file; on \`-\` lines, of the old one.`,
-      part || '(no text to show)',
-      next < text.length ? `[Continues: call again with offset ${next}.]` : truncated ? '[The rest of this file is too large to show.]' : null,
-    ].filter(Boolean).join('\n')
+    if (!file) throw new Refusal(`\`${String(payload.path)}\` is not a changed file. Call without \`path\` for the list, or with \`whole: true\` to read a file the change does not touch.`)
+    const { patch, truncated } = await this.patch(guide, file)
+    return part(payload, numberedPatch(patch), `${file.path} (${file.kind}). Numbers are those of the new file; on \`-\` lines, of the old one.`,
+      truncated ? '[The rest of this file is too large to show.]' : null)
+  }
+
+  /** The code around the change, at the reviewed version: the disk may hold another one. */
+  private async readWhole(guide: ReviewGuideRow, payload: Record<string, unknown>): Promise<string> {
+    const path = String(payload.path)
+    const directory = await this.directory(guide)
+    const text = await this.git(() => readChangedTree(directory, guide.afterTree, path))
+    if (text === null) throw new Refusal(`The reviewed version has no text file \`${path}\`. Paths start at \`${directory}\`.`)
+    return part(payload, numberedText(text), `${path}, whole, as the change leaves it. Excerpts may only quote lines its diff shows.`)
   }
 
   /** A guide whose reader came to rest without publishing has failed; one that published is put away. */
@@ -203,30 +296,47 @@ export class ReviewGuideService {
   }
 
   /** One guide per target: the previous one stays until its successor is there. */
-  private replaceOlder(guide: ReviewGuideRow, conversation: ConversationRow): void {
+  private replaceOlder(guide: ReviewGuideRow): void {
     const older = this.ctx.db.select().from(reviewGuides)
-      .where(and(eq(reviewGuides.conversationId, guide.conversationId), ne(reviewGuides.id, guide.id), ne(reviewGuides.state, 'writing'))).all()
+      .where(and(ofSubject(guide), ne(reviewGuides.id, guide.id), ne(reviewGuides.state, 'writing'))).all()
       .filter((row) => sameTarget(row.target, guide.target))
-    if (older.length === 0) return
-    this.ctx.db.delete(reviewGuides).where(inArray(reviewGuides.id, older.map((row) => row.id))).run()
-    for (const row of older) detach(unpinChange(this.directory(row, conversation), row.conversationId, row.id), 'review refs cleanup')
+    this.drop(older)
   }
 
-  private announce(conversation: ConversationRow): void {
-    if (!this.deps.notifications) return
-    const french = readUserSettings(this.ctx.db, conversation.userId).interfaceLanguage !== 'en'
-    detach(this.deps.notifications.dispatch(conversation.userId, {
+  private drop(guides: ReviewGuideRow[]): void {
+    if (guides.length === 0) return
+    this.ctx.db.delete(reviewGuides).where(inArray(reviewGuides.id, guides.map((row) => row.id))).run()
+    for (const row of guides) detach(this.directory(row).then((cwd) => unpinChange(cwd, refScope(row), row.id)), 'review refs cleanup')
+  }
+
+  private forgetOldPulls(userId: string): void {
+    this.drop(this.ctx.db.select().from(reviewGuides)
+      .where(and(eq(reviewGuides.userId, userId), ne(reviewGuides.state, 'writing'), lt(reviewGuides.createdAt, Date.now() - PULL_GUIDE_MS))).all())
+  }
+
+  /** On what the guide is about: the conversation, or the pull request's page. */
+  private announce(guide: ReviewGuideRow): void {
+    const conversation = this.conversationOf(guide)
+    const userId = guide.userId ?? conversation?.userId
+    if (!this.deps.notifications || !userId) return
+    const { target } = guide
+    const french = readUserSettings(this.ctx.db, userId).interfaceLanguage !== 'en'
+    detach(this.deps.notifications.dispatch(userId, {
       kind: 'turnCompleted',
-      conversationId: conversation.id,
+      ...(conversation ? { conversationId: conversation.id } : {}),
       source: null,
-      projectId: conversation.projectId,
+      projectId: conversation?.projectId ?? guide.projectId,
       push: {
         title: french ? 'Ta revue guidée est prête' : 'Your guided review is ready',
-        body: conversation.title,
-        url: conversationPath({ projectId: conversation.projectId, id: conversation.id }),
-        tag: `review-${conversation.id}`,
+        body: conversation?.title ?? (target.scope === 'pull' ? `${target.owner}/${target.name}#${target.number}` : ''),
+        url: target.scope === 'pull' ? `/pulls/${target.owner}/${target.name}/${target.number}` : conversationPath({ projectId: conversation?.projectId ?? null, id: guide.conversationId! }),
+        tag: `review-${conversation?.id ?? guide.id}`,
       },
     }), 'guided review notification')
+  }
+
+  private conversationOf(guide: Pick<ReviewGuideRow, 'conversationId'>): ConversationRow | undefined {
+    return guide.conversationId ? this.ctx.db.select().from(conversations).where(eq(conversations.id, guide.conversationId)).get() : undefined
   }
 
   private language(userId: string): string {
@@ -234,13 +344,13 @@ export class ReviewGuideService {
     return language === 'en' ? 'English' : language === 'fr' ? 'French' : 'the language of the person\'s requests'
   }
 
-  private assertIdle(conversationId: string, target: ReviewTarget): void {
+  private assertIdle(subject: Subject, target: ReviewTarget): void {
     const writing = this.ctx.db.select().from(reviewGuides)
-      .where(and(eq(reviewGuides.conversationId, conversationId), eq(reviewGuides.state, 'writing'))).all()
+      .where(and(ofSubject(subject), eq(reviewGuides.state, 'writing'))).all()
     if (writing.some((row) => sameTarget(row.target, target))) throw conflict('review_running', 'A guided review of this change is already being written.')
   }
 
-  private async change(conversation: ConversationRow, target: ReviewTarget): Promise<ReviewChange> {
+  private async change(conversation: ConversationRow, target: ConversationReviewTarget): Promise<ReviewChange> {
     if (target.scope === 'turn') {
       const completed = this.deps.log.latest(conversation.id, ['checkpoint.completed'], 1000)
         .find(({ event }) => event.type === 'checkpoint.completed' && event.key === target.turnKey)?.event
@@ -255,7 +365,7 @@ export class ReviewGuideService {
   }
 
   /** What the person asked for, so that the reader can tell an unrequested change. */
-  private requests(conversationId: string, target: ReviewTarget): string[] {
+  private requests(conversationId: string, target: ConversationReviewTarget): string[] {
     const opener = target.scope === 'turn'
       ? this.deps.log.latest(conversationId, ['checkpoint.started'], 1000).map(({ event }) => event)
           .find((event) => event.type === 'checkpoint.started' && event.key === target.turnKey)
@@ -276,12 +386,16 @@ export class ReviewGuideService {
       .where(and(eq(worktrees.projectId, projectId), eq(worktrees.path, path), isNull(worktrees.removedAt))).get()?.id ?? null
   }
 
-  private directory(guide: ReviewGuideRow, conversation: ConversationRow): string {
-    return reviewDirectory(this.ctx.db, conversation, guide.target.scope === 'branch' ? guide.target.path : undefined)
+  /** Where the guide's trees are read from, and its paths start. */
+  private async directory(guide: ReviewGuideRow): Promise<string> {
+    const conversation = this.conversationOf(guide)
+    if (conversation) return reviewDirectory(this.ctx.db, conversation, guide.target.scope === 'branch' ? guide.target.path : undefined)
+    const project = guide.projectId ? this.ctx.db.select({ path: projects.workspacePath }).from(projects).where(eq(projects.id, guide.projectId)).get() : undefined
+    return project ? repositoryRoot(project.path) : ''
   }
 
-  private patch(guide: ReviewGuideRow, conversation: ConversationRow, file: CheckpointFile) {
-    return readChangePatch(this.directory(guide, conversation), { before: guide.beforeTree, after: guide.afterTree }, file)
+  private async patch(guide: ReviewGuideRow, file: CheckpointFile) {
+    return readChangePatch(await this.directory(guide), { before: guide.beforeTree, after: guide.afterTree }, file)
   }
 
   private async git<T>(work: () => Promise<T>): Promise<T> {
@@ -306,17 +420,23 @@ export class ReviewGuideService {
     return conversation
   }
 
-  private load(id: string, userId: string, access: 'read' | 'write' = 'read'): { guide: ReviewGuideRow; conversation: ConversationRow } {
+  private load(id: string, userId: string, access: 'read' | 'write' = 'read'): ReviewGuideRow {
     const guide = this.ctx.db.select().from(reviewGuides).where(eq(reviewGuides.id, id)).get()
-    if (!guide) throw notFound('review_not_found', 'Guided review not found.')
-    return { guide, conversation: access === 'write' ? this.writable(guide.conversationId, userId) : this.readable(guide.conversationId, userId) }
+    if (!guide || (!guide.conversationId && !this.ownPull(guide, userId))) throw notFound('review_not_found', 'Guided review not found.')
+    if (guide.conversationId) this[access === 'write' ? 'writable' : 'readable'](guide.conversationId, userId)
+    return guide
+  }
+
+  /** The guide quotes the project's code: losing the project takes it away too. */
+  private ownPull(guide: ReviewGuideRow, userId: string): boolean {
+    return guide.userId === userId && guide.projectId !== null && Boolean(findReadableProject(this.ctx.db, guide.projectId, userId, { archived: 'include' }))
   }
 
   private dtos(rows: ReviewGuideRow[]): ReviewGuideDto[] {
     const writers = new Set(rows.length === 0 ? [] : this.ctx.db.select({ id: conversations.id }).from(conversations)
       .where(inArray(conversations.id, rows.map((row) => row.writerId))).all().map(({ id }) => id))
-    return rows.map(({ id, conversationId, writerId, target, branch, base, agent, model, state, error, files, steps, read, createdAt }) => ({
-      id, conversationId, writerId: writers.has(writerId) ? writerId : null, target, branch, base, agent, model, state, error, files, steps, read, createdAt,
+    return rows.map(({ id, conversationId, writerId, target, branch, base, head, agent, model, state, error, files, steps, read, createdAt }) => ({
+      id, conversationId, writerId: writers.has(writerId) ? writerId : null, target, branch, base, head, agent, model, state, error, files, steps, read, createdAt,
     }))
   }
 

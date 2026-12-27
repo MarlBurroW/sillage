@@ -29,7 +29,7 @@ import {
   FEATURE_IDS,
   MAX_INSTRUCTIONS_CHARS,
   WELCOME_PROFILES,
-  agentKindSchema,
+  builtinAgentSchema,
   featureExists,
   featureSpec,
   isWelcomeCard,
@@ -277,7 +277,7 @@ function WorkCard({ conversationId, item, canDecide }: CardProps) {
   const selected = choice ?? settings?.onboarding.answers.permission ?? 'auto'
   const save = async () => {
     if (!settings) return
-    for (const agent of agentKindSchema.options) await updateDefault.mutateAsync(withPermissionChoice(settings.agentDefaults[agent], selected))
+    for (const agent of builtinAgentSchema.options) await updateDefault.mutateAsync(withPermissionChoice(settings.agentDefaults[agent], selected))
     await updateOnboarding.mutateAsync({ ...settings.onboarding, answers: { ...settings.onboarding.answers, permission: selected } })
   }
   return (

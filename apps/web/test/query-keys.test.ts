@@ -30,6 +30,7 @@ const { useCardTags } = await import('../src/lib/card-tags')
 const { useTopics } = await import('../src/lib/topics')
 const { useSchedules } = await import('../src/lib/schedules')
 const { usePullRequests, usePullRequestProject } = await import('../src/lib/pull-requests')
+const { useOpenPullRequests, usePullRequest, usePullRequestFiles, usePullRequestInbox } = await import('../src/lib/pull-request-inbox')
 const { useReviewFileDiff, useReviewGuide, useReviewGuides } = await import('../src/lib/review-guides')
 const { useActions } = await import('../src/lib/actions')
 const { useBenchmarks } = await import('../src/lib/benchmarks')
@@ -54,6 +55,7 @@ const { usePaletteCatalog, usePaletteFiles } = await import('../src/lib/palette'
 const { useConversationActions } = await import('../src/routes/conversation/use-conversation-actions')
 
 const scope = 'project:p1'
+const pullRef = { owner: 'acme', name: 'nimbus', number: 42 }
 
 /** Renders `use` once, as a page would: hooks build their queries in `client`'s cache. */
 function render<T>(client: QueryClient, use: () => T): T {
@@ -111,6 +113,10 @@ test('the queries are keyed with the builders other modules invalidate them with
     usePullRequests({})
     usePullRequests({ conversationId: 'c1' })
     usePullRequestProject('p1')
+    usePullRequestInbox()
+    useOpenPullRequests('p1')
+    usePullRequest(pullRef)
+    usePullRequestFiles(pullRef, 'abc')
     useReviewGuides({ id: 'c1', projectId: 'p1' })
     useReviewGuide('g1')
     useReviewFileDiff('g1', 'a.ts')
@@ -169,6 +175,7 @@ test('the queries are keyed with the builders other modules invalidate them with
     ['all PR watches', queryKeys.pullRequestWatches.root(), [['pr-watches', {}], ['pr-watches', { conversationId: 'c1' }]]],
     ['this conversation’s watches', queryKeys.pullRequestWatches.list({ conversationId: 'c1' }), [['pr-watches', { conversationId: 'c1' }]]],
     ['PR settings', queryKeys.pullRequestPolicies.ofProject('p1'), [['pr-watch-settings', 'p1']]],
+    ['pull requests to read', queryKeys.pullRequestInbox.root(), [['pulls', 'waiting'], ['pulls', 'open', 'p1'], ['pulls', 'detail', pullRef], ['pulls', 'files', pullRef, 'abc']]],
     ['guided reviews', queryKeys.reviewGuides.root(), [['review-guides', 'list', 'c1'], ['review-guides', 'detail', 'g1']]],
     ['a guide’s diffs', queryKeys.reviewFileDiffs.root(), [['review-file-diffs', 'g1', 'a.ts']]],
     ['actions', queryKeys.actions.root(), [['actions']]],

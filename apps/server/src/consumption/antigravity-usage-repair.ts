@@ -40,7 +40,7 @@ export function repairAntigravityUsage(db: Db): number {
         where conversation_id = ${turn.conversationId} and seq = ${turn.seq}`)
       repaired.add(turn.conversationId)
     }
-    // Version 0 sends the run back through the fold of `benchmarksToDto`, now over the corrected journal.
+    // Version 0 sends the run back through the fold of `benchmarkToDto`, now over the corrected journal.
     for (const id of repaired) {
       tx.run(sql`update benchmark_runs set metrics = json_set(metrics, '$.version', 0) where conversation_id = ${id} and metrics is not null`)
     }

@@ -21,7 +21,6 @@ import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  agentKindSchema,
   defaultConfigFor,
   type AgentConfig,
   type AgentKind,
@@ -29,13 +28,15 @@ import {
   type ProjectDto,
   type ProjectVisibility,
 } from '@sillage/protocol'
-import { AGENT_LABELS, AGENT_META, AgentIcon } from '../components/AgentIcon'
+import { AgentIcon } from '../components/AgentIcon'
 import { useAgentSettings } from '../components/chat/agent-settings'
 import { GroupField } from '../components/schedule/GroupField'
 import { ProjectSkills } from '../components/skills/ProjectSkills'
 import { ProjectInstructions } from '../components/instructions/Instructions'
 import { InstructionsSummary, ProjectInstructionsIcon } from '../components/instructions/InstructionsPlace'
 import { ProjectMemory } from '../components/instructions/ProjectMemory'
+import { agentLabel, agentMeta, useAgentList } from '../lib/agent-identities'
+import { useConversationAgent } from '../lib/agents'
 import { useUserSettings } from '../lib/user-settings'
 import { CopyButton } from '../components/chat/CopyButton'
 import { DirectoryPicker } from '../components/DirectoryPicker'
@@ -371,17 +372,19 @@ function ProjectDefaults({
     update.mutate({ id: projectId, defaultConfig: { agent, config } })
   }
 
+  const { refusal, usable } = useConversationAgent(agent)
   const { groups, mcp, catalogError } = useAgentSettings({
     config: preset ?? account,
     onConfigChange: write,
+    probeModels: usable,
     // The project's own servers appear too, always on: the defaults only choose among global ones.
     projectId,
   })
 
-  const agents: Choice<AgentKind>[] = agentKindSchema.options.map((value) => ({
+  const agents: Choice<AgentKind>[] = useAgentList().map((value) => ({
     value,
-    label: AGENT_LABELS[value],
-    hint: AGENT_META[value].vendor,
+    label: agentLabel(value),
+    hint: agentMeta(value).vendor,
     icon: <AgentIcon agent={value} size={16} />,
   }))
 
@@ -407,6 +410,7 @@ function ProjectDefaults({
       />
       <CardBody className="flex flex-col gap-4">
         <ChoiceList label={t('draft.cli.legend')} value={agent} options={agents} onChange={setAgent} />
+        {refusal ? <Banner tone="caution">{refusal}</Banner> : null}
 
         <ChoiceList
           label={t('project.defaults.source')}

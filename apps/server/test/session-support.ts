@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Db } from '@sillage/db'
-import { AGENT_CAPABILITIES, type AgentKind } from '@sillage/protocol'
+import { staticCapabilities, type AgentKind } from '@sillage/protocol'
 import { createAccountKits } from '../src/agents/account-kits.js'
 import { AccountProviders } from '../src/agents/accounts.js'
 import { AgentRegistry, type AgentAdapter } from '../src/agents/registry.js'
@@ -66,7 +66,7 @@ export function fakeAdapter(
   return {
     kind, label: kind, binary: 'sillage-test-no-cli', rawFormat: 'test',
     cli: fakeCli(managedDir, installed.version ?? null),
-    capabilities: installed.capabilities ?? (() => AGENT_CAPABILITIES[kind]),
+    capabilities: installed.capabilities ?? (() => staticCapabilities(kind)),
     createRunner,
   } as unknown as AgentAdapter
 }

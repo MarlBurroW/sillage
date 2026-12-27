@@ -4,6 +4,7 @@ import { useAllConversations } from '../../lib/conversations'
 import { useViewMemory } from '../../lib/view-memory'
 import { useWorktreeStatuses, worktreeCounts } from '../../lib/worktrees'
 import { useFeatures } from '../../lib/features'
+import { usePullRequestInbox } from '../../lib/pull-request-inbox'
 import { useSchedules } from '../../lib/schedules'
 
 /** A project's sessions, and the part of them its list shows: what the filter keeps, the archives once open. */
@@ -34,6 +35,7 @@ export function useProjectFigures(project: ProjectDto) {
   const features = useFeatures()
   const { data: trees } = useWorktreeStatuses(project.id)
   const { data: schedules, isPending: schedulesPending } = useSchedules()
+  const { data: inbox } = usePullRequestInbox(features('pullRequests'))
   const review = project.cardCounts.review ?? 0
   return {
     features,
@@ -41,6 +43,8 @@ export function useProjectFigures(project: ProjectDto) {
     open: (project.cardCounts.todo ?? 0) + (project.cardCounts.in_progress ?? 0) + review,
     // Trees appear only once the project has extra ones: the view matters through its counts.
     trees: trees && trees.worktrees.length > 0 && features('worktrees') ? worktreeCounts(trees) : null,
+    // Pull requests awaiting the account's review. Only where the project's origin is on GitHub: elsewhere the view would always be empty.
+    toReview: features('pullRequests') && inbox?.projects.includes(project.id) ? inbox.toReview.filter((pull) => pull.projectId === project.id).length : null,
     tasks: schedules?.filter((task) => task.projectId === project.id),
     tasksPending: schedulesPending,
   }

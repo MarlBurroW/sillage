@@ -2,11 +2,8 @@ import { conversationPath } from '@sillage/protocol'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import {
-  agentKindSchema,
-  type ConversationDto,
-} from '@sillage/protocol'
-import { AGENT_LABELS } from '../AgentIcon'
+import type { ConversationDto } from '@sillage/protocol'
+import { agentLabel, useAgentList } from '../../lib/agent-identities'
 import { handoffConversation } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
 import { Banner, Button, ChoiceList, Select } from '../ui'
@@ -38,7 +35,7 @@ export function HandoffDialog({
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  const others = agentKindSchema.options.filter((candidate) => candidate !== source.agent)
+  const others = useAgentList().filter((candidate) => candidate !== source.agent)
   const choice = useAgentChoice(source, others, open)
   const { agent, blocked } = choice
 
@@ -77,7 +74,7 @@ export function HandoffDialog({
         <Sheet.Header title={t('conversation.handoff.title')} busy={busy} />
         <Sheet.Body className="flex flex-col gap-3">
           <Sheet.Description className="text-sm text-ink-soft">
-            {t('conversation.handoff.description', { agent: AGENT_LABELS[source.agent] })}
+            {t('conversation.handoff.description', { agent: agentLabel(source.agent) })}
           </Sheet.Description>
 
           <ChoiceList
@@ -108,7 +105,7 @@ export function HandoffDialog({
             <Button variant="ghost">{t('dialog.cancel')}</Button>
           </Sheet.Close>
           <Button variant="primary" disabled={busy || blocked !== null} onClick={() => void confirm()}>
-            {busy ? t('conversation.handoff.running') : t('conversation.handoff.action', { agent: AGENT_LABELS[agent] })}
+            {busy ? t('conversation.handoff.running') : t('conversation.handoff.action', { agent: agentLabel(agent) })}
           </Button>
         </Sheet.Footer>
       </Sheet.Content>

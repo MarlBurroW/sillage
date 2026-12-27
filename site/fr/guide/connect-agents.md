@@ -8,10 +8,10 @@
 - Où : **Réglages › Grok Build** (adresse dans Sillage `/settings/grok`)
 - Où : **Réglages › Google Antigravity** (adresse dans Sillage `/settings/antigravity`)
 - Où : **Réglages › GitHub Copilot** (adresse dans Sillage `/settings/copilot`)
-- Qui : Installer, mettre à jour et renouveler la connexion propre d’un CLI, un administrateur. Chacun ajoute ses propres comptes supplémentaires (voir agent-accounts) et règle ses propres défauts et la signature des commits de Claude Code. Activer ou désactiver un CLI, qui peut modifier le fichier de configuration de Sillage sur l’hôte.
+- Qui : Installer, mettre à jour et renouveler la connexion propre d’un CLI, un administrateur. Chacun ajoute ses propres comptes supplémentaires (voir agent-accounts) et règle ses propres défauts et les options de Claude Code (signature des commits, ne jamais demander). Activer ou désactiver un CLI, qui peut modifier le fichier de configuration de Sillage sur l’hôte.
 - Éditions : Desktop et Server
 
-Sillage ne réimplémente pas les agents : il lance les outils en ligne de commande (CLI) des éditeurs, sur la machine qui l’héberge. Les six CLI sont Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI. Cette page explique comment installer chacun, garder sa version alignée sur celle que Sillage attend et le connecter.
+Sillage ne réimplémente pas les agents : il lance les outils en ligne de commande (CLI) des éditeurs, sur la machine qui l’héberge. Les six CLI sont Claude Code, Codex, OpenCode, Grok Build, Google Antigravity et GitHub Copilot CLI. Un administrateur peut en ajouter d’autres : voir [added-agents](added-agents.md). Cette page explique comment installer chacun, garder sa version alignée sur celle que Sillage attend et le connecter.
 
 ## Ce que « installé » et « connecté » veulent dire
 
@@ -94,6 +94,17 @@ Antigravity et OpenCode n’ont pas de connexion d’hôte à renouveler ici. An
 Quand la connexion de l’hôte de Claude Code, Codex, Grok Build ou Copilot expire, les tours échouent et le tour en échec affiche un bouton de connexion pour les administrateurs ; les autres comptes sont invités à demander à un administrateur. Le même bouton se trouve dans l’onglet **Comptes** du CLI. Utilise-le comme décrit plus haut : les conversations au repos reprennent la nouvelle connexion à leur prochain tour.
 
 Pour Claude, la ligne **Connexion du CLI hôte** montre aussi la date d’expiration estimée et te prévient avant : la date peut être une estimation, et la connexion peut cesser de fonctionner jusqu’à trois jours plus tôt. Les anciennes versions du CLI, les clés d’API et les jetons d’environnement ne donnent aucune date. Les administrateurs reçoivent aussi une notification à l’approche de cette date ; son bouton **Se reconnecter** ouvre l’onglet et lance la connexion.
+
+## Empêcher Claude Code de demander en « Tout autoriser »
+
+Même en **Tout autoriser**, Claude Code demande avant une suppression qu’il ne peut pas vérifier : un `rm` sur une variable peut-être vide, un `rm ./*` après un `cd`, ou une commande qu’il ne sait pas lire avec certitude. La session attend alors que quelqu’un réponde. Pour que Sillage accepte ces demandes à ta place :
+
+1. Ouvre **Réglages › Claude Code › Général**.
+2. Sous **Autorisations**, active **Ne jamais demander**.
+
+> Ce contrôle est le dernier filet contre un `rm -rf $VAR/*` dont la variable est vide, qui effacerait depuis la racine du disque. Interrupteur activé, plus rien n’arrête cette commande.
+
+L’interrupteur est désactivé par défaut et n’engage que toi : il s’applique tout de suite à tes sessions, même en cours, jamais aux autres comptes. Une demande déjà affichée attend toujours ta réponse. Chaque acceptation vaut pour un seul appel et laisse une ligne dans la conversation, avec le motif de Claude Code. Les questions de l’agent, les plans à valider, et les règles `ask` et hooks de tes propres réglages Claude Code t’attendent toujours, comme tout ce qui se passe dans les autres modes de permission, mode plan compris. Les autres CLI n’ont pas cet interrupteur.
 
 ## Retirer la signature des commits de Claude Code
 

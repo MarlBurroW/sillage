@@ -3,7 +3,8 @@ import { TooltipButton } from '../ui/Tooltip'
 import { MoreHorizontal, ChevronRight, FileText, GitBranch, GitPullRequest, MessagesSquare } from 'lucide-react'
 import { memo, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { conversationPath, isAudioType, isPlayableMediaType, parsePullRequestWake, parseSessionMessage, type ContentBlock, type SessionMessageEnvelope } from '@sillage/protocol'
+import { conversationPath, isAcpAgent, isAudioType, isPlayableMediaType, parsePullRequestWake, parseSessionMessage, type ContentBlock, type SessionMessageEnvelope } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { formatBytes } from '../../lib/format'
 import { renderableBlocks, type MessageItem } from '../../lib/chat-fold'
 import type { MessageResources } from '../../lib/markdown'
@@ -313,7 +314,9 @@ function PeerMessage({
             <span className="min-w-0 truncate font-medium text-ink">{sender}</span>
           )}
           {envelope.project ? <span className="min-w-0 max-w-full truncate text-ink-faint">· {t('message.peer.project', { project: envelope.project })}</span> : null}
-          {envelope.agent ? <span className="shrink-0 text-ink-faint">· {envelope.agent}</span> : null}
+          {/* A built-in CLI by its value, always short; an added agent by its name, which can be long. */}
+          {isAcpAgent(envelope.agent) ? <span className="min-w-0 truncate text-ink-faint">· {agentLabel(envelope.agent)}</span>
+            : envelope.agent ? <span className="shrink-0 text-ink-faint">· {envelope.agent}</span> : null}
         </div>
         <Markdown text={envelope.body} />
       </div>

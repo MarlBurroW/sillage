@@ -78,7 +78,7 @@ function options(change) {
 function page(change, order = ['v1', 'v2', 'v3', 'v4'], inputs = []) {
   const shared = runs.map((run) => ({ ...run }))
   return {
-    benchmark, options: options(change), order, sharedAt: Date.UTC(2026, 10, 18), live: false, inputs,
+    benchmark, options: options(change), order, sharedAt: Date.UTC(2026, 10, 18), live: false, inputs, added: new Map(),
     // What the composition features, as share.ts computes it: saved comparisons whose contestants are all shown.
     comparisons: benchmark.comparisons.filter((comparison) => comparison.variantIds.every((id) => order.includes(id))),
     links: { page: 'index.html', slides: 'slides.html', exit: 'index.html' },

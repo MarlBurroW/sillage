@@ -20,6 +20,7 @@ Chaque entrée du rail fait une seule chose : elle choisit un espace. Survole un
 | **Activité** | Toutes les sessions en cours ou qui t’attendent, tous projets confondus. Une pastille chiffrée compte ce qui attend une réponse. Sur un écran large, la page à côté devient le mur des sessions ([session-wall](session-wall.md)). |
 | **Notifications** | Les messages de Sillage et de tes automatisations, lus ou non. |
 | **Discussions** | Les conversations tenues hors de tout projet. |
+| **Pull requests** | Les pull requests GitHub qui attendent ta revue, dans tous les dépôts : [review-pull-requests](review-pull-requests.md). Une pastille chiffrée les compte. |
 | Tes projets | Une pastille par projet. Clic droit sur une pastille pour **Réglages du projet** et **Retirer du rail**. Glisse les pastilles pour les réordonner. |
 | **Ajouter au rail** | Choisir les projets que garde le rail, ou en créer un (**Nouveau projet**). Un projet ouvert ainsi sans être gardé reste dans le rail jusqu’à ce que tu choisisses un autre espace. |
 | **Plus** | Les entrées que tu gardes hors de vue (tableau ci-dessous). Un point signale du nouveau dedans, comme la radio qui joue ou un benchmark qui attend, et l’entrée est marquée comme courante quand une de ses pages est ouverte. |
@@ -36,7 +37,7 @@ Par défaut, **Plus** contient ces entrées :
 | **Supervision** | Une seule page en pleine largeur, avec un onglet pour **Consommation**, un pour **Ressources** et un pour **Services** : [consumption](consumption.md) et [services-and-resources](services-and-resources.md). |
 | **Apparence** | Un panneau avec les principaux réglages d’apparence, pas un espace : [appearance-and-preferences](appearance-and-preferences.md#depuis-le-rail). Choisi dans **Plus**, il s’ouvre à côté du menu. |
 
-Ces cinq entrées et **Discussions** peuvent rester visibles ou être rangées ([plus bas](#choisir-ce-qui-reste-visible)). Gardées visibles, **Discussions**, **Benchmarks** et **Automatisations** se placent sous **Notifications** ; **Radio**, **Supervision** et **Apparence** au-dessus de **Plus**.
+Ces cinq entrées, **Discussions** et **Pull requests** peuvent rester visibles ou être rangées ([plus bas](#choisir-ce-qui-reste-visible)). Gardées visibles, **Discussions**, **Pull requests**, **Benchmarks** et **Automatisations** se placent sous **Notifications** ; **Radio**, **Supervision** et **Apparence** au-dessus de **Plus**.
 
 Sur un écran large, appuyer sur l’espace où tu es déjà replie sa colonne ; appuie encore pour la rouvrir. Le raccourci est <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> sur Mac). On peut aussi élargir ou rétrécir la colonne en la faisant glisser.
 
@@ -47,6 +48,7 @@ La colonne liste ce que contient l’espace choisi. **Supervision** et **Paramè
 - ****Activité**** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne ouvre cette session par-dessus le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
 - ****Notifications**** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
 - ****Discussions**** : les conversations personnelles, plus **Mémoire personnelle** et **Dossiers des discussions**.
+- ****Pull requests**** : celles à relire, les tiennes et toutes celles ouvertes, groupées par projet ([review-pull-requests](review-pull-requests.md)).
 - ****Benchmarks**** : tes comparaisons de modèles ([benchmarks](benchmarks.md)).
 - ****Automatisations**** : tes automatisations personnelles, puis celles de tous les projets, sous leur projet ([scheduled-tasks](scheduled-tasks.md#trouver-une-automatisation)).
 - **Un projet** : son nom et son dossier en haut, un menu d’actions du projet, puis la **barre des vues**, puis les sessions.
@@ -59,6 +61,7 @@ Une rangée d’icônes sous le nom du projet. Chacune a une infobulle, et la pl
 | --- | --- |
 | **Board** | Les cartes du projet : [board](board.md). Le chiffre compte les cartes ouvertes, en ambre quand certaines attendent une relecture. |
 | **Worktrees** | Apparaît dès que le projet a des worktrees en plus : [worktrees](worktrees.md). |
+| **Pull requests** | Apparaît quand l’origine du projet est sur GitHub : [review-pull-requests](review-pull-requests.md). Le chiffre compte celles qui attendent ta revue. |
 | **Automatisations** | Les tâches planifiées et les automatisations du projet : [scheduled-tasks](scheduled-tasks.md). |
 | **Réglages** | Les réglages du projet. Les membres les voient en lecture seule. |
 
@@ -132,11 +135,13 @@ Les réglages d’un projet sont à part : ouvre la vue **Réglages** du projet,
 
 ## Sur téléphone
 
-Il n’y a pas de rail à l’écran. Le bouton de menu en haut à gauche (**Ouvrir la navigation**) ouvre un tiroir qui contient le rail et la colonne. Choisir un espace avec une liste garde le tiroir ouvert dessus ; choisir une session ou une page d’outils le ferme. Le panneau recouvre la page au lieu de se tenir à côté.
+Il n’y a pas de rail : une barre en bas de l’écran contient **Projets**, **Activité**, **Notifications**, puis les entrées du rail que tu gardes visibles, autant qu’il en tient, comme **Discussions** et **Pull requests**. **Plus** contient les autres, les réglages et ton compte, et **Modifier** y choisit ce que montre la barre. Le bouton rond à côté démarre une conversation ; garde le doigt dessus pour créer plutôt un projet ou une discussion personnelle.
 
-- **Les fenêtres** montent du bas de l’écran. Tire-en une vers le bas pour la fermer ; si tu y as écrit quelque chose, elle demande d’abord. Le tiroir et le panneau se glissent vers leur côté.
-- **Retour** (le bouton ou le geste d’Android, le balayage depuis le bord sur iPhone) ferme ce qui est au-dessus, une fenêtre, le tiroir, le panneau, une image ou un menu, et te laisse sur la page.
-- **Garde le doigt posé** sur une session, un topic, un projet, une carte, un fichier ou un onglet de terminal pour ouvrir son menu. Sans le lever, déplace-le pour emporter une session, une carte ou un projet du rail. Posé sur une icône, il montre son nom et n’appuie sur rien.
+Ce que liste la colonne est ici une page. **Projets** montre un projet à la fois : les pastilles en haut passent de l’un à l’autre, ses vues sont dessous, puis ses sessions. Ce que tu ouvres prend tout l’écran, sans la barre, et la flèche en haut à gauche ramène à la liste. Le panneau recouvre la conversation au lieu de se tenir à côté.
+
+- **Les fenêtres** montent du bas de l’écran. Tire-en une vers le bas pour la fermer ; si tu y as écrit quelque chose, elle demande d’abord. Le panneau se glisse vers la droite.
+- **Retour** (le bouton ou le geste d’Android, le balayage depuis le bord sur iPhone) ferme ce qui est au-dessus, une fenêtre, le panneau, une image ou un menu, et te laisse sur la page. S’il n’y a rien au-dessus, il ramène à la liste.
+- **Garde le doigt posé** sur une session, un topic, un projet, une carte, un fichier ou un onglet de terminal pour ouvrir son menu. Sans le lever, déplace-le pour emporter une session, une carte ou la pastille d’un projet. Posé sur une icône, il montre son nom et n’appuie sur rien.
 - **Touche la barre** en haut d’une page, ou l’onglet déjà ouvert, pour remonter en haut.
 - **Les notifications** arrivent une par une sous la barre. Balaie-en une vers le haut ou le côté pour l’écarter.
 - **Une image** s’ouvre en plein écran : pince ou touche deux fois pour zoomer, tire-la vers le bas pour la fermer.
@@ -145,4 +150,4 @@ Sillage s’ouvre sur le dernier écran où tu étais, même sans réseau, avec 
 
 ## Te faire montrer une partie
 
-Dans la discussion de bienvenue, demande à l’agent où se trouve quelque chose : il peut montrer le rail, la colonne, le composeur, le panneau ou la palette, qui ressort alors avec une courte légende. Sur un téléphone, il montre le bouton de menu qui ouvre le rail et la colonne. **Réglages › À propos › Ouvrir la discussion de bienvenue** ouvre une nouvelle discussion de bienvenue ; rien de ce que tu as réglé n’est défait. Voir [getting-started](getting-started.md).
+Dans la discussion de bienvenue, demande à l’agent où se trouve quelque chose : il peut montrer le rail, la colonne, le composeur, le panneau ou la palette, qui ressort alors avec une courte légende. Sur un téléphone, la barre du bas tient lieu de rail et la liste des sessions de colonne ; depuis une page ouverte de là, il montre la flèche qui y ramène. **Réglages › À propos › Ouvrir la discussion de bienvenue** ouvre une nouvelle discussion de bienvenue ; rien de ce que tu as réglé n’est défait. Voir [getting-started](getting-started.md).

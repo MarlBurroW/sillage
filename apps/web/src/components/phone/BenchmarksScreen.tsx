@@ -4,10 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import { BENCHMARK_STATE_DOTS, BENCHMARK_STATE_LABELS, benchmarkMatches, benchmarkProgress, benchmarkState, useBenchmarks, useWaitingRuns } from '../../lib/benchmarks'
 import { formatDateTime, formatListDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
+import { useUnreadableNotice } from '../../lib/unreadable'
 import { useViewMemory } from '../../lib/view-memory'
 import { PageLoadError, PageLoading } from '../PageLoading'
 import { Button, cx, EmptyState, ScreenButton } from '../ui'
 import { Pressable } from '../ui/Pressable'
+import { ListNote } from './ListNote'
 import { PhoneScreen } from './PhoneScreen'
 import { SearchField } from './SearchField'
 
@@ -19,6 +21,7 @@ export function BenchmarksScreen() {
   const t = useTranslate()
   const navigate = useNavigate()
   const { data: benchmarks, isPending, refetch } = useBenchmarks()
+  const unreadable = useUnreadableNotice('benchmarks')
   const waiting = new Set(useWaitingRuns(benchmarks).map((entry) => entry.benchmark.id))
   const [{ filter }, setView] = useViewMemory('benchmarks', { filterOpen: false as boolean, filter: '' })
   if (isPending) return <PageLoading />
@@ -29,7 +32,7 @@ export function BenchmarksScreen() {
     <PhoneScreen title={t('benchmark.title')} memory="benchmarks" onRefresh={refetch} data-benchmarks-list=""
       actions={benchmarks.length ? <ScreenButton label={t('benchmark.new')} onClick={create}><Plus /></ScreenButton> : null}>
       {benchmarks.length === 0 ? (
-        <EmptyState alone icon={<FlaskConical size={22} />} title={t('benchmark.empty')} description={t('benchmark.emptyHint')}
+        <EmptyState alone icon={<FlaskConical size={22} />} title={unreadable ?? t('benchmark.empty')} description={t('benchmark.emptyHint')}
           action={<Button icon={<Plus size={16} />} onClick={create}>{t('benchmark.new')}</Button>} />
       ) : <>
         {benchmarks.length >= SEARCH_FROM || filter ? (
@@ -63,6 +66,7 @@ export function BenchmarksScreen() {
             )
           })}
         </ul>
+        {unreadable ? <ListNote>{unreadable}</ListNote> : null}
       </>}
     </PhoneScreen>
   )

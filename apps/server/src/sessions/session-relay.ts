@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, isNotNull, isNull } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, isNotNull, isNull, lt, notInArray, or } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import {
   conversations,
@@ -9,7 +9,7 @@ import {
   type Db,
   type SessionMessageRow,
 } from '@sillage/db'
-import { formatSessionMessage } from '@sillage/protocol'
+import { formatSessionMessage, tryParseAgentConfig } from '@sillage/protocol'
 import { acceptsDelivery, deliverMessage } from '../conversations/send.js'
 import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
@@ -36,6 +36,8 @@ const DONE_EXCERPT_CHARS = 1500
 type Outcome =
   | { via: 'steer' | 'queue' | 'wake' | 'failed' | 'skipped' }
   | { via: 'held'; reason: 'loop' | 'rate' }
+  /** Stays in the mailbox: the recipient waits for a person, and a later sweep delivers. */
+  | { via: 'waiting' }
 
 const STATUS_WORDS: Record<string, string> = {
   idle: 'idle',
@@ -76,23 +78,35 @@ export class SessionRelay {
     try {
       this.fireWatches()
 
+      const staleBefore = Date.now() - STALE_MS
+      // Messages for sessions awaiting a person can pile up for hours: left in the selection, they
+      // would fill its limit and hold back everyone else's.
+      const awaiting = this.db.select({ id: conversations.id }).from(conversations).where(eq(conversations.status, 'awaiting_input'))
       const pending = this.db
         .select()
         .from(sessionMessages)
-        .where(isNull(sessionMessages.deliveredAt))
+        .where(and(
+          isNull(sessionMessages.deliveredAt),
+          or(notInArray(sessionMessages.toConversationId, awaiting), lt(sessionMessages.createdAt, staleBefore)),
+        ))
         .orderBy(asc(sessionMessages.createdAt))
         .limit(100)
         .all()
 
+      // The first message wakes an idle session; the rest join its turn at the next sweep. Sent
+      // now, while the CLI takes the first, each would queue for a turn of its own.
+      const woken = new Set<string>()
       for (const message of pending) {
         // What a stopping daemon has not delivered stays in the mailbox for the next start.
         if (signal.aborted) break
         try {
-          if (message.createdAt < Date.now() - STALE_MS) {
+          if (message.createdAt < staleBefore) {
             this.settle(message.id, message.kind === 'broadcast' ? 'skipped' : 'expired')
             continue
           }
-          await this.attempt(message, false)
+          if (this.unreadable(message.toConversationId)) continue
+          if (woken.has(message.toConversationId)) continue
+          if ((await this.attempt(message, false)) === 'wake') woken.add(message.toConversationId)
         } catch (err) {
           this.logger.error({ err, message: message.id }, 'inter-session message sweep failed')
         }
@@ -135,20 +149,21 @@ export class SessionRelay {
       .get()
   }
 
-  private async attempt(message: SessionMessageRow, force: boolean): Promise<void> {
+  private async attempt(message: SessionMessageRow, force: boolean): Promise<Outcome['via']> {
     const outcome = await this.deliver(message, force).catch((err: unknown): Outcome => {
       this.logger.warn({ err, message: message.id }, 'session message not delivered')
       return { via: 'failed' }
     })
 
+    if (outcome.via === 'waiting') return outcome.via
     if (outcome.via !== 'held') {
       this.settle(message.id, outcome.via)
-      return
+      return outcome.via
     }
 
     // Announce once: messages are reconsidered every sweep and daemon restarts
     // must not duplicate conversation notices.
-    if (message.heldAt !== null) return
+    if (message.heldAt !== null) return outcome.via
     this.db
       .update(sessionMessages)
       .set({ heldAt: Date.now() })
@@ -160,6 +175,7 @@ export class SessionRelay {
       text: this.frame(message),
       reason: outcome.reason,
     })
+    return outcome.via
   }
 
   private settle(id: string, via: NonNullable<SessionMessageRow['deliveredVia']>): void {
@@ -181,6 +197,7 @@ export class SessionRelay {
       .all()
 
     for (const message of closed) {
+      if (this.unreadable(message.toConversationId)) continue
       const via = message.deliveredVia
       // A deleted recipient has no thread to close the notice in. Appending would throw at
       // every sweep, and `heldAt` would keep the row selected forever.
@@ -216,14 +233,18 @@ export class SessionRelay {
       // If turns finish between status reads and steering, send ordinary messages,
       // which queue if another turn still runs.
       const now = this.conversation(recipient.id)
+      if (now?.status === 'awaiting_input' && !force) return { via: 'waiting' }
       if (now?.status === 'running' || now?.status === 'awaiting_input') {
         await deliver('send')
         return { via: 'queue' }
       }
     }
 
-    // Pending requests put messages behind human answers.
+    // Pending requests put messages behind human answers. Kept in the mailbox rather than queued:
+    // the queue waits for the turn to end, hours after the answer, then opens a turn per message.
+    // From here, they are steered into the turn as soon as it goes on.
     if (recipient.status === 'awaiting_input') {
+      if (!force) return { via: 'waiting' }
       await deliver('send')
       return { via: 'queue' }
     }
@@ -376,12 +397,22 @@ and(eq(events.conversationId, conversationId), eq(events.type, 'message.complete
     return null
   }
 
+  /**
+   * A newer version saved this recipient: its mailbox and its open notices wait for that version. Here
+   * a delivery would fail and be lost, and a held message would write in a journal this version leaves alone.
+   */
+  private unreadable(conversationId: string): boolean {
+    const recipient = this.conversation(conversationId)
+    return recipient !== undefined && !tryParseAgentConfig(recipient.config)
+  }
+
   private conversation(id: string) {
     return this.db
       .select({
         id: conversations.id,
         title: conversations.title,
         agent: conversations.agent,
+        config: conversations.config,
         projectId: conversations.projectId,
         status: conversations.status,
         archivedAt: conversations.archivedAt,

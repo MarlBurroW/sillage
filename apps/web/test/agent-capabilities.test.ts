@@ -3,7 +3,7 @@ import { afterEach, test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { AGENT_CAPABILITIES, agentKindSchema, type AgentAvailabilityDto, type AgentCapabilities, type AgentKind } from '@sillage/protocol'
+import { AGENT_CAPABILITIES, builtinAgentSchema, type AgentAvailabilityDto, type AgentCapabilities, type AgentKind } from '@sillage/protocol'
 import { isExtraAccountAgent } from '../src/lib/agent-accounts'
 import './helpers/storage'
 
@@ -80,7 +80,7 @@ test('useAgentCapabilities falls back on the static row until /api/agents answer
 })
 
 test('the CLIs with accounts are the ones ACCOUNT_SOURCES can show', () => {
-  for (const kind of agentKindSchema.options) {
+  for (const kind of builtinAgentSchema.options) {
     assert.equal(AGENT_CAPABILITIES[kind].accounts, isExtraAccountAgent(kind), kind)
   }
 })

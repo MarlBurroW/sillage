@@ -19,6 +19,7 @@ import {
 import { rowToMcpServer } from '../../agents/mcp-registry.js'
 import { MCP_OAUTH_CALLBACK_PATH, oauthSettings, type McpOAuthService } from '../../mcp-oauth/service.js'
 import { publicUrlOf } from '../../settings/app-settings.js'
+import { readStoredConfig } from '../../conversations/stored-config.js'
 import type { AppContext } from '../context.js'
 import { badRequest, DomainError, notFound } from '../errors.js'
 import { requireUser } from '../require-user.js'
@@ -172,6 +173,7 @@ export function registerMcpRoutes(
 
     const conversation = ctx.db.select().from(conversations).where(and(eq(conversations.id, id), eq(conversations.userId, user.id))).get()
     if (!conversation) throw notFound('conversation_not_found', 'Conversation not found.')
+    readStoredConfig('conversation', conversation.config)
     const pending = pendingMcpInstall(install.log, id)
     if (!pending || pending.requestId !== requestId) {
       throw notFound('mcp_install_not_found', 'This proposal is no longer waiting for an answer.')

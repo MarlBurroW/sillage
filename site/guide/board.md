@@ -93,6 +93,10 @@ The kinds are: **Blocks** and **Is blocked by**,
 direction. Relations are informational: they stay in Sillage, even for cards that come from GitHub
 issues, and they block nothing.
 
+## Link GitHub pull requests
+
+When the project's repository is on GitHub, a card also has a **Pull requests** section. **Link a pull request** ties an open one to the card and shows its state. See [Review GitHub pull requests](review-pull-requests.md).
+
 ## Show a repository's GitHub issues
 
 You can link the board to one GitHub repository. Its issues then appear as cards next to your local

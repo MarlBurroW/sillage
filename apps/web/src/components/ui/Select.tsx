@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { useTranslate } from '../../lib/i18n'
 import { ClosesOnBack } from '../../lib/overlay-history'
 import { screenPadding } from '../../lib/screen-padding'
+import { CutText } from './CutText'
 import { cx } from './cx'
 
 export interface SelectOption<T extends string> {
@@ -74,13 +75,13 @@ export function Select<T extends string>({
           )}
         >
           {selected?.icon ? <span className="shrink-0 text-ink-faint">{selected.icon}</span> : null}
-          <span className="min-w-0 truncate">
+          <CutText text={selected?.label ?? placeholder ?? ''} className="min-w-0">
             <RadixSelect.Value
               placeholder={
                 <span className="text-ink-faint">{placeholder ?? t('common.select.placeholder')}</span>
               }
             />
-          </span>
+          </CutText>
           <RadixSelect.Icon
             className={cx(
               'ml-auto shrink-0 text-ink-faint transition-transform',

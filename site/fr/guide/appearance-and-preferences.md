@@ -28,7 +28,7 @@ Ouvre **Réglages › Apparence**. Six onglets découpent la page : **Interface*
 
 L’entrée **Apparence** du rail ouvre un court panneau par-dessus la page : tu vois chaque changement sur la conversation derrière. Elle attend dans le menu **Plus** du rail, juste au-dessus de **Paramètres**, sauf si tu la gardes visible ([interface-tour](interface-tour.md#choisir-ce-qui-reste-visible)) ; choisie dans le menu, elle ouvre le panneau à côté. On y trouve le thème, la **Teinte**, l’**Intensité** et la **Luminosité**, la **Taille du texte** et la **Largeur de la conversation**, l’affichage des outils, celui de la réflexion et l’indicateur d’activité. **Tous les réglages d’apparence** ouvre la page complète pour le reste.
 
-Sur un téléphone, le rail est dans le tiroir : l’entrée, ou sa ligne dans **Plus**, ferme le tiroir et ouvre le panneau en bas de l’écran, la conversation restant visible au-dessus. La largeur n’y figure pas, car un téléphone est plus étroit que la plus étroite des conversations. Ferme le panneau avec **Fermer**.
+Sur un téléphone, l’entrée est dans **Plus**, ou dans la barre du bas si tu l’y gardes, et ouvre le panneau en bas de l’écran, la page restant visible au-dessus. La largeur n’y figure pas, car un téléphone est plus étroit que la plus étroite des conversations. Ferme le panneau avec **Fermer**.
 
 ### Interface : thème et liste des sessions
 

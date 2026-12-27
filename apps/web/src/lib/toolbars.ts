@@ -25,7 +25,7 @@ export const CONVERSATION_TOOLS: LineItemSpec<ConversationToolKey>[] = CONVERSAT
  */
 export const DEFAULT_CONVERSATION_TOOLBAR: StatusBarItem[] = CONVERSATION_TOOL_KEYS.map((key, index) => ({ key, on: index < 6 }))
 
-export const RAIL_ENTRY_KEYS = ['discussions', 'benchmarks', 'automations', 'radio', 'supervision', 'appearance'] as const
+export const RAIL_ENTRY_KEYS = ['discussions', 'pulls', 'benchmarks', 'automations', 'radio', 'supervision', 'appearance'] as const
 export type RailEntryKey = (typeof RAIL_ENTRY_KEYS)[number]
 
 export const RAIL_ENTRIES: LineItemSpec<RailEntryKey>[] = RAIL_ENTRY_KEYS.map((key) => ({ key }))
@@ -36,6 +36,7 @@ export const RAIL_ENTRIES: LineItemSpec<RailEntryKey>[] = RAIL_ENTRY_KEYS.map((k
  */
 export const RAIL_ENTRY_GROUP: Record<RailEntryKey, 'spaces' | 'tools'> = {
   discussions: 'spaces',
+  pulls: 'spaces',
   benchmarks: 'spaces',
   automations: 'spaces',
   radio: 'tools',
@@ -43,7 +44,7 @@ export const RAIL_ENTRY_GROUP: Record<RailEntryKey, 'spaces' | 'tools'> = {
   appearance: 'tools',
 }
 
-export const DEFAULT_RAIL_ENTRIES: StatusBarItem[] = RAIL_ENTRY_KEYS.map((key) => ({ key, on: key === 'discussions' }))
+export const DEFAULT_RAIL_ENTRIES: StatusBarItem[] = RAIL_ENTRY_KEYS.map((key) => ({ key, on: key === 'discussions' || key === 'pulls' }))
 
 export type ToolbarItem<K extends string> = LineItem<K>
 

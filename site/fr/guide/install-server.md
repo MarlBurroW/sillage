@@ -48,7 +48,7 @@ Garde les projets dans le système de fichiers Linux (`~/projects`), pas sous `/
 
 ## Docker
 
-Les CLI d’agents ne sont pas dans l’image : installe ceux que tu utilises depuis l’interface et ils atterrissent dans le volume de données. Monte tes dossiers d’identifiants pour réutiliser les connexions faites sur l’hôte, ainsi que tes projets.
+Les CLI d’agents ne sont pas dans l’image : installe ceux que tu utilises depuis l’interface et ils atterrissent dans le volume de données. Monte tes dossiers d’identifiants pour réutiliser les connexions faites sur l’hôte, ainsi que tes projets. Un [agent ajouté](added-agents.md#garder-sa-connexion-avec-docker) garde sa connexion dans un dossier à lui, à monter aussi.
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/MarlBurroW/sillage/main/deploy/docker-compose.example.yml

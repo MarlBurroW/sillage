@@ -54,7 +54,8 @@ the app.
 7. Set what sessions it launches may use: allowed CLIs, models and effort, an optional budget cap
    per session (Claude only, {{ui:apiTokens.policy.budget}}), and, under
    {{ui:apiTokens.defaults.title}}, the CLI, model, effort and {{ui:apiTokens.permission.label}} used
-   when the client omits a choice.
+   when the client omits a choice. The [agents an administrator added](added-agents.md) are apart,
+   under {{ui:acp.agents.others}}, and off at first.
 8. When the token can launch sessions, optionally open {{ui:apiTokens.webhook.label}}: the address is
    called when a task finishes, blocks on a request, fails or is stopped, signed with a secret shown
    at creation.

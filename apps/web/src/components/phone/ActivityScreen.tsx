@@ -12,6 +12,7 @@ import { relativeDate } from '../../lib/dates'
 import { openDecision, useAnswerDecision } from '../../lib/decisions'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useNow } from '../../lib/now'
+import { ownChoices } from '../../lib/permission-choices'
 import { permissionQuestion } from '../../lib/permission-question'
 import { queryKeys } from '../../lib/query-keys'
 import { useMarkRead } from '../../lib/reads'
@@ -242,9 +243,11 @@ function planTitle(plan: string): string {
 
 function PermissionRequest({ conversation, permission }: { conversation: ConversationDto; permission: PermissionItem }) {
   const t = useTranslate()
-  const { answer, button, error } = useRequestAnswer<'allow' | 'deny'>()
+  const { answer, button, error } = useRequestAnswer<string>()
   const question = permissionQuestion(permission)
   const summary = summarizeInput(permission.input)
+  // Of an added agent's own choices, those for this call alone, in its words. A lasting one is read, and given, in the session.
+  const own = permission.exact ? ownChoices(permission.suggestions, t).filter((choice) => choice.scope === 'once') : null
   const offered = offeredApprovals(permission.suggestions)
   const scope = offered.once ? 'once' : 'session'
   return <>
@@ -255,8 +258,18 @@ function PermissionRequest({ conversation, permission }: { conversation: Convers
       <ClampedBlock max="7rem" decisive title={t(question.key, question.vars)} className="waiting-card-code">
         <HighlightedCode code={summary.content} language={summary.language} wrap className="overflow-visible!" />
       </ClampedBlock>
+    ) : permission.input === null ? <p className="waiting-card-text">{t('permission.unsaid')}</p> : null}
+    {conversation.isOwner && own?.some((choice) => choice.behavior === 'allow') ? (
+      <RequestActions long={own[0]!.label !== t('permission.allow')}>
+        {own.map(({ id, label, behavior }, index) => (
+          <Button key={id} size="wrap" variant={behavior === 'deny' ? 'danger' : index === 0 ? 'primary' : 'secondary'} {...button(id)}
+            onClick={() => void answer(id, () => decidePermission(conversation.id, permission.id, behavior === 'allow' ? 'allowed' : 'denied', 'once', id || undefined))}>
+            <span className="min-w-0 wrap-anywhere whitespace-normal">{label}</span>
+          </Button>
+        ))}
+      </RequestActions>
     ) : null}
-    {conversation.isOwner ? (
+    {conversation.isOwner && !own ? (
       <RequestActions long={scope === 'session'}>
         <Button size="sm" {...button('allow')} onClick={() => void answer('allow', () => decidePermission(conversation.id, permission.id, 'allowed', scope))}>
           {t(scope === 'once' ? 'permission.allow' : 'permission.allowSession')}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState, Suspense } from 'react'
 import { Outlet, useLocation, useMatch } from 'react-router-dom'
 import { ErrorBoundary, PageCrash } from './ErrorBoundary'
+import { useAgentAvailability } from '../lib/agents'
 import { useAppearanceSync } from '../lib/appearance-sync'
 import { toggleConcentration, useConcentration } from '../lib/concentration'
 import { isRoot } from '../lib/back-target'
@@ -55,6 +56,15 @@ const CommandPalette = lazyWithReload(loadPalette)
  */
 export function AppShell() {
   return <NavModelProvider><Shell /></NavModelProvider>
+}
+
+/**
+ * Every page names agents, and those an administrator added are named by a list few pages ask for
+ * (lib/agent-identities.ts): asked here, on a phone too, where the bar that asks is not under every page.
+ */
+function AgentNames() {
+  useAgentAvailability()
+  return null
 }
 
 function Shell() {
@@ -159,6 +169,7 @@ function Shell() {
       <RestartResumeDialog />
       <RadioPlayer />
       <WelcomeLive />
+      <AgentNames />
       <WhatsNew />
       <OfflineNotice quiet={Boolean(conversationRoute || discussionRoute)} />
       {/* Mounting the prompt registers the service worker: without PWA, mount neither. */}

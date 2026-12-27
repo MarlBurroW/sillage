@@ -17,8 +17,11 @@ you follow parallel work and answer a permission or a question without leaving t
 
 Choose **Activity** in the rail. The page is the wall, and the column beside it
 lists the same sessions by section. Clicking a section heading in the column fills the wall with
-that section; clicking a row opens its session over the wall. On a phone the wall cannot stand
-beside the list: use **See the sessions side by side**, or open a row to read the conversation.
+that section; clicking a row opens its session over the wall.
+
+On a phone Activity starts as a list: what waits for you, with the request and its answers, then what
+works and what has just finished. **Show the wall of cards**, at the top, shows the wall instead, and
+**Show the list** brings the list back. The phone keeps your choice.
 
 The tabs at the top choose what the wall shows:
 
@@ -89,7 +92,7 @@ question, write, change the model.
 - Another row of the column, or the shortcuts to the previous and next session, changes the session
   in front. Going back still returns to the wall in one step.
 - **Open as a full page** leaves the wall for the session's own page.
-- On a phone the session fills the screen, and **Back to Activity** returns to the wall.
+- On a phone the session opens as a page of its own, and the arrow at the top left returns to the wall.
 
 Keyboard: <kbd>1</kbd> to <kbd>9</kbd> open a session, <kbd>Esc</kbd> closes it, and in a saved view
 <kbd>/</kbd> goes to the query.

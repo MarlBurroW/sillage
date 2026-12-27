@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { conversations } from '@sillage/db'
+import { readStoredConfig } from '../../conversations/stored-config.js'
 import type { SessionRelay } from '../../sessions/session-relay.js'
 import type { AppContext } from '../context.js'
 import { badRequest, forbidden, notFound } from '../errors.js'
@@ -14,7 +15,7 @@ export function registerSessionMessageRoutes(
 ): void {
   const loadOwned = (conversationId: string, userId: string) => {
     const conversation = ctx.db
-      .select({ userId: conversations.userId })
+      .select({ userId: conversations.userId, config: conversations.config })
       .from(conversations)
       .where(eq(conversations.id, conversationId))
       .get()
@@ -22,6 +23,7 @@ export function registerSessionMessageRoutes(
     if (conversation.userId !== userId) {
       throw forbidden('conversation_write_forbidden', 'Only the conversation owner can write to it.')
     }
+    readStoredConfig('conversation', conversation.config)
   }
 
   const gone = () =>

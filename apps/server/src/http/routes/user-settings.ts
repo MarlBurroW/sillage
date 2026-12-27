@@ -29,6 +29,7 @@ import {
   writeToolbarLayout,
   writeWhatsNew,
 } from '../../settings/user-settings.js'
+import { assertKnownAgents } from '../../acp-agents/known.js'
 import type { AppContext } from '../context.js'
 import { requireUser } from '../require-user.js'
 
@@ -52,6 +53,12 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
   app.patch('/api/me/settings', async (request): Promise<UserSettingsDto> => {
     const user = requireUser(request)
     const body = updateUserSettingsBodySchema.parse(request.body)
+
+    // Before the first write: a refusal leaves nothing of the body saved.
+    const stored = readUserSettings(ctx.db, user.id)
+    if (body.agentDefault) assertKnownAgents(ctx.db, [body.agentDefault.agent], Object.keys(stored.agentDefaults))
+    if (body.agentDefaultsOffered) assertKnownAgents(ctx.db, body.agentDefaultsOffered, stored.agentDefaultsOffered)
+    if (body.composerLayout) assertKnownAgents(ctx.db, Object.keys(body.composerLayout), Object.keys(stored.composerLayout))
 
     // All fields are optional: the defaults panel and sidebar write the same document
     // without addressing each other's settings.

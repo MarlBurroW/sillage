@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { agentToolOverridesSchema, type AgentToolSettings } from './agent-tools.js'
 import { agentConfigSchema, type CodexMode } from './agent-config.js'
+import type { AcpAgentAbilities, AcpAgentState, AcpOption } from './acp-agents.js'
+import type { AgentMark } from './agent-marks.js'
 import type { AgentCapabilities } from './capabilities.js'
 // Type-only imports in both directions: `cards.ts` needs conversation status,
 // and this file needs the card badge. Nothing survives at runtime,
@@ -8,7 +10,7 @@ import type { AgentCapabilities } from './capabilities.js'
 import type { CardColumn, CardLinkDto } from './cards.js'
 import type { ModelListPrice } from './consumption.js'
 import { elicitationActionSchema, elicitationContentSchema } from './elicitation.js'
-import { agentKindSchema, type AgentKind } from './events.js'
+import { agentKindSchema, type AcpAgentKey, type AgentKind } from './events.js'
 import { mcpInstallScopeSchema, mcpServerNameSchema, mcpTransportSchema, type McpServer } from './mcp.js'
 import type { PullRequestEvent } from './pull-request-watch.js'
 import type { NotificationActionLabel } from './notifications.js'
@@ -163,6 +165,20 @@ export function slugifyProjectName(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
+}
+
+/** What the key of an added agent holds after `acp-` (`ACP_AGENT_KEY`). */
+const MAX_AGENT_SLUG_CHARS = 40
+
+/** The slug a typed name, or a registry ID, asks for. */
+export function agentSlug(name: string): string {
+  return slugifyProjectName(name).slice(0, MAX_AGENT_SLUG_CHARS).replace(/-$/, '') || 'agent'
+}
+
+/** The `n`th key of a slug: `acp-goose`, then `acp-goose-2`, `acp-goose-3`… while the others are taken. */
+export function acpAgentKey(slug: string, n: number): AcpAgentKey {
+  const suffix = n === 1 ? '' : `-${n}`
+  return `acp-${slug.slice(0, MAX_AGENT_SLUG_CHARS - suffix.length)}${suffix}`
 }
 
 export const updateProjectBodySchema = z
@@ -433,6 +449,8 @@ export interface HandoffDto {
 export const permissionDecisionBodySchema = z.object({
   decision: z.enum(['allowed', 'denied']),
   scope: z.enum(['once', 'session', 'always']).default('once'),
+  /** The ID of a suggestion, for a request whose suggestions are the agent's own choices (`exact`). */
+  option: z.string().optional(),
 })
 
 /**
@@ -805,8 +823,8 @@ export const worktreeBulkCleanupBodySchema = z.object({
   stopServices: z.boolean().default(true),
 })
 
-/** Why a selected tree was left in place: it no longer exists, it now holds work, or a session is working in it. */
-export type WorktreeBulkSkipReason = 'not_found' | 'changed' | 'busy'
+/** Why a selected tree was left in place: it no longer exists, it now holds work, a session is working in it, or one a newer version of Sillage saved lives in it. */
+export type WorktreeBulkSkipReason = 'not_found' | 'changed' | 'busy' | 'unreadable'
 
 export type WorktreeBulkCleanupItemDto =
   | ({ path: string; name: string; outcome: 'removed' } & WorktreeCleanupResultDto)
@@ -1028,6 +1046,12 @@ export interface AgentModelsDto {
   /** Named sub-agents the CLI can launch; empty if unreported. */
   agents: AgentInfoDto[]
   /**
+   * Everything an added agent lets a session choose, model, effort and mode included, as its last
+   * check read it: its settings are built from this alone. `models` and `modes` repeat two of them
+   * for the screens every agent shares, without the value in force. Absent for the built-in CLIs.
+   */
+  options?: AcpOption[]
+  /**
    * The requesting account's latest models with this CLI, most recent first, from its own
    * conversations. Per user, so added by the route rather than cached with the catalog.
    */
@@ -1065,8 +1089,8 @@ export interface AgentAvailabilityDto {
   managedVersion?: string
   /** Why the agent is unavailable; null when available. */
   reason: 'disabled' | 'not_on_path' | 'not_executable' | null
-  /** Version targeted by this Sillage release and used by installation. */
-  preferredVersion: string
+  /** Version targeted by this Sillage release and used by installation; null for an added agent. */
+  preferredVersion: string | null
   install: CliInstallStateDto
   /**
    * What the installed CLI can do: its `AGENT_CAPABILITIES` row as the adapter adjusts it to
@@ -1074,6 +1098,20 @@ export interface AgentAvailabilityDto {
    * this field: screens then fall back on the static row (`useAgentCapabilities`).
    */
   capabilities: AgentCapabilities
+  /**
+   * An agent an administrator added: what every member reads of it. Its command line stays on the
+   * administrator's route, so `binary` is empty and `path` null here.
+   */
+  custom?: {
+    label: string
+    vendor: string | null
+    description: string | null
+    mark: AgentMark | null
+    source: 'command' | 'registry'
+    state: AcpAgentState
+    /** From its last check; null before the first one. */
+    abilities: Pick<AcpAgentAbilities, 'image' | 'embeddedContext' | 'additionalDirectories'> | null
+  }
 }
 
 /**
@@ -1097,12 +1135,16 @@ export type CliInstallStateDto =
        */
       fetched: number
       current: string | null
+      /** What follows the download of an added agent: its install scripts, which `current` names, then its check. */
+      stage?: 'scripts' | 'check'
     }
   | { status: 'failed'; version: string; error: string; code?: string; params?: Record<string, string | number> }
 
 /** Response from `/api/agents`. */
 export interface AgentAvailabilityListDto {
   agents: AgentAvailabilityDto[]
+  /** Removed agents that conversations still name; absent when there is none. */
+  retired?: { agent: AcpAgentKey; label: string; vendor: string | null; mark: AgentMark | null }[]
 }
 
 // Directory explorer

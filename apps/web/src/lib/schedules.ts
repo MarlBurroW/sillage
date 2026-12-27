@@ -18,6 +18,7 @@ import { api } from './api'
 import { formatDayTime } from './dates'
 import { locale, translate, type MessageKey } from './i18n'
 import { queryKeys } from './query-keys'
+import { setUnreadable } from './unreadable'
 
 /**
  * All visible scheduled tasks across projects: sidebar and scheduling page share this list filtered
@@ -28,7 +29,7 @@ import { queryKeys } from './query-keys'
 export function useSchedules() {
   return useQuery({
     queryKey: queryKeys.schedules.root(),
-    queryFn: () => api.get<ScheduledTaskDto[]>('/api/schedules'),
+    queryFn: () => api.list<ScheduledTaskDto>('/api/schedules', (count) => setUnreadable('schedules', count)),
     staleTime: 10_000,
     refetchInterval: 20_000,
   })

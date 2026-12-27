@@ -31,6 +31,7 @@ const HISTORY = 200
  * enough to recognise when one would help, not a manual.
  */
 export const FEATURE_PURPOSES: Record<FeatureId, string> = {
+  pullRequests: 'reading and reviewing GitHub pull requests across repositories',
   benchmarks: 'compare CLIs and models on the same task',
   radio: 'music while they work',
   consumption: 'tokens and cost by day, CLI and project',

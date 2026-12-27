@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { disabledAgents, freePort, startStack, t } from './checks/harness.mjs'
+import { disabledAgents, freePort, mountComponent, startStack, t, translator } from './checks/harness.mjs'
 
 /**
  * Settings › <CLI>: one page per CLI, its tabs in `?section=`, on a seeded stack in French. The
  * settings list's Agents group and its search, each CLI's header, tabs and panels, the addresses
- * the per-kind pages had, Claude Code's commit signature kept per account through a reload, what a
- * member sees, the phone, and the Desktop profile.
+ * the per-kind pages had, Claude Code's commit signature and « Never ask » switch kept per account
+ * through a reload, the thread's line for a request accepted that way, what a member sees, the
+ * phone, and the Desktop profile.
  *
  * No CLI runs. The server has all six disabled, and the browser's list of them (/api/agents) is the
  * server's own with fixed states, so badges and buttons are the same on every machine. The routes
@@ -19,7 +20,7 @@ await mkdir(shots, { recursive: true })
 // Transitions finished: the list entry just left fades out over 150 ms and would still look selected.
 const shoot = (page, name) => page.screenshot({ path: join(shots, name), animations: 'disabled' })
 
-/** agentKindSchema's order (packages/protocol/src/events.ts), with AGENT_META's names and vendors. */
+/** builtinAgentSchema's order (packages/protocol/src/events.ts), with agentMeta's names and vendors. */
 const CLIS = [
   { agent: 'claude', label: 'Claude Code', vendor: 'Anthropic', state: 'current' },
   { agent: 'codex', label: 'Codex', vendor: 'OpenAI', state: 'outdated', installed: '0.150.0' },
@@ -108,6 +109,7 @@ async function agentEntries(page) {
 const agentGroup = ({ admin }) => [
   // An administrator sees a dot on each CLI older than the version this release recommends.
   ...CLIS.map((cli) => ({ to: `/settings/${cli.agent}`, name: cli.label, icon: cli.label, dot: admin && cli.state === 'outdated' })),
+  ...(admin ? [{ to: '/settings/other-agents', name: t('acp.settings.title'), icon: null, dot: false }] : []),
   { to: '/settings/limites', name: t('settings.section.usageLimits'), icon: null, dot: false },
   ...(admin ? [{ to: '/settings/outils-agents', name: t('settings.section.agentTools'), icon: null, dot: false }] : []),
 ]
@@ -209,6 +211,44 @@ async function signatureSwitch(page) {
   return signature
 }
 
+/** « Never ask in Allow everything », ready to use, with the risk one tap or hover away. */
+async function neverAskSwitch(page, say = t) {
+  const group = page.getByRole('tabpanel').getByRole('region', { name: say('cliSettings.permissions.title'), exact: true })
+  await group.locator('[role="switch"]:enabled').waitFor()
+  return { group, toggle: group.getByRole('switch', { name: say('cliSettings.neverAsk.label'), exact: true }) }
+}
+async function checkNeverAskRisk(page, group, shot, say = t) {
+  const info = group.getByRole('button', { name: say('cliSettings.neverAsk.title'), exact: true })
+  await info.scrollIntoViewIfNeeded()
+  await (page.viewportSize().width < 500 ? info.tap() : info.hover())
+  const hint = page.getByText(say('cliSettings.neverAsk.hint'), { exact: true }).first()
+  await hint.waitFor()
+  const box = await hint.boundingBox()
+  const { width, height } = page.viewportSize()
+  assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height, `the risk leaves the screen: ${JSON.stringify(box)}`)
+  await shoot(page, shot)
+  await page.keyboard.press('Escape')
+  await page.mouse.move(0, 0)
+}
+
+/** The thread's line for a request accepted by itself: readable without opening anything, within the screen. */
+async function checkAcceptedLine(context, name) {
+  const view = current = await context.newPage()
+  view.on('pageerror', (error) => errors.push(`${name}: ${error.message}`))
+  const reason = 'Dangerous rm operation on possibly-empty variable path: $BUILD_OUTPUT_DIRECTORY/*.log in `rm -f $BUILD_OUTPUT_DIRECTORY/*.log` (rewrite it as "${BUILD_OUTPUT_DIRECTORY:?}"/*.log or use a literal path)'
+  const notice = (id, reason) => ({ kind: 'item', key: id, item: { kind: 'notice', id, code: 'claude_permission_auto_accepted', text: 'Accepted automatically', details: { tool: 'Bash', reason } } })
+  for (const locale of ['fr', 'en']) {
+    const say = translator(locale)
+    await mountComponent(view, 'src/components/chat/ChatThread.tsx', { conversationId: 'fixture', rows: [notice('a', reason), notice('b', null)] }, { locale })
+    const lines = view.locator('[data-auto-accepted]')
+    await lines.getByText(say('claude.notice.autoAcceptedReason', { reason }), { exact: true }).waitFor()
+    await lines.getByText(say('claude.notice.autoAccepted'), { exact: true }).waitFor()
+    assert.ok(await view.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: the line overflows`)
+    await shoot(view, `accepted-${name}-${locale}.png`)
+  }
+  await view.close()
+}
+
 /**
  * The Desktop edition's server, started as its launcher does it (apps/desktop/src/server.ts):
  * SILLAGE_PROFILE=desktop, the session handed over on descriptor 3, a database of its own.
@@ -247,7 +287,7 @@ try {
   const created = await context.request.post('/api/users', { data: { ...MEMBER, displayName: 'Sam', isAdmin: false } })
   assert.ok(created.ok(), await created.text())
 
-  // 1. The list: the six CLIs in the Agents group, in agentKindSchema's order, before the usage
+  // 1. The list: the six CLIs in the Agents group, in builtinAgentSchema's order, before the usage
   //    limits and the agents' tools; a vendor's name finds its CLI.
   await page.goto('/settings')
   const list = page.locator('[data-settings-list]')
@@ -411,6 +451,22 @@ try {
   assert.equal(await signature.getAttribute('aria-checked'), 'false')
   assert.equal((await settingsOf(context)).cliOptions.claude.attribution, false)
   await shoot(page, 'claude-general.png')
+
+  // Its « Never ask » switch: off by default, the risk in its hint, on survives a reload beside the signature.
+  let never = await neverAskSwitch(page)
+  assert.equal(await never.toggle.getAttribute('aria-checked'), 'false')
+  await checkNeverAskRisk(page, never.group, 'never-ask-hint.png')
+  const accepting = saved(page, 'cliOptions')
+  await never.toggle.click()
+  const accepted = await accepting
+  assert.ok(accepted.ok(), await accepted.text())
+  assert.deepEqual(accepted.request().postDataJSON(), { cliOptions: { claude: { neverAskInBypass: true } } })
+  await page.reload()
+  never = await neverAskSwitch(page)
+  assert.equal(await never.toggle.getAttribute('aria-checked'), 'true')
+  assert.deepEqual((await settingsOf(context)).cliOptions.claude, { attribution: false, neverAskInBypass: true })
+  await checkAcceptedLine(context, 'desktop')
+  current = page
   await checkVersionHint(page, 'server')
   // The group's refresh button probes the CLIs again.
   const probing = page.waitForRequest((request) => new URL(request.url()).pathname === '/api/agents' && new URL(request.url()).searchParams.has('refresh'))
@@ -443,6 +499,7 @@ try {
   assert.equal(memberAsked.signIns, 0)
   await view.goto('/settings/claude')
   assert.equal(await (await signatureSwitch(view)).getAttribute('aria-checked'), 'true')
+  assert.equal(await (await neverAskSwitch(view)).toggle.getAttribute('aria-checked'), 'false', 'another account keeps its own choice')
   await member.close()
 
   // 5. A phone: OpenCode's five tabs scroll in a row of chips and its update button stays within reach.
@@ -489,7 +546,20 @@ try {
   await small.waitForURL((url) => sectionOf(url) === 'models')
   await checkPanel(small, 'opencode', 'models', { admin: true })
   await fits()
+  await small.goto('/settings/claude')
+  await checkNeverAskRisk(small, (await neverAskSwitch(small)).group, 'phone-never-ask-hint.png')
+  await checkAcceptedLine(phone, 'phone')
   await phone.close()
+  const abroad = await stack.newContext({ locale: 'en', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  await answerCliRoutes(abroad)
+  const translated = current = await abroad.newPage()
+  translated.on('pageerror', (error) => errors.push(`English phone: ${error.message}`))
+  await translated.goto('/settings/claude')
+  const english = translator('en')
+  await checkNeverAskRisk(translated, (await neverAskSwitch(translated, english)).group, 'phone-never-ask-hint-en.png', english)
+  await translated.setViewportSize({ width: 1280, height: 800 })
+  await shoot(translated, 'never-ask-en.png')
+  await abroad.close()
 
   // 6. The Desktop edition: its server only answers its own address (Host and Origin checks refuse
   //    Vite's proxy), so the window opens on that address and this check fetches the page's modules
@@ -525,12 +595,13 @@ try {
   assert.equal((await settingsOf(launcher)).cliOptions.claude.attribution, false)
   await desk.waitForFunction((name) => document.querySelector(`[role="switch"][aria-label="${name}"]`)?.getAttribute('aria-checked') === 'false', t('cliSettings.attribution.label'))
   await checkVersionHint(desk, 'desktop')
+  assert.equal(await (await neverAskSwitch(desk)).toggle.getAttribute('aria-checked'), 'false')
   await shoot(desk, 'desktop-claude.png')
   await launcher.close()
 
   assert.deepEqual([...stack.errors, ...errors], [])
   assert.deepEqual([asked, memberAsked, phoneAsked, desktopAsked].map(({ installs }) => installs), [0, 0, 0, 0], 'no install was attempted')
-  console.log(`CLI settings UI check passed: list, six pages and their tabs, old addresses, commit signature, member, phone, Desktop. Shots in ${shots}`)
+  console.log(`CLI settings UI check passed: list, six pages and their tabs, old addresses, commit signature, never ask, member, phone, Desktop. Shots in ${shots}`)
 } catch (error) {
   await current?.screenshot({ path: join(shots, 'failure.png') }).catch(() => {})
   throw error

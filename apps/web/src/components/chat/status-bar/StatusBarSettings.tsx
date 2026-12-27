@@ -4,10 +4,11 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical } from 'lucide-react'
 import { useState } from 'react'
-import { agentKindSchema, type AgentKind, type StatusBarFormat, type StatusBarWindows } from '@sillage/protocol'
-import { AGENT_LABELS, AgentIcon } from '../../AgentIcon'
+import { builtinAgentSchema, type AgentKind, type BuiltinAgent, type StatusBarFormat, type StatusBarWindows } from '@sillage/protocol'
+import { AgentIcon } from '../../AgentIcon'
 import { Button, Segmented, Switch, cx } from '../../ui'
 import * as Sheet from '../../ui/Sheet'
+import { agentLabel } from '../../../lib/agent-identities'
 import { DRAG_GRIP, useDragSensors } from '../../../lib/drag-sensors'
 import { useTranslate } from '../../../lib/i18n'
 import { statusItemSpec, useStatusBar, type StatusItem, type StatusItemKey } from '../../../lib/status-bar'
@@ -16,7 +17,7 @@ import { quotaWindowLabel } from '../../../lib/usage'
 import { useMediaQuery } from '../../../lib/viewport'
 import { StatusBar } from './StatusBar'
 
-const AGENTS = agentKindSchema.options
+const AGENTS = builtinAgentSchema.options
 const MINUTE = 60_000
 
 /**
@@ -41,7 +42,7 @@ export const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
  * clock show too. Live values only exist for the open session's CLI; the preview must show the
  * others as well, and keeps what each CLI does not report empty, as a session would.
  */
-function sampleData(agent: AgentKind, now: number): StatusData {
+function sampleData(agent: BuiltinAgent, now: number): StatusData {
   const windows = {
     claude: [
       { id: 'five_hour', label: 'five_hour', utilization: 0.42, resetsAt: now + 80 * MINUTE },
@@ -88,12 +89,13 @@ function sampleData(agent: AgentKind, now: number): StatusData {
 export function StatusBarSettings({ open, onOpenChange, agent }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The open session's CLI, previewed first. */
+  /** The open session's agent, previewed first when it is one of the CLIs with samples. */
   agent: AgentKind
 }) {
   const t = useTranslate()
   const { items, save } = useStatusBar()
-  const [previewAgent, setPreviewAgent] = useState<AgentKind>(agent)
+  const sessionAgent = AGENTS.find((candidate) => candidate === agent) ?? AGENTS[0]
+  const [previewAgent, setPreviewAgent] = useState<BuiltinAgent>(sessionAgent)
   const [now] = useState(() => Date.now())
   const narrow = useMediaQuery('(max-width: 639px)')
   const sensors = useDragSensors({ keyboard: keyboardCoordinates })
@@ -107,7 +109,7 @@ export function StatusBarSettings({ open, onOpenChange, agent }: {
   const absent = items.filter((item) => item.on && !(statusItemSpec(item.key).agents?.includes(previewAgent) ?? true))
 
   return (
-    <Sheet.Root open={open} onOpenChange={(next) => { if (next) setPreviewAgent(agent); onOpenChange(next) }}>
+    <Sheet.Root open={open} onOpenChange={(next) => { if (next) setPreviewAgent(sessionAgent); onOpenChange(next) }}>
       <Sheet.Content width="46rem" size="full">
         <Sheet.Header title={t('statusBar.settings.title')} detail={t('statusBar.settings.scope')} />
 
@@ -115,7 +117,7 @@ export function StatusBarSettings({ open, onOpenChange, agent }: {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="text-xs text-ink-soft">{t('statusBar.settings.previewFor')}</span>
             <Segmented label={t('statusBar.settings.previewAgent')} value={previewAgent} onChange={setPreviewAgent}
-              options={AGENTS.map((kind) => ({ value: kind, label: AGENT_LABELS[kind], icon: <AgentIcon agent={kind} size={14} /> }))} />
+              options={AGENTS.map((kind) => ({ value: kind, label: agentLabel(kind), icon: <AgentIcon agent={kind} size={14} /> }))} />
           </div>
           <div className="mt-2 rounded-md border border-line bg-canvas px-1 pb-1" data-status-preview>
             <StatusBar items={items} data={sampleData(previewAgent, now)} onConfigure={() => undefined} onOpen={() => undefined} preview />
@@ -123,8 +125,8 @@ export function StatusBarSettings({ open, onOpenChange, agent }: {
           <p className="mt-1.5 text-[0.6875rem] text-ink-faint">
             {t('statusBar.settings.sample')}{' '}
             {absent.length > 0
-              ? t('statusBar.settings.absent', { agent: AGENT_LABELS[previewAgent], items: absent.map((item) => name(item.key)).join(', ') })
-              : t('statusBar.settings.complete', { agent: AGENT_LABELS[previewAgent] })}
+              ? t('statusBar.settings.absent', { agent: agentLabel(previewAgent), items: absent.map((item) => name(item.key)).join(', ') })
+              : t('statusBar.settings.complete', { agent: agentLabel(previewAgent) })}
           </p>
         </section>
 
@@ -201,14 +203,14 @@ function ItemRow({ item, previewAgent, narrow, onChange }: {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className={cx('text-sm', item.on ? 'text-ink' : 'text-ink-soft')}>{name}</span>
             {spec.agents ? (
-              <span className="flex items-center gap-1" title={t('statusBar.settings.reportedBy', { agents: spec.agents.map((kind) => AGENT_LABELS[kind]).join(', ') })}>
+              <span className="flex items-center gap-1" title={t('statusBar.settings.reportedBy', { agents: spec.agents.map((kind) => agentLabel(kind)).join(', ') })}>
                 {spec.agents.map((kind) => <span key={kind} className={cx('inline-flex', kind !== previewAgent && 'opacity-60')}><AgentIcon agent={kind} size={11} /></span>)}
               </span>
             ) : null}
           </div>
           <p className="text-xs text-ink-faint">
             {t(`statusBar.item.${item.key}.description`)}
-            {missing && item.on ? <span className="text-ink-soft"> · {t('statusBar.settings.missing', { agent: AGENT_LABELS[previewAgent] })}</span> : null}
+            {missing && item.on ? <span className="text-ink-soft"> · {t('statusBar.settings.missing', { agent: agentLabel(previewAgent) })}</span> : null}
           </p>
         </div>
         {controls}

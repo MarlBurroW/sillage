@@ -8,7 +8,7 @@ import { eq, sql } from 'drizzle-orm'
 import Fastify from 'fastify'
 import { z } from 'zod'
 import { conversations, openDatabase, projects, runMigrations, turnUsage, users, type ConversationRow } from '@sillage/db'
-import { PREFERRED_CLI_RELEASES, type AgentKind, type ClaudeSessionDto, type SillageEvent } from '@sillage/protocol'
+import { cliRelease, type AgentKind, type ClaudeSessionDto, type SillageEvent } from '@sillage/protocol'
 import { AgentRegistry, createAgentRegistry, type NativeSessionSource } from '../src/agents/registry.js'
 import { loadConfig } from '../src/config.js'
 import { TurnUsageRecorder } from '../src/consumption/recorder.js'
@@ -79,7 +79,8 @@ async function fixture(t: TestContext) {
     { type: 'turn.completed', stopReason: 'completed', outcome: 'completed', costUsd: 0.1, inputTokens: 10, outputTokens: 2, cacheCreationTokens: 0, cacheReadTokens: 0 },
   ]
   // What the routes and `createConversation` use, typed so a changed signature fails the typecheck.
-  const sessions: Pick<SessionManager, 'sendMessage' | 'accountHome' | 'importNativeHistory'> = {
+  const sessions: Pick<SessionManager, 'sendMessage' | 'accountHome' | 'importNativeHistory' | 'useCli'> = {
+    useCli: () => assert.fail('only the listing of an added agent is held'),
     // Imports send no first message.
     sendMessage: async () => assert.fail('an import sends no message'),
     accountHome: (agent, userId, account) => {
@@ -229,6 +230,6 @@ test('native session import: every CLI whose sessions the draft page offers has 
     // Claude imports through its own module, `routes/claude-sessions.ts`.
     if (adapter.kind === 'claude') continue
     // At the release Sillage targets: an older one may offer less (OpenCode 1.x lists no sessions).
-    assert.equal(Boolean(adapter.nativeSessions), adapter.capabilities(PREFERRED_CLI_RELEASES[adapter.kind].version).cliSessions, adapter.kind)
+    assert.equal(Boolean(adapter.nativeSessions), adapter.capabilities(cliRelease(adapter.kind)!.version).cliSessions, adapter.kind)
   }
 })

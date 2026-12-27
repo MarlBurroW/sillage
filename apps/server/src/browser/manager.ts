@@ -201,6 +201,8 @@ interface ViewScope {
 interface Cast {
   sessionId: string
   loading: boolean
+  /** A delayed screenshot must not replace a more recent live frame. */
+  revision: number
   /** Size a viewer driving it from a narrow view asked it to be laid out at. */
   viewport: { width: number; height: number; scale: number } | null
 }
@@ -270,8 +272,8 @@ interface RunningBrowser {
   scopes: Map<string, ViewScope>
   /** Screencasts, per tab watched. */
   casts: Map<string, Cast>
-  /** Cast changes run one after the other: concurrent ones started two screencasts of one tab. */
-  castQueue: Promise<void>
+  /** One switch at a time per tab. A stalled page must not block other tabs or conversations. */
+  castQueues: Map<string, Promise<void>>
   /**
    * While auto-attach is being turned on at launch: the pages it attaches then (already open, so
    * not held) are told apart from the daemon's own later attaches, which register nothing.
@@ -898,7 +900,7 @@ export class BrowserManager {
       const asked = takeOpening()
       browser.viewers.add(viewer)
       browser.lastActivity = Date.now()
-      this.sendState(browser, viewer)
+      if (!this.watchedTarget(browser, scope)) this.sendState(browser, viewer)
       this.refreshCasts(browser).then(() => (asked ? this.openIn(browser, scope) : undefined)).catch(ignore)
     }
     const waiting: WaitingView = {
@@ -939,13 +941,15 @@ export class BrowserManager {
         browser.viewers.add(viewer)
         browser.lastActivity = Date.now()
         if (message.t === 'copy') {
-          send({ t: 'clipboard', text: await this.selectedText(browser, viewer).catch(() => '') })
+          const stale = message.watching !== undefined && message.watching !== viewer.watching
+          send({ t: 'clipboard', text: stale ? '' : await this.selectedText(browser, viewer).catch(() => '') })
           return
         }
         const done = message.t === 'open' ? this.openIn(browser, scope) : this.handle(browser, message, viewer)
         await done.catch((err: unknown) => {
           // Cut short by the end of the browser, which the view learns with its reason.
           if (this.running.get(key) !== browser) return
+          if ('watching' in message && message.watching !== viewer.watching) return
           const code = err instanceof BrowserNavigationError ? 'navigation_failed' : err instanceof BrowserViewRefusal ? err.code : 'browser_command_failed'
           send({ t: 'error', code, message: messageOf(err) })
         })
@@ -985,6 +989,7 @@ export class BrowserManager {
     this.running.delete(key)
     // Its views wait for the next browser of theirs: opened again, or another profile chosen.
     for (const viewer of browser.viewers) {
+      viewer.watching = null
       viewer.send({ t: 'state', browser: null, watching: null })
       if (viewer.waiting) this.wait(key, viewer.waiting)
     }
@@ -1456,7 +1461,7 @@ export class BrowserManager {
       viewers: new Set(),
       scopes: new Map(),
       casts: new Map(),
-      castQueue: Promise.resolve(),
+      castQueues: new Map(),
       attachingExisting: false,
       silences: 0,
       lastActivity: Date.now(),
@@ -1584,10 +1589,15 @@ export class BrowserManager {
     if (method === 'Page.screencastFrame' && sessionId) {
       const found = this.castOfSession(browser, sessionId)
       if (!found) return
+      found.cast.revision++
       const frame = params as { data: string; sessionId: number; metadata: { deviceWidth: number; deviceHeight: number } }
       browser.cdp.send('Page.screencastFrameAck', { sessionId: frame.sessionId }, sessionId).catch(ignore)
+      // During a resize Chromium can report device pixels (744×1140 for 372×570 at 2x).
+      // Input always takes CSS pixels, including the first click after switching tabs.
+      const width = found.cast.viewport?.width ?? frame.metadata.deviceWidth
+      const height = found.cast.viewport?.height ?? frame.metadata.deviceHeight
       for (const viewer of browser.viewers) {
-        if (viewer.watching === found.targetId) viewer.send({ t: 'frame', data: frame.data, width: frame.metadata.deviceWidth, height: frame.metadata.deviceHeight })
+        if (viewer.watching === found.targetId) viewer.send({ t: 'frame', targetId: found.targetId, data: frame.data, width, height })
       }
     }
   }
@@ -1636,51 +1646,63 @@ export class BrowserManager {
     return null
   }
 
-  /**
-   * Screencasts the tabs viewers watch, one cast per tab whoever watches it, and stops the others.
-   * A viewer whose tab changed gets the new state and the page as it is. Queued per browser: run
-   * concurrently, two events started two screencasts of one tab.
-   */
-  private refreshCasts(browser: RunningBrowser): Promise<void> {
-    browser.castQueue = browser.castQueue.then(() => this.syncCasts(browser)).catch(ignore)
-    return browser.castQueue
+  private queueCast(browser: RunningBrowser, targetId: string, work: () => Promise<void>): Promise<void> {
+    const previous = browser.castQueues.get(targetId) ?? Promise.resolve()
+    const next = previous.then(work).catch(ignore).finally(() => {
+      if (browser.castQueues.get(targetId) === next) browser.castQueues.delete(targetId)
+    })
+    browser.castQueues.set(targetId, next)
+    return next
   }
 
-  private async syncCasts(browser: RunningBrowser): Promise<void> {
+  /** Publish the new selection before any picture can arrive. Only Chromium work waits in line. */
+  private async refreshCasts(browser: RunningBrowser): Promise<void> {
     if (this.running.get(browser.key) !== browser) return
     const wanted = new Set<string>()
-    const moved: Viewer[] = []
+    const moved = new Map<string, Viewer[]>()
     for (const viewer of browser.viewers) {
       const target = this.watchedTarget(browser, viewer.scope)
       if (target) wanted.add(target)
-      if (viewer.watching !== target) {
-        viewer.watching = target
-        moved.push(viewer)
-      }
-    }
-    for (const targetId of [...browser.casts.keys()]) if (!wanted.has(targetId)) await this.stopCast(browser, targetId)
-    for (const targetId of wanted) if (!browser.casts.has(targetId)) await this.startCast(browser, targetId).catch(ignore)
-    for (const viewer of moved) {
+      if (viewer.watching === target) continue
+      viewer.watching = target
       this.sendState(browser, viewer)
-      const cast = viewer.watching ? browser.casts.get(viewer.watching) : undefined
-      if (!cast || !viewer.watching) continue
-      viewer.send({ t: 'loading', value: cast.loading })
-      if (browser.crashed.has(viewer.watching)) viewer.send(PAGE_CRASHED)
-      await this.sendStill(browser, viewer.watching, [viewer]).catch(ignore)
+      if (target) moved.set(target, [...(moved.get(target) ?? []), viewer])
     }
+    for (const targetId of browser.casts.keys()) {
+      if (wanted.has(targetId)) continue
+      this.queueCast(browser, targetId, async () => {
+        if (![...browser.viewers].some((viewer) => viewer.watching === targetId)) await this.stopCast(browser, targetId)
+      }).catch(ignore)
+    }
+    await Promise.all([...wanted].map((targetId) => {
+      const arrivals = moved.get(targetId)
+      if (!arrivals && (browser.casts.has(targetId) || browser.castQueues.has(targetId))) return
+      return this.queueCast(browser, targetId, async () => {
+        const watched = () => [...browser.viewers].some((viewer) => viewer.watching === targetId)
+        if (!watched()) return
+        if (!browser.casts.has(targetId)) await this.startCast(browser, targetId)
+        if (!watched()) return this.stopCast(browser, targetId)
+        const cast = browser.casts.get(targetId)
+        if (!cast) return
+        const viewers = arrivals ?? [...browser.viewers]
+        for (const viewer of viewers) {
+          if (viewer.watching !== targetId || !browser.viewers.has(viewer)) continue
+          viewer.send({ t: 'loading', value: cast.loading })
+          if (browser.crashed.has(targetId)) viewer.send(PAGE_CRASHED)
+        }
+        // A still is a fallback for a page that never repaints, never a prerequisite for input.
+        this.sendStill(browser, targetId, viewers).catch(ignore)
+      })
+    }))
   }
 
-  /**
-   * Each step is bounded: casts run one after the other, and a command a page never answers (a
-   * screenshot of a tab that stopped drawing) held every later view change behind it.
-   */
   private async startCast(browser: RunningBrowser, targetId: string): Promise<void> {
     // To the front, as a click on a tab does: a tab behind another in its window draws nothing.
     // Sillage opens tabs in windows of their own, but a page's `target=_blank` shares its opener's.
     await withTimeout(browser.cdp.send('Target.activateTarget', { targetId }), CAST_STEP_MS).catch(ignore)
     const { sessionId } = await withTimeout(browser.cdp.send<{ sessionId: string }>('Target.attachToTarget', { targetId, flatten: true }), CAST_STEP_MS)
     // A new tab starts idle; page events say when it loads.
-    const cast: Cast = { sessionId, loading: false, viewport: null }
+    const cast: Cast = { sessionId, loading: false, revision: 0, viewport: null }
     browser.casts.set(targetId, cast)
     // A crashed page answers neither: they wait for the next one (`reviveCast`).
     if (browser.crashed.has(targetId)) return
@@ -1696,7 +1718,7 @@ export class BrowserManager {
       await browser.cdp.send('Page.enable', {}, cast.sessionId)
       await this.redraw(browser, targetId, cast)
     }
-    browser.castQueue = browser.castQueue.then(() => withTimeout(revive(), CAST_STEP_MS)).catch(ignore)
+    this.queueCast(browser, targetId, () => withTimeout(revive(), CAST_STEP_MS)).catch(ignore)
   }
 
   /** Lays a watched tab out at the size of its cast, and sends its frames at that size. */
@@ -1705,7 +1727,7 @@ export class BrowserManager {
     // A page fitted to a large view must not arrive shrunk to 1600 pixels.
     await browser.cdp.send('Page.stopScreencast', {}, cast.sessionId).catch(ignore)
     await browser.cdp.send('Page.startScreencast', screencastOptions(cast), cast.sessionId)
-    await this.sendStill(browser, targetId, browser.viewers)
+    this.sendStill(browser, targetId, browser.viewers).catch(ignore)
   }
 
   /**
@@ -1716,13 +1738,14 @@ export class BrowserManager {
   private async sendStill(browser: RunningBrowser, targetId: string, viewers: Iterable<Viewer>): Promise<void> {
     const cast = browser.casts.get(targetId)
     if (!cast || browser.crashed.has(targetId)) return
-    const { sessionId } = cast
+    const { sessionId, revision } = cast
     await withTimeout(browser.cdp.send('Runtime.evaluate', { expression: NEXT_FRAMES, awaitPromise: true }, sessionId), 1000).catch(ignore)
+    if (browser.casts.get(targetId) !== cast || revision !== cast.revision) return
     const shot = await withTimeout(browser.cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 70 }, sessionId), CAST_STEP_MS)
     const size = await withTimeout(browser.cdp.send<{ result: { value?: unknown } }>('Runtime.evaluate', { expression: '[innerWidth, innerHeight]', returnByValue: true }, sessionId), CAST_STEP_MS)
     const [width, height] = Array.isArray(size.result.value) ? size.result.value as [number, number] : [cast.viewport?.width ?? 1280, cast.viewport?.height ?? 800]
-    if (browser.casts.get(targetId) !== cast) return
-    for (const viewer of viewers) if (viewer.watching === targetId) viewer.send({ t: 'frame', data: shot.data, width, height })
+    if (browser.casts.get(targetId) !== cast || revision !== cast.revision || browser.crashed.has(targetId)) return
+    for (const viewer of viewers) if (viewer.watching === targetId && browser.viewers.has(viewer)) viewer.send({ t: 'frame', targetId, data: shot.data, width, height })
   }
 
   private async stopCast(browser: RunningBrowser, targetId: string): Promise<void> {
@@ -1765,6 +1788,7 @@ export class BrowserManager {
   private async reportEditable(browser: RunningBrowser, sessionId: string, viewer: Viewer): Promise<void> {
     await delay(60)
     const result = await browser.cdp.send<{ result: { value?: unknown } }>('Runtime.evaluate', { expression: EDITABLE_FOCUS, returnByValue: true }, sessionId)
+    if (this.castOfSession(browser, sessionId)?.targetId !== viewer.watching) return
     viewer.send({ t: 'editable', value: result.result.value === true })
   }
 
@@ -1783,7 +1807,7 @@ export class BrowserManager {
   }
 
   /** A viewer's command, in the scope it watches. */
-  private async handle(browser: RunningBrowser, message: BrowserClientMessage, viewer: Viewer): Promise<void> {
+  private async handle(browser: RunningBrowser, message: Exclude<BrowserClientMessage, { t: 'open' | 'copy' }>, viewer: Viewer): Promise<void> {
     const scope = viewer.scope
     const view = this.scope(browser, scope)
     if (message.t === 'control') {
@@ -1798,15 +1822,6 @@ export class BrowserManager {
       if (message.targetId && !this.visibleTabs(browser, scope).includes(message.targetId)) return
       view.pinned = message.targetId
       await this.refreshCasts(browser)
-      this.broadcastState(browser)
-      return
-    }
-    if (message.t === 'viewport') {
-      const targetId = viewer.watching
-      const cast = targetId ? browser.casts.get(targetId) : undefined
-      if (!cast || !targetId) return
-      cast.viewport = message.size
-      if (!browser.crashed.has(targetId)) await this.redraw(browser, targetId, cast)
       return
     }
     if (message.t === 'newTab') {
@@ -1815,8 +1830,8 @@ export class BrowserManager {
       // The conversation's from the start: its agent sees the page being prepared for it.
       if (scope !== PROFILE_SCREEN) this.giveTab(browser, targetId, scope)
       if (message.url && scope !== PROFILE_SCREEN) this.notePrepared(scope, targetId, url)
-      view.pinned = targetId
       this.takeControl(browser, viewer)
+      view.pinned = targetId
       await this.refreshCasts(browser)
       this.broadcastState(browser)
       return
@@ -1828,9 +1843,22 @@ export class BrowserManager {
       await browser.cdp.send('Target.closeTarget', { targetId: message.targetId })
       return
     }
-    await this.refreshCasts(browser)
+    // A popup can take focus between a click and its arrival, or while the tab attaches.
     const targetId = viewer.watching
+    if (message.watching !== undefined && message.watching !== targetId) return
+    const pending = targetId && browser.castQueues.get(targetId)
+    if (pending) await pending
+    if (viewer.watching !== targetId || !browser.viewers.has(viewer)) return
     const cast = targetId ? browser.casts.get(targetId) : undefined
+    if (message.t === 'viewport') {
+      if (!cast || !targetId) return
+      const size = message.size
+      if (cast.viewport?.width === size?.width && cast.viewport?.height === size?.height && cast.viewport?.scale === size?.scale) return
+      cast.viewport = size
+      cast.revision++
+      if (!browser.crashed.has(targetId)) await this.redraw(browser, targetId, cast)
+      return
+    }
     if (!cast || !targetId) throw new Error('No tab to act on.')
     // Nothing answers in a crashed page: only loading one brings it back.
     if (browser.crashed.has(targetId) && !LOADS.has(message.t)) return
@@ -2015,7 +2043,6 @@ export class BrowserManager {
    * when one is focused (never a password's), else the page's.
    */
   private async selectedText(browser: RunningBrowser, viewer: Viewer): Promise<string> {
-    await this.refreshCasts(browser)
     const cast = viewer.watching ? browser.casts.get(viewer.watching) : undefined
     if (!cast || !viewer.watching || browser.crashed.has(viewer.watching)) return ''
     const result = await browser.cdp.send<{ result: { value?: unknown } }>('Runtime.evaluate', { expression: SELECTION, returnByValue: true }, cast.sessionId)
@@ -2069,7 +2096,7 @@ export class BrowserManager {
 
   /** What a viewer sees: its scope's tabs, who has the hand there, whether its agent is at work. */
   private sendState(browser: RunningBrowser, viewer: Viewer): void {
-    viewer.send({ t: 'state', browser: this.toDto(browser, viewer), watching: this.watchedTarget(browser, viewer.scope) })
+    viewer.send({ t: 'state', browser: this.toDto(browser, viewer), watching: viewer.watching })
   }
 
   /**
@@ -2120,7 +2147,7 @@ export class BrowserManager {
 
 /**
  * Detached browser work (screencast switches, idle closes) must never reject unhandled: that would
- * stop the daemon. A failed switch only leaves the view on its previous frame.
+ * stop the daemon.
  */
 function ignore(): void {}
 

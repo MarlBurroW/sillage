@@ -3,11 +3,12 @@ import { CSS } from '@dnd-kit/utilities'
 import { ArrowDown, ArrowUp, ChevronDown, Copy, CopyPlus, Equal, GripVertical, Hourglass, OctagonAlert, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { AgentConfig, AgentKind, BenchmarkRunDto, ModelListPrice } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { type LineupFacts, formatListPrice } from '../../lib/benchmark-lineup'
 import { RUN_STATUS_LABELS, RUN_TONES } from '../../lib/benchmarks'
 import { DRAG_GRIP } from '../../lib/drag-sensors'
 import { locale, useTranslate } from '../../lib/i18n'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { useAgentSettings } from '../chat/agent-settings'
 import { Button, Field, IconButton, cx, useFinePointer } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
@@ -319,7 +320,7 @@ export function BrokenVariantRow({ shell, agent, label, onRemove }: {
           <span className="w-5 shrink-0 text-right text-xs text-ink-faint tabular-nums">{shell.index + 1}</span>
           <span className="flex w-6 shrink-0 justify-center"><AgentIcon agent={agent} size={16} /></span>
           <div className="flex min-w-0 flex-1 flex-col px-1.5 py-1">
-            <span className="truncate text-sm font-medium text-ink">{label ?? t('benchmark.lineup.invalidTitle', { cli: AGENT_LABELS[agent] })}</span>
+            <span className="truncate text-sm font-medium text-ink">{label ?? t('benchmark.lineup.invalidTitle', { cli: agentLabel(agent) })}</span>
             <span className="flex items-center gap-1.5 text-xs text-critical"><OctagonAlert size={13} className="shrink-0" /><span className="min-w-0">{t('benchmark.lineup.invalid')}</span></span>
           </div>
           <IconButton type="button" size="sm" label={t('benchmark.form.removeVariant')} onClick={onRemove}><Trash2 size={15} /></IconButton>
@@ -369,7 +370,7 @@ function FrozenSettings({ agent, segments, technicalLabel }: { agent: AgentKind;
   const t = useTranslate()
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <p className="text-ink-soft">{[AGENT_LABELS[agent], ...segments].join(' · ')}</p>
+      <p className="text-ink-soft">{[agentLabel(agent), ...segments].join(' · ')}</p>
       <p className="font-mono text-xs text-ink-faint">{technicalLabel}</p>
       <p className="text-xs text-ink-faint">{t('benchmark.lineup.frozen')}</p>
     </div>

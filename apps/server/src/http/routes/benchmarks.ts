@@ -3,7 +3,7 @@ import { realpath, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { BENCHMARK_PREVIEW_PREFIX, BENCHMARK_SHARE_PREFIX, BENCHMARK_SLIDES_FILE, benchmarkInputIsImage, benchmarkShareOptionsSchema, publishBenchmarkShareBodySchema, createBenchmarkBodySchema, updateBenchmarkSettingsBodySchema, updateBenchmarkLineupBodySchema, updateBenchmarkComparisonsBodySchema, rateBenchmarkRunBodySchema, followUpBenchmarkRunsBodySchema, type BenchmarkDto, type BenchmarkShareOptions } from '@sillage/protocol'
+import { BENCHMARK_PREVIEW_PREFIX, BENCHMARK_SHARE_PREFIX, BENCHMARK_SLIDES_FILE, UNREADABLE_HEADER, benchmarkInputIsImage, benchmarkShareOptionsSchema, publishBenchmarkShareBodySchema, createBenchmarkBodySchema, updateBenchmarkSettingsBodySchema, updateBenchmarkLineupBodySchema, updateBenchmarkComparisonsBodySchema, rateBenchmarkRunBodySchema, followUpBenchmarkRunsBodySchema, type BenchmarkDto, type BenchmarkShareOptions } from '@sillage/protocol'
 import { PREVIEW_POLICY, previewType } from '../../benchmarks/deliverables.js'
 import type { BenchmarkRunner } from '../../benchmarks/runner.js'
 import { BenchmarkShares } from '../../benchmarks/share.js'
@@ -23,9 +23,9 @@ import { detach } from '../../detach.js'
 export function registerBenchmarkRoutes(app: FastifyInstance, ctx: AppContext, runner: BenchmarkRunner): void {
   const shares = new BenchmarkShares(ctx, runner)
 
-  app.get('/api/benchmarks', async (request): Promise<BenchmarkDto[]> => {
+  app.get('/api/benchmarks', async (request, reply): Promise<BenchmarkDto[]> => {
     const user = requireUser(request)
-    return runner.list(user.id)
+    return runner.list(user.id, (count) => reply.header(UNREADABLE_HEADER, count))
   })
 
   app.post('/api/benchmarks', async (request, reply) => {

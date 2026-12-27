@@ -5,6 +5,7 @@ import type { PermissionItem } from '../../lib/chat-fold'
 import { decidePermission } from '../../lib/conversations'
 import { proposedFiles } from '../../lib/edit-files'
 import { useTranslate } from '../../lib/i18n'
+import { ownChoices } from '../../lib/permission-choices'
 import { permissionQuestion } from '../../lib/permission-question'
 import { usePhoneLayout } from '../../lib/viewport'
 import { EditDiff } from '../tools/EditDiff'
@@ -22,11 +23,12 @@ export function PermissionPrompt({
   canDecide: boolean
 }) {
   const t = useTranslate()
-  const { answer, button, error } = useRequestAnswer<'once' | 'session' | 'deny'>()
+  const { answer, button, error } = useRequestAnswer<string>()
   const pending = permission.status === 'pending'
-  const summary = summarizeInput(permission.input)
   // Only the approvals the CLI can keep: a session button it would apply once misleads.
   const offered = offeredApprovals(permission.suggestions)
+  const choices = permission.exact ? ownChoices(permission.suggestions, t) : null
+  const chosen = choices?.find(({ id }) => id === permission.option)?.label
   // On a phone the card asks in one short sentence, and shows what would be written.
   const phone = usePhoneLayout()
   const question = phone && pending ? permissionQuestion(permission) : null
@@ -45,8 +47,8 @@ export function PermissionPrompt({
       title={question ? t(question.key, question.vars) : permission.title ?? t(pending ? 'permission.title.pending' : 'permission.title.past', { tool: permission.toolName })}
       detail={question ? question.said.length > 0 ? question.said.map((line) => <span key={line}>{line}</span>) : null : permission.description}
       // Why it asks despite the session's mode, in the CLI's words: a safety check that bypass mode
-      // does not lift otherwise looks like a bug.
-      info={permission.reason}
+      // does not lift otherwise looks like a bug. An added agent gives none, but may keep the answer.
+      info={permission.reason ?? (choices?.some(({ scope }) => scope === 'always') ? t('permission.agentKeeps') : null)}
       pending={pending}
       canAnswer={canDecide}
       outcome={permission.status === 'pending' ? null : { label: STATUS_LABEL[permission.status], positive: permission.status === 'allowed' }}
@@ -57,12 +59,20 @@ export function PermissionPrompt({
           <p className="mb-1.5 font-mono type-13 [overflow-wrap:anywhere] text-ink-soft" data-selectable>{file.path}</p>
           <EditDiff path={file.path} hunks={file.hunks} />
         </div>
-      )) : summary ? (
-        <ClampedBlock max={question ? '20rem' : '10rem'} title={permission.title ?? permission.toolName} decisive={pending} className="sg-request-well mt-2.5 p-2 font-mono text-xs phone:mt-3 phone:px-3.5 phone:py-3 phone:type-13 phone:leading-[1.6]">
-          <HighlightedCode code={summary.content} language={summary.language} wrap className="overflow-visible!" />
-        </ClampedBlock>
+      )) : <CallSubject permission={permission} max={choices ? '24rem' : question ? '20rem' : '10rem'} />}
+      {chosen && chosen !== t('permission.allow') && chosen !== t('permission.deny') ? <p className="mt-2 wrap-anywhere text-sm text-ink-soft" data-request-answer>{chosen}</p> : null}
+      {pending && canDecide && choices ? (
+        // On a phone a main answer in the agent's own words takes the first line alone.
+        <RequestActions long={choices[0]!.label !== t('permission.allow')}>
+          {choices.map(({ id, label, scope, behavior }, index) => (
+            <Button key={id} size="wrap" variant={behavior === 'deny' ? 'danger' : scope === 'once' && index === 0 ? 'primary' : 'secondary'} {...button(id)}
+              onClick={() => void answer(id, () => decidePermission(conversationId, permission.id, behavior === 'allow' ? 'allowed' : 'denied', scope, id || undefined))}>
+              <span className="min-w-0 wrap-anywhere whitespace-normal">{label}</span>
+            </Button>
+          ))}
+        </RequestActions>
       ) : null}
-      {pending && canDecide ? (
+      {pending && canDecide && !choices ? (
         <RequestActions long={!offered.once}>
           {offered.once ? (
             <Button size="sm" {...button('once')} onClick={() => void answer('once', () => decidePermission(conversationId, permission.id, 'allowed', 'once'))}>
@@ -83,13 +93,29 @@ export function PermissionPrompt({
   )
 }
 
+/** What a call is about. */
+function CallSubject({ permission: { input, title, toolName, status }, max }: { permission: PermissionItem; max: `${number}rem` }) {
+  const t = useTranslate()
+  const summary = summarizeInput(input)
+  if (summary) {
+    return (
+      <ClampedBlock max={max} title={title ?? toolName} decisive={status === 'pending'} className="sg-request-well mt-2.5 p-2 font-mono text-xs phone:mt-3 phone:px-3.5 phone:py-3 phone:type-13 phone:leading-[1.6]">
+        <HighlightedCode code={summary.content} language={summary.language} wrap className="overflow-visible!" />
+      </ClampedBlock>
+    )
+  }
+  // An added agent may ask without a word of what for: whoever answers must know it.
+  return input === null ? <p className="mt-2 text-xs text-ink-soft phone:type-13">{t('permission.unsaid')}</p> : null
+}
+
 /**
  * Call identity: command, path, or URL, otherwise full input JSON. Carry language to avoid
  * JSON-highlighting commands.
  */
 export function summarizeInput(input: unknown): { content: string; language: string } | null {
   if (input === null || input === undefined) return null
-  if (typeof input === 'string') return { content: input, language: '' }
+  // An added agent's own words, or the change or the arguments it asks for.
+  if (typeof input === 'string') return { content: input, language: input.startsWith('diff --git ') ? 'diff' : input.startsWith('{') ? 'json' : '' }
 
   const fields = input as Record<string, unknown>
   if (typeof fields.command === 'string' && fields.command.length > 0) {

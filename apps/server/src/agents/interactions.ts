@@ -6,6 +6,7 @@ import type {
   PlanFollowUpOption,
 } from '@sillage/protocol'
 import { offeredApprovals } from '@sillage/protocol'
+import { badRequest } from '../errors.js'
 import type {
   ElicitationAnswer,
   PermissionDecision,
@@ -24,6 +25,8 @@ export const PERMISSION_SUGGESTIONS: PermissionOption[] = [
 /** Permission request details shown beyond tool names. */
 export interface PermissionDetails {
   suggestions?: PermissionOption[]
+  /** The suggestions are the agent's own choices: the answer is exactly one of them, never one close to it. */
+  exact?: true
   toolName: string
   input: unknown
   /** CLI-provided labels when available, otherwise null. */
@@ -44,10 +47,29 @@ export interface ElicitationDetails {
   title: string | null
 }
 
+/**
+ * What an answer stands for in a request; null when it names no choice of an `exact` one, or several.
+ * There, a scope means that very scope: a session is never answered with a choice the agent keeps for
+ * longer, nor the first of two picked for whoever answers.
+ */
+function settled({ exact, suggestions = PERMISSION_SUGGESTIONS }: PermissionDetails, { option, ...answer }: PermissionDecision): PermissionDecision | null {
+  if (!exact) {
+    // A wider scope the request did not offer (an API client, an old tab) is recorded as the once
+    // the CLI will actually apply, so the journal does not promise an approval that lasts longer.
+    if (answer.decision !== 'allowed' || answer.scope === 'once') return answer
+    const scope = !offeredApprovals(suggestions).session ? 'once' : suggestions.some((choice) => choice.behavior === 'allow' && choice.scope === answer.scope) ? answer.scope : 'session'
+    return { ...answer, scope }
+  }
+  const behavior = answer.decision === 'allowed' ? 'allow' : 'deny'
+  const named = suggestions.filter((choice) => choice.behavior === behavior && (option === undefined ? choice.scope === answer.scope : choice.id === option))
+  if (named.length === 1) return { ...answer, scope: named[0]!.scope, option: named[0]!.id }
+  // Refusing stays possible whatever the choices: the agent then learns that none was made.
+  return answer.decision === 'denied' && answer.scope === 'once' && option === undefined ? answer : null
+}
+
 /** Pending user requests and their shared lifecycle. Permissions, questions, elicitations and plans emit `*.requested`, enter `awaiting_input` when blocking, retain native response callbacks, then emit `*.resolved`, respond and return to `running` (`idle` with no turn open) once no blocking requests remain. Runner shutdown expires everything so CLIs never await impossible answers. Runners previously duplicated this except response payloads; now each supplies only `respond`. Null responses mean expiry without decisions. */
 export class PendingInteractions {
-  /** Native callbacks, and whether the request offered an approval wider than once. */
-  private readonly permissions = new Map<string, { respond: (decision: PermissionDecision | null) => void; widerScope: boolean }>()
+  private readonly permissions = new Map<string, { details: PermissionDetails; respond: (decision: PermissionDecision | null) => void }>()
   private readonly questions = new Map<string, (answer: QuestionAnswer | null) => void>()
   private readonly nonBlocking = new Set<string>()
   private readonly questionDefinitions = new Map<string, AgentQuestion[]>()
@@ -79,14 +101,13 @@ export class PendingInteractions {
     // the id, in the order an answer from the card would come.
     const automatic = this.ctx.autoPermission?.(details.toolName) ?? null
     if (automatic) {
-      queueMicrotask(() => respond(automatic))
+      queueMicrotask(() => respond(settled(details, automatic)))
       return randomUUID()
     }
     // The journal is the only record of the request: what is pending is read back from it
     // (`EventLog.openPrompts`), and the runner's map below holds who listens for the answer.
     const requestId = randomUUID()
-    const suggestions = details.suggestions ?? PERMISSION_SUGGESTIONS
-    this.permissions.set(requestId, { respond, widerScope: offeredApprovals(suggestions).session })
+    this.permissions.set(requestId, { details, respond })
     this.ctx.setStatus('awaiting_input')
     this.ctx.emit({
       type: 'permission.requested',
@@ -97,27 +118,26 @@ export class PendingInteractions {
       description: details.description ?? null,
       displayName: details.displayName ?? null,
       ...(details.reason ? { reason: details.reason } : {}),
-      suggestions,
+      suggestions: details.suggestions ?? PERMISSION_SUGGESTIONS,
+      ...(details.exact ? { exact: true } : {}),
     })
     return requestId
   }
 
+  /** Throws when the answer names no choice of an `exact` request: it stays open, for one that does. */
   resolvePermission(requestId: string, answer: PermissionDecision): boolean {
     const pending = this.permissions.get(requestId)
     if (!pending) return false
+    const { details, respond } = pending
+    const decision = settled(details, answer)
+    if (!decision) {
+      // Quoted: a name or an ID could otherwise pass for another choice.
+      const choices = (details.suggestions ?? []).map(({ id, label }) => `${JSON.stringify(label)} (${JSON.stringify(id)})`).join(' · ')
+      throw badRequest('permission_choice_unavailable', 'The agent offers no such answer, and still waits. Its choices: {choices}.', { choices })
+    }
     this.permissions.delete(requestId)
-    const { respond, widerScope } = pending
-    // A wider scope the request did not offer (an API client, an old tab) is recorded as the once
-    // the CLI will actually apply, so the journal does not promise an approval that lasts longer.
-    const decision = answer.decision === 'allowed' && answer.scope !== 'once' && !widerScope ? { ...answer, scope: 'once' as const } : answer
 
-    this.ctx.emit({
-      type: 'permission.resolved',
-      requestId,
-      decision: decision.decision,
-      scope: decision.scope,
-      decidedBy: decision.decidedBy,
-    })
+    this.ctx.emit({ type: 'permission.resolved', requestId, ...decision })
     respond(decision)
     this.refreshStatus()
     return true

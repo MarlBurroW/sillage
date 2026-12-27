@@ -1,5 +1,5 @@
-import { agentKindSchema, projectHandle, SESSION_QUERY_KEYS, SESSION_QUERY_VALUES, type ProjectDto, type QueryProblem, type SessionQueryKey } from '@sillage/protocol'
-import { AGENT_LABELS } from '../AgentIcon'
+import { projectHandle, SESSION_QUERY_KEYS, SESSION_QUERY_VALUES, type AgentKind, type ProjectDto, type QueryProblem, type SessionQueryKey } from '@sillage/protocol'
+import { agentLabel, agentList } from '../../lib/agent-identities'
 import type { MessageKey } from '../../lib/i18n'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
@@ -22,12 +22,15 @@ export const PROBLEM_LABELS: Record<QueryProblem, MessageKey> = {
 
 interface QueryValue { value: string; label: string }
 
-/** Values offered for a key, with labels in the interface language. */
-export function keyValues(key: SessionQueryKey, projects: readonly ProjectDto[], t: Translate): QueryValue[] {
+/**
+ * Values offered for a key, with labels in the interface language. `written` are those a query holds:
+ * an agent turned off or removed since is no longer offered, and a saved filter still names it.
+ */
+export function keyValues(key: SessionQueryKey, projects: readonly ProjectDto[], t: Translate, written: readonly string[] = []): QueryValue[] {
   switch (key) {
     case 'is': return SESSION_QUERY_VALUES.is.map((value) => ({ value, label: t(IS_LABELS[value]) }))
     case 'project': return projects.map((project) => ({ value: projectHandle(project.name), label: project.name }))
-    case 'cli': return agentKindSchema.options.map((value) => ({ value, label: AGENT_LABELS[value] }))
+    case 'cli': return [...new Set([...agentList(), ...(written as AgentKind[])])].map((value) => ({ value, label: agentLabel(value) }))
     case 'worktree': return SESSION_QUERY_VALUES.worktree.map((value) => ({
       value,
       label: value === 'any' ? t('wall.worktree.any') : value === 'none' ? t('wall.worktree.none') : t(`worktrees.state.${value}`),

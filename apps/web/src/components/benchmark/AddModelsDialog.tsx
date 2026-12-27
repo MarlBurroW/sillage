@@ -1,13 +1,14 @@
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { defaultConfigFor, shortModelName, type AgentAvailabilityDto, type AgentConfig, type AgentKind } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { useAgentModels } from '../../lib/agents'
 import { formatListPrice, newRowKey, withCatalogModel, type LineupRow } from '../../lib/benchmark-lineup'
 import { locale, useTranslate } from '../../lib/i18n'
 import { matchesModelQuery } from '../../lib/model-search'
 import { formatContextWindow, formatCount } from '../../lib/format'
 import { fieldAttributes } from '../../lib/field-kind'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { Banner, Button, Segmented, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
 
@@ -69,10 +70,11 @@ export function AddModelsDialog({ rows, availability, remaining, defaults, onAdd
         <Sheet.Body className="flex flex-col gap-3 px-4 py-3 sm:px-5">
           {installed.length > 1 ? (
             <Segmented
+              wrap
               label={t('draft.cli.legend')}
               value={agent}
               onChange={change}
-              options={installed.map((value) => ({ value, label: AGENT_LABELS[value], icon: <AgentIcon agent={value} size={15} />, text: AGENT_LABELS[value] }))}
+              options={installed.map((value) => ({ value, label: agentLabel(value), icon: <AgentIcon agent={value} size={15} />, text: agentLabel(value) }))}
             />
           ) : null}
           {none ? <Banner tone="caution">{t('benchmark.lineup.addModels.noCli')}</Banner>
@@ -86,7 +88,9 @@ export function AddModelsDialog({ rows, availability, remaining, defaults, onAdd
                       className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none focus-visible:outline-2 focus-visible:outline-accent" />
                   </label>
                 ) : null}
-                {shown.length === 0 ? <p className="px-3 py-4 text-sm text-ink-faint">{t('composer.settings.noMatch')}</p> : null}
+                {shown.length === 0 ? (
+                  <p className="px-3 py-4 text-sm text-ink-faint">{models.length === 0 ? t('acp.benchmark.noModels', { agent: agentLabel(agent) }) : t('composer.settings.noMatch')}</p>
+                ) : null}
                 <ul className="flex flex-col divide-y divide-line rounded-lg border border-line empty:hidden" data-add-models-list>
                   {shown.map((model) => {
                     const checked = picked.includes(model.value)

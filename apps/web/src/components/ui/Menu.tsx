@@ -248,7 +248,7 @@ export function itemClass(tone: 'neutral' | 'critical'): string {
 }
 export const separatorClass = 'my-1 h-px bg-line'
 /** `sg-menu` grows it from its trigger on touch (styles/touch.css). */
-export const menuClass = 'sg-menu z-50 max-w-[calc(100vw-1rem)] rounded-lg border border-line p-1 surface shadow-pop'
+export const menuClass = 'sg-menu z-50 max-w-[min(calc(100vw-1rem),var(--radix-popper-available-width))] rounded-lg border border-line p-1 surface shadow-pop'
 export const menuScrollClass = 'max-h-[var(--radix-popper-available-height)] overflow-x-hidden overflow-y-auto overscroll-contain'
 export const subTriggerClass = cx(rowClass, neutralClass, 'data-[state=open]:bg-accent-wash data-[state=open]:text-ink')
 export const subContentClass = cx(menuClass, 'max-h-[min(24rem,var(--radix-popper-available-height))] min-w-48 overflow-y-auto')

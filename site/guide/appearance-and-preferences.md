@@ -28,7 +28,7 @@ Open **Settings › Appearance**. Six tabs split the page: **Interface**, **Read
 
 The **Appearance** entry of the rail opens a short panel over the page, so you see each change on the conversation behind it. It waits in the rail's **More** menu, just above **Settings**, unless you keep it in view ([interface-tour](interface-tour.md#choose-what-stays-in-view)); chosen from the menu, the panel opens beside it. It holds the theme, the **Hue**, **Tint** and **Brightness**, the **Text size** and **Conversation width**, the tool display, the thinking display and the activity indicator. **All appearance settings** opens the full page for the rest.
 
-On a phone, the rail is in the drawer: the entry, or its row in **More**, closes the drawer and opens the panel at the bottom of the screen, with the conversation still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with **Close**.
+On a phone, the entry is in **More**, or in the bar at the bottom when you keep it there, and opens the panel at the bottom of the screen, with the page still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with **Close**.
 
 ### Interface: theme and session list
 

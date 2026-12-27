@@ -47,7 +47,7 @@ import {
   REPO_INSTRUCTION_FILES,
   PERSONAL_INSTRUCTIONS_PREFIX,
   TOPIC_NAME_MAX,
-  agentKindSchema,
+  builtinAgentSchema,
   cardColumnSchema,
   cardRelationKindSchema,
   memoryFileSchema,
@@ -199,10 +199,9 @@ test('card relation kinds and labels in the MCP server agree with the protocol',
 })
 
 test('CLI and board column enums in the MCP server list the protocol values', () => {
-  // Each tool schema writes its own copy: one stale copy refuses a CLI or a column in that tool only.
-  const agents = literalArraysWith('claude')
-  assert.ok(agents.length > 0)
-  for (const values of agents) assert.deepEqual(values, [...agentKindSchema.options])
+  // One list for every tool: a copy in a schema would leave a CLI out of that tool only.
+  assert.deepEqual(literalArraysWith('claude'), [[...builtinAgentSchema.options]])
+  // Column enums are such copies: a stale one refuses a column in its tool.
   const columns = literalArraysWith('in_progress')
   assert.ok(columns.length > 0)
   for (const values of columns) assert.deepEqual(values, [...cardColumnSchema.options])

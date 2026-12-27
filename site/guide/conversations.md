@@ -36,7 +36,7 @@ Starting from a board card suggests the card's worktree, or a branch named after
 
 ### Resume a session started in a terminal
 
-For Claude Code, OpenCode (2.x), Antigravity and Copilot, a draft in the project folder lists the CLI's own earlier sessions under "Or resume a … session". Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.
+For Claude Code, OpenCode (2.x), Antigravity, Copilot and the [added agents](added-agents.md) that can list and reopen their sessions, a draft in the project folder lists the agent's own earlier sessions under "Or resume a … session". Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.
 
 ## Send, queue and steer
 

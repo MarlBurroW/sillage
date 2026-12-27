@@ -2,7 +2,7 @@ import type { Db } from '@sillage/db'
 import {
   AMBIENCE_TINTS,
   WELCOME_SETTINGS,
-  agentKindSchema,
+  builtinAgentSchema,
   withPermissionChoice,
   type Ambience,
   type PermissionChoice,
@@ -55,7 +55,7 @@ export function applyUserSetting(db: Db, userId: string, payload: Record<string,
   if (setting === 'permission') {
     const choice = value as PermissionChoice
     // Every CLI, as on the first-run screen: one installed later starts from the same stance.
-    for (const agent of agentKindSchema.options) writeUserAgentDefault(db, userId, withPermissionChoice(current.agentDefaults[agent], choice))
+    for (const agent of builtinAgentSchema.options) writeUserAgentDefault(db, userId, withPermissionChoice(current.agentDefaults[agent], choice))
     // The recap reads the choice back from the first-run answers.
     writeOnboarding(db, userId, { ...current.onboarding, answers: { ...current.onboarding.answers, permission: choice } })
     return { text: `New conversations now start with the ${value} permission policy, for every CLI. This conversation keeps its own.`, appearance: false }

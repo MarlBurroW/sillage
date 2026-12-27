@@ -46,6 +46,7 @@ Chaque ligne donne **Entrée**, **Sortie**, **Lecture cache**, **Écriture cache
 - Les lectures et écritures de cache sont facturées à leurs propres tarifs, et le prix d’aujourd’hui s’applique aux tokens passés : une correction de prix corrige aussi le passé.
 - Le calcul laisse de côté les paliers de long contexte, le traitement prioritaire et les outils facturés à la requête, comme la recherche web. **Comment c’est calculé**, au bas de la page, le détaille.
 - Un modèle sans prix public voit ses tokens comptés mais n’affiche pas de coût, et un avis le nomme (**Pas de prix public**).
+- Les [agents ajoutés par un administrateur](added-agents.md) ne communiquent pas leurs tokens. L’onglet **CLI** nomme ceux qui ont travaillé, avec **Tokens non communiqués**, et aucun chiffre ne les compte.
 - Juste après une mise à jour, les sessions passées peuvent être encore en cours de lecture, et les chiffres grossissent un moment.
 - Les prix viennent de listes publiques (LiteLLM et models.dev) et d’une copie livrée avec Sillage en secours. La page indique laquelle est utilisée et la date de la dernière vérification. Un administrateur peut cliquer sur **Mettre à jour les prix**.
 

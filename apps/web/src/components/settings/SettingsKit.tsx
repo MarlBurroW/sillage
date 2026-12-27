@@ -1,13 +1,15 @@
 import { ChevronLeft } from 'lucide-react'
 import { createContext, useContext, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { useTranslate } from '../../lib/i18n'
 import { usePhoneBack, useWaitingElsewhere } from '../../lib/phone-nav'
 import { usePhoneLayout } from '../../lib/viewport'
 import { BackLink } from '../BackLink'
 import { BarInfo } from '../phone/PhoneScreen'
-import { Button, Card, IconButton, InfoHint, ScreenButton, ScreenHeader, cx } from '../ui'
+import { Button, Card, IconButton, InfoHint, ScreenButton, ScreenHeader, buttonClass, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
+import { Tooltip } from '../ui/Tooltip'
 
 /**
  * The shared shape of every settings section, so that pages differ by what they hold, not by how
@@ -66,7 +68,7 @@ function SectionHeading({ icon, title, description, detail, hint, badge, action 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 items-center gap-x-2">
           {icon ? <span aria-hidden className="flex shrink-0 items-center">{icon}</span> : null}
-          <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+          <h2 className="min-w-0 text-lg font-semibold tracking-tight break-words">{title}</h2>
           {hint ? <InfoHint label={title}>{hint}</InfoHint> : null}
           {badge}
         </div>
@@ -115,15 +117,20 @@ export function HeaderAction({ icon, label, busy = false, disabled, variant, onC
 }
 
 /** A group's own action, beside its heading: a phone keeps the line for the heading, and the icon says it. */
-export function GroupAction({ icon, label, busy = false, disabled, variant, onClick, ...data }: {
+export function GroupAction({ icon, label, to, busy = false, disabled, variant, onClick, ...data }: {
   icon: ReactNode
   label: string
+  /** Its address: a link. */
+  to?: string
   busy?: boolean
   disabled?: boolean
   variant?: 'primary' | 'secondary' | 'ghost'
-  onClick: () => void
+  onClick?: () => void
 } & Record<`data-${string}`, string | boolean | undefined>) {
   const phone = usePhoneLayout()
+  if (to !== undefined) return phone
+    ? <Tooltip label={label}><Link {...data} to={to} aria-label={label} className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-ink-faint">{icon}</Link></Tooltip>
+    : <Link {...data} to={to} className={buttonClass({ variant, size: 'sm' })}>{icon}{label}</Link>
   if (phone) return <IconButton {...data} label={label} aria-busy={busy || undefined} disabled={busy || disabled} onClick={onClick}>{icon}</IconButton>
   return <Button {...data} size="sm" variant={variant} icon={icon} busy={busy} disabled={disabled} onClick={onClick}>{label}</Button>
 }
@@ -352,6 +359,7 @@ export function FormDialog({
   dirty,
   sticky,
   initialFocus,
+  wide = false,
   children,
 }: {
   open: boolean
@@ -371,6 +379,8 @@ export function FormDialog({
   sticky?: boolean
   /** `field` for a window that is one field to fill: touch screens then open it with the keyboard. */
   initialFocus?: 'rest' | 'field'
+  /** Room for the 80 columns of a terminal, on large screens. */
+  wide?: boolean
   children: ReactNode
 }) {
   const t = useTranslate()
@@ -380,7 +390,7 @@ export function FormDialog({
   }
   return (
     <Sheet.Root open={open} onOpenChange={onOpenChange}>
-      <Sheet.Content busy={busy} dirty={dirty} sticky={sticky} initialFocus={initialFocus}>
+      <Sheet.Content width={wide ? '42rem' : undefined} busy={busy} dirty={dirty} sticky={sticky} initialFocus={initialFocus}>
         {/* No form without a submit: a body with its own form (a sign-in) must not nest in one. */}
         <Body onSubmit={onSubmit ? submit : undefined}>
           <Sheet.Header title={title} hint={hint} busy={busy} />

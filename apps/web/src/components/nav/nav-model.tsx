@@ -6,11 +6,13 @@ import { usePublishAwaiting } from '../../lib/awaiting'
 import { benchmarkState, useBenchmarks, useWaitingRuns } from '../../lib/benchmarks'
 import { useAllConversations } from '../../lib/conversations'
 import { useStatusFeed } from '../../lib/conversation-status'
+import { useFeature } from '../../lib/features'
 import { projectOfSpace, type NavSpace } from '../../lib/nav-space'
 import { useNotificationInbox } from '../../lib/notifications'
 import { projectViewOf, projectViewPath } from '../../lib/project-view'
 import { useProjectVisits } from '../../lib/project-visits'
 import { useProjects, useReorderProjects } from '../../lib/projects'
+import { usePullRequestInbox } from '../../lib/pull-request-inbox'
 import { useLegacyPinMigration } from '../../lib/rail-projects'
 import { automationCounts, scheduleState, useSchedules } from '../../lib/schedules'
 import { useCurrentUser } from '../../lib/session'
@@ -28,6 +30,7 @@ function useModel() {
   const { data: messages = [] } = useNotificationInbox()
   const { data: schedules } = useSchedules()
   const { data: benchmarks } = useBenchmarks()
+  const { data: pulls } = usePullRequestInbox(useFeature('pullRequests'))
   const reorderProjects = useReorderProjects()
   const visits = useProjectVisits(user?.id ?? '')
   useStatusFeed()
@@ -88,6 +91,8 @@ function useModel() {
     benchmarks: { awaiting: waitingRuns.length, running: runningBenchmarks.length, unread: 0 } satisfies ActivityCounts,
     /** Automation runs in progress, and checks awaiting approval. */
     automations: automationCounts(schedules),
+    /** Pull requests awaiting the account's review. */
+    pulls: pulls?.toReview.length ?? 0,
     /** Those that will run again. */
     activeAutomations: (schedules ?? []).filter((task) => !['paused', 'done'].includes(scheduleState(task))).length,
   }

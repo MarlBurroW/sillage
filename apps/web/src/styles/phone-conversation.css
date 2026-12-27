@@ -274,9 +274,17 @@
   .composer-mic {
     order: 2;
   }
+  /* The model, and beside it the mode of an agent that decides alone what it may do. */
   .composer-settings {
+    display: flex;
     order: 3;
     min-width: 0;
+  }
+  /* The two share what the ends leave, and are cut rather than sent to a row of their own. */
+  .composer-settings:has(> .composer-chip + .composer-chip) {
+    flex: 100 1 0;
+    min-width: 9rem;
+    max-width: max-content;
   }
   .composer-gap {
     display: none;
@@ -447,6 +455,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
+    min-width: 0;
     max-width: 100%;
     min-height: 32px;
     padding-inline: 10px;

@@ -31,6 +31,8 @@ const mcp = (state: 'pending' | 'connected'): SillageEvent =>
   ({ type: 'mcp.updated', servers: [{ name: 'docs', state, tools: [], error: null, external: false }] })
 const skills = (...names: string[]): SillageEvent =>
   ({ type: 'skills.updated', skills: names.map((name) => ({ name, description: '' })) })
+const options = (current: string): SillageEvent =>
+  ({ type: 'agent_options.updated', options: [{ id: 'mode', role: 'mode', source: 'config', name: 'Mode', description: null, type: 'select', current, choices: [] }] })
 const turnStart: SillageEvent = { type: 'turn.started' }
 const turnEnd: SillageEvent = {
   type: 'turn.completed', stopReason: 'end_turn', costUsd: 0.01, inputTokens: 1, outputTokens: 1,
@@ -67,8 +69,10 @@ const JOURNAL: SillageEvent[] = [
   chunk('t1', 'de nouveau'),
   diff('q1'),
   skills('s'),
+  options('ask'),
   diff('q1q2'),
   skills('s', 't'),
+  options('code'),
   bash('t3', 'watch'),
   chunk('t3', 'toujours en cours'),
 ]
@@ -155,6 +159,7 @@ test('relecture : ce que la suite rend caduc n’est pas envoyé', () => {
     assert.deepEqual(of('commands.updated').map((event) => event.commands.map((command) => command.name)), [['a', 'b']])
     assert.deepEqual(of('mcp.updated').map((event) => event.servers[0]?.state), ['connected'])
     assert.deepEqual(of('skills.updated').map((event) => event.skills.map((skill) => skill.name)), [['s', 't']])
+    assert.deepEqual(of('agent_options.updated').map((event) => event.options[0]?.current), ['code'])
   } finally { close() }
 })
 

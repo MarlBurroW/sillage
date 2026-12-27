@@ -9,6 +9,7 @@ import { toCookieParam } from './cookie-files.js'
 import { cookiesForDomain, signedInHosts } from './sites.js'
 import { requireAdmin, requireUser } from '../http/require-user.js'
 import { canReadConversation } from '../conversations/access.js'
+import { readStoredConfig } from '../conversations/stored-config.js'
 import { BROWSER_CDP_PREFIX, type BrowserManager } from './manager.js'
 import type { BrowserSigninRequests } from './signin-requests.js'
 import { profilesForSession, setSessionProfile } from './profile-agents.js'
@@ -115,8 +116,9 @@ export function registerBrowserRoutes(
     const user = requireUser(request)
     const body = resolveBrowserSigninBodySchema.parse(request.body)
     if (!canReadConversation(ctx.db, request.params.id, user.id)) throw notFound('conversation_not_found', 'Conversation not found.')
-    const conversation = ctx.db.select({ userId: conversations.userId }).from(conversations).where(eq(conversations.id, request.params.id)).get()
+    const conversation = ctx.db.select({ userId: conversations.userId, config: conversations.config }).from(conversations).where(eq(conversations.id, request.params.id)).get()
     if (conversation?.userId !== user.id) throw forbidden('conversation_write_forbidden', 'Only the conversation owner can write to it.')
+    readStoredConfig('conversation', conversation.config)
     if (!(await browserSignins?.resolve(request.params.id, request.params.requestId, body.outcome))) throw notFound('browser_signin_not_found', 'This request is no longer open.')
     return reply.status(204).send()
   })
@@ -183,10 +185,12 @@ export function registerBrowserRoutes(
     if (!cookies) throw conflict('browser_closed', 'This browser is not open.')
     const chosen = cookies.filter((cookie) => body.domains.some((domain) => cookiesForDomain(domain, [cookie]).length > 0))
     const params = chosen.map((cookie) => toCookieParam(cookie)).filter((param) => param !== null)
-    const url = browsers.watchedUrl(conversationId)
     const { imported } = await browsers.importCookies(body.profileId, params)
     // Followed and listed at once, as a sign-in made in the profile itself would be.
     await browsers.sites.discover(body.profileId).catch(() => [])
+    // A redirect can set its cookie while the tab still shows about:blank. Read the
+    // address at the handoff, once the destination profile has opened and imported it.
+    const url = browsers.watchedUrl(conversationId)
     setSessionProfile(ctx.db, browsers, conversationId, body.profileId)
     await browsers.openFor({ kind: 'profile', profileId: body.profileId }, conversationId, url ?? undefined).catch(() => {})
     return { profileId: body.profileId, imported }

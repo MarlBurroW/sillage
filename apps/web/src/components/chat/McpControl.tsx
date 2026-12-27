@@ -2,9 +2,10 @@ import { TooltipButton } from '../ui/Tooltip'
 import { KeyRound, PlugZap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import type { McpServer, McpServerStatus } from '@sillage/protocol'
+import { BUILTIN_MCP_SERVER_NAME, type McpServer, type McpServerStatus } from '@sillage/protocol'
 import { translate, useTranslate } from '../../lib/i18n'
 import { useMcpOAuth, usesOAuth } from '../../lib/mcp'
+import { MCP_STATE_ICONS, MCP_STATE_LABELS, MCP_STATE_TONES } from '../mcp-server-state'
 import { Menu, MenuCheckboxItem, MenuLabel, MenuSeparator, cx } from '../ui'
 import { toolButtonClass } from './composer-buttons'
 
@@ -40,6 +41,11 @@ export interface McpControlProps {
   /** Null for Codex, which has no configurable isolation. */
   strict: boolean | null
   onStrictChange: (strict: boolean) => void
+  /**
+   * An added agent accepts servers it may never start, and does not say so: each row states what is
+   * known, and none counts as loaded.
+   */
+  unconfirmed?: boolean
   disabled?: boolean
 }
 
@@ -53,6 +59,7 @@ export function McpControl({
   onSillageChange,
   strict,
   onStrictChange,
+  unconfirmed = false,
   disabled = false,
   narrow = false,
 }: McpControlProps) {
@@ -66,6 +73,10 @@ export function McpControl({
   const global = servers.filter((server) => server.projectId === null)
   const ofProject = servers.filter((server) => server.projectId !== null)
   const toolsByName = new Map(inventory.map((server) => [server.name, server.tools.length]))
+  const stateOf = (name: string) => {
+    const status = unconfirmed ? inventory.find((server) => server.name === name) : undefined
+    return status ? <ServerState status={status} /> : null
+  }
   const oauth = useMcpOAuth()
   // Servers this conversation would receive but cannot until the account signs in.
   const signInNeeded = servers.filter((server) => server.enabled && usesOAuth(server) && !oauth.connected(server.id)
@@ -94,6 +105,7 @@ export function McpControl({
               <span className="text-[0.6875rem] text-ink-faint">
                 {t('composer.mcp.builtin.hint')}
               </span>
+              {stateOf(BUILTIN_MCP_SERVER_NAME)}
             </span>
           </CheckboxItem>
           <Separator />
@@ -113,9 +125,10 @@ export function McpControl({
               onCheckedChange={(checked) => toggle(server.id, checked)}
               disabled={disabled || !server.enabled}
             >
-              <span className="flex min-w-0 flex-1 items-baseline gap-2">
+              <span className={cx('flex min-w-0 flex-1 items-baseline gap-x-2', unconfirmed && 'flex-wrap')}>
                 <span className="min-w-0 truncate">{server.name}</span>
                 <ToolCount count={toolsByName.get(server.name)} />
+                {stateOf(server.name)}
               </span>
             </CheckboxItem>
           ))}
@@ -131,10 +144,11 @@ export function McpControl({
           {ofProject.map((server) => (
             <div
               key={server.id}
-              className={cx('flex items-baseline gap-2 rounded-md px-2.5 py-1.5 text-sm', server.enabled ? 'text-ink' : 'text-ink-faint line-through')}
+              className={cx('flex items-baseline gap-x-2 rounded-md px-2.5 py-1.5 text-sm', unconfirmed && 'flex-wrap', server.enabled ? 'text-ink' : 'text-ink-faint line-through')}
             >
               <span className="min-w-0 flex-1 truncate">{server.name}</span>
               <ToolCount count={toolsByName.get(server.name)} />
+              {stateOf(server.name)}
             </div>
           ))}
           <p className="px-2.5 pb-1 text-[0.6875rem] text-ink-faint">{t('composer.mcp.project.hint')}</p>
@@ -211,9 +225,9 @@ export function McpControl({
 
   // Icon/count badge rather than named selector: inventory is glanceable and needs less space than
   // per-turn settings.
-  const configured = configuredServers({ selected, sillage, strict })
-  const summary = mcpSummary(configured, inventory.length)
-  const count = mcpCount({ selected, sillage, strict, inventory })
+  const known = { selected, sillage, strict, inventory, unconfirmed }
+  const summary = mcpSummary(configuredServers(known), loadedServers(known))
+  const count = mcpCount(known)
 
   if (presentation === 'panel') return <div>{items}</div>
 
@@ -242,18 +256,27 @@ export function McpControl({
   )
 }
 
+type Counted = Pick<McpControlProps, 'selected' | 'sillage' | 'strict' | 'inventory' | 'unconfirmed'>
+
 /**
  * Count Sillage before CLI response too: it provides tools, and omitting it would claim None despite
  * project memory on startup. strictMcp overrides activation: only declared servers are allowed,
- * excluding Sillage with the others.
+ * excluding Sillage with the others. An added agent was given what its session lists, but for what
+ * failed.
  */
-function configuredServers({ selected, sillage, strict }: Pick<McpControlProps, 'selected' | 'sillage' | 'strict'>): number {
+function configuredServers({ selected, sillage, strict, inventory, unconfirmed }: Counted): number {
+  if (unconfirmed && inventory.length > 0) return inventory.filter((server) => server.state !== 'failed').length
   return selected.length + (sillage === true && strict !== true ? 1 : 0)
 }
 
+/** What the session says it loaded, which an added agent never does. */
+function loadedServers({ inventory, unconfirmed }: Counted): number {
+  return unconfirmed ? 0 : inventory.length
+}
+
 /** The figure beside the control: what the session loaded, or what it will load. */
-export function mcpCount({ inventory, ...configured }: Pick<McpControlProps, 'selected' | 'sillage' | 'strict' | 'inventory'>): number {
-  return inventory.length > 0 ? inventory.length : configuredServers(configured)
+export function mcpCount(props: Counted): number {
+  return loadedServers(props) || configuredServers(props)
 }
 
 /** Menu choices as ordinary controls within the panel. */
@@ -277,6 +300,20 @@ function McpSwitch({ checked, onCheckedChange, disabled, children }: {
 }
 
 function McpDivider() { return <div className="my-2 h-px bg-line" /> }
+
+/** The reason of a failure rather than the word, as in the side panel. */
+function ServerState({ status: { state, error } }: { status: McpServerStatus }) {
+  const t = useTranslate()
+  return (
+    // Under the name, and no wider than a phone: a menu grows with its longest line.
+    <span className={cx('w-full text-[0.6875rem]', MCP_STATE_TONES[state])}>
+      <span className="flex max-w-[min(22rem,75vw)] items-center gap-1">
+        <span aria-hidden className="shrink-0">{MCP_STATE_ICONS[state]}</span>
+        <span className="min-w-0 wrap-anywhere">{error ?? t(MCP_STATE_LABELS[state])}</span>
+      </span>
+    </span>
+  )
+}
 
 /** Absent until CLI response: zero tools would look like failure. */
 function ToolCount({ count }: { count: number | undefined }) {

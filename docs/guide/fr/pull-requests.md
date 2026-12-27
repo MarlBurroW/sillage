@@ -1,5 +1,5 @@
 ---
-source: cc86d995ae18
+source: a5287e703d0c
 title: Suivre les pull requests GitHub
 nav: Pull requests
 summary: Laisse la session qui a ouvert une PR corriger un échec de CI, résoudre un conflit ou traiter une demande de changements, et choisis qui fusionne.
@@ -8,7 +8,7 @@ editions: [desktop, server]
 where: ["{{ui:project.settings.title > project.section.pullRequests}} | /p/:project?section=pullRequests", "{{ui:schedule.title > pr.watches}} | /automations?tab=pulls", "{{ui:settings.title > settings.section.git}} | /settings/git"]
 keywords: [github, pull request, PR, CI, contrôles, revue, branche, push, fusion automatique, file, gh pr create, watch_pull_request]
 features: [pull-request-watch]
-related: [worktrees, secrets-and-git, files-editor-git, activity-and-notifications, webhooks-and-issues, features]
+related: [review-pull-requests, worktrees, secrets-and-git, files-editor-git, activity-and-notifications, webhooks-and-issues, features]
 ---
 
 Demande à un agent d’ouvrir une pull request. Par défaut, si la CI échoue, qu’un conflit apparaît ou qu’une revue demande des changements, Sillage réveille cette même session pour corriger, tester et pousser sur la branche de la PR. Tu gardes la fusion.

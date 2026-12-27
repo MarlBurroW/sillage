@@ -1,5 +1,5 @@
 ---
-source: c4af013efe91
+source: 3efae8ebea19
 title: S’orienter dans l’interface
 nav: L’interface
 summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
@@ -22,6 +22,7 @@ Chaque entrée du rail fait une seule chose : elle choisit un espace. Survole un
 | {{ui:shell.overview.heading}} | Toutes les sessions en cours ou qui t’attendent, tous projets confondus. Une pastille chiffrée compte ce qui attend une réponse. Sur un écran large, la page à côté devient le mur des sessions ([session-wall](session-wall.md)). |
 | {{ui:notifications.page.title}} | Les messages de Sillage et de tes automatisations, lus ou non. |
 | {{ui:discussions.title}} | Les conversations tenues hors de tout projet. |
+| {{ui:pulls.title}} | Les pull requests GitHub qui attendent ta revue, dans tous les dépôts : [review-pull-requests](review-pull-requests.md). Une pastille chiffrée les compte. |
 | Tes projets | Une pastille par projet. Clic droit sur une pastille pour {{ui:shell.project.settings}} et {{ui:shell.rail.remove}}. Glisse les pastilles pour les réordonner. |
 | {{ui:shell.rail.add}} | Choisir les projets que garde le rail, ou en créer un ({{ui:projects.create.title}}). Un projet ouvert ainsi sans être gardé reste dans le rail jusqu’à ce que tu choisisses un autre espace. |
 | {{ui:toolbar.more}} | Les entrées que tu gardes hors de vue (tableau ci-dessous). Un point signale du nouveau dedans, comme la radio qui joue ou un benchmark qui attend, et l’entrée est marquée comme courante quand une de ses pages est ouverte. |
@@ -38,7 +39,7 @@ Par défaut, {{ui:toolbar.more}} contient ces entrées :
 | {{ui:supervision.title}} | Une seule page en pleine largeur, avec un onglet pour {{ui:consumption.title}}, un pour {{ui:resources.title}} et un pour {{ui:services.title}} : [consumption](consumption.md) et [services-and-resources](services-and-resources.md). |
 | {{ui:settings.appearance.title}} | Un panneau avec les principaux réglages d’apparence, pas un espace : [appearance-and-preferences](appearance-and-preferences.md#depuis-le-rail). Choisi dans {{ui:toolbar.more}}, il s’ouvre à côté du menu. |
 
-Ces cinq entrées et {{ui:discussions.title}} peuvent rester visibles ou être rangées ([plus bas](#choisir-ce-qui-reste-visible)). Gardées visibles, {{ui:discussions.title}}, {{ui:benchmark.title}} et {{ui:schedule.title}} se placent sous {{ui:notifications.page.title}} ; {{ui:radio.title}}, {{ui:supervision.title}} et {{ui:settings.appearance.title}} au-dessus de {{ui:toolbar.more}}.
+Ces cinq entrées, {{ui:discussions.title}} et {{ui:pulls.title}} peuvent rester visibles ou être rangées ([plus bas](#choisir-ce-qui-reste-visible)). Gardées visibles, {{ui:discussions.title}}, {{ui:pulls.title}}, {{ui:benchmark.title}} et {{ui:schedule.title}} se placent sous {{ui:notifications.page.title}} ; {{ui:radio.title}}, {{ui:supervision.title}} et {{ui:settings.appearance.title}} au-dessus de {{ui:toolbar.more}}.
 
 Sur un écran large, appuyer sur l’espace où tu es déjà replie sa colonne ; appuie encore pour la rouvrir. Le raccourci est <kbd>Ctrl</kbd> <kbd>B</kbd> (<kbd>⌘</kbd> <kbd>B</kbd> sur Mac). On peut aussi élargir ou rétrécir la colonne en la faisant glisser.
 
@@ -49,6 +50,7 @@ La colonne liste ce que contient l’espace choisi. {{ui:supervision.title}} et 
 - **{{ui:shell.overview.heading}}** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne ouvre cette session par-dessus le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
 - **{{ui:notifications.page.title}}** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
 - **{{ui:discussions.title}}** : les conversations personnelles, plus {{ui:discussions.memory}} et {{ui:discussions.files}}.
+- **{{ui:pulls.title}}** : celles à relire, les tiennes et toutes celles ouvertes, groupées par projet ([review-pull-requests](review-pull-requests.md)).
 - **{{ui:benchmark.title}}** : tes comparaisons de modèles ([benchmarks](benchmarks.md)).
 - **{{ui:schedule.title}}** : tes automatisations personnelles, puis celles de tous les projets, sous leur projet ([scheduled-tasks](scheduled-tasks.md#trouver-une-automatisation)).
 - **Un projet** : son nom et son dossier en haut, un menu d’actions du projet, puis la **barre des vues**, puis les sessions.
@@ -61,6 +63,7 @@ Une rangée d’icônes sous le nom du projet. Chacune a une infobulle, et la pl
 | --- | --- |
 | {{ui:shell.project.board}} | Les cartes du projet : [board](board.md). Le chiffre compte les cartes ouvertes, en ambre quand certaines attendent une relecture. |
 | {{ui:shell.project.worktrees}} | Apparaît dès que le projet a des worktrees en plus : [worktrees](worktrees.md). |
+| {{ui:pulls.title}} | Apparaît quand l’origine du projet est sur GitHub : [review-pull-requests](review-pull-requests.md). Le chiffre compte celles qui attendent ta revue. |
 | {{ui:schedule.sidebar.heading}} | Les tâches planifiées et les automatisations du projet : [scheduled-tasks](scheduled-tasks.md). |
 | {{ui:shell.project.settingsLine}} | Les réglages du projet. Les membres les voient en lecture seule. |
 
@@ -134,11 +137,13 @@ Les réglages d’un projet sont à part : ouvre la vue {{ui:shell.project.setti
 
 ## Sur téléphone
 
-Il n’y a pas de rail à l’écran. Le bouton de menu en haut à gauche ({{ui:shell.nav.open}}) ouvre un tiroir qui contient le rail et la colonne. Choisir un espace avec une liste garde le tiroir ouvert dessus ; choisir une session ou une page d’outils le ferme. Le panneau recouvre la page au lieu de se tenir à côté.
+Il n’y a pas de rail : une barre en bas de l’écran contient {{ui:phoneNav.projects}}, {{ui:shell.overview.heading}}, {{ui:notifications.page.title}}, puis les entrées du rail que tu gardes visibles, autant qu’il en tient, comme {{ui:discussions.title}} et {{ui:pulls.title}}. {{ui:toolbar.more}} contient les autres, les réglages et ton compte, et {{ui:phoneNav.edit}} y choisit ce que montre la barre. Le bouton rond à côté démarre une conversation ; garde le doigt dessus pour créer plutôt un projet ou une discussion personnelle.
 
-- **Les fenêtres** montent du bas de l’écran. Tire-en une vers le bas pour la fermer ; si tu y as écrit quelque chose, elle demande d’abord. Le tiroir et le panneau se glissent vers leur côté.
-- **Retour** (le bouton ou le geste d’Android, le balayage depuis le bord sur iPhone) ferme ce qui est au-dessus, une fenêtre, le tiroir, le panneau, une image ou un menu, et te laisse sur la page.
-- **Garde le doigt posé** sur une session, un topic, un projet, une carte, un fichier ou un onglet de terminal pour ouvrir son menu. Sans le lever, déplace-le pour emporter une session, une carte ou un projet du rail. Posé sur une icône, il montre son nom et n’appuie sur rien.
+Ce que liste la colonne est ici une page. {{ui:phoneNav.projects}} montre un projet à la fois : les pastilles en haut passent de l’un à l’autre, ses vues sont dessous, puis ses sessions. Ce que tu ouvres prend tout l’écran, sans la barre, et la flèche en haut à gauche ramène à la liste. Le panneau recouvre la conversation au lieu de se tenir à côté.
+
+- **Les fenêtres** montent du bas de l’écran. Tire-en une vers le bas pour la fermer ; si tu y as écrit quelque chose, elle demande d’abord. Le panneau se glisse vers la droite.
+- **Retour** (le bouton ou le geste d’Android, le balayage depuis le bord sur iPhone) ferme ce qui est au-dessus, une fenêtre, le panneau, une image ou un menu, et te laisse sur la page. S’il n’y a rien au-dessus, il ramène à la liste.
+- **Garde le doigt posé** sur une session, un topic, un projet, une carte, un fichier ou un onglet de terminal pour ouvrir son menu. Sans le lever, déplace-le pour emporter une session, une carte ou la pastille d’un projet. Posé sur une icône, il montre son nom et n’appuie sur rien.
 - **Touche la barre** en haut d’une page, ou l’onglet déjà ouvert, pour remonter en haut.
 - **Les notifications** arrivent une par une sous la barre. Balaie-en une vers le haut ou le côté pour l’écarter.
 - **Une image** s’ouvre en plein écran : pince ou touche deux fois pour zoomer, tire-la vers le bas pour la fermer.
@@ -147,4 +152,4 @@ Sillage s’ouvre sur le dernier écran où tu étais, même sans réseau, avec 
 
 ## Te faire montrer une partie
 
-Dans la discussion de bienvenue, demande à l’agent où se trouve quelque chose : il peut montrer le rail, la colonne, le composeur, le panneau ou la palette, qui ressort alors avec une courte légende. Sur un téléphone, il montre le bouton de menu qui ouvre le rail et la colonne. {{ui:settings.title > settings.section.about > about.tour.welcome}} ouvre une nouvelle discussion de bienvenue ; rien de ce que tu as réglé n’est défait. Voir [getting-started](getting-started.md).
+Dans la discussion de bienvenue, demande à l’agent où se trouve quelque chose : il peut montrer le rail, la colonne, le composeur, le panneau ou la palette, qui ressort alors avec une courte légende. Sur un téléphone, la barre du bas tient lieu de rail et la liste des sessions de colonne ; depuis une page ouverte de là, il montre la flèche qui y ramène. {{ui:settings.title > settings.section.about > about.tour.welcome}} ouvre une nouvelle discussion de bienvenue ; rien de ce que tu as réglé n’est défait. Voir [getting-started](getting-started.md).

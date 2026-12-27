@@ -13,6 +13,7 @@ import {
   FolderPlus,
   FolderTree,
   GitPullRequest,
+  GitPullRequestArrow,
   Keyboard,
   LayoutGrid,
   Link2,
@@ -161,6 +162,7 @@ function projectItems(t: Translate, project: ProjectDto, current: boolean, featu
     },
     { ...action('new', t('board.newConversation'), newConversationPath(project.id), <Plus size={ICON} />), shortcut: current ? shortcutKeys('newConversation') : undefined },
     ...(features('board') ? [action('board', t('shell.project.board'), `/p/${project.id}/board`, <SquareKanban size={ICON} />)] : []),
+    ...(features('pullRequests') ? [action('pulls', t('pulls.title'), `/p/${project.id}/pulls`, <GitPullRequestArrow size={ICON} />)] : []),
     ...(features('schedules') ? [action('schedules', t('schedule.title'), `/p/${project.id}/schedules`, <CalendarClock size={ICON} />)] : []),
     action('settings', t('shell.project.settings'), `/p/${project.id}`, <SlidersHorizontal size={ICON} />),
   ]
@@ -377,6 +379,7 @@ function generalItems(sources: PaletteSources): PaletteItem[] {
     ...(sources.features('services') ? [command('services', t('services.title'), <Server size={ICON} />, { type: 'navigate', to: '/services' })] : []),
     ...(sources.features('resources') ? [command('resources', t('resources.title'), <Gauge size={ICON} />, { type: 'navigate', to: '/resources' })] : []),
     ...(sources.features('consumption') ? [command('consumption', t('consumption.title'), <ChartColumn size={ICON} />, { type: 'navigate', to: '/consumption' })] : []),
+    ...(sources.features('pullRequests') ? [command('pulls', t('pulls.title'), <GitPullRequestArrow size={ICON} />, { type: 'navigate', to: '/pulls' })] : []),
     ...(sources.features('pullRequestWatch') ? [command('pr-watches', t('pr.title'), <GitPullRequest size={ICON} />, { type: 'navigate', to: '/automations?tab=pulls' })] : []),
     ...(sources.features('schedules') ? [command('automations', t('schedule.all'), <CalendarClock size={ICON} />, { type: 'navigate', to: '/automations' })] : []),
     command('wall', t('wall.title'), <LayoutGrid size={ICON} />, { type: 'navigate', to: '/wall' }),

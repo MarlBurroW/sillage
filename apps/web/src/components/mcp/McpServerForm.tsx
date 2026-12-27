@@ -22,7 +22,7 @@ import { Banner, Button, Field, IconButton, InfoHint, Select, cx, inputClass } f
  *
  * Index keys would shift focus and subsequent field state when deleting a middle row.
  */
-interface Row {
+export interface Row {
   id: string
   key: string
   value: string
@@ -93,11 +93,15 @@ const fromRecord = (pairs: Record<string, string>): Row[] =>
   Object.entries(pairs).map(([key, value]) => ({ ...emptyRow(), key, value }))
 
 /** Arguments have no names: only their value is entered in `value`. */
-const toValues = (rows: Row[]): string[] =>
+export const toValues = (rows: Row[]): string[] =>
   rows.map((row) => row.value.trim()).filter((value) => value.length > 0)
 
-const fromValues = (values: string[]): Row[] =>
+export const fromValues = (values: string[]): Row[] =>
   values.map((value) => ({ ...emptyRow(), value }))
+
+/** The same, where a row nobody touched since `stored` goes back as it was: it may be empty, or end with a space, on purpose. */
+export const toEditedValues = (rows: Row[], stored: Row[]): string[] =>
+  rows.flatMap((row) => (stored.includes(row) ? row.value : toValues([row])))
 
 /** OAuth signs in through the streamable HTTP relay only; see `mcpOAuthSchema`. */
 const oauthOf = (form: McpFormState) => {
@@ -408,7 +412,7 @@ function OAuthFields({ form, onChange }: { form: McpFormState; onChange: (form: 
  * Without `keyPlaceholder`, rows contain only values, as for ordered arguments rather than a
  * map. One component handles both to avoid duplicating add/remove behavior.
  */
-function RowList({
+export function RowList({
   label,
   hint,
   addLabel,
@@ -455,6 +459,8 @@ function RowList({
             className={cx(ROW_INPUT, 'flex-[2]')}
           />
           <IconButton
+            // Enter in a field presses the first submit button of the form, which would be this one.
+            type="button"
             label={t('mcp.row.remove')}
             size="sm"
             onClick={() => onChange(rows.filter((other) => other.id !== row.id))}

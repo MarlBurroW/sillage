@@ -15,11 +15,12 @@ import {
   type BenchmarkRunDto,
   type BenchmarkVariantDto,
 } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { METRIC_KEYS, METRIC_LABELS, RUN_STATUS_LABELS, RUN_TONES, formatMetric, metricValue, type MetricKey } from '../../lib/benchmarks'
 import { useLiveStatus } from '../../lib/conversation-status'
 import { formatDate } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { Badge, Hint, cx } from '../ui'
 import { FollowUpBadge, followUpEntries } from './FollowUps'
 import { CommentBadge } from './RunComments'
@@ -241,7 +242,7 @@ export function MeasuresTable({ benchmark, blocks, metricKeys, sort, onSort, sel
                     {/* The exact model, the CLI release and when a variant joined, on a quiet second line. */}
                     <div className="truncate text-[0.6875rem] text-ink-faint sm:overflow-visible sm:whitespace-nowrap">
                       {[
-                        AGENT_LABELS[variantAgent(variant)],
+                        agentLabel(variantAgent(variant)),
                         variant.technicalLabel !== variant.label ? variant.technicalLabel : null,
                         configAccount(variant.config) ? t('benchmark.table.account') : null,
                         cliVersion(runs) ? `v${cliVersion(runs)}` : null,

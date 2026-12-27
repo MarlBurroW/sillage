@@ -6,7 +6,8 @@ import { CSS } from '@dnd-kit/utilities'
 import type { AgentKind } from '@sillage/protocol'
 import { GripVertical, X } from 'lucide-react'
 import { useState } from 'react'
-import { AGENT_LABELS, AgentIcon } from '../../../apps/web/src/components/AgentIcon'
+import { AgentIcon } from '../../../apps/web/src/components/AgentIcon'
+import { agentLabel } from '../../../apps/web/src/lib/agent-identities'
 import { Button, IconButton, Segmented, Switch, cx } from '../../../apps/web/src/components/ui'
 import { AGENTS, PRESETS, SPEC, type Entry, type Format, type QuotaOption } from './data'
 import { StatusBar } from './StatusBar'
@@ -66,7 +67,7 @@ export function ConfigDialog({ open, onOpenChange, entries, onChange, agent, nar
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span className="text-xs text-ink-soft">Aperçu pour</span>
               <Segmented label="CLI de l’aperçu" value={previewAgent} onChange={setPreviewAgent}
-                options={AGENTS.map((kind) => ({ value: kind, label: AGENT_LABELS[kind], icon: <AgentIcon agent={kind} size={14} /> }))} />
+                options={AGENTS.map((kind) => ({ value: kind, label: agentLabel(kind), icon: <AgentIcon agent={kind} size={14} /> }))} />
             </div>
             <div className="mt-2 rounded-md border border-line bg-canvas pb-1.5">
               {/* Shown during a turn, so that sub-agents and the clock are visible too. */}
@@ -76,8 +77,8 @@ export function ConfigDialog({ open, onOpenChange, entries, onChange, agent, nar
             <p className="mt-1.5 text-[0.6875rem] text-ink-faint">
               Pendant un tour.{' '}
               {absent.length > 0
-                ? <>Absent de {AGENT_LABELS[previewAgent]} : {absent.map((entry) => SPEC[entry.key].name).join(', ')}.</>
-                : <>{AGENT_LABELS[previewAgent]} fournit tout ce que tu as choisi.</>}
+                ? <>Absent de {agentLabel(previewAgent)} : {absent.map((entry) => SPEC[entry.key].name).join(', ')}.</>
+                : <>{agentLabel(previewAgent)} fournit tout ce que tu as choisi.</>}
             </p>
           </section>
 
@@ -142,7 +143,7 @@ function Row({ entry, previewAgent, narrow, onChange }: {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className={cx('text-sm', entry.on ? 'text-ink' : 'text-ink-soft')}>{spec.name}</span>
             {spec.support ? (
-              <span className="flex items-center gap-1" title={`Fourni par ${spec.support.map((kind) => AGENT_LABELS[kind]).join(', ')}`}>
+              <span className="flex items-center gap-1" title={`Fourni par ${spec.support.map((kind) => agentLabel(kind)).join(', ')}`}>
                 {spec.support.map((kind) => <span key={kind} className={cx(kind !== previewAgent && 'opacity-60')}><AgentIcon agent={kind} size={11} /></span>)}
               </span>
             ) : null}
@@ -150,7 +151,7 @@ function Row({ entry, previewAgent, narrow, onChange }: {
           </div>
           <p className="text-xs text-ink-faint">
             {spec.description}
-            {missing && entry.on ? <span className="text-ink-soft"> · absent de {AGENT_LABELS[previewAgent]}</span> : null}
+            {missing && entry.on ? <span className="text-ink-soft"> · absent de {agentLabel(previewAgent)}</span> : null}
           </p>
         </div>
         {controls}

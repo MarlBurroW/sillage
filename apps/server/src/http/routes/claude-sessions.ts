@@ -140,6 +140,7 @@ export function registerClaudeSessionRoutes(
       titleSetByAgent: false,
       agent: 'claude',
       agentSessionId: sessionId,
+      instructionsSent: null,
       forkedFromId: null,
       handoffFromId: null,
       createdByTokenId: null,

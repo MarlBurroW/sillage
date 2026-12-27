@@ -399,11 +399,12 @@ export function Header({ title, detail, hint, icon, onBack, action, busy = false
   const panel = useContext(PanelContext)
   const touch = useBackClosesLayers()
   const menu = Boolean(action) && panel?.phone
-  const close = <IconButton label={t('common.close')} disabled={busy} data-sheet-close className={menu ? 'sr-only' : undefined}
+  // Told apart from a submit: first of the form it may stand in, Enter in a field would press it.
+  const close = <IconButton type="button" label={t('common.close')} disabled={busy} data-sheet-close className={menu ? 'sr-only' : undefined}
     onClick={touch ? () => { panel?.dismiss() } : undefined}><X size={18} /></IconButton>
   return (
     <header data-sheet-handle data-menu={menu ? '' : undefined} className={cx('sg-sheet-header', onBack && 'pl-1.5', className)}>
-      {onBack ? <IconButton label={t('common.back')} onClick={onBack}><ChevronLeft size={20} /></IconButton> : null}
+      {onBack ? <IconButton type="button" label={t('common.back')} onClick={onBack}><ChevronLeft size={20} /></IconButton> : null}
       {icon ? <span className="mr-1.5 shrink-0 text-accent">{icon}</span> : null}
       <div className="min-w-0">
         <Title className={cx('line-clamp-2 leading-snug font-semibold tracking-tight [overflow-wrap:anywhere]', panel?.phone ? 'text-[1.0625rem]' : 'text-[0.9375rem]')}>{title}</Title>

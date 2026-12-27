@@ -47,6 +47,7 @@ const diffUpdated = word.map((patch) => parsed({ type: 'diff.updated', patch: `d
 const planUpdated = fc.constantFrom('pending', 'in_progress', 'completed').map((status) => parsed({ type: 'plan.updated', items: [{ text: 'step', status }] }))
 const commandsUpdated = fc.subarray(['a', 'b', 'c']).map((names) => parsed({ type: 'commands.updated', commands: names.map((name) => ({ name, description: '', argumentHint: '', aliases: [] })) }))
 const skillsUpdated = fc.subarray(['s', 't']).map((names) => parsed({ type: 'skills.updated', skills: names.map((name) => ({ name, description: '' })) }))
+const agentOptionsUpdated = fc.constantFrom('ask', 'code').map((current) => parsed({ type: 'agent_options.updated', options: [{ id: 'mode', role: 'mode', source: 'config', name: 'Mode', description: null, type: 'select', current, choices: [] }] }))
 const mcpUpdated = fc.constantFrom('pending', 'connected', 'failed').map((state) => parsed({ type: 'mcp.updated', servers: [{ name: 'docs', state, tools: [], error: null, external: false }] }))
 const permissionRequested = requestId.map((id) => parsed({ type: 'permission.requested', requestId: id, toolName: 'Bash', input: { command: 'ls' }, suggestions: [] }))
 const permissionResolved = fc.tuple(requestId, fc.constantFrom('allowed', 'denied', 'expired')).map(([id, decision]) => parsed({ type: 'permission.resolved', requestId: id, decision, scope: 'once', decidedBy: null }))
@@ -86,7 +87,7 @@ export const anyEvent: fc.Arbitrary<SillageEvent> = fc.oneof(
   { weight: 3, arbitrary: assistantMessage }, { weight: 1, arbitrary: thinkingProgress },
   { weight: 4, arbitrary: toolStarted }, { weight: 5, arbitrary: toolOutput }, { weight: 1, arbitrary: toolInput }, { weight: 4, arbitrary: toolCompleted },
   { weight: 4, arbitrary: diffUpdated }, { weight: 2, arbitrary: planUpdated },
-  { weight: 1, arbitrary: commandsUpdated }, { weight: 1, arbitrary: skillsUpdated }, { weight: 1, arbitrary: mcpUpdated },
+  { weight: 1, arbitrary: commandsUpdated }, { weight: 1, arbitrary: skillsUpdated }, { weight: 1, arbitrary: agentOptionsUpdated }, { weight: 1, arbitrary: mcpUpdated },
   { weight: 1, arbitrary: permissionRequested }, { weight: 1, arbitrary: permissionResolved },
   { weight: 1, arbitrary: questionRequested }, { weight: 1, arbitrary: questionResolved },
   { weight: 1, arbitrary: messageQueued }, { weight: 1, arbitrary: messageDequeued },

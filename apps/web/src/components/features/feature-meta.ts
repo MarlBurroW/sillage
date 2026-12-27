@@ -12,6 +12,7 @@ import {
   Gauge,
   GitCompare,
   GitPullRequest,
+  GitPullRequestArrow,
   Globe,
   MessageCircleQuestion,
   MonitorPlay,
@@ -31,6 +32,7 @@ import type { FeatureId } from '@sillage/protocol'
 
 /** Each feature under the icon it wears where it lives, so its switch is recognised at a glance. */
 export const FEATURE_ICONS: Record<FeatureId, LucideIcon> = {
+  pullRequests: GitPullRequestArrow,
   benchmarks: FlaskConical,
   radio: Radio,
   consumption: ChartColumn,

@@ -2,6 +2,7 @@ import { Ellipsis, Maximize2, Minimize2, PanelRight, SquareKanban, Zap } from 'l
 import { useLayoutEffect, useRef, type HTMLAttributes, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { AgentKind } from '@sillage/protocol'
+import { agentLabel } from '../../lib/agent-identities'
 import { toggleConcentration, useConcentration } from '../../lib/concentration'
 import { useFeatures } from '../../lib/features'
 import { useTranslate } from '../../lib/i18n'
@@ -10,7 +11,7 @@ import type { OutgoingItem } from '../../lib/outbox'
 import { setPanelOpen, setPanelTab, usePanelOpen } from '../../lib/panel'
 import { usePhoneBack, useWaitingElsewhere } from '../../lib/phone-nav'
 import { THREAD_COLUMN } from '../../routes/conversation/ConversationThreadContent'
-import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { ChatThread } from '../chat/ChatThread'
 import { tourAnchor } from '../tour/anchors'
 import { Menu, MenuItem, Screen, ScreenButton, ScreenHeader, cx, useFinePointer } from '../ui'
@@ -30,7 +31,7 @@ export function DraftScreen({ title, place, note, projectId, agent, leaving, not
   agent: AgentKind
   /** The first message, sent: the page is already that of its conversation. */
   leaving: OutgoingItem | null
-  /** Why the message cannot leave. */
+  /** Why the message cannot leave, or the agent may not answer it. */
   notice?: ReactNode
   /** What is left of the account's plan. */
   usage?: ReactNode
@@ -65,7 +66,7 @@ export function DraftScreen({ title, place, note, projectId, agent, leaving, not
           lined
           title={title}
           detail={<span className="truncate">{place}</span>}
-          mark={leaving ? <span role="img" aria-label={AGENT_LABELS[agent]}><AgentIcon agent={agent} size={24} /></span> : undefined}
+          mark={leaving ? <span role="img" aria-label={agentLabel(agent)}><AgentIcon agent={agent} size={24} /></span> : undefined}
           back={back}
           waiting={waiting}
           actions={concentration ? (
@@ -93,7 +94,7 @@ export function DraftScreen({ title, place, note, projectId, agent, leaving, not
         ) : (
           <div className="draft-page">
             <div className="draft-mark">
-              <span role="img" aria-label={AGENT_LABELS[agent]} key={agent}><AgentIcon agent={agent} size={52} /></span>
+              <span role="img" aria-label={agentLabel(agent)} key={agent}><AgentIcon agent={agent} size={52} /></span>
               <p className="type-20 line-clamp-2 max-w-full font-semibold tracking-tight text-balance">{place}</p>
               {note ? <p className="type-15 text-ink-faint">{note}</p> : null}
               {usage}

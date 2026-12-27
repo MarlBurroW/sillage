@@ -1,5 +1,5 @@
 import { newConversationPath, type ProjectDto } from '@sillage/protocol'
-import { Archive, Brain, CalendarClock, Ellipsis, Files, Folder, FolderGit2, FolderPlus, ListFilter, Minus, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban } from 'lucide-react'
+import { Archive, Brain, CalendarClock, Ellipsis, Files, Folder, FolderGit2, FolderPlus, GitPullRequestArrow, ListFilter, Minus, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban } from 'lucide-react'
 import { useCallback, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { sessionsPath } from '../../lib/back-target'
@@ -10,6 +10,7 @@ import { useTranslate } from '../../lib/i18n'
 import { openPalette } from '../../lib/open-palette'
 import { useTopics } from '../../lib/topics'
 import { useRailProjects } from '../../lib/rail-projects'
+import { useUnreadableNotice } from '../../lib/unreadable'
 import { LinesLoading, PageNotFound } from '../PageLoading'
 import { useNavModel } from '../nav/nav-model'
 import { useProjectFigures, useProjectSessions } from '../nav/project-sessions'
@@ -20,6 +21,7 @@ import { Button, EmptyState, Menu, MenuItem, MenuSeparator, ScreenButton } from 
 import { LoadError } from '../ui/Loading'
 import { BarSearch } from './BarSearch'
 import { useCurrentProject } from './current-project'
+import { ListNote } from './ListNote'
 import { PhoneScreen } from './PhoneScreen'
 import { ProjectRename } from './ProjectRename'
 import { ProjectStrip } from './ProjectStrip'
@@ -67,6 +69,7 @@ function ProjectSessions({ project }: { project: ProjectDto }) {
   const t = useTranslate()
   const navigate = useNavigate()
   const sessions = useProjectSessions(project.id)
+  const unreadable = useUnreadableNotice('conversations')
   const { projects, visits } = useNavModel()
   const rail = useRailProjects(projects, visits, project.id)
   const { refreshing, refresh } = useRefreshLists()
@@ -109,10 +112,12 @@ function ProjectSessions({ project }: { project: ProjectDto }) {
         {sessions.isPending || ungrouped ? <LinesLoading label={t('sessionRef.loading')} /> : !sessions.known ? <LoadError retry={() => sessions.refetch()} /> : (
           <TopicCreationContext.Provider value={createFor}>
             <SessionGroups key={project.id} projectId={project.id} sessions={sessions} toggleFavorite={toggleFavorite} creating={creating} onCreated={() => setCreating(null)} />
-            {active.length === 0 ? <EmptyState icon={<Folder size={22} />} title={t('shell.conversations.empty')}
+            {active.length === 0 ? <EmptyState icon={<Folder size={22} />} title={unreadable ?? t('shell.conversations.empty')}
               action={<Button icon={<Plus size={16} />} onClick={() => { void navigate(newConversationPath(project.id)) }}>{t('draft.title')}</Button>} /> : null}
-            {sessions.none ? <p role="status" className="type-14 px-4 py-6 text-center text-ink-faint">{t('shell.sessions.noResults')}</p> : null}
+            {sessions.none ? <ListNote>{t('shell.sessions.noResults')}</ListNote> : null}
             <Archives icon={<Archive size={16} aria-hidden />} conversations={archived} open={archiveOpen} onOpenChange={(open) => setView({ archiveOpen: open })} toggleFavorite={toggleFavorite} />
+            {/* One count for every project and the discussions, as the line says: where a missing one belongs is not told. */}
+            {unreadable && active.length > 0 ? <ListNote>{unreadable}</ListNote> : null}
           </TopicCreationContext.Provider>
         )}
       </section>
@@ -123,12 +128,14 @@ function ProjectSessions({ project }: { project: ProjectDto }) {
 /** What a project holds besides its sessions, each a page of its own. What waits for a review is counted in amber, finished trees in green. */
 function Views({ project }: { project: ProjectDto }) {
   const t = useTranslate()
-  const { features, review, trees } = useProjectFigures(project)
+  const { features, review, trees, toReview } = useProjectFigures(project)
   return (
     <nav ref={edgeFade} className="phone-views edge-fade" aria-label={t('shell.project.views')}>
       {features('board') ? <View to={`/p/${project.id}/board`} icon={<SquareKanban aria-hidden />} name="board" figure={review} tone="caution"
         said={review > 0 ? t('shell.project.boardReview', { count: String(review) }) : undefined}>{t('shell.project.board')}</View> : null}
       <View to={`/p/${project.id}/files`} icon={<Files aria-hidden />} name="files">{t('phoneNav.files')}</View>
+      {toReview !== null ? <View to={`/p/${project.id}/pulls`} icon={<GitPullRequestArrow aria-hidden />} name="pulls" figure={toReview} tone="caution"
+        said={toReview > 0 ? t(toReview > 1 ? 'pulls.rail.many' : 'pulls.rail.one', { count: toReview }) : undefined}>{t('pulls.title')}</View> : null}
       {features('schedules') ? <View to={`/p/${project.id}/schedules`} icon={<CalendarClock aria-hidden />} name="schedules">{t('phoneNav.schedules')}</View> : null}
       <View to={`/p/${project.id}?section=memory`} icon={<Brain aria-hidden />} name="memory">{t('project.section.memory')}</View>
       {trees ? <View to={`/p/${project.id}?section=worktrees`} icon={<FolderGit2 aria-hidden />} name="worktrees" figure={trees.done} tone="positive"

@@ -15,6 +15,7 @@ import { ProjectColumnLoading } from './ProjectLoading'
 import { useLogout } from '../../lib/session'
 import { setNavColumnFolded, setSidebarWidth, useNavColumnFolded } from '../../lib/sidebar'
 import { useUpdateNotice } from '../../lib/system'
+import { useUnreadableNotice } from '../../lib/unreadable'
 import { PullToRefresh } from '../PullToRefresh'
 import { Banner, Button, IconButton, cx } from '../ui'
 import { ActivityColumn } from './ActivityColumn'
@@ -27,6 +28,7 @@ import { useNavModel } from './nav-model'
 import { NavRail } from './NavRail'
 import { NotificationsColumn } from './NotificationsColumn'
 import { ProjectColumn } from './ProjectColumn'
+import { PullsColumn } from './PullsColumn'
 import { ProjectsDialog } from './ProjectsDialog'
 import { tourAnchor } from '../tour/anchors'
 
@@ -48,7 +50,8 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
   const t = useTranslate()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { user, projects, projectsPending, reloadProjects, conversations, visits, activity, countsOf, total, cutSessions, notifications, benchmarks, automations, runningBenchmarks, waitingRuns, pathOf, reorder } = useNavModel()
+  const { user, projects, projectsPending, reloadProjects, conversations, visits, activity, countsOf, total, cutSessions, notifications, benchmarks, automations, pulls, runningBenchmarks, waitingRuns, pathOf, reorder } = useNavModel()
+  const unreadable = useUnreadableNotice('conversations')
   const toggleFavorite = useToggleFavorite()
   const logout = useLogout()
   // Without a password, logout would leave an unusable login page.
@@ -107,6 +110,7 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
           benchmarks={benchmarks}
           automations={automations}
           personal={activity.personal}
+          pulls={pulls}
           rail={rail}
           countsOf={countsOf}
           hidden={hidden}
@@ -138,6 +142,8 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
               <NotificationsColumn unread={notifications} />
             ) : listed === 'discussions' ? (
               <DiscussionsColumn conversations={conversations ?? []} toggleFavorite={toggleFavorite} />
+            ) : listed === 'pulls' ? (
+              <PullsColumn />
             ) : listed === 'benchmarks' ? (
               <BenchmarksColumn />
             ) : listed === 'automations' ? (
@@ -153,6 +159,8 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
               // A dead project link must not claim there are no projects at all.
               <p className="px-4 py-4 text-sm text-ink-faint">{t(projects.length === 0 ? 'shell.projects.empty' : 'project.notFound')}</p>
             )}
+            {/* One count for every project and the discussions, as the line says: where a missing one belongs is not told. */}
+            {unreadable && (listed === 'discussions' || project) ? <p role="status" className="shrink-0 px-5 pt-3 pb-[max(0.75rem,var(--sg-safe-bottom))] text-xs text-ink-faint">{unreadable}</p> : null}
           </nav>
         ) : null}
       </div>

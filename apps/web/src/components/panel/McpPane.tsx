@@ -1,11 +1,12 @@
 import { PanelEmptyState } from './PanelEmptyState'
-import { CircleAlert, CircleCheck, KeyRound, Loader, Plug, PlugZap, RefreshCw } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import type { AgentKind, McpServerState, McpServerStatus } from '@sillage/protocol'
+import { CircleAlert, KeyRound, Loader, PlugZap, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
+import type { AgentKind, McpServerStatus } from '@sillage/protocol'
 import { useAgentCapabilities } from '../../lib/agents'
 import { reconnectMcpServer, useConversation } from '../../lib/conversations'
 import { serversForProject, useMcpOAuth, useMcpServers, usesOAuth } from '../../lib/mcp'
-import { useTranslate, type MessageKey } from '../../lib/i18n'
+import { useTranslate } from '../../lib/i18n'
+import { MCP_STATE_ICONS, MCP_STATE_LABELS, MCP_STATE_TONES } from '../mcp-server-state'
 import { PanelPage } from '../phone/PanelPage'
 import { Badge, EmptyState, IconButton } from '../ui'
 
@@ -14,34 +15,6 @@ import { Badge, EmptyState, IconButton } from '../ui'
  * failures otherwise indistinguishable from models choosing not to use tools. Include
  * CLI-configured servers marked by origin so users understand undeclared inventory.
  */
-
-const STATE_ICONS: Record<McpServerState, ReactNode> = {
-  pending: <Loader size={13} />,
-  configured: <Plug size={13} />,
-  connected: <CircleCheck size={13} />,
-  failed: <CircleAlert size={13} />,
-  'needs-auth': <KeyRound size={13} />,
-  disabled: <Plug size={13} />,
-}
-
-const STATE_LABELS: Record<McpServerState, MessageKey> = {
-  pending: 'panel.mcp.state.pending',
-  configured: 'panel.mcp.state.configured',
-  connected: 'panel.mcp.state.connected',
-  failed: 'panel.mcp.state.failed',
-  'needs-auth': 'panel.mcp.state.needsAuth',
-  disabled: 'panel.mcp.state.disabled',
-}
-
-/** Discovery warnings override a connected server's otherwise healthy tone. */
-const STATE_TONES: Record<McpServerState, string> = {
-  pending: 'text-ink-faint',
-  configured: 'text-ink-faint',
-  connected: 'text-accent',
-  failed: 'text-critical',
-  'needs-auth': 'text-caution',
-  disabled: 'text-ink-faint',
-}
 
 export function McpPane({
   servers,
@@ -100,14 +73,15 @@ export function McpPane({
         const detail =
           attempt === 'pending'
             ? t('panel.mcp.reconnecting')
-            : attempt ?? server.error ?? t(STATE_LABELS[server.state])
+            : attempt ?? server.error ?? t(MCP_STATE_LABELS[server.state])
         return (
           <div
             key={server.name}
             className="flex items-center gap-2 rounded-md border border-line bg-surface-high px-2 py-1.5 phone:min-h-14 phone:rounded-[14px] phone:gap-3 phone:px-3.5"
           >
-            <span className={`shrink-0 ${discoveryWarning ? 'text-caution' : STATE_TONES[server.state]}`}>
-              {attempt === 'pending' ? <Loader size={13} /> : discoveryWarning ? <CircleAlert size={13} /> : STATE_ICONS[server.state]}
+            {/* Discovery warnings override a connected server's otherwise healthy tone. */}
+            <span className={`shrink-0 ${discoveryWarning ? 'text-caution' : MCP_STATE_TONES[server.state]}`}>
+              {attempt === 'pending' ? <Loader size={13} /> : discoveryWarning ? <CircleAlert size={13} /> : MCP_STATE_ICONS[server.state]}
             </span>
 
             <span className="min-w-0 flex-1">

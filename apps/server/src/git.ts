@@ -70,12 +70,16 @@ function killedByTimeout(err: unknown): boolean {
   return err instanceof GitRunError && err.reason === 'timeout'
 }
 
+/** `core.hooksPath` often points inside the tree, where a stranger's commit would bring its own hooks. */
+export const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null']
+
 /** Creates worktrees. `git worktree add` rejects existing branches, so attach them instead of requiring new names: resuming branches is common. */
 export async function addWorktree(
   repo: string,
   path: string,
   branch: string,
   baseRef: string,
+  { hooks = true }: { hooks?: boolean } = {},
 ): Promise<{ reusedBranch: boolean }> {
   const branches = await listBranches(repo).catch((): string[] => [])
   const reusedBranch = branches.includes(branch)
@@ -83,9 +87,10 @@ export async function addWorktree(
   try {
     await git(
       repo,
-      reusedBranch
-        ? ['worktree', 'add', path, branch]
-        : ['worktree', 'add', path, '-b', branch, baseRef],
+      [
+        ...(hooks ? [] : NO_HOOKS),
+        ...(reusedBranch ? ['worktree', 'add', path, branch] : ['worktree', 'add', path, '-b', branch, baseRef]),
+      ],
       'write',
       WORKTREE_TIMEOUT_MS,
     )

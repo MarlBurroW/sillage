@@ -11,14 +11,15 @@ import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { openDatabase, runMigrations, users, projects, conversations, worktrees, previewLabels } from '@sillage/db'
+import { acpAgents, openDatabase, runMigrations, users, projects, conversations, worktrees, previewLabels } from '@sillage/db'
 import type { PreviewListDto, ServiceDto, ServicesDto, StoppedPreviewListDto } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerServiceRoutes } from '../src/http/routes/services.js'
 import { registerPreviewRoutes } from '../src/previews/routes.js'
 import { ProcessOrigins, processOrigins } from '../src/services/origins.js'
-import { claudeTaskId, foldProcesses, processIdentity, scanServiceProcesses, stopServiceProcess, type FoldableProcess } from '../src/services/processes.js'
+import { claudeTaskId, foldProcesses, processIdentity, scanServiceProcesses, stopServiceProcess, type FoldableProcess, type ServiceProcess } from '../src/services/processes.js'
+import { serviceView } from '../src/services/visible.js'
 import { isShellCommand, redactSecrets, summarizeCommand } from '../src/services/command-line.js'
 import { executionLink, readProcessHost, type ProcessNode, type ProcessHost } from '../src/services/ownership.js'
 import { authoredDescription, execStartArgv, executableName, originToken, parseShow, scanServiceApps } from '../src/services/apps.js'
@@ -273,6 +274,30 @@ test('API : aucune attribution par dossier, visibilité privée, arrêt autoris�
   assert.equal((await app.inject({ method: 'POST', url: `/api/services/${found.id}/stop`, headers: { 'x-test-user': 'other' } })).statusCode, 202)
   await exited
   assert.equal((await app.inject({ method: 'POST', url: `/api/services/${found.id}/stop`, headers: { 'x-test-user': 'owner' } })).statusCode, 404)
+})
+
+test('a member reads the name of an added agent where an administrator reads its program', async (t) => {
+  const dir = await directory(t)
+  const { db, sqlite } = openDatabase(join(dir, 'test.sqlite'))
+  runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
+  t.after(() => sqlite.close())
+  db.insert(users).values({ id: 'member', username: 'member', displayName: 'member', passwordHash: '', createdAt: 1 }).run()
+  db.insert(projects).values({ id: 'project', name: 'Shared', workspacePath: dir, ownerId: 'member', visibility: 'shared', createdAt: 1 }).run()
+  db.insert(acpAgents).values({ key: 'acp-goose', name: 'Goose', source: 'command', launch: '{}', createdAt: 1, updatedAt: 1 }).run()
+  for (const agent of ['acp-goose', 'claude'] as const) {
+    db.insert(conversations).values({ id: agent, projectId: 'project', userId: 'member', title: agent, agent, config: '{}', status: 'idle', createdAt: 1, updatedAt: 1 }).run()
+  }
+  const started = (conversationId: string, overrides: Partial<ServiceProcess>): ServiceProcess => ({
+    id: 'boot:1:1', kind: 'launcher', pid: 1, name: 'node', command: 'node /opt/agent.js --profile work', parentPid: 0, parentName: 'sillage', launcherPid: null,
+    stopsWithSillage: true, cwd: null, ports: [], startedAt: 0, memoryBytes: 0, cpuSeconds: 0, processCount: 1, processes: [], members: [],
+    origin: { projectId: 'project', conversationId }, cliTaskId: null, ...overrides,
+  })
+  const running = ['acp-goose', 'claude'].flatMap((id) => [started(id, {}), started(id, { kind: 'command', name: 'npm', command: 'npm run dev', parentName: 'node', launcherPid: 1 })])
+  const read = (isAdmin: boolean) => serviceView({ db, config: { paths: { data: dir } } as Config }).visible(running, 'member', isAdmin)
+    .map(({ name, command, parentName }) => [name, command, parentName])
+  const asStarted = [['node', 'node /opt/agent.js --profile work', 'sillage'], ['npm', 'npm run dev', 'node']]
+  assert.deepEqual(read(false), [['Goose', null, 'sillage'], ['npm', 'npm run dev', 'Goose'], ...asStarted])
+  assert.deepEqual(read(true), [...asStarted, ...asStarted])
 })
 
 test('apps : lecture de systemctl show, jeton d’origine, exécutable sans arguments', () => {

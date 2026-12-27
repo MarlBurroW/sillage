@@ -1,4 +1,4 @@
-import type { AgentKind, QuotaReadCost } from '@sillage/protocol'
+import { isAcpAgent, type AgentKind, type BuiltinAgent, type QuotaReadCost } from '@sillage/protocol'
 import type { HostLoginProvider } from '../host-logins.js'
 import { notFound } from '../errors.js'
 
@@ -81,7 +81,7 @@ export interface AccountProvider {
   readonly hostLogin?: HostLoginProvider
 }
 
-export type AccountProviderMap = Partial<Record<AgentKind, AccountProvider>>
+export type AccountProviderMap = Partial<Record<BuiltinAgent, AccountProvider>>
 
 /**
  * The registered providers. `kits` keeps each one's own type, so the routes specific to a CLI
@@ -91,10 +91,12 @@ export class AccountProviders<Kits extends AccountProviderMap = AccountProviderM
   constructor(readonly kits: Kits) {}
 
   /**
-   * Throws for a type nobody registered: falling back on another CLI's accounts once started an
-   * unknown CLI on the host sign-in with a misleading `codex_account_missing`.
+   * An added agent has its own sign-in only. Throws for a CLI nobody registered: falling back on
+   * another CLI's accounts once started an unknown CLI on the host sign-in with a misleading
+   * `codex_account_missing`.
    */
   get(agent: AgentKind): AccountProvider {
+    if (isAcpAgent(agent)) return new NoAccountProvider(agent)
     const provider = this.kits[agent]
     if (!provider) throw new Error(`No account provider is registered for the CLI "${agent}".`)
     return provider

@@ -1,7 +1,8 @@
-import { AUTO_REVIEW_ALLOWED_NOTICE, AUTO_REVIEW_DENIED_NOTICE, DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE } from './events.js'
+import { AUTO_REVIEW_ALLOWED_NOTICE, AUTO_REVIEW_DENIED_NOTICE, DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, PERMISSION_AUTO_ACCEPTED_NOTICE } from './events.js'
 import { RESTART_RESUMED_NOTICE } from './restart-resume.js'
 import { USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE } from './usage-limit-resume.js'
 import type {
+  AcpOption,
   AgentQuestion,
   AgentSkillDto,
   BackgroundTask,
@@ -102,6 +103,10 @@ export interface PermissionItem {
   toolName: string
   input: unknown
   suggestions: PermissionOption[]
+  /** The suggestions are the agent's own choices, see `permission.requested`. */
+  exact?: true
+  /** The one that was chosen among them. */
+  option?: string
   status: 'pending' | 'allowed' | 'denied' | 'expired'
   /** Wording supplied by the CLI, which knows why it is asking. Null if none is provided. */
   title: string | null
@@ -526,6 +531,11 @@ export interface ChatState {
    */
   skills: AgentSkillDto[]
   /**
+   * Settings an added agent offers in this session, replaced like `commands`. Absent until it said,
+   * so the threads of the built-in CLIs stay what they were.
+   */
+  agentOptions?: AcpOption[]
+  /**
    * The next message predicted by the CLI after the latest turn. Replaced rather than appended to:
    * a suggestion applies only to the next turn. Cleared whenever a turn starts, including one
    * opened by a different message. Also null for CLIs without suggestions.
@@ -933,7 +943,7 @@ const THINKING_ENDED_BY = new Set<SillageEvent['type']>([
 /** Notice codes rendered inline rather than grouped under a collapsed “warnings” row. */
 // A Codex goal says what the agent pursues on its own across turns, and why it stopped. A denial
 // by the automatic review carries the button that allows the action anyway.
-const PROMINENT_NOTICES = new Set<string>([USAGE_LIMIT_STOP_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, RESTART_RESUMED_NOTICE, DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, 'codex_goal', AUTO_REVIEW_DENIED_NOTICE])
+const PROMINENT_NOTICES = new Set<string>([USAGE_LIMIT_STOP_NOTICE, USAGE_LIMIT_RESUMED_NOTICE, RESTART_RESUMED_NOTICE, DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, 'codex_goal', AUTO_REVIEW_DENIED_NOTICE, PERMISSION_AUTO_ACCEPTED_NOTICE])
 
 /** The notice item of a review's denial: the runner names it after the review. */
 export const autoReviewNoticeId = (reviewId: string) => `auto-review-${reviewId}`
@@ -1238,6 +1248,7 @@ export function applyEvent(
         toolName: event.toolName,
         input: event.input,
         suggestions: event.suggestions,
+        ...(event.exact ? { exact: true } : {}),
         status: 'pending',
         title: event.title ?? null,
         description: event.description ?? null,
@@ -1255,6 +1266,7 @@ export function applyEvent(
         replaceItem(state, index, {
           ...(state.items[index] as PermissionItem),
           status: event.decision === 'allowed' ? 'allowed' : event.decision,
+          ...(event.option === undefined ? {} : { option: event.option }),
         })
       }
       break
@@ -1688,6 +1700,11 @@ export function applyEvent(
 
     case 'skills.updated': {
       state.skills = event.skills
+      break
+    }
+
+    case 'agent_options.updated': {
+      state.agentOptions = event.options
       break
     }
 

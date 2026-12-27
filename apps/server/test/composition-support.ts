@@ -123,7 +123,7 @@ function trackTimers(): Timers {
  * in reverse, the daemon's first. Compared whole, so a service added, dropped or moved shows here.
  */
 export const DAEMON_ORDER = [
-  ['previews'], ['memoryScopes'], ['terminals'], ['sessions', 'browsers', 'parakeet'], ['accountLogins'],
+  ['previews'], ['memoryScopes'], ['terminals'], ['sessions', 'browsers', 'parakeet'], ['accountLogins'], ['acpAgents'],
   ['webhooks', 'scheduler', 'relay', 'agentRequests', 'tasks', 'benchmarks', 'board', 'decisions', 'usageLimits', 'restartResumes', 'pullRequests', 'reviewGuides', 'prices', 'storage', 'background', 'journalCopies'],
 ]
 export const HTTP_ORDER = [
@@ -138,7 +138,7 @@ export function assertStarted(services: Services, app: FastifyInstance, timers: 
   const running = timers.intervals().join('\n')
   for (const file of ['terminal-manager.ts', 'browser/manager.ts', 'browser/sites.ts', 'webhooks/service.ts', 'session-relay.ts',
     'agent-requests.ts', 'task-scheduler.ts', 'benchmarks/runner.ts', 'board-sync.ts', 'decisions/service.ts', 'resume-service.ts', 'pull-requests/service.ts',
-    'pricing/catalog.ts', 'routes/health.ts', 'exports/service.ts', 'v1/mcp.ts', 'news/service.ts', 'ws/hub.ts']) {
+    'pricing/catalog.ts', 'routes/health.ts', 'exports/service.ts', 'v1/mcp.ts', 'news/service.ts', 'ws/hub.ts', 'acp-agents/service.ts']) {
     assert.ok(running.includes(file), `no interval from ${file} after startServices:\n${running}`)
   }
   assert.match(timers.planned().join('\n'), /storage\/service\.ts/, 'the image move is planned a minute after start')

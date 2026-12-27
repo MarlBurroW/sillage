@@ -1,5 +1,5 @@
 ---
-source: a40155842379
+source: bfab3c90935a
 title: Planifier le travail sur le board du projet
 nav: Board
 summary: Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.
@@ -103,6 +103,10 @@ Les types : {{ui:board.relations.blocks}} et {{ui:board.relations.blocked_by}},
 {{ui:board.relations.replaces}} et {{ui:board.relations.replaced_by}}. Une relation apparaît sur les
 deux cartes, chacune avec le sens correspondant. Les relations sont informatives : elles restent dans
 Sillage, même pour les cartes issues de GitHub, et elles ne bloquent rien.
+
+## Lier des pull requests GitHub
+
+Quand le dépôt du projet est sur GitHub, une carte a aussi une section {{ui:pulls.title}}. {{ui:pulls.card.add}} y rattache une pull request ouverte et montre son état. Voir [Relire les pull requests GitHub](review-pull-requests.md).
 
 ## Afficher les issues GitHub d’un dépôt
 

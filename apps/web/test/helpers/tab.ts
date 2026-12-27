@@ -53,3 +53,22 @@ export function installTab(): FakeTab {
   Object.assign(globalThis, { window, document })
   return tab
 }
+
+/**
+ * What the interface kit reads of the page as it loads and draws, for tests that render a component
+ * to text: a computer's layout, no notch to stay clear of, and a history open layers count their
+ * entries in (lib/overlay-history.ts). Install it over a tab, before loading any component.
+ */
+export function installLayout(): void {
+  const element = () => ({ style: {}, remove: () => {}, getContext: () => null })
+  const layout = {
+    matchMedia: (media: string) => Object.assign(new EventTarget(), { media, matches: false }),
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+  }
+  Object.assign(globalThis, layout)
+  Object.assign(window, layout, {
+    location: { origin: 'https://sillage.test', pathname: '/', search: '', href: 'https://sillage.test/' },
+    history: { state: null, pushState: () => {}, replaceState: () => {} },
+  })
+  Object.assign(document, { createElement: element, body: { append: () => {} } })
+}

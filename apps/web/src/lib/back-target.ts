@@ -20,8 +20,9 @@ export const PROJECTS_PATH = '/projects'
 /** What is not a root, and the page each one was opened from. First match wins. */
 const UNDER: [RegExp, (id: string) => string][] = [
   [/^\/p\/([\w-]+)\/schedules\/[^/]+$/, (id) => `/p/${id}/schedules`],
+  [/^\/p\/([\w-]+)\/pulls\/[^/]+$/, (id) => `/p/${id}/pulls`],
   [/^\/p\/([\w-]+)(?!\/sessions\/?$)(?:\/.*)?$/, (id) => sessionsPath(id)],
-  [/^\/(discussions|notifications|automations|benchmarks|settings)\/.+$/, (space) => `/${space}`],
+  [/^\/(discussions|notifications|pulls|automations|benchmarks|settings)\/.+$/, (space) => `/${space}`],
   [/^\/(skills)\/.+$/, () => '/settings/skills'],
   [/^\/(browser-profiles)\/.+$/, () => '/settings/navigateurs-sillage'],
   [/^\/(decisions)$/, () => '/wall'],

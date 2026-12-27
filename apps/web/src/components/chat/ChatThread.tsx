@@ -2,8 +2,9 @@ import { useConcentration } from '../../lib/concentration'
 import { compactNoticeRows, type NoticeRow } from '../../lib/notice-rows'
 import { NoticeGroup } from './NoticeGroup'
 import { AutoReviewDenialNotice } from './AutoReviewDenialNotice'
-import { AUTO_REVIEW_DENIED_NOTICE } from '@sillage/protocol'
+import { AUTO_REVIEW_DENIED_NOTICE, PERMISSION_AUTO_ACCEPTED_NOTICE } from '@sillage/protocol'
 import { DiffCard } from './DiffCard'
+import { ShieldOff } from 'lucide-react'
 import { Fragment, Suspense, type ComponentProps, type RefObject } from 'react'
 import { closingAnswers } from '../../lib/closing-answers'
 import { noticeText, type MessageItem, type TurnCheckpoint } from '../../lib/chat-fold'
@@ -14,6 +15,7 @@ import { translate, translateError } from '../../lib/i18n'
 import { usePhoneLayout } from '../../lib/viewport'
 import { MessageMenu } from '../phone/MessageMenu'
 import { Banner, cx } from '../ui'
+import { AgentFailure, isAgentFailure } from './AgentFailure'
 import { ElicitationPrompt } from './ElicitationPrompt'
 import { McpInstallPrompt } from './McpInstallPrompt'
 import { SkillInstallPrompt } from './SkillInstallPrompt'
@@ -293,6 +295,13 @@ export function ChatThread({
               />
             )
           case 'error': {
+            if (isAgentFailure(item.code)) {
+              return (
+                <Banner key={item.id} tone={item.recoverable ? 'caution' : 'critical'}>
+                  <AgentFailure conversationId={conversationId} code={item.code} message={item.message} />
+                </Banner>
+              )
+            }
             // Translate only the code: CLI messages contain details catalogs cannot know, such as
             // quota reset times. Unknown codes have no title and rely on the message.
             const title = translateError(item.code, '')
@@ -317,6 +326,15 @@ export function ChatThread({
           case 'notice': {
             if (item.code === AUTO_REVIEW_DENIED_NOTICE) {
               return <AutoReviewDenialNotice key={item.id} conversationId={conversationId} item={item} canDecide={canDecide} agentSessionId={agentSessionId} />
+            }
+            // Claude Code's reason is a sentence or two: read from the left, under the call it is about.
+            if (item.code === PERMISSION_AUTO_ACCEPTED_NOTICE) {
+              return (
+                <p key={item.id} className="flex items-start gap-2 py-0.5 text-xs text-ink-faint" data-auto-accepted>
+                  <ShieldOff size={13} className="mt-0.5 shrink-0" aria-hidden />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{noticeText(item)}</span>
+                </p>
+              )
             }
             const line = (
               <div key={item.id} className="flex items-center gap-3 py-1">

@@ -44,7 +44,7 @@ export function describePhoneEntry(key: RailEntryKey) {
 export function usePhoneEntries(space: NavSpace | null, openAppearance: () => void): Map<RailEntryKey, PhoneEntry> {
   const t = useTranslate()
   const features = useFeatures()
-  const { activity, benchmarks, automations, activeAutomations } = useNavModel()
+  const { activity, pulls, benchmarks, automations, activeAutomations } = useNavModel()
   const radio = useRadio()
   const { data: station } = useRadioStation()
   const [theme] = useTheme()
@@ -62,6 +62,10 @@ export function usePhoneEntries(space: NavSpace | null, openAppearance: () => vo
   })
 
   add('discussions', { to: sessionsPath(null), current: space === 'discussions', ...counted(activity.personal) })
+  if (features('pullRequests')) add('pulls', {
+    to: '/pulls', current: space === 'pulls', waiting: pulls,
+    state: pulls === 0 ? t('pulls.rail.quiet') : t(pulls > 1 ? 'pulls.rail.many' : 'pulls.rail.one', { count: pulls }),
+  })
   if (features('benchmarks')) add('benchmarks', { to: '/benchmarks', current: space === 'benchmarks', ...counted(benchmarks) })
   // Followed pull requests alone have no run to count.
   if (features('schedules')) {

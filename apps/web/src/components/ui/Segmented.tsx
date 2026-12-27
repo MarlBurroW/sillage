@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { CutText } from './CutText'
 import { TooltipButton } from './Tooltip'
 import { cx } from './cx'
 
@@ -15,13 +16,15 @@ interface Segment<T extends string> {
  * One choice among a few, all visible: a view mode, a size. A radio group, so arrows move the
  * choice like any other. Prefer Select past five options.
  */
-export function Segmented<T extends string>({ label, value, onChange, options, fill = false, tabs = false, className }: {
+export function Segmented<T extends string>({ label, value, onChange, options, fill = false, wrap = false, tabs = false, className }: {
   label: string
   value: T
   onChange: (value: T) => void
   options: Segment<T>[]
   /** Take the full width, segments sharing it equally: for a narrow panel rather than a toolbar. */
   fill?: boolean
+  /** Go to another line where room runs out, a name too long for one cut: for the agents, whose number and names an administrator decides. */
+  wrap?: boolean
   /** The segments show parts of the panel under them rather than set something: tabs, to a screen reader. */
   tabs?: boolean
   className?: string
@@ -30,7 +33,7 @@ export function Segmented<T extends string>({ label, value, onChange, options, f
     <div
       role={tabs ? 'tablist' : 'radiogroup'}
       aria-label={label}
-      className={cx(fill ? 'flex w-full' : 'inline-flex shrink-0', 'items-center gap-0.5 rounded-md border border-line bg-sunken p-0.5', className)}
+      className={cx(fill ? 'flex w-full' : 'inline-flex shrink-0', wrap && 'max-w-full flex-wrap', 'items-center gap-0.5 rounded-md border border-line bg-sunken p-0.5', className)}
       onKeyDown={(event) => {
         const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
         if (!step) return
@@ -59,11 +62,12 @@ export function Segmented<T extends string>({ label, value, onChange, options, f
           className={cx(
             'inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded px-2 text-xs font-medium transition-colors md:h-7 md:min-w-7 pointer-coarse:h-10 pointer-coarse:min-w-10',
             fill && 'flex-1',
+            wrap && 'max-w-full',
             value === option.value ? 'surface text-ink shadow-card' : 'text-ink-faint hover:text-ink',
           )}
         >
           {option.icon}
-          {text ? <span>{text}</span> : null}
+          {text ? wrap ? <CutText text={text} /> : <span>{text}</span> : null}
         </TooltipButton>
       })}
     </div>

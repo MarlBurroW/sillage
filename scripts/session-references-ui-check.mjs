@@ -248,8 +248,18 @@ try {
   await page.getByRole('menuitem', { name: 'Référence copiée', exact: true }).waitFor()
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), ref)
   await page.keyboard.press('Escape')
+  // Over plain HTTP the browser has no clipboard API: the menu, which keeps the focus to itself, still copies.
+  await page.evaluate(async () => {
+    await navigator.clipboard.writeText('Avant')
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+  })
   await row.click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Copier la référence', exact: true }).waitFor()
+  await page.getByRole('menuitem', { name: 'Copier la référence', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Référence copiée', exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => {
+    delete navigator.clipboard
+    return navigator.clipboard.readText()
+  }), ref)
   await page.keyboard.press('Escape')
   await links.first().click()
   await page.waitForURL(base + targetHref)

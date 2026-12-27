@@ -6,20 +6,21 @@ import {
   type AgentAvailabilityDto, type AgentConfig, type AgentKind, type AgentSkillDto, type CardDto, type ClaudeSessionsDto, type ProjectDto, type SlashCommandDto, type TopicDto,
 } from '@sillage/protocol'
 import { isExtraAccountAgent, useAgentAccounts } from '../../lib/agent-accounts'
-import { availabilityOf, unavailableReason, versionMismatch } from '../../lib/agents'
+import { agentLabel, agentMeta } from '../../lib/agent-identities'
+import { availabilityOf, checkWarning, unavailableReason, versionMismatch } from '../../lib/agents'
 import { formatDateTime, relativeDate } from '../../lib/dates'
 import { edgeFade } from '../../lib/edge-fade'
 import { useFeatures } from '../../lib/features'
 import { useTranslate } from '../../lib/i18n'
 import { useWorktrees } from '../../lib/worktrees'
-import { AGENT_META, AgentIcon } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { columnLabel } from '../board/columns'
 import { AccountChoice } from '../chat/AccountChoice'
 import { SaveAgentDefault } from '../chat/AgentDefaultControls'
 import { useAgentSettings } from '../chat/agent-settings'
-import { valueLabel } from '../chat/ComposerSettings'
+import { chipValue, MODEL_EFFORT_KEYS, valueLabel } from '../chat/ComposerSettings'
 import { mcpCount } from '../chat/McpControl'
-import { SettingsPanel } from '../chat/SettingsPanel'
+import { SettingOptions, SettingsPanel } from '../chat/SettingsPanel'
 import { SkillsInventory } from '../chat/SkillsControl'
 import { TopicMark } from '../TopicMark'
 import { TopicSelect } from '../TopicSelect'
@@ -28,7 +29,7 @@ import { Banner, ListGroup, ListRow, PickerDialog } from '../ui'
 import * as Sheet from '../ui/Sheet'
 import { ChoiceRows } from './ChoiceRows'
 
-type Open = 'agent' | 'model' | 'worktree' | 'card' | 'topic'
+type Open = 'agent' | 'model' | 'mode' | 'worktree' | 'card' | 'topic'
 
 /** Nothing has started: no skill is loaded yet. */
 const NO_SKILLS: AgentSkillDto[] = []
@@ -95,28 +96,37 @@ export function DraftChips(props: DraftChipsProps) {
   const account = chosen ? summaries?.find((one) => one.id === chosen)?.label : undefined
 
   const { groups, summary, mcp, mcpPanel } = useAgentSettings({ config, onConfigChange: props.onConfig, probeModels: usable, projectId: projectId ?? null })
-  const values = ['model', 'effort'].flatMap((key) => groups.find((group) => group.key === key) ?? []).map((group) => valueLabel(group, t))
+  const values = MODEL_EFFORT_KEYS.flatMap((key) => groups.find((group) => group.key === key) ?? []).map((group) => chipValue(group, t))
+  // The mode of an added agent has its chip whatever is folded, before what a long name could push
+  // out of the line: nobody should have to look for it.
+  const mode = groups.find((group) => group.fixed)
 
   const inTrees = projectId !== undefined && features('worktrees') && project?.git != null
   const { data: worktrees } = useWorktrees(inTrees ? projectId : undefined)
   const tree = worktreeId ? worktrees?.find((one) => one.id === worktreeId) : undefined
   const topic = topicId ? topics.find((one) => one.id === topicId) : undefined
 
-  const name = AGENT_META[agent].short ?? AGENT_META[agent].label
+  const { label, short } = agentMeta(agent)
 
   return (
     <>
       <div ref={edgeFade} role="group" aria-label={t('draft.options')} data-draft-chips data-draft-simple={less ? '' : undefined} className="draft-chips edge-fade">
-        {less ? <span className="draft-chip" data-unset=""><AgentIcon agent={agent} size={15} />{t('draft.simple.agent', { agent: AGENT_META[agent].label })}</span> : (
-          <Chip setting={t('draft.cli.legend')} value={[AGENT_META[agent].label, account].filter(Boolean).join(' · ')} data-draft-chip="agent" onClick={() => setOpen('agent')}
-            icon={<AgentIcon agent={agent} size={15} />} mark={entry?.installed === false || versionMismatch(entry) !== null}>
-            {name}{account ? <span className="text-ink-faint"> · {account}</span> : null}
+        {less ? <span className="draft-chip" data-unset=""><AgentIcon agent={agent} size={15} />{t('draft.simple.agent', { agent: label })}</span> : (
+          <Chip setting={t('draft.cli.legend')} value={[label, account].filter(Boolean).join(' · ')} data-draft-chip="agent" onClick={() => setOpen('agent')}
+            icon={<AgentIcon agent={agent} size={15} />} mark={entry?.installed === false || versionMismatch(entry) !== null || checkWarning(entry) !== null}>
+            {short ?? label}{account ? <span className="text-ink-faint"> · {account}</span> : null}
           </Chip>
         )}
-        {less || values.length === 0 ? null : (
-          <Chip setting={t('composer.settings.modelEffort')} value={values.join(' · ')} data-draft-chip="model" onClick={() => setOpen('model')} disabled={!usable}
-            mark={summary.some((segment) => segment.tone === 'caution')}>
-            {values[0]}{values[1] ? <span className="text-ink-faint"> · {values[1]}</span> : null}
+        {mode ? (
+          <Chip setting={mode.label} value={valueLabel(mode, t)} data-draft-chip="mode" onClick={() => setOpen('mode')} disabled={!usable} icon={mode.icon}>
+            {chipValue(mode, t)}
+          </Chip>
+        ) : null}
+        {less || groups.length === 0 ? null : (
+          // An added agent may offer neither: the chip still opens the rest of its settings.
+          <Chip setting={t(values.length > 0 ? 'composer.settings.modelEffort' : 'composer.settings.title')} value={values.join(' · ') || t('composer.settings.all')} data-draft-chip="model" onClick={() => setOpen('model')} disabled={!usable}
+            unset={values.length === 0} mark={summary.some((segment) => segment.tone === 'caution')}>
+            {values[0] ?? t('composer.settings.all')}{values[1] ? <span className="text-ink-faint"> · {values[1]}</span> : null}
           </Chip>
         )}
         {less || !inTrees ? null : (
@@ -157,6 +167,17 @@ export function DraftChips(props: DraftChipsProps) {
             defaults={<SaveAgentDefault config={config} projectId={projectId ?? null} />} />
         </Sheet.Content>
       </Sheet.Root>
+      {mode ? (
+        <Sheet.Root {...sheet('mode')}>
+          <Sheet.Content dirty={false} aria-describedby={undefined} data-draft-sheet="mode">
+            <Sheet.Header title={mode.label} />
+            <Sheet.Body className="px-4 pt-1">
+              {mode.notice ? <p className="mb-2 text-xs sg-notice sg-notice-caution sg-notice-message">{mode.notice}</p> : null}
+              <SettingOptions group={mode} onPick={pick(mode.onChange)} />
+            </Sheet.Body>
+          </Sheet.Content>
+        </Sheet.Root>
+      ) : null}
       {projectId ? <>
         <Sheet.Root {...sheet('worktree')}>
           <Sheet.Content aria-describedby={undefined} data-draft-sheet="worktree">
@@ -218,7 +239,7 @@ function AgentSheet({ project, agent, agents, onAgent, availability, lastUsed, i
   const back = (open: boolean) => { if (!open) setOver(null) }
   const entry = availabilityOf(availability, agent)
   const outdated = versionMismatch(entry)
-  const { label } = AGENT_META[agent]
+  const label = agentLabel(agent)
 
   if (past) {
     return (
@@ -230,7 +251,8 @@ function AgentSheet({ project, agent, agents, onAgent, availability, lastUsed, i
             {sessions.list.map((session) => (
               <ListRow key={session.sessionId} title={session.title} disabled={sessions.opening} onClick={() => sessions.open(session.sessionId)}
                 detail={[session.gitBranch, session.firstPrompt === session.title ? null : session.firstPrompt].filter(Boolean).join(' · ') || undefined}
-                value={formatDateTime(session.lastModified, { day: 'numeric', month: 'short' })} />
+                // An added agent may not tell the date.
+                value={session.lastModified > 0 ? formatDateTime(session.lastModified, { day: 'numeric', month: 'short' }) : undefined} />
             ))}
           </ListGroup>
         </Sheet.Body>
@@ -248,8 +270,8 @@ function AgentSheet({ project, agent, agents, onAgent, availability, lastUsed, i
           const last = lastUsed[option]
           return {
             value: option,
-            // The dot of its tile on a large screen: a version Sillage does not know, told under the list once chosen.
-            title: <>{AGENT_META[option].label}{missing === null && versionMismatch(own) ? <span aria-hidden className="ml-2 inline-block size-1.5 rounded-full bg-caution align-middle" /> : null}</>,
+            // The dot of its tile on a large screen: a version Sillage does not know, or a check that failed, told once chosen.
+            title: <>{agentLabel(option)}{missing === null && (versionMismatch(own) ?? checkWarning(own)) ? <span aria-hidden className="ml-2 inline-block size-1.5 rounded-full bg-caution align-middle" /> : null}</>,
             icon: <AgentIcon agent={option} size={20} />,
             blocked: missing !== null,
             detail: missing ?? [own?.version ? `v${own.version}` : null, last ? t('draft.agent.lastUsed', { age: relativeDate(last) }) : null].filter(Boolean).join(' · '),

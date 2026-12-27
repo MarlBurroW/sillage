@@ -20,15 +20,15 @@ test('the default toolbar keeps what is used mid-conversation in view, the occas
   assert.deepEqual(more, ['turns', 'details', 'usage', 'instructions', 'compact', 'export', 'handoff', 'move'])
 })
 
-test('the default rail keeps discussions and puts the occasional entries in More', () => {
+test('the default rail keeps discussions and pull requests, and puts the occasional entries in More', () => {
   const rail = resolveLine(null, RAIL_ENTRIES, DEFAULT_RAIL_ENTRIES)
-  assert.deepEqual(splitToolbar(rail, everywhere), { shown: ['discussions'], more: ['benchmarks', 'automations', 'radio', 'supervision', 'appearance'] })
+  assert.deepEqual(splitToolbar(rail, everywhere), { shown: ['discussions', 'pulls'], more: ['benchmarks', 'automations', 'radio', 'supervision', 'appearance'] })
 })
 
 test('an account that arranged its rail before Automations existed finds it in More, its own choices kept', () => {
   const stored = [{ key: 'benchmarks', on: true }, { key: 'discussions', on: false }, { key: 'radio', on: false }, { key: 'supervision', on: false }, { key: 'appearance', on: false }]
   const rail = resolveLine(stored, RAIL_ENTRIES, DEFAULT_RAIL_ENTRIES)
-  assert.deepEqual(splitToolbar(rail, everywhere), { shown: ['benchmarks'], more: ['discussions', 'radio', 'supervision', 'appearance', 'automations'] })
+  assert.deepEqual(splitToolbar(rail, everywhere), { shown: ['benchmarks'], more: ['discussions', 'radio', 'supervision', 'appearance', 'pulls', 'automations'] })
 })
 
 test('a button this conversation does not offer shows nowhere, pinned or not', () => {

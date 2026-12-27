@@ -1,11 +1,11 @@
 import { Download, Package, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { compareCliVersions, type AgentAvailabilityDto, type AgentKind } from '@sillage/protocol'
-import { AGENT_LABELS } from '../AgentIcon'
+import { compareCliVersions, type BuiltinAgent } from '@sillage/protocol'
 import { AgentInstallProgress } from '../AgentInstallProgress'
 import { SettingsGroup } from '../settings/SettingsKit'
 import { Badge, Banner, Button, IconButton } from '../ui'
-import { availabilityOf, cliNeedsUpdate, useAgentAvailability, useAgentInstall, useCancelAgentInstall, useRefreshAgentAvailability } from '../../lib/agents'
+import { agentLabel } from '../../lib/agent-identities'
+import { availabilityOf, builtinEntries, cliNeedsUpdate, useAgentAvailability, useAgentInstall, useCancelAgentInstall, useRefreshAgentAvailability, type BuiltinAvailability } from '../../lib/agents'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useInstance } from '../../lib/instance'
 import { useCurrentUser } from '../../lib/session'
@@ -15,14 +15,14 @@ import { useCurrentUser } from '../../lib/session'
  * update button for administrators. Everyone sees the state: whether a CLI is there explains
  * what the composer offers; only an administrator changes what the machine runs (scope rule).
  */
-export function CliVersionGroup({ agent, extra }: { agent: AgentKind; extra?: ReactNode }) {
+export function CliVersionGroup({ agent, extra }: { agent: BuiltinAgent; extra?: ReactNode }) {
   const t = useTranslate()
   const { data, isPending, error } = useAgentAvailability()
   const refresh = useRefreshAgentAvailability()
   const { data: instance } = useInstance()
   const { data: user } = useCurrentUser()
   const failure = refresh.error ?? error
-  const entry = availabilityOf(data?.agents, agent)
+  const entry = availabilityOf(builtinEntries(data?.agents), agent)
   const checking = refresh.isPending || isPending
 
   return (
@@ -49,7 +49,7 @@ export function CliVersionGroup({ agent, extra }: { agent: AgentKind; extra?: Re
 }
 
 /** What an update across major versions changes beyond the CLI itself, for CLIs where it matters. */
-const MAJOR_UPGRADE_NOTES: Partial<Record<AgentKind, MessageKey>> = {
+const MAJOR_UPGRADE_NOTES: Partial<Record<BuiltinAgent, MessageKey>> = {
   opencode: 'cliUpdates.majorUpgrade.opencode',
 }
 
@@ -59,7 +59,7 @@ function majorOf(version: string | null): number | null {
 }
 
 /** The state badge's key, shared by the version row and the CLI page's header. */
-export function cliStatusKey(entry: AgentAvailabilityDto): MessageKey {
+export function cliStatusKey(entry: BuiltinAvailability): MessageKey {
   const outdated = cliNeedsUpdate(entry)
   const newer = entry.version !== null && (compareCliVersions(entry.version, entry.preferredVersion) ?? 0) > 0
   const current = entry.installed && entry.version === entry.preferredVersion
@@ -71,9 +71,9 @@ export function cliStatusKey(entry: AgentAvailabilityDto): MessageKey {
  * The page's header already names the CLI, so the row leads with what it adds: the installed
  * version, its state against the recommended one, and the button that closes the gap.
  */
-export function CliVersionRow({ entry, canManage }: { entry: AgentAvailabilityDto; canManage: boolean }) {
+export function CliVersionRow({ entry, canManage }: { entry: BuiltinAvailability; canManage: boolean }) {
   const t = useTranslate()
-  const label = AGENT_LABELS[entry.agent]
+  const label = agentLabel(entry.agent)
   const install = useAgentInstall(entry, label)
   const cancel = useCancelAgentInstall()
   const outdated = cliNeedsUpdate(entry)

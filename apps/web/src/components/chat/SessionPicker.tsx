@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
+import { agentLabel } from '../../lib/agent-identities'
 import { useProjects } from '../../lib/projects'
 import type { ConversationDto } from '@sillage/protocol'
 import { relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
-import { AgentIcon, AGENT_LABELS } from '../AgentIcon'
+import { AgentIcon } from '../AgentIcon'
 import { cx } from '../ui'
 
 export function SessionPicker({ sessions, projectId, anyProject = false, active, loading, onPick, onHover }: {
@@ -32,7 +33,7 @@ export function SessionPicker({ sessions, projectId, anyProject = false, active,
           className={cx('flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm', index === active ? 'bg-accent-wash text-ink' : 'text-ink-soft')}>
           <AgentIcon agent={session.agent} />
           <span className="min-w-0 flex-1"><span className="block truncate">{session.title}</span>
-            <span className="block text-[0.6875rem] text-ink-faint">{projectName(session.projectId) ? `${projectName(session.projectId)} · ` : ''}{AGENT_LABELS[session.agent]} · {relativeDate(session.updatedAt)}{session.archivedAt !== null && ` · ${t('sessionRef.archived')}`}</span>
+            <span className="block text-[0.6875rem] text-ink-faint">{projectName(session.projectId) ? `${projectName(session.projectId)} · ` : ''}{agentLabel(session.agent)} · {relativeDate(session.updatedAt)}{session.archivedAt !== null && ` · ${t('sessionRef.archived')}`}</span>
           </span>
         </button>
       </li>)}

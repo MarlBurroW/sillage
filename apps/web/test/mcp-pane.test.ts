@@ -4,7 +4,7 @@ import { afterEach, test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { agentKindSchema, type AgentAvailabilityDto, type AgentCapabilities, type AgentKind, type McpServerStatus } from '@sillage/protocol'
+import { builtinAgentSchema, type AgentAvailabilityDto, type AgentCapabilities, type AgentKind, type McpServerStatus } from '@sillage/protocol'
 import './helpers/storage'
 
 // `lib/agents` reaches modules that listen on `window` when loaded (unsaved editor documents).
@@ -44,7 +44,7 @@ function render(agent: AgentKind, conversationId: string | undefined, served?: P
 }
 
 test('a failed server offers a reconnect button for Claude and OpenCode, as before', () => {
-  const offered = agentKindSchema.options.filter((agent) => render(agent, 'conversation'))
+  const offered = builtinAgentSchema.options.filter((agent) => render(agent, 'conversation'))
   assert.deepEqual(offered, ['claude', 'opencode'])
 })
 

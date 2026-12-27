@@ -12,7 +12,7 @@ import {
   type BenchmarkDto,
   type BenchmarkRunDto,
 } from '@sillage/protocol'
-import { availabilityOf, unavailableReason, useAgentAvailability } from '../../lib/agents'
+import { startRefusal, useAgentAvailability } from '../../lib/agents'
 import { ApiRequestError } from '../../lib/api'
 import { comparisonsFromBenchmark, newRowKey, presetBody, type LineupRow, type MeasuredRows } from '../../lib/benchmark-lineup'
 import { useBenchmarkPresets, useUpdateBenchmarkLineup } from '../../lib/benchmarks'
@@ -145,7 +145,7 @@ export default function LineupDialog({ benchmark, intent, onClose }: {
     // Numbered as the list shows them, struck rows included.
     for (const [index, row] of rows.entries()) {
       if (row.variantId || removed.has(row.key)) continue
-      const reason = unavailableReason(availabilityOf(availability?.agents, row.agent))
+      const reason = startRefusal(availability, row.agent)
       if (reason) return t('benchmark.form.blocked.cli', { n: index + 1, reason })
     }
     return null
@@ -267,7 +267,7 @@ export default function LineupDialog({ benchmark, intent, onClose }: {
                 : t('benchmark.lineup.dialog.limitNew', { max: MAX_BENCHMARK_VARIANTS })}
               defaults={defaults}
               firstAgent={firstAgent}
-              availability={availability?.agents}
+              availability={availability}
               locked={locked}
               removed={removed}
               onRemoveLocked={(key) => { setRemoved(new Set([...removed, key])); if (expandedKey === key) setExpandedKey(null) }}

@@ -1,5 +1,5 @@
 ---
-source: ef4659b96915
+source: e56e2e6d5e5e
 title: Régler ton apparence et tes préférences personnelles
 nav: Apparence et préférences
 summary: Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.
@@ -29,7 +29,7 @@ Ouvre {{ui:settings.title > settings.section.appearance}}. Six onglets découpen
 
 L’entrée {{ui:settings.appearance.title}} du rail ouvre un court panneau par-dessus la page : tu vois chaque changement sur la conversation derrière. Elle attend dans le menu {{ui:toolbar.more}} du rail, juste au-dessus de {{ui:shell.settings.label}}, sauf si tu la gardes visible ([interface-tour](interface-tour.md#choisir-ce-qui-reste-visible)) ; choisie dans le menu, elle ouvre le panneau à côté. On y trouve le thème, la {{ui:appearance.hue.title}}, l’{{ui:appearance.tint.title}} et la {{ui:appearance.lift.title}}, la {{ui:appearance.readingSize.title}} et la {{ui:appearance.conversationWidth.title}}, l’affichage des outils, celui de la réflexion et l’indicateur d’activité. {{ui:quickAppearance.all}} ouvre la page complète pour le reste.
 
-Sur un téléphone, le rail est dans le tiroir : l’entrée, ou sa ligne dans {{ui:toolbar.more}}, ferme le tiroir et ouvre le panneau en bas de l’écran, la conversation restant visible au-dessus. La largeur n’y figure pas, car un téléphone est plus étroit que la plus étroite des conversations. Ferme le panneau avec {{ui:common.close}}.
+Sur un téléphone, l’entrée est dans {{ui:toolbar.more}}, ou dans la barre du bas si tu l’y gardes, et ouvre le panneau en bas de l’écran, la page restant visible au-dessus. La largeur n’y figure pas, car un téléphone est plus étroit que la plus étroite des conversations. Ferme le panneau avec {{ui:common.close}}.
 
 ### Interface : thème et liste des sessions
 

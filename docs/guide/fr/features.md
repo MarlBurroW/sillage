@@ -1,5 +1,5 @@
 ---
-source: 7f11699149a5
+source: db370b038c4c
 title: Choisir les fonctionnalités de ton interface
 nav: Fonctionnalités
 summary: Choisis les fonctionnalités qui apparaissent dans ton interface, à partir du profil que tu as donné, et configure celles qui ont besoin de quelque chose quand tu les allumes.
@@ -41,6 +41,7 @@ Les agents gardent leurs outils quand tu masques une fonction. Cinq interrupteur
 
 | Fonctionnalité | Quand elle est éteinte |
 | --- | --- |
+| {{ui:features.pullRequests}} | Son entrée quitte le rail, sa vue quitte la colonne du projet, et ses commandes quittent la palette. |
 | {{ui:features.benchmarks}} | Son entrée quitte le rail (ou son menu {{ui:toolbar.more}}), et ses commandes quittent la palette. |
 | {{ui:features.consumption}}, {{ui:features.services}}, {{ui:features.resources}} | Leur onglet quitte la page {{ui:supervision.title}}, et leurs commandes quittent la palette. Quand les trois sont éteintes, {{ui:supervision.title}} quitte le rail. |
 | {{ui:features.radio}} | Son bouton quitte le rail (ou son menu {{ui:toolbar.more}}) et la musique s’arrête. |

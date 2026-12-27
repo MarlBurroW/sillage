@@ -14,7 +14,7 @@ const SEGMENTS = 3
  * tabs. On a phone they are the segments of the page's bar when the page has one to give
  * (`PageTabsContext`), chips past three.
  */
-export function Tabs<T extends string>({ label, tabs, value, onChange, pinned = true, children }: {
+export function Tabs<T extends string>({ label, tabs, value, onChange, pinned = true, dense = false, children }: {
   label: string
   tabs: { value: T; label: string }[]
   value: T
@@ -24,6 +24,8 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, pinned = 
    * the list would cover what is being read. `phone`: only there, where the way back up is long.
    */
   pinned?: boolean | 'phone'
+  /** For a navigation column, where the page's own size would wrap short labels. */
+  dense?: boolean
   children: ReactNode
 }) {
   const panel = useId()
@@ -40,10 +42,10 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, pinned = 
     if (inBar) body.current?.closest('.scroll-y')?.scrollTo({ top: 0, behavior: 'instant' })
     else if (pinned && list.current) openUnderTabs(list.current)
   }, [value, pinned, inBar])
-  const strip = <TabStrip label={label} items={tabs} value={value} onChange={onChange} panel={panel} fill look={!phone ? 'line' : tabs.length > SEGMENTS ? 'chips' : 'segments'} />
+  const strip = <TabStrip label={label} items={tabs} value={value} onChange={onChange} panel={panel} fill dense={dense} look={!phone ? 'line' : tabs.length > SEGMENTS ? 'chips' : 'segments'} />
   return <div className="flex min-w-0 flex-col gap-4">
     {inBar ? bar.node ? createPortal(strip, bar.node) : null : (
-      <div ref={list} className={cx('roomy:border-b roomy:border-line roomy:bg-surface roomy:[&_[role=tab]]:min-h-12', pinned && 'sticky-tabs', pinned === 'phone' && 'roomy:static')}>{strip}</div>
+      <div ref={list} className={cx('roomy:border-b roomy:border-line roomy:bg-surface', dense ? 'roomy:[&_[role=tab]]:min-h-10 roomy:pointer-coarse:[&_[role=tab]]:min-h-12' : 'roomy:[&_[role=tab]]:min-h-12', pinned && 'sticky-tabs', pinned === 'phone' && 'roomy:static')}>{strip}</div>
     )}
     <div ref={body} role="tabpanel" id={panel} aria-labelledby={tabId(panel, value)} tabIndex={0}>
       {children}

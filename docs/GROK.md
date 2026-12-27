@@ -103,6 +103,20 @@ Live permissions use the `_x.ai/yolo_mode_changed` notification (`yolo_mode`,
   `allow-edits-session`, `always-allow`, `reject-once`… Grok reads the response by
   kind (`allow_once`, `allow_always`, `reject_once`). **Rejection ends the entire
   turn** (`cancelled`, category `PermissionRejected`), journaled as `permission_denied`.
+- **"Allow for the session"**: only `allow-edits-session` ends with the session. Grok
+  saves `always-allow` in `<GROK_HOME>/sessions/<project>/permission.toml`: it then holds
+  in every later conversation of the project and in the TUI, an MCP tool whatever its
+  arguments, a command by its beginning (`make deploy` also runs `make deploy prod`;
+  probed on 1.0.116). Sillage never sends it: it replies `allow-once`, and answers the
+  same command or the same MCP tool itself (`grok/permissions.ts`), for the sub-agents
+  too, as long as the conversation's Grok process lives: after an idle stop or a restart
+  the user is asked again. Always shown, without "for the session": a request without
+  `always-allow`, and one that carries its own `_meta`, by which Grok says it wants a
+  person whatever was answered before (`personAnswers` and `hookAsk` for a `PreToolUse`
+  hook that answers `ask`, `kind` for a protected file such as a Git hook). Up to 0.63.1
+  Sillage did send `always-allow`: those answers stay in `permission.toml`, together with
+  the ones given in the TUI, until the file is deleted (for a worktree, the main
+  checkout's file counts too, says Grok's guide).
 - **Questions**: `_x.ai/ask_user_question` request, answers keyed by question title.
   The tool is enabled by default.
 - **MCP elicitations**: `_x.ai/mcp/elicit` request (form or URL), closed by

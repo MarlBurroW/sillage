@@ -6,6 +6,7 @@ import { BenchmarksScreen } from '../components/phone/BenchmarksScreen'
 import { Banner, Button, EmptyState, ScrollArea } from '../components/ui'
 import { useBenchmarks } from '../lib/benchmarks'
 import { useTranslate } from '../lib/i18n'
+import { useUnreadableNotice } from '../lib/unreadable'
 import { usePhoneLayout } from '../lib/viewport'
 
 export function BenchmarksPage() {
@@ -19,6 +20,7 @@ export function BenchmarksPage() {
 function Beside() {
   const t = useTranslate()
   const { data: benchmarks, isPending, isError } = useBenchmarks()
+  const unreadable = useUnreadableNotice('benchmarks')
 
   if (benchmarks?.[0]) return <Navigate to={benchmarkPath(benchmarks[0].id)} replace />
 
@@ -35,7 +37,7 @@ function Beside() {
         ) : (
           <EmptyState
             icon={<FlaskConical size={22} />}
-            title={t('benchmark.empty')}
+            title={unreadable ?? t('benchmark.empty')}
             description={t('benchmark.emptyHint')}
             action={<Link to="/benchmarks/new"><Button size="sm" icon={<Plus size={15} />}>{t('benchmark.new')}</Button></Link>}
           />

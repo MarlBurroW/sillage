@@ -100,6 +100,10 @@ Les types : **Bloque** et **Est bloqué par**,
 deux cartes, chacune avec le sens correspondant. Les relations sont informatives : elles restent dans
 Sillage, même pour les cartes issues de GitHub, et elles ne bloquent rien.
 
+## Lier des pull requests GitHub
+
+Quand le dépôt du projet est sur GitHub, une carte a aussi une section **Pull requests**. **Lier une pull request** y rattache une pull request ouverte et montre son état. Voir [Relire les pull requests GitHub](review-pull-requests.md).
+
 ## Afficher les issues GitHub d’un dépôt
 
 Tu peux relier le board à un dépôt GitHub. Ses issues apparaissent alors comme des cartes à côté

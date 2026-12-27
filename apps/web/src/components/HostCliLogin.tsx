@@ -2,8 +2,8 @@ import { ExternalLink, KeyRound, LogIn, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import type { HostLoginAgent, HostLoginDto } from '@sillage/protocol'
 import { Badge, Banner, Button, IconButton } from './ui'
-import { AGENT_LABELS } from './AgentIcon'
 import { FormDialog, SettingsGroup, SettingsRow } from './settings/SettingsKit'
+import { agentLabel } from '../lib/agent-identities'
 import { ApiRequestError } from '../lib/api'
 import { useTranslate } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
@@ -95,7 +95,7 @@ function HostLoginButton({ agent, variant = 'secondary' }: { agent: HostLoginAge
       <FormDialog
         open={open}
         onOpenChange={(next) => { if (!next) close() }}
-        title={t('hostLogin.dialogTitle', { cli: AGENT_LABELS[agent] })}
+        title={t('hostLogin.dialogTitle', { cli: agentLabel(agent) })}
         footer={null}
       >
         <HostLoginSteps
@@ -174,5 +174,5 @@ export function HostLoginFix({ agent }: { agent: HostLoginAgent }) {
   if (!user) return null
   return user.isAdmin
     ? <div className="mt-2"><HostLoginButton agent={agent} variant="primary" /></div>
-    : <span className="mt-1 block text-xs">{t('hostLogin.askAdmin', { cli: AGENT_LABELS[agent] })}</span>
+    : <span className="mt-1 block text-xs">{t('hostLogin.askAdmin', { cli: agentLabel(agent) })}</span>
 }

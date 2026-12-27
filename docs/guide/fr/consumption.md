@@ -1,5 +1,5 @@
 ---
-source: 7db4fdb4c291
+source: f81d43294268
 title: Comprendre la consommation de tokens et le coût
 nav: Consommation
 summary: Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.
@@ -50,6 +50,7 @@ Chaque ligne donne {{ui:consumption.col.input}}, {{ui:consumption.col.output}}, 
 - Les lectures et écritures de cache sont facturées à leurs propres tarifs, et le prix d’aujourd’hui s’applique aux tokens passés : une correction de prix corrige aussi le passé.
 - Le calcul laisse de côté les paliers de long contexte, le traitement prioritaire et les outils facturés à la requête, comme la recherche web. {{ui:consumption.method.title}}, au bas de la page, le détaille.
 - Un modèle sans prix public voit ses tokens comptés mais n’affiche pas de coût, et un avis le nomme ({{ui:consumption.model.unpriced}}).
+- Les [agents ajoutés par un administrateur](added-agents.md) ne communiquent pas leurs tokens. L’onglet {{ui:consumption.by.agents}} nomme ceux qui ont travaillé, avec {{ui:acp.consumption.notReported}}, et aucun chiffre ne les compte.
 - Juste après une mise à jour, les sessions passées peuvent être encore en cours de lecture, et les chiffres grossissent un moment.
 - Les prix viennent de listes publiques (LiteLLM et models.dev) et d’une copie livrée avec Sillage en secours. La page indique laquelle est utilisée et la date de la dernière vérification. Un administrateur peut cliquer sur {{ui:consumption.prices.refresh}}.
 

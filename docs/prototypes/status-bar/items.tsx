@@ -1,7 +1,8 @@
 import type { AgentKind } from '@sillage/protocol'
 import type { ReactNode } from 'react'
 import { Bot, FilePen, Flame, GitPullRequestArrow, Globe, Snowflake, Timer, TriangleAlert, Wrench } from 'lucide-react'
-import { AGENT_LABELS, AgentIcon } from '../../../apps/web/src/components/AgentIcon'
+import { AgentIcon } from '../../../apps/web/src/components/AgentIcon'
+import { agentLabel } from '../../../apps/web/src/lib/agent-identities'
 import { WORKTREE_STATE_TEXT } from '../../../apps/web/src/components/WorktreeTag'
 import { cx } from '../../../apps/web/src/components/ui'
 import {
@@ -103,7 +104,7 @@ export function piecesOf(entry: Entry, context: RenderContext): Piece[] {
       return [{
         id: 'cli',
         node: <span className="flex items-center gap-1.5"><AgentIcon agent={agent} size={11} /><span className="flex items-center gap-1">{icon}{compact ? null : state}</span></span>,
-        name: AGENT_LABELS[agent],
+        name: agentLabel(agent),
         value: <span className="flex items-center gap-1">{icon}{state}</span>,
         detail: warm ? 'Le process CLI tourne : le prochain message part immédiatement.' : 'Aucun process CLI : le prochain message relance la session et recharge son contexte.',
       }]

@@ -6,7 +6,7 @@ import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { openDatabase, projects, runMigrations, users } from '@sillage/db'
-import type { ApiScope } from '@sillage/protocol'
+import { DEFAULT_CLAUDE_CONFIG, type ApiScope } from '@sillage/protocol'
 import { bearerSecret, createApiToken, resolveApiToken } from '../src/auth/api-tokens.js'
 import type { Config } from '../src/config.js'
 import { registerErrorHandler } from '../src/http/errors.js'
@@ -28,7 +28,7 @@ async function harness(t: TestContext, scopes: ApiScope[] = ['mcp'], projectIds:
     db.insert(projects).values({ id, name: id, workspacePath: join(dir, id), ownerId, visibility, createdAt: 1 }).run()
   }
   const { secret } = createApiToken(db, {
-    userId: 'owner', label: 'mcp', scopes, projectIds, agent: 'claude', config: {}, expiresAt: null, webhookUrl: null,
+    userId: 'owner', label: 'mcp', scopes, projectIds, agent: 'claude', config: DEFAULT_CLAUDE_CONFIG, expiresAt: null, webhookUrl: null,
   })
 
   const app = Fastify()

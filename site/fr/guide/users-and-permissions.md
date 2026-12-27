@@ -25,7 +25,7 @@ Sillage applique une seule règle à tout ce qui a une portée :
 
 | Portée | Revient à | Exemples |
 | --- | --- | --- |
-| Globale : toute l’instance | Les administrateurs | Comptes, fournisseurs et modèles de voix, archivage et stockage, outils des agents, secrets, fournisseurs OpenCode, limite de sessions, consignes globales, serveurs MCP et skills globaux, installation et mise à jour des CLI d’agents et renouvellement de leur connexion d’hôte |
+| Globale : toute l’instance | Les administrateurs | Comptes, fournisseurs et modèles de voix, archivage et stockage, outils des agents, secrets, fournisseurs OpenCode, [agents ajoutés](added-agents.md), limite de sessions, consignes globales, serveurs MCP et skills globaux, installation et mise à jour des CLI d’agents et renouvellement de leur connexion d’hôte |
 | Projet | Le propriétaire du projet, administrateur ou non | Le nom, le dossier, la visibilité et les valeurs par défaut du projet, ses consignes, sa mémoire, ses skills, ses serveurs MCP et ses profils de navigateur, ses réglages de worktrees |
 | Personnelle | Chaque compte | Apparence, langue, fuseau horaire, voix, notifications, sons, valeurs par défaut des nouvelles conversations, consignes personnelles, comptes d’agents supplémentaires, identifiants git, barre d’état |
 

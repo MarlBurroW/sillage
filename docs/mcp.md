@@ -90,6 +90,31 @@ Actions going through the daemon remain subject to its guards: launch chains
 cannot exceed two levels, and the daemon must be running, otherwise the request
 expires.
 
+## Agents an administrator added
+
+The [agents added over ACP](ACP-AGENTS.md) are used through the same tools as
+the built-in CLIs. The `agent` parameters list those that can start, read at each
+`tools/list`: turning one on or off changes the next list, without restarting a session.
+Without any, the lists are those of the six.
+
+- The daemon takes an agent's key (`acp-goose`), the key without its prefix (`goose`), or
+  its name, in any case. A name that several agents bear, a built-in CLI included, is
+  refused with the keys to use.
+- Tools print `Goose (acp-goose)`, for past sessions of a removed agent too.
+- `list_models` gives the models and effort levels its last check read; it starts nothing.
+- An agent turned off or removed is refused with that reason, before a session, a schedule
+  or an automation is written.
+- Sillage does not know when such an agent asks for permission: `start_session` says that
+  the session may stop to ask, and the scheduling tools that a run may wait for nobody.
+- An API token sees and starts only the added agents it names, in its rules or as its
+  default agent, and changes the scheduled tasks of no other. The sessions and scheduled
+  tasks it may already read still say which agent they run.
+- `read_session` lists the choices of a permission it asks for, in its own words, and
+  `reply_session` takes one as `option`. A `scope` that no single choice has is refused:
+  `session` never becomes a choice that the agent keeps for good.
+- No tool returns an agent's command, paths, variables or last failure, which
+  administrators read in its settings.
+
 ## GitHub pull request watches
 
 The Automations family includes `watch_pull_request` (an existing GitHub URL),
@@ -394,8 +419,8 @@ inter-session messages.
 - `agent_requests.user_id` (migration 0041): a request without a conversation carries
   the account to act for; `AgentRequests.principal` makes it a requester without a
   session, and each handler skips what only makes sense for a session.
-- Tests: `apps/server/test/mcp-global.test.ts`, `mcp-http.test.ts`, and the global
-  case in `agent-requests.test.ts`.
+- Tests: `apps/server/test/mcp-global.test.ts`, `mcp-http.test.ts`, `mcp-acp-agents.test.ts`
+  for the added agents, and the global case in `agent-requests.test.ts`.
 
 ### Editing project cards
 

@@ -8,6 +8,7 @@ import { BackLink } from '../components/BackLink'
 import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
 import { AutomationRow } from '../components/phone/AutomationRow'
 import { AutomationScreen } from '../components/phone/AutomationScreen'
+import { ListNote } from '../components/phone/ListNote'
 import { PhoneScreen } from '../components/phone/PhoneScreen'
 import { ProjectMark } from '../components/ProjectMark'
 import { AutomationGroupMark } from '../components/schedule/AutomationGroupMark'
@@ -19,6 +20,7 @@ import { tabId } from '../components/ui/TabStrip'
 import { useTranslate } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
 import { PERSONAL_TASKS, inAutomationFilter, tasksByProject, useAutomationPaths, useSchedules } from '../lib/schedules'
+import { useUnreadableNotice } from '../lib/unreadable'
 import { usePhoneLayout } from '../lib/viewport'
 
 /** The filter's value for every project: Radix refuses an empty one. */
@@ -42,6 +44,7 @@ export function SchedulePage() {
   const paths = useAutomationPaths()
   const { data: projects } = useProjects()
   const { data: schedules, isPending, isError, refetch } = useSchedules()
+  const unreadable = useUnreadableNotice('schedules')
   const [searchParams, setSearchParams] = useSearchParams()
   // In the Automations space the filter is part of the address: the column's project headings lead to it.
   const filter = routeProject ?? searchParams.get('project')
@@ -110,7 +113,7 @@ export function SchedulePage() {
     ) : tasks.length === 0 ? (
       <EmptyState
         icon={<CalendarClock size={22} />}
-        title={t(personal ? 'schedule.emptyPersonal' : filter ? 'schedule.empty' : 'schedule.emptyAll')}
+        title={unreadable ?? t(personal ? 'schedule.emptyPersonal' : filter ? 'schedule.empty' : 'schedule.emptyAll')}
         description={t('schedule.emptyHint')}
       />
     ) : filter ? (
@@ -195,7 +198,7 @@ export function SchedulePage() {
         <div {...(enableWatches && enableTasks ? { id: panel, role: 'tabpanel', 'aria-labelledby': tabId(panel, shown) } : {})}>{pulls ? <WatchList projectId={personal ? undefined : filter ?? undefined} /> : <>
           {isError ? <div className="px-4 pb-2"><Banner>{t('schedule.loadError')}</Banner></div> : null}
           {isPending ? null : tasks.length === 0 ? (
-            <EmptyState alone icon={<CalendarClock />} title={t(personal ? 'schedule.emptyPersonal' : filter ? 'schedule.empty' : 'schedule.emptyAll')} description={t('schedule.emptyHint')} />
+            <EmptyState alone icon={<CalendarClock />} title={unreadable ?? t(personal ? 'schedule.emptyPersonal' : filter ? 'schedule.empty' : 'schedule.emptyAll')} description={t('schedule.emptyHint')} />
           ) : groups.filter((group) => !filter || group.key === filter).map((group) => (
             <section key={group.key} aria-label={name(group)} data-automation-group={name(group)}>
               {/* Inside a project, the bar already names it. */}
@@ -205,6 +208,7 @@ export function SchedulePage() {
               <ul>{group.tasks.map((task) => <AutomationRow key={task.id} task={task} onEdit={() => editTask(task)} />)}</ul>
             </section>
           ))}
+          {unreadable && tasks.length > 0 ? <ListNote>{unreadable}</ListNote> : null}
         </>}</div>
       </PhoneScreen>,
     )

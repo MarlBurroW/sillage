@@ -1,5 +1,6 @@
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
-import type { ConversationDto, ProjectDto } from '@sillage/protocol'
+import type { AgentAvailabilityListDto, ConversationDto, ProjectDto } from '@sillage/protocol'
+import { rememberAgents } from './agent-identities'
 import { JOURNAL_CACHE_BYTES, threadSnapshotKey, threadSnapshotKeys, type ThreadSnapshot } from './cache-budget'
 import { attempt, currentAccount } from './persisted-map'
 import { queryKeys } from './query-keys'
@@ -19,6 +20,12 @@ import { queryKeys } from './query-keys'
 const atRest = (list: ConversationDto[]) => list.map((entry): ConversationDto =>
   entry.status === 'running' || entry.status === 'awaiting_input' ? { ...entry, status: 'idle' } : entry)
 
+/** The names and marks of the agents an administrator added are read out of this list, not from the query: they come back with it. */
+const withNames = (list: AgentAvailabilityListDto) => {
+  rememberAgents(list)
+  return list
+}
+
 /**
  * Every query kept, by key; a shorter key keeps its whole family. Threads are apart: they are
  * large, and only one is needed to draw the first screen. `revive` corrects what time made wrong.
@@ -32,7 +39,7 @@ const KEPT: readonly { key: QueryKey; revive?: (data: never) => unknown }[] = [
   // What the rows of the session list say beside a title: their topic and their worktree.
   { key: queryKeys.topics.root() },
   { key: queryKeys.worktreeStatus.root() },
-  { key: queryKeys.agents.availability() },
+  { key: queryKeys.agents.availability(), revive: withNames },
 ]
 
 const DATABASE = 'sillage'
@@ -116,7 +123,8 @@ function adopt(client: QueryClient, key: QueryKey, data: unknown): void {
   }
 }
 
-function adoptQuery(client: QueryClient, { key, data }: Kept): void {
+/** Exported for its test: only this file reads the device. */
+export function adoptQuery(client: QueryClient, { key, data }: Kept): void {
   const rule = KEPT.find((entry) => entry.key.every((part, position) => part === key[position]))
   if (!rule || data === undefined || data === null) return
   const revived = attempt(() => rule.revive ? rule.revive(data as never) : data)

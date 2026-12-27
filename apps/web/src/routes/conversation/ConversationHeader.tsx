@@ -3,7 +3,7 @@ import { Skeleton } from '../../components/ui/Loading'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, CalendarClock, FlaskConical, Maximize2, SquareKanban, X } from 'lucide-react'
 import { benchmarkPath, conversationPath, schedulePath, type ConversationDto, type ProjectDto, type WorktreeDto } from '@sillage/protocol'
-import { AGENT_LABELS, AgentIcon } from '../../components/AgentIcon'
+import { AgentIcon } from '../../components/AgentIcon'
 import { columnLabel } from '../../components/board/columns'
 import { SignalRow } from '../../components/chat/Signals'
 import { WorkspaceLabel } from '../../components/chat/WorkspaceLabel'
@@ -11,6 +11,7 @@ import { NavColumnUnfoldButton } from '../../components/NavColumnUnfoldButton'
 import { PanelToggle } from '../../components/panel/PanelToggle'
 import { Tooltip, TooltipProvider } from '../../components/ui/Tooltip'
 import { IconButton, cx } from '../../components/ui'
+import { agentLabel } from '../../lib/agent-identities'
 import { useTranslate } from '../../lib/i18n'
 import type { Signal, SignalKind } from '../../lib/signals'
 import { ConversationToolbar } from './ConversationToolbar'
@@ -93,8 +94,8 @@ export const ConversationHeader = memo(function ConversationHeader({
         : !concentration ? <NavColumnUnfoldButton /> : null}
       <span
         role="img"
-        aria-label={AGENT_LABELS[conversation.agent]}
-        title={AGENT_LABELS[conversation.agent]}
+        aria-label={agentLabel(conversation.agent)}
+        title={agentLabel(conversation.agent)}
         className="flex size-8 shrink-0 items-center justify-center"
       >
         <AgentIcon agent={conversation.agent} size={20} />
