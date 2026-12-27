@@ -154,7 +154,32 @@ try {
   const mobile = await phone.newPage()
   mobile.setDefaultTimeout(30_000)
   mobile.on('pageerror', (error) => stack.errors.push(error.message))
+  // Opened straight on a page without the bar at the bottom, and which asks for no agent itself: what names them is read all the same.
+  const named = mobile.waitForResponse((response) => new URL(response.url()).pathname === '/api/agents')
+  await mobile.goto('/decisions')
+  await named
+  assert.equal(await mobile.locator('[data-bottom-bar]').count(), 0)
   await tour(mobile, 'sam', asked, false)
+
+  // A long model beside the mode, for whoever chooses both: the model is cut, and the mode is read whole.
+  insert.run('alex-long', users.alex, 'With a long model', 'acp-goose', JSON.stringify({ agent: 'acp-goose' }), Date.now())
+  report.run('alex-long', 'agent_options.updated', JSON.stringify({
+    type: 'agent_options.updated', options: [option('model', 'model', 'Model', 'Kimi K3 Turbo Preview with thinking'), option('mode', 'mode', 'Mode', 'Edit')],
+  }))
+  const chooser = await stack.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  await serve(chooser)
+  const both = await chooser.newPage()
+  both.setDefaultTimeout(30_000)
+  both.on('pageerror', (error) => stack.errors.push(error.message))
+  await both.goto('/discussions/alex-long')
+  await both.locator('textarea').tap()
+  await chip(both, 'Edit').waitFor()
+  const cut = await both.locator('.composer-chip').evaluateAll((chips) => chips.map((chip) => {
+    const text = chip.querySelector('.truncate')
+    return text.scrollWidth > text.clientWidth
+  }))
+  assert.deepEqual(cut, [true, false])
+  await shot(both, 'alex-long-model')
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll')
 
   assert.deepEqual(stack.errors, [])

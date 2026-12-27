@@ -30,7 +30,7 @@ export function AgentCauseLink({ agent, signIn }: { agent: AgentKind; signIn: bo
   const { data: user } = useCurrentUser()
   if (!user?.isAdmin) return null
   return (
-    <Link to={signIn ? signInPath(agent) : cliSettingsPath(agent)} className="mt-1 block w-fit underline underline-offset-2 hover:text-ink">
+    <Link to={signIn ? signInPath(agent) : cliSettingsPath(agent)} className="mt-1 block w-fit underline underline-offset-2 hover:text-ink phone:hit phone:mt-2">
       {t(signIn ? 'acp.signIn.action' : 'acp.error.cause')}
     </Link>
   )

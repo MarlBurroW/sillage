@@ -48,7 +48,7 @@ export function CheckResult({ check, failure = check.outcome === 'failed' ? chec
           {failure.message}
           {failure.stderr ? (
             <details>
-              <summary className="w-fit cursor-pointer py-1 font-sans">{t('acp.check.output')}</summary>
+              <summary className="w-fit cursor-pointer py-1 font-sans phone:hit">{t('acp.check.output')}</summary>
               <ClampedBlock max="12rem" title={t('acp.check.output')}>{failure.stderr}</ClampedBlock>
             </details>
           ) : null}

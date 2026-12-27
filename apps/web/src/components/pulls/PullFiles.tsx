@@ -1,9 +1,11 @@
 import type { PullRequestDetailDto, PullRequestFileDto, PullRequestFilesDto, PullRequestRef } from '@sillage/protocol'
 import { ChevronRight } from 'lucide-react'
-import { memo, useMemo } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import { useTranslate } from '../../lib/i18n'
 import { hunksOf, sideOf } from '../../lib/pull-request-inbox'
+import { usePhoneLayout } from '../../lib/viewport'
 import { CHANGE_KINDS, splitPath } from '../panel/git/change-kind'
+import { ChangedFileLine } from '../phone/ChangedFile'
 import { RemarkableLines, type Remarking } from '../RemarkableLines'
 import { Banner, cx } from '../ui'
 import { Thread, type PullThread } from './PullDiscussion'
@@ -48,7 +50,7 @@ export function PullFiles({ pull, files, open, onToggle, remarking }: {
 }) {
   const t = useTranslate()
   return (
-    <div className="flex flex-col gap-2.5 px-2 pb-6 md:px-6">
+    <div className="flex flex-col gap-2.5 px-2 pb-6 md:px-6 phone:gap-0 phone:px-0">
       {files.files.map((file) => (
         <File key={file.path} file={file} url={pull.url} open={open.has(file.path)} onToggle={onToggle} remarking={remarking} />
       ))}
@@ -73,9 +75,21 @@ const File = memo(function File({ file, url, open, onToggle, remarking }: {
   const kind = CHANGE_KINDS[file.kind]
   const { dir, name } = splitPath(file.path)
   const hunks = useMemo(() => (open ? hunksOf(file) : []), [file, open])
+  const phone = usePhoneLayout()
+  const section = useRef<HTMLElement>(null)
+  // Folded from the middle of its lines, a file stays where the finger is rather than leave another one there.
+  const fold = () => {
+    onToggle(file.path)
+    if (open) requestAnimationFrame(() => section.current?.scrollIntoView({ block: 'nearest' }))
+  }
   return (
-    <section data-pull-file={file.path} className="scroll-mt-2 overflow-hidden rounded-md border border-line bg-canvas">
-      <button type="button" aria-expanded={open} onClick={() => onToggle(file.path)}
+    <section ref={section} data-pull-file={file.path} className="scroll-mt-2 overflow-hidden rounded-md border border-line bg-canvas phone:scroll-mt-0 phone:overflow-visible phone:rounded-none phone:border-x-0 phone:border-b-0 phone:last:border-b">
+      {phone ? (
+        <button type="button" aria-expanded={open} onClick={fold} className="surface sticky top-0 z-5 flex min-h-14 w-full items-center gap-3 px-4 py-1.5 text-left">
+          <ChangedFileLine file={file} />
+          <ChevronRight aria-hidden size={16} className={cx('shrink-0 text-ink-faint transition-transform', open && 'rotate-90')} />
+        </button>
+      ) : <button type="button" aria-expanded={open} onClick={() => onToggle(file.path)}
         className={cx('surface flex min-h-11 w-full items-center gap-2 px-2.5 text-left font-mono text-xs hover:bg-surface-high md:min-h-9', open && 'border-b border-line')}>
         <ChevronRight size={13} className={cx('shrink-0 text-ink-faint transition-transform', open && 'rotate-90')} />
         <span className={cx('w-3 shrink-0 text-center text-[0.625rem] font-semibold', kind.tone)} title={t(kind.label)} aria-label={t(kind.label)}>{kind.letter}</span>
@@ -84,10 +98,10 @@ const File = memo(function File({ file, url, open, onToggle, remarking }: {
         </span>
         {file.added ? <span className="shrink-0 text-positive">+{file.added}</span> : null}
         {file.removed ? <span className="shrink-0 text-critical">-{file.removed}</span> : null}
-      </button>
+      </button>}
       {!open ? null : hunks.length > 0
         ? hunks.map((hunk, index) => <RemarkableLines key={index} path={file.path} lines={hunk.lines} remarking={remarking} divided={index > 0} />)
-        : <p className="px-3 py-2 text-xs text-ink-faint">{t(file.kind === 'renamed' && !file.added && !file.removed ? 'pulls.file.renamed' : 'pulls.file.noDiff')} <GitHubLink url={`${url}/files`} /></p>}
+        : <p className="px-3 py-2 text-xs text-ink-faint phone:type-14 phone:px-4 phone:py-3">{t(file.kind === 'renamed' && !file.added && !file.removed ? 'pulls.file.renamed' : 'pulls.file.noDiff')} <GitHubLink url={`${url}/files`} /></p>}
     </section>
   )
 })

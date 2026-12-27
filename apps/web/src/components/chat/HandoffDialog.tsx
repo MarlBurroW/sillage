@@ -104,8 +104,9 @@ export function HandoffDialog({
           <Sheet.Close asChild>
             <Button variant="ghost">{t('dialog.cancel')}</Button>
           </Sheet.Close>
-          <Button variant="primary" disabled={busy || blocked !== null} onClick={() => void confirm()}>
-            {busy ? t('conversation.handoff.running') : t('conversation.handoff.action', { agent: agentLabel(agent) })}
+          {/* A long name is cut here, whole in the list above: it would push Cancel out of the window. */}
+          <Button variant="primary" className="min-w-0" disabled={busy || blocked !== null} onClick={() => void confirm()}>
+            <span className="truncate">{busy ? t('conversation.handoff.running') : t('conversation.handoff.action', { agent: agentLabel(agent) })}</span>
           </Button>
         </Sheet.Footer>
       </Sheet.Content>

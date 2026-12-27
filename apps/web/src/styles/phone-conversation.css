@@ -280,8 +280,11 @@
     order: 3;
     min-width: 0;
   }
-  /* The two share what the ends leave, and are cut rather than sent to a row of their own. */
+  /* The two share what the ends leave, and are cut rather than sent to a row of their own: the longer one first. */
   .composer-settings:has(> .composer-chip + .composer-chip) {
+    display: grid;
+    grid-auto-columns: minmax(0, auto);
+    grid-auto-flow: column;
     flex: 100 1 0;
     min-width: 9rem;
     max-width: max-content;

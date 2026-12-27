@@ -191,7 +191,7 @@ export function DraftConversationPage() {
   const selectedVersionNotice = versionMismatch(selectedAvailability)
   const warning = checkWarning(selectedAvailability)
   const selectedWarning = warning ? (
-    <p className="text-xs sg-notice sg-notice-caution sg-notice-message">
+    <p className="text-xs sg-notice sg-notice-caution sg-notice-message phone:type-13">
       <span>{warning}</span>
       <AgentCauseLink agent={agent} signIn={selectedAvailability?.custom?.state === 'sign_in_required'} />
     </p>
@@ -590,7 +590,7 @@ export function DraftConversationPage() {
               availability={availability?.agents}
               lastUsed={lastUsed}
             />
-            {selectedVersionNotice ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{selectedVersionNotice}{' '}
+            {selectedVersionNotice ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message phone:type-13">{selectedVersionNotice}{' '}
               <Link className="underline hover:text-ink" to={cliSettingsPath(agent)}>{t('cliUpdates.manage')}</Link>
             </p> : null}
             {selectedWarning}

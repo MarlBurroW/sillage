@@ -102,7 +102,7 @@ function MethodDialog({ agent, methodId, onMethod, onClose }: { agent: AcpAgentD
 function PageLink({ href, children }: { href: string | null; children: ReactNode }) {
   if (!href) return null
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center gap-1 self-start text-sm text-accent underline-offset-2 hover:underline">
+    <a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center gap-1 self-start text-sm text-accent underline-offset-2 hover:underline phone:min-h-11">
       {children}
       <ExternalLink size={14} />
     </a>

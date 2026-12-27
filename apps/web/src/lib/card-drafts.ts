@@ -40,8 +40,8 @@ function createDraftStore<T>(prefix: string, valid: (value: unknown) => value is
     return () => { listeners.delete(notify) }
   }
 
-  return function useStoredDraft(userId: string, cardId: string) {
-    const key = `${prefix}:${userId}:${cardId}`
+  return function useStoredDraft(userId: string, subject: string) {
+    const key = `${prefix}:${userId}:${subject}`
     const draft = useSyncExternalStore(subscribe, () => read(key), () => null)
     const acknowledge = useCallback((submitted: T) => {
       // A slow response must not erase newer input, including after closing and reopening the card
@@ -57,6 +57,9 @@ export const useCardDraft = createDraftStore<CardDraft>('sillage.cardDraft', (va
   typeof value.title === 'string' && typeof value.description === 'string',
 )
 
-export const useCardNoteDraft = createDraftStore<CardNoteDraft>('sillage.cardNoteDraft', (value): value is CardNoteDraft =>
-  typeof value === 'object' && value !== null && 'body' in value && typeof value.body === 'string',
-)
+const isNote = (value: unknown): value is CardNoteDraft =>
+  typeof value === 'object' && value !== null && 'body' in value && typeof value.body === 'string'
+
+export const useCardNoteDraft = createDraftStore<CardNoteDraft>('sillage.cardNoteDraft', isNote)
+/** A comment or a reply on a pull request, kept while its author goes back to the files. */
+export const usePullCommentDraft = createDraftStore<CardNoteDraft>('sillage.pullCommentDraft', isNote)

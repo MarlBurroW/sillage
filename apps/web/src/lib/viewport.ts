@@ -87,6 +87,14 @@ export function returnSends(event: ReactKeyboardEvent): boolean {
   return event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !keyboardIsOpen()
 }
 
+/**
+ * The same for words other people read at once, on GitHub: there is no taking them back, so Return
+ * alone makes a new line and sending asks for Ctrl or Cmd with it.
+ */
+export function returnPublishes(event: ReactKeyboardEvent): boolean {
+  return event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing
+}
+
 const PICKED_NOT_TYPED = new Set(['button', 'checkbox', 'color', 'date', 'datetime-local', 'file', 'hidden', 'image', 'month', 'radio', 'range', 'reset', 'submit', 'time', 'week'])
 
 export function takesText(node: EventTarget | null): node is HTMLElement {

@@ -175,6 +175,12 @@ try {
     await field(t('acp.signIn.answer')).press('Enter')
     await dialog().getByText(t('acp.signIn.saved'), { exact: true }).waitFor()
     await shot('saved', page)
+    // The sentence under the name goes on below it, and leaves the icon on its line.
+    const [icon, name] = await page.locator('li', { hasText: t('acp.signIn.saved') }).evaluate((row) => [row.querySelector('svg'), [...row.querySelectorAll('span')].find((node) => node.childElementCount === 0)].map((node) => {
+      const { top, bottom } = node.getBoundingClientRect()
+      return { top, bottom }
+    }))
+    assert.ok(icon.top < name.bottom && name.top < icon.bottom, `the icon stands at ${icon.top}, its name at ${name.top}`)
     await finish('acp.signIn.saved')
 
     // One that fails says why, and starts again from its method.

@@ -92,7 +92,7 @@ function Step({ guide, step, number, read, open, onToggle, onRead, onUnread, rem
   return (
     <li className="border-b border-line">
       <h3>
-        <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-11 w-full items-start gap-2.5 px-3 py-2.5 text-left hover:bg-surface-high focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+        <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-11 w-full items-start gap-2.5 px-3 py-2.5 text-left phone:px-4 hover:bg-surface-high focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
           <span className={cx('mt-px flex size-5 shrink-0 items-center justify-center rounded-full border text-[0.6875rem] tabular-nums', read ? 'border-transparent bg-accent text-accent-ink' : 'border-line-strong text-ink-soft')}>
             {read ? <Check size={12} aria-label={t('review.read.done')} /> : number}
           </span>
@@ -101,7 +101,7 @@ function Step({ guide, step, number, read, open, onToggle, onRead, onUnread, rem
         </button>
       </h3>
       {open ? (
-        <div className="flex flex-col gap-3 px-3 pb-3.5 @min-[30rem]:pl-[2.625rem]">
+        <div className="flex flex-col gap-3 px-3 pb-3.5 @min-[30rem]:pl-[2.625rem] phone:px-4">
           <p className="max-w-[64ch] text-sm whitespace-pre-line text-ink-soft phone:type-16">{step.rest ? t('review.rest.summary') : <GuideText text={step.summary} />}</p>
           {step.attention ? (
             <p className="flex max-w-[64ch] gap-2 border-l-2 border-caution pl-2.5 text-[0.8125rem] whitespace-pre-line phone:type-15">
@@ -150,13 +150,16 @@ function FileName({ file }: { file: CheckpointFile }) {
   )
 }
 
+/** On a phone, code goes from edge to edge: the margins of the text would only narrow it. */
+const EDGES = 'phone:-mx-4 phone:rounded-none phone:border-x-0'
+
 /** The lines a step quotes, and the file's whole diff on demand. */
 function QuotedFile({ guideId, file, excerpts, remarking }: { guideId: string; file: CheckpointFile; excerpts: ReviewExcerpt[]; remarking: Remarking }) {
   const t = useTranslate()
   const [whole, setWhole] = useState(false)
   return (
-    <div className="overflow-hidden rounded-md border border-line bg-canvas">
-      <div className="flex min-h-9 items-center gap-2 border-b border-line pl-2.5 font-mono text-xs">
+    <div className={cx('overflow-hidden rounded-md border border-line bg-canvas', EDGES)}>
+      <div className="flex min-h-9 items-center gap-2 border-b border-line pl-2.5 font-mono text-xs phone:pr-1.5 phone:pl-4">
         <FileName file={file} />
         <Counts added={file.added} removed={file.removed} />
         <IconButton size="sm" label={t(whole ? 'review.file.excerpt' : 'review.file.whole')} aria-pressed={whole} onClick={() => setWhole((value) => !value)}>
@@ -180,7 +183,7 @@ function CoveredFile({ guideId, file, remarking }: { guideId: string; file: Chec
         <FileName file={file} />
         <Counts added={file.added} removed={file.removed} />
       </button>
-      {open ? <div className="border-t border-line/60 bg-canvas"><FileLines guideId={guideId} file={file} excerpts={null} remarking={remarking} /></div> : null}
+      {open ? <div className={cx('border-t border-line/60 bg-canvas', EDGES)}><FileLines guideId={guideId} file={file} excerpts={null} remarking={remarking} /></div> : null}
     </div>
   )
 }

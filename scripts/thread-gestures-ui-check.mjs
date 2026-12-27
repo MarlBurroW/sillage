@@ -300,6 +300,33 @@ try {
     check(`${name}: the keyboard pushes the lines above it up`, before > 30 && Math.abs(after - before) < 3, `${before} px from the end, then ${after}`)
   })
 
+  // Allowing a command with the composer still open: it folds, the thread comes back by as much, and the answer goes on.
+  await run('tap', {}, async (thread, name) => {
+    const { page } = thread
+    await page.locator('textarea[data-composer-input]').focus()
+    await delay(500)
+    await page.evaluate((THREAD) => {
+      const [node, content] = [document.querySelector(THREAD), document.querySelector('.sg-conversation-content')]
+      const padding = () => parseFloat(getComputedStyle(node).paddingBottom)
+      const open = padding()
+      window.folded = 0
+      node.addEventListener('touchend', () => document.activeElement.blur(), { once: true })
+      // More is written in the very frame it folds, before the scroll that made room for it is told.
+      const sizes = new ResizeObserver(() => {
+        if (padding() === open) return
+        sizes.disconnect()
+        window.folded = open - padding()
+        content.style.paddingBottom = `${parseFloat(getComputedStyle(content).paddingBottom) + 10}px`
+      })
+      sizes.observe(node)
+    }, THREAD)
+    await thread.press(220, 400)
+    await thread.lift()
+    await delay(1200)
+    const folded = Math.round(await page.evaluate(() => window.folded))
+    check(`${name}: the thread goes on with its end`, folded > 20 && await thread.distance() < 3, `the composer folded by ${folded} px, ${await thread.distance()} px left`)
+  })
+
   await run('question', {}, async (thread, name) => {
     const { page } = thread
     const options = [1, 2, 3, 4].map((n) => ({ label: `Option ${n}`, description: 'What this one changes, said in a line.' }))

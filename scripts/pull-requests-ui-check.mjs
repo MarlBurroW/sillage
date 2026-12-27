@@ -3,13 +3,15 @@ import { execFileSync } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { startStack, translator } from './checks/harness.mjs'
+import { installKeyboard } from './checks/keyboard.mjs'
 import { startFakeGitHub } from './fake-github.mjs'
 import { reviewableApi, samplePulls } from './fake-github-pulls.mjs'
 
 /**
  * Pull requests read and answered in Sillage, against a fake GitHub: the rail's count, the three
  * lists, a project's own, a review with remarks on lines, an approval refused after new commits,
- * replies and a merge. Server in French and Desktop in English, beside the page and on a phone.
+ * replies and a merge. Server in French and Desktop in English, beside the page and on a phone, under
+ * a finger and with its keyboard up.
  * `PULLS_SHOTS=<folder>` keeps the captures.
  */
 const shots = process.env.PULLS_SHOTS
@@ -30,13 +32,13 @@ async function run(profile) {
     assert.ok(response.ok(), `${method} ${path} ${response.status()} ${(await response.text()).slice(0, 300)}`)
     return response.status() === 204 ? null : response.json()
   }
-  const capture = async (name) => {
-    await page.evaluate(() => document.fonts.ready)
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Layout overflow in ${name}`)
-    if (shots) await page.screenshot({ path: join(shots, `${profile}-${name}.png`), animations: 'disabled' })
+  const capture = async (name, seen = page) => {
+    await seen.evaluate(() => document.fonts.ready)
+    assert.ok(await seen.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Layout overflow in ${name}`)
+    if (shots) await seen.screenshot({ path: join(shots, `${profile}-${name}.png`), animations: 'disabled' })
   }
   const button = (key, scope = page, params) => scope.getByRole('button', { name: t(key, params), exact: true })
-  const tab = (key) => page.getByRole('tab', { name: new RegExp(`^${t(key)}( \\d+)?$`) })
+  const tab = (key, scope = page) => scope.getByRole('tab', { name: new RegExp(`^${t(key)}( \\d+)?$`) })
   try {
     const settings = await call('GET', '/api/me/settings')
     await call('PATCH', '/api/me/settings', {
@@ -102,10 +104,12 @@ async function run(profile) {
     const remark = async (name, text) => {
       await login.getByRole('button', { name, exact: true }).click()
       await login.getByRole('textbox', { name: t('review.remark.label') }).fill(text)
-      await button('review.remark.add', login).click()
     }
     await remark(t('review.remark.on', { line: 44 }), 'Whole seconds, please.')
+    await button('review.remark.add', login).click()
+    // Return makes a line: what is written here ends on GitHub, so sending asks for Ctrl with it.
     await remark(t('review.remark.onRemoved', { line: 41 }), 'Keep this call last.')
+    await login.getByRole('textbox', { name: t('review.remark.label') }).press('Control+Enter')
     await main.getByText(t('pulls.pending.many', { count: 2 })).waitFor()
     await capture('files')
     await page.reload()
@@ -144,8 +148,16 @@ async function run(profile) {
     await main.getByRole('article').getByText('Thanks!', { exact: true }).waitFor()
     const thread = main.locator('[data-pull-thread="t1"]')
     await button('pulls.reply.send', thread).click()
-    await thread.getByRole('textbox', { name: t('pulls.reply.label') }).fill('Good point.')
-    await button('pulls.reply.send', thread).click()
+    const reply = thread.getByRole('textbox', { name: t('pulls.reply.label') })
+    await reply.fill('Good')
+    await reply.press('Enter')
+    assert.equal(await reply.inputValue(), 'Good\n', 'Return alone publishes nothing')
+    await reply.fill('Good point.')
+    // Half-written, it waits in the open while one goes back to the code.
+    await tab('pulls.files').click()
+    await tab('pulls.talk').click()
+    assert.equal(await reply.inputValue(), 'Good point.')
+    await reply.press('Control+Enter')
     await thread.getByRole('article').getByText('Good point.', { exact: true }).waitFor()
     assert.match(api.writes.at(-1).path, /\/comments\/9001\/replies$/)
 
@@ -171,34 +183,14 @@ async function run(profile) {
     await rail.getByText('3', { exact: true }).waitFor()
     assert.equal(await cell.count(), 0)
 
-    // On a phone: the list is the page, and a pull request leads back to it.
-    await page.setViewportSize(phone)
-    await page.goto('/pulls')
-    await main.locator('[data-pull="acme/infra#91"]').waitFor()
-    await capture('phone-list')
-    await main.locator('[data-pull="acme/infra#91"]').click()
-    await tab('pulls.files').click()
-    await main.locator('[data-pull-file="net/relay.ts"]').getByText('value').first().waitFor()
-    await capture('phone-files')
-    await button('pulls.finish', main).click()
-    await dialog.getByRole('radiogroup').waitFor()
-    await capture('phone-review')
-    await verdict('pulls.choice.approve').click()
-    await button('pulls.send.approve', dialog).click()
-    await main.getByText(t('pulls.sent')).waitFor()
-    await page.waitForFunction(() => !history.state?.sg?.depth)
-    await main.locator('[data-back]').click()
-    await page.waitForURL('**/pulls')
-    await main.locator('[data-pull="acme/workshop#475"]').waitFor()
-    assert.equal(await main.locator('[data-pull="acme/infra#91"]').count(), 0)
+    await onPhone({ stack, api, t, button, tab, capture, workshop })
 
-    // Switched off, it leaves the interface.
-    await page.setViewportSize(wide)
+    // Switched off, it leaves the interface, as soon as the settings are read.
     await call('PATCH', '/api/me/settings', { features: { pullRequests: false } })
     await page.goto(`/p/${workshop.id}`)
     await page.locator('.nav-view-bar').waitFor()
-    assert.equal(await rail.count(), 0)
-    assert.equal(await cell.count(), 0)
+    await rail.waitFor({ state: 'detached' })
+    await cell.waitFor({ state: 'detached' })
     assert.deepEqual(stack.errors, [])
     console.log(`OK ${profile}: lists, project view, review with line remarks, moved head, replies, merge, phone, switch.`)
   } catch (error) {
@@ -208,6 +200,125 @@ async function run(profile) {
   } finally {
     await stack.stop()
     await github.close()
+  }
+}
+
+/** The list is the page there, and a pull request a page of its own that leads back to it. */
+async function onPhone({ stack, api, t, button, tab, capture, workshop }) {
+  const context = await stack.newContext({ viewport: phone, hasTouch: true, isMobile: true })
+  const page = await context.newPage()
+  page.on('pageerror', (error) => stack.errors.push(error.message))
+  page.setDefaultTimeout(10_000)
+  await installKeyboard(page)
+  const main = page.getByRole('main')
+  const dialog = page.getByRole('dialog')
+  const path = () => new URL(page.url()).pathname
+  const keyboard = 336
+  const keys = (height) => page.evaluate((px) => window.keyboard(px), height)
+  const aboveKeys = async (node, what) => {
+    // It settles with the movement of the keyboard.
+    const end = phone.height - keyboard
+    await page.waitForFunction(([element, limit]) => element.getBoundingClientRect().bottom <= limit, [await node.elementHandle(), end]).catch(() => assert.fail(`${what} is under the keyboard`))
+  }
+  /** Each step shows the page above: a sheet's own entry in the history goes first. */
+  const back = async (to) => {
+    await page.waitForFunction(() => !history.state?.sg?.depth)
+    await main.locator('[data-back]').tap()
+    await page.waitForURL(`**${to}`)
+  }
+  try {
+    await page.goto('/pulls')
+    await main.locator('[data-pull="acme/infra#91"]').waitFor()
+    await capture('phone-list', page)
+    await main.locator('[data-pull="acme/infra#91"]').tap()
+
+    // Its parts are in the bar; the title joins the number there once it has left the page.
+    const bar = main.locator('[data-screen-header]')
+    await tab('pulls.files', bar).waitFor()
+    assert.equal(await bar.getByRole('tab').count(), 3)
+    const comment = main.getByRole('textbox', { name: t('pulls.comment.label') })
+    await comment.tap()
+    await keys(keyboard)
+    await comment.fill('Which rule')
+    await comment.press('Enter')
+    assert.equal(await comment.inputValue(), 'Which rule\n', 'Return makes a line under a finger')
+    await aboveKeys(comment, 'The comment')
+    await aboveKeys(button('pulls.comment.send', main), 'Its button')
+    assert.ok(!(await button('pulls.finish', main).isVisible()), 'nothing lies over what is typed')
+    await capture('phone-comment', page)
+    await keys(0)
+
+    // Code goes to the next line rather than out of the screen, under the name of its file.
+    await tab('pulls.files', bar).tap()
+    const file = main.locator('[data-pull-file="net/relay.ts"]')
+    await file.getByText('value').first().waitFor()
+    assert.ok(await file.evaluate((node) => [node, ...node.querySelectorAll('*')].every((part) => part.scrollWidth <= Math.max(part.clientWidth, 1) || getComputedStyle(part).overflowX === 'visible' || getComputedStyle(part).textOverflow === 'ellipsis')), 'no line scrolls sideways')
+    await capture('phone-files', page)
+
+    // A remark is written in a sheet, all of it above the keyboard.
+    await button('review.remark.on', file, { line: 2 }).tap()
+    await dialog.getByText('net/relay.ts').waitFor()
+    const field = dialog.getByRole('textbox', { name: t('review.remark.label') })
+    assert.ok(await field.evaluate((node) => node === document.activeElement), 'the keyboard comes with the sheet')
+    await keys(keyboard)
+    await field.fill('Only from the office?')
+    await aboveKeys(field, 'The remark')
+    await aboveKeys(button('review.remark.add', dialog), 'Its button')
+    await capture('phone-remark', page)
+    await button('review.remark.add', dialog).tap()
+    await keys(0)
+    await file.getByText('Only from the office?').waitFor()
+    await main.getByText(t('pulls.pending.one', { count: 1 })).waitFor()
+
+    // What was being written waited in the discussion.
+    await tab('pulls.talk', bar).tap()
+    assert.equal(await comment.inputValue(), 'Which rule\n')
+    await comment.fill('')
+
+    await button('toolbar.more', bar).tap()
+    await page.getByRole('menuitem', { name: t('pulls.github') }).waitFor()
+    assert.equal(await page.getByRole('menuitem', { name: t('pulls.card.link') }).count(), 0, 'no board without a project')
+    await page.keyboard.press('Escape')
+
+    await button('pulls.finish', main).tap()
+    await dialog.getByText('Only from the office?').waitFor()
+    await capture('phone-review', page)
+    await dialog.getByRole('radio', { name: new RegExp(`^${t('pulls.choice.approve')}`) }).tap()
+    await button('pulls.send.approve', dialog).tap()
+    await main.getByText(t('pulls.sent')).waitFor()
+    assert.deepEqual(api.writes.at(-1).body.comments.map(({ line, body }) => [line, body]), [[2, 'Only from the office?']])
+    await back('/pulls')
+    await main.locator('[data-pull="acme/workshop#475"]').waitFor()
+    assert.equal(await main.locator('[data-pull="acme/infra#91"]').count(), 0)
+
+    // One's own: merging is under the thumb, and there is nothing to review.
+    await main.getByRole('tab', { name: new RegExp(`^${t('pulls.tab.mine')}`) }).tap()
+    await main.locator('[data-pull="acme/billing#481"]').tap()
+    await button('pulls.merge', main).waitFor()
+    assert.equal(await button('pulls.finish', main).count(), 0)
+    await capture('phone-mine', page)
+
+    // Opened by its address, each page still has the one above it.
+    const own = `/p/${workshop.id}/pulls`
+    const linked = await context.newPage()
+    await linked.goto(`${own}/475`)
+    for (const above of [own, `/p/${workshop.id}/sessions`]) {
+      await linked.getByRole('main').locator('[data-back]').tap()
+      await linked.waitForURL(`**${above}`)
+    }
+    await linked.close()
+
+    // Nothing there: the sentence, and the chevron.
+    await page.goto('/pulls/acme/workshop/9999')
+    await main.getByText(t('error.pull_requests_not_found')).waitFor()
+    await back('/pulls')
+    assert.equal(path(), '/pulls')
+  } catch (error) {
+    if (shots) await page.screenshot({ path: join(shots, `${stack.profile}-phone-failure.png`) })
+    console.error(stack.profile, 'phone', page.url(), (await page.locator('body').innerText()).slice(-1500))
+    throw error
+  } finally {
+    await context.close()
   }
 }
 

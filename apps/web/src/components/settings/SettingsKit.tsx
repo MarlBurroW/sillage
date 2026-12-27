@@ -232,7 +232,8 @@ export function SettingsRow({
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 wrap-anywhere">{title}</span>
           {hint ? <InfoHint label={hintLabel ?? (typeof title === 'string' ? title : '')}>{hint}</InfoHint> : null}
         </span>
-        {detail ? <span className="type-13 truncate text-ink-faint">{detail}</span> : null}
+        {/* As on large screens: with `fit` the title alone sets the width, or a sentence would leave the icon on a line of its own. */}
+        {detail ? <span className={cx('type-13 truncate text-ink-faint', fit && 'w-0 min-w-full')}>{detail}</span> : null}
       </span>
       {status || children ? (
         <span className="setting-row-end">

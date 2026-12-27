@@ -464,7 +464,9 @@ export class ThreadScroll {
     }
 
     const nowAtEnd = this.distance() < AT_END_PX
-    if (clamped && nowAtEnd) this.top = this.mark = node.scrollTop
+    // In the moment after a tap too, as when the composer folds under it: its scroll event, told
+    // once more has been written below, would pass for someone going up.
+    if (nowAtEnd && node.scrollTop < this.top - 1) this.top = this.mark = node.scrollTop
     // What a control opened unfolds below it; the end can wait until the reader goes back there.
     if (pressed) this.publish({ following: following ? nowAtEnd : nowAtEnd && clamped })
     else if (following && (grown !== 0 || (atEnd && this.spared === 0))) this.pursue()

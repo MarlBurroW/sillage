@@ -127,6 +127,8 @@ function adopt(client: QueryClient, key: QueryKey, data: unknown): void {
 export function adoptQuery(client: QueryClient, { key, data }: Kept): void {
   const rule = KEPT.find((entry) => entry.key.every((part, position) => part === key[position]))
   if (!rule || data === undefined || data === null) return
+  // An answer that came meanwhile is newer than anything kept, and so are the names it gave.
+  if (client.getQueryData(key) !== undefined) return
   const revived = attempt(() => rule.revive ? rule.revive(data as never) : data)
   if (revived === undefined) return
   adopt(client, key, revived)

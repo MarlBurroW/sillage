@@ -42,7 +42,7 @@ export function RegistryDialog({ onClose }: { onClose: () => void }) {
       {data?.stale ? (
         <Banner tone="caution">
           {t('acp.registry.stale', { date: formatDateTime(data.fetchedAt) })}{' '}
-          <button type="button" className="underline underline-offset-2" disabled={refresh.isPending} onClick={() => refresh.mutate()}>{t('agent.install.retry')}</button>
+          <button type="button" className="underline underline-offset-2 phone:hit" disabled={refresh.isPending} onClick={() => refresh.mutate()}>{t('agent.install.retry')}</button>
         </Banner>
       ) : null}
       {/* A steady height: the search field must not move as the list shrinks. */}
@@ -77,14 +77,14 @@ function EntryRow({ entry, focused, onChoose }: { entry: AcpRegistryEntry; focus
     <>
       <span aria-hidden className="flex size-5 shrink-0 items-center justify-center"><AgentDrawing label={name} mark={mark} initials={agentInitials(name)} size={18} /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-2 text-sm font-medium">
+        <span className="flex items-center gap-2 text-sm font-medium phone:type-16 phone:font-normal">
           <span className="min-w-0 truncate">{name}</span>
           {here ? <span className="shrink-0"><Badge tone={builtin ? 'neutral' : 'positive'}>{t(builtin ? 'acp.registry.builtin' : 'acp.registry.added')}</Badge></span> : null}
           {/* That of a built-in CLI is another program's: Sillage runs its own. */}
-          {builtin ? null : <span className="ml-auto max-w-[40%] shrink-0 truncate text-xs font-normal text-ink-faint tabular-nums">{version}</span>}
+          {builtin ? null : <span className="ml-auto max-w-[40%] shrink-0 truncate text-xs font-normal text-ink-faint tabular-nums phone:type-13">{version}</span>}
         </span>
-        {description ? <span className="line-clamp-2 text-xs break-words text-ink-faint">{description}</span> : null}
-        {!here && unavailable ? <span className="text-xs text-caution">{t(UNAVAILABLE[unavailable])}</span> : null}
+        {description ? <span className="line-clamp-2 text-xs break-words text-ink-faint phone:type-13">{description}</span> : null}
+        {!here && unavailable ? <span className="text-xs text-caution phone:type-13">{t(UNAVAILABLE[unavailable])}</span> : null}
       </span>
       {here || !unavailable ? <ChevronRight size={16} aria-hidden className="shrink-0 text-ink-faint" /> : <span aria-hidden className="w-4 shrink-0" />}
     </>

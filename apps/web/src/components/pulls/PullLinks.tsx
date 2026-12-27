@@ -1,11 +1,12 @@
 import { CARD_CLOSED_COLUMNS, CARD_COLUMNS, conversationPath, type PullRequestDetailDto, type PullRequestRef } from '@sillage/protocol'
 import { Plus, SquareKanban } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { cardHref } from '../../lib/card-refs'
 import { useCards, useCreateCard } from '../../lib/cards'
 import { useTranslate } from '../../lib/i18n'
 import { useLinkPullRequestCard, usePullRequestLinks } from '../../lib/pull-request-inbox'
+import { usePhoneLayout } from '../../lib/viewport'
 import { AgentIcon } from '../AgentIcon'
 import { columnLabel } from '../board/columns'
 import { Banner, IconButton, cx } from '../ui'
@@ -14,29 +15,38 @@ import { PickerDialog, type PickerGroup } from '../ui/PickerDialog'
 const CHIP = 'inline-flex min-h-8 max-w-full min-w-0 items-center gap-1.5 rounded-md border border-line px-2 text-xs text-ink-soft hover:border-line-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11'
 const NEW_CARD = ''
 
-/** What works on this pull request in Sillage, above its tabs: the sessions started on it, the cards it belongs to. */
-export function PullLinks({ pull, refOf }: { pull: PullRequestDetailDto; refOf: PullRequestRef }) {
+/**
+ * What works on this pull request in Sillage, above its tabs: the sessions started on it, the cards
+ * it belongs to. On a phone another card is linked from « ⋯ » too, hence `picking` held by the page.
+ */
+export function PullLinks({ pull, refOf, picking, onPicking: setPicking }: {
+  pull: PullRequestDetailDto
+  refOf: PullRequestRef
+  picking: boolean
+  onPicking: (picking: boolean) => void
+}) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data } = usePullRequestLinks(refOf)
-  const [picking, setPicking] = useState(false)
   const { projectId } = pull
   if (!data || (!projectId && data.cards.length + data.sessions.length === 0)) return null
+  const chip = phone ? 'tab-chip max-w-full' : cx(CHIP, 'md:max-w-72')
   return (
-    <div data-pull-links className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 md:px-6">
+    <div data-pull-links className={phone ? 'tab-chips flex flex-wrap gap-x-2 px-4 pb-2' : 'flex flex-wrap items-center gap-1.5 px-4 py-2.5 md:px-6'}>
       {data.sessions.map((session) => (
-        <Link key={session.id} to={conversationPath(session)} title={session.title} className={cx(CHIP, 'md:max-w-72')}>
+        <Link key={session.id} to={conversationPath(session)} title={session.title} className={chip}>
           <AgentIcon agent={session.agent} size={13} /><span className="truncate">{session.title}</span>
         </Link>
       ))}
       {data.cards.map((card) => (
-        <Link key={card.id} to={cardHref(card.projectId, card.number)} title={`${card.title} · ${columnLabel(card.column)}`} className={cx(CHIP, 'md:max-w-72')}>
+        <Link key={card.id} to={cardHref(card.projectId, card.number)} title={`${card.title} · ${columnLabel(card.column)}`} className={chip}>
           <SquareKanban size={13} className="shrink-0 text-ink-faint" /><span className="shrink-0 text-ink-faint">#{card.number}</span><span className="truncate">{card.title}</span>
         </Link>
       ))}
       {projectId ? <>
         {data.cards.length > 0
-          ? <IconButton size="sm" label={t('pulls.card.link')} className="pointer-coarse:size-11" onClick={() => setPicking(true)}><Plus size={15} /></IconButton>
-          : <button type="button" onClick={() => setPicking(true)} className={cx(CHIP, 'border-dashed')}><SquareKanban size={13} className="shrink-0" />{t('pulls.card.link')}</button>}
+          ? phone ? null : <IconButton size="sm" label={t('pulls.card.link')} className="pointer-coarse:size-11" onClick={() => setPicking(true)}><Plus size={15} /></IconButton>
+          : <button type="button" onClick={() => setPicking(true)} className={phone ? chip : cx(CHIP, 'border-dashed')}><SquareKanban size={13} className="shrink-0" />{t('pulls.card.link')}</button>}
         <CardPicker pull={pull} refOf={refOf} projectId={projectId} linked={data.cards.map((card) => card.id)} open={picking} onOpenChange={setPicking} />
       </> : null}
     </div>

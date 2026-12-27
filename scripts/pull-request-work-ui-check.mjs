@@ -130,6 +130,19 @@ async function run(profile) {
     const [fix] = await sessions()
     const asked = await firstMessage(fix.id)
     assert.ok(asked.includes('src/throttle.ts:6') && asked.includes(words), asked)
+    // Another card is one tap further there, and the card shows its pull request on its own page.
+    await button('toolbar.more').click()
+    await page.getByRole('menuitem', { name: t('pulls.card.link') }).click()
+    await picker.getByRole('button', { name: t('pulls.card.new') }).waitFor()
+    await picker.getByRole('button', { name: t('common.close') }).click()
+    await picker.waitFor({ state: 'detached' })
+    await links.getByRole('link', { name: new RegExp(existing.title) }).click()
+    const listed = page.locator('[data-card-screen]').getByRole('region', { name: t('pulls.title') })
+    await listed.getByText(t('worktrees.pr.open'), { exact: true }).waitFor()
+    await capture('phone-card')
+    await listed.getByRole('link', { name: new RegExp(entry.title) }).click()
+    await page.waitForURL('**/pulls/acme/workshop/482')
+    await links.waitFor()
     await page.setViewportSize(wide)
 
     // From the card: the pull request with its state, another one linked, then unlinked.

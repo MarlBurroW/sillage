@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { disabledAgents, startStack, t } from './checks/harness.mjs'
+import { fakeClaude } from './checks/fake-claude.mjs'
+import { startStack, t } from './checks/harness.mjs'
 
 // Dictation with the browser's own recognition: offered from the microphone to an administrator and
 // to any other account, kept on the device, switched in the settings, and absent where the browser
@@ -13,7 +14,8 @@ await mkdir(shots, { recursive: true })
 
 // The host's Claude account has no place here, nor in the captures.
 const claude = await mkdtemp(join(tmpdir(), 'sillage-claude-'))
-const stack = await startStack({ config: disabledAgents('codex', 'opencode', 'grok', 'copilot', 'antigravity'), env: { CLAUDE_CONFIG_DIR: claude } })
+const cli = await fakeClaude(claude)
+const stack = await startStack({ config: cli.config, env: cli.env })
 try {
   const { page, base } = stack
   await page.context().addInitScript(() => {
@@ -111,11 +113,26 @@ try {
   await shot('settings-phone')
   await choice.click()
   await page.goto(draft)
+  await field.fill('')
   await dictate.click()
   await dialog.getByRole('heading', { name: t('voice.connect.title.dictation') }).waitFor()
   await fits()
   await shot('choice-phone')
-  await page.keyboard.press('Escape')
+  // A sheet there, that gives way to the words: they and the button that stops them hold in the width.
+  await dialog.getByRole('combobox', { name: t('voice.connect.provider.listening') }).click()
+  await page.getByRole('option', { name: new RegExp(`^${t('voice.browser.title')}`) }).click()
+  await dialog.getByRole('button', { name: t('voice.browser.use'), exact: true }).click()
+  await stop.waitFor()
+  await dialog.waitFor({ state: 'detached' })
+  await says('ajoute un bouton pour exporter la liste')
+  await written('ajoute un bouton pour exporter la liste')
+  await shot('dictating-phone')
+  await fits()
+  const { x, width, height } = await stop.boundingBox()
+  // As the composer sizes it: 44 px high, and a little less wide on the narrowest phones.
+  assert.ok(x >= 0 && x + width <= 390 && width >= 40 && height >= 44, `stop: ${x}, ${width}x${height}`)
+  await stop.click()
+  await idle.waitFor()
 
   // Nothing of it where the browser cannot, even once chosen on this device.
   await page.evaluate(() => { localStorage.setItem('sillage.dictation', 'browser'); sessionStorage.setItem('without', '1') })

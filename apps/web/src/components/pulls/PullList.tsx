@@ -54,7 +54,7 @@ export function PullList({ projectId, query, padded = false }: {
   }
 
   if (lists && !lists.connected) return <GitHubNeeded />
-  if (lists && projectId && !lists.repo) return <EmptyState icon={<GitPullRequest size={22} />} title={t('pr.noRepo')} />
+  if (lists && projectId && !lists.repo) return <EmptyState alone icon={<GitPullRequest size={22} />} title={t('pr.noRepo')} />
   const pulls = lists?.pulls[tab]
   const groups = pulls ? groupPulls(pulls, projects ?? [], query) : []
   const none = t(query.trim() ? 'pulls.noResults' : `pulls.empty.${tab}`)
@@ -88,7 +88,7 @@ function Loading() {
 /** The whole feature rests on the account's own token: say where it goes. */
 export function GitHubNeeded() {
   const t = useTranslate()
-  return <EmptyState icon={<KeyRound size={22} />} title={t('pulls.connect.title')} description={t('pulls.connect.text')}
+  return <EmptyState alone icon={<KeyRound size={22} />} title={t('pulls.connect.title')} description={t('pulls.connect.text')}
     action={<Link to="/settings/git" className={buttonClass({ size: 'sm' })}>{t('pulls.connect.action')}</Link>} />
 }
 

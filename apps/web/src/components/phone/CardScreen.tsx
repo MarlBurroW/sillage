@@ -1,5 +1,5 @@
 import { ChevronDown, Ellipsis, ExternalLink, FileText, FolderPlus, GitBranch, GitPullRequest, Link2, Paperclip, Pencil, Play, Plus, SendHorizontal, Tag, Trash2, Unlink } from 'lucide-react'
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { conversationPath, isAudioType, isPlayableMediaType, MAX_ATTACHMENT_BYTES, worktreeDisplayState, type BoardLinkDto, type CardConversationDto, type CardDto, type CardExternalDto, type CardPullDto } from '@sillage/protocol'
 import { useCardFiles } from '../../lib/card-files'
@@ -8,6 +8,7 @@ import { liveStatus, subscribeStatus } from '../../lib/conversation-status'
 import { compactRelativeDate } from '../../lib/dates'
 import { formatBytes } from '../../lib/format'
 import { useTranslate } from '../../lib/i18n'
+import { usePastBar } from '../../lib/past-bar'
 import { pullPath } from '../../lib/pull-request-inbox'
 import { useWaitingElsewhere, type PhoneBack } from '../../lib/phone-nav'
 import { useTopics } from '../../lib/topics'
@@ -30,6 +31,7 @@ import { TopicLabel, TopicMark } from '../TopicMark'
 import { WorktreeStateIcon } from '../WorktreeTag'
 import { Badge, Banner, Button, ClampedBlock, IconButton, InfoHint, ListGroup, ListRow, Menu, MenuItem, MenuSeparator, Screen, ScreenButton, ScreenHeader, ScrollArea, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
+import { NumberTitle } from './NumberTitle'
 
 /**
  * A card on a phone, from the board or beside the session that works on it: one page to scroll, its
@@ -71,8 +73,7 @@ export function CardScreen({ card, projectId, link, back, menu, conversationId, 
   return (
     <Screen tabIndex={-1} data-panel-initial-focus data-card-screen={card.number} style={{ '--screen-float': '72px' } as React.CSSProperties} className="outline-none">
       <ScreenHeader
-        // The title of the card comes up into the bar once it has left the page.
-        title={<span className="flex"><span className="shrink-0">#{card.number}</span><span aria-hidden className={cx('ml-2 truncate transition-opacity duration-160', !past && 'opacity-0')}>{card.title}</span></span>}
+        title={<NumberTitle number={card.number} title={card.title} past={past} />}
         back={back}
         // In the panel of a session, back is that session: what waits elsewhere is shown on its own bar.
         waiting={conversationId ? 0 : waiting}
@@ -215,21 +216,6 @@ export function CardScreen({ card, projectId, link, back, menu, conversationId, 
       <PublishCardDialog card={card} link={link} publish={publish} open={publishing} onOpenChange={setPublishing} />
     </Screen>
   )
-}
-
-/** Whether what `ref` is on has passed under the bar. */
-function usePastBar() {
-  const [past, setPast] = useState(false)
-  const ref = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    const node = ref.current
-    const bar = node?.closest('[data-screen]')?.querySelector<HTMLElement>('[data-screen-header]')
-    if (!node || !bar) return
-    const observer = new IntersectionObserver(([entry]) => setPast(!entry!.isIntersecting), { rootMargin: `-${bar.offsetHeight}px 1000px 0px` })
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
-  return { ref, past }
 }
 
 /** Part of the page: its name, how many, and what it holds from edge to edge. */

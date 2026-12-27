@@ -123,7 +123,7 @@ export function CliVersionRow({ entry, canManage }: { entry: BuiltinAvailability
         {entry.enabled && entry.installable === false ? <p className="text-xs text-ink-faint">{t('cliUpdates.custom')}</p> : null}
         {entry.path ? (
           <details className="text-xs text-ink-faint">
-            <summary className="w-fit cursor-pointer py-1 hover:text-ink">{t(entry.managed ? 'cliUpdates.managed' : 'cliUpdates.external')}</summary>
+            <summary className="w-fit cursor-pointer py-1 hover:text-ink phone:hit">{t(entry.managed ? 'cliUpdates.managed' : 'cliUpdates.external')}</summary>
             <p className="mt-1 break-all font-mono">{entry.path}</p>
             {entry.managedVersion ? <p className="mt-2">{t('cliUpdates.newerThanManaged', { version: entry.managedVersion })}</p> : null}
             {/* Only while an install is offered: a newer system copy would still run after it. */}

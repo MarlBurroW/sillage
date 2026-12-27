@@ -30,7 +30,7 @@ export function PullGuide({ pull, refOf, guide, remarking }: {
   return (
     <div className="mx-auto w-full max-w-4xl pb-6 md:px-6" data-review={guide?.id}>
       {guide ? <>
-        <div className="flex min-h-11 items-center gap-1 pr-1.5 pl-3">
+        <div className="flex min-h-11 items-center gap-1 pr-1.5 pl-3 phone:pl-4">
           <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-ink-faint">
             <AgentIcon agent={guide.agent} size={13} />
             <span className="truncate">{agentLabel(guide.agent)}{guide.model ? ` · ${guide.model}` : ''}</span>
@@ -44,13 +44,13 @@ export function PullGuide({ pull, refOf, guide, remarking }: {
           {guide.state === 'ready' ? <IconButton size="sm" label={t('review.again')} onClick={ask}><RefreshCw size={14} /></IconButton> : null}
         </div>
         {guide.state === 'writing' ? (
-          <p role="status" className="flex items-center gap-2 px-3 py-4 text-sm text-ink-soft">
+          <p role="status" className="flex items-center gap-2 px-3 py-4 text-sm text-ink-soft phone:px-4 phone:type-15">
             <Loader size={14} className="shrink-0 motion-safe:animate-spin" />
             {t('review.writing')}
           </p>
         ) : null}
         {guide.state === 'failed' ? (
-          <div className="flex flex-col items-start gap-3 p-3">
+          <div className="flex flex-col items-start gap-3 p-3 phone:px-4">
             <Banner>{guide.error ?? t('review.failed')}</Banner>
             <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} onClick={ask}>{t('crash.retry')}</Button>
           </div>

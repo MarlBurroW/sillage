@@ -352,7 +352,7 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, device, a
           onChange={(event) => setApiKey(event.target.value)}
         />
         {!info?.keyUrl ? null : (
-          <a href={info.keyUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 self-start text-sm text-accent hover:underline">
+          <a href={info.keyUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 self-start text-sm text-accent hover:underline phone:min-h-11">
             {t('voice.connect.getKey', { provider: info.name })}
             <ExternalLink size={13} aria-hidden />
           </a>

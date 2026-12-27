@@ -96,7 +96,7 @@ try {
   await until('the session resumed from its thread', () => answered(first.id, 3))
   assert.equal(await page.locator('[data-restart-resume="offered"]').count(), 0)
 
-  // The other one from Activity, whose wall shows it too; the dialog also fits a phone.
+  // The other one from Activity, whose wall shows it too.
   await page.goto('/wall')
   const row = page.locator('[data-activity-cut-sessions] button')
   await row.waitFor()
@@ -105,17 +105,36 @@ try {
   const dialog = page.locator('[data-restart-resume-dialog]')
   await dialog.getByText('Tests du paiement').waitFor()
   await shot('dialog')
-  await page.setViewportSize({ width: 390, height: 844 })
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+
+  // On a phone, a card of its own opens the same choices: everything that describes a session leads to it.
+  const hand = await (await stack.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage()
+  hand.on('pageerror', (error) => stack.errors.push(error.message))
+  await hand.goto('/wall')
+  const card = hand.locator('[data-activity-cut-sessions]')
+  await card.getByRole('button', { name: t('restartResume.resumeAll'), exact: true }).waitFor()
+  await shot('activity-phone', hand)
+  const sheet = hand.locator('[data-restart-resume-dialog]')
+  const reason = sheet.locator('li', { hasText: 'Tests du paiement' }).getByText(t('restartResume.reason.crash_loop'))
+  await card.getByText(t('restartResume.activity.cause')).tap()
+  await reason.waitFor()
+  const overflow = await hand.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   assert.ok(overflow <= 0, `wider than the phone by ${overflow}px`)
-  await shot('dialog-phone')
-  await dialog.getByRole('button', { name: t('restartResume.resumeAll') }).click()
+  await shot('dialog-phone', hand)
+  // The link's target lies over these words: that is what the finger meets.
+  await reason.tap({ force: true })
+  await hand.waitForURL((url) => url.pathname.endsWith(second.id))
+  await sheet.waitFor({ state: 'detached' })
+  await hand.goto('/wall')
+  await card.getByText(t('restartResume.activity.cause')).tap()
+  await sheet.getByRole('button', { name: t('restartResume.resumeAll') }).tap()
+  await sheet.waitFor({ state: 'detached' })
+  // Answered there: the window left open on the computer has nothing more to ask.
   await dialog.waitFor({ state: 'detached' })
   await until('the session resumed from Activity', () => answered(second.id, 2))
   assert.deepEqual(await resumes(), [])
 
   assert.deepEqual(stack.errors, [])
-  console.log('Restart resume: orderly restart, crash loop, thread and Activity OK')
+  console.log('Restart resume: orderly restart, crash loop, thread and Activity OK, on a phone too')
 } finally {
   await stack.stop()
   await rm(claudeHome, { recursive: true, force: true })

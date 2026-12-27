@@ -90,6 +90,17 @@ test('at a launch without the server, what the device kept of the last visit nam
   client.clear()
 })
 
+test('what the device kept gives no name back once the server has answered', () => {
+  const client = new QueryClient()
+  const answer = { agents: [added('acp-goose', { label: 'Goose 2' })], retired: [] }
+  client.setQueryData(queryKeys.agents.availability(), answer)
+  rememberAgents(answer)
+  adoptQuery(client, { shape: 'test', key: queryKeys.agents.availability(), data: { agents: [added('acp-goose', { label: 'Goose' })], retired: [] } })
+  assert.equal(agentLabel('acp-goose'), 'Goose 2')
+  assert.deepEqual(client.getQueryData(queryKeys.agents.availability()), answer)
+  client.clear()
+})
+
 test('one turned off or removed keeps its name and mark, and nobody is offered it', () => {
   rememberAgents({ agents: [added('acp-goose', { label: 'Goose', state: 'disabled' }, false)], retired: [{ agent: 'acp-kimi', label: 'Kimi', vendor: null, mark: DRAWN }] })
   assert.deepEqual([agentLabel('acp-goose'), agentLabel('acp-kimi')], ['Goose', 'Kimi'])

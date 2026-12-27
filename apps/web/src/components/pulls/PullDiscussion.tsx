@@ -1,9 +1,12 @@
 import type { PullRequestDetailDto, PullRequestEntryDto, PullRequestRef } from '@sillage/protocol'
-import { Check, CircleCheck, CircleDashed, CircleSlash, CircleX, Clock, ExternalLink, FileDiff, MessageSquare } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Check, CircleCheck, CircleDashed, CircleSlash, CircleX, Clock, ExternalLink, FileDiff, MessageSquare, SendHorizontal } from 'lucide-react'
+import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { usePullCommentDraft } from '../../lib/card-drafts'
 import { formatDayTime, relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
-import { useCommentPullRequest } from '../../lib/pull-request-inbox'
+import { remarksKeyOf, useCommentPullRequest } from '../../lib/pull-request-inbox'
+import { useCurrentUser } from '../../lib/session'
+import { returnPublishes, usePhoneLayout } from '../../lib/viewport'
 import { Markdown } from '../chat/Markdown'
 import { Banner, Button, cx } from '../ui'
 
@@ -74,13 +77,15 @@ function Said({ author, at, mark, children }: { author: string | null; at: numbe
 export function Thread({ thread, refOf, onFile }: { thread: PullThread; refOf: PullRequestRef; onFile?: (path: string) => void }) {
   const t = useTranslate()
   const [open, setOpen] = useState(!thread.resolved)
-  const [answering, setAnswering] = useState(false)
+  // A reply left half-written comes back with its field, without the keyboard nobody asked for.
+  const { draft } = useCommentDraft(refOf, thread.replyTo)
+  const [answering, setAnswering] = useState<'asked' | 'kept' | null>(draft ? 'kept' : null)
   const place = thread.line === null ? thread.path : `${thread.path}:${thread.line}`
   return (
     <section aria-label={place} data-pull-thread={thread.id} className="min-w-0 rounded-md border border-line bg-surface font-sans">
       <div className={cx('flex min-h-9 items-center gap-2 px-3 text-xs', open && 'border-b border-line')}>
         {onFile
-          ? <button type="button" onClick={() => onFile(thread.path)} className="min-w-0 flex-1 truncate text-left font-mono text-ink-soft hover:text-accent hover:underline" title={place}>{place}</button>
+          ? <button type="button" onClick={() => onFile(thread.path)} className="min-w-0 flex-1 truncate text-left font-mono text-ink-soft hover:text-accent hover:underline phone:min-h-11" title={place}>{place}</button>
           : <span className="flex-1 text-ink-faint">{t('pulls.thread.earlier')}</span>}
         {thread.line === null ? <span className="shrink-0 text-ink-faint">{t('pulls.thread.outdated')}</span> : null}
         {thread.resolved ? (
@@ -93,12 +98,17 @@ export function Thread({ thread, refOf, onFile }: { thread: PullThread; refOf: P
         <div className="flex flex-col gap-3 p-3">
           {thread.comments.map((comment) => <Said key={comment.id} author={comment.author} at={comment.at}><Text text={comment.body} /></Said>)}
           {thread.replyTo === null ? null : answering
-            ? <CommentForm refOf={refOf} replyTo={thread.replyTo} label={t('pulls.reply.label')} submit={t('pulls.reply.send')} autoFocus onDone={() => setAnswering(false)} />
-            : <Button size="sm" variant="ghost" className="self-start" onClick={() => setAnswering(true)}>{t('pulls.reply.send')}</Button>}
+            ? <CommentForm refOf={refOf} replyTo={thread.replyTo} label={t('pulls.reply.label')} submit={t('pulls.reply.send')} autoFocus={answering === 'asked'} onDone={() => setAnswering(null)} />
+            : <Button size="sm" variant="ghost" className="self-start" onClick={() => setAnswering('asked')}>{t('pulls.reply.send')}</Button>}
         </div>
       ) : null}
     </section>
   )
+}
+
+function useCommentDraft(refOf: PullRequestRef, replyTo?: number | null) {
+  const { data: user } = useCurrentUser()
+  return usePullCommentDraft(user?.id ?? '', `${remarksKeyOf(refOf)}:${replyTo ?? ''}`)
 }
 
 function CommentForm({ refOf, replyTo, label, submit, autoFocus, onDone }: {
@@ -110,21 +120,38 @@ function CommentForm({ refOf, replyTo, label, submit, autoFocus, onDone }: {
   onDone?: () => void
 }) {
   const t = useTranslate()
-  const [text, setText] = useState('')
+  const phone = usePhoneLayout()
+  const { draft, setDraft, acknowledge } = useCommentDraft(refOf, replyTo)
+  const text = draft?.body ?? ''
+  const setText = (body: string) => setDraft(body ? { body } : null)
   const comment = useCommentPullRequest(refOf)
   const send = () => {
-    if (!text.trim() || comment.isPending) return
-    comment.mutate({ body: text.trim(), ...(replyTo ? { replyTo } : {}) }, { onSuccess: () => { setText(''); onDone?.() } })
+    if (!draft || !text.trim() || comment.isPending) return
+    void comment.mutateAsync({ body: text.trim(), ...(replyTo ? { replyTo } : {}) })
+      .then(() => { acknowledge(draft); onDone?.() })
+      .catch(() => { /* Said under the field. */ })
   }
+  const field = {
+    value: text, autoFocus, 'aria-label': label, placeholder: label,
+    onChange: (event: ChangeEvent<HTMLTextAreaElement>) => setText(event.target.value),
+    onKeyDown: (event: KeyboardEvent) => { if (returnPublishes(event)) { event.preventDefault(); send() } },
+  }
+  // One line until it is written in, its button inside: nothing of it can end up under the keyboard.
+  if (phone) return (
+    <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); send() }}>
+      <div className="phone-note-field">
+        <textarea rows={1} {...field} onBlur={() => { if (!text.trim()) onDone?.() }} />
+        {text.trim() ? <button type="submit" disabled={comment.isPending} aria-label={submit} className="phone-note-send"><SendHorizontal aria-hidden size={18} /></button> : null}
+      </div>
+      {comment.error ? <Banner>{comment.error.message}</Banner> : null}
+    </form>
+  )
   return (
     <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); send() }}>
-      <textarea rows={replyTo ? 2 : 3} value={text} autoFocus={autoFocus} aria-label={label} placeholder={label}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); send() } }}
-        className={REVIEW_TEXTAREA} />
+      <textarea rows={replyTo ? 2 : 3} {...field} className={REVIEW_TEXTAREA} />
       {comment.error ? <Banner>{comment.error.message}</Banner> : null}
       <div className="flex justify-end gap-1.5">
-        {onDone ? <Button size="sm" variant="ghost" type="button" onClick={onDone}>{t('dialog.cancel')}</Button> : null}
+        {onDone ? <Button size="sm" variant="ghost" type="button" onClick={() => { setText(''); onDone() }}>{t('dialog.cancel')}</Button> : null}
         <Button size="sm" variant="secondary" type="submit" busy={comment.isPending} disabled={!text.trim()}>{submit}</Button>
       </div>
     </form>
@@ -162,10 +189,10 @@ function Checks({ pull }: { pull: PullRequestDetailDto }) {
           {shown.map((run, index) => {
             const { icon: Mark, tone } = CHECKS[run.state]
             return (
-              <li key={index} className="flex min-h-8 items-center gap-2 text-xs">
+              <li key={index} className="flex min-h-8 items-center gap-2 text-xs phone:min-h-11 phone:type-14">
                 <Mark size={13} className={cx('shrink-0', tone)} />
                 {run.url
-                  ? <a href={run.url} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-1 hover:text-accent hover:underline"><span className="truncate">{run.name}</span><ExternalLink size={11} className="shrink-0" /></a>
+                  ? <a href={run.url} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-1 hover:text-accent hover:underline phone:min-h-11"><span className="truncate">{run.name}</span><ExternalLink size={11} className="shrink-0" /></a>
                   : <span className="truncate">{run.name}</span>}
               </li>
             )

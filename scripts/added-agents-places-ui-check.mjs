@@ -4,6 +4,8 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { staticCapabilities } from '../packages/protocol/dist/index.js'
 import { disabledAgents, mountComponent, startStack, translator } from './checks/harness.mjs'
+import { sheetsClosed } from './checks/scripted-agents.mjs'
+import { fingerOn } from './checks/touch.mjs'
 
 /**
  * Agents an administrator adds (docs/ACP-AGENTS.md), in every place outside the composer that
@@ -81,6 +83,7 @@ try {
 
   for (const { name: pass, locale, theme, ...options } of PASSES) {
     const t = translator(locale)
+    const phone = options.hasTouch === true
     const context = await stack.newContext({ locale, ...options })
     // The theme of the pass before was kept with the account, and would come back over this one's.
     database.prepare("UPDATE user_settings SET data = json_remove(data, '$.appearance')").run()
@@ -135,7 +138,9 @@ try {
     assert.deepEqual([await cause.count(), await cause.getAttribute('href')], [1, '/settings/acp-goose'])
     await look('thread')
 
-    await page.getByRole('button', { name: t('composer.skills.title'), exact: true }).click()
+    // A phone has them in the sheet of the session.
+    if (phone) await page.locator('[data-session-line] [data-toolbar-more]').tap()
+    await (phone ? page.locator('[data-session-skills]') : page.getByRole('button', { name: t('composer.skills.title'), exact: true })).click()
     await text(t('acp.skills.pickedOnly', { agent: 'Goose' })).waitFor()
     assert.equal(await page.getByText(t('composer.skills.configuredHint')).count(), 0, 'nothing says the agent finds the library')
     await look('skills')
@@ -160,15 +165,22 @@ try {
     const view = { id: 'saved', name: 'Saved', preset: null, query: 'cli:acp-kimi', layout: 'auto', pinned: [] }
     assert.ok((await context.request.patch('/api/me/settings', { data: { sessionViews: [view] } })).ok())
     await open('/wall?view=saved')
+    // A phone starts with the list of the view, and keeps the wall behind its grid button.
+    if (phone) {
+      await page.locator('main').getByText('With Kimi', { exact: true }).waitFor()
+      await look('activity-list')
+      await page.locator('[data-activity-wall]').tap()
+    }
     await page.locator('.wall-tile').filter({ hasText: 'With Kimi' }).waitFor()
     await page.getByRole('button', { name: new RegExp(`${t('wall.filter.cli')}\\s*Kimi`) }).click()
     await page.getByRole('menuitemcheckbox', { name: 'Kimi' }).and(page.locator('[aria-checked="true"]')).waitFor()
     assert.equal(await page.getByRole('menuitemcheckbox', { name: 'Vibe' }).count(), 0, 'nothing new to find with an agent that is off')
     await look('wall-filter')
-    // Its conversation, whose lists the window reads while it grows out of the card.
+    // Its conversation, whose lists the window reads while it grows out of the card; a page of its own on a phone.
     await page.keyboard.press('Escape')
+    if (phone) await sheetsClosed(page)
     await page.locator('.wall-tile-title').filter({ hasText: 'With Kimi' }).click()
-    await text(t('error.agent_removed', { agent: 'Kimi' }), page.locator('.wall-session-frame')).waitFor()
+    await text(t('error.agent_removed', { agent: 'Kimi' }), page.locator(phone ? 'main' : '.wall-session-frame')).waitFor()
     await look('wall-session')
 
     // --- Consumption ---
@@ -198,6 +210,8 @@ try {
 
     // --- Board ---
     await open(`/p/${project}/board`)
+    // The options of the board hold its link on a phone.
+    if (phone) await page.getByRole('button', { name: t('board.options'), exact: true }).tap()
     await page.getByRole('button', { name: /acme\/nimbus/ }).click()
     const board = page.getByRole('dialog')
     await board.getByRole('tab', { name: t('board.github.tab.maintenance') }).click()
@@ -212,10 +226,16 @@ try {
     await look('board-link-added')
 
     await open(`/p/${project}/board`)
-    const tile = page.locator('[data-card-tile]').first()
-    await tile.hover()
+    const tile = page.locator(phone ? '.phone-pager > :not([inert]) [data-card-tile]' : '[data-card-tile]').first()
+    await tile.waitFor()
     const number = Number(await tile.getAttribute('data-card-tile'))
-    await tile.getByRole('button', { name: t('board.launch.title', { number }), exact: true }).click()
+    if (phone) {
+      await (await fingerOn(page)).hold(tile)
+      await page.getByRole('menuitem', { name: t('board.card.launch'), exact: true }).tap()
+    } else {
+      await tile.hover()
+      await tile.getByRole('button', { name: t('board.launch.title', { number }), exact: true }).click()
+    }
     const launch = page.getByRole('dialog', { name: t('board.launch.title', { number }), exact: true })
     await launch.getByRole('radio', { name: 'Goose', exact: true }).click()
     assert.equal(await launch.getByRole('radio', { name: 'Vibe' }).count(), 0, 'nobody is offered an agent that is off')
@@ -261,9 +281,10 @@ try {
     const handoff = page.getByRole('dialog')
     await handoff.getByRole('radio', { name: LONG }).click()
     await handoff.getByRole('button', { name: t('conversation.handoff.action', { agent: LONG }), exact: true }).waitFor()
-    assert.equal(await handoff.evaluate((node) => node.scrollWidth <= node.clientWidth), true, 'the long name stays in the window')
+    // What runs over the left edge scrolls nowhere: the width alone would not tell.
+    assert.equal(await handoff.evaluate((node) => node.scrollWidth <= node.clientWidth && [...node.querySelectorAll('button')].every((button) => button.getBoundingClientRect().left >= node.getBoundingClientRect().left)), true, 'the long name stays in the window')
     await look('handoff')
-    if (!options.hasTouch) {
+    if (!phone) {
       // Out first: a click keeps the tooltip of what it pressed away until the pointer comes back.
       await page.mouse.move(0, 0)
       await handoff.getByRole('radio', { name: LONG }).getByText(LONG).hover()

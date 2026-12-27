@@ -31,10 +31,11 @@ export function RestartResumeDialog() {
               const project = projects?.find((entry) => entry.id === session.projectId)?.name
               return (
                 <li key={session.conversationId} className="flex items-center gap-3 py-3">
-                  <span className="min-w-0 flex-1">
-                    <Link to={conversationPath({ id: session.conversationId, projectId: session.projectId })} onClick={close} className="block truncate text-sm font-medium text-ink hover:underline">{session.title}</Link>
-                    <span className="block truncate text-xs text-ink-faint">{[project, relativeDate(session.cutAt)].filter(Boolean).join(' · ')}</span>
-                    {reason ? <span className="block text-xs text-ink-soft">{t(reason)}</span> : null}
+                  <span className="relative min-w-0 flex-1">
+                    {/* On a phone the whole of what describes a session leads to it. */}
+                    <Link to={conversationPath({ id: session.conversationId, projectId: session.projectId })} onClick={close} className="block truncate text-sm font-medium text-ink hover:underline phone:type-16 phone:font-normal phone:after:absolute phone:after:-inset-y-3 phone:after:inset-x-0">{session.title}</Link>
+                    <span className="block truncate text-xs text-ink-faint phone:type-13">{[project, relativeDate(session.cutAt)].filter(Boolean).join(' · ')}</span>
+                    {reason ? <span className="block text-xs text-ink-soft phone:type-13">{t(reason)}</span> : null}
                   </span>
                   <Button variant="secondary" size="sm" disabled={answer.isPending} aria-label={t('restartResume.resumeOne', { title: session.title })}
                     onClick={() => answer.mutate({ action: 'resume', conversationIds: [session.conversationId] })}>
