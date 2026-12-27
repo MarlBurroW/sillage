@@ -139,7 +139,7 @@ try {
 
   // Callback completion: the token arrives without any code and the screen follows.
   await writeFile(join(data, 'auto'), '')
-  await page.getByRole('button', { name: 'Fermer' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Fermer' }).last().click()
   await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
   await page.getByLabel('Nom').fill('Boulot')
   await page.getByRole('button', { name: 'Lancer la connexion' }).click()

@@ -1,12 +1,13 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, X } from 'lucide-react'
+import { GripVertical } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { StatusBarFormat, StatusBarWindows } from '@sillage/protocol'
-import { Button, IconButton, Segmented, Switch, cx } from '../ui'
+import { Button, Segmented, Switch, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
+import { DRAG_GRIP, useDragSensors } from '../../lib/drag-sensors'
 import { useTranslate } from '../../lib/i18n'
 import { useMediaQuery } from '../../lib/viewport'
 import type { LineItem, LineItemSpec } from '../../lib/status-bar'
@@ -33,10 +34,7 @@ interface WallLineSettingsProps<K extends string> {
 export function WallLineSettings<K extends string>({ open, onOpenChange, title, catalog, items, save, name: nameOf, description, preview }: WallLineSettingsProps<K>) {
   const t = useTranslate()
   const narrow = useMediaQuery('(max-width: 639px)')
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
-  )
+  const sensors = useDragSensors({ keyboard: keyboardCoordinates })
   const name = (key: unknown) => nameOf(key as K)
   const position = (key: unknown) => items.findIndex((item) => item.key === key) + 1
   const update = (key: K, patch: Partial<LineItem<K>>) => save(items.map((item) => (item.key === key ? { ...item, ...patch } : item)))
@@ -46,55 +44,40 @@ export function WallLineSettings<K extends string>({ open, onOpenChange, title, 
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content aria-describedby={undefined}
-          className={cx(
-            'surface fixed z-50 flex flex-col overflow-hidden border-line shadow-pop',
-            'inset-0 border-0',
-            'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[88dvh] sm:w-[min(40rem,94vw)]',
-            'sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:border',
-          )}>
-          <header className="flex shrink-0 items-start gap-2 border-b border-line py-1.5 pr-1 pl-4 pt-[max(0.375rem,var(--sg-safe-top))]">
-            <div className="min-w-0 flex-1 py-1">
-              <Dialog.Title className="text-sm font-semibold">{title}</Dialog.Title>
-              <p className="text-xs text-ink-soft">{t('wall.indicators.settings.scope')}</p>
-            </div>
-            <Dialog.Close asChild><IconButton label={t('common.close')}><X size={18} /></IconButton></Dialog.Close>
-          </header>
+    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+      <Sheet.Content width="40rem" size="full">
+        <Sheet.Header title={title} detail={t('wall.indicators.settings.scope')} />
 
-          <section aria-label={t('wall.indicators.settings.preview')} className="shrink-0 border-b border-line bg-sunken px-4 py-3">
-            {preview}
-          </section>
+        <section aria-label={t('wall.indicators.settings.preview')} className="shrink-0 border-b border-line bg-sunken px-4 py-3">
+          {preview}
+        </section>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
-            <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}
-              accessibility={{
-                screenReaderInstructions: { draggable: t('statusBar.settings.reorderInstructions') },
-                announcements: {
-                  onDragStart: ({ active }) => t('composer.settings.reorder.picked', { setting: name(active.id) }),
-                  onDragOver: ({ active, over }) => over ? t('composer.settings.reorder.moved', { setting: name(active.id), position: String(position(over.id)) }) : undefined,
-                  onDragEnd: ({ active, over }) => over ? t('composer.settings.reorder.dropped', { setting: name(active.id), position: String(position(over.id)) }) : undefined,
-                  onDragCancel: ({ active }) => t('composer.settings.reorder.cancelled', { setting: name(active.id) }),
-                },
-              }}>
-              <SortableContext items={items.map((item) => item.key)} strategy={verticalListSortingStrategy}>
-                <ul className="flex flex-col">
-                  {items.map((item) => <LineRow key={item.key} item={item} name={nameOf(item.key)} description={description?.(item.key)} formats={catalog.find((spec) => spec.key === item.key)?.formats} narrow={narrow} onChange={(patch) => update(item.key, patch)} />)}
-                </ul>
-              </SortableContext>
-            </DndContext>
-          </div>
+        <Sheet.Body className="px-2 py-2">
+          <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}
+            accessibility={{
+              screenReaderInstructions: { draggable: t('statusBar.settings.reorderInstructions') },
+              announcements: {
+                onDragStart: ({ active }) => t('composer.settings.reorder.picked', { setting: name(active.id) }),
+                onDragOver: ({ active, over }) => over ? t('composer.settings.reorder.moved', { setting: name(active.id), position: String(position(over.id)) }) : undefined,
+                onDragEnd: ({ active, over }) => over ? t('composer.settings.reorder.dropped', { setting: name(active.id), position: String(position(over.id)) }) : undefined,
+                onDragCancel: ({ active }) => t('composer.settings.reorder.cancelled', { setting: name(active.id) }),
+              },
+            }}>
+            <SortableContext items={items.map((item) => item.key)} strategy={verticalListSortingStrategy}>
+              <ul className="flex flex-col">
+                {items.map((item) => <LineRow key={item.key} item={item} name={nameOf(item.key)} description={description?.(item.key)} formats={catalog.find((spec) => spec.key === item.key)?.formats} narrow={narrow} onChange={(patch) => update(item.key, patch)} />)}
+              </ul>
+            </SortableContext>
+          </DndContext>
+        </Sheet.Body>
 
-          <footer className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2 pb-[max(0.5rem,var(--sg-safe-bottom))]">
-            <Button variant="ghost" size="sm" onClick={() => save(null)}>{t('statusBar.settings.reset')}</Button>
-            <span className="flex-1" />
-            <Dialog.Close asChild><Button size="sm">{t('statusBar.settings.done')}</Button></Dialog.Close>
-          </footer>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        <Sheet.Footer className="px-4 py-2 [--sheet-end:0.5rem]">
+          <Button variant="ghost" size="sm" onClick={() => save(null)}>{t('statusBar.settings.reset')}</Button>
+          <span className="flex-1" />
+          <Sheet.Close asChild><Button size="sm">{t('statusBar.settings.done')}</Button></Sheet.Close>
+        </Sheet.Footer>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 
@@ -127,7 +110,7 @@ function LineRow<K extends string>({ item, name, description, formats, narrow, o
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-wall-line-row={item.key}
       className={cx('relative flex items-start gap-1 rounded-md py-1.5 pr-1.5', isDragging ? 'z-10 bg-surface shadow-pop' : 'hover:bg-surface-high/50')}>
       {/* Only the handle starts a drag: touch scrolling stays possible over the rest of the row. */}
-      <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={t('statusBar.settings.move', { item: name })}
+      <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} {...DRAG_GRIP} aria-label={t('statusBar.settings.move', { item: name })}
         className="flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-ink-faint hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent active:cursor-grabbing">
         <GripVertical size={16} />
       </button>

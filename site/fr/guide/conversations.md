@@ -40,7 +40,7 @@ Pour Claude Code, OpenCode (2.x), Antigravity et Copilot, un brouillon dans le d
 
 ## Envoyer, mettre en file et infléchir
 
-Appuie sur <kbd>Entrée</kbd> pour envoyer, <kbd>Maj</kbd> <kbd>Entrée</kbd> pour un retour à la ligne. Pendant que l'agent travaille, tu peux continuer à écrire :
+Appuie sur <kbd>Entrée</kbd> pour envoyer, <kbd>Maj</kbd> <kbd>Entrée</kbd> pour un retour à la ligne. Avec le clavier à l'écran d'un téléphone ou d'une tablette, <kbd>Entrée</kbd> ajoute une ligne et c'est le bouton qui envoie ; tire le fil vers le bas ou touche à côté d'un message pour ranger le clavier. Pendant que l'agent travaille, tu peux continuer à écrire :
 
 - **Mettre en file** : clique sur **Après le tour** ou appuie sur <kbd>Entrée</kbd>. Le message est gardé sur le serveur avec ses pièces jointes et livré à la fin du tour, même après un redémarrage. Il apparaît sous **File d’envoi**.
 - **Infléchir** : clique sur **Maintenant** pour envoyer ton message pendant le tour en cours. Quand ce bouton est disponible, tu peux aussi utiliser <kbd>⌘</kbd> <kbd>Entrée</kbd> sur Mac ou <kbd>Ctrl</kbd> <kbd>Entrée</kbd> ailleurs. Pour un message déjà en file, clique sur **Infléchir maintenant, sans attendre la fin du tour**.
@@ -52,6 +52,8 @@ Tu peux infléchir un tour avec Claude Code, Codex, OpenCode et Grok Build. GitH
 Après un redémarrage, un message dont la livraison n'a pas pu être confirmée affiche **Réception non confirmée** (ou **Envoi suspendu**). Utilise **Reprendre l’envoi** ou **Renvoyer le message** pour le livrer ; le renvoyer peut faire agir l'agent deux fois sur la même demande.
 
 Il en va de même quand le CLI ne répond plus. S'il n'a pas pris un message au bout de 5 minutes, démarrage compris, Sillage l'arrête, le signale dans le fil et garde le message dans la file ; le message suivant démarre un nouveau CLI. Un message envoyé en cours de tour sans accusé de réception sous 90 secondes reste lui aussi dans la file, et le tour continue.
+
+Ton message s'affiche tout de suite dans le fil. Si le serveur est injoignable, il porte **Partira dès que Sillage répondra** et part tout seul si Sillage revient dans les dix minutes ; au-delà, ou s'il est refusé, il porte **Non envoyé**, avec **Renvoyer** et **Abandonner ce message**. Si tu es ailleurs à ce moment-là, une notification te prévient et ouvre la conversation. Ce que tu n'as pas encore envoyé reste dans le composeur quand tu fermes Sillage, sur cet appareil.
 
 Appuie sur <kbd>↑</kbd> dans un composeur vide pour rappeler tes messages précédents, <kbd>↓</kbd> pour avancer. Écrire dans une conversation archivée la désarchive.
 
@@ -95,7 +97,7 @@ En local, clique sur un lien vers un PDF ou un document Word, PowerPoint ou Exce
 
 ## Garder ses conversations en ordre
 
-Dans la colonne d'un projet, survole une conversation et clique sur le bouton `…` (**Actions de la conversation**), ou fais un clic droit :
+Dans la colonne d'un projet, survole une conversation et clique sur le bouton `…` (**Actions de la conversation**), ou fais un clic droit. Sur un écran tactile, garde le doigt posé dessus :
 
 - **Renommer**, ou double-clique sur le titre. Un nom que tu as choisi n'est jamais remplacé par la suggestion de l'agent.
 - **Mettre en favori**, pour la retrouver sous **Favoris** dans Activité.

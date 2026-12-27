@@ -9,10 +9,13 @@
          entire screen: installed iOS apps retain a top-anchored viewport reduced by status-bar
          height (894 px measured on a 956 px screen). Only the root background paints the remaining
          bottom strip; see index.css.
+         `interactive-widget=resizes-content` has the browser shorten the page above the on-screen
+         keyboard: nothing is left behind it to slide into view. Chrome has it, and Safari from
+         27.3; older iPhones ignore it and `src/lib/viewport.ts` covers for them.
     -->
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+      content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#120d13" />
@@ -75,8 +78,15 @@
           if (Number.isFinite(value)) root.style.setProperty(prop, String(value))
         }
 
+        // The colour this theme was last drawn in (src/lib/theme.ts), for the strips of the screen
+        // outside the page: they must not wait for the bundle to leave the colour of another theme.
+        const canvas = localStorage.getItem(`sillage.canvas.${root.dataset.theme}`) ?? (root.dataset.theme === 'light' ? '#f8f6f8' : null)
+        if (canvas) document.querySelector('meta[name="theme-color"]').content = canvas
+
         // Sillage Desktop comes from its startup page, which shows the same mark: no delay there.
         if (window.sillageDesktop) root.dataset.boot = 'now'
+        // Nor in an installed app, whose launch picture is that mark too.
+        else if (navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) root.dataset.boot = 'app'
       })()
     </script>
     <!--
@@ -100,6 +110,13 @@
       :root[data-boot='now'] #boot path { opacity: 0.4; animation: boot-echo 1.8s ease-in-out infinite; }
       :root[data-boot='now'] #boot path:nth-child(2) { animation-delay: 0.18s; }
       :root[data-boot='now'] #boot path:nth-child(3) { animation-delay: 0.36s; }
+      /*
+       * In an installed app the mark is there from the first frame, in full like the launch picture
+       * before it (src/lib/boot-mark.ts), then gives way to the first screen without a cut.
+       */
+      :root[data-boot='app'] #boot { z-index: 100; background: var(--sg-canvas, Canvas); }
+      :root[data-boot='app'] #boot svg { animation-delay: -0.8s; }
+      #boot.leaving { opacity: 0; transition: opacity 0.18s ease-out; }
       @keyframes boot-breathe { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
       @keyframes boot-echo { 0%, 100% { opacity: 0.4; } 35% { opacity: 1; } }
       @keyframes boot-still { to { opacity: 1; } }

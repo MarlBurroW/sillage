@@ -9,7 +9,7 @@ import { useProjects } from '../../lib/projects'
 import { useCurrentUser } from '../../lib/session'
 import { useAnswerSkillInstall } from '../../lib/skill-library'
 import { NameField } from '../skills/SkillDialog'
-import { Banner, Button, ChoiceList } from '../ui'
+import { Banner, Button, ChoiceList, ClampedBlock } from '../ui'
 import { RequestActions, RequestCard, RequestFold, useRequestAnswer } from './RequestCard'
 
 /**
@@ -104,7 +104,9 @@ export function SkillInstallPrompt({
                 <ul className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-ink-faint">
                   {item.files.map((file) => <li key={file}>{file}</li>)}
                 </ul>
-                <pre className="max-h-96 overflow-auto text-xs break-words whitespace-pre-wrap text-ink-soft">{item.main}</pre>
+                <ClampedBlock max="24rem" title={item.name} decisive className="text-xs text-ink-soft">
+                  <pre className="break-words whitespace-pre-wrap">{item.main}</pre>
+                </ClampedBlock>
                 {item.mainTruncated ? <p className="text-xs text-ink-faint">{t('skillInstall.truncated')}</p> : null}
               </div>
             </RequestFold>

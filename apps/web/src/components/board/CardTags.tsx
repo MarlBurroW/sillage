@@ -4,6 +4,7 @@ import { CARD_TAGS_PER_CARD_MAX, cardTagKey, normalizeCardTagName, type CardDto,
 import { useCardTags, useCreateCardTag } from '../../lib/card-tags'
 import { useUpdateCard } from '../../lib/cards'
 import { useTranslate } from '../../lib/i18n'
+import { fieldAttributes } from '../../lib/field-kind'
 import { Banner, Button, Popover, cx } from '../ui'
 
 /**
@@ -54,7 +55,8 @@ export function CardTagsField({ card, projectId }: { card: CardDto; projectId: s
   )
 }
 
-function TagPicker({ card, projectId }: { card: CardDto; projectId: string }) {
+/** Every tag of the project with a check, a search that creates the one it does not find. */
+export function TagPicker({ card, projectId }: { card: CardDto; projectId: string }) {
   const t = useTranslate()
   const { data: catalog } = useCardTags(projectId)
   const update = useUpdateCard(projectId)
@@ -87,6 +89,7 @@ function TagPicker({ card, projectId }: { card: CardDto; projectId: string }) {
       <label className="flex items-center gap-2 border-b border-line px-3">
         <Search size={14} className="shrink-0 text-ink-faint" />
         <input
+          {...fieldAttributes('search')}
           autoFocus
           value={query}
           onChange={(event) => setQuery(event.target.value)}

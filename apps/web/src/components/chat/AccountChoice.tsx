@@ -1,11 +1,12 @@
 import { useCliSignInLabel } from '../../lib/account-name'
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { configAccount, type AgentConfig, type AgentUsage, type UsageWindow } from '@sillage/protocol'
 import { ACCOUNT_SOURCES, isExtraAccountAgent, useAgentAccounts, withAccount, type AccountSummary } from '../../lib/agent-accounts'
 import { useAgentCapabilities } from '../../lib/agents'
 import { useTranslate } from '../../lib/i18n'
 import { busiestWindows, useAccountsUsage } from '../../lib/usage'
 import { cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { Tooltip } from '../ui/Tooltip'
 import { UsageBar, readAge, toneText } from './UsageBar'
 
@@ -88,6 +89,19 @@ function Details({ usage, className }: { usage: AgentUsage; className?: string }
   )
 }
 
+/** Every window with its percentage, or why there is none. */
+function Windows({ row }: { row: Row }) {
+  const windows = rankedWindows(row.usage)
+  if (windows.length === 0) return row.note
+  return windows.map((window, index) => (
+    <span key={window.id}>
+      {index > 0 ? ' · ' : null}
+      {/* Colour only where it runs hot: the ring already says which window leads. */}
+      <span className={cx('tabular-nums', toneText(window.utilization, ''))}>{window.label} {Math.round((window.utilization ?? 0) * 100)} %</span>
+    </span>
+  ))
+}
+
 function AccountCard({ row, selected, roomy, onSelect }: { row: Row; selected: boolean; roomy: boolean; onSelect?: () => void }) {
   const t = useTranslate()
   const windows = rankedWindows(row.usage)
@@ -100,15 +114,7 @@ function AccountCard({ row, selected, roomy, onSelect }: { row: Row; selected: b
           {row.usage?.plan ? <span className="shrink-0 text-xs text-ink-faint">{planLabel(row.usage.plan)}</span> : null}
         </span>
         <span className="block truncate text-xs text-ink-faint">
-          {windows.length > 0
-            ? windows.map((window, index) => (
-                <span key={window.id}>
-                  {index > 0 ? ' · ' : null}
-                  {/* Colour only where it runs hot: the ring already says which window leads. */}
-                  <span className={cx('tabular-nums', toneText(window.utilization, ''))}>{window.label} {Math.round((window.utilization ?? 0) * 100)} %</span>
-                </span>
-              ))
-            : row.note}
+          <Windows row={row} />
         </span>
         {roomy ? <span className="block text-xs text-positive">{t('draft.account.moreRoom')}</span> : null}
       </span>
@@ -131,15 +137,17 @@ function AccountCard({ row, selected, roomy, onSelect }: { row: Row; selected: b
   return <Tooltip label={<Details usage={row.usage} className="w-60 py-1" />}>{card}</Tooltip>
 }
 
-export function AccountChoice({
-  config,
-  onChange,
-  enabled,
-}: {
-  config: AgentConfig
-  onChange: (config: AgentConfig) => void
-  enabled: boolean
-}) {
+interface Accounts {
+  /** Every account that can take the conversation, or the CLI sign-in alone. */
+  rows: Row[]
+  /** The value of the chosen row; null when there is nothing to choose. */
+  value: string | null
+  /** The value of a clearly freer account, once the chosen one runs high. */
+  roomy: string | null
+}
+
+/** What a draft says of its CLI's accounts; null when it has nothing to say. */
+function useAccountRows(config: AgentConfig, enabled: boolean): Accounts | null {
   const t = useTranslate()
   const { summaries } = useAgentAccounts(isExtraAccountAgent(config.agent) ? config.agent : null)
   // Do not offer disconnected homes that would reject turns. API keys have no subscription: they
@@ -185,16 +193,7 @@ export function AccountChoice({
   // Only the CLI sign-in: nothing to choose, so a plain card, shown once its quota is readable.
   if (accounts.length === 0) {
     const row = rowFor(CLI_ACCOUNT, cliSignIn, null)
-    if (row.peak === null || !row.usage) return null
-    return (
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-ink-soft">{t('draft.account.legend')}</span>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <AccountCard row={row} selected={false} roomy={false} />
-        </div>
-        <Details usage={row.usage} className="hidden pt-1 pointer-coarse:flex" />
-      </div>
-    )
+    return row.peak === null || !row.usage ? null : { rows: [row], value: null, roomy: null }
   }
 
   const value = chosen ?? CLI_ACCOUNT
@@ -211,11 +210,43 @@ export function AccountChoice({
     .sort((a, b) => (a.peak ?? 0) - (b.peak ?? 0))[0]
   const roomy = selectedPeak !== null && selectedPeak >= CROWDED_AT && freest && (freest.peak ?? 1) <= selectedPeak - ROOM_MARGIN ? freest.value : null
 
+  return { rows, value, roomy }
+}
+
+interface AccountChoiceProps {
+  config: AgentConfig
+  onChange: (config: AgentConfig) => void
+  enabled: boolean
+  /** Its place already says what it is about. */
+  untitled?: boolean
+}
+
+export function AccountChoice({ config, onChange, enabled, untitled = false }: AccountChoiceProps) {
+  const t = useTranslate()
+  const accounts = useAccountRows(config, enabled)
+  // The second test only narrows the type, as in `useAccountRows`.
+  if (!accounts || !('account' in config)) return null
+  const { rows, value, roomy } = accounts
+
+  if (value === null) {
+    const [row] = rows
+    if (!row?.usage) return null
+    return (
+      <div className="flex flex-col gap-1.5">
+        {untitled ? null : <span className="text-xs font-medium text-ink-soft">{t('draft.account.legend')}</span>}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <AccountCard row={row} selected={false} roomy={false} />
+        </div>
+        <Details usage={row.usage} className="hidden pt-1 pointer-coarse:flex" />
+      </div>
+    )
+  }
+
   const selectedRow = rows.find((row) => row.value === value)
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-ink-soft">{t('draft.account.legend')}</span>
+      {untitled ? null : <span className="text-xs font-medium text-ink-soft">{t('draft.account.legend')}</span>}
       <div role="radiogroup" aria-label={t('draft.account.legend')} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {rows.map((row) => (
           <AccountCard
@@ -230,5 +261,43 @@ export function AccountChoice({
       {/* Touch screens never open the tooltip: the selected account's detail shows below instead. */}
       {selectedRow?.usage && selectedRow.peak !== null ? <Details usage={selectedRow.usage} className="hidden pt-1 pointer-coarse:flex" /> : null}
     </div>
+  )
+}
+
+/**
+ * The same, for a page with no room for the cards: the account the conversation will use and what is
+ * left of its plan, read without touching anything. A press opens the choice.
+ */
+export function AccountGlance({ config, onChange, enabled }: AccountChoiceProps) {
+  const t = useTranslate()
+  const [open, setOpen] = useState(false)
+  const accounts = useAccountRows(config, enabled)
+  const { rows, value, roomy } = accounts ?? { rows: [], value: null, roomy: null }
+  const row = rows.find((one) => one.value === (value ?? CLI_ACCOUNT))
+  if (!row) return null
+  const freer = rows.find((one) => one.value === roomy)
+
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" data-account-glance className="account-glance" onClick={() => setOpen(true)}>
+        <Ring peak={row.peak} />
+        <span className="flex min-w-0 flex-col text-left">
+          <span className="flex items-baseline gap-1.5">
+            <span className="type-15 truncate font-medium text-ink">{row.label}</span>
+            {row.usage?.plan ? <span className="type-13 shrink-0 text-ink-faint">{planLabel(row.usage.plan)}</span> : null}
+          </span>
+          <span className="type-13 truncate text-ink-soft"><Windows row={row} /></span>
+          {freer ? <span className="type-13 truncate text-positive">{t('draft.account.freer', { account: freer.label })}</span> : null}
+        </span>
+      </button>
+      <Sheet.Root open={open} onOpenChange={setOpen}>
+        <Sheet.Content dirty={false} aria-describedby={undefined} data-draft-sheet="account">
+          <Sheet.Header title={t('draft.account.legend')} />
+          <Sheet.Body className="px-4 pt-1">
+            <AccountChoice untitled config={config} enabled={enabled} onChange={(next) => { setOpen(false); onChange(next) }} />
+          </Sheet.Body>
+        </Sheet.Content>
+      </Sheet.Root>
+    </>
   )
 }

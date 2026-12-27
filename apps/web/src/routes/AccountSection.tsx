@@ -5,6 +5,7 @@ import { useTranslate } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
 import { useUpdateUser } from '../lib/users'
 import { Badge, Banner, Field } from '../components/ui'
+import { PhoneSignOut } from '../components/phone/PhoneSignOut'
 import { SettingsForm, SettingsHeader } from '../components/settings/SettingsKit'
 
 /**
@@ -37,6 +38,7 @@ export function AccountSection() {
           <PasswordForm userId={user.id} />
         </>
       ) : null}
+      <PhoneSignOut />
     </div>
   )
 }
@@ -72,12 +74,11 @@ function IdentityForm({ userId, username, displayName }: { userId: string; usern
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label={t('account.username.label')}
+          kind="code"
           icon={<UserRound size={16} />}
           value={form.username}
           onChange={(event) => setForm({ ...form, username: event.target.value })}
           hint={t('account.username.hint')}
-          autoCapitalize="none"
-          autoCorrect="off"
         />
         <Field
           label={t('account.displayName.label')}

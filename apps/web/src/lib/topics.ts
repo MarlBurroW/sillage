@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ConversationDto, TopicDto, UserSettingsDto } from '@sillage/protocol'
+import { useEffect } from 'react'
 import { api } from './api'
 import { useUserSettings } from './user-settings'
 import { queryKeys } from './query-keys'
@@ -9,14 +10,28 @@ import { queryKeys } from './query-keys'
  * board, the draft page and the palette all read them here; each decides how to show them.
  */
 
+const topicsOf = (projectId: string) => ({
+  queryKey: queryKeys.topics.ofProject(projectId),
+  queryFn: () => api.get<TopicDto[]>(`/api/projects/${projectId}/topics`),
+  staleTime: 15_000,
+})
+
 /** Headings in their order. Agents create topics while working, so they refresh with the lists. */
 export function useTopics(projectId: string | null | undefined) {
-  return useQuery({
-    queryKey: queryKeys.topics.ofProject(projectId ?? ''),
-    queryFn: () => api.get<TopicDto[]>(`/api/projects/${projectId}/topics`),
-    enabled: Boolean(projectId),
-    staleTime: 15_000,
-  })
+  return useQuery({ ...topicsOf(projectId ?? ''), enabled: Boolean(projectId) })
+}
+
+/** The headings of the projects a tap away, so that the next one shows in its groups at once. */
+export function usePrefetchTopics(projectIds: readonly string[]) {
+  const queryClient = useQueryClient()
+  const wanted = projectIds.join(' ')
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      // Only what is not known yet: what is refreshes as it opens.
+      for (const id of wanted.split(' ').filter(Boolean)) void queryClient.prefetchQuery({ ...topicsOf(id), staleTime: Infinity })
+    }, 1_000)
+    return () => clearTimeout(timer)
+  }, [wanted, queryClient])
 }
 
 /** Every change answers with the project's topics; cards show their topic, so they are reread too. */

@@ -74,7 +74,7 @@ Donne-lui un **Nom** et clique sur **Créer le projet**. Plus tard, l’entrée 
 
 1. Ouvre le projet dans le rail, puis clique sur le bouton **Nouvelle conversation** de sa colonne.
 2. Sous **Agent**, choisis l’agent qui va travailler. Si tu as dit à la discussion de bienvenue que tu n’es pas technique, la page montre seulement l’agent à qui tu as parlé en dernier et le composeur ; **Plus d’options** montre les autres agents et réglages, et **Moins d’options** les replie.
-3. Écris dans le composeur et envoie. <kbd>Entrée</kbd> envoie, <kbd>Maj</kbd> <kbd>Entrée</kbd> ajoute une ligne.
+3. Écris dans le composeur et envoie. <kbd>Entrée</kbd> envoie, <kbd>Maj</kbd> <kbd>Entrée</kbd> ajoute une ligne ; sur un téléphone, c'est le bouton qui envoie.
 
 L’agent travaille dans le dossier du projet, et la conversation montre ce qu’il fait. Un tour continue de tourner navigateur fermé. Voir [conversations](conversations.md) et [composer-and-status-line](composer-and-status-line.md). Pour d’abord faire le tour de l’écran, vois [interface-tour](interface-tour.md).
 

@@ -18,7 +18,6 @@ import {
   MAX_DECISION_OPTION_CHARS,
   MAX_DECISION_OPTIONS,
   MAX_DECISION_QUESTION_CHARS,
-  BASELINE_DECISION_SOURCES,
   decisionSourceKindSchema,
   type DecisionDto,
   type DecisionSourceKind,
@@ -246,14 +245,6 @@ export class DecisionService {
     return this.toDtos([row])[0]!
   }
 
-  pendingCount(userId: string): number {
-    return this.ctx.db
-      .select({ id: decisions.id })
-      .from(decisions)
-      .where(and(eq(decisions.userId, userId), eq(decisions.status, 'pending'), inArray(decisions.sourceKind, [...BASELINE_DECISION_SOURCES])))
-      .all().length
-  }
-
   async answer(userId: string, id: string, body: { option: string | null; text: string }): Promise<DecisionDto> {
     const row = this.ctx.db.select().from(decisions).where(eq(decisions.id, id)).get()
     if (!row || row.userId !== userId) throw notFound('decision_not_found', 'Decision not found.')
@@ -424,7 +415,6 @@ export class DecisionService {
           url: `/decisions?open=${row.id}`,
           tag: `decision-${row.id}`,
           kind: 'decision',
-          badge: this.pendingCount(row.userId),
         },
         toast: {
           kind: 'decision',

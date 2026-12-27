@@ -1,4 +1,3 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { Check, ChevronLeft, ChevronRight, Crosshair, Maximize2, Monitor, Moon, Smartphone, Sun, X } from 'lucide-react'
 import { useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { prefillComposer, useComposerAvailable } from '../../lib/composer-ref'
@@ -9,6 +8,7 @@ import type { MockupRef } from '../../lib/markdown'
 import { MockupMessageContext, mockupUrl, useMockupFrame, useNearScreen, type MockupInfo, type Scheme } from '../../lib/mockups'
 import { useTheme } from '../../lib/theme'
 import { Button, IconButton, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { Hint } from '../ui/InfoHint'
 
 /** Height before the page has said its own, close to a single button's. */
@@ -75,7 +75,7 @@ export function MockupCard({ conversationId, items, onOpen }: {
         prefillComposer(describePicked(picked, t('mockup.pick.message', { label: item.label, file, tag: picked.tag }), t))
       } : undefined}
       toolbar={(info, width, pick) => (
-        <div className="flex min-h-11 items-center gap-0.5 border-b border-line px-1.5 md:min-h-9 pointer-coarse:min-h-11">
+        <div data-sheet-handle={fill || undefined} className="flex min-h-11 items-center gap-0.5 border-b border-line px-1.5 md:min-h-9 pointer-coarse:min-h-11">
           {items.length > 1 ? (
             <>
               <IconButton size="sm" label={t('mockup.previous')} onClick={() => step(-1)}><ChevronLeft size={16} /></IconButton>
@@ -84,7 +84,7 @@ export function MockupCard({ conversationId, items, onOpen }: {
             </>
           ) : null}
           {fill ? (
-            <Dialog.Title className="min-w-0 flex-1 truncate px-1.5 text-sm text-ink">{item.label}</Dialog.Title>
+            <Sheet.Title className="min-w-0 flex-1 truncate px-1.5 text-sm text-ink">{item.label}</Sheet.Title>
           ) : (
             <button type="button" onClick={() => onOpen(item.path)} title={t('mockup.open')} className="min-w-0 flex-1 truncate px-1.5 text-left text-xs font-medium text-ink-soft hover:text-ink hover:underline">
               {item.label}
@@ -112,7 +112,7 @@ export function MockupCard({ conversationId, items, onOpen }: {
             </span>
           )}
           {fill
-            ? <Dialog.Close asChild><IconButton size="sm" label={t('mockup.close')}><X size={16} /></IconButton></Dialog.Close>
+            ? <Sheet.Close asChild><IconButton size="sm" label={t('mockup.close')}><X size={16} /></IconButton></Sheet.Close>
             : <IconButton size="sm" label={t('mockup.enlarge')} onClick={() => setEnlarged(true)}><Maximize2 size={14} /></IconButton>}
         </div>
       )}
@@ -130,16 +130,13 @@ export function MockupCard({ conversationId, items, onOpen }: {
   return (
     <div data-mockup-card className="overflow-hidden rounded-md border border-line bg-surface" onKeyDown={onKeyDown}>
       {view(false)}
-      <Dialog.Root open={enlarged} onOpenChange={setEnlarged}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/60" />
-          {/* Desktop window chrome stays above every layer: start below it. */}
-          <Dialog.Content aria-describedby={undefined} data-mockup-enlarged onKeyDown={onKeyDown}
-            className="fixed inset-0 top-[var(--sg-window-bar,0px)] z-[81] flex flex-col bg-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-ink outline-none">
-            {view(true)}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Sheet.Root open={enlarged} onOpenChange={setEnlarged}>
+        {/* A page to look at: all the room there is, on every screen. Desktop's title bar stays above. */}
+        <Sheet.Content size="full" data-mockup-enlarged onKeyDown={onKeyDown}
+          className="top-[var(--sg-window-bar,0px)] m-0 h-auto max-h-none w-auto rounded-none border-0">
+          {view(true)}
+        </Sheet.Content>
+      </Sheet.Root>
     </div>
   )
 }

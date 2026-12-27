@@ -4,8 +4,8 @@
  * tools. Italic prose behind a thin neutral rule.
  */
 .sg-thinking{min-width:0;margin-top:6px}
-.sg-thinking-heading{display:flex;align-items:center;gap:6px;max-width:100%;min-height:28px;padding:2px 0;font-size:12.5px;font-style:italic;color:var(--sg-ink-faint);text-align:left}
-.sg-thinking-heading:hover{color:var(--sg-ink-soft)}
+.sg-thinking-heading{display:flex;align-items:center;gap:6px;max-width:100%;min-height:28px;padding:2px 0;font-size:0.78125rem;font-style:italic;color:var(--sg-ink-faint);text-align:left}
+.sg-thinking-heading{@variant hover{color:var(--sg-ink-soft)}}
 .sg-thinking-heading:focus-visible{outline:2px solid var(--sg-accent);outline-offset:2px}
 .sg-thinking-label{flex-shrink:0}
 .sg-thinking-duration{flex-shrink:0;font-variant-numeric:tabular-nums}
@@ -16,7 +16,7 @@
 @media (prefers-reduced-motion:reduce){.sg-thinking-pending .sg-thinking-label{animation:none}}
 .sg-thinking-preview{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sg-ink-soft)}
 .sg-thinking-preview::before{content:'— ';color:var(--sg-ink-faint)}
-.sg-thinking-body{margin:4px 0 2px 1px;padding-left:12px;border-left:1px solid var(--sg-line-strong);border-radius:0;font-size:13px;font-style:italic;color:var(--sg-ink-soft)}
+.sg-thinking-body{margin:4px 0 2px 1px;padding-left:12px;border-left:1px solid var(--sg-line-strong);border-radius:0;font-size:0.8125rem;font-style:italic;color:var(--sg-ink-soft)}
 .sg-thinking-body .sg-markdown{color:inherit}
 .sg-thinking-body code,.sg-thinking-body pre{font-style:normal}
 /* While it is written, show the latest lines: column-reverse keeps the bottom in view. */

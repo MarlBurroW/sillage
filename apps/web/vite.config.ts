@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,6 +25,23 @@ function resolveVersion(): string {
 
 const APP_VERSION = resolveVersion()
 const BUILD_TIME = new Date().toISOString()
+
+/**
+ * Fingerprint of everything that decides the shape of what `lib/local-store.ts` keeps on a device:
+ * the protocol, which types every answer and holds the thread's fold, and the store itself. A build
+ * that changes none of it still opens on what the previous one kept, so an update does not cost a
+ * launch from nothing.
+ */
+function localShape(): string {
+  const at = (path: string) => fileURLToPath(new URL(path, import.meta.url))
+  const protocol = at('../../packages/protocol/src/')
+  const hash = createHash('sha256')
+  for (const name of readdirSync(protocol, { recursive: true, encoding: 'utf8' }).filter((entry) => entry.endsWith('.ts')).sort()) {
+    hash.update(name).update(readFileSync(join(protocol, name)))
+  }
+  for (const path of ['./src/lib/local-store.ts', './src/lib/cache-budget.ts']) hash.update(readFileSync(at(path)))
+  return hash.digest('hex').slice(0, 16)
+}
 
 const RELEASE_NOTES_MODULE = 'virtual:sillage-release-notes'
 /** Covers an account that skipped several releases; older notes stay in Settings › Release notes. */
@@ -123,9 +141,9 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        orientation: 'portrait-primary',
-        background_color: '#0b0d1c',
-        theme_color: '#0b0d1c',
+        // The dark theme's canvas (tokens.css), which the launch picture then gives way to.
+        background_color: '#120d13',
+        theme_color: '#120d13',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -182,6 +200,7 @@ export default defineConfig({
   define: {
     __BUILD_TIME__: JSON.stringify(BUILD_TIME),
     __APP_VERSION__: JSON.stringify(APP_VERSION),
+    __LOCAL_SHAPE__: JSON.stringify(localShape()),
   },
   build: {
     outDir: 'dist',

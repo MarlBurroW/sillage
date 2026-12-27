@@ -2,7 +2,7 @@ import { Info, TriangleAlert } from 'lucide-react'
 import type { NoticeRow } from '../../lib/notice-rows'
 import { noticeText } from '../../lib/chat-fold'
 import { useTranslate } from '../../lib/i18n'
-import { cx } from '../ui'
+import { ClampedBlock, cx } from '../ui'
 
 export function NoticeGroup({ row }: { row: NoticeRow }) {
   const t = useTranslate()
@@ -30,9 +30,11 @@ export function NoticeGroup({ row }: { row: NoticeRow }) {
             {item.details != null && (
               <details className="mt-1 text-xs">
                 <summary className="cursor-pointer">{t('notice.technicalDetails')}</summary>
-                <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-                  {typeof item.details === 'string' ? item.details : JSON.stringify(item.details, null, 2)}
-                </pre>
+                <ClampedBlock max="20rem" title={t('notice.technicalDetails')} className="mt-2">
+                  <pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                    {typeof item.details === 'string' ? item.details : JSON.stringify(item.details, null, 2)}
+                  </pre>
+                </ClampedBlock>
               </details>
             )}
           </div>

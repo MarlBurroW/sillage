@@ -5,6 +5,14 @@
 @import './tools.css';
 @import './thinking.css';
 @import './notices.css';
+@import './scrolling.css';
+@import './touch.css';
+@import './overlays.css';
+@import './phone.css';
+@import './phone-conversation.css';
+@import './phone-tools.css';
+@import './phone-pages.css';
+@import './thread-content.css';
 
 /*
  * Map tokens into Tailwind's namespace. Tailwind keys and source tokens must never share names or
@@ -36,6 +44,35 @@
   --color-branch: var(--sg-branch);
 }
 
+/* While the on-screen keyboard is open (lib/viewport.ts), however much it leaves. */
+@custom-variant kb (&:where([data-keyboard='open'] *));
+
+/*
+ * The phone layout and its opposite, as `usePhoneLayout` tells them apart (lib/viewport.ts): a phone
+ * held sideways passes `md:` and keeps the phone's layout all the same.
+ */
+@custom-variant phone {
+  @media (max-width: 47.99rem), ((max-width: 63.99rem) and (max-height: 30rem) and (pointer: coarse)) {
+    @slot;
+  }
+}
+@custom-variant roomy {
+  @media (min-width: 64rem), ((min-width: 48rem) and (min-height: 30.01rem)), ((min-width: 48rem) and (pointer: fine)) {
+    @slot;
+  }
+}
+/*
+ * While typing where the keyboard leaves little to see: any phone, and a tablet held sideways
+ * (lib/viewport.ts). `cramped:hidden` drops what nobody uses meanwhile.
+ */
+@custom-variant cramped (&:where([data-cramped] *));
+/* A phone held sideways: no height to spare, width to use. */
+@custom-variant sideways {
+  @media (min-width: 30rem) and (max-width: 63.99rem) and (max-height: 30rem) and (pointer: coarse) {
+    @slot;
+  }
+}
+
 /*
  * Literal values are neither themeable nor subject to self-reference. The one exception is the
  * family chosen in Appearance (`lib/fonts.ts`): unset, `--sg-font-*` falls back to the first system
@@ -44,6 +81,10 @@
 @theme {
   --font-sans: var(--sg-font-sans, ui-sans-serif), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: var(--sg-font-mono, ui-monospace), ui-monospace, 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+
+  /* Under Tailwind's own `xs`: counts, times, the captions of dense lists. */
+  --text-2xs: 0.6875rem;
+  --text-3xs: 0.625rem;
 
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
@@ -55,9 +96,7 @@
   --header-height: 3.25rem;
   --sidebar-width: 16.5rem;
   /*
-   * Desktop width adjusted by the handle and rewritten in place by script. The mobile drawer
-   * ignores it and fills the screen: handles make no sense there and a keyboard-selected desktop
-   * width could exceed the phone.
+   * The column's width, adjusted by the handle and rewritten in place by script.
    */
   --sidebar-desktop-width: var(--sidebar-width);
   /* Minimum touch target height required by the specification. */
@@ -70,14 +109,25 @@
    * zero in desktop browsers.
    */
   --sg-safe-top: env(safe-area-inset-top, 0px);
+  --sg-safe-left: env(safe-area-inset-left, 0px);
+  --sg-safe-right: env(safe-area-inset-right, 0px);
+  /* How much of the page's bottom the on-screen keyboard hides, written by lib/viewport.ts while it is open. */
+  --sg-keyboard: 0px;
+  /* Its movement, near enough to iOS's own; in step with MOVE in lib/viewport.ts. */
+  --sg-keyboard-time: 250ms;
+  --sg-keyboard-ease: cubic-bezier(0.38, 0.7, 0.125, 1);
   /*
-   * Subtract the viewport's already-unreachable bottom gap measured by `useVisualViewport`, or
+   * Subtract the strip of screen under the page that nothing reaches (`stripUnderPage`), or some
    * installed iOS apps reserve space for a home indicator 62 px below the viewport.
    */
   --sg-safe-bottom: max(
     0px,
     calc(env(safe-area-inset-bottom, 0px) - var(--sg-viewport-gap, 0px))
   );
+}
+/* The keyboard covers the home indicator: nothing to keep clear of above it. iOS keeps the inset. */
+:root[data-keyboard='open'] {
+  --sg-safe-bottom: 0px;
 }
 
 @layer base {
@@ -103,11 +153,12 @@
   body {
     height: 100%;
     overflow: hidden;
+    /* Browsers read it from the root element: without it there, the end of any list moves the whole app. */
+    overscroll-behavior: none;
   }
 
   body {
     margin: 0;
-    overscroll-behavior: none;
     font-family: var(--font-sans);
   }
 
@@ -138,7 +189,7 @@
   input,
   select,
   textarea {
-    font-size: 1rem;
+    font-size: max(16px, 1rem);
   }
 }
 
@@ -158,20 +209,16 @@ input:-webkit-autofill {
 }
 
 @layer utilities {
-  /*
-   * Fade the thread's bottom edge. Abruptly clipping above the composer often cuts a text line,
-   * outlining the container more strongly than borders. Fade over one line height. Mask the
-   * element box rather than content so the fade stays at the bottom while scrolling.
-   */
-  .fade-bottom {
-    mask-image: linear-gradient(to bottom, black calc(100% - 1.5rem), transparent);
-  }
-
   /* Signature gradient reserved for elevated surfaces. */
   .surface {
     background: var(--sg-gradient-surface);
     background-color: var(--sg-surface);
   }
+
+  /* What would only flash by waits a moment before it shows: a page's outline, a message on its way. */
+  .sg-late { animation: sg-late 200ms 150ms both; }
+  .sg-outgoing-late { animation: sg-late 200ms 900ms both; }
+  @keyframes sg-late { from { opacity: 0; } }
 
   /*
    * User message bubble starts with the theme surface and receives accent controlled by
@@ -216,7 +263,8 @@ input:-webkit-autofill {
 
   /*
    * App layer. Use `dvh` in browsers to track collapsing address bars, overridden by
-   * `--sg-app-height` when the keyboard opens.
+   * `--sg-app-height` when the keyboard opens. The sides keep clear of a phone's cutout and corners
+   * once for everything in it; what is positioned against the layer itself has to do it again.
    */
   .app-layer {
     position: fixed;
@@ -224,22 +272,73 @@ input:-webkit-autofill {
     right: 0;
     left: 0;
     height: calc(var(--sg-app-height, 100dvh) - var(--sg-window-bar, 0px));
+    padding-inline: var(--sg-safe-left) var(--sg-safe-right);
+  }
+  /* Held sideways, bars stop at the sides kept clear: of the page's own colour, they show no edge there. */
+  @variant sideways {
+    .app-layer [data-window-top] {
+      background: var(--sg-canvas);
+    }
+  }
+  /*
+   * With the keyboard open, a finger on anything that does not scroll would drag the whole app
+   * behind it on iOS. `touch-action` stops at the first scrolling box: lists, strips and fields
+   * keep their gestures.
+   */
+  :root[data-keyboard='open'] .app-layer {
+    touch-action: none;
+  }
+
+  /*
+   * A row nobody uses while typing, where room is short (`cramped:`). It folds with the keyboard's
+   * own movement, so that what is above and below it glides instead of jumping. One child without
+   * padding of its own: the grid row gives it its height. Clipped only when folding, for the focus
+   * rings and enlarged touch targets around its edges. Held sideways, a phone has no room for these
+   * rows at any time, save those marked `keyboard-fold-only`, which nothing else on the page stands
+   * in for.
+   */
+  .keyboard-fold {
+    display: grid;
+    grid-template-rows: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .keyboard-fold,
+  .keyboard-glide {
+    transition: 0s var(--sg-keyboard-ease);
+    transition-property: grid-template-rows, visibility, padding, margin, max-height;
+  }
+  :root:is([data-keyboard-moving], [data-keyboard='open']) :is(.keyboard-fold, .keyboard-glide) {
+    transition-duration: var(--sg-keyboard-time);
+  }
+  :root[data-cramped] .keyboard-fold {
+    grid-template-rows: 0fr;
+    visibility: hidden;
+  }
+  :root:is([data-keyboard-moving], [data-cramped]) .keyboard-fold > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+  @variant sideways {
+    .keyboard-fold:not(.keyboard-fold-only) {
+      grid-template-rows: 0fr;
+      visibility: hidden;
+    }
+    .keyboard-fold:not(.keyboard-fold-only) > * {
+      min-height: 0;
+      overflow: hidden;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .keyboard-fold,
+    .keyboard-glide {
+      transition: none !important;
+    }
   }
 
   .pb-safe {
     padding-bottom: var(--sg-safe-bottom);
   }
   .pt-safe {
-    padding-top: var(--sg-safe-top);
-  }
-
-  /*
-   * Fixed-height bar extending beneath the safe-area inset. Combining `h-[var(--header-height)]`
-   * and `pt-safe` retains a 52 px box while pushing content down 59 px, overflowing below the bar
-   * and under the view. Invisible in browsers with zero inset but broken in installed PWAs.
-   */
-  .header-bar {
-    height: calc(var(--header-height) + var(--sg-safe-top));
     padding-top: var(--sg-safe-top);
   }
 }
@@ -269,11 +368,12 @@ input:-webkit-autofill {
     background:
       linear-gradient(var(--sg-primary-core), var(--sg-primary-core)) padding-box,
       var(--sg-primary-rim) border-box;
-    animation: sg-aurora-turn 14s linear infinite;
   }
-  .sg-primary:hover {
-    --sg-primary-core: color-mix(in oklch, var(--sg-surface), var(--sg-accent) 20%);
-    animation-duration: 3s;
+  .sg-primary {
+    @variant hover {
+      --sg-primary-core: color-mix(in oklch, var(--sg-surface), var(--sg-accent) 20%);
+      animation: sg-aurora-turn 3s linear infinite;
+    }
   }
   .sg-primary:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
     animation: none;
@@ -287,7 +387,7 @@ input:-webkit-autofill {
   /*
    * The graphics card turns the rim on its own: a disc of its colours behind the core, cut along the
    * border. A gradient that turns has the page painted again for every frame, as long as one button
-   * is in sight. Browsers that cannot cut there still do it that way.
+   * is in sight. Browsers that cannot cut there, those of iPhones for one, only turn it under a mouse.
    */
   @supports (overflow-clip-margin: border-box) {
     .sg-primary:not([aria-busy='true']) {
@@ -321,8 +421,11 @@ input:-webkit-autofill {
     .sg-primary.rounded-full::after {
       border-radius: inherit;
     }
-    .sg-primary:hover::before {
-      animation-duration: 3s;
+    /* The mouse only: a tap is too short for a turn, and the change of pace made it jump. */
+    @media (hover: hover) and (pointer: fine) {
+      .sg-primary:hover::before {
+        animation-duration: 3s;
+      }
     }
     .sg-primary:is(:disabled, [aria-disabled='true'])::before,
     :root[data-theme='dark-contrast'] .sg-primary:not([aria-busy='true'])::before {
@@ -538,9 +641,11 @@ input:-webkit-autofill {
     text-align: left;
   }
 
-  .sg-markdown .sg-file:hover {
-    border-color: var(--sg-accent);
-    background: var(--sg-accent-wash);
+  .sg-markdown .sg-file {
+    @variant hover {
+      border-color: var(--sg-accent);
+      background: var(--sg-accent-wash);
+    }
   }
 
   /*
@@ -564,9 +669,13 @@ input:-webkit-autofill {
     box-decoration-break: clone;
     padding: 0 0.1em;
   }
-  .sg-reading .sg-card-ref:hover,
-  .sg-reading .sg-card-ref:focus-visible {
-    text-decoration-style: solid;
+  .sg-reading .sg-card-ref {
+    @variant hover {
+      text-decoration-style: solid;
+    }
+    &:focus-visible {
+      text-decoration-style: solid;
+    }
   }
 
   /*
@@ -584,8 +693,10 @@ input:-webkit-autofill {
     cursor: zoom-in;
   }
 
-  .sg-markdown .sg-file-image:hover {
-    border-color: var(--sg-accent);
+  .sg-markdown .sg-file-image {
+    @variant hover {
+      border-color: var(--sg-accent);
+    }
   }
 
   .sg-markdown .sg-file-image img {
@@ -720,14 +831,12 @@ input:-webkit-autofill {
 }
 
 /*
- * xterm applies user-select: none and handles selection itself, disabling phone long-press.
- * Restore native line selection so system gestures work while xterm mouse selection remains
- * available.
+ * The terminal is a drawing: the browser has nothing to scroll or select in it, and would only
+ * compete with the finger that does (components/panel/terminal/touch.ts).
  */
-.sg-terminal .xterm .xterm-screen,
-.sg-terminal .xterm .xterm-rows {
-  user-select: text;
-  -webkit-user-select: text;
+.sg-terminal {
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 /*
@@ -830,7 +939,7 @@ input:-webkit-autofill {
  * enlarging conversations never moves the sidebar or composer.
  */
 .sg-reading {
-  font-size: calc(var(--sg-read-size) * 1rem);
+  font-size: calc(var(--sg-read-size) * var(--sg-read-growth, 1) * 1rem);
   line-height: var(--sg-read-leading);
   color: color-mix(
     in oklch,

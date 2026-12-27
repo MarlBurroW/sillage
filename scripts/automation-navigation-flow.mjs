@@ -21,8 +21,11 @@ export async function checkAutomation(page, context, origin, task, width, profil
   const sections = page.getByRole('navigation', { name: 'Rubriques de configuration', exact: true })
   const bench = page.getByRole('region', { name: 'Banc d’essai', exact: true })
   const view = async (name) => {
+    const active = views.getByRole('link', { name, exact: true }).and(page.locator('[aria-current=page]'))
+    // Under a finger, a tap on the tab one is on goes back to the top of its panel.
+    if (await active.count()) return
     await views.getByRole('link', { name, exact: true }).click()
-    await views.getByRole('link', { name, exact: true }).and(page.locator('[aria-current=page]')).waitFor()
+    await active.waitFor()
   }
   const section = async (name) => {
     await view('Configuration')
@@ -76,10 +79,13 @@ export async function checkAutomation(page, context, origin, task, width, profil
   await section('Conditions')
   assert.equal(await script.textContent(), 'export default () => ({ vars: { note: "conservée" } })')
   assert.equal(await conditionPanel.evaluate((el) => el.scrollTop), scroll)
-  await page.goBack()
-  await page.getByRole('region', { name: 'Garde-fous', exact: true }).waitFor()
-  await page.goForward()
-  await conditionPanel.waitFor()
+  // On a phone one goes back from the page, not from one of its parts to the one before.
+  if (width >= 768) {
+    await page.goBack()
+    await page.getByRole('region', { name: 'Garde-fous', exact: true }).waitFor()
+    await page.goForward()
+    await conditionPanel.waitFor()
+  }
 
   const original = page.viewportSize()
   for (const viewport of [original, ...(width === 390 ? [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 1024, height: 768 }] : [])]) {

@@ -80,9 +80,9 @@ A conversation has three parts.
 - {{ui:discussions.project.create}} in a personal conversation.
 - {{ui:concentration.enter}}, which keeps only the conversation on screen ([appearance-and-preferences](appearance-and-preferences.md)).
 
-{{ui:toolbar.more}}, the `…` button after them, holds the rest: {{ui:conversation.meta.details}}, {{ui:conversation.usage.title}}, the project instructions (or {{ui:discussions.context}} in a personal conversation), {{ui:conversation.compact.action}}, {{ui:export.title}} (the conversation's owner only), {{ui:conversation.handoff.menu}} to hand it to another agent ([switch-agents](switch-agents.md)), and {{ui:conversation.move.title}} where moving is allowed. At the far right corner, {{ui:conversation.panel.open}} or {{ui:conversation.panel.close}} never moves.
+{{ui:toolbar.more}}, the `…` button after them, holds the rest: {{ui:conversation.meta.details}}, {{ui:conversation.usage.title}}, the project instructions (or {{ui:discussions.context}} in a personal conversation), {{ui:conversation.compact.action}}, {{ui:toolbar.tool.turns}} to find a message of yours and go to it, {{ui:export.title}} (the conversation's owner only), {{ui:conversation.handoff.menu}} to hand it to another agent ([switch-agents](switch-agents.md)), and {{ui:conversation.move.title}} where moving is allowed. At the far right corner, {{ui:conversation.panel.open}} or {{ui:conversation.panel.close}} never moves.
 
-**The thread** shows messages, tool calls and what the agent changed.
+**The thread** shows messages, tool calls and what the agent changed. Earlier turns load by themselves as you go up. {{ui:conversation.scroll.bottom}} returns to the end, with a dot when something new arrived meanwhile; on a wide enough conversation, the arrows above it go from one of your messages to the next.
 
 **The composer** is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See [composer-and-status-line](composer-and-status-line.md). On a new conversation, you choose the agent first, under {{ui:draft.cli.legend}}.
 
@@ -134,6 +134,15 @@ A project's settings are separate: open the project's {{ui:shell.project.setting
 ## On a phone
 
 There is no rail on screen. The menu button at the top left ({{ui:shell.nav.open}}) opens a drawer holding the rail and the column. Choosing a space with a list keeps the drawer open on it; choosing a session or a tool page closes it. The panel covers the page instead of sitting beside it.
+
+- **Windows** come up from the bottom of the screen. Pull one down to close it; if you typed something in it, it asks first. The drawer and the panel slide away toward their side.
+- **Back** (Android's button or gesture, the edge swipe on iPhone) closes what is on top, a window, the drawer, the panel, an image or a menu, and leaves you on the page.
+- **Hold a finger** on a session, a topic, a project, a card, a file or a terminal tab to open its menu. Keep it down and move to carry a session, a card or a project of the rail. Held on an icon, it shows the icon's name and presses nothing.
+- **Tap the bar** at the top of a page, or the tab already open, to go back to the top.
+- **Notifications** come one at a time under the bar. Swipe one up or sideways to dismiss it.
+- **An image** opens full screen: pinch or double tap to zoom, drag it down to close it.
+
+Sillage opens on the last screen you were on, even without a network, with what this device kept of it. {{ui:signal.offline}} shows while the server does not answer. Signing out erases what the device kept.
 
 ## Have a part pointed out
 

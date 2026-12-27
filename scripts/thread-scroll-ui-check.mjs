@@ -41,26 +41,26 @@ async function mount(page, pane = false) {
       const [state, setState] = React.useState({ items: Array.from({ length: 30 }, (_, i) => ({ id: i, height: 90 })), lastSeq: 1 })
       window.setHeight = (id, change) => setState((s) => ({ items: s.items.map((item) => item.id === id ? { ...item, height: change(item.height) } : item), lastSeq: s.lastSeq + 1 }))
       const scroller = React.useRef(null)
-      const placement = useThreadPlacement(scroller, 'fixture')
-      window.stuck = placement.stuckToBottom
-      const { onScroll } = useThreadPositioning({ scroller, conversationId: 'fixture', conversation: { id: 'fixture' }, stream: { loading: false, state }, placement, growWindowTo: never, syncVisibleTurns: noop, setFlashed: noop })
+      const placement = useThreadPlacement('fixture')
+      window.thread = placement.thread
+      useThreadPositioning({ scroller, conversationId: 'fixture', conversation: { id: 'fixture' }, stream: { loading: false, state }, placement, growWindowTo: never, setFlashed: noop })
       return h('div', { style: { height: '100dvh', display: 'flex', flexDirection: 'column' } },
         // Same classes as the scroller of ConversationPage.
-        h('div', { id: 'thread', ref: scroller, onScroll, className: 'fade-bottom relative min-h-0 flex-1 overflow-y-auto overscroll-contain' },
+        h('div', { id: 'thread', ref: scroller, className: 'relative min-h-0 flex-1 overflow-y-auto overscroll-contain' },
           h('div', null, state.items.map((item) => h('div', { key: item.id, 'data-seq': item.id + 1, style: { height: item.height, borderTop: '1px solid' } }, item.id)))))
     }
-    // The same layout hook behind the pane's own scroller and follow state.
+    // The same owner behind the pane's own scroller.
     const { FollowedThread } = pane ? await import('/src/components/panel/AgentsPane.tsx') : {}
+    const { ThreadScrollContext } = await import('/src/lib/use-thread-scroll.ts')
+    const Reach = () => { window.thread = React.useContext(ThreadScrollContext); return null }
     function Pane() {
       const [items, setItems] = React.useState(Array.from({ length: 30 }, (_, i) => ({ id: i, height: 90 })))
       window.setHeight = (id, change) => setItems((list) => list.map((item) => item.id === id ? { ...item, height: change(item.height) } : item))
       // The pane's scroller has no id of its own; children commit first, so it is there.
       React.useLayoutEffect(() => { document.querySelector('#check .overflow-y-auto').id = 'thread' }, [])
       return h('div', { style: { height: '100dvh', display: 'flex', flexDirection: 'column' } },
-        h(FollowedThread, null, (following) => {
-          window.stuck = following
-          return items.map((item) => h('div', { key: item.id, 'data-seq': item.id + 1, style: { height: item.height, borderTop: '1px solid' } }, item.id))
-        }))
+        h(FollowedThread, null, h(Reach),
+          items.map((item) => h('div', { key: item.id, 'data-seq': item.id + 1, style: { height: item.height, borderTop: '1px solid' } }, item.id))))
     }
     createRoot(document.getElementById('check')).render(h(MemoryRouter, null, h(pane ? Pane : Screen)))
     // Positions the reader actually sees, one per frame.
@@ -79,7 +79,7 @@ async function mount(page, pane = false) {
 }
 
 const distance = (page) => page.locator('#thread').evaluate((n) => n.scrollHeight - n.clientHeight - n.scrollTop)
-const stuck = (page) => page.evaluate(() => window.stuck)
+const stuck = (page) => page.evaluate(() => window.thread.view.following)
 /** Frames that went back down while the reader was only scrolling up. */
 const reversals = (tops) => tops.filter((top, i) => i > 0 && top > tops[i - 1] + 1).length
 async function wheel(page, step, count) {
@@ -97,13 +97,15 @@ try {
   const failures = []
   const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${detail}`); if (!ok) failures.push(name) }
 
-  for (const [label, step, every] of [['events that change no height', 0, 20], ['growing answer', 14, 50], ['fast growing answer', 9, 16]]) {
+  // `behind`: the thread glides after its end, so it trails text that never pauses by what comes in
+  // eighty milliseconds.
+  for (const [label, step, every, behind] of [['events that change no height', 0, 20, 2], ['growing answer', 14, 50, 45], ['fast growing answer', 9, 16, 75]]) {
     await mount(page)
     await page.mouse.move(400, 300)
     await page.evaluate(([step, every]) => window.stream(29, step, every), [step, every])
     await delay(300)
     let away = await distance(page)
-    check(`${label}: follows the bottom`, away < 30, `${away}px away`)
+    check(`${label}: follows the bottom`, away < behind, `${away}px away`)
     await page.evaluate(() => window.record())
     await wheel(page, -8, 40)
     await delay(150)
@@ -127,7 +129,7 @@ try {
     await page.mouse.wheel(0, 20000)
     await delay(400)
     away = await distance(page)
-    check(`${label}: returning to the bottom follows again`, await stuck(page) && away < 30, `${away}px away`)
+    check(`${label}: returning to the bottom follows again`, await stuck(page) && away < behind, `${away}px away`)
     await page.evaluate(() => window.stopStream())
   }
 
@@ -139,6 +141,7 @@ try {
     await mount(page, pane)
     await page.evaluate(() => {
       window.record()
+      document.getElementById('thread').dispatchEvent(new WheelEvent('wheel', { deltaY: -8 }))
       document.getElementById('thread').scrollTop -= 8
       window.flushSync(() => window.setHeight(29, (height) => height + 14))
     })
@@ -155,6 +158,18 @@ try {
   await delay(100)
   away = await distance(page)
   check('shrinking content keeps following', await stuck(page) && away < 2, `${away}px away`)
+
+  // The same within one update, which ends taller than it began: WebKit gives the position back at
+  // once, as this layout asked for halfway does here (late highlighting of the last code block).
+  await page.evaluate(() => {
+    const row = document.querySelector('[data-seq="30"]')
+    row.style.height = '0px'
+    void document.getElementById('thread').scrollTop
+    row.style.height = '640px'
+  })
+  for (let i = 0; i < 20 && await distance(page) >= 2; i++) await delay(100)
+  away = await distance(page)
+  check('content redrawn at the end keeps following', await stuck(page) && away < 2, `${away}px away`)
 
   // Late growth React knows nothing about: highlighted code, an image.
   await page.evaluate(() => { document.querySelector('[data-seq="28"]').style.height = '400px' })

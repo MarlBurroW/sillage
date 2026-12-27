@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslate } from '../../../lib/i18n'
+import { fieldAttributes } from '../../../lib/field-kind'
 import { INDENT_PX } from './shared'
 
 /**
@@ -30,6 +31,7 @@ export function NameInput({
       <span className="w-3 shrink-0" />
       <img src={icon} alt="" aria-hidden className="size-4 shrink-0" />
       <input
+        {...fieldAttributes('code')}
         autoFocus
         aria-label={t('filetree.name.label')}
         value={value}

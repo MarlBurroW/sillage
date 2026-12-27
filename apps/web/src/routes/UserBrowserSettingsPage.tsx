@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import type { UserBrowserDeviceDto } from '@sillage/protocol'
 import { Badge, Button, ConfirmDialog, EmptyState, IconButton } from '../components/ui'
-import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { FeatureSwitch } from '../components/features/FeatureSwitch'
 import { InstallBrowserDialog } from '../components/user-browser/InstallBrowserDialog'
 import { RenameBrowserDialog } from '../components/user-browser/RenameBrowserDialog'
@@ -42,7 +42,7 @@ export function UserBrowserSettingsPage() {
         title={t('userBrowser.settings.title')}
         description={t('userBrowser.settings.description')}
         hint={t('userBrowser.settings.aboutText')}
-        action={<Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)} data-user-browser-add>{t('userBrowser.settings.add')}</Button>}
+        action={<HeaderAction icon={<Plus size={14} />} label={t('userBrowser.settings.add')} onClick={() => setAdding(true)} data-user-browser-add />}
       />
       <FeatureSwitch id="userBrowser" />
       <ExtensionBrowsers

@@ -5,7 +5,8 @@ import { useTranslate } from '../../lib/i18n'
 import type { OnboardingStepId } from '../../lib/onboarding'
 import { LanguageSwitch } from '../LanguageSwitch'
 import { Logo } from '../Logo'
-import { Button, cx } from '../ui'
+import { usePhoneLayout, useVisualViewport } from '../../lib/viewport'
+import { Banner, Button, Screen, ScreenHeader, ScrollArea, cx } from '../ui'
 
 /**
  * Step contract for the page: whether Continue is available and what to do before advancing. The
@@ -184,6 +185,7 @@ export function OnboardingShell({
   children: ReactNode
 }) {
   const t = useTranslate()
+  useVisualViewport()
   const current = steps[index]
   const first = index === 0
   const last = index === steps.length - 1
@@ -212,8 +214,39 @@ export function OnboardingShell({
     if (canContinue && !pending) onNext()
   }
 
+  // A phone has the bar of its other pages: the way back there, the step's own title in the page.
+  const phone = usePhoneLayout()
+  if (phone) return (
+    <div className="app-layer bg-canvas text-ink">
+      <Screen data-onboarding="">
+        <ScreenHeader
+          mark={first ? <Logo size={24} className="text-accent" /> : undefined}
+          title={t('onboarding.shell.progress', { step: index + 1, total: steps.length })}
+          back={first ? null : { label: t('onboarding.shell.back'), go: () => { if (!pending) onBack() } }}
+          actions={<LanguageSwitch compact plain />}
+        >
+          <div className="flex gap-1 px-4 pb-2.5" aria-hidden>
+            {steps.map((step, i) => (
+              <i key={step.id} className={cx('block h-1 flex-1 rounded-full', i < index ? 'bg-accent/50' : i === index ? 'bg-accent' : 'bg-line')} />
+            ))}
+          </div>
+        </ScreenHeader>
+        <ScrollArea as="main" ref={scroller} onKeyDown={onKeyDown}>
+          <div key={currentId} className="sg-onboarding-step flex flex-col gap-5 px-4 pt-5 pb-6">{children}</div>
+        </ScrollArea>
+        <footer className="onboarding-foot">
+          {error ? <Banner>{error}</Banner> : null}
+          <div className="flex items-center gap-2">
+            {laterAllowed && !last ? <Button variant="ghost" onClick={onLater} disabled={pending}>{t('onboarding.shell.later')}</Button> : null}
+            <Button className="min-w-0 flex-1" onClick={onNext} disabled={pending || !canContinue}>{nextLabel}</Button>
+          </div>
+        </footer>
+      </Screen>
+    </div>
+  )
+
   return (
-    <div className="flex h-dvh flex-col bg-canvas text-ink md:grid md:grid-cols-[18rem_minmax(0,1fr)]">
+    <div className="app-layer flex flex-col bg-canvas text-ink md:grid md:grid-cols-[18rem_minmax(0,1fr)]">
       <aside className="hidden min-h-0 flex-col gap-6 overflow-y-auto border-r border-line bg-surface p-5 md:flex">
         <div className="flex items-center gap-3">
           <span className="gradient-accent shadow-float grid size-9 place-items-center rounded-xl">

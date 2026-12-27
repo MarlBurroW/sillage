@@ -8,10 +8,11 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { fakeClaude } from './checks/fake-claude.mjs'
 
-// Real components, API and Claude CLI in a temporary database: two short runs of the same
-// prompt with a starting file and a check script, then their measurements, outputs and export. Screenshots go to BENCHMARK_SHOTS or a
-// temporary directory announced at completion.
+// Real components and API in a temporary database, on a stand-in for the Claude CLI: two runs of
+// the same prompt with a starting file and a check script, then their measurements, outputs and
+// export. Screenshots go to BENCHMARK_SHOTS or a temporary directory announced at completion.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -51,9 +52,11 @@ try {
   const apiPort = await freePort()
   const webPort = await freePort()
   const config = join(data, 'config.toml')
-  await writeFile(config, '[agents.codex]\nenabled = false\n[agents.opencode]\nenabled = false\n[agents.grok]\nenabled = false\n[agents.antigravity]\nenabled = false\n')
+  const cli = await fakeClaude(data)
+  await writeFile(config, cli.config)
   const env = {
     ...process.env,
+    ...cli.env,
     SILLAGE_PORT: String(apiPort),
     SILLAGE_HOST: '127.0.0.1',
     SILLAGE_CONFIG: config,
@@ -123,7 +126,7 @@ try {
   await variants.first().waitFor()
   // Rows are compact until opened, one at a time.
   await variants.first().locator('button[aria-expanded]').first().click()
-  // The model catalog comes from the real CLI: wait for the effort select before changing it.
+  // The model catalog comes from the CLI: wait for the effort select before changing it.
   await variants.first().getByRole('combobox', { name: 'Effort de réflexion', exact: true }).waitFor({ timeout: 60_000 })
   // Unattended runs: a mode that asks would stall on the first write. The second variant copies this one.
   await variants.first().getByRole('combobox', { name: 'Permissions', exact: true }).click()

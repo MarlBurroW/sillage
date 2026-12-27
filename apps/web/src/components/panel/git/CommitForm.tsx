@@ -1,75 +1,16 @@
 import { GitCommitHorizontal, Loader } from 'lucide-react'
-import { useEffect, useState, type KeyboardEvent } from 'react'
-import type { GitCommitResultDto, GitRepoStatusDto } from '@sillage/protocol'
-import { useGitAction } from '../../../lib/git'
+import type { KeyboardEvent } from 'react'
+import type { GitRepoStatusDto } from '@sillage/protocol'
 import { useTranslate } from '../../../lib/i18n'
+import { usePhoneLayout } from '../../../lib/viewport'
 import { Button } from '../../ui'
-import { failureNotice, useGitPane } from './context'
+import { useCommitDraft } from './use-commit-draft'
 
-const DRAFT_PREFIX = 'sillage.git.commitDraft:'
-
-/**
- * Commit message and button beneath changes. Drafts survive Git tab unmounting during file
- * inspection, preserving written paragraphs, and are scoped so worktrees never share messages. With
- * unstaged changes and no index, offer stage-all-and-commit for common simple cases rather than
- * silently requiring index knowledge.
- */
+/** Commit message and button beneath changes. */
 export function CommitForm({ repo }: { repo: GitRepoStatusDto }) {
   const t = useTranslate()
-  const { scope, notify } = useGitPane()
-  const draftKey = DRAFT_PREFIX + scope
-  const [message, setMessage] = useState(() => {
-    try {
-      return sessionStorage.getItem(draftKey) ?? ''
-    } catch {
-      return ''
-    }
-  })
-  const [amend, setAmend] = useState(false)
-  const commit = useGitAction<
-    { message: string; amend: boolean; stageAll: boolean },
-    GitCommitResultDto
-  >(scope, 'commit')
-
-  useEffect(() => {
-    try {
-      if (message) sessionStorage.setItem(draftKey, message)
-      else sessionStorage.removeItem(draftKey)
-    } catch {
-      /* Keep drafts in memory across tab use. */
-    }
-  }, [draftKey, message])
-
-  const hasStaged = repo.staged.length > 0
-  const canStageAll = repo.unstaged.length > 0
-  // Unresolved conflicts block commits; explain before Git rejects them.
-  const blocked = repo.conflicted.length > 0
-  const ready =
-    message.trim().length > 0 && !blocked && (hasStaged || canStageAll || amend) && !commit.isPending
-
-  const submit = () => {
-    if (!ready) return
-    commit.mutate(
-      { message, amend, stageAll: !hasStaged && canStageAll },
-      {
-        onSuccess: (result) => {
-          setMessage('')
-          setAmend(false)
-          notify({ tone: 'positive', text: t('git.notice.committed', { hash: result.shortHash }) })
-        },
-        onError: (error) => notify(failureNotice(error, t('git.commit.failed'))),
-      },
-    )
-  }
-
-  /** Amending without a message starts with the latest commit message for optional editing. */
-  const toggleAmend = () => {
-    const next = !amend
-    setAmend(next)
-    if (next && message.trim() === '' && repo.head) {
-      setMessage([repo.head.subject, repo.head.body].filter(Boolean).join('\n\n'))
-    }
-  }
+  const phone = usePhoneLayout()
+  const { message, setMessage, amend, toggleAmend, submit, ready, hasStaged, takesAll, pending } = useCommitDraft(repo)
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -80,13 +21,15 @@ export function CommitForm({ repo }: { repo: GitRepoStatusDto }) {
 
   const label = amend
     ? t('git.commit.submitAmend')
-    : hasStaged || !canStageAll
-      ? t('git.commit.submit')
-      : t('git.commit.submitAll')
+    : takesAll
+      ? t('git.commit.submitAll')
+      : t('git.commit.submit')
 
   return (
     <form
-      className="flex flex-col gap-2 border-b border-line/60 p-2"
+      // On a phone, docked under the changes for as long as they are in view: one line that grows,
+      // at rest above the edge of the screen, then above the keyboard.
+      className="flex flex-col gap-2 border-b border-line/60 p-2 phone:sticky phone:bottom-0 phone:z-10 phone:border-t phone:bg-surface"
       onSubmit={(event) => {
         event.preventDefault()
         submit()
@@ -98,12 +41,13 @@ export function CommitForm({ repo }: { repo: GitRepoStatusDto }) {
         onKeyDown={onKeyDown}
         rows={3}
         aria-label={t('git.commit.message')}
-        placeholder={t('git.commit.placeholder')}
+        // The field takes the height of its hint: on a phone, one line.
+        placeholder={t(phone ? 'git.commit.message' : 'git.commit.placeholder')}
         aria-keyshortcuts="Control+Enter Meta+Enter"
-        className="max-h-60 min-h-16 w-full resize-y rounded-md border border-line bg-sunken px-2.5 py-2 text-[0.8125rem] leading-relaxed text-ink outline-none transition-colors placeholder:text-ink-faint hover:border-line-strong focus:border-accent"
+        className="max-h-60 min-h-16 w-full resize-y overscroll-contain phone:field-sizing-content phone:max-h-[clamp(2.75rem,calc(var(--sg-app-height,100dvh)-16rem),6.5rem)] phone:min-h-11 phone:resize-none rounded-md border border-line bg-sunken px-2.5 py-2 text-[0.8125rem] leading-relaxed text-ink outline-none transition-colors placeholder:text-ink-faint hover:border-line-strong focus:border-accent"
       />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+        <label className="flex items-center gap-1.5 text-xs text-ink-soft pointer-coarse:min-h-11">
           <input
             type="checkbox"
             checked={amend}
@@ -127,14 +71,14 @@ export function CommitForm({ repo }: { repo: GitRepoStatusDto }) {
           disabled={!ready}
           title={t('git.commit.shortcut')}
           icon={
-            commit.isPending ? (
+            pending ? (
               <Loader size={14} className="animate-spin" />
             ) : (
               <GitCommitHorizontal size={14} />
             )
           }
         >
-          {commit.isPending ? t('git.commit.pending') : label}
+          {pending ? t('git.commit.pending') : label}
         </Button>
       </div>
     </form>

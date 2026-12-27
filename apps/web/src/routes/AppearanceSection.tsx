@@ -3,7 +3,7 @@ import { ThinkingDisplayControls } from '../components/ThinkingDisplayControls'
 import { SessionRowsControls } from '../components/SessionRowsControls'
 import { Bot, Code, Contrast, Moon, Palette, Sun, TextQuote, Type } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { AppearanceControls } from '../components/AppearanceControls'
 import { AppearancePresets } from '../components/AppearancePresets'
 import { FontControls } from '../components/FontControls'
@@ -13,8 +13,9 @@ import { TypingIndicatorControls } from '../components/TypingIndicatorControls'
 import { Logo } from '../components/Logo'
 import { useAppearance } from '../lib/appearance'
 import { useTranslate } from '../lib/i18n'
+import { usePhoneLayout } from '../lib/viewport'
 import { THEMES, THEME_LABELS, useTheme, type Theme } from '../lib/theme'
-import { cx } from '../components/ui'
+import { PageTabs, TabStrip, cx } from '../components/ui'
 import { SettingsGroup, SettingsHeader } from '../components/settings/SettingsKit'
 
 const THEME_ICONS: Record<Theme, ReactNode> = {
@@ -37,36 +38,30 @@ export function AppearanceSection() {
   const [theme, setTheme] = useTheme()
   const appearance = useAppearance()
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const [params] = useSearchParams()
   const category = CATEGORIES.find(({ key }) => key === params.get('section'))?.key ?? 'interface'
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 pb-4">
-        <SettingsHeader
-          title={t('settings.appearance.title')}
-          description={t('settings.appearance.description')}
-        />
-        <nav aria-label={t('appearance.navigation')} className="grid grid-cols-3 border-b sm:grid-cols-6 border-line">
-          {CATEGORIES.map(({ key, icon: Icon }) => {
+    // One scroller, the page's: a view with its own took the finger and moved nothing, its height being its content's.
+    <div className="flex flex-col">
+      <SettingsHeader
+        title={t('settings.appearance.title')}
+        description={t('settings.appearance.description')}
+      />
+      <PageTabs className="mb-4">
+        <TabStrip label={t('appearance.navigation')} value={category} fill="even" look={phone ? 'chips' : 'line'}
+          items={CATEGORIES.map(({ key, icon: Icon }) => {
             const search = new URLSearchParams(params)
-            search.set('section', key)
-            return (
-              <Link key={key} to={{ search: `?${search}` }} aria-current={category === key ? 'page' : undefined}
-                className={cx(
-                  'flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 border-b-2 px-1 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent sm:flex-row sm:gap-1.5 sm:text-sm',
-                  category === key ? 'border-accent text-accent' : 'border-transparent text-ink-faint hover:bg-sunken hover:text-ink',
-                )}>
-                <Icon size={15} /><span>{t(`appearance.category.${key}`)}</span>
-              </Link>
-            )
-          })}
-        </nav>
-      </div>
-      {/* Keep each view mounted so advanced controls and scroll positions survive navigation. */}
-      <section aria-label={t('appearance.category.interface')} hidden={category !== 'interface'}
-        className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain', category !== 'interface' && 'hidden')}>
-        <div className="flex flex-col gap-4 pb-1">
+            // The first tab is the page's own address: one place, found again under one name.
+            if (key === 'interface') search.delete('section')
+            else search.set('section', key)
+            return { value: key, label: t(`appearance.category.${key}`), icon: phone ? undefined : <Icon size={15} />, to: { search: `?${search}` } }
+          })} />
+      </PageTabs>
+      {/* Keep each view mounted so advanced controls survive navigation; the settings page remembers where each was left. */}
+      <section aria-label={t('appearance.category.interface')} hidden={category !== 'interface'}>
+        <div className="flex flex-col gap-4">
         <SettingsGroup plain title={t('settings.theme.title')} hint={t('settings.theme.description')}>
             <div className="grid grid-cols-3 gap-2">
               {THEMES.map((option) => (
@@ -103,15 +98,14 @@ export function AppearanceSection() {
             )}
         </SettingsGroup>
 
-        <SettingsGroup plain title={t('sessionRows.title')} hint={t('sessionRows.description')}>
+        <SettingsGroup plain title={t(phone ? 'sessionRows.title.computer' : 'sessionRows.title')} hint={t('sessionRows.description')}>
           <SessionRowsControls />
         </SettingsGroup>
 
         </div>
       </section>
 
-      <section aria-label={t('appearance.category.reading')} hidden={category !== 'reading'}
-        className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1', category !== 'reading' && 'hidden')}>
+      <section aria-label={t('appearance.category.reading')} hidden={category !== 'reading'}>
         <SettingsGroup plain title={t('settings.reading.title')} hint={t('settings.reading.description')}>
           <div className="@container">
           <div className="grid items-start gap-5 @min-[36rem]:grid-cols-2">
@@ -120,7 +114,7 @@ export function AppearanceSection() {
               keys={['conversationWidth', 'readingSize', 'readingLeading', 'readingSoftness', 'messageContrast']}
               swatches={false}
             />
-            <div className="@min-[36rem]:sticky @min-[36rem]:top-0">
+            <div className="@min-[36rem]:sticky @min-[36rem]:top-[calc(var(--sticky-top,0px)+3.5rem)]">
               <ReadingPreview />
             </div>
           </div>
@@ -128,9 +122,8 @@ export function AppearanceSection() {
         </SettingsGroup>
       </section>
 
-      <section aria-label={t('appearance.category.fonts')} hidden={category !== 'fonts'}
-        className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain', category !== 'fonts' && 'hidden')}>
-        <div className="flex flex-col gap-4 pb-1">
+      <section aria-label={t('appearance.category.fonts')} hidden={category !== 'fonts'}>
+        <div className="flex flex-col gap-4">
           <SettingsGroup plain title={t('fonts.sans.title')} hint={t('fonts.sans.description')}>
             <FontControls slot="sans" active={category === 'fonts'} />
           </SettingsGroup>
@@ -140,21 +133,18 @@ export function AppearanceSection() {
         </div>
       </section>
 
-      <section aria-label={t('appearance.category.motion')} hidden={category !== 'motion'}
-        className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1', category !== 'motion' && 'hidden')}>
+      <section aria-label={t('appearance.category.motion')} hidden={category !== 'motion'}>
         <SettingsGroup plain title={t('settings.typingIndicator.title')} hint={t('settings.typingIndicator.description')}>
           <TypingIndicatorControls />
         </SettingsGroup>
       </section>
 
-      <section aria-label={t('appearance.category.code')} hidden={category !== 'code'}
-        className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1', category !== 'code' && 'hidden')}>
+      <section aria-label={t('appearance.category.code')} hidden={category !== 'code'}>
         <SettingsGroup plain title={t('settings.syntax.title')} hint={t('settings.syntax.description')}>
           <SyntaxThemeControls />
         </SettingsGroup>
       </section>
-      <section aria-label={t('appearance.category.tools')} hidden={category !== 'tools'}
-        className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1', category !== 'tools' && 'hidden')}>
+      <section aria-label={t('appearance.category.tools')} hidden={category !== 'tools'}>
         <div className="flex flex-col gap-4">
           <SettingsGroup plain title={t('toolStyle.title')} hint={t('toolStyle.description')}>
             <ToolStyleControls />

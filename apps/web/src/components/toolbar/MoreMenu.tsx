@@ -2,8 +2,9 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { Pin, SlidersHorizontal } from 'lucide-react'
 import { useRef, type ReactElement, type ReactNode } from 'react'
 import { useTranslate } from '../../lib/i18n'
-import { ContextMenu, ContextMenuItem, cx } from '../ui'
-import { useContextMenuEnabled } from '../nav/shared'
+import { screenPadding } from '../../lib/screen-padding'
+import { ContextMenu, ContextMenuItem, cx, useFinePointer } from '../ui'
+import { MenuRoot, menuClass, menuScrollClass, separatorClass } from '../ui/Menu'
 
 /** A button of a customizable bar, as its bar names it now: labels may follow state, unlike the settings' names. */
 export interface ToolbarEntry<K extends string = string> {
@@ -46,10 +47,9 @@ export function MoreMenu<K extends string>({ trigger, entries, nameOf, onPin, on
   const t = useTranslate()
   const deferred = useRef<(() => void) | null>(null)
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+    <MenuRoot trigger={trigger}>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content side={side} align={align} sideOffset={4} collisionPadding={8} data-more-menu
+        <DropdownMenu.Content side={side} align={align} sideOffset={4} collisionPadding={screenPadding()} data-more-menu
           onCloseAutoFocus={(event) => {
             const run = deferred.current
             if (!run) return
@@ -57,13 +57,13 @@ export function MoreMenu<K extends string>({ trigger, entries, nameOf, onPin, on
             event.preventDefault()
             run()
           }}
-          className="surface z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-60 overflow-y-auto overscroll-contain rounded-lg border border-line p-1 shadow-pop">
+          className={cx(menuClass, menuScrollClass, 'min-w-60')}>
           {entries.map((entry) => (
             <DropdownMenu.Item key={entry.key} disabled={entry.disabled} data-more-entry={entry.key}
               onSelect={() => { if (entry.afterClose) deferred.current = entry.run; else entry.run() }}
               className={cx(
                 'group flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md py-1 pr-1 pl-2.5 text-sm outline-none pointer-coarse:min-h-12',
-                'text-ink-soft data-[highlighted]:bg-accent-wash data-[highlighted]:text-ink',
+                'text-ink-soft data-[highlighted]:bg-accent-wash data-[highlighted]:text-ink active:bg-accent-wash active:text-ink',
                 'data-[disabled]:cursor-default data-[disabled]:opacity-45',
               )}>
               <span className={cx('flex shrink-0 [&>svg]:size-4', entry.pressed && 'text-accent')}>{entry.icon}</span>
@@ -86,21 +86,21 @@ export function MoreMenu<K extends string>({ trigger, entries, nameOf, onPin, on
               </span>
             </DropdownMenu.Item>
           ))}
-          {entries.length > 0 ? <DropdownMenu.Separator className="my-1 h-px bg-line" /> : null}
+          {entries.length > 0 ? <DropdownMenu.Separator className={separatorClass} /> : null}
           <DropdownMenu.Item onSelect={onCustomize} data-more-customize
-            className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm text-ink-soft outline-none data-[highlighted]:bg-accent-wash data-[highlighted]:text-ink pointer-coarse:min-h-12">
+            className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm text-ink-soft outline-none data-[highlighted]:bg-accent-wash data-[highlighted]:text-ink active:bg-accent-wash active:text-ink pointer-coarse:min-h-12">
             <SlidersHorizontal size={16} className="shrink-0" />
             {t('toolbar.customize')}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    </MenuRoot>
   )
 }
 
 /**
- * A pinned button, with a right-click menu to put it away or customize the bar. Touch screens
- * have no right click here, as elsewhere in the navigation: the « More » menu offers both.
+ * A pinned button, with a right-click menu to put it away or customize the bar. Holding a finger on
+ * it says its name instead, which nothing else tells there; the « More » menu offers both actions.
  */
 export function PinnedButton({ children, onUnpin, onCustomize }: {
   children: ReactElement
@@ -108,7 +108,7 @@ export function PinnedButton({ children, onUnpin, onCustomize }: {
   onCustomize: () => void
 }) {
   const t = useTranslate()
-  const enabled = useContextMenuEnabled()
+  const enabled = useFinePointer()
   if (!enabled) return children
   return (
     // A box of its own rather than the button: some buttons are components with their own

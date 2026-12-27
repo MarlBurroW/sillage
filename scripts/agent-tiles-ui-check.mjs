@@ -10,10 +10,11 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { PREFERRED_CLI_RELEASES } from '../packages/protocol/src/cli-versions.ts'
 
-// Agent tiles on the new-conversation page: six on one row on a desktop, three per row on a phone,
-// the selected one lit in its vendor colour, a click anywhere on a tile selects it, and an outdated
-// CLI carries its dot. Every CLI is a fake binary that only answers `--version`, so nothing real is
-// launched; Codex reports an old version on purpose. Screenshots go to SHOTS or the temp dir.
+// Agent tiles on the new-conversation page: six on one row, the selected one lit in its vendor
+// colour, a click anywhere on a tile selects it, and an outdated CLI carries its dot. On a phone, the
+// same six in the sheet of the chip that names the CLI. Every CLI is a fake binary that only answers
+// `--version`, so nothing real is launched; Codex reports an old version on purpose. Screenshots go
+// to SHOTS or the temp dir.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -99,16 +100,45 @@ try {
       const errors = []
       page.on('pageerror', (error) => errors.push(error.message))
       await page.goto(`${base}/p/${project.id}/c/new?agent=claude`)
+      // The account's synced appearance wins over local storage: set the theme on the page itself.
+      const dress = () => page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
+      if (viewport.name === 'phone') {
+        // One chip above the message field; the six CLIs, with their versions, in its sheet.
+        const chip = page.locator('[data-draft-chip=agent]')
+        await chip.waitFor()
+        await dress()
+        assert.equal((await chip.innerText()).trim(), 'Claude Code')
+        const sheet = page.locator('[data-draft-sheet=agent]')
+        const rows = sheet.getByRole('radio', { name: /Claude Code|Codex|OpenCode|Grok|Antigravity|Copilot/ })
+        const open = async () => { await chip.tap(); await rows.first().waitFor() }
+        await open()
+        assert.equal(await rows.count(), 6)
+        assert.match(await rows.first().innerText(), new RegExp(`v${VERSIONS.claude}`))
+        // Outdated Codex carries the dot; up-to-date CLIs do not. Every row is as tall as a finger.
+        assert.deepEqual(await rows.evaluateAll((nodes) => nodes.filter((node) => node.querySelector('.bg-caution')).map((node) => /Codex/.test(node.innerText))), [true])
+        assert.ok((await rows.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))).every((height) => height >= 44))
+        await page.waitForTimeout(400)
+        await page.screenshot({ path: join(shots, `agent-tiles-phone-${theme}.png`) })
+        // A choice applies at once and closes the sheet.
+        await rows.filter({ hasText: 'Copilot' }).tap()
+        await sheet.waitFor({ state: 'detached' })
+        assert.match(await chip.innerText(), /Copilot/)
+        await open()
+        assert.deepEqual(await rows.evaluateAll((nodes) => nodes.filter((node) => node.getAttribute('aria-checked') === 'true').map((node) => /Copilot/.test(node.innerText))), [true])
+        assert.deepEqual(errors, [])
+        await context.close()
+        console.log(`${viewport.name} ${theme}: ok`)
+        continue
+      }
       const radios = page.locator('input[name="draft-agent"]')
       await radios.first().waitFor()
       assert.equal(await radios.count(), 6)
       await page.getByText(`v${VERSIONS.claude}`).waitFor()
-      // The account's synced appearance wins over local storage: set the theme on the page itself.
-      await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
+      await dress()
 
-      // One row of six on a desktop, two rows of three on a phone.
+      // One row of six.
       const tops = await radios.evaluateAll((inputs) => inputs.map((input) => Math.round(input.closest('label').getBoundingClientRect().top)))
-      assert.equal(new Set(tops).size, viewport.name === 'desktop' ? 1 : 2, `rows: ${tops}`)
+      assert.equal(new Set(tops).size, 1, `rows: ${tops}`)
 
       // The name, not only the logo, selects: the click lands on the covering radio.
       await page.locator('label', { hasText: 'Copilot' }).getByText('Copilot').click({ force: true })
@@ -126,14 +156,12 @@ try {
       const fieldset = page.locator('fieldset').first()
       await fieldset.screenshot({ path: join(shots, `agent-tiles-${viewport.name}-${theme}.png`) })
       // Every vendor lit in turn, for review: black-and-white brands glow in ink.
-      if (viewport.name === 'desktop') {
-        for (const other of ['codex', 'grok', 'copilot']) {
-          await page.locator(`input[value="${other}"]`).check()
-          await page.waitForTimeout(300)
-          await page.locator('fieldset').first().screenshot({ path: join(shots, `agent-tiles-${other}-${theme}.png`) })
-        }
-        await page.locator('input[value="claude"]').check()
+      for (const other of ['codex', 'grok', 'copilot']) {
+        await page.locator(`input[value="${other}"]`).check()
+        await page.waitForTimeout(300)
+        await page.locator('fieldset').first().screenshot({ path: join(shots, `agent-tiles-${other}-${theme}.png`) })
       }
+      await page.locator('input[value="claude"]').check()
       if (theme === 'dark') await page.screenshot({ path: join(shots, `agent-tiles-${viewport.name}-page.png`) })
       assert.deepEqual(errors, [])
       await context.close()

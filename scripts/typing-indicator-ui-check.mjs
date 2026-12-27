@@ -49,7 +49,7 @@ async function mount(page) {
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     function Screen() {
       useAppearanceSync()
-      return React.createElement('main', { className: 'mx-auto flex h-screen max-w-3xl flex-col p-4' },
+      return React.createElement('main', { className: 'mx-auto flex max-w-3xl flex-col p-4', style: { height: '100dvh' } },
         React.createElement('div', { id: 'live-turn', className: 'mb-6' }, React.createElement(TurnActivity, { label: 'Rédaction' })),
         React.createElement(AppearanceSection))
     }

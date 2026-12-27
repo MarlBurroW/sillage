@@ -51,7 +51,7 @@ Chaque ligne donne **Entrée**, **Sortie**, **Lecture cache**, **Écriture cache
 
 ## Voir ce qu’une session a coûté
 
-Survole une session dans la colonne de navigation pour ouvrir ses détails, ou clique sur le bouton d’information de sa ligne (la seule façon sur un écran tactile, où il ouvre le même résumé, épinglé). Les détails montrent :
+Survole une session dans la colonne de navigation pour ouvrir ses détails. Sur un écran tactile, garde le doigt posé sur la session et choisis **Détails**. Les détails montrent :
 
 - ****Coût**** : le coût équivalent API aux prix publics. Survole le chiffre pour voir les tokens d’entrée, de sortie et en cache.
 - ****Outils**** : le nombre d’appels d’outils, avec combien ont échoué, et ****Outils les plus utilisés**** classés en dessous.

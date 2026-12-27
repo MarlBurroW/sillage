@@ -1,6 +1,6 @@
 import { PanelEmptyState } from './PanelEmptyState'
 import { TooltipButton } from '../ui/Tooltip'
-import { Bell, Loader, Plus, SquareTerminal as TerminalIcon, X } from 'lucide-react'
+import { AArrowDown, AArrowUp, Bell, Copy, Ellipsis, Loader, Pencil, Plus, Search, SquareTerminal as TerminalIcon, X } from 'lucide-react'
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
 import { restrictToHorizontalAxis } from '@dnd-kit/modifiers'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
@@ -8,6 +8,9 @@ import { CSS } from '@dnd-kit/utilities'
 import { useEffect, useRef, useState } from 'react'
 import { MAX_TERMINALS_PER_PROJECT, type TerminalDto } from '@sillage/protocol'
 import { useActions, useRunAction } from '../../lib/actions'
+import { copyText } from '../../lib/clipboard'
+import { dragSurface, useDragSensors } from '../../lib/drag-sensors'
+import { edgeFade } from '../../lib/edge-fade'
 import { useTranslate } from '../../lib/i18n'
 import { clearFocusedTerminal, useFocusedTerminal } from '../../lib/panel'
 import { useProjects } from '../../lib/projects'
@@ -20,9 +23,17 @@ import {
   useReorderTerminals,
   useTerminals,
 } from '../../lib/terminals'
-import { useDragSensors } from '../nav/shared'
-import { Banner, Button, cx } from '../ui'
-import { TerminalView } from './TerminalView'
+import { zoomTerminal } from '../../lib/terminal-prefs'
+import { useMediaQuery } from '../../lib/viewport'
+import { PanelPage, usePhonePanel } from '../phone/PanelPage'
+import { Banner, Button, ContextMenu, ContextMenuItem, Menu, MenuItem, MenuSeparator, ScreenButton, cx } from '../ui'
+import { TerminalView, type TerminalViewHandle } from './TerminalView'
+
+/** Tabs that are dragged into order, and that fade where the strip goes on. */
+function tabStrip(node: HTMLElement | null) {
+  const undo = [dragSurface(node), edgeFade(node)]
+  return () => { for (const each of undo) each?.() }
+}
 
 /**
  * Terminal tabs above the active terminal. Lists belong to projects and are shared across
@@ -131,43 +142,74 @@ export function TerminalsPane({
   }
   const failure = error ?? open.error ?? close.error ?? relaunch.error ?? rename.error ?? reorder.error
 
-  return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="flex shrink-0 items-center gap-px overflow-x-auto border-b border-line">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToHorizontalAxis]} onDragEnd={onDragEnd}>
-          <SortableContext items={(terminals ?? []).map((terminal) => terminal.id)} strategy={horizontalListSortingStrategy}>
-            {(terminals ?? []).map((terminal) => (
-              <TerminalTab
-                key={terminal.id}
-                terminal={terminal}
-                active={terminal.id === active}
-                notice={terminal.id === active && visible ? undefined : unseen.get(terminal.id)}
-                editing={editing === terminal.id}
-                dirLabel={dirLabel(terminal)}
-                onSelect={() => setActive(terminal.id)}
-                onEdit={() => setEditing(terminal.id)}
-                onRenamed={(title) => {
-                  setEditing(null)
-                  if (title && title !== terminal.title) rename.mutate({ id: terminal.id, title })
-                }}
-                onClose={() => close.mutate(terminal.id)}
-              />
-            ))}
-          </SortableContext>
-        </DndContext>
+  const renamed = (terminal: TerminalDto, title: string | null) => {
+    setEditing(null)
+    if (title && title !== terminal.title) rename.mutate({ id: terminal.id, title })
+  }
 
-        <TooltipButton
-          type="button"
-          // Select newly created terminals: clicking plus without visible change would appear ineffective.
-          onClick={openNew}
-          disabled={full || open.isPending}
-          aria-label={t('terminal.new')}
-          title={full ? t('terminal.max', { max: MAX_TERMINALS_PER_PROJECT }) : t('terminal.new')}
-          className="flex size-8 shrink-0 items-center justify-center text-ink-faint hover:text-ink disabled:opacity-40"
-        >
-          {open.isPending ? <Loader size={13} className="animate-spin" /> : <Plus size={14} />}
-        </TooltipButton>
-      </div>
+  const phone = usePhonePanel() !== null
+  const shownView = useRef<TerminalViewHandle>(null)
+  const strip = (
+    <div ref={tabStrip} className="edge-fade flex items-center gap-px">
+      <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToHorizontalAxis]} onDragEnd={onDragEnd}>
+        <SortableContext items={(terminals ?? []).map((terminal) => terminal.id)} strategy={horizontalListSortingStrategy}>
+          {(terminals ?? []).map((terminal) => (
+            <TerminalTab
+              key={terminal.id}
+              terminal={terminal}
+              active={terminal.id === active}
+              notice={terminal.id === active && visible ? undefined : unseen.get(terminal.id)}
+              // A phone renames in its bar, which names the terminal shown.
+              editing={editing === terminal.id && !phone}
+              dirLabel={dirLabel(terminal)}
+              onSelect={() => setActive(terminal.id)}
+              onEdit={() => { if (phone) setActive(terminal.id); setEditing(terminal.id) }}
+              onRenamed={(title) => renamed(terminal, title)}
+              onClose={() => close.mutate(terminal.id)}
+            />
+          ))}
+        </SortableContext>
+      </DndContext>
+
+      {phone ? null : <TooltipButton
+        type="button"
+        // Select newly created terminals: clicking plus without visible change would appear ineffective.
+        onClick={openNew}
+        disabled={full || open.isPending}
+        aria-label={t('terminal.new')}
+        title={full ? t('terminal.max', { max: MAX_TERMINALS_PER_PROJECT }) : t('terminal.new')}
+        className="flex size-8 shrink-0 items-center justify-center text-ink-faint hover:text-ink disabled:opacity-40 pointer-coarse:size-10"
+      >
+        {open.isPending ? <Loader size={13} className="animate-spin" /> : <Plus size={14} />}
+      </TooltipButton>}
+    </div>
+  )
+
+  return (
+    <PanelPage
+      title={!activeTerminal ? t('panel.tab.terminals') : editing === activeTerminal.id
+        ? <TitleInput initial={activeTerminal.title} label={t('terminal.tab.rename', { title: activeTerminal.title })} onDone={(title) => renamed(activeTerminal, title)} className="type-16 w-44" />
+        : activeTerminal.title}
+      detail={activeTerminal ? <span className="truncate" title={activeTerminal.currentCwd ?? activeTerminal.cwd}>{dirLabel(activeTerminal)}</span> : null}
+      actions={activeTerminal ? <>
+        <ScreenButton label={full ? t('terminal.max', { max: MAX_TERMINALS_PER_PROJECT }) : t('terminal.new')} disabled={full || open.isPending} onClick={openNew}>
+          {open.isPending ? <Loader aria-hidden className="animate-spin" /> : <Plus aria-hidden />}
+        </ScreenButton>
+        <Menu trigger={<ScreenButton label={t('toolbar.more')}><Ellipsis aria-hidden /></ScreenButton>}>
+          <MenuItem opensField icon={<Search size={14} />} onSelect={() => shownView.current?.search()}>{t('terminal.search.open')}</MenuItem>
+          {/* The menu stays: the right size is rarely one step away. */}
+          <MenuItem icon={<AArrowDown size={14} />} onSelect={(event) => { event.preventDefault(); zoomTerminal(-1) }}>{t('terminal.zoom.out')}</MenuItem>
+          <MenuItem icon={<AArrowUp size={14} />} onSelect={(event) => { event.preventDefault(); zoomTerminal(1) }}>{t('terminal.zoom.in')}</MenuItem>
+          <MenuSeparator />
+          <MenuItem opensField icon={<Pencil size={14} />} onSelect={() => setEditing(activeTerminal.id)}>{t('shell.rename')}</MenuItem>
+          <MenuItem icon={<Copy size={14} />} onSelect={() => void copyText(activeTerminal.currentCwd ?? activeTerminal.cwd)}>{t('filetree.entry.copyPath')}</MenuItem>
+          <MenuItem icon={<X size={14} />} tone="critical" onSelect={() => close.mutate(activeTerminal.id)}>{t('common.close')}</MenuItem>
+        </Menu>
+      </> : null}
+      row={(terminals?.length ?? 0) > 1 ? <div className="border-t border-line">{strip}</div> : null}
+    >
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      {phone ? null : <div className="shrink-0 border-b border-line">{strip}</div>}
 
       {failure ? (
         <div className="p-2">
@@ -225,6 +267,7 @@ export function TerminalsPane({
           )}
         >
           <TerminalView
+            ref={terminal.id === active ? shownView : undefined}
             projectId={projectId}
             terminalId={terminal.id}
             visible={terminal.id === active && visible}
@@ -236,6 +279,7 @@ export function TerminalsPane({
         </div>
       ))}
     </div>
+    </PanelPage>
   )
 }
 
@@ -269,63 +313,73 @@ function TerminalTab({
   // attributes are left out: they would make the tab a button around its own buttons, describe
   // keyboard dragging this list does not offer, and mark the rename field disabled.
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: terminal.id, disabled: editing })
+  // A finger has no double click to rename with, and no tooltip to read the directory in.
+  const touch = useMediaQuery('(pointer: coarse)')
+  const path = terminal.currentCwd ?? terminal.cwd
   return (
-    <div
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      {...listeners}
-      data-terminal-tab={terminal.id}
-      className={cx(
-        'group/term flex h-8 shrink-0 items-center gap-1 border-r border-line pr-1 pl-2.5',
-        active ? 'bg-surface text-ink' : 'bg-sunken text-ink-faint',
-        isDragging && 'relative z-10 shadow-md',
-      )}
-    >
-      {editing ? (
-        <TitleInput initial={terminal.title} label={t('terminal.tab.rename', { title: terminal.title })} onDone={onRenamed} />
-      ) : (
+    <ContextMenu disabled={!touch || editing} title={path} trigger={
+      <div
+        ref={setNodeRef}
+        style={{ transform: CSS.Translate.toString(transform), transition }}
+        {...listeners}
+        data-terminal-tab={terminal.id}
+        className={cx(
+          'group/term flex h-8 shrink-0 items-center gap-1 border-r border-line pr-1 pl-2.5 pointer-coarse:h-10',
+          active ? 'bg-surface text-ink' : 'bg-sunken text-ink-faint',
+          isDragging && 'relative z-10 shadow-md',
+          'data-held:bg-surface-high',
+        )}
+      >
+        {editing ? (
+          <TitleInput initial={terminal.title} label={t('terminal.tab.rename', { title: terminal.title })} onDone={onRenamed} />
+        ) : (
+          <TooltipButton
+            type="button"
+            onClick={onSelect}
+            onDoubleClick={onEdit}
+            title={`${path} · ${t('terminal.tab.renameHint')}`}
+            className="flex items-baseline gap-1.5 text-xs"
+          >
+            {terminal.title}
+            <span className="text-[0.625rem] text-ink-faint">{dirLabel}</span>
+          </TooltipButton>
+        )}
+        {notice === 'bell' ? (
+          <span role="img" aria-label={t('terminal.tab.bell')} className="flex shrink-0 text-caution">
+            <Bell size={11} />
+          </span>
+        ) : (
+          // Running, ended or failed; a ring marks output not seen yet.
+          <span
+            role="img"
+            aria-label={notice ? t('terminal.tab.unseen') : terminal.alive ? t('terminal.tab.shellAlive') : t('terminal.tab.shellDone')}
+            className={cx(
+              'size-1.5 shrink-0 rounded-full',
+              // Signal failed action commands without opening their tab.
+              terminal.alive ? 'bg-positive' : terminal.exitCode ? 'bg-critical' : 'bg-ink-faint/50',
+              notice && 'ring-2 ring-accent ring-offset-1 ring-offset-sunken',
+            )}
+          />
+        )}
         <TooltipButton
           type="button"
-          onClick={onSelect}
-          onDoubleClick={onEdit}
-          title={`${terminal.currentCwd ?? terminal.cwd} · ${t('terminal.tab.renameHint')}`}
-          className="flex items-baseline gap-1.5 text-xs"
+          onClick={onClose}
+          aria-label={t('terminal.tab.close', { title: terminal.title })}
+          className="rounded p-0.5 text-ink-faint opacity-0 hover:text-ink group-hover/term:opacity-100 pointer-coarse:opacity-100"
         >
-          {terminal.title}
-          <span className="text-[0.625rem] text-ink-faint">{dirLabel}</span>
+          <X size={12} />
         </TooltipButton>
-      )}
-      {notice === 'bell' ? (
-        <span role="img" aria-label={t('terminal.tab.bell')} className="flex shrink-0 text-caution">
-          <Bell size={11} />
-        </span>
-      ) : (
-        // Running, ended or failed; a ring marks output not seen yet.
-        <span
-          role="img"
-          aria-label={notice ? t('terminal.tab.unseen') : terminal.alive ? t('terminal.tab.shellAlive') : t('terminal.tab.shellDone')}
-          className={cx(
-            'size-1.5 shrink-0 rounded-full',
-            // Signal failed action commands without opening their tab.
-            terminal.alive ? 'bg-positive' : terminal.exitCode ? 'bg-critical' : 'bg-ink-faint/50',
-            notice && 'ring-2 ring-accent ring-offset-1 ring-offset-sunken',
-          )}
-        />
-      )}
-      <TooltipButton
-        type="button"
-        onClick={onClose}
-        aria-label={t('terminal.tab.close', { title: terminal.title })}
-        className="rounded p-0.5 text-ink-faint opacity-0 hover:text-ink group-hover/term:opacity-100 pointer-coarse:opacity-100"
-      >
-        <X size={12} />
-      </TooltipButton>
-    </div>
+      </div>
+    }>
+      <ContextMenuItem icon={<Pencil size={14} />} onSelect={onEdit}>{t('shell.rename')}</ContextMenuItem>
+      <ContextMenuItem icon={<Copy size={14} />} onSelect={() => void copyText(path)}>{t('filetree.entry.copyPath')}</ContextMenuItem>
+      <ContextMenuItem icon={<X size={14} />} tone="critical" onSelect={onClose}>{t('common.close')}</ContextMenuItem>
+    </ContextMenu>
   )
 }
 
 /** Inline tab rename: Enter or leaving the field saves, Escape cancels. */
-function TitleInput({ initial, label, onDone }: { initial: string; label: string; onDone: (title: string | null) => void }) {
+function TitleInput({ initial, label, onDone, className = 'w-28 text-xs' }: { initial: string; label: string; onDone: (title: string | null) => void; className?: string }) {
   const [value, setValue] = useState(initial)
   const done = useRef(false)
   const finish = (title: string | null) => {
@@ -346,7 +400,7 @@ function TitleInput({ initial, label, onDone }: { initial: string; label: string
         if (event.key === 'Enter') finish(value.trim() || null)
         else if (event.key === 'Escape') finish(null)
       }}
-      className="w-28 rounded-sm border border-accent bg-surface px-1 text-xs text-ink outline-none"
+      className={cx('rounded-sm border border-accent bg-surface px-1 text-ink outline-none', className)}
     />
   )
 }

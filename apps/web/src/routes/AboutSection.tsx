@@ -5,8 +5,8 @@ import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { compareVersions, type AgentKind, type DesktopUpdateUnsupportedReason, type UpdatePhase } from '@sillage/protocol'
 import { ReleaseNote } from '../components/ReleaseNote'
-import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
-import { Badge, Banner, Button, ConfirmDialog, IconButton, Select } from '../components/ui'
+import { HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { Badge, Banner, Button, ClampedBlock, ConfirmDialog, IconButton, Select } from '../components/ui'
 import { api } from '../lib/api'
 import { useDesktopUpdate, type DesktopUpdates } from '../lib/desktop-updates'
 import { formatDateTime } from '../lib/dates'
@@ -116,23 +116,21 @@ export function AboutSection() {
         title={t('about.title')}
         description={t('about.description')}
         action={isAdmin ? (
-          <Button
-            size="sm"
+          <HeaderAction
             variant="secondary"
             icon={<RefreshCw size={14} className={refresh.isPending ? 'motion-safe:animate-spin' : undefined} />}
+            label={t('about.check.now')}
             onClick={() => {
               refresh.mutate()
               void desktop?.check()
             }}
             disabled={refresh.isPending}
-          >
-            {t('about.check.now')}
-          </Button>
+          />
         ) : null}
       />
 
       <SettingsGroup title={t('about.version.card')}>
-        <SettingsRow icon={<Package size={16} />} title={t('about.version.installed')} status={<span className="text-sm font-medium text-ink">{info?.version ?? __APP_VERSION__}</span>} />
+        <SettingsRow icon={<Package size={16} />} title={t('about.version.installed')} status={<span data-selectable className="text-sm font-medium text-ink">{info?.version ?? __APP_VERSION__}</span>} />
         <SettingsRow
           icon={<Sparkles size={16} />}
           title={<>
@@ -166,9 +164,9 @@ export function AboutSection() {
           {status.phase === 'failed' && status.error ? (
             <Banner>{status.error}</Banner>
           ) : null}
-          <pre className="max-h-48 overflow-y-auto rounded-md bg-surface-high px-3 py-2 font-mono text-xs whitespace-pre-wrap">
-            {status.log.join('\n')}
-          </pre>
+          <ClampedBlock max="12rem" title={t('about.update.title', { version: status.targetVersion ?? '' })} className="rounded-md bg-surface-high px-3 py-2 font-mono text-xs">
+            <pre className="[font:inherit] whitespace-pre-wrap">{status.log.join('\n')}</pre>
+          </ClampedBlock>
           {status.phase === 'restarting' ? (
             <p className="text-xs text-ink-faint">{t('about.restarting.message')}</p>
           ) : null}

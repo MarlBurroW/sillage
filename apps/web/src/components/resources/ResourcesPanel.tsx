@@ -1,12 +1,12 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { conversationPath, type DiskUsageDto, type ResourceConsumerDto, type ResourcesDto, type ServerHeapDto, type SillageDiskPlace } from '@sillage/protocol'
-import { AlertTriangle, ArrowDown, ArrowUpRight, Box, Cpu, HardDrive, MemoryStick, Network, RefreshCw, Server, SquareTerminal, X } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUpRight, Box, Cpu, HardDrive, MemoryStick, Network, RefreshCw, Server, SquareTerminal } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AgentIcon } from '../AgentIcon'
 import { CodeBlock } from '../chat/CodeBlock'
 import { PortBadge } from '../PortBadge'
-import { Banner, Button, EmptyState, IconButton, InfoHint, Segmented, cx } from '../ui'
+import { Banner, Button, EmptyState, Hint, InfoHint, Segmented, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { Tooltip } from '../ui/Tooltip'
 import { formatBytes } from '../../lib/format'
 import { formatDateTime, formatTime } from '../../lib/dates'
@@ -131,7 +131,7 @@ function Tile({ icon, title, value, hint, children, critical, action }: {
         {icon}<h3 className="truncate">{title}</h3>
         {action ? <span className="ml-auto">{action}</span> : null}
       </div>
-      {hint ? <Tooltip label={hint}>{figure}</Tooltip> : figure}
+      {hint ? <Hint label={title} content={hint}>{figure}</Hint> : figure}
       {children}
     </div>
   )
@@ -171,7 +171,7 @@ function DiskTile({ disk, low, onDetails }: { disk: NonNullable<ResourcesDto['di
     <Tile icon={<HardDrive size={14} />} title={t('resources.disk.title', { mount: disk.mount })} critical={low}
       value={t('resources.disk.free', { free: formatBytes(disk.free) })}
       hint={`${t('resources.disk.sub', { percent: percent((used / disk.total) * 100), total: formatBytes(disk.total) })} · ${t('resources.disk.marginHint', { margin: formatBytes(disk.margin) })}`}
-      action={onDetails ? <button type="button" onClick={onDetails} className="rounded px-1 text-xs text-accent hover:underline">{t('resources.disk.details')}</button> : null}>
+      action={onDetails ? <button type="button" onClick={onDetails} className="hit rounded px-1 text-xs text-accent hover:underline">{t('resources.disk.details')}</button> : null}>
       <div className="relative">
         <Stacked label={t('resources.disk.title', { mount: disk.mount })} total={disk.total} segments={[
           { value: used, className: low ? 'bg-critical' : 'bg-accent', label: t('resources.disk.used'), detail: '' },
@@ -220,15 +220,15 @@ function Envelope({ envelope, tone }: { envelope: NonNullable<ResourcesDto['enve
         {sessionCeiling ? (
           <span className="ml-1 whitespace-nowrap text-xs text-ink-faint">
             {t('resources.envelope.each', { limit: formatBytes(sessionCeiling) })}
-            {me?.isAdmin ? <Link to="/settings/sessions" className="ml-1 rounded px-1 text-accent hover:underline">{t('resources.envelope.change')}</Link> : null}
+            {me?.isAdmin ? <Link to="/settings/sessions" className="hit ml-1 rounded px-1 text-accent hover:underline">{t('resources.envelope.change')}</Link> : null}
           </span>
         ) : null}
         {pressure !== null && pressure > 5 ? <span className="ml-2 text-xs text-caution">{t('resources.envelope.pressure', { percent: percent(pressure) })}</span> : null}
-        <Tooltip label={`${t('resources.envelope.cpu', { percent: percent(cpuPercent) })} · ${t('resources.envelope.processes', { count: processes })}`}>
+        <Hint label={formatBytes(held)} content={`${t('resources.envelope.cpu', { percent: percent(cpuPercent) })} · ${t('resources.envelope.processes', { count: processes })}`}>
           <span tabIndex={0} className="ml-auto cursor-help text-sm tabular-nums">
             {ceiling ? `${formatBytes(held)} / ${formatBytes(ceiling)}` : formatBytes(held)}
           </span>
-        </Tooltip>
+        </Hint>
       </div>
       <Stacked label={title} total={scale} segments={[
         { value: held, className: color, label: t('resources.envelope.held'), detail: '' },
@@ -256,7 +256,7 @@ function ServerHeap({ heap, onRaise }: { heap: ServerHeapDto; onRaise?: () => vo
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
         <h2 id="resources-heap" className="text-sm font-medium">{t('resources.heap.title')}</h2>
         <InfoHint label={t('resources.heap.title')} size={13}>{t('resources.heap.hint')}</InfoHint>
-        {onRaise ? <button type="button" onClick={onRaise} className="ml-2 rounded px-1 text-xs text-accent hover:underline">{t('resources.heap.raise')}</button> : null}
+        {onRaise ? <button type="button" onClick={onRaise} className="hit ml-2 rounded px-1 text-xs text-accent hover:underline">{t('resources.heap.raise')}</button> : null}
         <span className="ml-auto text-sm tabular-nums">{formatBytes(heap.used)} / {formatBytes(heap.limit)}</span>
       </div>
       <Stacked label={t('resources.heap.title')} total={heap.limit} segments={[
@@ -272,24 +272,16 @@ function HeapDialog({ open, onOpenChange, raise }: { open: boolean; onOpenChange
   const t = useTranslate()
   const { language, code } = heapCommand(raise)
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content aria-describedby={undefined}
-          className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-xl border border-line shadow-pop sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[min(40rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
-          <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-            <MemoryStick size={16} className="shrink-0 text-ink-faint" />
-            <Dialog.Title className="truncate text-sm font-semibold">{t('resources.heap.dialog.title', { limit: formatBytes(raise.toMb * 1024 ** 2) })}</Dialog.Title>
-            <Dialog.Close asChild><IconButton label={t('resources.diskDialog.close')} className="ml-auto"><X size={18} /></IconButton></Dialog.Close>
-          </div>
-          <div className="flex min-h-0 flex-col gap-3 overflow-y-auto p-4 text-sm">
-            <p>{t(`resources.heap.how.${raise.how}`)}</p>
-            <CodeBlock language={language} code={code} />
-            <p className="text-xs text-ink-faint">{t('resources.heap.dialog.restart')}</p>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+      <Sheet.Content width="40rem">
+        <Sheet.Header title={t('resources.heap.dialog.title', { limit: formatBytes(raise.toMb * 1024 ** 2) })} icon={<MemoryStick size={16} />} />
+        <Sheet.Body className="flex flex-col gap-3 text-sm">
+          <p>{t(`resources.heap.how.${raise.how}`)}</p>
+          <CodeBlock language={language} code={code} />
+          <p className="text-xs text-ink-faint">{t('resources.heap.dialog.restart')}</p>
+        </Sheet.Body>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 
@@ -416,19 +408,19 @@ function ConsumerRow({ entry, memoryShare, narrow, threads }: { entry: ResourceC
       </div>
       {/* Memory: the value and, under it, its size against the largest row, so outliers stand out. */}
       <div className="flex flex-col items-end gap-1.5">
-        <Tooltip label={<span className="tabular-nums">{entry.cache !== null
+        <Hint label={formatBytes(entry.memory)} content={<span className="tabular-nums">{entry.cache !== null
           ? t('resources.consumers.memoryHint', { held: formatBytes(entry.memory), cache: formatBytes(entry.cache), count: entry.processes })
           : t('resources.consumers.memoryHintResident', { held: formatBytes(entry.memory), count: entry.processes })}</span>}>
           <span tabIndex={0} className="cursor-help text-sm tabular-nums">{formatBytes(entry.memory)}</span>
-        </Tooltip>
+        </Hint>
         <span className="h-1 w-full rounded-full bg-sunken"><span className="block h-full rounded-full bg-accent/70" style={{ width: `${Math.max(2, memoryShare * 100)}%` }} /></span>
       </div>
       {/* Processor: the last two minutes beside the current value. */}
       <div className="flex items-center justify-end gap-2">
         {narrow ? null : <ActivityTrace values={entry.history} threads={threads} />}
-        <Tooltip label={t('resources.consumers.cpuHint', { percent: percent(entry.cpuPercent), threads: decimal((entry.cpuPercent / 100) * threads), total: threads })}>
+        <Hint label={percent(entry.cpuPercent)} content={t('resources.consumers.cpuHint', { percent: percent(entry.cpuPercent), threads: decimal((entry.cpuPercent / 100) * threads), total: threads })}>
           <span tabIndex={0} className="w-12 cursor-help text-right text-sm tabular-nums">{percent(entry.cpuPercent)}</span>
-        </Tooltip>
+        </Hint>
       </div>
     </li>
   )
@@ -475,34 +467,26 @@ function DiskDialog({ open, onOpenChange, mount }: { open: boolean; onOpenChange
   useEffect(() => { if (open) mutate(false) }, [open, mutate])
   const measuring = data?.state === 'measuring' || measure.isPending
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content aria-describedby={undefined}
-          className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-xl border border-line shadow-pop sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[min(40rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
-          <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-            <HardDrive size={16} className="shrink-0 text-ink-faint" />
-            <Dialog.Title className="truncate text-sm font-semibold">{t('resources.diskDialog.title', { mount })}</Dialog.Title>
-            <Dialog.Close asChild><IconButton label={t('resources.diskDialog.close')} className="ml-auto"><X size={18} /></IconButton></Dialog.Close>
-          </div>
-          <div className="min-h-0 overflow-y-auto p-4">
-            {data?.state === 'failed' ? <Banner>{t('resources.diskDialog.failed')} {data.error}</Banner> : null}
-            {data && data.state !== 'failed' && (data.home.length || data.sillage.length) ? <DiskLists usage={data} /> : null}
-            {measuring && !data?.home.length ? <p role="status" className="py-6 text-center text-sm text-ink-faint">{t('resources.diskDialog.measuring')}</p> : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
-            <Link to="/settings/stockage" onClick={() => onOpenChange(false)} className="text-xs text-accent hover:underline">{t('resources.diskDialog.storage')}</Link>
-            <span className="text-xs text-ink-faint">
-              {measuring ? t('resources.diskDialog.measuringShort')
-                : data?.measuredAt ? t('resources.diskDialog.measuredAt', { time: formatTime(data.measuredAt) }) : null}
-            </span>
-            <Button size="sm" variant="secondary" className="ml-auto" icon={<RefreshCw size={14} />} disabled={measuring} onClick={() => measure.mutate(true)}>
-              {t('resources.diskDialog.remeasure')}
-            </Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+      <Sheet.Content size="tall" width="40rem">
+        <Sheet.Header title={t('resources.diskDialog.title', { mount })} icon={<HardDrive size={16} />} />
+        <Sheet.Body>
+          {data?.state === 'failed' ? <Banner>{t('resources.diskDialog.failed')} {data.error}</Banner> : null}
+          {data && data.state !== 'failed' && (data.home.length || data.sillage.length) ? <DiskLists usage={data} /> : null}
+          {measuring && !data?.home.length ? <p role="status" className="py-6 text-center text-sm text-ink-faint">{t('resources.diskDialog.measuring')}</p> : null}
+        </Sheet.Body>
+        <Sheet.Footer className="flex-wrap justify-start">
+          <Link to="/settings/stockage" onClick={() => onOpenChange(false)} className="text-xs text-accent hover:underline">{t('resources.diskDialog.storage')}</Link>
+          <span className="text-xs text-ink-faint">
+            {measuring ? t('resources.diskDialog.measuringShort')
+              : data?.measuredAt ? t('resources.diskDialog.measuredAt', { time: formatTime(data.measuredAt) }) : null}
+          </span>
+          <Button size="sm" variant="secondary" className="ml-auto" icon={<RefreshCw size={14} />} disabled={measuring} onClick={() => measure.mutate(true)}>
+            {t('resources.diskDialog.remeasure')}
+          </Button>
+        </Sheet.Footer>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 

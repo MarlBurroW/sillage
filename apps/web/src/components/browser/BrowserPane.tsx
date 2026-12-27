@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Globe, Keyboard, KeyRound, LoaderCircle, MonitorPlay, Power, Settings2, X } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { BrowserClientMessage, BrowserTabDto } from '@sillage/protocol'
 import { AgentAccessBanner, accessProblem } from './AgentAccess'
@@ -11,7 +11,8 @@ import { useMediaQuery } from '../../lib/viewport'
 import { BrowserBookmarks, BrowserTabs, BrowserToolbar } from './BrowserChrome'
 import { PhoneKeyboard, useFitViewport, useTouchGesture } from './touch-driving'
 import { PanelEmptyState } from '../panel/PanelEmptyState'
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, InfoHint, Menu, MenuItem, MenuLabel, MenuSeparator, Select, cx } from '../ui'
+import { PanelPage, usePhonePanel } from '../phone/PanelPage'
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, InfoHint, Menu, MenuItem, MenuLabel, MenuSeparator, ScreenButton, Select, cx } from '../ui'
 
 /** CDP modifier bits: Alt 1, Ctrl 2, Meta 4, Shift 8. */
 function modifiersOf(event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): number {
@@ -66,6 +67,7 @@ export function BrowserPane({ target, onSites }: {
   const close = useCloseBrowser()
   const navigate = useNavigate()
   const own = target.kind === 'profile'
+  const phone = usePhonePanel() !== null
   // The profile whose browser this is: the screen's own, or the one the conversation's agent
   // works in. One the viewer may not use (another account's) answers nothing, and stays plain.
   const profileId = target.kind === 'profile' ? target.profileId : live.browser?.profile?.id ?? null
@@ -141,7 +143,7 @@ export function BrowserPane({ target, onSites }: {
   // opens when a tap lands in a text field (or from the toolbar, where a browser refuses that).
   const coarse = useMediaQuery('(pointer: coarse)')
   const keyboard = useRef<HTMLTextAreaElement | null>(null)
-  const touch = useTouchGesture(live.send)
+  const touch = useTouchGesture(live.send, live.watching)
   // The view's padding and the frame's border count out of the page's size, where there are some.
   useFitViewport(surface, control && shown, live.send, `${live.connected}:${shown}`, { always: own, inset: own ? 0 : 18 })
   useEffect(() => {
@@ -175,6 +177,7 @@ export function BrowserPane({ target, onSites }: {
     // The view told it itself, unless it was still reconnecting to the profile just chosen.
     const problem = live.error ?? launchError(setProfile.error)
     return (
+      <PanelPage title={t('panel.tab.browser')}>
       <PanelEmptyState>
         {problem ? <div className="w-full max-w-xl"><BrowserErrorBanner error={problem} /></div> : null}
         {own
@@ -209,6 +212,7 @@ export function BrowserPane({ target, onSites }: {
             </>
           )}
       </PanelEmptyState>
+      </PanelPage>
     )
   }
 
@@ -302,24 +306,9 @@ export function BrowserPane({ target, onSites }: {
   const sharedProfile = live.browser.profile && choices?.profiles.some((profile) => profile.id === live.browser?.profile?.id) ? live.browser.profile.id : null
   const otherSessions = live.browser.agentConversationIds.filter((id) => id !== conversationId).length
 
-  const actions = <>
-    {coarse && control ? (
-      <IconButton
-        label={t('browser.keyboard')}
-        size="sm"
-        // Keeps the field focused through the press, so a second press closes the keyboard.
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={() => {
-          const field = keyboard.current
-          if (!field) return
-          if (document.activeElement === field) field.blur()
-          else field.focus({ preventScroll: true })
-        }}
-        data-browser-keyboard-toggle
-      >
-        <Keyboard size={15} />
-      </IconButton>
-    ) : null}
+  // In the bar of a phone, the buttons take its size, and who the browser belongs to goes under its title.
+  const BarButton = phone ? ScreenButton : SmallButton
+  const identity = <>
     {/* Sign-ins made here, not kept yet: one click from keeping them (card #234). */}
     {!own && signins.length ? (
       <button type="button" onClick={() => setKeeping(true)} className="rounded-full focus-visible:outline-2 focus-visible:outline-accent" data-browser-keep>
@@ -333,32 +322,52 @@ export function BrowserPane({ target, onSites }: {
       onKeep={signins.length ? () => setKeeping(true) : undefined}
       onManage={() => navigate('/settings/navigateurs-sillage')}
     />}
+  </>
+  const actions = <>
+    {coarse && control ? (
+      <BarButton
+        label={t('browser.keyboard')}
+        // Keeps the field focused through the press, so a second press closes the keyboard.
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={() => {
+          const field = keyboard.current
+          if (!field) return
+          if (document.activeElement === field) field.blur()
+          else field.focus({ preventScroll: true })
+        }}
+        data-browser-keyboard-toggle
+      >
+        <Keyboard size={15} />
+      </BarButton>
+    ) : null}
+    {phone ? null : identity}
     {own ? (
-      <IconButton label={t('browser.closeProfile')} size="sm" disabled={close.isPending} onClick={() => close.mutate(target)} data-browser-close><Power size={14} /></IconButton>
+      <BarButton label={t('browser.closeProfile')} disabled={close.isPending} onClick={() => close.mutate(target)} data-browser-close><Power size={14} /></BarButton>
     ) : live.browser.profile ? (
       // A profile's browser, from a conversation: closed for everyone using it, so others are warned.
       sharedProfile ? (
-        <IconButton label={t('browser.closeProfile')} size="sm" disabled={close.isPending} data-browser-close
+        <BarButton label={t('browser.closeProfile')} disabled={close.isPending} data-browser-close
           onClick={() => {
             if (otherSessions > 0) setClosingShared(true)
             else close.mutate({ kind: 'profile', profileId: sharedProfile })
           }}>
           <Power size={14} />
-        </IconButton>
+        </BarButton>
       ) : null
     ) : (
-      <IconButton label={t('browser.close')} size="sm" disabled={close.isPending} data-browser-close
+      <BarButton label={t('browser.close')} disabled={close.isPending} data-browser-close
         onClick={() => {
           if (live.browser?.agentConnected) setClosingInUse(true)
           else if (signins.length) setClosingUnsaved(true)
           else close.mutate(target)
         }}>
         <X size={15} />
-      </IconButton>
+      </BarButton>
     )}
   </>
 
   return (
+    <PanelPage title={current?.title || t('panel.tab.browser')} detail={identity} actions={actions}>
     <div className="@container flex min-h-0 flex-1 flex-col">
       {/* Tabs where people manage them: a profile's screen, a panel someone drives, or several open. */}
       {own || control || tabs.length > 1 ? (
@@ -385,7 +394,8 @@ export function BrowserPane({ target, onSites }: {
         loading={live.loading}
         onHistory={(action) => live.send({ t: 'history', action })}
         onNavigate={(url) => live.send({ t: 'navigate', url })}
-        actions={actions}
+        actions={phone ? null : actions}
+        inline={phone}
         onHome={profile ? () => live.send({ t: 'home' }) : undefined}
         profileId={profile?.id ?? null}
         addressRef={address}
@@ -444,7 +454,7 @@ export function BrowserPane({ target, onSites }: {
         )}
       </div>
       {own || blocked ? null : (
-        <p className="flex shrink-0 items-center gap-1 border-t border-line px-3 py-1 text-[11px] text-ink-faint">
+        <p className="flex shrink-0 items-center gap-1 border-t border-line px-3 py-1 text-2xs text-ink-faint">
           <span>{live.browser.agentConnected ? t('browser.agentConnected') : t('browser.agentIdle')}</span>
           <InfoHint label={t('browser.idleClose.label')} size={12}>{t('browser.idleClose')}</InfoHint>
         </p>
@@ -499,10 +509,15 @@ export function BrowserPane({ target, onSites }: {
         <p>{t('browser.closeInUse.body')}</p>
       </ConfirmDialog>
     </div>
+    </PanelPage>
   )
 }
 
 const NO_PROFILE = '__none__'
+
+function SmallButton(props: Omit<ComponentProps<typeof IconButton>, 'size'>) {
+  return <IconButton {...props} size="sm" />
+}
 
 /**
  * Who drives the page, always in view (card #234): the agent at work, with the hand to take; the

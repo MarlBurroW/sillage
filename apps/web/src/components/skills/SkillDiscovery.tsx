@@ -31,7 +31,7 @@ export function SkillDiscovery({ scope, projectId }: { scope: LibrarySkillScope;
   const loading = waiting || (!directory && saved.loading)
   return <section className="flex flex-col gap-4">
     <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,auto)]">
-      <Field label={t('skills.discovery.search')} icon={loading ? <SkillSpinner size={15} /> : <Search size={15} />} value={query} maxLength={100}
+      <Field label={t('skills.discovery.search')} kind="search" icon={loading ? <SkillSpinner size={15} /> : <Search size={15} />} value={query} maxLength={100}
         onChange={(event) => setQuery(event.target.value)} placeholder={t('skills.search.placeholder')} />
       <Select label={t('skills.discovery.where')} value={directory ? 'directory' : 'sources'} onChange={setWhere}
         options={[

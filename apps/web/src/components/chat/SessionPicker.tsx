@@ -25,7 +25,7 @@ export function SessionPicker({ sessions, projectId, anyProject = false, active,
   return <div className="surface mb-1.5 rounded-lg border border-line p-1 shadow-float">
     <div className="px-2 py-1 text-xs text-ink-faint">{t(anyProject ? 'sessionRef.picker.all' : 'sessionRef.picker')}</div>
     {!sessions.length && <p role="status" className="p-2 text-xs text-ink-faint">{t(loading ? 'sessionRef.loading' : 'sessionRef.empty')}</p>}
-    <ul ref={list} role="listbox" id="session-suggestions" aria-label={t(anyProject ? 'sessionRef.picker.all' : 'sessionRef.picker')} className="max-h-56 overflow-y-auto">
+    <ul ref={list} role="listbox" id="session-suggestions" aria-label={t(anyProject ? 'sessionRef.picker.all' : 'sessionRef.picker')} className="max-h-[min(14rem,calc(var(--sg-app-height,100dvh)-14rem))] overflow-y-auto overscroll-contain">
       {sessions.map((session, index) => <li key={session.id}>
         <button type="button" role="option" id={`session-option-${index}`} aria-selected={index === active}
           onMouseDown={event => event.preventDefault()} onClick={() => onPick(session)} onMouseEnter={() => onHover(index)}

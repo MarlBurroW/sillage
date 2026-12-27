@@ -1,8 +1,8 @@
 import { KeyRound, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { GitCredential } from '@sillage/protocol'
-import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
-import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { Banner, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
+import { FormDialog, HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { FeatureSwitch } from '../components/features/FeatureSwitch'
 import { ApiRequestError } from '../lib/api'
 import { formatDateTime } from '../lib/dates'
@@ -39,7 +39,7 @@ export function GitCredentialsSettingsPage() {
         title={t('gitCredentials.section.title')}
         description={t('gitCredentials.section.description')}
         hint={t('gitCredentials.banner')}
-        action={<Button size="sm" icon={<Plus size={15} />} onClick={() => setAdding(true)}>{t('gitCredentials.create.open')}</Button>}
+        action={<HeaderAction icon={<Plus size={15} />} label={t('gitCredentials.create.open')} onClick={() => setAdding(true)} />}
       />
       <FeatureSwitch id="git" />
 
@@ -94,26 +94,25 @@ export function AddGitCredentialDialog({ open, onOpenChange, onAdded }: { open: 
     >
       <Field
         label={t('gitCredentials.host.label')}
+        kind="url"
         hint={t('gitCredentials.host.hint')}
         value={host}
         onChange={(event) => setHost(event.target.value)}
         pattern="[A-Za-z0-9.\-]+"
-        autoCapitalize="none"
-        autoCorrect="off"
         autoFocus
         required
       />
       <Field
         label={t('gitCredentials.username.label')}
+        kind="code"
         hint={t('gitCredentials.username.hint')}
         value={username}
         onChange={(event) => setUsername(event.target.value)}
-        autoCapitalize="none"
-        autoCorrect="off"
         required
       />
       <Field
         label={t('gitCredentials.token.label')}
+        kind="token"
         hint={t('gitCredentials.token.hint')}
         type="password"
         value={token}

@@ -1,25 +1,29 @@
-import { ArrowRight, Sparkles, RefreshCw, TriangleAlert } from 'lucide-react'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { ArrowRight, Sparkles, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { fetchDeployedVersion, parseBuildVersion, type BuildVersion } from '../lib/build-version'
-import { hasUnsentDrafts, subscribeDrafts } from '../lib/composer-drafts'
 import { useTranslate } from '../lib/i18n'
 import { RELEASE_NOTES_PATH } from '../lib/release-notes'
+import { useSilentUpdate } from '../lib/silent-update'
+import { usePhoneLayout } from '../lib/viewport'
 import { Button, cx } from './ui'
 
 /**
  * Offer reload after installing a new version. Previously new service workers took control while
  * loaded pages continued running old code without notification. Installed PWAs resuming from memory
- * might show fixes only after complete closure. Offer rather than force reload to preserve messages
- * being composed.
+ * might show fixes only after complete closure. A phone applies it by itself between two visits
+ * (`lib/silent-update`); elsewhere, or when it finds no such moment, offer rather than force: the
+ * page may hold work a reload would lose.
  */
 
 /**
  * Installed PWAs rarely navigate, so browsers rarely recheck service workers. Periodic checks make
- * deployed versions discoverable without closing the app.
+ * deployed versions discoverable without closing the app, and so do returns to it: a phone runs no
+ * timer in the background.
  */
 const CHECK_INTERVAL_MS = 30 * 60 * 1000
+const RETURN_CHECK_MS = 5 * 60 * 1000
 
 /**
  * After this deadline restore interaction instead of leaving a dead button. Reload waits several
@@ -34,10 +38,11 @@ export function UpdatePrompt() {
   const t = useTranslate()
   const [updating, setUpdating] = useState(false)
   // "Later" folds the card into a pill rather than hiding it: the page keeps running old code
-  // until it reloads, so the reminder stays.
-  const [folded, setFolded] = useState(false)
+  // until it reloads, so the reminder stays. A phone starts there: the card would cover the page.
+  const phone = usePhoneLayout()
+  const [chosen, setFolded] = useState<boolean | null>(null)
+  const folded = chosen ?? phone
   const [next, setNext] = useState<BuildVersion | null>(null)
-  const unsent = useSyncExternalStore(subscribeDrafts, hasUnsentDrafts)
   const stalled = useRef<number | null>(null)
 
   const {
@@ -49,9 +54,18 @@ export function UpdatePrompt() {
 
       // Check immediately as well as periodically. PWAs resume without navigation; otherwise
       // updates might wait half an hour or never appear if closed sooner.
-      void registration.update()
+      let checkedAt = 0
+      const check = () => {
+        checkedAt = Date.now()
+        // Out of reach, the next check does.
+        registration.update().catch(() => undefined)
+      }
+      check()
 
-      const timer = setInterval(() => void registration.update(), CHECK_INTERVAL_MS)
+      const timer = setInterval(check, CHECK_INTERVAL_MS)
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && Date.now() - checkedAt > RETURN_CHECK_MS) check()
+      })
       // The page lives as long as the app: the interval needs no independent end but never outlives the document.
       window.addEventListener('pagehide', () => clearInterval(timer), { once: true })
     },
@@ -74,13 +88,14 @@ export function UpdatePrompt() {
     }
   }, [])
 
-  if (!needRefresh) return null
-
-  const reload = () => {
+  const reload = useCallback(() => {
     setUpdating(true)
     stalled.current = window.setTimeout(() => setUpdating(false), STALLED_MS)
     void updateServiceWorker(true)
-  }
+  }, [updateServiceWorker])
+  const asking = useSilentUpdate(needRefresh, reload)
+
+  if (!needRefresh || !asking) return null
 
   // A build identical to ours (a rebuild of the same commit) says nothing worth showing.
   const named = next && (next.label !== CURRENT.label || next.detail !== CURRENT.detail) ? next : null
@@ -101,14 +116,16 @@ export function UpdatePrompt() {
   return (
     <div
       role="status"
+      data-toast
       className={cx(
-        // Place at top: above the composer it covered ongoing writing.
-        'fixed top-[calc(var(--sg-safe-top)+0.75rem)] left-1/2 z-50 -translate-x-1/2',
+        // Place at top: above the composer it covered ongoing writing. On a phone the tray it is in
+        // (Toaster) puts it under the header, whose buttons stay in reach.
+        'pointer-events-auto self-center roomy:fixed roomy:top-[calc(var(--sg-safe-top)+0.75rem)] roomy:left-1/2 roomy:-translate-x-1/2',
         'sg-update-prompt',
       )}
     >
       {folded ? (
-        <div className="surface flex items-center gap-1 rounded-full border border-accent/45 py-1 pr-1 pl-1 shadow-pop">
+        <div className="surface flex items-center gap-1 rounded-full border border-accent/45 p-1 shadow-pop">
           <button
             type="button"
             onClick={() => setFolded(false)}
@@ -162,13 +179,6 @@ export function UpdatePrompt() {
               ) : null}
 
               <p className="mt-1.5 text-sm text-ink-soft">{t('update.description')}</p>
-
-              {unsent ? (
-                <p className="mt-2 flex items-start gap-1.5 text-sm sg-notice sg-notice-caution sg-notice-message">
-                  <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  {t('update.unsentDrafts')}
-                </p>
-              ) : null}
             </div>
           </div>
 

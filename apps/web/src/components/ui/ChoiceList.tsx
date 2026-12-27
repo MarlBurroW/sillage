@@ -1,6 +1,8 @@
 import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { usePhoneLayout } from '../../lib/viewport'
 import { cx } from './cx'
+import { ListRow } from './ListRow'
 
 export interface Choice<T extends string> {
   value: T
@@ -12,7 +14,8 @@ export interface Choice<T extends string> {
 /**
  * Expanded choices for small explained option sets. Selects hide options and prevent comparison; a
  * few visible rows save opening. Dropdowns become preferable beyond roughly six choices. Use
- * radio-group semantics, not pressed buttons, so screen readers announce mutual exclusion.
+ * radio-group semantics, not pressed buttons, so screen readers announce mutual exclusion. On a
+ * phone they are the rows of a block, a tick on the one in force, and their hints are never cut.
  */
 export function ChoiceList<T extends string>({
   label,
@@ -28,6 +31,19 @@ export function ChoiceList<T extends string>({
   /** Show hints whole where they carry the decision, such as in a narrow dialog. */
   wrapHints?: boolean
 }) {
+  const phone = usePhoneLayout()
+  if (phone) return (
+    <div>
+      <span className="mb-1.5 block text-sm font-medium text-ink-soft">{label}</span>
+      <div role="radiogroup" aria-label={label} className="list-group">
+        {options.map((option) => (
+          <ListRow key={option.value} role="radio" aria-checked={option.value === value} onClick={() => onChange(option.value)} icon={option.icon} title={option.label}
+            detail={option.hint ? <span className="whitespace-normal">{option.hint}</span> : undefined}
+            trailing={option.value === value ? <Check aria-hidden size={19} strokeWidth={2.2} className="text-accent" /> : undefined} />
+        ))}
+      </div>
+    </div>
+  )
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-medium text-ink-soft">{label}</span>

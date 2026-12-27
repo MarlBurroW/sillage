@@ -1,8 +1,9 @@
 import { Sheet } from 'lucide-react'
-import { useEffect, useMemo, useRef, type MouseEventHandler, type RefObject } from 'react'
+import { memo, useEffect, useRef, type MouseEventHandler, type RefObject } from 'react'
 import { downloadText, toCsv } from '../../lib/download'
 import { ToolbarButton } from './CodeBlock'
 import { useTranslate } from '../../lib/i18n'
+import { useLiveHtml } from '../../lib/live-html'
 
 /**
  * Constrain mouse selection to its starting cell. Chromium otherwise switches to whole-cell
@@ -51,14 +52,13 @@ function useContainedCellSelection(ref: RefObject<HTMLElement | null>): void {
  * Full-width Markdown table with CSV export. Wrapper owns horizontal scrolling: display:block on
  * table breaks column layout and cells stop aligning with differently sized rows.
  */
-export function MarkdownTable({ html, rows, onClick }: { html: string; rows: string[][]; onClick: MouseEventHandler<HTMLDivElement> }) {
+export const MarkdownTable = memo(function MarkdownTable({ html, rows, onClick }: { html: string; rows: string[][]; onClick: MouseEventHandler<HTMLDivElement> }) {
   const t = useTranslate()
   const scroll = useRef<HTMLDivElement>(null)
   useContainedCellSelection(scroll)
-  const markup = useMemo(() => ({ __html: html }), [html])
   return (
     <div className="overflow-hidden rounded-md border border-line">
-      <div className="flex items-center gap-1 border-b border-line px-2 py-1">
+      <div className="flex items-center gap-1 border-b border-line px-2 py-1 pointer-coarse:py-0 pointer-coarse:pr-0">
         <span className="min-w-0 flex-1 truncate text-[0.6875rem] text-ink-faint">
           {/* The first row is the header, not data. */}
           {t(rows.length === 2 ? 'markdown.table.rowCountOne' : 'markdown.table.rowCountMany', { count: Math.max(rows.length - 1, 0) })}
@@ -71,7 +71,8 @@ export function MarkdownTable({ html, rows, onClick }: { html: string; rows: str
         </ToolbarButton>
       </div>
 
-      <div ref={scroll} onClick={onClick} className="sg-table-scroll overflow-x-auto" dangerouslySetInnerHTML={markup} />
+      <div ref={scroll} onClick={onClick} className="sg-table-scroll overflow-x-auto" dangerouslySetInnerHTML={useLiveHtml(scroll, html)} />
     </div>
   )
-}
+// The rows are read from the same table as its HTML, into new arrays each time.
+}, (before, after) => before.html === after.html && before.onClick === after.onClick)

@@ -11,15 +11,15 @@ import {
   type AgentKind,
   type AgentAvailabilityDto,
 } from '@sillage/protocol'
-import type { AgentSkillDto, McpServerStatus, SlashCommandDto } from '@sillage/protocol'
+import type { AgentSkillDto, AttachmentDto, McpServerStatus, SlashCommandDto } from '@sillage/protocol'
 import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
 import { AgentTiles } from '../components/AgentTiles'
 import { AgentInstallProgress } from '../components/AgentInstallProgress'
 import { useConcentration } from '../lib/concentration'
 import { ConcentrationButton } from '../components/chat/ConcentrationButton'
 import { Composer } from '../components/chat/Composer'
-import { AccountChoice } from '../components/chat/AccountChoice'
-import { MobileNavigationButton } from '../components/MobileNavigation'
+import { AccountChoice, AccountGlance } from '../components/chat/AccountChoice'
+import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
 import { Banner, Button, IconButton, cx } from '../components/ui'
 import { WorktreeSelect } from '../components/WorktreeSelect'
 import { useFeatures } from '../lib/features'
@@ -42,6 +42,7 @@ import { useCliSessions, useImportCliSession } from '../lib/claude-sessions'
 import { useProjectCommands } from '../lib/commands'
 import { useFileDrop } from '../lib/file-drop'
 import { useAllConversations, useCreateConversation } from '../lib/conversations'
+import { outgoingRow, posted } from '../lib/outbox'
 import { useProjects } from '../lib/projects'
 import { useRememberProjectView } from '../lib/project-view'
 import { formatDateTime } from '../lib/dates'
@@ -55,6 +56,11 @@ import { moveVoice, useVoiceTarget } from '../lib/voice/target'
 import { TopicSelect } from '../components/TopicSelect'
 import { ActionsLauncher } from '../components/actions/ActionsLauncher'
 import { PanelToggle } from '../components/panel/PanelToggle'
+import { DraftChips } from '../components/phone/DraftChips'
+import { DraftScreen } from '../components/phone/DraftScreen'
+import { keepThread } from '../lib/cache-budget'
+import { lowerKeyboard, usePhoneLayout } from '../lib/viewport'
+import { useQueryClient } from '@tanstack/react-query'
 
 const SidePanel = lazyWithReload(() =>
   import('../components/panel/SidePanel').then((m) => ({ default: m.SidePanel })),
@@ -120,6 +126,7 @@ export function DraftConversationPage() {
   const { data: conversations } = useAllConversations()
   const createConversation = useCreateConversation(projectId ?? null)
   const concentration = useConcentration()
+  const phone = usePhoneLayout()
   const panel = usePanelPresence()
   // Someone who is not technical sees the agent and the field; the rest waits behind « More
   // options » (card 285). A project new to them goes on with the agent they last talked to: on
@@ -196,7 +203,10 @@ export function DraftConversationPage() {
   const [detached, setDetached] = useState(false)
   const { data: cards } = useCards(projectId)
   const requestedCard = projectId ? params.get('card') : null
-  const card = detached ? undefined : cards?.find((entry) => entry.id === requestedCard)
+  const openedWith = detached ? undefined : cards?.find((entry) => entry.id === requestedCard)
+  // Chosen here, on a phone: the server tells the agent which card the conversation handles.
+  const [chosenCard, setChosenCard] = useState<string | null>(null)
+  const card = chosenCard ? cards?.find((entry) => entry.id === chosenCard) : openedWith
   /**
    * The composer reads initial text only at mount. Rendering before the card is known would
    * freeze it without the mention; assigning it later would do nothing. Wait for the response
@@ -280,8 +290,12 @@ export function DraftConversationPage() {
   // files have nowhere to go.
   const drop = useFileDrop(!cardPending && blocked === null)
 
-  const draftKey = card ? `new:${projectId ?? ''}:card:${card.id}` : `new:${projectId ?? ''}`
+  // Of the card it opened with: another one chosen meanwhile leaves what is typed where it is.
+  const draftKey = openedWith ? `new:${projectId ?? ''}:card:${openedWith.id}` : `new:${projectId ?? ''}`
   const voice = useVoiceTarget(draftKey)
+  const queryClient = useQueryClient()
+  /** The first message while its conversation is being created: a phone shows it at once, where the conversation will have it. */
+  const [leaving, setLeaving] = useState<ReturnType<typeof outgoingRow> | null>(null)
 
   const send = async (
     text: string,
@@ -290,11 +304,17 @@ export function DraftConversationPage() {
     skills: string[],
     clientMessageId: string,
     voice = false,
+    attachments: AttachmentDto[] = [],
   ) => {
     // The composer stays usable while availability loads, but the CLI picked meanwhile
     // may be disabled or missing: wait for the answer rather than send blind. The
     // server refuses disabled CLIs too; this only spares the round trip.
     if (selectedAvailability === undefined) throw new Error(t('agent.availability.pending'))
+    const message = { id: clientMessageId, text, attachments, mentions, skills }
+    if (phone && !voice) {
+      setLeaving(outgoingRow(message))
+      lowerKeyboard()
+    }
     const created = await createConversation.mutateAsync({
       agent,
       config: effective,
@@ -305,8 +325,17 @@ export function DraftConversationPage() {
       // work, and the CLI need not suggest a title.
       title: card?.title,
       firstMessage: { clientMessageId, text, attachmentIds, mentions, skills, voice },
+    }).catch((err: unknown) => {
+      setLeaving(null)
+      throw err
     })
 
+    // The conversation opens with its first message, which its journal is about to hold, and with
+    // nothing else to wait for: a new thread is known to be empty.
+    if (!voice) {
+      posted(created.id, message)
+      keepThread(queryClient, created.id, { state: NO_THREAD, cursor: 0, before: 0, hasMore: false })
+    }
     // Before navigating, so the conversation opens with the question already above its composer.
     offerAgentDefault(created.id, effective, userSettings, Boolean(project?.defaultConfig[agent]), mcpRegistry?.servers)
     // The microphone stays open across the two pages: the conversation takes it over.
@@ -319,6 +348,136 @@ export function DraftConversationPage() {
   if (projectId && projectPending) return <PageLoading />
   if (projectId && !projects) return <PageLoadError retry={() => reloadProject()} />
   if (projectId && !project) return <PageNotFound title={t('project.notFound')} />
+
+  // One row per missing CLI. Disabled CLIs are a configuration issue; installation would not
+  // resolve their unavailability.
+  const installRows = availability?.agents
+    .filter((entry) => !entry.installed && entry.reason !== 'disabled' && !hiddenAgent(entry, hiddenAgents.hidden))
+    .map((entry) => (
+      <InstallRow key={entry.agent} entry={entry} onDismiss={() => hiddenAgents.hide(entry.agent)} />
+    ))
+  // A subtle row restores hidden choices: hiding is not configuration and should not require
+  // visiting settings.
+  const hiddenNotice = hiddenRows.length > 0 ? (
+    <p className="text-xs text-ink-faint">
+      {t('agent.install.hidden', { labels: hiddenRows.map((entry) => AGENT_LABELS[entry.agent]).join(', ') })}{' '}
+      <button type="button" className="underline hover:text-ink" onClick={hiddenAgents.reveal}>
+        {t('agent.install.reveal')}
+      </button>
+    </p>
+  ) : null
+  const composer = cardPending ? null : (
+    <Composer
+      variant="draft"
+      // An uncreated conversation's draft belongs to its project: the only thread we can
+      // identify before it exists. Keep one draft per card, otherwise the free-form
+      // creation draft would overwrite the card mention inserted here.
+      draftKey={draftKey}
+      // A sentence rather than just the number: a CLI unaware of the card has already
+      // interpreted bare “#5” as the fifth item in a list.
+      initialText={card ? `${t('draft.card.prompt', { number: card.number })} ` : ''}
+      config={effective}
+      // Nothing has launched: no CLI has MCP inventory or skills to report; these arrive
+      // on the first turn. Slash commands can be read without a session where supported
+      // (`draftCommands`). The composer filters Sillage-executed commands (`/compact`):
+      // without a thread, there is no
+      // plumbing to support them.
+      mcpInventory={NO_MCP_INVENTORY}
+      commands={projectCommands?.commands ?? NO_COMMANDS}
+      skills={NO_SKILLS}
+      status="idle"
+      // Missing CLIs cannot be recovered server-side: the turn would fail after creation,
+      // leaving an empty thread and a lost message.
+      // A phone empties the field and keeps it: greyed out, it would say it takes no message.
+      disabled={(createConversation.isPending && !phone) || blocked !== null}
+      probeModels={usable}
+      agents={mentionable}
+      onSend={send}
+      onInterrupt={() => {}}
+      onConfigChange={setConfig}
+      projectId={projectId ?? null}
+      worktreeId={effectiveWorktreeId}
+      plain={simple}
+    />
+  )
+  const voiceMode = voice && blocked === null ? (
+    <Suspense fallback={null}>
+      <VoiceMode
+        target={voice}
+        conversationId={null}
+        projectId={projectId ?? null}
+        title={card?.title ?? t(projectId ? 'draft.title' : 'discussions.new')}
+        state={NO_THREAD}
+        loaded
+        running={createConversation.isPending}
+        activity={null}
+        send={(text, clientMessageId) => send(text, [], [], [], clientMessageId, true)}
+        onInterrupt={() => {}}
+      />
+    </Suspense>
+  ) : null
+  const sidePanel = projectId && panel.mounted ? (
+    <Suspense fallback={null}>
+      <SidePanel projectId={projectId} open={panel.open} />
+    </Suspense>
+  ) : null
+
+  if (phone) {
+    const title = t(projectId ? 'draft.title' : 'discussions.new')
+    return (
+      <DraftScreen
+        title={title}
+        place={project?.name ?? t('discussions.personal')}
+        note={simple ? t('draft.subtitle.simple') : undefined}
+        projectId={projectId}
+        agent={agent}
+        leaving={leaving}
+        notice={blocked ? <Banner>{blocked}</Banner> : null}
+        usage={simple || !usable ? null : <AccountGlance config={effective} onChange={setConfig} enabled={usable} />}
+        voice={voiceMode}
+        panel={sidePanel}
+        drop={drop.handlers}
+        chips={
+          <DraftChips
+            project={project}
+            folding={novice ? { less: simple, toggle: () => setMoreOptions((open) => !open) } : undefined}
+            agent={agent}
+            agents={AGENTS.filter((option) => !availabilityOf(hiddenRows, option))}
+            onAgent={setChosenAgent}
+            availability={availability?.agents}
+            lastUsed={lastUsed}
+            installs={<>
+              {installRows}
+              {hiddenNotice}
+            </>}
+            commands={projectCommands?.commands ?? NO_COMMANDS}
+            commandsUnread={commandsError !== null}
+            sessions={{
+              list: capabilities.cliSessions ? cliSessionList : [],
+              error: importSession.isError ? (importSession.error instanceof Error ? importSession.error.message : t('draft.import.error'))
+                : capabilities.cliSessions && !effectiveWorktreeId && cliSessionsError ? (cliSessionsError instanceof Error ? cliSessionsError.message : t('draft.cliSessions.error'))
+                : null,
+              opening: importSession.isPending,
+              open: (id) => void importAndOpen(id),
+            }}
+            config={effective}
+            onConfig={setConfig}
+            usable={usable}
+            worktreeId={effectiveWorktreeId}
+            onWorktree={(next) => { setWorktreeTouched(true); setWorktreeId(next) }}
+            cards={cards}
+            card={card}
+            onCard={(next) => { setChosenCard(next); if (!next) setDetached(true) }}
+            topics={topics ?? []}
+            topicId={effectiveTopicId}
+            onTopic={(next) => { setTopicTouched(true); setTopicId(next) }}
+          />
+        }
+      >
+        {composer}
+      </DraftScreen>
+    )
+  }
 
   return (
     // `relative`: this container anchors the absolutely positioned side panel.
@@ -346,7 +505,7 @@ export function DraftConversationPage() {
           concentration && 'sg-concentration-header',
         )}
       >
-        {!concentration ? <MobileNavigationButton /> : null}
+        {!concentration ? <NavColumnUnfoldButton /> : null}
         <div className="sg-conversation-heading min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{t(projectId ? 'draft.title' : 'discussions.new')}</p>
           <div className="flex items-center gap-1.5 text-[0.6875rem] text-ink-faint">
@@ -428,27 +587,8 @@ export function DraftConversationPage() {
              */}
             {blocked ? <Banner>{blocked}</Banner> : null}
 
-            {/*
-             * One row per missing CLI. Disabled CLIs are a configuration issue; installation
-             * would not resolve their unavailability.
-             */}
-            {availability?.agents
-              .filter((entry) => !entry.installed && entry.reason !== 'disabled' && !hiddenAgent(entry, hiddenAgents.hidden))
-              .map((entry) => (
-                <InstallRow key={entry.agent} entry={entry} onDismiss={() => hiddenAgents.hide(entry.agent)} />
-              ))}
-            {/*
-             * A subtle row restores hidden choices: hiding is not configuration and should not
-             * require visiting settings.
-             */}
-            {hiddenRows.length > 0 ? (
-              <p className="text-xs text-ink-faint">
-                {t('agent.install.hidden', { labels: hiddenRows.map((entry) => AGENT_LABELS[entry.agent]).join(', ') })}{' '}
-                <button type="button" className="underline hover:text-ink" onClick={hiddenAgents.reveal}>
-                  {t('agent.install.reveal')}
-                </button>
-              </p>
-            ) : null}
+            {installRows}
+            {hiddenNotice}
           </fieldset>}
 
           {/* Directly below the CLI: the same question, what the session starts with. */}
@@ -490,43 +630,7 @@ export function DraftConversationPage() {
               onChange={(next) => { setTopicTouched(true); setTopicId(next) }} />
           ) : null}
 
-          {cardPending ? null : (
-            // Phones: the options above outgrow the screen, so the composer stays pinned at the
-            // bottom while they scroll behind it, as in a thread. Wider screens keep it in flow.
-            <div className="max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:bg-canvas max-md:px-4 max-md:pt-2 max-md:pb-3 max-md:shadow-[0_-12px_12px_-12px_var(--color-canvas)]">
-              <Composer
-                variant="draft"
-                // An uncreated conversation's draft belongs to its project: the only thread we can
-                // identify before it exists. Keep one draft per card, otherwise the free-form
-                // creation draft would overwrite the card mention inserted here.
-                draftKey={draftKey}
-                // A sentence rather than just the number: a CLI unaware of the card has already
-                // interpreted bare “#5” as the fifth item in a list.
-                initialText={card ? `${t('draft.card.prompt', { number: card.number })} ` : ''}
-                config={effective}
-                // Nothing has launched: no CLI has MCP inventory or skills to report; these arrive
-                // on the first turn. Slash commands can be read without a session where supported
-                // (`draftCommands`). The composer filters Sillage-executed commands (`/compact`):
-                // without a thread, there is no
-                // plumbing to support them.
-                mcpInventory={NO_MCP_INVENTORY}
-                commands={projectCommands?.commands ?? NO_COMMANDS}
-                skills={NO_SKILLS}
-                status="idle"
-                // Missing CLIs cannot be recovered server-side: the turn would fail after creation,
-                // leaving an empty thread and a lost message.
-                disabled={createConversation.isPending || blocked !== null}
-                probeModels={usable}
-                agents={mentionable}
-                onSend={send}
-                onInterrupt={() => {}}
-                onConfigChange={setConfig}
-                projectId={projectId ?? null}
-                worktreeId={effectiveWorktreeId}
-                plain={simple}
-              />
-            </div>
-          )}
+          {composer}
 
           {/*
            * CLI-started sessions in this directory can be adopted instead of creating a
@@ -552,7 +656,7 @@ export function DraftConversationPage() {
               <p className="mb-2 text-xs leading-snug text-ink-faint">
                 {t('draft.cliSessions.description')}
               </p>
-              <div className="flex max-h-72 flex-col gap-1.5 overflow-y-auto">
+              <div className="flex flex-col gap-1.5 pointer-fine:max-h-72 pointer-fine:overflow-y-auto">
                 {cliSessionList.map((session) => (
                   <button
                     key={session.sessionId}
@@ -593,28 +697,9 @@ export function DraftConversationPage() {
         </div>
       </div>
 
-      {voice && blocked === null ? (
-        <Suspense fallback={null}>
-          <VoiceMode
-            target={voice}
-            conversationId={null}
-            projectId={projectId ?? null}
-            title={card?.title ?? t(projectId ? 'draft.title' : 'discussions.new')}
-            state={NO_THREAD}
-            loaded
-            running={createConversation.isPending}
-            activity={null}
-            send={(text, clientMessageId) => send(text, [], [], [], clientMessageId, true)}
-            onInterrupt={() => {}}
-          />
-        </Suspense>
-      ) : null}
+      {voiceMode}
 
-      {projectId && panel.mounted ? (
-        <Suspense fallback={null}>
-          <SidePanel projectId={projectId} open={panel.open} />
-        </Suspense>
-      ) : null}
+      {sidePanel}
     </div>
   )
 }

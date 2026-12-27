@@ -78,7 +78,7 @@ try {
         const errors = []
         page.on('pageerror', (error) => errors.push(error.message))
         await page.goto(`${base}/p/p/c/c`)
-        await page.locator('.sg-conversation-width.opacity-100').waitFor()
+        await page.locator('[data-thread-scroller] .sg-conversation-width:not(.opacity-0)').waitFor()
         await page.getByText(content, { exact: true }).waitFor()
         const before = db.select().from(conversations).get().lastSeq
         const repeated = await context.request.post(`${base}/api/conversations/c/claude-sync`)

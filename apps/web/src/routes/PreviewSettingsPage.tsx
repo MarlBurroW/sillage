@@ -8,6 +8,7 @@ import { useAppSettings, useUpdateAppSettings } from '../lib/app-settings'
 import { PREVIEWS_DOCS_URL, useCheckPreviews, usePreviews } from '../lib/previews'
 import { useTranslate } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
+import { usePhoneLayout } from '../lib/viewport'
 
 /**
  * Preview domain (Server). Previews need hosts of their own, so the admin names a domain whose
@@ -15,6 +16,7 @@ import { useCurrentUser } from '../lib/session'
  */
 export function PreviewSettingsPage() {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data: me } = useCurrentUser()
   const { data: settings } = useAppSettings()
   const { data: previews } = usePreviews()
@@ -45,12 +47,14 @@ export function PreviewSettingsPage() {
         description={t('settings.section.previews.description')}
         hint={t('previewSettings.description')}
         // The setup guide is where this page starts: DNS, certificate and proxy all happen outside Sillage.
-        action={
+        action={phone ? (
+          <a href={PREVIEWS_DOCS_URL} target="_blank" rel="noreferrer" aria-label={t('previewSettings.docs')} className="screen-bar-button"><BookOpen aria-hidden /></a>
+        ) : (
           <a href={PREVIEWS_DOCS_URL} target="_blank" rel="noreferrer" aria-label={t('previewSettings.docs')} title={t('previewSettings.docs')}
             className="surface inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-md border border-line px-3 text-sm font-medium text-ink transition-[border-color] hover:border-line-strong md:h-9 pointer-coarse:h-11">
             <BookOpen size={15} />{t('previewSettings.docs.short')}
           </a>
-        }
+        )}
       />
       <SettingsForm
         title={t('previewSettings.domain.title')}
@@ -63,6 +67,7 @@ export function PreviewSettingsPage() {
       >
         <Field
           label={t('previewSettings.domain.label')}
+          kind="url"
           placeholder="example.com"
           value={domain}
           onChange={(event) => setDomain(event.target.value)}
@@ -79,7 +84,7 @@ export function PreviewSettingsPage() {
                 <div className="min-w-0">
                   <p className="font-medium">{t(`previewSettings.check.${check.data.status}`)}</p>
                   {check.data.status !== 'ok' ? <p className="text-ink-soft">{t(`previewSettings.check.${check.data.status}.fix`, { port: previews?.listenerPort ?? 7318, domain: saved })}</p> : null}
-                  {check.data.url ? <p className="mt-1 break-all font-mono text-[11px] text-ink-faint">{check.data.url}{check.data.detail ? ` · ${check.data.detail}` : ''}</p> : null}
+                  {check.data.url ? <p className="mt-1 break-all font-mono text-2xs text-ink-faint">{check.data.url}{check.data.detail ? ` · ${check.data.detail}` : ''}</p> : null}
                 </div>
               </div>
             ) : check.isPending ? <p className="text-ink-faint">{t('previewSettings.check.running')}</p> : null}

@@ -11,19 +11,21 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import type { GitActionDto, GitBranchDto, GitRemoteBranchDto, GitRepoStatusDto } from '@sillage/protocol'
 import { copyText } from '../../../lib/clipboard'
 import { relativeDate } from '../../../lib/dates'
 import { useNow } from '../../../lib/now'
 import { useGitAction, useGitBranches } from '../../../lib/git'
 import { useTranslate } from '../../../lib/i18n'
+import { fieldAttributes } from '../../../lib/field-kind'
 import {
   Badge,
   Banner,
   Button,
   ConfirmDialog,
   IconButton,
+  ListRow,
   Menu,
   MenuItem,
   MenuSeparator,
@@ -31,7 +33,7 @@ import {
   cx,
 } from '../../ui'
 import { failureNotice, useGitPane } from './context'
-import { Section, useSectionOpen } from './Section'
+import { AloneSection, Section, useSectionOpen } from './Section'
 
 /**
  * Repository branches with create, checkout, merge, and delete. Checkout requires explicit buttons
@@ -45,6 +47,7 @@ export function BranchesSection({ repo }: { repo: GitRepoStatusDto }) {
   useNow()
   const { scope, notify } = useGitPane()
   const [open, toggle] = useSectionOpen('branches', false)
+  const alone = useContext(AloneSection)
   const [creating, setCreating] = useState(false)
   const [remoteOpen, setRemoteOpen] = useState(false)
   const branches = useGitBranches(scope, open)
@@ -135,6 +138,7 @@ export function BranchesSection({ repo }: { repo: GitRepoStatusDto }) {
         </IconButton>
       }
     >
+      {alone && !creating ? <ListRow className="px-4!" icon={<Plus className="text-accent" />} title={t('git.action.newBranch')} disabled={repo.unborn} onClick={() => setCreating(true)} /> : null}
       {creating ? (
         <CreateBranchForm
           repo={repo}
@@ -144,7 +148,7 @@ export function BranchesSection({ repo }: { repo: GitRepoStatusDto }) {
       ) : null}
 
       {branches.isPending ? (
-        <p className="flex items-center gap-1.5 px-2.5 py-2 text-xs text-ink-faint">
+        <p className="flex items-center gap-1.5 px-2.5 py-2 text-xs text-ink-faint phone:px-4 phone:type-14">
           <Loader size={11} className="animate-spin" />
           {t('git.branches.loading')}
         </p>
@@ -157,7 +161,7 @@ export function BranchesSection({ repo }: { repo: GitRepoStatusDto }) {
       ) : null}
 
       {branches.data && local.length === 0 ? (
-        <p className="px-2.5 py-2 text-xs text-ink-faint">{t('git.branches.empty')}</p>
+        <p className="px-2.5 py-2 text-xs text-ink-faint phone:px-4 phone:type-14">{t('git.branches.empty')}</p>
       ) : null}
 
       {local.map((branch) => (
@@ -178,14 +182,14 @@ export function BranchesSection({ repo }: { repo: GitRepoStatusDto }) {
             type="button"
             onClick={() => setRemoteOpen((value) => !value)}
             aria-expanded={remoteOpen}
-            className="flex h-8 w-full items-center gap-1.5 border-b border-line/60 bg-sunken/40 px-2.5 text-left hover:bg-surface-high"
+            className="flex h-8 w-full items-center gap-1.5 border-b border-line/60 bg-sunken/40 px-2.5 text-left hover:bg-surface-high phone:min-h-11 phone:px-4"
           >
             <ChevronRight
               size={12}
               className={cx('shrink-0 text-ink-faint transition-transform', remoteOpen && 'rotate-90')}
             />
-            <span className="text-[0.6875rem] font-medium text-ink-soft">{t('git.branches.remote')}</span>
-            <span className="text-[0.625rem] tabular-nums text-ink-faint">{remote.length}</span>
+            <span className="text-[0.6875rem] font-medium text-ink-soft phone:type-13">{t('git.branches.remote')}</span>
+            <span className="text-[0.625rem] tabular-nums text-ink-faint phone:type-13">{remote.length}</span>
           </button>
           {remoteOpen
             ? remote.map((branch) => (
@@ -260,10 +264,10 @@ function LocalBranchRow({
 
   return (
     <div className="group/branch flex items-center gap-0.5 border-b border-line/60 pr-1 hover:bg-surface-high">
-      <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 pl-2.5">
+      <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 pl-2.5 phone:min-h-12 phone:gap-2.5 phone:pl-4">
         <GitBranch size={12} className={cx('shrink-0', branch.current ? 'text-accent' : 'text-ink-faint')} />
         <span
-          className={cx('min-w-0 truncate text-[0.8125rem]', branch.current ? 'font-medium text-ink' : 'text-ink-soft')}
+          className={cx('min-w-0 truncate text-[0.8125rem] phone:type-15', branch.current ? 'font-medium text-ink' : 'text-ink-soft')}
           title={branch.name}
         >
           {branch.name}
@@ -335,9 +339,9 @@ function RemoteBranchRow({
   const t = useTranslate()
   return (
     <div className="group/branch flex items-center gap-0.5 border-b border-line/60 pr-1 hover:bg-surface-high">
-      <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 pl-5">
+      <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 pl-5 phone:min-h-12 phone:gap-2.5 phone:pl-4">
         <GitBranch size={12} className="shrink-0 text-ink-faint" />
-        <span className="min-w-0 truncate text-[0.8125rem] text-ink-soft" title={branch.name}>
+        <span className="min-w-0 truncate text-[0.8125rem] text-ink-soft phone:type-15" title={branch.name}>
           {branch.name}
         </span>
         <span className="hidden shrink-0 text-[0.625rem] text-ink-faint @min-[26rem]:inline">
@@ -407,25 +411,26 @@ function CreateBranchForm({
 
   return (
     <form
-      className="flex flex-col gap-2 border-b border-line/60 bg-sunken/40 p-2"
+      className="flex flex-col gap-2 border-b border-line/60 bg-sunken/40 p-2 phone:gap-3 phone:px-4 phone:py-3"
       onSubmit={(event) => {
         event.preventDefault()
         submit()
       }}
     >
       <input
+        {...fieldAttributes('code')}
         autoFocus
         value={name}
         onChange={(event) => setName(event.target.value)}
         placeholder={t('worktree.branch.placeholder')}
         aria-label={t('git.branches.create.name')}
-        className="h-8 w-full rounded-md border border-line bg-surface px-2 text-[0.8125rem] text-ink outline-none placeholder:text-ink-faint focus:border-accent"
+        className="h-8 w-full rounded-md border border-line bg-surface px-2 text-[0.8125rem] text-ink phone:h-11 phone:rounded-[12px] phone:px-3 outline-none placeholder:text-ink-faint focus:border-accent"
       />
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-ink-faint">{t('git.branches.create.from')}</span>
         <Select value={from} onChange={setFrom} options={options} className="min-w-32 flex-1" />
       </div>
-      <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+      <label className="flex items-center gap-1.5 text-xs text-ink-soft phone:type-15 phone:min-h-11 phone:gap-2.5">
         <input
           type="checkbox"
           checked={switchTo}

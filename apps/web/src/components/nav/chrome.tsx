@@ -1,24 +1,19 @@
 import { newConversationPath } from '@sillage/protocol'
-import { PanelLeftClose, Plus, X } from 'lucide-react'
-import { createContext, useContext, type ReactNode } from 'react'
+import { PanelLeftClose, Plus } from 'lucide-react'
+import { createContext, useContext, useRef, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useTranslate } from '../../lib/i18n'
+import { useScrollMemory } from '../../lib/scroll-memory'
 import { buttonClass, IconButton } from '../ui'
 
 /** What every column needs from the shell, without threading it through each list. */
-type NavChrome = {
-  /** Persistent navigation beside the page; false for the phone drawer. */
-  wide: boolean
-  /** A destination was chosen: the phone drawer closes. */
-  onNavigate: () => void
-  onFold: () => void
-  onClose: () => void
-}
+export const NavChromeContext = createContext<{ onFold: () => void }>({ onFold: () => {} })
 
-export const NavChromeContext = createContext<NavChrome>({ wide: true, onNavigate: () => {}, onFold: () => {}, onClose: () => {} })
-
-export function useNavChrome(): NavChrome {
-  return useContext(NavChromeContext)
+/** For the list of a column, found again where it was left: a glance at another space unmounts it. */
+export function useColumnScroll(space: string): RefObject<HTMLDivElement | null> {
+  const list = useRef<HTMLDivElement>(null)
+  useScrollMemory(list, `column:${space}`, 'always')
+  return list
 }
 
 /**
@@ -27,16 +22,14 @@ export function useNavChrome(): NavChrome {
  */
 export function ColumnHead({ title, lead, actions }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode }) {
   const t = useTranslate()
-  const { wide, onFold, onClose } = useNavChrome()
+  const { onFold } = useContext(NavChromeContext)
   return (
     <div className="nav-column-head">
       {lead}
       <h2>{title}</h2>
       <span className="nav-column-actions">
         {actions}
-        {wide
-          ? <IconButton size="sm" label={t('shell.column.fold')} onClick={onFold}><PanelLeftClose size={17} /></IconButton>
-          : <IconButton label={t('shell.nav.close')} onClick={onClose}><X size={18} /></IconButton>}
+        <IconButton size="sm" label={t('shell.column.fold')} onClick={onFold}><PanelLeftClose size={17} /></IconButton>
       </span>
     </div>
   )
@@ -44,9 +37,8 @@ export function ColumnHead({ title, lead, actions }: { title: ReactNode; lead?: 
 
 export function NewConversationLink({ projectId }: { projectId: string | null }) {
   const t = useTranslate()
-  const { onNavigate } = useNavChrome()
   return (
-    <NavLink to={newConversationPath(projectId)} onClick={onNavigate} className={buttonClass({ size: 'sm', className: 'nav-new-conversation' })}>
+    <NavLink to={newConversationPath(projectId)} className={buttonClass({ size: 'sm', className: 'nav-new-conversation' })}>
       <Plus size={16} className="shrink-0" />
       <span className="whitespace-normal text-balance">{projectId === null ? t('discussions.new') : t('draft.title')}</span>
     </NavLink>
@@ -61,14 +53,14 @@ export function ColumnHeading({ label, count, tone, link, children }: {
   label: string
   count?: number
   tone?: 'caution'
-  link?: { to: string; current: boolean; onClick?: () => void }
+  link?: { to: string; current: boolean }
   children?: ReactNode
 }) {
   const content = <>{label}{count === undefined ? null : <span className={tone === 'caution' ? 'nav-count nav-count-caution' : 'nav-count'}>{count}</span>}</>
   return (
     <div className="sidebar-sessions-heading">
       {link
-        ? <Link to={link.to} onClick={link.onClick} aria-current={link.current ? 'page' : undefined} className="nav-heading-link">{content}</Link>
+        ? <Link to={link.to} aria-current={link.current ? 'page' : undefined} className="nav-heading-link">{content}</Link>
         : <span>{content}</span>}
       {children}
     </div>

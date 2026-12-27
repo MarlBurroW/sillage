@@ -17,7 +17,7 @@ The panel has a shell for manual checks, and a list of project actions: named co
 2. Click **New terminal**. A shell opens in the conversation's working folder, or in the project folder from a project view.
 3. Type in it. The tab names where the shell is and follows your `cd`: **workspace** for the project folder, otherwise the directory's name (a worktree shows its own).
 
-A terminal keeps running when you close the panel, switch tab or leave the page. A green dot on the tab means the shell is alive, grey that it ended, red that it ended with an error code. A ring around the dot marks output you have not seen yet, and a bell a terminal that rang while you looked elsewhere. Double-click a tab to rename it, drag it to move it (a long press first on a touch screen), and close it with its cross. The order is the project's, the same on every device.
+A terminal keeps running when you close the panel, switch tab or leave the page. A green dot on the tab means the shell is alive, grey that it ended, red that it ended with an error code. A ring around the dot marks output you have not seen yet, and a bell a terminal that rang while you looked elsewhere. Double-click a tab to rename it, drag it to move it, and close it with its cross. On a touch screen, hold a tab to rename or close it or copy its path, and move from there to drag it. The order is the project's, the same on every device.
 
 - A project holds at most 6 terminals. They belong to the project: everyone who can open it sees them, and they are the same on every device.
 - Windows terminals open PowerShell, preferring PowerShell 7 when installed.
@@ -32,6 +32,7 @@ A terminal keeps running when you close the panel, switch tab or leave the page.
 - **Larger text** and **Smaller text** (<kbd>Ctrl</kbd> + <kbd>=</kbd> and <kbd>Ctrl</kbd> + <kbd>-</kbd>, <kbd>Ctrl</kbd> + <kbd>0</kbd> to reset) change the text size on this device.
 - Click a `localhost` address a dev server prints: it opens in the [Preview](previews.md) tab, on that port and page. <kbd>Ctrl</kbd> + click (<kbd>Cmd</kbd> on macOS) opens it in a browser tab instead. Other links open in a new tab. On Server without a preview domain, `localhost` links open in a browser tab.
 - Select an error and click **Send the selection to the agent**: it lands in the composer as a code block.
+- On a touch screen, a tap opens the keyboard and a finger scrolls the history; **Back to the end** returns to the last line. Hold a word to select it: a bar offers **Copy**, **Paste**, **Select all** and **Send to the agent**.
 - On a phone or tablet, a row of keys adds **Esc**, Tab, Ctrl (for the next key you type), Ctrl+C, the arrows, a few symbols, **Paste** and **Copy**.
 
 ## Connection, devices and restarts

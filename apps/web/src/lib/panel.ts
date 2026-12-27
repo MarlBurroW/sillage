@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { PHONE_LAYOUT } from './viewport'
 
 /**
  * Right-side panel state shared outside React. Same structure and rationale as `sidebar.ts`: the
@@ -40,9 +41,10 @@ function defaultWidth(): number {
 let open = localStorage.getItem(OPEN_KEY) === '1'
 /**
  * Where the panel passes over the thread, closed at first, whatever layout the reader keeps: in
- * focus mode, and in a session brought to the foreground of the wall. Neither may overwrite it.
+ * focus mode, in a session brought to the foreground of the wall, and on a phone, where it covers
+ * the whole conversation the app was opened for. The first two never overwrite that layout.
  */
-type PanelOverlayOwner = 'concentration' | 'wall'
+type PanelOverlayOwner = 'concentration' | 'wall' | 'phone'
 const overlayOwners = new Set<PanelOverlayOwner>()
 /** Open state of that overlay, or null where the saved layout applies. */
 let overlayOpen: boolean | null = null
@@ -57,6 +59,16 @@ export function setPanelOverlay(owner: PanelOverlayOwner, active: boolean): void
 }
 let expanded = localStorage.getItem(EXPANDED_KEY) === '1'
 const listeners = new Set<() => void>()
+
+// Before the first render, which would otherwise show the panel for one frame.
+const phoneLayout = window.matchMedia(PHONE_LAYOUT)
+setPanelOverlay('phone', phoneLayout.matches)
+phoneLayout.addEventListener('change', () => {
+  // Resized with the panel in sight: it stays there, in its other shape.
+  const shown = isPanelOpen()
+  setPanelOverlay('phone', phoneLayout.matches)
+  if (shown) setPanelOpen(true)
+})
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
@@ -101,10 +113,10 @@ export function usePanelOpen(): boolean {
 }
 
 /**
- * Opening transition duration; keep in sync with the panel class. Also delays unmounting, which
- * would otherwise remove the panel before its exit animation plays.
+ * How long a closed panel stays mounted, so that its exit plays: longer than its slide (`.sg-side`
+ * in overlays.css) and than the way out left by a finger (`exitTime` in use-sheet-drag.ts).
  */
-export const PANEL_TRANSITION_MS = 200
+export const PANEL_LINGER_MS = 360
 
 /**
  * Panel presence in the document, separate from its open state. It stays mounted while sliding out,
@@ -120,7 +132,7 @@ export function usePanelPresence(): { mounted: boolean; open: boolean } {
       return
     }
 
-    const timer = setTimeout(() => setMounted(false), PANEL_TRANSITION_MS)
+    const timer = setTimeout(() => setMounted(false), PANEL_LINGER_MS)
     return () => clearTimeout(timer)
   }, [open])
 
@@ -131,13 +143,19 @@ export function setPanelOpen(next: boolean): void {
   if (overlayOpen !== null) {
     if (overlayOpen === next) return
     overlayOpen = next
+    // The one panel of a phone: only a launch ignores how it was left.
+    if (overlayOwners.size === 1 && overlayOwners.has('phone')) keepOpen(next)
     for (const listener of listeners) listener()
     return
   }
   if (next === open) return
+  keepOpen(next)
+  for (const listener of listeners) listener()
+}
+
+function keepOpen(next: boolean): void {
   open = next
   localStorage.setItem(OPEN_KEY, next ? '1' : '0')
-  for (const listener of listeners) listener()
 }
 
 export type PanelTab = 'files' | 'git' | 'history' | 'terminals' | 'actions' | 'agents' | 'mcp' | 'card' | 'browser' | 'preview'

@@ -1,5 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { highlight, useHighlighterReady } from '../../lib/highlight'
+import { useLiveHtml } from '../../lib/live-html'
 import { cx } from '../ui'
 
 /**
@@ -19,22 +20,23 @@ export function HighlightedCode({
   className?: string
 }) {
   const ready = useHighlighterReady()
-  // React writes the HTML again for any new object, equal or not. As in Markdown, the same code must
-  // retain its DOM: hundreds of spans to lay out, and the reader's text selection.
   const markup = useMemo(() => {
     const rendered = ready ? highlight(code, language) : null
-    return rendered?.applied ? { __html: rendered.html } : null
+    return rendered?.applied ? rendered.html : null
   }, [ready, code, language])
 
   return (
     <pre className={cx('overflow-x-auto', wrap && 'break-words whitespace-pre-wrap', className)}>
-      {markup ? (
-        // hljs spans use theme tokens from index.css.
-        <code className="hljs" dangerouslySetInnerHTML={markup} />
-      ) : (
+      {markup !== null ? <Highlighted html={markup} /> : (
         // Render as text and let React escape, requiring no manual sanitization.
         <code>{code}</code>
       )}
     </pre>
   )
+}
+
+/** hljs spans, on the theme's tokens (index.css). Hundreds of them: code being written keeps those it has. */
+function Highlighted({ html }: { html: string }) {
+  const element = useRef<HTMLElement>(null)
+  return <code ref={element} className="hljs" dangerouslySetInnerHTML={useLiveHtml(element, html)} />
 }

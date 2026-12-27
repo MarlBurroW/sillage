@@ -4,12 +4,18 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, hashKey, useQuery, type QueryKey } from '@tanstack/react-query'
+import type { ChatStream } from '../src/lib/use-chat-stream'
+import { emptyChatState } from '../src/lib/chat-fold'
 import './helpers/storage'
 
 // The status socket registers its page listeners when its module loads, and several modules below
 // import it: give them a page before loading anything (`localStorage` comes from the helper).
 Object.assign(globalThis, {
-  window: Object.assign(new EventTarget(), { setTimeout, clearTimeout, setInterval, clearInterval }),
+  window: Object.assign(new EventTarget(), {
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    // The panel asks for the layout before the first render.
+    matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
+  }),
   document: Object.assign(new EventTarget(), { visibilityState: 'hidden' }),
 })
 
@@ -214,14 +220,17 @@ function filterFamily(filter: QueryKey): string | undefined {
 test('sending in a personal discussion invalidates the list keyed the way the query is', async () => {
   globalThis.fetch = (async () => new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch
 
+  const stream = { state: emptyChatState(), status: 'idle' } as ChatStream
   const send = async (projectId: string | null) => {
     const client = new QueryClient()
     const actions = render(client, () => {
       // No project: the query the conversation page's worktree board reads keys itself this way.
       useConversations(projectId ?? undefined)
-      return useConversationActions({ conversationId: 'c1', projectId, flushConfig: async () => undefined })
+      return useConversationActions({ conversationId: 'c1', projectId, stream, flushConfig: async () => undefined })
     })
     await actions.send('hello', [], [], [], 'm1')
+    // The outbox delivers behind: the composer does not wait for it.
+    await new Promise((resolve) => setTimeout(resolve, 20))
     const list = client.getQueryCache().find({ queryKey: queryKeys.conversations.ofProject(projectId), exact: true })
     const invalidated = list?.state.isInvalidated
     client.clear()

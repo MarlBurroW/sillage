@@ -100,6 +100,8 @@ try {
       for (const [prefix, word, label] of [['#', 'radar', 'card'], ['@', 'src/ma', 'file']]) {
         await input.fill('voir ')
         await input.press('End')
+        // A phone's field opens under the first press, once: it is still from there.
+        await page.waitForFunction(() => !document.querySelector('.sg-composer-frame')?.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running'))
         // Sample every frame: the field's position and the number of suggestions shown.
         await page.evaluate(() => {
           const field = document.querySelector('textarea:not([hidden])')

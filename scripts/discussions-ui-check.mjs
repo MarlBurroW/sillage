@@ -35,7 +35,8 @@ async function exercise(profile, base, handshake) {
   const page = await context.newPage()
   page.on('pageerror', error => errors.push(`${profile}: ${error.message}`))
   const failures = []
-  page.on('response', response => { if (response.url().includes('/api/') && response.status() >= 500) failures.push(`${response.status()} ${response.url()}`) })
+  // What a CLI answers depends on the machine, which may have none, or none signed in.
+  page.on('response', response => { if (/\/api\/(?!agents\/)/.test(response.url()) && response.status() >= 500) failures.push(`${response.status()} ${response.url()}`) })
   await page.goto(`${base}/discussions/new`)
   await page.getByRole('heading', { name: 'Nouvelle discussion', exact: true }).waitFor()
   assert.equal(await page.getByText('Discussion personnelle · sans projet').count(), 1)
@@ -80,11 +81,8 @@ async function exercise(profile, base, handshake) {
   await page.getByRole('button', { name: 'Continuer avec ce contexte', exact: true }).waitFor()
   await shot(page, `${profile}-continuation`)
   await page.setViewportSize({ width: 390, height: 844 })
-  // Wait for the responsive sidebar transition before measuring or capturing phone content.
-  await page.waitForFunction(() => {
-    const navigation = document.querySelector('aside[aria-hidden="true"]')
-    return navigation && navigation.getBoundingClientRect().right <= 0
-  })
+  // A phone has no side navigation at all: wait for it to go before measuring or capturing the page.
+  await page.locator('aside[aria-label="Navigation"]').waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'Continuer avec ce contexte', exact: true }).scrollIntoViewIfNeeded()
   await page.getByRole('button', { name: 'Continuer avec ce contexte', exact: true }).click({ trial: true })
   assert.ok(await page.getByRole('button', { name: 'Continuer avec ce contexte', exact: true }).evaluate(node => {
@@ -104,21 +102,29 @@ async function exercise(profile, base, handshake) {
   // Phone: navigation, context dialog, project transfer and files stay usable at 390 px.
   await page.setViewportSize({ width: 390, height: 844 })
   await shot(page, `${profile}-phone-thread`)
-  await page.locator('header').getByRole('button', { name: 'Créer un projet', exact: true }).click()
+  await page.locator('[data-session-line] [data-toolbar-more]').click()
+  await page.locator('[data-session-sheet] [data-tool="create-project"]').click()
+  await page.locator('[data-session-sheet]').waitFor({ state: 'detached' })
   await page.getByRole('dialog').waitFor()
   assert.ok(await page.getByRole('dialog').evaluate(node => node.getBoundingClientRect().width <= innerWidth))
   await shot(page, `${profile}-phone-create-project`)
   await page.getByRole('button', { name: 'Fermer', exact: true }).click()
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  // The closed dialog takes its history entry back, a step that would abort this load.
+  await page.waitForTimeout(300)
   await page.goto(`${base}/discussions/memory`)
   await page.getByRole('button', { name: 'Ajouter un souvenir' }).waitFor()
   await shot(page, `${profile}-phone-memory`)
-  await page.locator('[data-navigation-trigger]').click()
-  await startDiscussion.click()
+  // A phone has the list one step up, and starts a discussion from its round button.
+  await page.locator('[data-back]').first().click()
+  await page.waitForURL('**/discussions')
+  await page.locator(`[data-phone-session="${session.id}"]`).waitFor()
+  await shot(page, `${profile}-phone-list`)
+  await page.locator('[data-new-conversation]').click()
   await page.waitForURL('**/discussions/new')
-  await page.locator('aside[aria-hidden="true"]').waitFor({ state: 'attached' })
   await json(await context.request.delete(`${base}/api/conversations/${session.id}`))
   await page.goto(`${base}/discussions/files`)
-  await page.getByRole('button', { name: session.title, exact: true }).click()
+  await page.locator('main').getByRole('link').filter({ hasText: session.title }).click()
   await page.getByText('idea.md', { exact: true }).first().waitFor()
   assert.ok(await page.getByText('idea.md', { exact: true }).first().evaluate(node => { const r = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }))
   await shot(page, `${profile}-phone-files`)
@@ -126,8 +132,23 @@ async function exercise(profile, base, handshake) {
   await page.getByText('idea.md', { exact: true }).first().click()
   await page.getByText(/Un carnet de lecture personnel/).waitFor()
   await shot(page, `${profile}-phone-editor`)
+  const tree = page.locator('[role=treeitem]').filter({ hasText: 'idea.md' })
   await page.getByRole('button', { name: "Afficher l'arborescence", exact: true }).click()
-  await page.getByText('idea.md', { exact: true }).first().waitFor()
+  await tree.waitFor()
+  // A file is a step into its folder: Back closes it, then leaves for the list of folders, as the chevron does.
+  await tree.click()
+  await page.getByText(/Un carnet de lecture personnel/).waitFor()
+  await page.goBack()
+  await tree.waitFor()
+  await tree.click()
+  await page.getByText(/Un carnet de lecture personnel/).waitFor()
+  await page.locator('[data-back]:visible').click()
+  await tree.waitFor()
+  // The file gives its history entry back a moment after it closes.
+  await page.waitForFunction(() => !history.state?.sg?.depth)
+  await page.goBack()
+  await page.locator('main').getByRole('link').filter({ hasText: session.title }).waitFor()
+  assert.equal(new URL(page.url()).search, '')
   assert.deepEqual(failures, [])
   await context.close()
   console.log(`${profile}: discussion, personal memory, explicit project transfer, retained folder, desktop and phone passed`)

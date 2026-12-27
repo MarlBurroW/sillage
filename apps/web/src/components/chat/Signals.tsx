@@ -18,7 +18,7 @@ import { cx } from '../ui'
  * surfaces. Add signals here and in buildSignals to expose them everywhere.
  */
 
-const ICONS: Record<SignalKind, LucideIcon> = {
+export const SIGNAL_ICONS: Record<SignalKind, LucideIcon> = {
   running: Bot,
   subagents: Bot,
   background: Waves,
@@ -32,14 +32,14 @@ const ICONS: Record<SignalKind, LucideIcon> = {
 }
 
 /** Colors belong to families, never individual signals: the palette rule. */
-const TEXT: Record<SignalFamily, string> = {
+export const SIGNAL_TEXT: Record<SignalFamily, string> = {
   working: 'text-accent',
   scheduled: 'text-loop',
   awaiting: 'text-caution',
   broken: 'text-critical',
 }
 
-const DOT: Record<SignalFamily, string> = {
+export const SIGNAL_DOT: Record<SignalFamily, string> = {
   working: 'bg-accent',
   scheduled: 'bg-loop',
   awaiting: 'bg-caution',
@@ -55,7 +55,7 @@ function pulses(signal: Signal): boolean {
 }
 
 export function SignalChip({ signal, onClick }: { signal: Signal; onClick?: () => void }) {
-  const Icon = ICONS[signal.kind]
+  const Icon = SIGNAL_ICONS[signal.kind]
   const content = (
     <>
       <Icon size={11} className={cx('shrink-0', pulses(signal) && 'animate-pulse')} />
@@ -64,7 +64,7 @@ export function SignalChip({ signal, onClick }: { signal: Signal; onClick?: () =
   )
   const className = cx(
     'flex min-w-0 shrink items-center gap-1.5 text-[0.6875rem] font-medium',
-    TEXT[signal.family],
+    SIGNAL_TEXT[signal.family],
   )
   const title = signal.detail || signal.label
 
@@ -87,7 +87,7 @@ export function SignalChip({ signal, onClick }: { signal: Signal; onClick?: () =
  * Signals with detail destinations: Agents panel already lists subagent threads and background
  * work. Other signals have nothing beyond tooltips.
  */
-const OPENS_PANEL = new Set<SignalKind>(['subagents', 'background'])
+export const OPENS_PANEL = new Set<SignalKind>(['subagents', 'background'])
 
 /** Signal row renders nothing when empty instead of a blank line. */
 export function SignalRow({
@@ -121,7 +121,7 @@ export function SignalDot({ signal }: { signal: Signal }) {
     <span
       aria-label={signal.label}
       title={signal.detail || signal.label}
-      className={cx('size-1.5 rounded-full', DOT[signal.family], pulses(signal) && 'animate-pulse')}
+      className={cx('size-1.5 rounded-full', SIGNAL_DOT[signal.family], pulses(signal) && 'animate-pulse')}
     />
   )
 }

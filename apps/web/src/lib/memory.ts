@@ -53,7 +53,7 @@ export function memoryDescription(content: string): string | null {
 
 
 /** Bound list height without hiding search matches in notes outside the current page. */
-export function useMemoryBrowser(files: MemoryFileDto[] = []) {
+export function useMemoryBrowser(files: MemoryFileDto[] = [], perPage = 12) {
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const matches = useMemo(() => {
@@ -61,7 +61,7 @@ export function useMemoryBrowser(files: MemoryFileDto[] = []) {
     const needle = normalize(query.trim())
     return needle ? files.filter((file) => normalize(`${file.file}\n${file.content}`).includes(needle)) : files
   }, [files, query])
-  const pages = Math.max(1, Math.ceil(matches.length / 12))
+  const pages = Math.max(1, Math.ceil(matches.length / perPage))
   const current = Math.min(page, pages - 1)
   return {
     query,
@@ -70,6 +70,6 @@ export function useMemoryBrowser(files: MemoryFileDto[] = []) {
     pages,
     setPage,
     count: matches.length,
-    files: matches.slice(current * 12, (current + 1) * 12),
+    files: perPage === Infinity ? matches : matches.slice(current * perPage, (current + 1) * perPage),
   }
 }

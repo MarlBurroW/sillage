@@ -52,7 +52,7 @@ export function RemoteAccessCard() {
       <SettingsRow
         icon={<Radio size={16} />}
         title={<>
-          <span className="truncate">{t('remoteAccess.toggle.title')}</span>
+          <span className="min-w-0">{t('remoteAccess.toggle.title')}</span>
           {running ? <Badge tone="positive">{t('remoteAccess.tailscale.connected')}</Badge> : null}
         </>}
         hintLabel={t('remoteAccess.toggle.title')}

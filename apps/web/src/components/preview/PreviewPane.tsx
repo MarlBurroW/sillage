@@ -1,4 +1,4 @@
-import { Copy, Crosshair, ExternalLink, MonitorPlay, RotateCw, Share2 } from 'lucide-react'
+import { Copy, Crosshair, Ellipsis, ExternalLink, MonitorPlay, RotateCw, Share2, Square } from 'lucide-react'
 import { prefillComposer } from '../../lib/composer-ref'
 import { describePicked, useElementPicker } from '../../lib/element-picker'
 import { copyText } from '../../lib/clipboard'
@@ -7,12 +7,14 @@ import { StopPreviewButton } from './StopPreviewButton'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { PreviewTargetDto } from '@sillage/protocol'
-import { PREVIEWS_DOCS_URL, useOpenPreview, useOpenPreviewInTab, usePreviews } from '../../lib/previews'
+import { PREVIEWS_DOCS_URL, useOpenPreview, useOpenPreviewInTab, usePreviews, useStopPreview } from '../../lib/previews'
 import { usePanelPreviewRequest } from '../../lib/panel'
 import { useTranslate } from '../../lib/i18n'
 import { useCurrentUser } from '../../lib/session'
+import { fieldAttributes } from '../../lib/field-kind'
 import { PanelEmptyState } from '../panel/PanelEmptyState'
-import { Banner, Button, EmptyState, IconButton, Select } from '../ui'
+import { PanelPage, usePhonePanel } from '../phone/PanelPage'
+import { Banner, Button, EmptyState, IconButton, Menu, MenuItem, ScreenButton, Select } from '../ui'
 
 /** Ports of this project's dev servers, the conversation's own first. */
 export function projectTargets(targets: PreviewTargetDto[], projectId: string | undefined, conversationId: string | undefined): PreviewTargetDto[] {
@@ -41,6 +43,8 @@ export function PreviewPane({ projectId, conversationId }: { projectId?: string;
   const [copied, setCopied] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [stopError, setStopError] = useState<string | null>(null)
+  const phone = usePhonePanel() !== null
+  const stop = useStopPreview()
 
   const chosen = port ?? targets[0]?.port ?? null
   const chosenTarget = targets.find((target) => target.port === chosen)
@@ -72,21 +76,25 @@ export function PreviewPane({ projectId, conversationId }: { projectId?: string;
 
   if (data?.mode === 'unconfigured') {
     return (
+      <PanelPage title={t('panel.tab.preview')}>
       <PanelEmptyState>
         <EmptyState icon={<MonitorPlay size={22} />} title={t('preview.unconfigured.title')} description={t(me?.isAdmin ? 'preview.unconfigured.admin' : 'preview.unconfigured.member')} />
         {me?.isAdmin ? <Link to="/settings/apercus" className="text-sm text-accent hover:underline">{t('preview.unconfigured.link')}</Link> : null}
         <a href={PREVIEWS_DOCS_URL} target="_blank" rel="noreferrer" className="text-sm text-accent hover:underline">{t('preview.unconfigured.docs')}</a>
       </PanelEmptyState>
+      </PanelPage>
     )
   }
 
   const direct = data?.mode === 'direct'
   if (chosen === null) {
     return (
+      <PanelPage title={t('panel.tab.preview')}>
       <PanelEmptyState>
         <EmptyState icon={<MonitorPlay size={22} />} title={t('preview.empty.title')} description={t('preview.empty.description')} />
         {direct ? <ManualPort value={manual} onChange={setManual} onOpen={(value) => setPort(value)} /> : null}
       </PanelEmptyState>
+      </PanelPage>
     )
   }
 
@@ -95,26 +103,46 @@ export function PreviewPane({ projectId, conversationId }: { projectId?: string;
     open.mutate({ port: chosen, path: chosenPath })
   }
 
+  const copyAddress = () => {
+    if (frame) void copyText(frame.address).then((ok) => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 1500) } })
+  }
+  const choice = (
+    <Select<string>
+      className="min-w-0 flex-1"
+      placeholder={t('preview.port')}
+      value={String(chosen)}
+      onChange={(value) => setPort(Number(value))}
+      options={[...targets.map((target) => ({ value: String(target.port), label: `:${target.port} · ${target.title ?? target.label}`, hint: target.conversationTitle ?? target.command ?? undefined })),
+        ...(targets.some((target) => target.port === chosen) ? [] : [{ value: String(chosen), label: `:${chosen}` }])]}
+    />
+  )
+
   return (
+    <PanelPage title={t('panel.tab.preview')} detail={frame ? <span className="truncate font-mono">{frame.address}</span> : null}
+      row={targets.length > 1 ? <div className="px-3 pb-2">{choice}</div> : null}
+      actions={<>
+        <ScreenButton label={t('preview.reload')} onClick={() => setReloads((count) => count + 1)}><RotateCw aria-hidden /></ScreenButton>
+        <Menu trigger={<ScreenButton label={t('toolbar.more')}><Ellipsis aria-hidden /></ScreenButton>}>
+          <MenuItem icon={<ExternalLink size={14} />} disabled={openTab.pending} onSelect={() => openTab.open(chosen, chosenPath)}>{t('preview.openTab')}</MenuItem>
+          <MenuItem icon={<Copy size={14} />} disabled={!frame} onSelect={copyAddress}>{t('preview.copy')}</MenuItem>
+          {pickable ? <MenuItem icon={<Crosshair size={14} />} onSelect={togglePicking}>{t(picking ? 'preview.pick.stop' : 'preview.pick')}</MenuItem> : null}
+          {data?.mode === 'proxy' ? <MenuItem icon={<Share2 size={14} />} onSelect={() => setSharing(true)}>{t('preview.share')}</MenuItem> : null}
+          {chosenTarget?.stopId ? <MenuItem icon={<Square size={14} />} tone="critical" disabled={stop.isPending} onSelect={() => {
+            setStopError(null)
+            stop.mutate(chosenTarget, { onSuccess: () => setPort(null), onError: (error) => setStopError(error.message) })
+          }}>{t('preview.stop')}</MenuItem> : null}
+        </Menu>
+      </>}>
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-col gap-1.5 border-b border-line px-2 py-1.5">
+      {phone ? null : <div className="flex shrink-0 flex-col gap-1.5 border-b border-line px-2 py-1.5">
         <div className="flex items-center gap-1">
-          {targets.length > 0 ? (
-            <Select<string>
-              className="min-w-0 flex-1"
-              placeholder={t('preview.port')}
-              value={String(chosen)}
-              onChange={(value) => setPort(Number(value))}
-              options={[...targets.map((target) => ({ value: String(target.port), label: `:${target.port} · ${target.title ?? target.label}`, hint: target.conversationTitle ?? target.command ?? undefined })),
-                ...(targets.some((target) => target.port === chosen) ? [] : [{ value: String(chosen), label: `:${chosen}` }])]}
-            />
-          ) : <span className="flex-1 px-1 font-mono text-xs text-ink-soft">:{chosen}</span>}
+          {targets.length > 0 ? choice : <span className="flex-1 px-1 font-mono text-xs text-ink-soft">:{chosen}</span>}
           <IconButton label={t('preview.reload')} size="sm" onClick={() => setReloads((count) => count + 1)}><RotateCw size={14} /></IconButton>
           <IconButton label={t('preview.openTab')} size="sm" disabled={openTab.pending} onClick={() => openTab.open(chosen, chosenPath)}>
             <ExternalLink size={15} />
           </IconButton>
           <IconButton label={copied ? t('preview.copied') : t('preview.copy')} size="sm" disabled={!frame}
-            onClick={() => { if (frame) void copyText(frame.address).then((ok) => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 1500) } }) }}>
+            onClick={copyAddress}>
             <Copy size={14} />
           </IconButton>
           {pickable ? (
@@ -131,8 +159,8 @@ export function PreviewPane({ projectId, conversationId }: { projectId?: string;
               clear forgotten demos one after another. */}
           {chosenTarget ? <StopPreviewButton target={chosenTarget} onStopped={() => setPort(null)} onError={setStopError} /> : null}
         </div>
-        {frame ? <p className="truncate px-1 font-mono text-[11px] text-ink-faint" title={frame.address}>{frame.address}</p> : null}
-      </div>
+        {frame ? <p className="truncate px-1 font-mono text-2xs text-ink-faint" title={frame.address}>{frame.address}</p> : null}
+      </div>}
       {picking ? <Banner tone="info">{t('preview.pick.banner')}</Banner> : null}
       {stopError ? <div className="p-3"><Banner tone="critical">{stopError}</Banner></div> : null}
       {open.error ? (
@@ -155,6 +183,7 @@ export function PreviewPane({ projectId, conversationId }: { projectId?: string;
         ) : <p className="m-auto text-xs text-ink-faint">{t('preview.loading')}</p>}
       </div>
     </div>
+    </PanelPage>
   )
 }
 
@@ -166,9 +195,9 @@ function ManualPort({ value, onChange, onOpen }: { value: string; onChange: (val
   return (
     <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (valid) onOpen(port) }}>
       <input
+        {...fieldAttributes('number')}
         aria-label={t('preview.manual')}
         placeholder="5173"
-        inputMode="numeric"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className="h-9 w-24 rounded-md border border-line bg-sunken px-2 font-mono text-sm focus:border-accent focus:outline-none"

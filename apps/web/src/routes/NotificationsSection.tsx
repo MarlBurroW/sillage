@@ -28,7 +28,7 @@ export function NotificationsSection() {
       {/* Pushes to the devices only: the toasts in the open app keep their own switches below. */}
       <FeatureSwitch id="phoneNotifications" />
       {webPush ? (
-        <Tabs label={t('settings.section.notifications')} pinned={false} value={tab} onChange={setTab}
+        <Tabs label={t('settings.section.notifications')} pinned="phone" value={tab} onChange={setTab}
           tabs={[{ value: 'alerts', label: t('settings.notifications.tab.alerts') }, { value: 'devices', label: t('settings.notifications.tab.devices') }]}>
           {tab === 'alerts' ? <NotificationAlerts onDevices={() => setTab('devices')} /> : <PushDevices />}
         </Tabs>

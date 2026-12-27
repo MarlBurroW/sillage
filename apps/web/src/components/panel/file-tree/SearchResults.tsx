@@ -22,13 +22,13 @@ export function ContentResults({ scope, query, actions }: { scope: string; query
   }
   if (isPending) {
     return (
-      <p className="flex items-center gap-1.5 px-2 py-1.5 text-xs text-ink-faint">
+      <p className="flex items-center gap-1.5 px-2 py-1.5 text-xs text-ink-faint phone:px-3.5 phone:type-14">
         <Loader size={11} className="animate-spin" />
         {t('filetree.search.loading')}
       </p>
     )
   }
-  if (data.files.length === 0) return <p className="px-2 py-1.5 text-xs text-ink-faint">{t('filetree.content.empty')}</p>
+  if (data.files.length === 0) return <p className="px-2 py-1.5 text-xs text-ink-faint phone:px-3.5 phone:type-14">{t('filetree.content.empty')}</p>
 
   return (
     <ul aria-label={t('filetree.content.results')}>
@@ -36,7 +36,7 @@ export function ContentResults({ scope, query, actions }: { scope: string; query
         const slash = file.path.lastIndexOf('/')
         return (
           <li key={file.path} className="pb-1">
-            <div className="flex min-w-0 items-center gap-1.5 px-2 pt-1 text-[0.75rem]" title={file.path}>
+            <div className="flex min-w-0 items-center gap-1.5 px-2 pt-1 text-[0.75rem] phone:px-3.5 phone:pt-3 phone:type-14" title={file.path}>
               <img src={fileIconUrl(file.path.slice(slash + 1), false)} alt="" aria-hidden className="size-4 shrink-0" />
               <span className="shrink-0 text-ink-soft">{file.path.slice(slash + 1)}</span>
               <span className="min-w-0 truncate text-ink-faint">{slash > 0 ? file.path.slice(0, slash) : ''}</span>
@@ -51,7 +51,7 @@ export function ContentResults({ scope, query, actions }: { scope: string; query
                       requestReveal(scope, file.path, { line: match.line, column: match.column, length: match.length })
                       actions.open(file.path, true)
                     }}
-                    className="flex w-full min-w-0 items-baseline gap-2 py-0.5 pr-2 pl-7 text-left font-mono text-[0.75rem] hover:bg-surface-high focus-visible:-outline-offset-2"
+                    className="flex w-full min-w-0 items-baseline gap-2 py-0.5 pr-2 pl-7 text-left font-mono text-[0.75rem] phone:min-h-11 phone:items-center phone:pl-3.5 phone:type-14 hover:bg-surface-high focus-visible:-outline-offset-2"
                   >
                     <span className="w-7 shrink-0 text-right text-ink-faint">{match.line}</span>
                     <span className="min-w-0 truncate whitespace-pre text-ink-soft">
@@ -96,7 +96,7 @@ export function SearchResults({
 
   if (isPending) {
     return (
-      <p className="flex items-center gap-1.5 px-2 py-1.5 text-xs text-ink-faint">
+      <p className="flex items-center gap-1.5 px-2 py-1.5 text-xs text-ink-faint phone:px-3.5 phone:type-14">
         <Loader size={11} className="animate-spin" />
         {t('filetree.search.loading')}
       </p>
@@ -104,7 +104,7 @@ export function SearchResults({
   }
 
   if (data.entries.length === 0) {
-    return <p className="px-2 py-1.5 text-xs text-ink-faint">{t('filetree.search.empty')}</p>
+    return <p className="px-2 py-1.5 text-xs text-ink-faint phone:px-3.5 phone:type-14">{t('filetree.search.empty')}</p>
   }
 
   return (
@@ -113,8 +113,8 @@ export function SearchResults({
         <li key={entry.path} role="none">
           <EntryRow entry={entry} actions={actions}>
             <span className="flex min-w-0 flex-1 flex-col text-left leading-tight">
-              <span className="truncate text-[0.8125rem] text-ink-soft">{entry.name}</span>
-              <span className="truncate text-[0.6875rem] text-ink-faint">{entry.path}</span>
+              <span className="truncate text-[0.8125rem] text-ink-soft phone:type-16">{entry.name}</span>
+              <span className="truncate text-[0.6875rem] text-ink-faint phone:type-13">{entry.path}</span>
             </span>
           </EntryRow>
         </li>

@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
-interface CardDraft {
+export interface CardDraft {
   title: string
   description: string
 }

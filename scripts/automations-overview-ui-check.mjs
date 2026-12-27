@@ -9,7 +9,7 @@ import { pinRailEntries } from './checks/toolbar.mjs'
  * project, the page's project filter, a task's own page kept in that space, the project's view
  * filtered with its way to all of them, the address notifications use for a scheduled task (it
  * used to say the automation no longer existed), creating from the column in a chosen project,
- * the palette leading to the task, and the phone drawer. Personal automations (card:342) head the
+ * the palette leading to the task, and the phone. Personal automations (card:342) head the
  * column and the page in a group of their own, have their filter, are created from the same menu
  * outside every project, and keep their page in the space. No agent runs: tasks are cron-dated.
  */
@@ -167,36 +167,28 @@ try {
   await page.waitForURL(`**/automations/${notes.id}`)
   await main.locator('[data-schedule="Revue de mes notes"]').waitFor()
 
-  // On a phone, the drawer lists the space beside its rail; a row closes it on the task.
+  // On a phone, the space is a list: a row opens the task, and the chevron comes back.
   const phone = await stack.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const mobile = await phone.newPage()
   mobile.setDefaultTimeout(15_000)
   await mobile.goto('/automations')
   await mobile.locator('main [data-automation-group="Nimbus"]').waitFor()
-  // One way to the drawer: the page's own header, not the shell's generic bar above it.
-  assert.equal(await mobile.locator('[data-navigation-trigger]').count(), 1)
+  // The root of a space: the bar under it, and nothing to go back to.
+  await mobile.locator('[data-bottom-bar-root]').waitFor()
+  assert.equal(await mobile.locator('[data-back]').count(), 0)
   // The header's controls stay on screen: the page clips its overflow, so measure them.
-  for (const control of [mobile.locator('main header').getByRole('button', { name: t('schedule.new'), exact: true }), mobile.locator('main header').getByRole('combobox')]) {
+  for (const name of ['schedule.new', 'schedule.filter']) {
+    const control = mobile.locator('main [data-screen-header]').getByRole('button', { name: t(name), exact: true })
     const box = await control.boundingBox()
     assert.ok(box && box.x >= 0 && box.x + box.width <= 390 + 1, 'a header control leaves the phone screen')
   }
-  // The drawer slides: shots wait until it stands still.
-  const drawerAt = (left) => mobile.waitForFunction((target) => {
-    const aside = document.querySelector('[data-nav-rail]')?.closest('aside')
-    return aside && Math.abs(aside.getBoundingClientRect().left - target) < 1
-  }, left)
-  await mobile.locator('[data-navigation-trigger]').first().click()
-  const drawerColumn = mobile.locator('[data-sidebar-automations]')
-  await drawerColumn.waitFor()
-  await drawerAt(0)
-  await mobile.screenshot({ path: join(shots, 'phone-drawer.png') })
-  await drawerColumn.locator('[data-automation="CLI release watch"]').click()
+  await mobile.screenshot({ path: join(shots, 'phone-list.png') })
+  await mobile.locator('main').getByText('CLI release watch', { exact: true }).first().tap()
   await mobile.waitForURL(`**/automations/${watch.id}`)
-  // The drawer slides away rather than unmounting: the page behind it stops being inert.
-  await mobile.locator('.app-main:not([inert])').waitFor()
+  // The row it came from has the same name, and stays until the page is drawn.
+  await mobile.locator('main [data-back]').waitFor()
   await mobile.locator('main [data-schedule="CLI release watch"]').waitFor()
-  await drawerAt(-390)
-  assert.equal(await mobile.locator('[data-navigation-trigger]').count(), 1)
+  assert.equal(await mobile.locator('[data-back]').count(), 1, 'One way back')
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'nothing overflows the phone width')
   await mobile.screenshot({ path: join(shots, 'phone-task.png') })
   await phone.close()

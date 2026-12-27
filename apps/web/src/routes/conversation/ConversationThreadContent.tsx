@@ -7,6 +7,7 @@ import { HeldSessionMessages } from '../../components/chat/HeldSessionMessages'
 import { NewsTicker } from '../../components/chat/NewsTicker'
 import { PromptSuggestion } from '../../components/chat/PromptSuggestion'
 import { QueuedMessages } from '../../components/chat/QueuedMessages'
+import { UnconfirmedThread } from '../../components/chat/RequestCard'
 import { TurnActivity } from '../../components/chat/TurnActivity'
 import { PreviewActivity } from '../../components/preview/PreviewActivity'
 import { Banner, EmptyState, cx } from '../../components/ui'
@@ -19,7 +20,7 @@ import type { ChatStream } from '../../lib/use-chat-stream'
 import { WorkflowTasksContext, type workflowTasksByToolCall } from '../../lib/workflows'
 
 /** The thread's column. The wall lays a card's rows out in it too, to know where each one is going. */
-export const THREAD_COLUMN = 'sg-conversation-content mx-auto flex sg-conversation-width flex-col gap-3 p-3 md:p-6 @min-[40rem]:px-12'
+export const THREAD_COLUMN = 'sg-conversation-content mx-auto flex sg-conversation-width flex-col gap-3 p-3 phone:px-4 md:p-6 @min-[40rem]:px-12'
 
 /** Everything inside the scrolling thread: banners, earlier-history button, rows and live activity. */
 export function ConversationThreadContent({
@@ -34,7 +35,6 @@ export function ConversationThreadContent({
   view,
   showEarlier,
   workflowTasks,
-  mayCollapseTools,
   revealTools,
   isOwner,
   canSteer,
@@ -57,7 +57,6 @@ export function ConversationThreadContent({
   view: ThreadWindow
   showEarlier: () => void
   workflowTasks: ReturnType<typeof workflowTasksByToolCall>
-  mayCollapseTools: boolean
   revealTools: boolean
   isOwner: boolean
   canSteer: boolean
@@ -77,7 +76,8 @@ export function ConversationThreadContent({
     <div
       className={cx(
         THREAD_COLUMN,
-        placed ? 'opacity-100 transition-opacity duration-200' : 'opacity-0',
+        // A thread already here is not made to appear: it was read a moment ago.
+        !placed ? 'opacity-0' : stream.instant ? null : 'transition-opacity duration-200',
       )}
     >
       {stream.error ? <Banner>{stream.error}</Banner> : null}
@@ -98,6 +98,7 @@ export function ConversationThreadContent({
       {view.hidden > 0 || stream.hasMore ? (
         <button
           type="button"
+          data-thread-head
           onClick={showEarlier}
           disabled={stream.loadingOlder}
           className={cx(
@@ -114,23 +115,25 @@ export function ConversationThreadContent({
         </button>
       ) : null}
 
-      <WorkflowTasksContext.Provider value={workflowTasks}>
-        <ChatThread
-          rows={view.rows}
-          mayCollapseTools={mayCollapseTools}
-          revealTools={revealTools}
-          conversationId={conversationId}
-          canDecide={isOwner}
-          agentSessionId={stream.state.agentSessionId}
-          onFork={isOwner && !forking ? onFork : undefined}
-          flashedId={flashed}
-          anchors={turnAnchors}
-          checkpoints={stream.state.checkpoints}
-          onShowChanges={(checkpoint) => showCheckpoint(checkpoint.key)}
-          reviewOf={(checkpoint) => review({ scope: 'turn', turnKey: checkpoint.key })}
-          onRestoreCheckpoint={isOwner && !stream.state.turnRunning ? (checkpoint, undo) => onRestoreCheckpoint({ checkpoint, undo }) : undefined}
-        />
-      </WorkflowTasksContext.Provider>
+      <UnconfirmedThread.Provider value={isOwner && !stream.confirmed}>
+        <WorkflowTasksContext.Provider value={workflowTasks}>
+          <ChatThread
+            rows={view.rows}
+            revealTools={revealTools}
+            turnRunning={stream.state.turnRunning}
+            conversationId={conversationId}
+            canDecide={isOwner && stream.confirmed}
+            agentSessionId={stream.state.agentSessionId}
+            onFork={isOwner && !forking ? onFork : undefined}
+            flashedId={flashed}
+            anchors={turnAnchors}
+            checkpoints={stream.state.checkpoints}
+            onShowChanges={(checkpoint) => showCheckpoint(checkpoint.key)}
+            reviewOf={(checkpoint) => review({ scope: 'turn', turnKey: checkpoint.key })}
+            onRestoreCheckpoint={isOwner && !stream.state.turnRunning ? (checkpoint, undo) => onRestoreCheckpoint({ checkpoint, undo }) : undefined}
+          />
+        </WorkflowTasksContext.Provider>
+      </UnconfirmedThread.Provider>
 
       {activity && !concentration ? <TurnActivity label={activity} /> : null}
       <BrowserActivity conversationId={conversationId} />
@@ -143,6 +146,7 @@ export function ConversationThreadContent({
         messages={stream.state.queued}
         canCancel={isOwner}
         canSteer={canSteer}
+        running={stream.state.turnRunning}
       />
 
       <HeldSessionMessages

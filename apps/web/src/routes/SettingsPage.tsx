@@ -1,6 +1,6 @@
 import { AppWindow, Archive, AudioLines, Bell, BookOpen, Bot, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, Terminal, TimerReset, ToggleRight, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { useMemo, useState, type ReactNode } from 'react'
+import { NavLink, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import { agentKindSchema, cliSettingsPath, foldForMatch, VOICE_PROVIDER_IDS, VOICE_PROVIDERS, type AgentKind, type CliSettingsTab, type InstanceCapabilities } from '@sillage/protocol'
@@ -8,11 +8,18 @@ import { useInstance } from '../lib/instance'
 import { useCurrentUser } from '../lib/session'
 import { availabilityOf, cliNeedsUpdate, useAgentAvailability } from '../lib/agents'
 import { CLI_PAGE_LAYOUT } from '../lib/cli-settings'
+import { queryKeys } from '../lib/query-keys'
 import { useVersionInfo } from '../lib/system'
+import { useAnswered } from '../lib/use-answered'
 import { UpdateDot } from '../components/UpdateDot'
 import { AGENT_LABELS, AGENT_META, AgentIcon } from '../components/AgentIcon'
-import { useMediaQuery } from '../lib/viewport'
-import { Field, IconButton, cx } from '../components/ui'
+import { useMediaQuery, usePhoneLayout } from '../lib/viewport'
+import { PhoneSettings } from '../components/phone/PhoneSettings'
+import { SettingsBarContext, SettingsHeader } from '../components/settings/SettingsKit'
+import { Field, IconButton, Screen, ScrollArea, cx } from '../components/ui'
+import { useKeptContent } from '../components/ui/KeptContent'
+import { PageTabsContext } from '../components/ui/page-tabs'
+import { LoadingStatus, Skeleton } from '../components/ui/Loading'
 
 /**
  * Settings grouped by category.
@@ -22,13 +29,14 @@ import { Field, IconButton, cx } from '../components/ui'
  *
  * Two layouts share one route tree. On large screens the list occupies a left column beside the
  * section. On touch screens the list is the page: `/settings` shows it alone; opening a
- * category replaces it with a back link. This familiar list-detail pattern avoids squeezing a
- * navigation column into insufficient width.
+ * category replaces it, with a way back. This familiar list-detail pattern avoids squeezing a
+ * navigation column into insufficient width. A phone draws both as screens of its own
+ * (`PhoneSettings`, `PhoneSection`).
  *
  * Groups are headings, not disclosure buttons: the list is short enough to scroll, and folding
  * hid where a category lived behind a click, which is what the user came to find out.
  */
-type Section = SectionName & {
+export type Section = SectionName & {
   to: string
   group: 'personal' | 'agents' | 'workspace' | 'administration' | 'about'
   /** The CLI a per-CLI page belongs to: its entry carries that CLI's update dot. */
@@ -296,6 +304,22 @@ const GROUP_ICONS: Record<Section['group'], ReactNode> = {
   about: null,
 }
 
+/** A section whose code is on its way: its title is known already, the rest shows only if it takes time. */
+export function SettingsSectionLoading() {
+  const t = useTranslate()
+  const { pathname } = useLocation()
+  const section = SECTIONS.find((entry) => pathname.endsWith(`/${entry.to}`))
+  return (
+    <div className="flex flex-col gap-4" data-page-loading>
+      <SettingsHeader title={section ? sectionLabel(section, t) : t('settings.title')} />
+      <LoadingStatus label={t('project.loading')} className="sg-late">
+        <Skeleton className="h-32 w-full rounded-xl" />
+        <Skeleton className="mt-4 h-20 w-full rounded-xl" />
+      </LoadingStatus>
+    </div>
+  )
+}
+
 export function SettingsLayout() {
   const t = useTranslate()
   const { data: user } = useCurrentUser()
@@ -307,6 +331,7 @@ export function SettingsLayout() {
     return entry !== undefined && cliNeedsUpdate(entry)
   }
   const { pathname } = useLocation()
+  const [params] = useSearchParams()
   const { data: instance } = useInstance()
   const sections = visibleSections(Boolean(user?.isAdmin), instance?.capabilities)
   const [query, setQuery] = useState('')
@@ -319,24 +344,48 @@ export function SettingsLayout() {
   // Keep list/detail until the app sidebar leaves enough room for a second navigation column.
   // Must match Tailwind `lg:`, which controls both layouts.
   const wide = useMediaQuery('(min-width: 64rem)')
+  const phone = usePhoneLayout()
+  const updates = (section: Section) => (section.to === 'a-propos' && versionInfo?.updateAvailable === true) || cliToUpdate(section.agent)
+  const { place, keep } = useKeptContent()
+  const [bar, setBar] = useState<HTMLElement | null>(null)
+  const [tabs, setTabs] = useState<HTMLElement | null>(null)
+  const header = useMemo(() => ({ bar, tabs: setTabs }), [bar])
+  const row = useMemo(() => ({ node: tabs }), [tabs])
+  // The section is the same one in both layouts: what it holds survives going from one to the other.
+  const framed = (frame: ReactNode) => (
+    <>
+      {frame}
+      {onIndex ? null : (
+        <SettingsBarContext value={phone ? header : null}>
+          <PageTabsContext value={phone ? row : null}>{keep(<Outlet />, pathname)}</PageTabsContext>
+        </SettingsBarContext>
+      )}
+    </>
+  )
+  if (phone) return framed(onIndex
+    ? <PhoneSettings query={query} onQuery={setQuery} updates={updates}
+        groups={GROUPS.map((group) => ({ title: group === 'about' ? undefined : t(`settings.group.${group}`), sections: filtered.filter((section) => section.group === group) })).filter((group) => group.sections.length > 0)} />
+    : <PhoneSection key={pathname} bar={setBar}>{place}</PhoneSection>)
 
-  return (
-    <div className="flex h-full min-h-0 w-full flex-col gap-6 p-4 lg:flex-row lg:gap-0 lg:p-0">
+  return framed(
+    <div className="flex h-full min-h-0 w-full flex-col lg:flex-row">
       {/*
        * Scroll the menu independently so short pages stay short and long pages retain navigation.
        * On phones, show either the menu or its detail, as both cannot fit side by side.
        */}
       {/* On large screens the list reads as the app's navigation column: same width, surface and edge. */}
       <nav aria-label={t('settings.title')} className={cx('settings-nav flex min-h-0 flex-1 flex-col lg:flex-none', !onIndex && 'hidden lg:flex')}>
-        <h1 className="mb-3 px-1 text-lg font-semibold tracking-tight lg:mb-2 lg:flex lg:min-h-[50px] lg:items-center lg:text-sm">{t('settings.title')}</h1>
-        <div className="mb-3 flex shrink-0 items-end gap-1">
+        <div data-scroll-top className="shrink-0 px-4 pt-4 lg:px-0 lg:pt-0">
+          <h1 className="mb-3 px-1 text-lg font-semibold tracking-tight lg:mb-2 lg:flex lg:min-h-[50px] lg:items-center lg:text-sm">{t('settings.title')}</h1>
+        </div>
+        <div className="mb-3 flex shrink-0 items-end gap-1 px-4 lg:px-0">
           <div className="min-w-0 flex-1">
             <Field type="search" label={t('settings.search')} icon={<Search size={14} />} value={query}
               onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') setQuery('') }} />
           </div>
           {query ? <IconButton label={t('settings.search.clear')} onClick={() => setQuery('')}><X size={15} /></IconButton> : null}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-settings-list>
+        <ScrollArea memory="settings" contentClassName="px-4 pb-4 lg:p-0" data-settings-list>
         {filtered.length === 0 ? <p role="status" className="px-2 py-3 text-sm text-ink-faint">{t('settings.search.empty')}</p> : null}
         {GROUPS.map((group) => {
           const entries = filtered.filter((section) => section.group === group)
@@ -397,25 +446,39 @@ export function SettingsLayout() {
           {t('settings.buildInfo', { version: __APP_VERSION__ })}{' '}
           <time dateTime={__BUILD_TIME__}>{formatDateTime(__BUILD_TIME__)}</time>
         </p>
-        </div>
+        </ScrollArea>
       </nav>
 
-      <div key={pathname} className={cx(
-        'min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain lg:p-8',
-        onIndex && 'hidden lg:block',
-      )}>
-        {/*
-         * On large screens, `/settings` without a section would show an empty column: select
-         * the first. Redirect based on actual width, not CSS `hidden`: hidden elements stay
-         * mounted and would redirect the phone list too.
-         */}
-        {/*
-         * A reading width, centred in the space left by the list: full width put a row's control
-         * a whole screen away from its label. T3 Code caps and centres its settings the same way.
-         */}
-        {onIndex ? wide ? <Navigate to={sections[0]?.to ?? 'a-propos'} replace /> : null : <div className="mx-auto max-w-4xl"><Outlet /></div>}
-      </div>
-    </div>
+      {/*
+       * On large screens, `/settings` without a section would show an empty column: select
+       * the first. Redirect based on actual width, not CSS `hidden`: hidden elements stay
+       * mounted and would redirect the phone list too.
+       */}
+      {onIndex ? wide ? <Navigate to={sections[0]?.to ?? 'a-propos'} replace /> : null : (
+        <ScrollArea key={pathname} memory={`${pathname}?${params.get('section') ?? ''}`} data-settings-page contentClassName="p-4 lg:p-8">
+          {/*
+           * A reading width, centred in the space left by the list: full width put a row's control
+           * a whole screen away from its label. T3 Code caps and centres its settings the same way.
+           */}
+          <div className="mx-auto max-w-4xl">{place}</div>
+        </ScrollArea>
+      )}
+    </div>,
+  )
+}
+
+/**
+ * One section on a phone, from edge to edge under the bar its own header fills (`SettingsHeader`):
+ * the frame holds that place, since a bar lies over the list instead of being part of it.
+ */
+function PhoneSection({ bar, children }: { bar: (node: HTMLElement | null) => void; children: ReactNode }) {
+  const { pathname } = useLocation()
+  const [params] = useSearchParams()
+  return (
+    <Screen data-settings-page>
+      <div ref={bar} className="contents" />
+      <ScrollArea memory={`${pathname}?${params.get('section') ?? ''}`} className="phone-section" contentClassName="px-4 pb-4">{children}</ScrollArea>
+    </Screen>
   )
 }
 
@@ -430,11 +493,13 @@ export function SettingsLayout() {
  */
 export function LegacyCliSettingsRedirect({ agent, tab }: { agent?: AgentKind; tab: CliSettingsTab }) {
   const { search } = useLocation()
-  const { data: user } = useCurrentUser()
-  const pickOutdated = agent === undefined && tab === 'general' && user?.isAdmin === true
-  const { data: availability, isPending } = useAgentAvailability(pickOutdated)
-  if (pickOutdated && isPending) return null
-  const outdated = pickOutdated ? availability?.agents.find(cliNeedsUpdate)?.agent : undefined
+  const me = useCurrentUser()
+  const pickOutdated = agent === undefined && tab === 'general' && me.data?.isAdmin === true
+  const availability = useAgentAvailability(pickOutdated)
+  const known = [useAnswered(queryKeys.auth.me()), useAnswered(queryKeys.agents.availability())]
+  // Chosen once, so not from what the last visit left on the device (lib/local-store.ts).
+  if (pickOutdated && [me, availability].some((query, index) => query.isFetching && !known[index])) return null
+  const outdated = pickOutdated ? availability.data?.agents.find(cliNeedsUpdate)?.agent : undefined
   const target = agent ?? outdated ?? agentKindSchema.options[0]
   return <Navigate to={cliSettingsPath(target, tab, Object.fromEntries(new URLSearchParams(search)))} replace />
 }

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import type { AgentConfig, ConversationMetrics, ConversationStatus, ListKind } from '@sillage/protocol'
+import type { AgentConfig, ConversationMetrics, ConversationStatus, ListKind, SessionDoing } from '@sillage/protocol'
 
 /**
  * Who rereads after a list change. `shared` reaches every open tab, whoever it belongs to: each
@@ -27,9 +27,16 @@ export interface StatusBroadcast {
   metrics: ConversationMetrics
 }
 
+/** `doing` payload, sent unchanged as the same-named WebSocket message. */
+export interface DoingBroadcast {
+  conversationId: string
+  doing: SessionDoing | null
+}
+
 interface AppEventMap {
   listsChanged: ListsChange
   status: StatusBroadcast
+  doing: DoingBroadcast
   /** A CLI or an agent retitled a session. */
   title: { conversationId: string; title: string }
   /** A session's working directory changed (it moved project): watches on the old one are stale. */
@@ -60,6 +67,10 @@ export class AppEvents {
 
   status(update: StatusBroadcast): void {
     this.emitter.emit('status', update)
+  }
+
+  doing(update: DoingBroadcast): void {
+    this.emitter.emit('doing', update)
   }
 
   title(conversationId: string, title: string): void {

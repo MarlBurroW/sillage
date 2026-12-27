@@ -59,7 +59,7 @@ export function RadioPlayer() {
       className={cx(
         'fixed z-40 overflow-hidden',
         shown
-          ? 'surface top-[calc(env(safe-area-inset-top)+3.5rem)] right-2 w-72 rounded-lg border border-line shadow-lg md:top-auto md:right-auto md:bottom-3 md:left-[calc(var(--nav-rail-width,52px)+0.75rem)] md:w-80'
+          ? 'surface top-[calc(var(--sg-safe-top)+var(--header-height)+0.25rem)] right-[max(0.5rem,var(--sg-safe-right))] w-72 rounded-lg border border-line shadow-lg roomy:top-auto roomy:right-auto roomy:bottom-3 roomy:left-[calc(var(--nav-rail-width,52px)+0.75rem)] roomy:w-80'
           // Out of sight but laid out at a real size: a zero-sized or detached player may not play.
           : 'pointer-events-none bottom-0 left-0 w-[200px] opacity-0',
       )}

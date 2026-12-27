@@ -7,7 +7,7 @@ interface Segment<T extends string> {
   /** Accessible name, shown as a tooltip when the segment is an icon. */
   label: string
   icon?: ReactNode
-  /** Visible text; an icon alone is enough when the choices are a familiar set. */
+  /** Visible text, the name when there is no icon; an icon alone is enough when the choices are a familiar set. */
   text?: string
 }
 
@@ -15,18 +15,20 @@ interface Segment<T extends string> {
  * One choice among a few, all visible: a view mode, a size. A radio group, so arrows move the
  * choice like any other. Prefer Select past five options.
  */
-export function Segmented<T extends string>({ label, value, onChange, options, fill = false, className }: {
+export function Segmented<T extends string>({ label, value, onChange, options, fill = false, tabs = false, className }: {
   label: string
   value: T
   onChange: (value: T) => void
   options: Segment<T>[]
   /** Take the full width, segments sharing it equally: for a narrow panel rather than a toolbar. */
   fill?: boolean
+  /** The segments show parts of the panel under them rather than set something: tabs, to a screen reader. */
+  tabs?: boolean
   className?: string
 }) {
   return (
     <div
-      role="radiogroup"
+      role={tabs ? 'tablist' : 'radiogroup'}
       aria-label={label}
       className={cx(fill ? 'flex w-full' : 'inline-flex shrink-0', 'items-center gap-0.5 rounded-md border border-line bg-sunken p-0.5', className)}
       onKeyDown={(event) => {
@@ -40,16 +42,18 @@ export function Segmented<T extends string>({ label, value, onChange, options, f
         ;(event.currentTarget.querySelector(`[data-segment="${next.value}"]`) as HTMLElement | null)?.focus()
       }}
     >
-      {options.map((option) => (
-        <TooltipButton
+      {options.map((option) => {
+        const text = option.text ?? (option.icon ? undefined : option.label)
+        return <TooltipButton
           key={option.value}
           type="button"
-          role="radio"
+          role={tabs ? 'tab' : 'radio'}
           data-segment={option.value}
-          aria-checked={value === option.value}
+          aria-checked={tabs ? undefined : value === option.value}
+          aria-selected={tabs ? value === option.value : undefined}
           aria-label={option.label}
           // The visible text already says it: a tooltip would repeat the button.
-          tooltipDisabled={option.text ? true : undefined}
+          tooltipDisabled={text ? true : undefined}
           tabIndex={value === option.value ? 0 : -1}
           onClick={() => onChange(option.value)}
           className={cx(
@@ -59,9 +63,9 @@ export function Segmented<T extends string>({ label, value, onChange, options, f
           )}
         >
           {option.icon}
-          {option.text ? <span>{option.text}</span> : null}
+          {text ? <span>{text}</span> : null}
         </TooltipButton>
-      ))}
+      })}
     </div>
   )
 }

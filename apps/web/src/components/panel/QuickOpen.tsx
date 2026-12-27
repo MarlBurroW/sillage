@@ -1,5 +1,4 @@
 import { focusEditorFile } from '../../lib/editor-focus'
-import * as Dialog from '@radix-ui/react-dialog'
 import { Loader, Search, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useEditorDraftPaths } from '../../lib/editor-documents'
@@ -8,7 +7,9 @@ import { fileIconUrl } from '../../lib/file-icons'
 import { useCurrentUser } from '../../lib/session'
 import { useFileSearch } from '../../lib/tree'
 import { useTranslate } from '../../lib/i18n'
+import { fieldAttributes } from '../../lib/field-kind'
 import { Button, IconButton, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 
 /** Keyboard file opening within the current workspace, never another project. */
 export function QuickOpen({ scope, workspaceLabel, open, onOpenChange, onSelect }: {
@@ -60,49 +61,48 @@ export function QuickOpen({ scope, workspaceLabel, open, onOpenChange, onSelect 
     onOpenChange(false)
   }
 
-  return <Dialog.Root open={open} onOpenChange={onOpenChange}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]" />
-      <Dialog.Content className="surface fixed top-[max(1rem,var(--sg-viewport-top,0px))] left-1/2 z-50 flex max-h-[min(36rem,80dvh)] w-[min(36rem,calc(100vw-1.5rem))] -translate-x-1/2 flex-col rounded-xl border border-line shadow-pop sm:top-24"
-        onOpenAutoFocus={() => { selected.current = null }}
-        onCloseAutoFocus={(event) => {
-          const path = selected.current
-          if (!path) return
-          event.preventDefault()
-          focusEditorFile(scope, path)
-        }}>
-        <Dialog.Title className="px-4 pt-3 text-sm font-semibold text-ink">{t('editor.quickOpen.title')}</Dialog.Title>
-        <Dialog.Description className="px-4 pt-1 text-xs text-ink-faint"><span className="block truncate font-medium" title={workspaceLabel}>{workspaceLabel}</span>{t('editor.quickOpen.hint')}</Dialog.Description>
-        <div className="m-3 flex shrink-0 items-center gap-2 rounded-lg border border-line bg-sunken pl-3 focus-within:border-accent">
-          <Search size={16} className="shrink-0 text-ink-faint" />
-          <input role="combobox" aria-label={t('editor.quickOpen.query')} aria-autocomplete="list" aria-expanded="true" aria-controls={id}
-            aria-activedescendant={entries[index] ? `${id}-${index}` : undefined}
-            value={query} onChange={(event) => { setQuery(event.target.value); setActive(0) }}
-            placeholder={t('editor.quickOpen.placeholder')} maxLength={200}
-            className="h-11 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint"
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return
-              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                event.preventDefault()
-                setActive(entries.length ? (index + (event.key === 'ArrowDown' ? 1 : entries.length - 1)) % entries.length : 0)
-              } else if (event.key === 'Enter') { event.preventDefault(); choose(entries[index]) }
-            }} />
-          <IconButton label={t('editor.quickOpen.close')} onClick={() => onOpenChange(false)}><X size={16} /></IconButton>
-        </div>
-        <div ref={list} id={id} role="listbox" aria-label={t('editor.quickOpen.results')} className="min-h-0 overflow-y-auto px-2 pb-2">
-          {entries.map((path, entryIndex) => <div key={path} id={`${id}-${entryIndex}`} role="option" aria-label={path} aria-selected={entryIndex === index}
-            onMouseDown={(event) => event.preventDefault()} onClick={() => choose(path)}
-            className={cx('flex min-h-12 cursor-pointer items-center gap-2 rounded-lg px-3 py-2', entryIndex === index ? 'bg-accent-wash text-ink' : 'text-ink-soft hover:bg-surface-high')}>
-            <img src={fileIconUrl(path.split('/').pop() ?? path, false)} alt="" className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm">{path.split('/').pop()}</span><span className="block truncate text-xs text-ink-faint">{path}</span></span>
-            {drafts.includes(path) ? <span className="text-xs text-ink-faint">{t('editor.tab.unsaved')}</span> : null}
-          </div>)}
-        </div>
-        {pending ? <p role="status" className="flex items-center gap-2 px-4 pb-3 text-sm text-ink-faint"><Loader size={14} className="animate-spin" />{t('editor.quickOpen.loading')}</p>
-          : searching && result.isError ? <div role="alert" className="px-4 pb-3 text-sm sg-notice sg-notice-critical sg-notice-message">{t('editor.quickOpen.error')} <Button size="sm" variant="ghost" onClick={() => void result.refetch()}>{t('editor.retry')}</Button></div>
-          : entries.length === 0 ? <p role="status" className="px-4 pb-3 text-sm text-ink-faint">{t(searching ? 'editor.quickOpen.empty' : 'editor.quickOpen.start')}</p> : null}
-        <p className="border-t border-line px-4 py-2 text-xs text-ink-faint">{t(searching && result.data?.truncated ? 'editor.quickOpen.truncated' : 'editor.quickOpen.keys')}</p>
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>
+  return <Sheet.Root open={open} onOpenChange={onOpenChange}>
+    <Sheet.Content size="full" width="36rem" initialFocus="field" dirty={false}
+      className="mt-24 mb-auto max-h-[min(36rem,calc(var(--sg-sheet-room)-7rem))]"
+      onOpenAutoFocus={() => { selected.current = null }}
+      onCloseAutoFocus={(event) => {
+        const path = selected.current
+        if (!path) return
+        event.preventDefault()
+        focusEditorFile(scope, path)
+      }}>
+      <Sheet.Title data-sheet-handle className="px-4 pt-3 text-sm font-semibold text-ink phone:pt-0">{t('editor.quickOpen.title')}</Sheet.Title>
+      <Sheet.Description className="px-4 pt-1 text-xs text-ink-faint"><span className="block truncate font-medium" title={workspaceLabel}>{workspaceLabel}</span>{t('editor.quickOpen.hint')}</Sheet.Description>
+      <div className="m-3 flex shrink-0 items-center gap-2 rounded-lg border border-line bg-sunken pl-3 focus-within:border-accent">
+        <Search size={16} className="shrink-0 text-ink-faint" />
+        <input {...fieldAttributes('search')} enterKeyHint="go" role="combobox" aria-label={t('editor.quickOpen.query')} aria-autocomplete="list" aria-expanded="true" aria-controls={id}
+          aria-activedescendant={entries[index] ? `${id}-${index}` : undefined}
+          value={query} onChange={(event) => { setQuery(event.target.value); setActive(0) }}
+          placeholder={t('editor.quickOpen.placeholder')} maxLength={200}
+          className="h-11 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint"
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault()
+              setActive(entries.length ? (index + (event.key === 'ArrowDown' ? 1 : entries.length - 1)) % entries.length : 0)
+            } else if (event.key === 'Enter') { event.preventDefault(); choose(entries[index]) }
+          }} />
+        <IconButton label={t('editor.quickOpen.close')} onClick={() => onOpenChange(false)}><X size={16} /></IconButton>
+      </div>
+      <div ref={list} id={id} role="listbox" aria-label={t('editor.quickOpen.results')} data-lowers-keyboard className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2">
+        {entries.map((path, entryIndex) => <div key={path} id={`${id}-${entryIndex}`} role="option" aria-label={path} aria-selected={entryIndex === index}
+          onMouseDown={(event) => event.preventDefault()} onClick={() => choose(path)}
+          className={cx('flex min-h-12 cursor-pointer items-center gap-2 rounded-lg px-3 py-2', entryIndex === index ? 'bg-accent-wash text-ink' : 'text-ink-soft hover:bg-surface-high')}>
+          <img src={fileIconUrl(path.split('/').pop() ?? path, false)} alt="" className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm">{path.split('/').pop()}</span><span className="block truncate text-xs text-ink-faint">{path}</span></span>
+          {drafts.includes(path) ? <span className="text-xs text-ink-faint">{t('editor.tab.unsaved')}</span> : null}
+        </div>)}
+      </div>
+      {pending ? <p role="status" className="flex items-center gap-2 px-4 pb-3 text-sm text-ink-faint"><Loader size={14} className="animate-spin" />{t('editor.quickOpen.loading')}</p>
+        : searching && result.isError ? <div role="alert" className="px-4 pb-3 text-sm sg-notice sg-notice-critical sg-notice-message">{t('editor.quickOpen.error')} <Button size="sm" variant="ghost" onClick={() => void result.refetch()}>{t('editor.retry')}</Button></div>
+        : entries.length === 0 ? <p role="status" className="px-4 pb-3 text-sm text-ink-faint">{t(searching ? 'editor.quickOpen.empty' : 'editor.quickOpen.start')}</p> : null}
+      {/* The keys are for a keyboard; what the list leaves out is for everyone. */}
+      <p className={cx('sg-sheet-end border-t border-line px-4 py-2 text-xs text-ink-faint', !(searching && result.data?.truncated) && 'pointer-coarse:hidden')}>{t(searching && result.data?.truncated ? 'editor.quickOpen.truncated' : 'editor.quickOpen.keys')}</p>
+    </Sheet.Content>
+  </Sheet.Root>
 }

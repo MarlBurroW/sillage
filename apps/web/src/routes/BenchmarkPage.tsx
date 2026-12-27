@@ -1,5 +1,5 @@
-import { ChevronDown, CopyPlus, Download, Eye, EyeOff, FileText, FlaskConical, ListOrdered, ListPlus, MessageSquareReply, MonitorPlay, RotateCcw, Share2, SlidersHorizontal, Square, Trash2 } from 'lucide-react'
-import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, CopyPlus, Download, Ellipsis, Eye, EyeOff, FileText, FlaskConical, ListOrdered, ListPlus, MessageSquareReply, MonitorPlay, RotateCcw, Share2, SlidersHorizontal, Square, Trash2 } from 'lucide-react'
+import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { Link, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -16,7 +16,9 @@ import {
 } from '@sillage/protocol'
 import { AgentIcon } from '../components/AgentIcon'
 import { ImageGallery } from '../components/chat/ImageViewer'
-import { MobileNavigationButton } from '../components/MobileNavigation'
+import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
+import { PageLoadError, PageLoading, PageNotFound } from '../components/PageLoading'
+import { PhoneScreen } from '../components/phone/PhoneScreen'
 import { RunSettingsFields, parseRunSettings, runSettingsDraft, type RunSettingsDraft } from '../components/benchmark/RunSettingsFields'
 import { BenchmarkChart } from '../components/benchmark/BenchmarkChart'
 import { ComparisonPicker } from '../components/benchmark/ComparisonPicker'
@@ -24,7 +26,7 @@ import { OutputsViewer } from '../components/benchmark/OutputsViewer'
 import { SeriesComparison } from '../components/benchmark/SeriesComparison'
 import { FollowUpDialog } from '../components/benchmark/FollowUps'
 import { MeasuresTable, variantBlocks, type Sort } from '../components/benchmark/MeasuresTable'
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, Menu, MenuItem, Tabs, cx } from '../components/ui'
+import { Badge, Banner, Button, ConfirmDialog, EmptyState, IconButton, InfoHint, Menu, MenuItem, MenuSeparator, ScreenButton, ScrollArea, Tabs, cx } from '../components/ui'
 import {
   BENCHMARK_STATE_LABELS,
   METRIC_KEYS,
@@ -50,6 +52,7 @@ import { formatBytes, formatMinutes } from '../lib/format'
 import { downloadText } from '../lib/download'
 import { relativeDate } from '../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
+import { usePhoneLayout } from '../lib/viewport'
 
 // Only people who share, continue or compare pay for these: they stay out of the page's chunk.
 const BenchmarkShareDialog = lazyWithReload(() => import('../components/benchmark/BenchmarkShareDialog'))
@@ -90,7 +93,8 @@ function BenchmarkView({ id }: { id: string }) {
   const t = useTranslate()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const { data: benchmarks, isPending, isError } = useBenchmarks()
+  const phone = usePhoneLayout()
+  const { data: benchmarks, isPending, isError, refetch } = useBenchmarks()
   const cancel = useCancelBenchmark()
   const updateSettings = useUpdateBenchmarkSettings()
   // Null while the dialog is closed: the draft is taken from the benchmark each time it opens.
@@ -124,7 +128,7 @@ function BenchmarkView({ id }: { id: string }) {
       return
     }
     pending.current = []
-    // Tapping the open benchmark in the column (also how the phone drawer closes) pushes its bare
+    // Tapping the open benchmark in the column pushes its bare
     // address: that tap means "this benchmark", not "back to Measures". Keep what is open and put
     // it back in the address. Back and Forward (POP) still follow the address, whatever it holds.
     const current = viewRef.current
@@ -153,6 +157,11 @@ function BenchmarkView({ id }: { id: string }) {
   // With two variants nothing is picked (both are compared): a leftover address must not mute a bar.
   const emphasis = useMemo(() => new Set(variantIds.length > 2 ? selection : []), [selection, variantIds])
 
+  if (phone && !benchmark) {
+    if (isPending) return <PageLoading />
+    if (isError) return <PageLoadError retry={() => refetch()} />
+    return <PageNotFound title={t('benchmark.notFound')} back={{ to: '/benchmarks', label: t('benchmark.back') }} />
+  }
   if (isPending) return <p role="status" className="p-6 text-sm text-ink-faint">{t('schedule.loading')}</p>
   if (isError) return <div className="p-6"><Banner>{t('benchmark.loadError')}</Banner></div>
   if (!benchmark) {
@@ -235,31 +244,242 @@ function BenchmarkView({ id }: { id: string }) {
     setSettings(runSettingsDraft(benchmark))
   }
 
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <ConfirmDialog
-        open={settings !== null}
-        onOpenChange={(open) => { if (!open) setSettings(null) }}
-        title={t('benchmark.settings.edit')}
-        confirmLabel={t('benchmark.settings.save')}
-        busy={updateSettings.isPending}
-        confirmDisabled={!parsedSettings}
-        onConfirm={() => { if (parsedSettings) updateSettings.mutate({ id: benchmark.id, settings: parsedSettings }, { onSuccess: () => setSettings(null) }) }}
-      >
-        <div className="flex flex-col gap-4">
-          {settings ? <RunSettingsFields draft={settings} onChange={setSettings} minRepetitions={minRepetitions} /> : null}
-          <p className="text-sm text-ink-soft">{t('benchmark.settings.liveHint')}</p>
-          {updateSettings.error ? <Banner>{updateSettings.error.message}</Banner> : null}
+  const again = () => rerun.mutate(benchmark.id, { onSuccess: (created) => navigate(benchmarkPath(created.id), { replace: phone }) })
+  const present = () => openSlides(benchmark.id, readShareOptions(benchmark, lang))
+  const copy = () => navigate(`/benchmarks/new?from=${encodeURIComponent(benchmark.id)}`)
+  const summary = t('benchmark.summary', { variants: benchmark.variants.length, done: progress.done, total: progress.total })
+  const exports = <>
+    <MenuItem icon={<FileText size={14} />} onSelect={() => { const file = benchmarkCsv(benchmark); downloadText(file.filename, file.content, 'text/csv') }}>
+      {t('benchmark.export.csv')}
+    </MenuItem>
+    <MenuItem icon={<FileText size={14} />} onSelect={() => { const file = benchmarkJson(benchmark); downloadText(file.filename, file.content, 'application/json') }}>
+      {t('benchmark.export.json')}
+    </MenuItem>
+  </>
+  // What was asked, and how it runs.
+  const brief = (
+    <section className={phone ? 'rounded-[14px] bg-surface px-3.5 py-3' : 'rounded-lg border border-line px-4 py-3'} data-benchmark-brief>
+      <Prompt text={benchmark.prompt} />
+      <InputFiles benchmark={benchmark} />
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3">
+        <RunFacts benchmark={benchmark} />
+        {/* Each button names what it changes: one pencil beside the duration used to edit three settings. */}
+        <div className="flex gap-1.5">
+          <Button size="sm" variant="secondary" icon={<ListOrdered size={14} />} title={t('benchmark.page.editLineup')} onClick={() => setLineup('edit')} data-benchmark-lineup-edit>
+            {t('benchmark.page.variants')}
+          </Button>
+          <Button size="sm" variant="secondary" icon={<SlidersHorizontal size={14} />} title={t('benchmark.settings.edit')} onClick={openSettings} data-benchmark-settings-edit>
+            {t('benchmark.settings.action')}
+          </Button>
         </div>
-      </ConfirmDialog>
-      <header className={'flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-4 py-3 md:px-6'}>
-        <MobileNavigationButton />
+      </div>
+      {benchmark.checkScript ? (
+        <details className="mt-3 border-t border-line pt-2">
+          <summary className="cursor-pointer text-xs text-ink-faint hover:text-ink">{t('benchmark.form.check')}</summary>
+          <pre className="mt-2 overflow-x-auto rounded bg-sunken px-3 py-2 font-mono text-xs text-ink-soft">{benchmark.checkScript}</pre>
+        </details>
+      ) : null}
+    </section>
+  )
+  const dialogs = <>
+    <ConfirmDialog
+      open={settings !== null}
+      onOpenChange={(open) => { if (!open) setSettings(null) }}
+      title={t('benchmark.settings.edit')}
+      confirmLabel={t('benchmark.settings.save')}
+      busy={updateSettings.isPending}
+      confirmDisabled={!parsedSettings}
+      onConfirm={() => { if (parsedSettings) updateSettings.mutate({ id: benchmark.id, settings: parsedSettings }, { onSuccess: () => setSettings(null) }) }}
+    >
+      <div className="flex flex-col gap-4">
+        {settings ? <RunSettingsFields draft={settings} onChange={setSettings} minRepetitions={minRepetitions} /> : null}
+        <p className="text-sm text-ink-soft">{t('benchmark.settings.liveHint')}</p>
+        {updateSettings.error ? <Banner>{updateSettings.error.message}</Banner> : null}
+      </div>
+    </ConfirmDialog>
+    {sharing ? <Suspense fallback={null}><BenchmarkShareDialog benchmark={benchmark} onClose={() => setSharing(false)} /></Suspense> : null}
+    {followingUp ? <FollowUpDialog benchmark={benchmark} initial={followingUp} nameOf={nameOf} onClose={() => setFollowingUp(null)} /> : null}
+    {lineup ? <Suspense fallback={null}><LineupDialog benchmark={benchmark} intent={lineup} onClose={() => setLineup(null)} /></Suspense> : null}
+
+    <ConfirmDialog
+      open={confirming}
+      onOpenChange={setConfirming}
+      title={t('benchmark.delete.title', { name: benchmark.name })}
+      confirmLabel={t('shell.delete')}
+      tone="critical"
+      busy={remove.isPending}
+      onConfirm={() => remove.mutate(benchmark.id, { onSuccess: () => { setConfirming(false); navigate('/benchmarks', { replace: true }) } })}
+    >
+      <p>{t('benchmark.delete.body')}</p>
+    </ConfirmDialog>
+  </>
+  // Full width: outputs are compared side by side, and every pixel of a wide screen is a wider page.
+  const content = (
+    <div className="flex flex-col gap-5">
+      {error ? <Banner>{error.message}</Banner> : null}
+      {/* Above everything: a run that asked is the one thing here that needs the viewer. */}
+      {waitingRuns.length ? (
+        <Banner tone="caution">
+          <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1" data-benchmark-waiting-banner>
+            <span>{waitingRuns.length === 1
+              ? t('benchmark.waiting.one', { run: runName(waitingRuns[0]!.run) })
+              : t('benchmark.waiting.many', { count: waitingRuns.length })}</span>
+            {waitingRuns.map(({ run }) => (
+              <Link key={run.id} to={conversationPath({ id: run.conversationId, projectId: null })} className="font-medium underline underline-offset-2 hover:no-underline">
+                {waitingRuns.length === 1 ? t('benchmark.waiting.answer') : runName(run)}
+              </Link>
+            ))}
+          </span>
+        </Banner>
+      ) : null}
+
+      {phone ? null : brief}
+
+      {blind.active ? (
+        // Blind review shows outputs only: measures, costs and CLI names would give variants away.
+        <section className="flex flex-col gap-4" data-benchmark-blind>
+          <Banner tone="info">{t('benchmark.blind.active')}</Banner>
+          <div>
+            <Button size="sm" icon={<Eye size={14} />} onClick={() => blind.reveal()}>{t('benchmark.blind.reveal')}</Button>
+          </div>
+          <OutputsViewer benchmark={benchmark} order={blind.order} nameOf={nameOf} blind />
+        </section>
+      ) : (
+      <Tabs label={t('benchmark.title')} value={shown} onChange={(tab) => navigateTo({ tab })} tabs={tabs} pinned={phone}>
+      {shown === 'outputs' ? <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" icon={<EyeOff size={14} />} onClick={() => blind.start()}>
+            {t(blind.revealed ? 'benchmark.blind.restart' : 'benchmark.blind.start')}
+          </Button>
+          {blind.revealed ? <Button size="sm" variant="ghost" onClick={() => blind.reset()}>{t('benchmark.blind.forget')}</Button> : null}
+          {phone ? <InfoHint label={t('common.about', { name: t('benchmark.blind.start') })}>{t('benchmark.blind.hint')}</InfoHint> : <span className="text-xs text-ink-faint">{t('benchmark.blind.hint')}</span>}
+        </div>
+        <OutputsViewer benchmark={benchmark} order={blind.order} nameOf={nameOf} blind={false} onFollowUp={(runId) => setFollowingUp([runId])} />
+      </div> : shown === 'compare' ? (
+        <div className="flex flex-col gap-5">
+          {/* Two variants leave nothing to pick, but their saved comparisons still live here. */}
+          <ComparisonPicker benchmark={benchmark} selected={compared} onChange={(vs) => navigateTo({ vs })} nameOf={nameOf} pickable={pickable} />
+          {compared.length >= 2 ? (
+            <Suspense fallback={<p role="status" className="text-sm text-ink-faint">{t('schedule.loading')}</p>}>
+              <ComparisonView
+                benchmark={benchmark}
+                ids={compared}
+                nameOf={nameOf}
+                metricKeys={metricKeys}
+                onBaseline={(variantId) => navigateTo({ vs: [variantId, ...compared.filter((entry) => entry !== variantId)] })}
+                onRemove={pickable ? (variantId) => navigateTo({ vs: compared.filter((entry) => entry !== variantId) }) : undefined}
+                onRunSettings={openSettings}
+              />
+            </Suspense>
+          ) : (
+            <p className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-sm text-ink-faint" data-compare-empty>{t('benchmark.compare.empty')}</p>
+          )}
+        </div>
+      ) : shown === 'chart' ? (
+        <BenchmarkChart
+          metrics={metricKeys}
+          emphasis={emphasis}
+          checkScript={benchmark.checkScript}
+          rows={blind.order.flatMap((variantId) => {
+            const variant = benchmark.variants.find((entry) => entry.id === variantId)
+            if (!variant) return []
+            const name = nameOf(variantId)
+            const followUps = benchmark.runs.reduce((total, run) => total + (run.variantId === variantId ? run.followUps.length : 0), 0)
+            return [{
+              id: variantId,
+              text: name.text,
+              label: (
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <AgentIcon agent={variantAgent(variant)} size={13} />
+                  <span className="truncate">{name.label}</span>
+                  {followUps > 0 ? (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[0.6875rem] font-medium text-caution" title={t(followUps === 1 ? 'benchmark.followUp.count.one' : 'benchmark.followUp.count', { count: followUps })}>
+                      <MessageSquareReply size={11} aria-hidden />{followUps}
+                    </span>
+                  ) : null}
+                </span>
+              ),
+              runs: benchmark.runs.filter((run) => run.variantId === variantId),
+            }]
+          })}
+        />
+      ) : shown === 'history' ? (
+        <SeriesComparison series={series} current={benchmark.id} />
+      ) : <>
+
+      {phone ? <>
+        {brief}
+        <h2 className="list-heading mt-3 -mb-1 px-1">
+          {t('benchmark.tab.measures')}
+          <InfoHint label={t('benchmark.tab.measures')}>{t('benchmark.table.legend')}<br /><br />{t('benchmark.measures.explanation')}</InfoHint>
+        </h2>
+      </> : <p className="text-xs text-ink-faint">{t('benchmark.measures.explanation')}</p>}
+      {picked.length > 0 ? (
+        // Inline rather than sticky: this page's tabs were unpinned so nothing covers the table.
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-compare-selection>
+          <span className="text-ink-soft">{t(picked.length === 1 ? 'benchmark.compare.selected.one' : 'benchmark.compare.selected', { count: picked.length })}</span>
+          <Button size="sm" variant="ghost" disabled={picked.length < 2} onClick={() => navigateTo({ tab: 'compare' })}>{t('benchmark.compare.open')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => navigateTo({ vs: [] })}>{t('benchmark.compare.clear')}</Button>
+        </div>
+      ) : null}
+      <MeasuresTable
+        benchmark={benchmark}
+        blocks={blocks}
+        metricKeys={metricKeys}
+        sort={sort}
+        onSort={toggleSort}
+        selection={selection}
+        onToggleCompared={toggleCompared}
+        nameOf={nameOf}
+        onFollowUp={(runId) => setFollowingUp([runId])}
+      />
+      {phone ? null : <p className="mt-3 text-xs text-ink-faint">{t('benchmark.table.legend')}</p>}
+      </>}
+      </Tabs>
+      )}
+    </div>
+  )
+
+  // Beside the page rather than in it: a tablet's window made narrow changes the page, and what is being written stays.
+  const framed = (page: ReactNode) => <>{page}{dialogs}</>
+
+  // On a phone the one thing to do next stays in the bar, the rest is behind « ⋯ », and what was asked
+  // stands with the measures, not above every tab.
+  if (phone) return framed(
+    <PhoneScreen title={benchmark.name} detail={<><span className={cx('shrink-0', state === 'failed' && 'text-critical', state === 'running' && 'text-accent')}>{t(BENCHMARK_STATE_LABELS[state])} ·</span><span className="truncate">{summary}</span></>}
+      tabs={!blind.active} memory={`${benchmarkPath(benchmark.id)}:${shown}`} restore="always" contentClassName="px-3 pt-3 pb-4" data-benchmark={benchmark.id}
+      actions={<>
+        {state === 'running'
+          ? <ScreenButton label={t('benchmark.cancel')} disabled={cancel.isPending} onClick={() => cancel.mutate(benchmark.id)}><Square /></ScreenButton>
+          : <ScreenButton label={t('benchmark.rerun')} disabled={rerun.isPending} onClick={again}><RotateCcw /></ScreenButton>}
+        <Menu trigger={<ScreenButton label={t('toolbar.more')} data-benchmark-more><Ellipsis /></ScreenButton>}>
+          {/* Nothing to show before a first run settles. */}
+          {progress.done > 0 ? <>
+            <MenuItem icon={<MonitorPlay size={16} />} onSelect={present}>{t('benchmark.page.present')}</MenuItem>
+            <MenuItem icon={<Share2 size={16} />} onSelect={() => setSharing(true)}>{t('benchmark.share.action')}</MenuItem>
+          </> : null}
+          <MenuItem icon={<ListPlus size={16} />} disabled={full} onSelect={() => setLineup('add')}>{t('benchmark.page.addVariant')}</MenuItem>
+          <MenuItem icon={<CopyPlus size={16} />} onSelect={copy}>{t('benchmark.page.newFrom')}</MenuItem>
+          <MenuSeparator />
+          {exports}
+          <MenuSeparator />
+          <MenuItem tone="critical" icon={<Trash2 size={16} />} onSelect={() => setConfirming(true)}>{t('benchmark.delete')}</MenuItem>
+        </Menu>
+      </>}
+    >
+      {content}
+    </PhoneScreen>,
+  )
+  return framed(
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-4 py-3 md:px-6">
+        <NavColumnUnfoldButton />
         <FlaskConical size={19} className="shrink-0 text-ink-faint" />
         {/* A floor on the title's width lets the actions wrap below it on a phone instead of crushing it. */}
         <div className="min-w-[12rem] flex-1">
           <h1 className="truncate text-base font-semibold">{benchmark.name}</h1>
           <p className="truncate text-xs text-ink-faint">
-            {t('benchmark.summary', { variants: benchmark.variants.length, done: progress.done, total: progress.total })} · {relativeDate(benchmark.createdAt)}
+            {summary} · {relativeDate(benchmark.createdAt)}
           </p>
         </div>
         <Badge tone={BENCHMARK_STATE_TONES[state]}>{t(BENCHMARK_STATE_LABELS[state])}</Badge>
@@ -274,7 +494,7 @@ function BenchmarkView({ id }: { id: string }) {
             variant="secondary"
             icon={<RotateCcw size={14} />}
             busy={rerun.isPending}
-            onClick={() => rerun.mutate(benchmark.id, { onSuccess: (created) => navigate(benchmarkPath(created.id)) })}
+            onClick={again}
             title={t('benchmark.rerun.hint')}
           >
             {t('benchmark.rerun')}
@@ -286,7 +506,7 @@ function BenchmarkView({ id }: { id: string }) {
             size="sm"
             variant="secondary"
             icon={<MonitorPlay size={14} />}
-            onClick={() => openSlides(benchmark.id, readShareOptions(benchmark, lang))}
+            onClick={present}
             title={t('benchmark.page.presentHint')}
             aria-label={t('benchmark.page.present')}
             data-benchmark-present
@@ -308,178 +528,14 @@ function BenchmarkView({ id }: { id: string }) {
         >
           <ListPlus size={16} />
         </IconButton>
-        <IconButton label={t('benchmark.page.newFrom')} onClick={() => navigate(`/benchmarks/new?from=${encodeURIComponent(benchmark.id)}`)} data-benchmark-new-from>
+        <IconButton label={t('benchmark.page.newFrom')} onClick={copy} data-benchmark-new-from>
           <CopyPlus size={16} />
         </IconButton>
-        <Menu trigger={<IconButton label={t('benchmark.export')}><Download size={16} /></IconButton>}>
-          <MenuItem icon={<FileText size={14} />} onSelect={() => { const file = benchmarkCsv(benchmark); downloadText(file.filename, file.content, 'text/csv') }}>
-            {t('benchmark.export.csv')}
-          </MenuItem>
-          <MenuItem icon={<FileText size={14} />} onSelect={() => { const file = benchmarkJson(benchmark); downloadText(file.filename, file.content, 'application/json') }}>
-            {t('benchmark.export.json')}
-          </MenuItem>
-        </Menu>
+        <Menu trigger={<IconButton label={t('benchmark.export')}><Download size={16} /></IconButton>}>{exports}</Menu>
         <IconButton label={t('benchmark.delete')} onClick={() => setConfirming(true)}><Trash2 size={16} /></IconButton>
       </header>
-
-      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-        {/* Full width: outputs are compared side by side, and every pixel of a wide screen is a wider page. */}
-        <div className="flex flex-col gap-5">
-          {error ? <Banner>{error.message}</Banner> : null}
-          {/* Above everything: a run that asked is the one thing here that needs the viewer. */}
-          {waitingRuns.length ? (
-            <Banner tone="caution">
-              <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1" data-benchmark-waiting-banner>
-                <span>{waitingRuns.length === 1
-                  ? t('benchmark.waiting.one', { run: runName(waitingRuns[0]!.run) })
-                  : t('benchmark.waiting.many', { count: waitingRuns.length })}</span>
-                {waitingRuns.map(({ run }) => (
-                  <Link key={run.id} to={conversationPath({ id: run.conversationId, projectId: null })} className="font-medium underline underline-offset-2 hover:no-underline">
-                    {waitingRuns.length === 1 ? t('benchmark.waiting.answer') : runName(run)}
-                  </Link>
-                ))}
-              </span>
-            </Banner>
-          ) : null}
-
-          <section className="rounded-lg border border-line px-4 py-3" data-benchmark-brief>
-            <Prompt text={benchmark.prompt} />
-            <InputFiles benchmark={benchmark} />
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3">
-              <RunFacts benchmark={benchmark} />
-              {/* Each button names what it changes: one pencil beside the duration used to edit three settings. */}
-              <div className="flex gap-1.5">
-                <Button size="sm" variant="secondary" icon={<ListOrdered size={14} />} title={t('benchmark.page.editLineup')} onClick={() => setLineup('edit')} data-benchmark-lineup-edit>
-                  {t('benchmark.page.variants')}
-                </Button>
-                <Button size="sm" variant="secondary" icon={<SlidersHorizontal size={14} />} title={t('benchmark.settings.edit')} onClick={openSettings} data-benchmark-settings-edit>
-                  {t('benchmark.settings.action')}
-                </Button>
-              </div>
-            </div>
-            {benchmark.checkScript ? (
-              <details className="mt-3 border-t border-line pt-2">
-                <summary className="cursor-pointer text-xs text-ink-faint hover:text-ink">{t('benchmark.form.check')}</summary>
-                <pre className="mt-2 overflow-x-auto rounded bg-sunken px-3 py-2 font-mono text-xs text-ink-soft">{benchmark.checkScript}</pre>
-              </details>
-            ) : null}
-          </section>
-
-          {blind.active ? (
-            // Blind review shows outputs only: measures, costs and CLI names would give variants away.
-            <section className="flex flex-col gap-4" data-benchmark-blind>
-              <Banner tone="info">{t('benchmark.blind.active')}</Banner>
-              <div>
-                <Button size="sm" icon={<Eye size={14} />} onClick={() => blind.reveal()}>{t('benchmark.blind.reveal')}</Button>
-              </div>
-              <OutputsViewer benchmark={benchmark} order={blind.order} nameOf={nameOf} blind />
-            </section>
-          ) : (
-          <Tabs label={t('benchmark.title')} value={shown} onChange={(tab) => navigateTo({ tab })} tabs={tabs} pinned={false}>
-          {shown === 'outputs' ? <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="secondary" icon={<EyeOff size={14} />} onClick={() => blind.start()}>
-                {t(blind.revealed ? 'benchmark.blind.restart' : 'benchmark.blind.start')}
-              </Button>
-              {blind.revealed ? <Button size="sm" variant="ghost" onClick={() => blind.reset()}>{t('benchmark.blind.forget')}</Button> : null}
-              <span className="text-xs text-ink-faint">{t('benchmark.blind.hint')}</span>
-            </div>
-            <OutputsViewer benchmark={benchmark} order={blind.order} nameOf={nameOf} blind={false} onFollowUp={(runId) => setFollowingUp([runId])} />
-          </div> : shown === 'compare' ? (
-            <div className="flex flex-col gap-5">
-              {/* Two variants leave nothing to pick, but their saved comparisons still live here. */}
-              <ComparisonPicker benchmark={benchmark} selected={compared} onChange={(vs) => navigateTo({ vs })} nameOf={nameOf} pickable={pickable} />
-              {compared.length >= 2 ? (
-                <Suspense fallback={<p role="status" className="text-sm text-ink-faint">{t('schedule.loading')}</p>}>
-                  <ComparisonView
-                    benchmark={benchmark}
-                    ids={compared}
-                    nameOf={nameOf}
-                    metricKeys={metricKeys}
-                    onBaseline={(variantId) => navigateTo({ vs: [variantId, ...compared.filter((entry) => entry !== variantId)] })}
-                    onRemove={pickable ? (variantId) => navigateTo({ vs: compared.filter((entry) => entry !== variantId) }) : undefined}
-                    onRunSettings={openSettings}
-                  />
-                </Suspense>
-              ) : (
-                <p className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-sm text-ink-faint" data-compare-empty>{t('benchmark.compare.empty')}</p>
-              )}
-            </div>
-          ) : shown === 'chart' ? (
-            <BenchmarkChart
-              metrics={metricKeys}
-              emphasis={emphasis}
-              checkScript={benchmark.checkScript}
-              rows={blind.order.flatMap((variantId) => {
-                const variant = benchmark.variants.find((entry) => entry.id === variantId)
-                if (!variant) return []
-                const name = nameOf(variantId)
-                const followUps = benchmark.runs.reduce((total, run) => total + (run.variantId === variantId ? run.followUps.length : 0), 0)
-                return [{
-                  id: variantId,
-                  text: name.text,
-                  label: (
-                    <span className="inline-flex min-w-0 items-center gap-1.5">
-                      <AgentIcon agent={variantAgent(variant)} size={13} />
-                      <span className="truncate">{name.label}</span>
-                      {followUps > 0 ? (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[0.6875rem] font-medium text-caution" title={t(followUps === 1 ? 'benchmark.followUp.count.one' : 'benchmark.followUp.count', { count: followUps })}>
-                          <MessageSquareReply size={11} aria-hidden />{followUps}
-                        </span>
-                      ) : null}
-                    </span>
-                  ),
-                  runs: benchmark.runs.filter((run) => run.variantId === variantId),
-                }]
-              })}
-            />
-          ) : shown === 'history' ? (
-            <SeriesComparison series={series} current={benchmark.id} />
-          ) : <>
-
-          <p className="text-xs text-ink-faint">{t('benchmark.measures.explanation')}</p>
-          {picked.length > 0 ? (
-            // Inline rather than sticky: this page's tabs were unpinned so nothing covers the table.
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-compare-selection>
-              <span className="text-ink-soft">{t(picked.length === 1 ? 'benchmark.compare.selected.one' : 'benchmark.compare.selected', { count: picked.length })}</span>
-              <Button size="sm" variant="ghost" disabled={picked.length < 2} onClick={() => navigateTo({ tab: 'compare' })}>{t('benchmark.compare.open')}</Button>
-              <Button size="sm" variant="ghost" onClick={() => navigateTo({ vs: [] })}>{t('benchmark.compare.clear')}</Button>
-            </div>
-          ) : null}
-          <MeasuresTable
-            benchmark={benchmark}
-            blocks={blocks}
-            metricKeys={metricKeys}
-            sort={sort}
-            onSort={toggleSort}
-            selection={selection}
-            onToggleCompared={toggleCompared}
-            nameOf={nameOf}
-            onFollowUp={(runId) => setFollowingUp([runId])}
-          />
-          <p className="mt-3 text-xs text-ink-faint">{t('benchmark.table.legend')}</p>
-          </>}
-          </Tabs>
-          )}
-        </div>
-      </div>
-
-      {sharing ? <Suspense fallback={null}><BenchmarkShareDialog benchmark={benchmark} onClose={() => setSharing(false)} /></Suspense> : null}
-      {followingUp ? <FollowUpDialog benchmark={benchmark} initial={followingUp} nameOf={nameOf} onClose={() => setFollowingUp(null)} /> : null}
-      {lineup ? <Suspense fallback={null}><LineupDialog benchmark={benchmark} intent={lineup} onClose={() => setLineup(null)} /></Suspense> : null}
-
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t('benchmark.delete.title', { name: benchmark.name })}
-        confirmLabel={t('shell.delete')}
-        tone="critical"
-        busy={remove.isPending}
-        onConfirm={() => remove.mutate(benchmark.id, { onSuccess: () => { setConfirming(false); navigate('/benchmarks', { replace: true }) } })}
-      >
-        <p>{t('benchmark.delete.body')}</p>
-      </ConfirmDialog>
-    </div>
+      <ScrollArea memory={benchmarkPath(benchmark.id)} contentClassName="p-4 md:p-6">{content}</ScrollArea>
+    </div>,
   )
 }
 

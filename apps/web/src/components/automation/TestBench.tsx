@@ -1,6 +1,6 @@
-import { ArrowUpRight, Check, Copy, FlaskConical, Loader, RotateCcw } from 'lucide-react'
+import { ArrowUpRight, Check, Copy, Ellipsis, FlaskConical, Loader, RotateCcw, Webhook } from 'lucide-react'
 import { useId, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { conversationPath } from '@sillage/protocol'
 import type {
   AutomationDeliveryDto,
@@ -14,7 +14,9 @@ import { describeReason, parseHeaders, useReplayDelivery, useWebhookCurl } from 
 import { useCopy } from '../../lib/clipboard'
 import { relativeDate } from '../../lib/dates'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
-import { Badge, Banner, Button, IconButton, Select, Switch, cx } from '../ui'
+import { fieldAttributes } from '../../lib/field-kind'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Badge, Banner, Button, Card, CardBody, CardHeader, ClampedBlock, EmptyState, IconButton, Menu, MenuItem, Segmented, Select, Switch } from '../ui'
 import { PayloadTree } from './PayloadTree'
 import { ScriptEditor } from './ScriptEditor'
 
@@ -87,49 +89,41 @@ export function TestBench({
 }) {
   const t = useTranslate()
   const received = deliveries.filter((row) => row.verdict !== 'unauthorized')
+  const bench = (
+    <Bench
+      taskId={taskId}
+      template={template}
+      received={received}
+      call={call}
+      onCall={onCall}
+      onLoadSample={onLoadSample}
+      onLoadDelivery={onLoadDelivery}
+      loadingDelivery={loadingDelivery}
+      event={event}
+      result={result}
+      pending={pending}
+      error={error}
+      hasScript={hasScript}
+      onFilter={onFilter}
+      onInsert={onInsert}
+    />
+  )
 
+  if (usePhoneLayout()) return (
+    <section aria-label={t('automation.bench.title')}>
+      <Card>
+        <CardHeader title={t('automation.bench.title')} description={t('automation.bench.description')} />
+        <CardBody>{bench}</CardBody>
+      </Card>
+    </section>
+  )
   return (
     <section className="surface flex min-w-0 flex-col rounded-lg border border-line shadow-card" aria-label={t('automation.bench.title')}>
       <h2 className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-3 text-sm font-semibold">
         <FlaskConical size={15} />{t('automation.bench.title')}
       </h2>
-      <Bench
-        taskId={taskId}
-        template={template}
-        received={received}
-        call={call}
-        onCall={onCall}
-        onLoadSample={onLoadSample}
-        onLoadDelivery={onLoadDelivery}
-        loadingDelivery={loadingDelivery}
-        event={event}
-        result={result}
-        pending={pending}
-        error={error}
-        hasScript={hasScript}
-        onFilter={onFilter}
-        onInsert={onInsert}
-      />
+      {bench}
     </section>
-  )
-}
-
-function SubTabs<T extends string>({ value, onChange, options }: { value: T; onChange: (value: T) => void; options: { value: T; label: string }[] }) {
-  return (
-    <div role="tablist" className="flex gap-1 rounded-md border border-line bg-sunken p-1">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="tab"
-          aria-selected={value === option.value}
-          onClick={() => onChange(option.value)}
-          className={cx('min-h-8 flex-1 rounded px-2 text-xs transition-colors', value === option.value ? 'bg-surface-high font-medium text-ink' : 'text-ink-faint hover:text-ink-soft')}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
   )
 }
 
@@ -190,8 +184,8 @@ function Bench({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 p-3 sm:p-4">
-      <p className="text-xs text-ink-faint">{t('automation.bench.description')}</p>
+    <div className="flex min-w-0 flex-col gap-3 roomy:p-3 roomy:sm:p-4">
+      <p className="text-xs text-ink-faint phone:hidden">{t('automation.bench.description')}</p>
 
       <div className="flex flex-col gap-1.5">
         <Select label={t('automation.bench.call')} value={sourceValue} onChange={choose} options={options} />
@@ -208,7 +202,8 @@ function Bench({
 
       <BenchVerdict result={result} pending={pending} error={error} />
 
-      <SubTabs
+      <Segmented tabs fill
+        label={t('automation.bench.title')}
         value={view}
         onChange={setView}
         options={[
@@ -261,9 +256,9 @@ function PromptView({ result }: { result: WebhookTestResult | undefined }) {
         </label>
       </div>
       {missing.length > 0 ? <Banner tone="caution">{t('automation.prompt.missing', { paths: missing.join(', ') })}</Banner> : null}
-      <pre className="max-h-[28rem] min-h-24 overflow-auto rounded-md border border-line bg-surface-high px-3 py-2 font-sans text-sm leading-relaxed whitespace-pre-wrap text-ink">
-        {full ? result.message : result.prompt}
-      </pre>
+      <ClampedBlock max="28rem" title={t('automation.bench.fullMessage')} className="min-h-24 rounded-md border border-line bg-surface-high px-3 py-2 font-sans text-sm leading-relaxed text-ink">
+        <pre className="[font:inherit] whitespace-pre-wrap">{full ? result.message : result.prompt}</pre>
+      </ClampedBlock>
     </div>
   )
 }
@@ -294,7 +289,8 @@ function CallView({
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <SubTabs
+      <Segmented tabs fill
+        label={t('automation.bench.tab.call')}
         value={mode}
         onChange={setMode}
         options={[
@@ -307,7 +303,8 @@ function CallView({
       {mode === 'explore' ? (
         <>
           <p className="text-xs text-ink-faint">{t('automation.bench.exploreHint')}</p>
-          <SubTabs
+          <Segmented tabs fill
+            label={t('automation.bench.view.explore')}
             value={part}
             onChange={setPart}
             options={[
@@ -315,7 +312,7 @@ function CallView({
               { value: 'headers', label: t('automation.sample.headers') },
             ]}
           />
-          <div className="max-h-[28rem] overflow-auto rounded-md border border-line px-1 py-1">
+          <div className="overflow-auto rounded-md border border-line px-1 py-1 pointer-fine:max-h-[28rem]">
             {part === 'payload' ? (
               json ? <PayloadTree value={event.payload} root="payload" onFilter={onFilter} onInsert={onInsert} /> : <p className="px-2 py-2 text-xs sg-notice sg-notice-caution sg-notice-message">{t('automation.bench.notJson')}</p>
             ) : (
@@ -330,7 +327,7 @@ function CallView({
             <textarea
               id={headersId}
               rows={3}
-              spellCheck={false}
+              {...fieldAttributes('code')}
               value={call.headersText}
               onChange={(change) => onCall({ ...call, headersText: change.target.value, edited: true })}
               className="rounded-md border border-line bg-sunken px-3 py-2 font-mono text-xs text-ink outline-none transition-colors hover:border-line-strong focus:border-accent"
@@ -369,7 +366,7 @@ function CallView({
         </div>
         {curl.error ? <Banner>{curl.error.message}</Banner> : null}
         {curl.data ? (
-          <pre className="max-h-40 overflow-auto rounded-md border border-line bg-surface-high px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap text-ink-soft">{curl.data.command}</pre>
+          <ClampedBlock max="10rem" title={t('automation.bench.curl')} className="rounded-md border border-line bg-surface-high px-3 py-2 font-mono text-xs break-all text-ink-soft"><pre className="[font:inherit] whitespace-pre-wrap">{curl.data.command}</pre></ClampedBlock>
         ) : null}
       </div>
     </div>
@@ -387,9 +384,9 @@ function ScriptView({ result, hasScript }: { result: WebhookTestResult | undefin
       ) : (
         <div className="flex flex-col gap-1">
           <p className="text-xs text-ink-faint">{t('automation.script.result', { ms: result.script.durationMs })}</p>
-          <pre className="max-h-48 overflow-auto rounded-md border border-line bg-surface-high px-3 py-2 font-mono text-xs whitespace-pre-wrap text-ink-soft">
-            {JSON.stringify(result.script.result, null, 2)}
-          </pre>
+          <ClampedBlock max="12rem" title={t('automation.script.result', { ms: result.script.durationMs })} className="rounded-md border border-line bg-surface-high px-3 py-2 font-mono text-xs text-ink-soft">
+            <pre className="[font:inherit] whitespace-pre-wrap">{JSON.stringify(result.script.result, null, 2)}</pre>
+          </ClampedBlock>
           {Object.keys(result.vars).length > 0 ? (
             <p className="text-xs text-ink-faint">{t('automation.script.varsHint', { names: Object.keys(result.vars).map((name) => `{{vars.${name}}}`).join(', ') })}</p>
           ) : null}
@@ -398,7 +395,7 @@ function ScriptView({ result, hasScript }: { result: WebhookTestResult | undefin
       {result.script.logs.length > 0 ? (
         <div className="flex flex-col gap-1">
           <p className="text-xs text-ink-faint">{t('automation.script.logs')}</p>
-          <pre className="max-h-40 overflow-auto rounded-md border border-line bg-surface-high px-3 py-2 font-mono text-xs whitespace-pre-wrap text-ink-soft">{result.script.logs.join('\n')}</pre>
+          <ClampedBlock max="10rem" title={t('automation.script.logs')} className="rounded-md border border-line bg-surface-high px-3 py-2 font-mono text-xs text-ink-soft"><pre className="[font:inherit] whitespace-pre-wrap">{result.script.logs.join('\n')}</pre></ClampedBlock>
         </div>
       ) : null}
     </div>
@@ -422,6 +419,46 @@ export function AutomationJournal({
 }) {
   const t = useTranslate()
   const replay = useReplayDelivery(taskId)
+  const navigate = useNavigate()
+  if (usePhoneLayout()) return (
+    <div className="-mx-4 flex min-w-0 flex-col">
+      {replay.error ? <div className="px-4 pb-2"><Banner>{replay.error.message}</Banner></div> : null}
+      {loading ? null : deliveries.length === 0 ? (
+        <EmptyState alone icon={<Webhook />} title={t('automation.journal.none')} description={t('automation.journal.noneHint')} />
+      ) : <>
+        <CardHeader title={t('automation.journal.title')} description={t('automation.journal.description')} />
+        <ul>
+          {deliveries.map((row) => {
+            const verdict = VERDICTS[row.verdict]
+            const reason = row.reason ? describeReason(row.reason, t) : null
+            // A refused call has nothing to put on the bench.
+            const refused = row.verdict === 'unauthorized'
+            const text = <span className="list-line-text">
+              <span className="list-line-title">{row.summary ?? t('automation.deliveries.unnamed')}{row.subject ? ` #${row.subject}` : null}</span>
+              <span className="list-line-detail">
+                <Badge tone={verdict.tone}>{t(verdict.label)}</Badge>
+                <span className="shrink-0">{relativeDate(row.receivedAt)}</span>
+                {reason ? <span className="truncate">· {reason}</span> : null}
+              </span>
+            </span>
+            return (
+              <li key={row.id} className="flex items-center pr-1">
+                {refused ? <div className="list-line min-w-0 flex-1">{text}</div>
+                  : <button type="button" className="list-line min-w-0 flex-1" onClick={() => onTry(row.id)}>{text}</button>}
+                {refused ? null : (
+                  <Menu trigger={<IconButton label={t('actions.more')}><Ellipsis size={18} /></IconButton>}>
+                    <MenuItem icon={<FlaskConical size={16} />} onSelect={() => onTry(row.id)}>{t('automation.journal.try')}</MenuItem>
+                    {row.conversationId ? <MenuItem icon={<ArrowUpRight size={16} />} onSelect={() => navigate(conversationPath({ projectId, id: row.conversationId! }))}>{t('automation.deliveries.openSession')}</MenuItem> : null}
+                    <MenuItem icon={<RotateCcw size={16} />} disabled={replay.isPending} onSelect={() => replay.mutate(row.id)}>{t('automation.deliveries.replay')}</MenuItem>
+                  </Menu>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </>}
+    </div>
+  )
   return (
     <div className="flex min-w-0 flex-col gap-2 p-2">
       <p className="px-2 pt-1 text-xs text-ink-faint">{t('automation.journal.description')}</p>

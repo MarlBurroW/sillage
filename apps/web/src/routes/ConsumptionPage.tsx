@@ -5,13 +5,14 @@ import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
 import { ConsumptionChart, Swatch, type ChartMetric } from '../components/consumption/ConsumptionChart'
-import { SupervisionHeader } from '../components/supervision/SupervisionHeader'
-import { Banner, Button, Card, EmptyState, Segmented, Select, Tabs } from '../components/ui'
+import { SupervisionPage } from '../components/supervision/SupervisionPage'
+import { Banner, Button, Card, EmptyState, Segmented, Select, Tabs, TabStrip, cx } from '../components/ui'
 import { CONSUMPTION_PERIODS, PERIOD_LABELS, totalTokens, useConsumption, useRefreshPrices, type ConsumptionPeriod } from '../lib/consumption'
 import { formatCompactCount, formatCount, formatUsd } from '../lib/format'
 import { formatDate, formatDateTime } from '../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
+import { usePhoneLayout } from '../lib/viewport'
 import '../styles/consumption.css'
 
 type Breakdown = 'agents' | 'models' | 'projects' | 'accounts' | 'conversations'
@@ -32,6 +33,7 @@ const BREAKDOWN_LABELS: Record<Breakdown, MessageKey> = {
 export function ConsumptionPage() {
   const t = useTranslate()
   const lang = locale()
+  const phone = usePhoneLayout()
   const { data: user } = useCurrentUser()
   const [params, setParams] = useSearchParams()
   const asked = params.get('period') as ConsumptionPeriod | null
@@ -50,17 +52,24 @@ export function ConsumptionPage() {
   const unpriced = report?.models.filter((row) => row.price === null) ?? []
   const prices = refresh.data ?? report?.prices
 
+  const source = prices ? <>
+    {t(prices.origin === 'bundled' ? 'consumption.prices.bundled' : 'consumption.prices.online', { date: formatDate(prices.updatedAt, { dateStyle: 'long' }) })}
+    {prices.checkedAt ? ` ${t('consumption.prices.checked', { date: formatDateTime(prices.checkedAt, { dateStyle: 'medium', timeStyle: 'short' }) })}` : ''}
+  </> : null
+  const refreshPrices = user?.isAdmin ? (
+    <Button variant="ghost" size="sm" icon={<RefreshCw size={14} />} busy={refresh.isPending} onClick={() => refresh.mutate()}>{t('consumption.prices.refresh')}</Button>
+  ) : null
+
   return (
-    <div className="flex h-full min-h-0 flex-col" data-consumption-page>
-      <SupervisionHeader current="consumption">
-        <div className="ml-auto">
-          {/* Five choices do not fit a phone header beside the title. */}
-          <div className="hidden md:block"><Segmented label={t('consumption.period.label')} value={period} onChange={setPeriod} options={periods} /></div>
-          <Select className="w-36 md:hidden" placeholder={t('consumption.period.label')} value={period} onChange={setPeriod} options={periods} />
-        </div>
-      </SupervisionHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-        <div className="mx-auto flex max-w-5xl flex-col gap-6">
+    <SupervisionPage current="consumption" data-consumption-page="" onRefresh={() => query.refetch()}
+      info={phone ? { label: t('consumption.method.title'), text: <><span className="block">{t('consumption.method')}</span>{source ? <span className="mt-2 block">{source}</span> : null}</> } : undefined}
+      controls={phone ? undefined : <>
+        {/* Five choices do not fit a narrow header beside the title. */}
+        <div className="hidden md:block"><Segmented label={t('consumption.period.label')} value={period} onChange={setPeriod} options={periods} /></div>
+        <Select className="w-36 md:hidden" placeholder={t('consumption.period.label')} value={period} onChange={setPeriod} options={periods} />
+      </>}>
+        <div className="mx-auto flex max-w-5xl flex-col gap-6 phone:gap-4">
+          {phone ? <TabStrip look="chips" label={t('consumption.period.label')} className="-mx-3 px-3" value={period} onChange={setPeriod} items={CONSUMPTION_PERIODS.map((value) => ({ value, label: t(PERIOD_LABELS[value]) }))} /> : null}
           {query.error ? <Banner>{t('consumption.loadError')} {query.error.message}</Banner> : null}
           {report && !report.historyReady ? <Banner tone="info">{t('consumption.history.reading')}</Banner> : null}
           {query.isPending ? <p role="status" className="text-sm text-ink-faint">{t('consumption.loading')}</p>
@@ -95,36 +104,35 @@ export function ConsumptionPage() {
                 </>
               ) : null}
 
-          {prices ? (
+          {prices && (!phone || refreshPrices || prices.error) ? (
             <footer className="flex flex-col gap-2 border-t border-line pt-4 text-xs leading-relaxed text-ink-faint">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <p className="max-w-2xl" data-consumption-prices={prices.origin}>
-                  {t(prices.origin === 'bundled' ? 'consumption.prices.bundled' : 'consumption.prices.online', { date: formatDate(prices.updatedAt, { dateStyle: 'long' }) })}
-                  {prices.checkedAt ? ` ${t('consumption.prices.checked', { date: formatDateTime(prices.checkedAt, { dateStyle: 'medium', timeStyle: 'short' }) })}` : ''}
-                </p>
-                {user?.isAdmin ? (
-                  <Button variant="ghost" size="sm" icon={<RefreshCw size={14} />} busy={refresh.isPending} onClick={() => refresh.mutate()}>{t('consumption.prices.refresh')}</Button>
-                ) : null}
-              </div>
+              {phone ? refreshPrices : (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <p className="max-w-2xl" data-consumption-prices={prices.origin}>{source}</p>
+                  {refreshPrices}
+                </div>
+              )}
               {refresh.error ? <p className="sg-notice sg-notice-critical sg-notice-message">{refresh.error.message}</p> : null}
               {prices.error ? <p className="sg-notice sg-notice-caution sg-notice-message">{t(prices.error === 'invalid' ? 'consumption.prices.error.invalid' : 'consumption.prices.error.network')}</p> : null}
-              <details>
-                <summary className="w-fit cursor-pointer hover:text-ink">{t('consumption.method.title')}</summary>
-                <p className="mt-2 max-w-2xl">{t('consumption.method')}</p>
-              </details>
+              {phone ? null : (
+                <details>
+                  <summary className="w-fit cursor-pointer hover:text-ink">{t('consumption.method.title')}</summary>
+                  <p className="mt-2 max-w-2xl">{t('consumption.method')}</p>
+                </details>
+              )}
             </footer>
           ) : null}
         </div>
-      </div>
-    </div>
+    </SupervisionPage>
   )
 }
 
 function Tile({ label, value, detail, hero }: { label: string; value: string; detail: string; hero?: boolean }) {
   return (
-    <Card className="flex flex-col gap-1 p-4">
+    <Card className="flex flex-col gap-1 p-4 phone:@container">
       <dt className="text-xs text-ink-faint">{label}</dt>
-      <dd className={hero ? 'text-2xl font-semibold tabular-nums text-ink' : 'text-2xl font-semibold tabular-nums text-ink-soft'}>{value}</dd>
+      {/* Two to a row on a phone: a cost in the thousands still fits, whatever the size of the text. */}
+      <dd className={cx('text-2xl font-semibold tabular-nums phone:text-[length:min(1.5rem,15.5cqi)]', hero ? 'text-ink' : 'text-ink-soft')}>{value}</dd>
       <dd className="text-xs text-ink-faint">{detail}</dd>
     </Card>
   )

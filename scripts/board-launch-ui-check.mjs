@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { fingerOn } from './checks/touch.mjs'
 
 // Quick launch from the board: real components and API on a temporary database. Claude points at
 // a stub that only answers `--version`, so it counts as installed; session creation is intercepted
@@ -197,7 +198,7 @@ try {
   await page.getByRole('dialog', { name: `Lancer la carte #${first.number}`, exact: true }).getByRole('button', { name: "Plus d'options", exact: true }).click()
   await page.waitForURL(`**/c/new?card=${first.id}`)
 
-  // Phone: Play stays visible without hover and the panel becomes a sheet that fits.
+  // Phone: a held card offers to launch it, and the panel becomes a sheet that fits.
   // A touch context, not a resized window: hover and pointer media queries follow the device.
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-FR', serviceWorkers: 'block' })
   await phoneContext.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
@@ -205,12 +206,16 @@ try {
   const phone = await phoneContext.newPage()
   phone.on('pageerror', (error) => errors.push(error.message))
   await phone.goto(board)
-  const play = phone.locator(`[data-card-tile="${first.number}"]`).getByRole('button', { name: `Lancer la carte #${first.number}`, exact: true })
-  assert.equal(await play.evaluate((node) => Number(getComputedStyle(node.parentElement).opacity) > 0.5), true, 'Play is visible on touch')
-  await play.click()
+  const held = phone.locator(`.phone-pager > :not([inert]) [data-card-tile="${first.number}"]`)
+  // Searched by its number, wherever it is: the board shows its column.
+  await phone.getByRole('button', { name: 'Chercher une carte', exact: true }).tap()
+  await phone.locator('.bar-search input').fill(`#${first.number}`)
+  await held.waitFor()
+  await (await fingerOn(phone)).hold(held)
+  await phone.getByRole('menuitem', { name: 'Lancer une session', exact: true }).tap()
   const sheet = phone.getByRole('dialog', { name: `Lancer la carte #${first.number}`, exact: true })
   await sheet.waitFor()
-  await phone.waitForTimeout(300)
+  await sheet.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)))
   assert.notEqual(await phone.evaluate(() => document.activeElement?.tagName), 'TEXTAREA', 'The phone keyboard stays down')
   const box = await sheet.boundingBox()
   assert.ok(box && box.y >= 0 && box.y + box.height <= 844 + 1, 'The sheet fits the screen')

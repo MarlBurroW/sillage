@@ -49,6 +49,7 @@ function sidebar() {
   const heard: string[] = []
   const watcher: StatusWatcher = {
     onStatus: (update) => heard.push(`${update.conversationId} ${update.status}`),
+    onDoing: (conversationId, doing) => heard.push(`${conversationId} ${doing?.kind ?? 'nothing'}`),
     onResync: () => heard.push('resync'),
     onListsChanged: (kinds) => heard.push(kinds ? `lists ${kinds.join(' ')}` : 'lists'),
   }
@@ -327,9 +328,10 @@ test('statuses reach the sidebar for every thread; thread messages only the view
     status('c1', 'running'), event('c1', 1), { t: 'title', conversationId: 'c1', title: 'Mine' },
     { t: 'catchup', conversationId: 'c1', fromSeq: 1, toSeq: 900 }, { t: 'lists-changed' },
     { t: 'lists-changed', kinds: ['cards', 'topics'] },
+    { t: 'doing', conversationId: 'c2', doing: { kind: 'asks', what: 'question', since: 0 } }, { t: 'doing', conversationId: 'c1', doing: null },
   ] satisfies ServerMessage[]) latest().say(message)
   // What changed reaches the sidebar as the server named it; a server before kinds names nothing.
-  assert.deepEqual(side.heard, ['c2 running', 'c1 running', 'lists', 'lists cards topics'])
+  assert.deepEqual(side.heard, ['c2 running', 'c1 running', 'lists', 'lists cards topics', 'c2 asks', 'c1 nothing'])
   assert.deepEqual(thread.heard, ['disconnected', 'connected', 'status running', 'event 1', 'title Mine', 'catchup'])
 })
 
@@ -356,4 +358,55 @@ test('directory watches are counted per path, declared together and capped', asy
   for (let index = 0; index < MAX_WATCHED_PATHS + 5; index++) client.watchTree('c2', `dir-${index}`)
   mock.timers.tick(50)
   assert.equal(declared().at(-1)!.length, MAX_WATCHED_PATHS)
+})
+
+test('a connection that comes back within 2.5 s in front of someone is never reported lost', async () => {
+  const { client, tab } = await openTab()
+  const told: boolean[] = []
+  client.onReachable(() => told.push(client.reachable))
+  client.watchStatuses(sidebar().watcher)
+  assert.equal(client.reachable, true, 'nor is the first one, while it opens')
+  latest().accept()
+
+  // A phone cuts the socket of an app in the background, however long that lasts.
+  tab.visibility = 'hidden'
+  tab.fireDocument('visibilitychange')
+  latest().drop()
+  mock.timers.tick(60_000)
+  tab.visibility = 'visible'
+  tab.fireDocument('visibilitychange')
+  mock.timers.tick(2_400)
+  latest().accept()
+  mock.timers.tick(5_000)
+  assert.deepEqual(told, [])
+
+  latest().drop()
+  mock.timers.tick(2_400)
+  assert.deepEqual(told, [])
+  mock.timers.tick(100)
+  assert.deepEqual(told, [false])
+  latest().accept()
+  assert.deepEqual(told, [false, true])
+
+  // Someone waiting for their message to leave is told at once.
+  latest().drop()
+  client.reportUnreachable()
+  assert.deepEqual(told, [false, true, false])
+})
+
+test('a phone back after 10 s replaces its socket unasked; a computer asks it first', async () => {
+  for (const [phone, away, replaced] of [[true, 11_000, true], [true, 9_000, false], [false, 60_000, false]] as const) {
+    const { client, tab } = await openTab()
+    Object.assign(window, { matchMedia: () => ({ matches: phone }) })
+    client.watchStatuses(sidebar().watcher)
+    latest().accept()
+    tab.visibility = 'hidden'
+    tab.fireDocument('visibilitychange')
+    // A suspended page runs no timer: only its clock has moved when it wakes.
+    mock.timers.setTime(Date.now() + away)
+    tab.visibility = 'visible'
+    tab.fireDocument('visibilitychange')
+    assert.equal(FakeSocket.all.length, replaced ? 2 : 1, `${phone ? 'phone' : 'computer'} away ${away} ms`)
+    if (!replaced) assert.equal(pings() > 0, true)
+  }
 })

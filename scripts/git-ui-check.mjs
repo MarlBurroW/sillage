@@ -283,13 +283,23 @@ try {
   const mobilePanel = phone.page.locator('[data-panel="workspace"]')
   await mobilePanel.getByRole('button', { name: 'Git', exact: true }).click()
   await mobilePanel.getByText('feat/offline-cache', { exact: true }).first().waitFor()
+  await mobilePanel.getByRole('tab', { name: 'Historique', exact: true }).click()
   await mobilePanel.locator('[data-git-rail]').first().waitFor()
   await mobilePanel.locator('[data-git-commit]').first().getByRole('button').first().click()
   await mobilePanel.locator('[data-git-inspector]').waitFor()
+  await delay(400)
   await phone.page.screenshot({ path: '/tmp/sillage-git-graph-phone.png' })
-  await mobilePanel.getByRole('button', { name: /^Espace de travail/ }).click()
-  await mobilePanel.getByRole('button', { name: 'Tout ajouter et commiter', exact: true }).waitFor()
-  const stage = mobilePanel.getByRole('button', { name: 'Ajouter à l’index', exact: true }).first()
+  // A commit is a screen of its own there, over the whole pane, and the system's Back returns to the list.
+  const [cover, pane] = await Promise.all(['[data-git-inspector]', '.git-workspace'].map((selector) => mobilePanel.locator(selector).boundingBox()))
+  assert.deepEqual(cover, pane, 'Le commit couvre le volet')
+  const address = phone.page.url()
+  await phone.page.goBack()
+  await mobilePanel.locator('[data-git-inspector]').waitFor({ state: 'detached' })
+  assert.equal(phone.page.url(), address)
+  await mobilePanel.locator('[data-git-commit]').first().waitFor()
+  await mobilePanel.getByRole('tab', { name: /^Changements/ }).click()
+  await mobilePanel.getByRole('button', { name: 'Tout commiter', exact: true }).waitFor()
+  const stage = mobilePanel.getByRole('checkbox', { name: /^Mettre dans le commit/ }).first()
   const box = await stage.boundingBox()
   assert.ok(box && box.height >= 44, `Cible tactile de ${box?.height} px`)
   const width = await mobilePanel.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)
@@ -308,10 +318,13 @@ try {
     await writeFile(join(bulkDir, `sample-${String(i).padStart(4, '0')}.txt`), `Contenu ${i}\n`)
   }
   for (const [testPage, testPanel, label] of [[page, panel, 'desktop'], [phone.page, mobilePanel, 'phone']]) {
+    const small = label === 'phone'
     let diffRequests = 0
     testPage.on('request', (request) => { if (request.url().includes('/git/file-diff?')) diffRequests++ })
-    await testPanel.getByRole('button', { name: 'Relire l’état du dépôt', exact: true }).click()
-    const group = testPanel.locator('[data-git-change-group]').filter({ hasText: 'Hors de l’index' })
+    // On a phone, the actions on the whole repository are behind « ⋯ », and a diff takes a sheet.
+    if (small) await testPanel.getByRole('button', { name: 'Autres actions git', exact: true }).click()
+    await (small ? testPage.getByRole('dialog').getByRole('button', { name: 'Recharger', exact: true }) : testPanel.getByRole('button', { name: 'Relire l’état du dépôt', exact: true })).click()
+    const group = testPanel.locator('[data-git-change-group]').filter({ hasText: small ? 'Hors du commit' : 'Hors de l’index' })
     const search = group.getByRole('searchbox', { name: 'Rechercher un fichier modifié…' })
     await search.waitFor()
     assert.equal(await group.locator('[data-path]').count(), 100)
@@ -326,9 +339,14 @@ try {
     const target = group.locator('[data-path="proposition-classifier/sample-6349.txt"]')
     await target.waitFor()
     assert.equal(await group.locator('[data-path]').count(), 1)
-    await target.getByRole('button').first().click()
-    await group.getByText('Contenu 6349', { exact: true }).waitFor()
+    await (small ? target.locator('.git-file-open') : target.getByRole('button').first()).click()
+    await (small ? testPage.getByRole('dialog') : group).getByText('Contenu 6349', { exact: true }).waitFor()
     await testPage.screenshot({ path: `/var/tmp/sillage-git-large-${label}.png` })
+    if (small) {
+      await testPage.goBack()
+      // The panel itself is a dialog there: the sheet over it is what leaves.
+      await testPage.locator('.sg-sheet').waitFor({ state: 'detached' })
+    }
     assert.ok(await testPanel.evaluate((node) => node.scrollWidth <= node.clientWidth + 1))
     await search.fill('no-such-file')
     await group.getByText('Aucun fichier correspondant.', { exact: true }).waitFor()

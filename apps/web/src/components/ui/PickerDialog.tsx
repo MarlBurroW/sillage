@@ -1,13 +1,13 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { foldForMatch } from '@sillage/protocol'
-import { Check, ChevronDown, Search, X } from 'lucide-react'
+import { Check, ChevronDown, Search } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslate } from '../../lib/i18n'
 import { useScrolledPart } from '../../lib/scrolled-part'
-import { IconButton } from './Button'
+import { fieldAttributes } from '../../lib/field-kind'
 import { cx } from './cx'
 import { useFinePointer } from './InfoHint'
+import * as Sheet from './Sheet'
 
 export interface PickerChoice {
   value: string
@@ -42,37 +42,31 @@ export function PickerDialog({ open, onOpenChange, title, search, groups, action
   value: string
   onPick: (value: string) => void
 }) {
-  const t = useTranslate()
   const fine = useFinePointer()
   const field = useRef<HTMLInputElement>(null)
   const opener = useRef<Element | null>(null)
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        {/* Over the panel it may open from, which sits higher than a page. */}
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          // Ready to search, except on touch: the keyboard would cover the list before anything was asked.
-          onOpenAutoFocus={(event) => {
-            event.preventDefault()
-            opener.current = document.activeElement
-            const ready = fine ? field.current : event.currentTarget as HTMLElement
-            ready?.focus()
-          }}
-          // Radix only gives the keyboard back to a trigger of its own.
-          onCloseAutoFocus={(event) => { event.preventDefault(); if (opener.current instanceof HTMLElement) opener.current.focus() }}
-          // A steady height: the field being typed in must not move as the list shrinks.
-          className="surface fixed top-[max(1rem,var(--sg-viewport-top,0px))] left-1/2 z-50 flex h-[min(34rem,calc(var(--sg-app-height,100dvh)-2rem))] w-[min(30rem,calc(100vw-1.5rem))] -translate-x-1/2 flex-col rounded-xl border border-line shadow-pop outline-none sm:top-24 sm:h-[min(34rem,calc(100dvh-8rem))]"
-        >
-          <header className="flex shrink-0 items-center gap-2 py-1.5 pr-1.5 pl-4">
-            <Dialog.Title className="flex-1 text-sm font-semibold">{title}</Dialog.Title>
-            <Dialog.Close asChild><IconButton label={t('common.close')}><X size={18} /></IconButton></Dialog.Close>
-          </header>
-          <Choices field={field} search={search} groups={groups} action={action} value={value} onPick={(picked) => { onOpenChange(false); onPick(picked) }} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+      <Sheet.Content
+        aria-describedby={undefined}
+        size="tall"
+        dirty={false}
+        // Ready to search, except on touch: the keyboard would cover the list before anything was asked.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          opener.current = document.activeElement
+          const ready = fine ? field.current : event.currentTarget as HTMLElement
+          ready?.focus()
+        }}
+        // Radix only gives the keyboard back to a trigger of its own.
+        onCloseAutoFocus={(event) => { event.preventDefault(); if (opener.current instanceof HTMLElement) opener.current.focus() }}
+        // A steady height: the field being typed in must not move as the list shrinks.
+        className="mt-24 mb-auto h-[min(34rem,calc(var(--sg-sheet-room)-7.5rem))]"
+      >
+        <Sheet.Header title={title} className="border-b-0" />
+        <Choices field={field} search={search} groups={groups} action={action} value={value} onPick={(picked) => { onOpenChange(false); onPick(picked) }} />
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 
@@ -147,6 +141,7 @@ function Choices({ field, search, groups, action, value, onPick }: {
       <div className="mx-3 mb-2 flex shrink-0 items-center gap-2 rounded-lg border border-line bg-sunken px-3 focus-within:border-accent">
         <Search size={15} className="shrink-0 text-ink-faint" />
         <input
+          {...fieldAttributes('search')}
           ref={field}
           value={query}
           onChange={(event) => {
@@ -157,6 +152,7 @@ function Choices({ field, search, groups, action, value, onPick }: {
           }}
           aria-label={search}
           placeholder={search}
+          enterKeyHint="go"
           className="h-10 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base"
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return
@@ -174,6 +170,7 @@ function Choices({ field, search, groups, action, value, onPick }: {
         ref={list}
         onKeyDown={move}
         onFocus={(event) => setHeld(rowOf(event.target))}
+        data-lowers-keyboard
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-[max(0.375rem,var(--sg-safe-bottom))]"
       >
         <div className="relative" style={{ height: `${height}rem` }}>
@@ -226,6 +223,7 @@ export function PickerButton({ label, value, className, onClick }: {
       type="button"
       aria-label={`${label}: ${value}`}
       aria-haspopup="dialog"
+      data-select=""
       onClick={onClick}
       className={cx('tap-target flex min-w-0 items-center gap-2 rounded-md border border-line bg-sunken px-3 text-left text-sm text-ink transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-accent', className)}
     >

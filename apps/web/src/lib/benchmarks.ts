@@ -346,6 +346,24 @@ export const BENCHMARK_STATE_TONES: Record<BenchmarkState, 'neutral' | 'accent' 
   cancelled: 'neutral',
 }
 
+/** Beside its name in a list. */
+export const BENCHMARK_STATE_DOTS: Record<BenchmarkState, string> = {
+  running: 'bg-accent animate-pulse',
+  done: 'bg-positive',
+  failed: 'bg-critical',
+  cancelled: 'bg-line-strong',
+}
+
+/**
+ * A benchmark is remembered by what it asked or whom it compared as often as by its name. Short
+ * names and exact model ids both find a variant: "opus" and "claude-opus-5-5" alike.
+ */
+export function benchmarkMatches(benchmark: BenchmarkDto, query: string): boolean {
+  const wanted = query.trim().toLocaleLowerCase()
+  return [benchmark.name, benchmark.prompt, ...benchmark.variants.flatMap((variant) => [variant.label, variant.technicalLabel])]
+    .some((text) => text.toLocaleLowerCase().includes(wanted))
+}
+
 export function benchmarkState(benchmark: BenchmarkDto): BenchmarkState {
   const runs = benchmark.runs
   if (runs.some(isOpenRun)) return 'running'

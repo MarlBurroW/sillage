@@ -113,6 +113,8 @@ try {
       const json = await response.json()
       return route.fulfill({ response, json: { ...json, agent: 'opencode', model: null, config: opencodeConfig } })
     })
+    // The reload brings an unsent draft back, and typing the same words again would open no list.
+    await input.fill('')
     await page.reload()
     await input.waitFor()
     const list = page.getByRole('listbox', { name: 'Sous-agents, fichiers et dossiers à mentionner' })

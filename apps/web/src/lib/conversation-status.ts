@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
-import type { ConversationDto, ConversationMetrics, ConversationStatus } from '@sillage/protocol'
+import type { ConversationDto, ConversationMetrics, ConversationStatus, SessionDoing } from '@sillage/protocol'
 import { wsClient, type StatusWatcher } from './ws-client'
 import { listFamilies } from './list-kinds'
 import { queryKeys } from './query-keys'
@@ -40,6 +40,8 @@ const activity = new Map<string, number>()
  * object unchanged and replace it only when a field changes.
  */
 const metrics = new Map<string, ConversationMetrics>()
+/** What each running session is at. Objects kept as received, for the same reason. */
+const doings = new Map<string, SessionDoing>()
 const listeners = new Set<() => void>()
 
 /**
@@ -131,6 +133,15 @@ export function useLiveMetrics(conversationId: string): ConversationMetrics | un
   )
 }
 
+/** The call a running session is at or what it asked, null between two calls and where nothing says. */
+export function useLiveDoing(conversationId: string): SessionDoing | null {
+  return useSyncExternalStore(
+    subscribeStatus,
+    () => doings.get(conversationId) ?? null,
+    () => null,
+  )
+}
+
 /** Direct read for snapshots composed by `subscribeStatus` subscribers. */
 export function liveSeq(conversationId: string): number {
   return seqs.get(conversationId) ?? 0
@@ -183,6 +194,8 @@ export function statusFeed(queryClient: QueryClient): StatusWatcher & { dispose:
   let listsTimer: number | null = null
   /** Kinds the burst named so far; `null` once one signal named none, which rereads everything. */
   let listKinds: Set<string> | null = new Set()
+  /** Conversations nothing was pushed for since the connection was restored, until the lists are reread. */
+  let unconfirmed: Set<string> | null = null
 
   return {
     onStatus: ({
@@ -204,6 +217,7 @@ export function statusFeed(queryClient: QueryClient): StatusWatcher & { dispose:
           void queryClient.invalidateQueries({ queryKey: queryKeys.benchmarks.root() })
         }
       }
+      unconfirmed?.delete(conversationId)
       const metricsChanged = !sameMetrics(metrics.get(conversationId), pushed)
       const changed =
         metricsChanged ||
@@ -234,18 +248,28 @@ export function statusFeed(queryClient: QueryClient): StatusWatcher & { dispose:
       if (metricsChanged) metrics.set(conversationId, pushed)
       emit()
     },
-    onResync: () => {
-      // Pre-disconnect pushes are no longer authoritative: the refreshed list takes over and
-      // subsequent pushes build from it.
-      statuses.clear()
-      settledAt.clear()
-      backgrounds.clear()
-      loops.clear()
-      seqs.clear()
-      metrics.clear()
+    onDoing: (conversationId, doing) => {
+      if (doing) doings.set(conversationId, doing)
+      else if (!doings.delete(conversationId)) return
       emit()
+    },
+    onResync: () => {
+      // The server says again what is under way when the connection opens.
+      doings.clear()
+      // Pre-disconnect pushes are no longer authoritative: the refreshed list takes over and
+      // subsequent pushes build from it. Not before it is there: every row would go back to its
+      // status of an hour ago in the meantime, on each return to the app.
+      const outdated = new Set(statuses.keys())
+      unconfirmed = outdated
       void queryClient.invalidateQueries({ queryKey: queryKeys.projectFolders.root() })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+      void Promise.resolve(queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })).then(() => {
+        if (unconfirmed !== outdated) return
+        unconfirmed = null
+        for (const id of outdated) for (const table of [statuses, settledAt, backgrounds, loops, seqs, metrics]) table.delete(id)
+        if (outdated.size) emit()
+      })
+      // What a page asked while the server was out of reach failed, and nothing else asks again.
+      void queryClient.refetchQueries({ type: 'active', predicate: ({ state }) => state.status === 'error' })
       // The connection often dropped because the server restarted: what it cut is news.
       void queryClient.invalidateQueries({ queryKey: queryKeys.restartResumes.root() })
     },
@@ -268,19 +292,6 @@ export function statusFeed(queryClient: QueryClient): StatusWatcher & { dispose:
       listKinds = new Set()
     },
   }
-}
-
-/**
- * Reread stale data without clearing anything when users are about to view the list without an
- * explicit signal: opening the phone drawer, which stays mounted offscreen and never refreshes
- * itself.
- */
-export function useRevalidateLists(): () => void {
-  const queryClient = useQueryClient()
-  return useCallback(() => {
-    wsClient.check()
-    void queryClient.refetchQueries({ queryKey: queryKeys.conversations.root(), type: 'active', stale: true })
-  }, [queryClient])
 }
 
 /**

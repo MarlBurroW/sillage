@@ -121,7 +121,7 @@ async function mountComposer(page) {
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client },
       React.createElement(MemoryRouter, { initialEntries: ['/p/demo/c/codex'] }, React.createElement(TooltipProvider, null, React.createElement(Harness)))))
   })
-  await page.getByRole('button', { name: /^Modèle et effort :/ }).waitFor()
+  await page.locator('textarea[data-composer-input]').waitFor()
 }
 
 try {
@@ -192,6 +192,8 @@ try {
 
     // The composer: the Reviewer setting, saved and kept in sight once automatic.
     await mountComposer(page)
+    // On a phone the model stands beside a text being written; at rest, it is in the session's sheet.
+    if (narrow) await page.locator('textarea[data-composer-input]').fill('Brouillon')
     const dialog = page.getByRole('dialog')
     const open = async () => {
       await (narrow ? page.getByRole('button', { name: /^Modèle et effort :/ }) : page.getByRole('button', { name: /^Réglages de la conversation,/ })).click()

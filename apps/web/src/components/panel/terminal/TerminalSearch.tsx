@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslate } from '../../../lib/i18n'
 import { searchDecorations } from '../../../lib/terminal-theme'
+import { fieldAttributes } from '../../../lib/field-kind'
 import { IconButton } from '../../ui'
 
 /** Search in the history, over the terminal's top right corner. Enter goes to the next match, Shift+Enter to the previous, Escape closes. */
@@ -29,6 +30,7 @@ export function TerminalSearch({ search, onClose }: { search: SearchAddon; onClo
   return (
     <div className="absolute top-1.5 right-3 z-10 flex items-center gap-0.5 rounded-md border border-line bg-surface py-0.5 pr-0.5 pl-2 shadow-md">
       <input
+        {...fieldAttributes('search')}
         ref={input}
         value={term}
         onChange={(event) => {

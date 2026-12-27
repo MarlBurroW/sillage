@@ -21,7 +21,7 @@ export function anchorOf(id: TourAnchor): HTMLElement | null {
   for (const node of document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)) {
     const rect = node.getBoundingClientRect()
     if (rect.width === 0 || rect.height === 0) continue
-    // The phone's drawer keeps its content mounted, slid off the left edge.
+    // A side layer keeps its content mounted for a moment, slid off its edge.
     if (rect.right <= 0 || rect.left >= window.innerWidth) continue
     if (node.closest('[inert]')) continue
     return node

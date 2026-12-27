@@ -136,7 +136,7 @@ try {
     assert.equal(installed.length, 11)
     assert.equal(await dialog.getByRole('alert').count(), 0)
     if (viewport.width < 700) {
-      await dialog.getByRole('button', { name: 'Retour aux skills', exact: true }).click()
+      await dialog.getByRole('button', { name: 'Retour', exact: true }).click()
       assert.ok(await dialog.getByRole('checkbox', { name: 'Sélectionner design-00', exact: true }).isDisabled())
     }
     assert.ok(await dialog.isVisible())

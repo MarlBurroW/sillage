@@ -167,6 +167,7 @@ export function CloneForm() {
         onChange={(event) => setName(event.target.value)}
         placeholder={t('projects.create.name.placeholder')}
         required
+        autoCorrect="off"
       />
       <PathField
         label={t('clone.parentDir')}
@@ -178,11 +179,10 @@ export function CloneForm() {
       />
       <Field
         label={t('clone.directory')}
+        kind="code"
         value={directory}
         onChange={(event) => setDirectory(event.target.value)}
         hint={t('clone.directory.hint')}
-        autoCapitalize="none"
-        autoCorrect="off"
         required
       />
       <NewProjectFolders paths={folderPaths} onChange={setFolderPaths} initialPath={parentDir} />

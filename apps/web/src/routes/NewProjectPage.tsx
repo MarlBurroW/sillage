@@ -25,7 +25,9 @@ import {
   instructionsModeField,
   useInstructionsModeChoice,
 } from '../components/instructions/Instructions'
+import { PhoneScreen } from '../components/phone/PhoneScreen'
 import { useTranslate } from '../lib/i18n'
+import { usePhoneLayout } from '../lib/viewport'
 import {
   Banner,
   Button,
@@ -64,6 +66,7 @@ function useVisibilityOptions(): SelectOption<Visibility>[] {
 
 export function NewProjectPage() {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   // Common case first: a new project needs only a name. A link may open another source directly,
   // as the welcome conversation's recap does for the sample project.
   const [params] = useSearchParams()
@@ -110,6 +113,20 @@ export function NewProjectPage() {
   ]
   const MODE_OPTIONS = options.filter((option) => !novice || option.value !== 'sample' || mode === 'sample')
 
+  const choice = <ChoiceList label={t('projects.create.mode')} value={mode} options={MODE_OPTIONS} onChange={setMode} />
+  // Each form keeps its place whether the choice shows or not: the name typed survives « More options ».
+  const forms = <>
+    {mode === 'clone' ? <CloneForm /> : null}
+    {mode === 'new' ? <NewFolderForm onUseExisting={useExisting} simple={!full} onMore={() => setOpened(true)} /> : null}
+    {mode === 'existing' ? <ExistingFolderForm initialName={existingDraft.name} initialPath={existingDraft.path} /> : null}
+    {mode === 'sample' ? <SampleProjectForm /> : null}
+  </>
+  if (phone) return (
+    <PhoneScreen title={t('projects.create.title')} info={full ? t('projects.create.description') : undefined} contentClassName="flex flex-col gap-4 px-3 pt-2 pb-4">
+      {full ? choice : null}
+      <Card><CardBody className="flex flex-col gap-4">{forms}</CardBody></Card>
+    </PhoneScreen>
+  )
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4 md:p-8">
       <h1 className="text-lg font-semibold tracking-tight">{t('projects.create.title')}</h1>
@@ -122,21 +139,9 @@ export function NewProjectPage() {
             icon={<FolderOpen size={16} />}
           />
         ) : null}
-        {/* Each form keeps its place whether the choice shows or not: the name typed survives « More options ». */}
         <CardBody className="flex flex-col gap-4">
-          {full ? (
-            <ChoiceList
-              label={t('projects.create.mode')}
-              value={mode}
-              options={MODE_OPTIONS}
-              onChange={setMode}
-            />
-          ) : null}
-
-          {mode === 'clone' ? <CloneForm /> : null}
-          {mode === 'new' ? <NewFolderForm onUseExisting={useExisting} simple={!full} onMore={() => setOpened(true)} /> : null}
-          {mode === 'existing' ? <ExistingFolderForm initialName={existingDraft.name} initialPath={existingDraft.path} /> : null}
-          {mode === 'sample' ? <SampleProjectForm /> : null}
+          {full ? choice : null}
+          {forms}
         </CardBody>
       </Card>
     </div>
@@ -248,6 +253,7 @@ export function NewFolderForm({ initialName = '', onCreate, onUseExisting, simpl
           placeholder={t('projects.create.name.placeholder')}
           hint={parent ? t('projects.create.simple.where', { path: homeRelativePath(parent, instance?.homeDir) }) : undefined}
           required
+          autoCorrect="off"
         />
         {nestedBanner}
         {failure}
@@ -269,6 +275,7 @@ export function NewFolderForm({ initialName = '', onCreate, onUseExisting, simpl
         onChange={(event) => applyName(event.target.value)}
         placeholder={t('projects.create.name.placeholder')}
         required
+        autoCorrect="off"
       />
       <PathField
         label={t('projects.create.parentDir')}
@@ -280,11 +287,10 @@ export function NewFolderForm({ initialName = '', onCreate, onUseExisting, simpl
       />
       <Field
         label={t('projects.create.directory')}
+        kind="code"
         value={directory}
         onChange={(event) => setDirectory(event.target.value)}
         hint={t('projects.create.directory.hint')}
-        autoCapitalize="none"
-        autoCorrect="off"
         required
       />
       {nestedBanner}
@@ -348,6 +354,7 @@ function ExistingFolderForm({ initialName = '', initialPath = '' }: { initialNam
         onChange={(event) => setName(event.target.value)}
         placeholder={t('projects.create.name.placeholder')}
         required
+        autoCorrect="off"
       />
       <PathField
         label={t('projects.create.workspacePath')}

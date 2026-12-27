@@ -9,9 +9,10 @@ import { chromium } from 'playwright'
 
 /*
  * Update prompt: once a new service worker waits, the page says it was updated, names the version
- * it will load (from version.json), warns about unsent drafts, folds on "Later" without
- * disappearing, and reloads through the service worker. The PWA hook is replaced by a stub: a real
- * service worker cannot be made to wait on demand under Vite.
+ * it will load (from version.json), folds on "Later" without disappearing, and reloads through the
+ * service worker. A phone says nothing and reloads once it is put away, unless a form holds text;
+ * without such a moment it ends up asking too. The PWA hook is replaced by a stub: a real service
+ * worker cannot be made to wait on demand under Vite.
  */
 
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url))
@@ -37,9 +38,9 @@ export function useRegisterSW() {
   }
 }`
 
-async function mount(page, { locale, draft }) {
+async function mount(page, { locale }) {
   await page.goto(origin + '/__update_check')
-  await page.evaluate(async ({ locale, draft }) => {
+  await page.evaluate(async ({ locale }) => {
     const refresh = (await import('/@react-refresh')).default
     refresh.injectIntoGlobalHook(window)
     window.$RefreshReg$ = () => {}
@@ -47,6 +48,8 @@ async function mount(page, { locale, draft }) {
     window.__vite_plugin_react_preamble_installed__ = true
     document.documentElement.dataset.theme = 'dark'
     localStorage.setItem('sillage.locale', locale)
+    // Whose drafts are kept: without an account, a reload would lose the text being typed.
+    localStorage.setItem('sillage.account', 'someone')
     await (await import('/src/lib/i18n/index.ts')).initLocale()
     await import('/src/styles/index.css')
     const React = (await import('/node_modules/.vite/deps/react.js')).default
@@ -55,17 +58,22 @@ async function mount(page, { locale, draft }) {
     const routerModule = routeSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1]
     const { MemoryRouter } = await import(routerModule)
     const { UpdatePrompt } = await import('/src/components/UpdatePrompt.tsx')
-    const { saveDraft } = await import('/src/lib/composer-drafts.ts')
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
-    window.__saveDraft = saveDraft
-    if (draft) saveDraft('conversation-1', { text: 'Un message en cours', attachments: [], mentions: [], skills: [] })
     createRoot(document.getElementById('check')).render(
       React.createElement(MemoryRouter, null,
         React.createElement(TooltipProvider, null,
-          React.createElement('main', { className: 'h-screen p-4 text-ink-faint' }, 'Contenu de l’application'),
+          React.createElement('main', { className: 'p-4 text-ink-faint', style: { height: '100dvh' } }, 'Contenu de l’application',
+            React.createElement('input', { 'aria-label': 'Un formulaire' })),
           React.createElement(UpdatePrompt))))
-  }, { locale, draft })
+  }, { locale })
 }
+
+const setVisibility = (state) => (page) => page.evaluate((state) => {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+  document.dispatchEvent(new Event('visibilitychange'))
+}, state)
+const putAway = setVisibility('hidden')
+const bringBack = setVisibility('visible')
 
 async function openContext(width, deployed) {
   const context = await browser.newContext({ viewport: { width, height: width < 700 ? 800 : 900 }, hasTouch: width < 700, isMobile: width < 700, serviceWorkers: 'block' })
@@ -93,20 +101,22 @@ try {
   assert.ok(ready, diagnostics)
   browser = await chromium.launch()
 
-  // Wide screen, a release, a draft pending.
+  // Wide screen, a release.
   const wide = await openContext(1440, '0.46.0')
-  await mount(wide.page, { locale: 'fr', draft: true })
+  await mount(wide.page, { locale: 'fr' })
   const prompt = wide.page.getByRole('status')
   await prompt.getByText('Sillage a été mis à jour').waitFor()
   await prompt.getByText('v0.46.0', { exact: true }).waitFor()
   await prompt.getByRole('link', { name: 'Nouveautés' }).waitFor()
-  await prompt.getByText('Un message non envoyé sera perdu au rechargement.').waitFor()
   await delay(400)
   await wide.page.screenshot({ path: `${output}/update-desktop.png` })
 
-  // The draft warning follows the drafts live.
-  await wide.page.evaluate(() => window.__saveDraft('conversation-1', { text: '', attachments: [], mentions: [], skills: [] }))
-  await prompt.getByText('Un message non envoyé').waitFor({ state: 'detached' })
+  // A hidden tab keeps its page: reloaded, it could not play its sounds before the next click.
+  await wide.page.clock.install()
+  await putAway(wide.page)
+  await wide.page.clock.runFor(10_000)
+  assert.equal(await wide.page.evaluate(() => window.__reloadRequested ?? 0), 0)
+  await bringBack(wide.page)
 
   // "Later" folds rather than hides; the pill unfolds again and still reloads.
   await prompt.getByRole('button', { name: 'Plus tard' }).click()
@@ -119,19 +129,48 @@ try {
 
   // A phone, a hot-deployed build past its tag: no notes link, the commit stays readable.
   const phone = await openContext(390, 'v0.46.0-4-gabc1234')
-  await mount(phone.page, { locale: 'fr', draft: true })
+  await phone.page.clock.install()
+  await mount(phone.page, { locale: 'fr' })
   const phonePrompt = phone.page.getByRole('status')
-  await phonePrompt.getByText('+4 · abc1234').waitFor()
-  assert.equal(await phonePrompt.getByRole('link', { name: 'Nouveautés' }).count(), 0)
-  await delay(400)
-  await phone.page.screenshot({ path: `${output}/update-phone.png` })
-  const box = await phonePrompt.boundingBox()
-  assert.ok(box.x >= 0 && box.x + box.width <= 390, `The prompt fits a phone (${JSON.stringify(box)})`)
+  const reloads = () => phone.page.evaluate(() => window.__reloadRequested ?? 0)
+  await phone.page.clock.runFor(5_000)
+  assert.equal(await phonePrompt.count(), 0, 'Nothing covers the page a phone opened')
+
+  // Left for a second, or with a form begun: not the moment.
+  await putAway(phone.page)
+  await phone.page.clock.runFor(1_000)
+  await bringBack(phone.page)
+  await phone.page.clock.runFor(10_000)
+  const field = phone.page.getByLabel('Un formulaire')
+  await field.fill('Un titre')
+  await putAway(phone.page)
+  await phone.page.clock.runFor(10_000)
+  await bringBack(phone.page)
+  assert.equal(await reloads(), 0, 'A reload would have lost what was typed')
+  await field.fill('')
+  await putAway(phone.page)
+  await phone.page.clock.runFor(5_000)
+  assert.equal(await reloads(), 1, 'Put away with nothing at stake, the app takes the new version')
   await phone.context.close()
+
+  // Never put away: it asks after a while, folded, and unfolds within the screen.
+  const busy = await openContext(390, 'v0.46.0-4-gabc1234')
+  await busy.page.clock.install()
+  await mount(busy.page, { locale: 'fr' })
+  const busyPrompt = busy.page.getByRole('status')
+  await busy.page.clock.runFor(16 * 60_000)
+  await busyPrompt.getByRole('button', { name: 'v0.46.0 prête' }).click()
+  await busyPrompt.getByText('+4 · abc1234').waitFor()
+  assert.equal(await busyPrompt.getByRole('link', { name: 'Nouveautés' }).count(), 0)
+  await delay(400)
+  await busy.page.screenshot({ path: `${output}/update-phone.png` })
+  const box = await busyPrompt.boundingBox()
+  assert.ok(box.x >= 0 && box.x + box.width <= 390, `The prompt fits a phone (${JSON.stringify(box)})`)
+  await busy.context.close()
 
   // An older build without version.json: the prompt still explains, naming no version.
   const old = await openContext(1024, null)
-  await mount(old.page, { locale: 'en', draft: false })
+  await mount(old.page, { locale: 'en' })
   const oldPrompt = old.page.getByRole('status')
   await oldPrompt.getByText('Sillage has been updated').waitFor()
   await oldPrompt.getByText('This page is still running the previous version', { exact: false }).waitFor()

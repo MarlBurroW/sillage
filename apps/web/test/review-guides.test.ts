@@ -6,7 +6,11 @@ import { parseUnifiedDiff } from '../src/lib/diff'
 
 // The status socket, reached through the features hook, registers page listeners when it loads.
 Object.assign(globalThis, {
-  window: Object.assign(new EventTarget(), { setTimeout, clearTimeout, setInterval, clearInterval }),
+  window: Object.assign(new EventTarget(), {
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    // The panel asks for the layout before the first render.
+    matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
+  }),
   document: Object.assign(new EventTarget(), { visibilityState: 'hidden' }),
 })
 const { excerptLines, guideOf, readRemarks, remarkKey, storeRemarks } = await import('../src/lib/review-guides')

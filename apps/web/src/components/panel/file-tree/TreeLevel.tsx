@@ -9,7 +9,7 @@ import { translate, useTranslate } from '../../../lib/i18n'
 import { useTreeLevel } from '../../../lib/tree'
 import { getTreeView, isWithin, setExpanded, useTreeView } from '../../../lib/tree-view'
 import { carriesExternalFiles } from '../../../lib/uploads'
-import { cx } from '../../ui'
+import { cx, useFinePointer } from '../../ui'
 import { Tooltip } from '../../ui/Tooltip'
 import { copyModifier, DRAG_TYPE, readDragged, setDragBadge } from './drag'
 import { rowTone } from './EntryRow'
@@ -46,6 +46,8 @@ export const Level = memo(function Level({
     view.draft?.mode === 'create' && view.draft.parent === path ? view.draft.kind : null,
   )
   const creatingHere = creating !== null
+  // Read once per level rather than per row. Held by a finger, a row opens its menu, which moves it.
+  const draggable = useFinePointer()
 
   if (!expanded) return null
 
@@ -98,7 +100,7 @@ export const Level = memo(function Level({
       ) : null}
 
       {data.entries.map((entry) => (
-        <Entry key={entry.path} entry={entry} depth={depth} actions={actions} />
+        <Entry key={entry.path} entry={entry} depth={depth} actions={actions} draggable={draggable} />
       ))}
 
       {/* The server lists a bounded number of entries per level: say so, rather than let the rest look absent. */}
@@ -119,10 +121,12 @@ const Entry = memo(function Entry({
   entry,
   depth,
   actions,
+  draggable,
 }: {
   entry: TreeEntryDto
   depth: number
   actions: Actions
+  draggable: boolean
 }) {
   const t = useTranslate()
   const { scope } = actions
@@ -187,11 +191,11 @@ const Entry = memo(function Entry({
       <div
         data-tree-entry
         className={cx(
-          'group/entry flex items-center transition-colors',
+          'group/entry flex items-center transition-colors data-held:bg-surface-high',
           dropping ? 'bg-accent-wash' : rowTone(selected, active),
           cut && 'opacity-50',
         )}
-        draggable
+        draggable={draggable}
         onDragStart={(event) => {
           // Drag the entire selection when the grabbed row belongs to it.
           const dragged = targetsOf(getTreeView(scope), entry.path, entry.isDirectory)
@@ -245,7 +249,7 @@ const Entry = memo(function Entry({
             actions.open(entry.path)
           }}
           className={cx(
-            'flex h-7 min-w-0 flex-1 items-center gap-1.5 text-left text-[0.8125rem] select-none',
+            'flex h-7 min-w-0 flex-1 items-center gap-1.5 text-left text-[0.8125rem] select-none pointer-coarse:h-11 phone:gap-2 phone:type-16',
             // Inset the global focus ring or the column would clip it.
             'focus-visible:-outline-offset-2',
             entry.state === 'ignored' ? 'text-ink-faint/60' : 'text-ink-soft',
@@ -266,7 +270,7 @@ const Entry = memo(function Entry({
             src={fileIconUrl(entry.name, entry.isDirectory, open)}
             alt=""
             aria-hidden
-            className="size-4 shrink-0"
+            className="size-4 shrink-0 phone:size-5"
           />
 
           <span className={cx('min-w-0 flex-1 truncate', state && state.tone, unreachable && 'italic text-ink-faint')}>
@@ -283,7 +287,7 @@ const Entry = memo(function Entry({
           ) : null}
 
           {state?.letter ? (
-            <span className={cx('shrink-0 font-mono text-[0.625rem]', state.tone)}>
+            <span className={cx('shrink-0 font-mono text-[0.625rem] phone:type-12', state.tone)}>
               {state.letter}
             </span>
           ) : null}
@@ -303,7 +307,7 @@ const Entry = memo(function Entry({
             onClick={(event) => openMenuAt(event.currentTarget)}
             className="flex size-11 md:size-7 pointer-coarse:size-11 items-center justify-center rounded text-ink-faint hover:text-ink"
           >
-            <MoreHorizontal size={14} />
+            <MoreHorizontal className="size-3.5 phone:size-5" />
           </button>
         </div>
       </div>

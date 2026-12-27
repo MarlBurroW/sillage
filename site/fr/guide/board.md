@@ -21,8 +21,13 @@ défaut ; **Abandonné** n’apparaît que si elle contient des cartes. Dès qu�
 contiennent, **Terminées** dans l’en-tête du board les replie et les rouvre. Sur un écran
 étroit, le board montre une colonne à la fois, avec des onglets.
 
-Déplace une carte en la faisant glisser (un appui long sur un écran tactile), ou en choisissant la
-colonne dans le menu en haut de son panneau. Dans une colonne, **Ordre des cartes** choisit
+Déplace une carte en la faisant glisser, ou en choisissant la colonne dans le menu en haut de son
+panneau. Sur un écran tactile, garde le doigt posé sur la carte, puis déplace-le : sur l’onglet d’une
+colonne, la carte y va, et la colonne s’ouvre si tu attends ; au-dessus des onglets, elle revient à sa
+place. Tenue sans bouger, une carte ouvre un menu avec **Ouvrir la carte**,
+**Sélectionner** et **Déplacer vers**.
+
+Dans une colonne, **Ordre des cartes** choisit
 l’ordre : **Ordre manuel** (celui où tu poses les cartes), **Arrivées récentes en tête** ou
 **Arrivées anciennes en tête**. Ce choix n’appartient qu’à toi. Réordonner dans une colonne marche en
 ordre manuel ; glisser une carte vers une autre colonne marche dans tous les ordres. Le glisser est

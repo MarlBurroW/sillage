@@ -29,8 +29,9 @@ import {
   Select,
   cx,
 } from '../components/ui'
+import * as Sheet from '../components/ui/Sheet'
 import { Tooltip } from '../components/ui/Tooltip'
-import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { FormDialog, HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiTokenPermissionsEditor } from '../components/ApiTokenPermissionsEditor'
 import { ApiExecutionPolicyEditor, unrestrictedAgent } from '../components/ApiExecutionPolicyEditor'
 import { AccountChoice } from '../components/chat/AccountChoice'
@@ -155,7 +156,7 @@ export function ApiTokensSettingsPage() {
         title={t('apiTokens.section.title')}
         description={t('apiTokens.section.description')}
         hint={t('apiTokens.banner')}
-        action={<Button size="sm" icon={<Plus size={15} />} onClick={() => { setCreated(null); setAdding(true) }}>{t('apiTokens.new')}</Button>}
+        action={<HeaderAction icon={<Plus size={15} />} label={t('apiTokens.new')} onClick={() => { setCreated(null); setAdding(true) }} />}
       />
       {active.length ? (
         <SettingsGroup title={t('apiTokens.existing.title')} count={active.length}>
@@ -265,10 +266,11 @@ function SecretReveal({
       open
       onOpenChange={(open) => { if (!open) onDismiss() }}
       title={t('apiTokens.secret.title')}
+      sticky
       footer={(
-        <div className="flex justify-end border-t border-line px-5 py-3">
+        <Sheet.Footer>
           <Button size="sm" onClick={onDismiss}>{t('apiTokens.secret.dismiss')}</Button>
-        </div>
+        </Sheet.Footer>
       )}
     >
       <Banner tone="caution">{t('apiTokens.secret.once')}</Banner>

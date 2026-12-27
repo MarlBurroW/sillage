@@ -1,9 +1,13 @@
 import { useId, type ComponentPropsWithRef, type ReactNode } from 'react'
 import { cx } from './cx'
+import { useOpeningFocus } from './Sheet'
+import { fieldAttributes, kindOfType, numberKeypad, type FieldKind } from '../../lib/field-kind'
 
 // With the ref: a form can return focus to its field, as sign-in does after a refused password.
 export interface FieldProps extends Omit<ComponentPropsWithRef<'input'>, 'id'> {
   label: string
+  /** What it takes, for the keyboard of a phone (lib/field-kind.ts). Read from `type` when that says it. */
+  kind?: FieldKind
   hint?: string
   error?: string
   icon?: ReactNode
@@ -16,8 +20,9 @@ export const inputClass =
   'tap-target min-w-0 rounded-md border border-line bg-sunken px-3 text-sm text-ink outline-none ' +
   'transition-colors placeholder:text-ink-faint hover:border-line-strong focus:border-accent disabled:opacity-60'
 
-export function Field({ label, hint, error, icon, trailing, className, ...props }: FieldProps) {
+export function Field({ label, kind, hint, error, icon, trailing, className, autoFocus = false, ...props }: FieldProps) {
   const id = useId()
+  const mayFocus = useOpeningFocus()
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
 
   return (
@@ -35,7 +40,10 @@ export function Field({ label, hint, error, icon, trailing, className, ...props 
       >
         {icon ? <span className="shrink-0 text-ink-faint">{icon}</span> : null}
         <input
+          {...fieldAttributes(kind ?? kindOfType(props.type))}
+          {...(props.type === 'number' ? { inputMode: numberKeypad(props.step, props.min) } : null)}
           {...props}
+          autoFocus={autoFocus && mayFocus}
           id={id}
           aria-describedby={describedBy}
           aria-invalid={error ? true : undefined}

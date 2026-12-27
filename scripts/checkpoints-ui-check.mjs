@@ -156,7 +156,8 @@ try {
   await phoneStrip.getByTitle('Voir ce que ce tour a changé dans le dépôt', { exact: true }).click()
   const mobilePanel = phone.page.locator('[data-panel="workspace"]')
   await mobilePanel.getByText('Changements du tour', { exact: true }).waitFor()
-  assert.equal(await mobilePanel.locator('.group\\/change').count(), 3)
+  // Its files are rows there, whose changes take a sheet.
+  assert.equal(await mobilePanel.locator('.git-file').count(), 3)
   const width = await mobilePanel.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)
   assert.ok(width, 'Pas de défilement horizontal au téléphone')
   await phone.page.screenshot({ path: '/tmp/sillage-checkpoints-phone.png' })

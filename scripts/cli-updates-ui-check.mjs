@@ -67,10 +67,10 @@ function assertServed(response) {
   assert.ok(response?.ok(), `${response?.url()} answered ${response?.status()}: apps/web/dist is missing or being rebuilt`)
 }
 
-/** The settings list: beside the page on a wide screen; on a phone, the page its back link opens. */
+/** The settings list: beside the page on a wide screen; on a phone, the page its back button opens. */
 async function settingsList(page) {
   const menu = page.getByRole('navigation', { name: 'Réglages', exact: true })
-  if (!await menu.isVisible()) await page.locator('main').getByRole('link', { name: 'Réglages', exact: true }).click()
+  if (!await menu.isVisible()) await page.locator('[data-back]').click()
   await menu.waitFor()
   return menu
 }
@@ -130,7 +130,7 @@ async function checkDots(page, expected) {
   for (const agent of AGENTS) {
     await menu.getByRole('link', { name: new RegExp(`^${LABELS[agent]}`) }).locator(DOT).waitFor({ state: expected.includes(agent) ? 'visible' : 'detached' })
   }
-  assert.equal(await menu.locator(DOT).count(), expected.length, 'No other entry carries a dot')
+  assert.equal(await menu.getByRole('link').locator(DOT).count(), expected.length, 'No other entry carries a dot')
 }
 
 /** The version group's explanation: a tooltip under a mouse, a panel opened by a tap on a touch screen. */

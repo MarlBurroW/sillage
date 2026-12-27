@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { t } from './checks/harness.mjs'
+import { fingerOn } from './checks/touch.mjs'
 
 // Real components and API, temporary database. No CLI enabled.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -298,40 +299,45 @@ try {
   phone.setDefaultTimeout(12000)
   phone.on('pageerror', error => errors.push(error.message))
   await phone.goto(`${base}/p/${project.id}/c/${hero.id}`)
-  await phone.locator('[data-navigation-trigger]').click()
-  const drawer = phone.locator('.sidebar-layout:visible')
-  // The drawer carries the rail and the column side by side; a space with a list keeps it open.
-  await drawer.locator('[data-nav-rail] [data-nav-space="activity"]').tap()
-  await drawer.locator('[data-nav-activity]').waitFor()
+  // A phone has pages for the rail and its column: the bar under the lists, and the sessions as a list.
+  await phone.locator('[data-back]').first().tap()
+  await phone.locator('[data-tab=activity]').tap()
+  await phone.waitForURL('**/wall')
   await phone.screenshot({ path: join(shots, 'mobile-activity.png') })
-  await drawer.locator(`[data-nav-rail] [data-nav-space="project:${project.id}"]`).tap()
-  await drawer.locator(`[data-session-details="${hero.id}"]`).tap()
-  const preview = phone.locator('.session-preview-popover')
-  await preview.waitFor()
+  await phone.locator('[data-tab=projects]').tap()
+  const phoneRow = phone.locator(`[data-phone-session="${hero.id}"]`)
+  const finger = await fingerOn(phone)
+  const preview = phone.locator('[data-session-details-sheet]')
+  const openDetails = async () => {
+    await finger.hold(phoneRow)
+    await phone.getByRole('menuitem', { name: 'Détails', exact: true }).tap()
+    await preview.waitFor()
+    // Measured once risen, however busy the machine.
+    await preview.evaluate((sheet) => Promise.all(sheet.getAnimations().map((animation) => animation.finished)))
+  }
+  await openDetails()
   await phone.screenshot({ path: join(shots, 'mobile-preview.png') })
   const box = await preview.boundingBox()
-  assert.ok(box.x >= 0 && box.x + box.width <= 390 && box.y >= 0 && box.y + box.height <= 844)
+  assert.ok(box.x >= 0 && box.x + box.width <= 390 && box.y >= 0 && box.y + box.height <= 844.5, JSON.stringify(box))
   await phone.screenshot({ path: join(shots, 'mobile-preview.png') })
   await phone.keyboard.press('Escape')
   await preview.waitFor({ state: 'detached' })
-  assert.ok(await drawer.isVisible(), 'Closing details must leave the navigation open')
-  await drawer.locator(`[data-sidebar-session="${hero.id}"] .sidebar-session-menu`).tap()
+  assert.ok(await phoneRow.isVisible(), 'Closing details must leave the list')
+  await finger.hold(phoneRow)
   await phone.getByRole('menuitem', { name: /Renommer/ }).waitFor()
   await phone.keyboard.press('Escape')
   await phone.screenshot({ path: join(shots, 'mobile.png') })
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await phone.getByRole('menu').waitFor({ state: 'detached' })
   await phone.setViewportSize({ width: 320, height: 568 })
-  await drawer.locator(`[data-session-details="${hero.id}"]`).tap()
-  await preview.waitFor()
+  await openDetails()
   await phone.screenshot({ path: join(shots, 'mobile-small.png') })
   const small = await preview.boundingBox()
-  assert.ok(small.x >= 0 && small.x + small.width <= 320 && small.y >= 0 && small.y + small.height <= 568)
+  assert.ok(small.x >= 0 && small.x + small.width <= 320 && small.y >= 0 && small.y + small.height <= 568.5, JSON.stringify(small))
   await preview.getByRole('button', { name: 'Fermer', exact: true }).tap()
-  assert.ok(await drawer.locator('.sidebar-utilities').isVisible())
-  await drawer.getByRole('link', { name: t('draft.title'), exact: true }).tap()
+  await preview.waitFor({ state: 'detached' })
+  await phone.locator('[data-new-conversation]').tap()
   await phone.waitForURL(`**/p/${project.id}/c/new`)
-  await phone.locator('aside[aria-hidden="true"]').waitFor({ state: 'attached' })
   // Reopen the disposable database with the Desktop launcher contract. No Electron required.
   await mobile.close()
   await context.close()

@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
 import type { TreeEntryDto } from '@sillage/protocol'
+import { asLongPress } from '../../../lib/long-press'
 import { getTreeView, selectMany, selectOnly, toggleSelected } from '../../../lib/tree-view'
 import type { Actions, Picked } from './shared'
 
@@ -73,5 +74,6 @@ export function entryAt(target: EventTarget): TreeEntryDto | null {
 /** Opens the tree's menu below a row's … button, as a right-click there would. */
 export function openMenuAt(button: HTMLElement): void {
   const box = button.getBoundingClientRect()
-  button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom }))
+  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom })
+  button.dispatchEvent(window.matchMedia('(pointer: coarse)').matches ? asLongPress(event) : event)
 }

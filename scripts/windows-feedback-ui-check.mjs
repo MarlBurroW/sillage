@@ -174,13 +174,14 @@ try {
   assert.equal(selected, 'Tablet (1024×768)', `sélection confinée à la cellule, obtenu « ${selected} »`)
   await page.screenshot({ path: '/tmp/sillage-wf-table-selection.png' })
 
-  // Phone: no right-click, “…” remains the route; draft page and installation rows
-  // fit the width.
+  // Phone: no right-click, “…” remains the route; the draft and the installation rows, in the sheet
+  // of its agent, fit the width.
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-FR', serviceWorkers: 'block' })
   await mobile.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
   await mobile.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
   const phone = await mobile.newPage()
   await phone.goto(`${base}/p/${project.id}/c/new?agent=claude`)
+  await phone.locator('[data-draft-chip=agent]').tap()
   await phone.getByText(/Codex n'est pas installé/).waitFor()
   await delay(800)
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

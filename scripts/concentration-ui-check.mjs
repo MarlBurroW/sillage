@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
-import { hasToolbarAction } from './checks/toolbar.mjs'
+import { hasToolbarAction, toolbarAction } from './checks/toolbar.mjs'
 
 // Focus mode: real shell and thread, isolated database, Server and Desktop profiles.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -104,16 +104,21 @@ try {
         modes: [], account: null, fetchedAt: Date.now(),
       } }))
       await page.goto(`${base}/p/${project.id}/c/${hero.id}`)
-      const enter = () => page.getByRole('button', { name: 'Activer le mode concentration', exact: true })
+      const phone = size !== 'desktop'
+      const enter = () => toolbarAction(page, 'Activer le mode concentration')
       const exit = () => page.getByRole('button', { name: 'Quitter le mode concentration', exact: true })
       const composer = page.locator('textarea').last()
-      await enter().waitFor()
       // Every action stays reachable alongside focus mode: in the row, or in its « More ».
-      const toolbar = page.locator('[data-conversation-toolbar]')
+      const toolbar = page.locator(phone ? '[data-session-line]' : '[data-conversation-toolbar]')
       await toolbar.waitFor()
-      const search = toolbar.getByRole('button', { name: 'Rechercher dans la conversation', exact: true })
-      await search.scrollIntoViewIfNeeded()
-      assert.ok(await search.isVisible())
+      assert.ok(await hasToolbarAction(page, 'Activer le mode concentration'))
+      // The narrowest phone has room for the state of the session alone: its tools are in its sheet.
+      if (size === 'small-phone') assert.ok(await hasToolbarAction(page, 'Rechercher dans la conversation'))
+      else {
+        const search = toolbar.getByRole('button', { name: 'Rechercher dans la conversation', exact: true })
+        await search.scrollIntoViewIfNeeded()
+        assert.ok(await search.isVisible())
+      }
       assert.ok(await toolbar.locator('[data-toolbar-more]').isVisible())
       assert.ok(await hasToolbarAction(page, 'Détails de la session'))
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -124,28 +129,31 @@ try {
       await page.getByRole('button', { name: 'Ouvrir le panneau', exact: true }).click()
       const panel = page.locator('[data-panel="workspace"]')
       await panel.waitFor()
-      if (size !== 'desktop') {
+      if (phone) {
         await panel.getByRole('button', { name: 'Fermer le panneau', exact: true }).click()
         await panel.waitFor({ state: 'hidden' })
       }
       const preferences = await page.evaluate(() => [localStorage.getItem('sillage.panelOpen'), localStorage.getItem('sillage.sidebarHidden')])
-      await enter().click()
+      await (await enter()).click()
       await exit().waitFor()
       await panel.waitFor({ state: 'hidden' })
       assert.equal(await composer.inputValue(), 'Brouillon conservé pendant la lecture')
-      assert.equal(await page.locator('aside[aria-label]').first().getAttribute('inert'), '')
+      if (phone) assert.equal(await toolbar.count(), 0, 'The session’s line leaves with its tools')
+      else assert.equal(await page.locator('aside[aria-label]').first().getAttribute('inert'), '')
       assert.equal(await page.getByRole('region', { name: 'Worktree de la conversation' }).count(), 0)
       assert.equal(await page.getByRole('button', { name: 'Ouvrir le panneau', exact: true }).isVisible(), false)
-      // Only Add, Settings and Send at rest.
-      assert.equal(await page.locator('form button:visible').count(), 3)
+      // Only Add, Settings and Send at rest. A phone's field is as bare outside this mode, and keeps its microphone.
+      if (!phone) assert.equal(await page.locator('form button:visible').count(), 3)
       await page.getByRole('button', { name: 'Ajouter au message', exact: true }).click()
-      await page.getByRole('button', { name: 'Dicter un message', exact: true }).waitFor()
+      await page.getByRole('button', { name: phone ? 'Joindre un fichier' : 'Dicter un message', exact: true }).waitFor()
       await page.screenshot({ path: join(shots, `${profile}-${size}-insert.png`) })
       await page.keyboard.press('Escape')
-      await page.locator('form button').filter({ has: page.locator('svg.lucide-sliders-horizontal') }).click()
-      await page.locator('[data-settings-heading]').filter({ hasText: 'Réglages de la conversation' }).waitFor()
-      await page.screenshot({ path: join(shots, `${profile}-${size}-settings.png`) })
-      await page.keyboard.press('Escape')
+      if (!phone) {
+        await page.locator('form button').filter({ has: page.locator('svg.lucide-sliders-horizontal') }).click()
+        await page.locator('[data-settings-heading]').filter({ hasText: 'Réglages de la conversation' }).waitFor()
+        await page.screenshot({ path: join(shots, `${profile}-${size}-settings.png`) })
+        await page.keyboard.press('Escape')
+      }
       // A file picker still opens from the compact insertion surface.
       await page.getByRole('button', { name: 'Ajouter au message', exact: true }).click()
       const chooser = page.waitForEvent('filechooser')
@@ -176,7 +184,7 @@ try {
       assert.deepEqual(await page.evaluate(() => [localStorage.getItem('sillage.panelOpen'), localStorage.getItem('sillage.sidebarHidden')]), preferences)
       // Preserve the topmost reading marker, including a partly visible message/tool.
       const anchor = await page.locator('.sg-conversation-content').evaluate(thread => {
-        const viewport = thread.closest('.fade-bottom').getBoundingClientRect()
+        const viewport = thread.closest('[data-thread-scroller]').getBoundingClientRect()
         const node = [...thread.querySelectorAll('[data-seq], [data-tool-id], [data-tool-sequence][data-folded="true"]')]
           .find(node => { const r = node.getBoundingClientRect(); return r.height && r.bottom > viewport.top && r.top < viewport.bottom })
         if (!node) return null
@@ -186,7 +194,7 @@ try {
       await exit().click()
       if (anchor) {
         await delay(350)
-        const top = await page.locator(`.sg-conversation-content ${anchor.selector}`).evaluate(node => node.getBoundingClientRect().top - node.closest('.fade-bottom').getBoundingClientRect().top)
+        const top = await page.locator(`.sg-conversation-content ${anchor.selector}`).evaluate(node => node.getBoundingClientRect().top - node.closest('[data-thread-scroller]').getBoundingClientRect().top)
         assert.ok(Math.abs(top - anchor.top) < 12, `Reading anchor moved: ${top - anchor.top}px`)
       }
       assert.equal(await composer.inputValue(), 'Brouillon conservé pendant la lecture')

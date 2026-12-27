@@ -112,7 +112,7 @@ async function check(page, base, profile, phone) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scrolling')
   await page.screenshot({ path: join(shots, `${profile}-${phone ? 'phone' : 'wide'}-page.png`) })
 
-  if (phone) await page.locator('[data-navigation-trigger]').first().click()
+  if (phone) return checkPhone(page, push, profile)
   const rail = page.locator('[data-nav-rail]')
   await rail.waitFor()
   // Waiting outranks running on the benchmarks entry, and counts in Activity's badge.
@@ -139,8 +139,21 @@ async function check(page, base, profile, phone) {
   await page.locator('[data-nav-column="activity"] [data-activity-benchmark-run]').waitFor({ state: 'detached' })
   await rail.locator('[data-nav-space="benchmarks"] .nav-tone-running').waitFor()
   assert.equal(await rail.locator('[data-nav-space="activity"] .nav-rail-badge').count(), 0)
-  if (phone) await page.keyboard.press('Escape')
   await page.locator('[data-benchmark-waiting-banner]').waitFor({ state: 'detached' })
+}
+
+/** On a phone the bar carries both signals, and Activity lists the run that waits. */
+async function checkPhone(page, push, profile) {
+  await page.locator('[data-back]').first().click()
+  const tab = (name) => page.locator(`[data-tab="${name}"]`)
+  await tab('activity').locator('.phone-tab-count').getByText('1', { exact: true }).waitFor()
+  await tab('activity').click()
+  const waiting = page.locator('.app-main').getByText('opus · medium', { exact: false }).first()
+  await waiting.waitFor()
+  await page.screenshot({ path: join(shots, `${profile}-phone-activity.png`) })
+  // Answered: every signal goes away without a reload.
+  await push('opus', 'running')
+  await tab('activity').locator('.phone-tab-count').waitFor({ state: 'detached' })
 }
 
 try {

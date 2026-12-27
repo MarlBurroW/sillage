@@ -1,6 +1,6 @@
 import { FlaskConical, ShieldCheck } from 'lucide-react'
 import type { ScheduleCheckResultDto, ScheduleCheckVerdict, ScheduledTaskDto } from '@sillage/protocol'
-import { Badge, Banner, Button, ConfirmDialog } from '../ui'
+import { Badge, Banner, Button, ClampedBlock, ConfirmDialog } from '../ui'
 import { formatDuration } from '../../lib/format'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useApproveScheduleCheck, useTestScheduleCheck } from '../../lib/schedules'
@@ -48,9 +48,9 @@ function Output({ label, text, empty }: { label: string; text: string; empty?: s
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs font-medium text-ink-soft">{label}</span>
-      <pre className="max-h-48 overflow-auto rounded bg-sunken px-2.5 py-2 font-mono text-xs whitespace-pre-wrap text-ink-soft">
-        {text.trim() ? text : <span className="text-ink-faint">{empty}</span>}
-      </pre>
+      <ClampedBlock max="12rem" title={label} className="rounded bg-sunken px-2.5 py-2 font-mono text-xs text-ink-soft">
+        <pre className="[font:inherit] whitespace-pre-wrap">{text.trim() ? text : <span className="text-ink-faint">{empty}</span>}</pre>
+      </ClampedBlock>
     </div>
   )
 }
@@ -71,7 +71,7 @@ function CheckReview({
   const test = useTestScheduleCheck(projectId)
   return (
     <div className="flex flex-col gap-2">
-      <pre className="max-h-64 overflow-auto rounded bg-sunken px-2.5 py-2 font-mono text-xs whitespace-pre-wrap text-ink">{script}</pre>
+      <ClampedBlock max="16rem" title={t('schedule.fact.check')} className="rounded bg-sunken px-2.5 py-2 font-mono text-xs text-ink"><pre className="[font:inherit] whitespace-pre-wrap">{script}</pre></ClampedBlock>
       <div>
         <Button
           type="button"

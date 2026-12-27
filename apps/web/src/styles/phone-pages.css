@@ -1,0 +1,354 @@
+/*
+ * The other screens of a phone: Activity, notifications, settings, the pages of a project. What they
+ * need beside the shared parts of phone.css. Only phones render the components behind these classes
+ * (`usePhoneLayout`).
+ */
+@layer components {
+  /* Second row of a bar: chips from edge to edge, segments at the margins of the page. */
+  .phone-bar-row {
+    padding-bottom: 8px;
+  }
+  .phone-bar-row:empty {
+    display: none;
+  }
+  .phone-bar-row > .tab-chips {
+    margin-bottom: 0;
+    padding-inline: 16px;
+  }
+  .phone-bar-row:has(> .tab-segments) {
+    padding-block: 4px 10px;
+  }
+  .phone-bar-row > .tab-segments {
+    margin-inline: 12px;
+  }
+  /* The large title keeps its air above what follows it. */
+  .screen-bar[data-large] .phone-bar-row {
+    padding-top: 10px;
+  }
+  /* Chips already stand between that title and the list: no more air than under any bar. */
+  .screen:has(> .screen-bar .phone-bar-row:not(:empty)) .scroll-y {
+    padding-top: var(--screen-top);
+  }
+  .screen-bar-mark > svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* Search at the top of a list (components/phone/SearchField.tsx). */
+  .phone-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding-inline: 12px;
+    border-radius: 12px;
+    background: var(--sg-surface-high);
+    color: var(--sg-ink);
+  }
+  .phone-search > input {
+    flex: 1;
+    align-self: stretch;
+    min-width: 0;
+    background: transparent;
+    outline: none;
+  }
+  .phone-search > input::placeholder {
+    color: var(--sg-ink-faint);
+  }
+  .phone-search > input::-webkit-search-cancel-button {
+    display: none;
+  }
+  .phone-search:focus-within {
+    box-shadow: inset 0 0 0 1px var(--sg-accent);
+  }
+
+  /*
+   * A setting (components/settings/SettingsKit.tsx): its name, then one control at the end of the
+   * same line. What cannot stand there goes under it, still at the end.
+   */
+  .setting-row {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .setting-row > .list-row-icon {
+    align-self: flex-start;
+    margin-top: 7px;
+  }
+  /* With nothing under the name, level with it however tall the control makes the line. */
+  .setting-row:not(:has(> .setting-row-text > :nth-child(2))) > .list-row-icon {
+    align-self: center;
+    margin-top: 0;
+  }
+  .setting-row-text {
+    display: flex;
+    flex: 1 1 9rem;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    min-height: 34px;
+  }
+  .setting-row-text[data-fit] {
+    flex-basis: auto;
+  }
+  .setting-row-end {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    margin-left: auto;
+  }
+  /* 44 px to press in a row of 48, whose own padding would add to it. */
+  :is(.setting-row-end, .setting-row-end > .contents) > :is(button, a, label, div, span:has(> button, > a, > label)) {
+    margin-block: -5px;
+  }
+  /* One with an edge of its own keeps clear of the block's, on the line below its name above all. */
+  :is(.setting-row-end, .setting-row-end > .contents) > :is(.surface, [role='group'], [role='radiogroup'], [role='tablist']) {
+    margin-block: -1px;
+  }
+
+  /*
+   * What waits for an answer in Activity (components/phone/ActivityScreen.tsx): the bar in amber runs
+   * down the edge of the screen, square on its side.
+   */
+  .waiting-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0 12px 8px 0;
+    padding: 0 14px 12px;
+    border: 0.5px solid var(--sg-line);
+    border-left: 2px solid var(--sg-caution);
+    border-radius: 0 14px 14px 0;
+    background: var(--sg-gradient-surface);
+    background-color: var(--sg-surface);
+  }
+  .waiting-card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    margin: 0 -14px -10px;
+    padding: 10px 14px;
+    color: var(--sg-ink);
+    text-align: left;
+  }
+  .waiting-card-head > svg {
+    flex-shrink: 0;
+  }
+  .waiting-card-head .list-line-title {
+    font-weight: 600;
+  }
+  .waiting-card-text {
+    color: var(--sg-ink-soft);
+    font-size: calc(15 * var(--sg-type));
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .waiting-card-text.text-ink {
+    color: var(--sg-ink);
+  }
+  .waiting-card-text.text-critical {
+    color: var(--sg-critical);
+  }
+  .waiting-card-code {
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--sg-sunken);
+    font-family: var(--font-mono);
+    font-size: calc(13 * var(--sg-type));
+    line-height: 1.45;
+  }
+  .waiting-card-choices {
+    overflow: clip;
+    border-radius: 12px;
+    background: var(--sg-surface-high);
+  }
+  .waiting-card-choice {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    color: var(--sg-ink);
+    font-size: calc(15 * var(--sg-type));
+    line-height: 1.3;
+    text-align: left;
+  }
+  .waiting-card-choice + .waiting-card-choice::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 12px;
+    height: 0.5px;
+    background: var(--sg-line-strong);
+  }
+  .waiting-card-choice:active,
+  .waiting-card-choice[aria-busy] {
+    background: var(--sg-accent-wash);
+  }
+  .waiting-card-choice:disabled:not([aria-busy]) {
+    opacity: 0.45;
+  }
+
+  /*
+   * A row that slides under the finger (components/phone/SwipeRow.tsx): `--swipe` is how far. What it
+   * uncovers waits behind it, painted only while the row is away from its place.
+   */
+  .swipe-row {
+    --swipe: 0px;
+    position: relative;
+    overflow: clip;
+    touch-action: pan-y;
+  }
+  .swipe-content {
+    position: relative;
+    z-index: 1;
+    transform: translateX(var(--swipe));
+  }
+  .swipe-row[data-moved] > .swipe-content {
+    background: var(--sg-canvas);
+    will-change: transform;
+  }
+  .swipe-row[data-settling] > .swipe-content {
+    transition: transform 280ms cubic-bezier(0.22, 0.9, 0.3, 1);
+  }
+  .swipe-actions {
+    --ground: var(--sg-surface-high);
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: flex;
+    width: var(--reveal);
+    /* Pulled past the buttons, the row uncovers more of the first one. */
+    box-shadow: -100vw 0 0 var(--ground);
+    visibility: hidden;
+  }
+  .swipe-actions:has(> .swipe-action-critical:only-child) {
+    --ground: var(--sg-critical);
+  }
+  .swipe-lead {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding-left: 24px;
+    background: var(--sg-accent-wash);
+    color: var(--sg-accent);
+    visibility: hidden;
+  }
+  .swipe-row[data-moved='lead'] > .swipe-lead,
+  .swipe-row[data-moved='actions'] > .swipe-actions {
+    visibility: visible;
+  }
+  .swipe-lead > span {
+    display: flex;
+    opacity: 0.55;
+    transition: transform 160ms ease-out, opacity 160ms ease-out;
+    transform: scale(0.8);
+  }
+  .swipe-row[data-armed] > .swipe-lead > span {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  .swipe-action {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    padding-inline: 4px;
+    background: var(--sg-surface-high);
+    color: var(--sg-ink);
+    font-size: calc(12 * var(--sg-type));
+    line-height: 1.2;
+    text-align: center;
+  }
+  .swipe-action-critical {
+    background: var(--sg-critical);
+    color: var(--sg-canvas);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .swipe-row[data-settling] > .swipe-content,
+    .swipe-lead > span {
+      transition: none;
+    }
+  }
+
+  /* Before any session (components/EntryPage.tsx): the water of the sign-in page goes to the very edge. */
+  .entry-page {
+    display: flex;
+    flex-direction: column;
+  }
+  .entry-page::after,
+  .screen:has(> .onboarding-foot) .scroll-content::after {
+    height: 0;
+  }
+  .onboarding-foot {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 16px calc(var(--sg-safe-bottom) + 10px);
+    border-top: 1px solid var(--sg-line);
+    background: var(--sg-surface);
+  }
+
+  /* An automation: the row leads to it, the switch beside it acts at once. */
+  .automation-row {
+    display: flex;
+    align-items: center;
+    padding-right: 14px;
+  }
+
+  /* A block of a page (components/ui/Card.tsx): no frame, and its header above it, on the page. */
+  .card:not(:has(> .card-head)),
+  .card > .card-head ~ * {
+    background: var(--sg-surface);
+  }
+  .card,
+  .card > .card-head + * {
+    border-start-start-radius: 14px;
+    border-start-end-radius: 14px;
+  }
+  .card,
+  .card > .card-head ~ :last-child {
+    border-end-start-radius: 14px;
+    border-end-end-radius: 14px;
+  }
+  .card-body {
+    padding: 14px;
+  }
+  .card > .card-head {
+    padding-inline: 14px;
+  }
+  .card .list-group {
+    background: var(--sg-surface-high);
+  }
+}
+
+/*
+ * Over the utilities of the shared controls, which are drawn for a form: at the end of a setting, a
+ * choice is its value alone, and it stands on the line of its name for as long as both fit.
+ */
+.setting-row-end div:has([role='combobox'], [data-select]) {
+  width: auto;
+}
+.setting-row-end :is([role='combobox'], [data-select]) {
+  gap: 6px;
+  width: auto;
+  max-width: 100%;
+  padding-inline: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--sg-ink-faint);
+  font-size: calc(15 * var(--sg-type));
+}
+/* The answers of the conversation's own card (thread-content.css), at the pace of this one. */
+.waiting-card > .sg-request-actions {
+  margin-top: 2px;
+}

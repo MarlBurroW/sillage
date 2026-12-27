@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { fingerOn } from './checks/touch.mjs'
 
 // Demo worktree progress: real server/git, temporary database. Demo has two
 // Sillage-created trees (“offline cache”, uncommitted; “radar prefetch”, committed
@@ -23,6 +24,11 @@ const processes = []
 
 // The view bar shows one figure per view and keeps the full counts in the accessible description.
 const viewCounts = (link) => link.evaluate((element) => document.getElementById(element.getAttribute('aria-describedby') ?? '')?.textContent ?? '')
+/** The column shows the counts it kept, then the ones the server answers. */
+const countsReach = async (link, wanted) => {
+  for (let tries = 0; tries < 50 && !wanted.test(await viewCounts(link)); tries++) await delay(100)
+  assert.match(await viewCounts(link), wanted)
+}
 let browser
 
 async function freePort() {
@@ -212,14 +218,19 @@ try {
   await page.screenshot({ path: join(shots, 'conversation-merged-desktop.png') })
   const mergedPhone = await session({ width: 390, height: 844 }, true)
   await mergedPhone.page.goto(`${base}/p/${project.id}/c/${docsSessionId}`)
-  await worktreeBar(mergedPhone.page).getByRole('button', { name: 'Nettoyer', exact: true }).waitFor()
+  // A phone names the tree on the session's line, whose sheet holds what the bar offers elsewhere.
+  const line = mergedPhone.page.locator('[data-session-line]')
+  await line.getByText('docs/readme', { exact: true }).waitFor()
   await mergedPhone.page.screenshot({ path: join(shots, 'conversation-merged-phone.png') })
   await mergedPhone.page.setViewportSize({ width: 320, height: 740 })
   assert.ok(await mergedPhone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await mergedPhone.page.setViewportSize({ width: 390, height: 844 })
   assert.ok(await mergedPhone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   // Phone action opens the same detailed confirmation as Worktrees view.
-  await worktreeBar(mergedPhone.page).getByRole('button', { name: 'Nettoyer', exact: true }).click()
+  await line.locator('.session-line-state').click()
+  const sessionSheet = mergedPhone.page.locator('[data-session-sheet]')
+  await sessionSheet.getByText('Fusionné dans main, pas encore poussé', { exact: true }).waitFor()
+  await sessionSheet.getByRole('button', { name: 'Nettoyer', exact: true }).click()
   const phoneDialog = mergedPhone.page.getByRole('dialog', { name: 'Nettoyer docs/readme' })
   await phoneDialog.getByRole('switch', { name: 'Archiver 1 session' }).waitFor()
   await phoneDialog.getByRole('button', { name: 'Annuler', exact: true }).click()
@@ -238,7 +249,7 @@ try {
   const leftNav = page.locator('[data-nav-column]')
   const bannerRow = leftNav.locator('[data-sidebar-session]').filter({ has: page.getByText('Ship the forecast banner', { exact: true }) })
   await bannerRow.getByRole('button', { name: /Détails de .*Fusionné, fichiers restants/ }).waitFor()
-  assert.match(await viewCounts(leftNav.getByRole('link', { name: /^Worktrees/ })), /3 terminés/)
+  await countsReach(leftNav.getByRole('link', { name: /^Worktrees/ }), /3 terminés/)
   assert.equal(await leftNav.getByRole('link', { name: /^Worktrees/ }).innerText(), '3', 'La barre montre les arbres terminés')
   await bannerRow.locator('[data-session-details]').click()
   const preview = page.locator('.session-preview-popover')
@@ -286,7 +297,7 @@ try {
   assert.equal(await nav.locator('[data-worktree-state]').count(), 4)
   const chantiers = nav.getByRole('link', { name: /^Worktrees/ })
   await chantiers.waitFor()
-  assert.match(await viewCounts(chantiers), /2 en cours · 3 terminés$/)
+  await countsReach(chantiers, /2 en cours · 3 terminés$/)
   await page.screenshot({ path: join(shots, 'sidebar-desktop.png') })
   console.log('OK : barre latérale sur grand écran.')
 
@@ -359,7 +370,7 @@ try {
   await page.locator('[data-worktree-name="fix/squashed-typo"]').waitFor({ state: 'detached' })
   assert.ok(!existsSync(squashed), 'Le dossier est retiré')
   assert.equal(git(repoRoot, 'branch', '--list', 'fix/squashed-typo'), '', 'La branche est supprimée')
-  assert.match(await viewCounts(chantiers), /2 en cours · 2 terminés$/)
+  await countsReach(chantiers, /2 en cours · 2 terminés$/)
   console.log('OK : nettoyage en un geste.')
 
   // A member reads the table without the owner's tools: the server refuses them cleaning and
@@ -387,7 +398,7 @@ try {
   await bannerBoardRow.getByRole('button', { name: 'Ne plus garder', exact: true }).click()
   await bannerBoardRow.getByText('Fusionné, fichiers restants', { exact: true }).waitFor()
   await bannerBoardRow.getByRole('button', { name: 'Revoir les fichiers', exact: true }).waitFor()
-  assert.match(await viewCounts(chantiers), /2 en cours · 2 terminés$/)
+  await countsReach(chantiers, /2 en cours · 2 terminés$/)
   await page.screenshot({ path: join(shots, 'leftovers-board.png') })
   console.log('OK : ne plus garder les fichiers.')
 
@@ -489,24 +500,26 @@ try {
   assert.deepEqual(errors, [])
   console.log('OK : nettoyage groupé, sélection respectée, plein écran au téléphone.')
 
-  // Phone: row stays readable, view does not overflow.
+  // Phone: row stays readable, view does not overflow. The state of the tree leads its second line,
+  // and the held row gives the rest.
   const phone = await session({ width: 390, height: 844 }, true)
-  await phone.page.goto(`${base}/p/${project.id}/board`)
-  await phone.page.locator('[data-navigation-trigger]').click()
-  const phoneNav = phone.page.locator('[data-nav-column]')
-  const phoneTag = row(phoneNav, 'Add offline caching for forecasts').locator('[data-session-details]')
+  await phone.page.goto(`${base}/p/${project.id}/sessions`)
+  const phoneNav = phone.page.locator('[data-project-sessions]')
+  const phoneRow = phoneNav.locator('[data-phone-session]').filter({ hasText: 'Add offline caching for forecasts' })
+  const phoneTag = phoneRow.locator('.list-line-detail [role=img]').first()
   await phoneTag.waitFor()
-  await phoneTag.click()
-  await checkPullRequest(phone.page.locator('.session-preview-popover'))
+  assert.ok(await phoneTag.getAttribute('aria-label'), 'L’état de l’arbre a un nom')
+  await (await fingerOn(phone.page)).hold(phoneRow)
+  await phone.page.getByRole('menuitem', { name: 'Détails', exact: true }).tap()
+  await checkPullRequest(phone.page.locator('[data-session-details-sheet]'))
   await phone.page.keyboard.press('Escape')
-  // Drawer slides: screenshot waits until it is in position.
-  await delay(600)
+  await phone.page.locator('[data-session-details-sheet]').waitFor({ state: 'detached' })
   const tagBox = await phoneTag.boundingBox()
   assert.ok(tagBox && tagBox.width > 0, 'La pastille est visible au téléphone')
   assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await phone.page.screenshot({ path: join(shots, 'sidebar-phone.png') })
-  await phoneNav.getByRole('link', { name: /^Worktrees/ }).click()
-  await phone.page.waitForURL(/#worktrees$/)
+  await phoneNav.locator('[data-project-view=worktrees]').click()
+  await phone.page.waitForURL(/section=worktrees$/)
   await phone.page.getByRole('heading', { name: 'Worktrees' }).waitFor()
   await checkBoardPullRequest(phone.page.locator('#worktrees').locator('..'))
   // Touch: the branch name opens its details in a panel, since tooltips never show there.
@@ -522,7 +535,10 @@ try {
   console.log('OK : barre latérale et vue Worktrees au téléphone.')
   const offlineConversation = conversations.find((entry) => entry.title === 'Add offline caching for forecasts')
   await phone.page.goto(`${base}/p/${project.id}/c/${offlineConversation.id}`)
-  await worktreeBar(phone.page).getByText('Non commité', { exact: true }).waitFor()
+  // The tree is a line of the session's sheet there.
+  await phone.page.locator('[data-session-line] [data-toolbar-more]').tap()
+  await phone.page.locator('[data-session-sheet] [data-session-place]').getByText(/Non commité/).waitFor()
+  await delay(500)
   await phone.page.screenshot({ path: join(shots, 'conversation-dirty-phone.png') })
   assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 

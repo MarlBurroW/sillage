@@ -17,6 +17,28 @@ export class ApiRequestError extends Error {
   }
 }
 
+/**
+ * The request may not have arrived, or what stands before a restarting server answered for it: the
+ * same one can go again. A plain 500 comes from Sillage itself, which would fail the same way.
+ */
+export function outOfReach(error: unknown): boolean {
+  return !(error instanceof ApiRequestError) || error.status > 500 || error.status === 408 || error.status === 429
+}
+
+/** Told when an answer says the session is over, whichever request asked. */
+let sessionEnded: () => void = () => {}
+export function onSessionEnded(listener: () => void): void {
+  sessionEnded = listener
+}
+
+/**
+ * What a browser says of a request that got no answer ("Failed to fetch", "Load failed") is in its
+ * own words, in English. Still a TypeError, by which callers tell a lost network from a refusal.
+ */
+function inOurWords(error: unknown): never {
+  throw error instanceof TypeError ? new TypeError(translate('error.unreachable'), { cause: error }) : error
+}
+
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, {
     method,
@@ -24,15 +46,17 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
     headers: body === undefined ? {} : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
-  })
+  }).catch(inOurWords)
 
   if (response.status === 204) return undefined as T
 
-  const text = await response.text()
+  const text = await response.text().catch(inOurWords)
   signal?.throwIfAborted()
   const parsed: unknown = text.length > 0 ? JSON.parse(text) : null
 
   if (!response.ok) {
+    // The session's own routes answer 401 as a matter of course: a wrong password, a visitor.
+    if (response.status === 401 && !path.startsWith('/api/auth/')) sessionEnded()
     const payload = parsed as ApiError | null
     const error = payload?.error
     throw new ApiRequestError(

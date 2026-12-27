@@ -1,6 +1,7 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip'
-import { createContext, useContext, useState, type ComponentPropsWithRef, type FocusEvent, type ReactElement, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
+import { cloneElement, createContext, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentPropsWithRef, type FocusEvent, type ReactElement, type ReactNode } from 'react'
+import { createPortal, flushSync } from 'react-dom'
+import { getHeldName, subscribeHeldName, type HeldName } from '../../lib/long-press'
 import { useMediaQuery } from '../../lib/viewport'
 import { cx } from './cx'
 
@@ -37,7 +38,7 @@ export function Tooltip({ label, children, side = 'top', sideOffset = 6, classNa
 }) {
   const enabled = useContext(TooltipEnabled)
   const [open, setOpen] = useState(false)
-  if (!enabled) return children
+  if (!enabled) return withHeldName(children, label)
   return (
     <RadixTooltip.Root {...(disabled === undefined ? {} : { open: !disabled && open, onOpenChange: (value: boolean) => setOpen(!disabled && value) })}>
       <RadixTooltip.Trigger asChild onFocus={skipUnlessFocusVisible}>{children}</RadixTooltip.Trigger>
@@ -57,3 +58,40 @@ export function TooltipButton({ title, tooltipDisabled, ...props }: ComponentPro
   const button = <button {...props} />
   return label ? <Tooltip label={label} disabled={tooltipDisabled}>{button}</Tooltip> : button
 }
+
+/**
+ * Where nothing hovers, holding a finger on an icon says its name (lib/long-press.ts). Only the name
+ * travels, as an attribute: a tooltip mounted per control would be paid by every row of every list.
+ */
+function withHeldName(control: ReactElement, label: ReactNode): ReactElement {
+  const props = control.props as { 'aria-label'?: string }
+  const name = typeof label === 'string' ? label : props['aria-label']
+  return name ? cloneElement(control as ReactElement<{ 'data-hold-name'?: string }>, { 'data-hold-name': name }) : control
+}
+
+/** The one bubble that names the held control: above it, or under it below the top bar's buttons. */
+export function HeldNameBubble() {
+  const held = useSyncExternalStore(subscribeHeldName, getHeldName)
+  // The last name stays while the bubble fades out.
+  const [shown, setShown] = useState<HeldName | null>(null)
+  if (held && held !== shown) setShown(held)
+  const bubble = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const node = bubble.current
+    if (!node || !shown) return
+    const { left, top, bottom, width } = shown.box
+    const above = top - node.offsetHeight - 10
+    // Below, clear of the fingertip that hides the control.
+    const below = above < SAFE_TOP_PX
+    const x = Math.min(Math.max(8, left + width / 2 - node.offsetWidth / 2), window.innerWidth - node.offsetWidth - 8)
+    node.style.translate = `${Math.round(x)}px ${Math.round(below ? bottom + 26 : above)}px`
+    node.style.transformOrigin = `${left + width / 2 - x}px ${below ? '-26px' : 'calc(100% + 10px)'}`
+  }, [shown])
+  if (!shown) return null
+  return createPortal(
+    <div ref={bubble} aria-hidden data-open={held ? '' : undefined} className="sg-held-name surface shadow-pop">{shown.label}</div>,
+    document.body,
+  )
+}
+/** Room kept for the status bar and the Dynamic Island. */
+const SAFE_TOP_PX = 60

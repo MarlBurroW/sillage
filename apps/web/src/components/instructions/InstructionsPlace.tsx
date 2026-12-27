@@ -28,12 +28,17 @@ export function ProjectInstructionsIcon({ projectId, size = 14, className }: { p
   return place ? <InstructionsPlaceIcon mode={place.mode} size={size} className={className} /> : <FileText size={size} className={className} />
 }
 
-/** Toolbar button showing, before any click, where an added instruction would go. */
-export function InstructionsButton({ projectId, onOpen }: { projectId: string; onOpen: () => void }) {
+/** The name of a button that shows that icon alone: it says in words what the icon does. */
+export function useInstructionsName(projectId: string | undefined): string {
   const t = useTranslate()
   const place = useInstructionsPlace(projectId)
+  return place ? t('conversation.instructions.place', { place: instructionsPlaceLabel(t, place) }) : t('conversation.instructions')
+}
+
+/** Toolbar button showing, before any click, where an added instruction would go. */
+export function InstructionsButton({ projectId, onOpen }: { projectId: string; onOpen: () => void }) {
   return (
-    <IconButton label={place ? t('conversation.instructions.place', { place: instructionsPlaceLabel(t, place) }) : t('conversation.instructions')} onClick={onOpen}>
+    <IconButton label={useInstructionsName(projectId)} onClick={onOpen}>
       <ProjectInstructionsIcon projectId={projectId} size={18} />
     </IconButton>
   )

@@ -22,8 +22,11 @@ interface Picked {
  * `citable` views let the reader pick lines and cite them in the open conversation's message, to
  * review what an agent changed: a click on a line number picks it, a click on another extends to
  * a range, a third starts over. No modifier key, so it works by touch too.
+ *
+ * An excerpt has neither header nor line numbers: their places close rather than stay empty.
+ * `wrap`, set on a phone, says whether long lines fold: one column of numbers is all that fits there.
  */
-export function DiffHunks({ hunks, path, citable = false }: { hunks: DiffHunk[]; path: string; citable?: boolean }) {
+export function DiffHunks({ hunks, path, citable = false, wrap }: { hunks: DiffHunk[]; path: string; citable?: boolean; wrap?: boolean }) {
   const t = useTranslate()
   const ready = useHighlighterReady()
   const language = languageFromPath(path)
@@ -45,12 +48,14 @@ export function DiffHunks({ hunks, path, citable = false }: { hunks: DiffHunk[];
         const range = picking && picked?.hunk === hunkIndex
           ? { low: Math.min(picked.from, picked.to), high: Math.max(picked.from, picked.to) }
           : null
+        const narrow = wrap !== undefined
+        const numbered = hunk.lines.some((line) => line.before !== null || line.after !== null)
         return (
-          <div key={hunk.header} className="overflow-x-auto">
-            <p className="bg-surface-high px-2.5 py-1 font-mono text-[0.625rem] text-ink-faint">
+          <div key={`${hunkIndex}-${hunk.header}`} className="overflow-x-auto">
+            {hunk.header ? <p className={cx('bg-surface-high px-2.5 py-1 font-mono text-[0.625rem] text-ink-faint', narrow && 'truncate')}>
               {hunk.header}
-            </p>
-            <table className="w-full border-collapse font-mono text-[0.6875rem]">
+            </p> : hunkIndex > 0 ? <hr className="border-line" /> : null}
+            <table className={cx('w-full border-collapse font-mono', narrow ? 'text-[length:inherit]' : 'text-[0.6875rem]')}>
               <tbody>
                 {hunk.lines.map((line, index) => {
                   const selected = range !== null && index >= range.low && index <= range.high
@@ -63,10 +68,10 @@ export function DiffHunks({ hunks, path, citable = false }: { hunks: DiffHunk[];
                         )}
                       >
                         {/* Exclude line numbers from selection so copied diffs produce code rather than numbered code. */}
-                        <td className="w-8 border-r border-line/60 px-1 text-right text-ink-faint/70 select-none">
+                        {numbered && !narrow ? <td className="w-8 border-r border-line/60 px-1 text-right text-ink-faint/70 select-none">
                           {line.before ?? ''}
-                        </td>
-                        <td className="w-8 border-r border-line/60 p-0 text-right text-ink-faint/70 select-none">
+                        </td> : null}
+                        {numbered ? <td className="w-8 border-r border-line/60 p-0 text-right align-top text-ink-faint/70 select-none">
                           {picking && number !== null && line.kind !== 'meta' ? (
                             <button
                               type="button"
@@ -79,10 +84,10 @@ export function DiffHunks({ hunks, path, citable = false }: { hunks: DiffHunk[];
                               {line.after ?? '\u00a0'}
                             </button>
                           ) : (
-                            <span className="block px-1">{line.after ?? ''}</span>
+                            <span className="block px-1">{(narrow ? number : line.after) ?? ''}</span>
                           )}
-                        </td>
-                        <td className="px-1.5 whitespace-pre text-ink-soft">
+                        </td> : null}
+                        <td className={cx('px-1.5 text-ink-soft', wrap ? 'pl-[calc(0.375rem+2ch)] -indent-[2ch] whitespace-pre-wrap [overflow-wrap:anywhere]' : 'whitespace-pre')}>
                           {marker(line)}
                           <DiffCode text={line.text} language={ready ? language : ''} />
                         </td>

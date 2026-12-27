@@ -1,11 +1,12 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { Bot, Combine, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Bot, Combine, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CARD_TAG_COLORS, CARD_TAG_DESCRIPTION_MAX, CARD_TAG_NAME_MAX, conversationPath, type CardTagDto } from '@sillage/protocol'
 import { useCardTagSettings, useCardTags, useCreateCardTag, useDeleteCardTag, useMergeCardTag, useUpdateCardTag } from '../../lib/card-tags'
 import { useTranslate } from '../../lib/i18n'
+import { fieldAttributes } from '../../lib/field-kind'
 import { Banner, Button, ConfirmDialog, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator, MenuSwatch, MenuSwatchRow, Switch } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { TagChip } from './CardTags'
 
 /**
@@ -27,57 +28,52 @@ export function CardTagsDialog({ projectId, canConfigure, open, onClose }: {
   const tags = catalog?.tags ?? []
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/35 backdrop-blur-sm" />
-        <Dialog.Content aria-describedby={undefined} className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[95dvh] flex-col rounded-t-2xl border border-line shadow-pop sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[min(600px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl">
-          <header className="flex items-center justify-between border-b border-line px-5 py-4">
-            <Dialog.Title className="text-lg font-semibold">{t('board.tags.manage')}</Dialog.Title>
-            <IconButton label={t('board.panel.close')} onClick={onClose}><X size={18} /></IconButton>
-          </header>
-          <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-5 sm:p-6">
-            <div className="flex items-start gap-3 rounded-xl border border-line bg-sunken/50 px-4 py-3">
-              <Bot size={16} className="mt-0.5 shrink-0 text-ink-faint" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">{t('board.tags.agents')}</p>
-                <p className="text-xs leading-relaxed text-ink-faint">
-                  {t(canConfigure ? 'board.tags.agents.hint' : 'board.tags.agents.ownerOnly')}
-                </p>
-              </div>
-              <Switch
-                checked={catalog?.agentsCanCreate ?? true}
-                disabled={!canConfigure || !catalog || settings.isPending}
-                label={t('board.tags.agents')}
-                onCheckedChange={(agentsCanCreate) => settings.mutate({ agentsCanCreate })}
-              />
+    <Sheet.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+      <Sheet.Content width="37.5rem">
+        <Sheet.Header title={t('board.tags.manage')} />
+        <Sheet.Body className="flex flex-col gap-5">
+          <div className="flex items-start gap-3 rounded-xl border border-line bg-sunken/50 px-4 py-3">
+            <Bot size={16} className="mt-0.5 shrink-0 text-ink-faint" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">{t('board.tags.agents')}</p>
+              <p className="text-xs leading-relaxed text-ink-faint">
+                {t(canConfigure ? 'board.tags.agents.hint' : 'board.tags.agents.ownerOnly')}
+              </p>
             </div>
-
-            <form className="flex items-center gap-2" onSubmit={(event) => {
-              event.preventDefault()
-              if (!name.trim() || create.isPending) return
-              create.mutate({ name }, { onSuccess: () => setName('') })
-            }}>
-              <input
-                value={name}
-                maxLength={CARD_TAG_NAME_MAX}
-                onChange={(event) => setName(event.target.value)}
-                aria-label={t('board.tags.new')}
-                placeholder={t('board.tags.new')}
-                className="tap-target min-w-0 flex-1 rounded-md border border-line bg-sunken px-3 text-sm outline-none placeholder:text-ink-faint focus:border-accent"
-              />
-              <Button type="submit" size="sm" icon={<Plus size={14} />} disabled={!name.trim()} busy={create.isPending}>{t('board.tags.addTag')}</Button>
-            </form>
-            {create.isError ? <Banner>{create.error.message}</Banner> : null}
-            {isError ? <Banner>{error.message}</Banner> : null}
-
-            {catalog && tags.length === 0 ? <p className="text-sm text-ink-faint">{t('board.tags.none')}</p> : null}
-            <ul className="divide-y divide-line">
-              {tags.map((tag) => <TagRow key={tag.id} tag={tag} others={tags.filter((other) => other.id !== tag.id)} projectId={projectId} />)}
-            </ul>
+            <Switch
+              checked={catalog?.agentsCanCreate ?? true}
+              disabled={!canConfigure || !catalog || settings.isPending}
+              label={t('board.tags.agents')}
+              onCheckedChange={(agentsCanCreate) => settings.mutate({ agentsCanCreate })}
+            />
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+
+          <form className="flex items-center gap-2" onSubmit={(event) => {
+            event.preventDefault()
+            if (!name.trim() || create.isPending) return
+            create.mutate({ name }, { onSuccess: () => setName('') })
+          }}>
+            <input
+              {...fieldAttributes('code')}
+              value={name}
+              maxLength={CARD_TAG_NAME_MAX}
+              onChange={(event) => setName(event.target.value)}
+              aria-label={t('board.tags.new')}
+              placeholder={t('board.tags.new')}
+              className="tap-target min-w-0 flex-1 rounded-md border border-line bg-sunken px-3 text-sm outline-none placeholder:text-ink-faint focus:border-accent"
+            />
+            <Button type="submit" size="sm" icon={<Plus size={14} />} disabled={!name.trim()} busy={create.isPending}>{t('board.tags.addTag')}</Button>
+          </form>
+          {create.isError ? <Banner>{create.error.message}</Banner> : null}
+          {isError ? <Banner>{error.message}</Banner> : null}
+
+          {catalog && tags.length === 0 ? <p className="text-sm text-ink-faint">{t('board.tags.none')}</p> : null}
+          <ul className="divide-y divide-line">
+            {tags.map((tag) => <TagRow key={tag.id} tag={tag} others={tags.filter((other) => other.id !== tag.id)} projectId={projectId} />)}
+          </ul>
+        </Sheet.Body>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 
@@ -100,7 +96,7 @@ function TagRow({ tag, others, projectId }: { tag: CardTagDto; others: CardTagDt
           event.preventDefault()
           update.mutate({ id: tag.id, name, description }, { onSuccess: () => setEditing(false) })
         }}>
-          <input autoFocus value={name} maxLength={CARD_TAG_NAME_MAX} onChange={(event) => setName(event.target.value)} aria-label={t('board.tags.name')}
+          <input {...fieldAttributes('code')} autoFocus value={name} maxLength={CARD_TAG_NAME_MAX} onChange={(event) => setName(event.target.value)} aria-label={t('board.tags.name')}
             className="tap-target rounded-md border border-line bg-sunken px-3 text-sm outline-none focus:border-accent" />
           <textarea value={description} maxLength={CARD_TAG_DESCRIPTION_MAX} rows={2} onChange={(event) => setDescription(event.target.value)}
             aria-label={t('board.tags.description')} placeholder={t('board.tags.description.placeholder')}

@@ -1,5 +1,4 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { Loader, RefreshCw, X } from 'lucide-react'
+import { Loader, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import type { AgentKind, UsageResetCredits, UsageResetOutcome } from '@sillage/protocol'
 import { AGENT_LABELS } from '../AgentIcon'
@@ -8,6 +7,7 @@ import { useTranslate } from '../../lib/i18n'
 import { useCurrentUser } from '../../lib/session'
 import { useAgentUsage, useConsumeUsageReset, useRefreshUsage } from '../../lib/usage'
 import { Banner, Button, ConfirmDialog, IconButton, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { UsageBar, readAge } from './UsageBar'
 
 /**
@@ -102,24 +102,13 @@ function UsageContent({ agent, account, accountLabel }: { agent: AgentKind; acco
 
   return (
     <>
-      <header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 pt-safe">
-        <div className="min-w-0 flex-1">
-          <Dialog.Title className="text-sm font-semibold">
-            {t('usage.title', { agent: AGENT_LABELS[agent] })}
-          </Dialog.Title>
-          {accountLabel ? <p className="truncate text-xs text-ink-soft">{accountLabel}</p> : null}
-        </div>
+      <Sheet.Header title={t('usage.title', { agent: AGENT_LABELS[agent] })} detail={accountLabel}>
         <IconButton label={t('usage.refresh')} onClick={() => void reload()} disabled={busy}>
           <RefreshCw size={16} className={cx(busy && 'animate-spin')} />
         </IconButton>
-        <Dialog.Close asChild>
-          <IconButton label={t('usage.close')}>
-            <X size={18} />
-          </IconButton>
-        </Dialog.Close>
-      </header>
+      </Sheet.Header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-safe">
+      <Sheet.Body className="px-4">
         {isPending ? (
           <div className="flex items-center justify-center py-10 text-ink-faint">
             <Loader size={22} className="animate-spin" aria-label={t('usage.loading')} />
@@ -172,7 +161,7 @@ function UsageContent({ agent, account, accountLabel }: { agent: AgentKind; acco
             </p>
           </div>
         ) : null}
-      </div>
+      </Sheet.Body>
     </>
   )
 }
@@ -193,20 +182,10 @@ export function UsagePanel({
   onOpenChange: (open: boolean) => void
 }) {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content
-          className={cx(
-            'surface fixed z-50 flex flex-col overflow-hidden border-line shadow-pop',
-            'inset-0 border-0',
-            'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85dvh] sm:w-[min(26rem,92vw)]',
-            'sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:border',
-          )}
-        >
-          <UsageContent agent={agent} account={account} accountLabel={accountLabel} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+      <Sheet.Content width="26rem">
+        <UsageContent agent={agent} account={account} accountLabel={accountLabel} />
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }

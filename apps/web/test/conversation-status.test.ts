@@ -110,15 +110,22 @@ test('a thread that stops working says when, and has what agents may have change
   assert.equal(live.liveSettledAt('c1'), 0, 'busy again')
 })
 
-test('after a resync, earlier pushes no longer stand and the lists are reread', async () => {
-  const { live, feed, reread, announced } = await openFeed(['c1'])
+test('after a resync the lists are reread, and earlier pushes stand until they are', async () => {
+  const { live, feed, reread, announced } = await openFeed(['c1', 'c2'])
   feed.onStatus(push('c1', 'running', { background: 2 }))
   feed.onStatus(push('c1', 'idle'))
+  feed.onStatus(push('c2', 'running'))
   reread.length = 0
   feed.onResync()
-  assert.deepEqual([live.liveStatus('c1'), live.liveBackground('c1'), live.liveSeq('c1'), live.liveSettledAt('c1')], [undefined, 0, 0, 0])
-  assert.equal(announced(), 3)
   assert.deepEqual(reread, [queryKeys.projectFolders.root(), queryKeys.conversations.root(), queryKeys.restartResumes.root()])
+  // The rows would otherwise go back to what the list said when it was last read.
+  assert.deepEqual([live.liveStatus('c1'), live.liveStatus('c2'), announced()], ['idle', 'running', 3])
+  // Pushed again since the connection is back: it says more than the list being read.
+  feed.onStatus(push('c2', 'awaiting_input'))
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual([live.liveStatus('c1'), live.liveBackground('c1'), live.liveSeq('c1'), live.liveSettledAt('c1')], [undefined, 0, 0, 0])
+  assert.equal(live.liveStatus('c2'), 'awaiting_input')
+  assert.equal(announced(), 5)
 })
 
 test('list signals within 150 ms make one reread, which leaving drops', async () => {

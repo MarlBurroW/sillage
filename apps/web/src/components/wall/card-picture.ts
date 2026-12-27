@@ -454,11 +454,11 @@ export function placesIn(content: HTMLElement): Places | null {
   const logo = head?.querySelector('[role="img"]')
   const composer = content.querySelector('.sg-composer-frame')
   const thread = content.querySelector('.sg-conversation-content')?.parentElement
-  if (!head || !logo || !composer || !thread) return null
+  if (!head || !logo?.nextElementSibling || !composer || !thread) return null
   const origin = content.getBoundingClientRect()
   const inWindow = (node: Element) => boxIn(node, origin)
   const start = inWindow(logo)
-  const heading = inWindow(logo.nextElementSibling!)
+  const heading = inWindow(logo.nextElementSibling)
   const seen = inWindow(thread)
   const drawn: Places['drawn'] = new Map()
   const rows = [...content.querySelectorAll<HTMLElement>('.sg-conversation-content > *')]

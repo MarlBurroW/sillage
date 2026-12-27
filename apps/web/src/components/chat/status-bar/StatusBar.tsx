@@ -1,8 +1,8 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { ChevronRight, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronRight, SlidersHorizontal } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Tooltip } from '../../ui/Tooltip'
 import { IconButton, Popover, cx } from '../../ui'
+import * as Sheet from '../../ui/Sheet'
 import { useLocale, useTranslate } from '../../../lib/i18n'
 import type { StatusData } from '../../../lib/status-data'
 import type { StatusItem } from '../../../lib/status-bar'
@@ -52,9 +52,10 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
   const t = useTranslate()
   const locale = useLocale()
   const compact = useMediaQuery('(max-width: 639px)')
+  const touch = useMediaQuery('(pointer: coarse)')
   // Resets move with time even when no figure does, as on the wall's band.
   const now = useNow(60_000)
-  const pieces = items.flatMap((item) => statusPieces(item, data, { compact, t, locale, now }))
+  const pieces = items.flatMap((item) => statusPieces(item, data, { compact, touch, t, locale, now }))
   return (
     <StatusLine pieces={pieces} onOpen={onOpen} preview={preview} side="top"
       className="px-1.5 pt-1" data-status-bar=""
@@ -185,34 +186,27 @@ export function StatusLine<P>({ pieces, labels, configure, onOpen, preview = fal
         </div>
       )}
 
-      <Dialog.Root open={sheet} onOpenChange={setSheet}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
-          <Dialog.Content aria-describedby={undefined}
-            className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[80dvh] flex-col rounded-t-xl border-t border-line shadow-pop sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-96 sm:rounded-xl sm:border">
-            <header className="flex shrink-0 items-center gap-2 border-b border-line py-1 pr-1 pl-4">
-              <Dialog.Title className="flex-1 text-sm font-semibold">{labels.sheetTitle}</Dialog.Title>
-              <Dialog.Close asChild><IconButton label={t('common.close')}><X size={18} /></IconButton></Dialog.Close>
-            </header>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
-              {/* Everything, not only what overflowed: the line is a summary, this is the full view. */}
-              <PieceList pieces={ordered.filter((piece) => !piece.end)} onOpen={(place) => { setSheet(false); open(place) }} />
-            </div>
-            {configure ? <footer className="shrink-0 border-t border-line p-2 pb-[max(0.5rem,var(--sg-safe-bottom))]">
-              <button type="button" onClick={() => { setSheet(false); configure.open() }}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md text-sm text-ink-soft hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
-                <SlidersHorizontal size={15} />{configure.sheet}
-              </button>
-            </footer> : null}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Sheet.Root open={sheet} onOpenChange={setSheet}>
+        <Sheet.Content width="24rem" className="inset-auto right-4 bottom-4 m-0 max-h-[80dvh]">
+          <Sheet.Header title={labels.sheetTitle} />
+          <Sheet.Body className="px-1.5 py-1.5">
+            {/* Everything, not only what overflowed: the line is a summary, this is the full view. */}
+            <PieceList pieces={ordered.filter((piece) => !piece.end)} onOpen={(place) => { setSheet(false); open(place) }} />
+          </Sheet.Body>
+          {configure ? <Sheet.Footer className="px-2 py-2 [--sheet-end:0.5rem]">
+            <button type="button" onClick={() => { setSheet(false); configure.open() }}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md text-sm text-ink-soft hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
+              <SlidersHorizontal size={15} />{configure.sheet}
+            </button>
+          </Sheet.Footer> : null}
+        </Sheet.Content>
+      </Sheet.Root>
     </div>
   )
 }
 
 /** Name, value and detail of each piece; rows that lead somewhere are buttons. */
-function PieceList<P>({ pieces, onOpen }: { pieces: StatusPiece<P>[]; onOpen: (place: P) => void }) {
+export function PieceList<P>({ pieces, onOpen }: { pieces: StatusPiece<P>[]; onOpen: (place: P) => void }) {
   return (
     <ul className="flex flex-col">
       {pieces.map((piece) => {

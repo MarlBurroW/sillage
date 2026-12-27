@@ -163,9 +163,11 @@ self.addEventListener('push', (event) => {
     return
   }
 
-  // Pending decision count on the installed app icon; no effect where the API is unavailable.
+  // Everything that waits for the person, on the installed app icon; no effect where the API is
+  // unavailable. The open app counts the same things and corrects it.
   if (typeof payload.badge === 'number' && self.navigator.setAppBadge) {
-    self.navigator.setAppBadge(payload.badge).catch(() => {})
+    const shown = payload.badge > 0 ? self.navigator.setAppBadge(payload.badge) : self.navigator.clearAppBadge()
+    shown.catch(() => {})
   }
 
   event.waitUntil(
@@ -182,6 +184,25 @@ self.addEventListener('push', (event) => {
   )
 })
 
+/**
+ * How long the app has to say it opened the page itself. A suspended one only reads its messages
+ * once the system has brought it back, which on a phone takes well over a second.
+ */
+const OPEN_TIMEOUT_MS = 2_500
+
+/** Asks a running app to go to `url` through its own router (`lib/open-outside.ts`). */
+function openInside(client, url) {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel()
+    const timer = setTimeout(() => resolve(false), OPEN_TIMEOUT_MS)
+    channel.port1.onmessage = () => {
+      clearTimeout(timer)
+      resolve(true)
+    }
+    client.postMessage({ type: 'sillage:open', url }, [channel.port2])
+  })
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const data = event.notification.data || {}
@@ -193,17 +214,18 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     (async () => {
-      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      // An open app takes it, the one in front first, rather than a second view of the same
+      // conversation: loading the page again would lose what it shows and holds.
+      const clients = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+        .filter((client) => new URL(client.url).origin === self.location.origin)
+      const client = clients.find((entry) => entry.focused) ?? clients.find((entry) => entry.visibilityState === 'visible') ?? clients[0]
+      if (!client) return void (await self.clients.openWindow(url))
 
-      // Reuse an existing app tab instead of opening a second view of the same conversation.
-      for (const client of clients) {
-        if (new URL(client.url).origin !== self.location.origin) continue
-        await client.focus()
-        if ('navigate' in client) await client.navigate(url)
-        return
-      }
-
-      await self.clients.openWindow(url)
+      // Refused where the system already brings the app forward by itself.
+      const front = await client.focus().catch(() => client)
+      if (await openInside(front, url)) return
+      // Signed out, crashed, or an older build: the page is loaded, as a link would.
+      await front.navigate(url).catch(() => self.clients.openWindow(url))
     })(),
   )
 })

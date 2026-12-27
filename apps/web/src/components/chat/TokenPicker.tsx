@@ -44,7 +44,7 @@ export function TokenPicker({
       ref={list}
       role="listbox"
       aria-label={label}
-      className="surface mb-1.5 max-h-56 overflow-y-auto rounded-lg border border-line p-1 shadow-float"
+      className="surface mb-1.5 max-h-[min(14rem,calc(var(--sg-app-height,100dvh)-14rem))] overflow-y-auto overscroll-contain rounded-lg border border-line p-1 shadow-float"
     >
       {entries.map((entry, index) => (
         <li key={entry.name}>

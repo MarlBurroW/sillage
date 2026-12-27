@@ -5,6 +5,7 @@ import { askSideQuestion } from '../../lib/conversations'
 import { useCopy } from '../../lib/clipboard'
 import { prefillComposer } from '../../lib/composer-ref'
 import { useTranslate } from '../../lib/i18n'
+import { keepTyping, returnSends } from '../../lib/viewport'
 import { IconButton, cx } from '../ui'
 import { InfoHint } from '../ui/InfoHint'
 import { Markdown } from './Markdown'
@@ -75,7 +76,7 @@ export function SideQuestionPanel({ conversationId, onClose }: { conversationId:
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (returnSends(event)) {
       event.preventDefault()
       ask()
     } else if (event.key === 'Escape') {
@@ -88,7 +89,7 @@ export function SideQuestionPanel({ conversationId, onClose }: { conversationId:
     <section
       aria-label={t('conversation.aside.title')}
       data-side-question
-      className="mb-2 flex max-h-[min(26rem,45dvh)] flex-col rounded-lg border border-line bg-surface shadow-sm"
+      className="mb-2 flex max-h-[min(26rem,calc(var(--sg-app-height,100dvh)*0.45))] flex-col rounded-lg border border-line bg-surface shadow-sm"
     >
       <header className="flex shrink-0 items-center gap-1.5 border-b border-line py-0.5 pr-0.5 pl-3">
         <MessageCircleQuestion size={14} className="shrink-0 text-accent" />
@@ -115,6 +116,7 @@ export function SideQuestionPanel({ conversationId, onClose }: { conversationId:
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
           rows={1}
+          enterKeyHint="enter"
           maxLength={4000}
           placeholder={t('conversation.aside.placeholder')}
           aria-label={t('conversation.aside.placeholder')}
@@ -126,11 +128,11 @@ export function SideQuestionPanel({ conversationId, onClose }: { conversationId:
         {/* Distinct keys: a reused element would turn back into the submit button while the stop
             click is still being handled, and its default action would ask the question again. */}
         {asking ? (
-          <IconButton key="stop" label={t('conversation.aside.stop')} type="button" onClick={() => pending.current?.abort()}>
+          <IconButton key="stop" label={t('conversation.aside.stop')} type="button" onMouseDown={keepTyping} onClick={() => pending.current?.abort()}>
             <Square size={13} className="fill-current" />
           </IconButton>
         ) : (
-          <IconButton key="send" label={t('conversation.aside.send')} type="submit" disabled={!draft.trim()}
+          <IconButton key="send" label={t('conversation.aside.send')} type="submit" disabled={!draft.trim()} onMouseDown={keepTyping}
             className="text-accent hover:bg-accent-wash hover:text-accent">
             <ArrowUp size={17} />
           </IconButton>

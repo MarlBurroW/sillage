@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { InAppNotification, NotificationRecordRef } from '@sillage/protocol'
+import { conversationOfPath } from './last-context'
 import type { WhatsNewRange } from './whats-new'
 
 /**
@@ -38,7 +39,14 @@ export interface AppUpdatedNotice {
   range: WhatsNewRange
 }
 
-type ToastNotice = InAppNotification | ActionRunNotice | CardLaunchNotice | AppUpdatedNotice
+/** A message written in this browser that did not leave, in a conversation no longer on screen. */
+export interface UnsentNotice {
+  kind: 'unsent'
+  conversationId: string
+  text: string
+}
+
+type ToastNotice = InAppNotification | ActionRunNotice | CardLaunchNotice | AppUpdatedNotice | UnsentNotice
 
 interface Toast {
   id: string
@@ -46,6 +54,8 @@ interface Toast {
   /** The kept notification behind a server toast, whose buttons act on it. */
   record?: NotificationRecordRef
   at: number
+  /** Leaves by itself: the others wait for the reader. */
+  passing: boolean
 }
 
 let toasts: Toast[] = []
@@ -55,6 +65,9 @@ function emit(): void {
   for (const listener of listeners) listener()
 }
 
+/** One per conversation, whose thread shows the others. */
+export const unsentKey = (conversationId: string) => `unsent:${conversationId}`
+
 /**
  * Key identifying the announced item: keep only one toast per decision or conversation, and one
  * per kept message, which a repeat sent again updates instead of stacking.
@@ -63,6 +76,7 @@ function keyOf(notification: ToastNotice, record?: NotificationRecordRef): strin
   if (notification.kind === 'actionRun') return `action:${notification.actionId}`
   if (notification.kind === 'cardLaunch') return `launch:${notification.id}`
   if (notification.kind === 'appUpdated') return `updated:${notification.range.to}`
+  if (notification.kind === 'unsent') return unsentKey(notification.conversationId)
   if (notification.kind === 'decision') return `decision:${notification.decisionId}`
   if (notification.kind === 'usageLimit') return `limit:${notification.conversationId}`
   if (notification.kind === 'credentialExpiry') return `expiry:${notification.agent}`
@@ -80,7 +94,7 @@ function keyOf(notification: ToastNotice, record?: NotificationRecordRef): strin
 
 export function pushToast(notification: ToastNotice, options?: { ttlMs?: number; record?: NotificationRecordRef }): void {
   const id = keyOf(notification, options?.record)
-  const toast: Toast = { id, notification, at: Date.now(), ...(options?.record ? { record: options.record } : {}) }
+  const toast: Toast = { id, notification, at: Date.now(), passing: Boolean(options?.ttlMs), ...(options?.record ? { record: options.record } : {}) }
   toasts = [...toasts.filter((existing) => existing.id !== id), toast]
   emit()
   if (options?.ttlMs) {
@@ -98,6 +112,12 @@ export function dismissToast(id: string): void {
   emit()
 }
 
+/** Signed out: what they say is not for the next account. */
+export function forgetToasts(): void {
+  toasts = []
+  emit()
+}
+
 /** A decision resolved elsewhere no longer needs a toast. */
 export function dismissDecisionToasts(keep: Set<string>): void {
   const next = toasts.filter((toast) => toast.notification.kind !== 'decision' || keep.has(toast.notification.decisionId))
@@ -105,6 +125,31 @@ export function dismissDecisionToasts(keep: Set<string>): void {
     toasts = next
     emit()
   }
+}
+
+/** The session an address shows, one in the foreground of the wall included. */
+export function sessionOnScreen(pathname: string, search: string): string | null {
+  return conversationOfPath(pathname) ?? (pathname === '/wall' ? new URLSearchParams(search).get('tile') : null)
+}
+
+/** Whether the thread on screen already says what a toast does: a question asked there, a limit it met. */
+export function saidBy(conversationId: string | null, notification: ToastNotice): boolean {
+  switch (notification.kind) {
+    case 'cliRequest':
+    case 'usageLimit':
+    case 'sessionMemory':
+    case 'unsent':
+      return notification.conversationId === conversationId
+    default:
+      return false
+  }
+}
+
+export function dismissSaidBy(conversationId: string): void {
+  const next = toasts.filter((toast) => !saidBy(conversationId, toast.notification))
+  if (next.length === toasts.length) return
+  toasts = next
+  emit()
 }
 
 export function useToasts(): Toast[] {

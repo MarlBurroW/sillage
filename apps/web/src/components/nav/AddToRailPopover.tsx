@@ -6,6 +6,7 @@ import { useTranslate } from '../../lib/i18n'
 import type { RailProjects } from '../../lib/rail-projects'
 import { scoreMatch } from '../../lib/search'
 import { useMediaQuery } from '../../lib/viewport'
+import { fieldAttributes } from '../../lib/field-kind'
 import { ProjectMark } from '../ProjectMark'
 import { Button, Popover, cx } from '../ui'
 import { RailToggle } from './RailToggle'
@@ -82,7 +83,7 @@ function Picker({ projects, rail, recent, countsOf, onOpenProject, onCreate, onM
       </div>
       {projects.length > 0 && <div className="mx-3 mt-2.5 mb-1 flex shrink-0 items-center gap-2 rounded-md border border-line bg-sunken px-2.5 focus-within:border-accent">
         <Search size={14} className="shrink-0 text-ink-faint" />
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('shell.switcher.search')} aria-label={t('shell.switcher.search')}
+        <input {...fieldAttributes('search')} enterKeyHint="go" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('shell.switcher.search')} aria-label={t('shell.switcher.search')}
           className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none pointer-coarse:text-base"
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return

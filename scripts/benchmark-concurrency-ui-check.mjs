@@ -77,6 +77,8 @@ async function checkResults(page, base, profile) {
   }))
   for (const [size, viewport] of [['desktop', { width: 1600, height: 1100 }], ['mobile', { width: 390, height: 844 }]]) {
     await page.setViewportSize(viewport)
+    // A menu closed by the page before gives its place in the history back a moment later.
+    await page.waitForFunction(() => !history.state?.sg?.depth)
     await page.evaluate(() => { localStorage.removeItem('sillage.benchmark.blind.comparison'); localStorage.removeItem('sillage.benchmark.outputs') })
     await page.goto(base + '/benchmarks/comparison')
     const facts = page.locator('[data-benchmark-facts]')
@@ -97,7 +99,9 @@ async function checkResults(page, base, profile) {
     await page.screenshot({ path: join(shots, `${profile}-${size}-measures.png`) })
 
     for (const format of ['csv', 'json']) {
-      await page.getByRole('button', { name: 'Exporter les résultats', exact: true }).click()
+      // On a phone, in the « ⋯ » of the bar.
+      if (size === 'mobile') await page.locator('[data-benchmark-more]').click()
+      else await page.getByRole('button', { name: 'Exporter les résultats', exact: true }).click()
       const [download] = await Promise.all([
         page.waitForEvent('download'),
         page.getByRole('menuitem', { name: format === 'csv' ? 'Mesures en CSV' : 'Tout en JSON', exact: true }).click(),

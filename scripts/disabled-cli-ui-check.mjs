@@ -99,7 +99,10 @@ try {
     await page.screenshot({ path: join(tmpdir(), `disabled-cli-${viewport.name}-banner.png`) })
 
     // 2. The race from the card: Claude is selected while availability is still loading.
-    // Sending must wait, keep the text and say why.
+    // Sending must wait, keep the text and say why. Only on a device that kept nothing: any other
+    // knows from the last visit that this CLI is off.
+    await page.goto(`${base}/api/health`)
+    await page.evaluate(() => new Promise((resolve) => { indexedDB.deleteDatabase('sillage').onsuccess = resolve }))
     let releaseAvailability
     const held = new Promise((resolve) => { releaseAvailability = resolve })
     await page.route('**/api/agents', async (route) => { await held; await route.continue() })

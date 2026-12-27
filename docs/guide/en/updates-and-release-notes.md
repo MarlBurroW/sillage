@@ -61,7 +61,7 @@ Scheduled runs, benchmark runs and tasks started through the API are not resumed
 
 ## Reload an open page
 
-On Server, after an update, a page you left open still runs the previous version. A card says {{ui:update.title}} with {{ui:update.reload}}; {{ui:update.later}} folds it to a pill. If you have an unsent message, the card warns it would be lost on reload.
+On Server, after an update, a page you left open still runs the previous version. A card says {{ui:update.title}} with {{ui:update.reload}}; {{ui:update.later}} folds it to a pill. An unsent message survives the reload. On a phone or a tablet, the page switches to the new version by itself while Sillage is in the background and nothing is in progress; the card only shows if no such moment comes.
 
 ## Read what a version brings
 

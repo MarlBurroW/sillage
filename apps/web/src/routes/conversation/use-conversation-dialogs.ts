@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { TurnCheckpoint } from '../../lib/chat-fold'
+import { useStructuralSharing } from '../../lib/structural-sharing'
 
 /** Open state of the screen's dialogs, opened from the toolbar, the palette, the thread or the panel. */
 export function useConversationDialogs() {
@@ -13,12 +14,17 @@ export function useConversationDialogs() {
   const [moveProjectOpen, setMoveProjectOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
+  const [turnsOpen, setTurnsOpen] = useState(false)
   const [instructionsOpen, setInstructionsOpen] = useState(false)
   const [cardLinkOpen, setCardLinkOpen] = useState(false)
   /** The side-question panel above the composer: not a dialog, the thread stays readable beside it. */
   const [sideQuestionOpen, setSideQuestionOpen] = useState(false)
+  /** The phone's sheet of tools and state, and the title's own. */
+  const [sessionOpen, setSessionOpen] = useState(false)
+  const [renameOpen, setRenameOpen] = useState(false)
 
-  return {
+  // The memoized header takes them all: the same object until one of them changes.
+  return useStructuralSharing({
     usageOpen,
     setUsageOpen,
     restoreTarget,
@@ -35,13 +41,19 @@ export function useConversationDialogs() {
     setExportOpen,
     findOpen,
     setFindOpen,
+    turnsOpen,
+    setTurnsOpen,
     instructionsOpen,
     setInstructionsOpen,
     cardLinkOpen,
     setCardLinkOpen,
     sideQuestionOpen,
     setSideQuestionOpen,
-  }
+    sessionOpen,
+    setSessionOpen,
+    renameOpen,
+    setRenameOpen,
+  })
 }
 
 export type ConversationDialogState = ReturnType<typeof useConversationDialogs>

@@ -154,16 +154,21 @@ try {
   assert.equal((await (await page.context().request.get(`${origin}/api/radio`)).json()).custom, false)
 
   // Phone whose browser refuses to start sound: the player shows itself to be tapped, on screen.
+  // Its bar has room for the first pinned entry alone: the radio then waits under « More ».
+  await pinRailEntries(request, ['supervision', 'radio'], { base: origin, headers: { origin } })
   const phone = await open({ width: 390, height: 844 })
   await stubPlayer(phone, false)
   await phone.goto(`${origin}/discussions`)
-  await phone.locator('[data-navigation-trigger]').first().click()
-  await phone.locator('[data-radio-toggle]').click()
-  await phone.locator('[data-radio-toggle=tuning]').waitFor()
+  await phone.locator('[data-tab=more]').click()
+  const phoneRadio = phone.locator('[data-more-entry=radio]')
+  await phoneRadio.click()
+  await phoneRadio.getByText('Connexion…').waitFor()
   await phone.locator('[data-radio-player=shown]').waitFor({ timeout: 15000 })
-  await phone.locator('[data-radio-toggle=blocked]').waitFor()
+  // A player that waits for a tap is not left under the sheet, nor under the bar.
+  await phone.locator('[data-more-sheet]').waitFor({ state: 'detached' })
   const phoneBox = await phone.locator('[data-radio-player]').boundingBox()
-  assert.ok(phoneBox.y < 200 && phoneBox.x + phoneBox.width <= 390, 'phone player at the top, on screen')
+  const bar = await phone.locator('[data-bottom-bar-root] nav').boundingBox()
+  assert.ok(phoneBox.x >= 0 && phoneBox.x + phoneBox.width <= 390 && phoneBox.y > 0 && phoneBox.y + phoneBox.height <= bar.y, 'phone player above the bar, on screen')
   await phone.screenshot({ path: join(shots, 'radio-phone-blocked.png') })
 
   assert.deepEqual(errors, [])

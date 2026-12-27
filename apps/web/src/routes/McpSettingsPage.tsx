@@ -1,7 +1,7 @@
 import { Plug, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Banner, Button, EmptyState } from '../components/ui'
-import { SettingsGroup, SettingsHeader } from '../components/settings/SettingsKit'
+import { Banner, EmptyState } from '../components/ui'
+import { HeaderAction, SettingsGroup, SettingsHeader } from '../components/settings/SettingsKit'
 import { CreateMcpServerDialog, McpServerRow } from '../components/mcp/McpServerRow'
 import { useTranslate } from '../lib/i18n'
 import { useMcpServers } from '../lib/mcp'
@@ -34,7 +34,7 @@ export function McpSettingsPage() {
           <p className="mt-2">{t('mcp.activation')}</p>
           <p className="mt-2">{t('mcp.ownServer')} <strong>{t('mcp.ownServer.link')}</strong></p>
         </>}
-        action={isAdmin ? <Button size="sm" icon={<Plus size={15} />} onClick={() => setAdding(true)}>{t('mcp.create.open')}</Button> : null}
+        action={isAdmin ? <HeaderAction icon={<Plus size={15} />} label={t('mcp.create.open')} onClick={() => setAdding(true)} /> : null}
       />
 
       {isAdmin ? null : <Banner>{t('mcp.readonly')}</Banner>}

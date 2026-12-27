@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { fingerOn } from './checks/touch.mjs'
 
 // File explorer: multiple selection, keyboard, clipboard, archive, touch selection
 // mode. Disposable database/project/servers, like the other checks.
@@ -176,7 +177,10 @@ try {
   await row('a.txt').click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Dupliquer' }).click()
   await until(() => exists(join(fixture, 'a copy.txt')), 'Duplicate failed')
+  // Opened by the click too: moved before it is read, it would only be missing.
+  const opened = page.waitForResponse((response) => response.url().includes('/file?') && response.url().endsWith('d.md'))
   await row('d.md').click()
+  await opened
   await page.keyboard.press('ControlOrMeta+x')
   assert.equal(await row('d.md').evaluate((node) => getComputedStyle(node.parentElement).opacity), '0.5')
   await row('inner').click()
@@ -383,7 +387,10 @@ try {
   await agentChunk.getByRole('button', { name: 'Rétablir', exact: true }).click()
   await mineChunk.getByRole('button', { name: 'Garder', exact: true }).click()
   await editorOf('live.txt').locator('.cm-deletedChunk').first().waitFor({ state: 'detached' })
+  // Answered, not only written: the server still reads the file it wrote, and the next step removes it.
+  const saved = page.waitForResponse((response) => response.request().method() === 'PUT' && response.url().endsWith('/file'))
   await editorOf('live.txt').getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await saved
   const merged = lines(12, (number) => (number === 1 ? 'mine line 1' : number === 10 ? 'line 10 from the agent' : null))
   await until(async () => (await readFile(join(editorFixture, 'live.txt'), 'utf8')) === merged, 'The comparison did not save the merged text')
 
@@ -442,6 +449,8 @@ try {
   await mobile.goto(`${base}/p/${project.id}/c/${conversation.id}`)
   const mobilePanel = mobile.locator('[data-panel="workspace"]')
   const mobileRow = (path) => mobilePanel.locator(`[data-tree-path="aa-explorer/${path}"]`)
+  // It covers the page there: closed at every launch.
+  await mobile.getByRole('button', { name: 'Ouvrir le panneau', exact: true }).tap()
   await mobilePanel.locator('[data-tree-path="aa-explorer"]').tap()
   await mobilePanel.getByRole('button', { name: 'Actions de b.txt' }).tap()
   await mobile.getByRole('menuitem', { name: 'Sélectionner' }).tap()
@@ -457,10 +466,9 @@ try {
   const mobileBackground = mobilePanel.locator('[data-tree-background]')
   await mobileBackground.scrollIntoViewIfNeeded()
   const box = await mobileBackground.boundingBox()
-  await mobileBackground.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, clientX: box.x + 40, clientY: box.y + 10 })
+  await (await fingerOn(mobile)).hold([box.x + 40, box.y + 10])
   await mobile.getByRole('menuitem', { name: 'Nouveau fichier à la racine' }).waitFor()
   assert.equal(await mobile.getByRole('menu').count(), 1)
-  await mobileBackground.dispatchEvent('pointerup', { pointerType: 'touch', isPrimary: true })
   await delay(150)
   await mobile.screenshot({ path: '/tmp/sillage-explorer-mobile-background.png' })
   await mobile.keyboard.press('Escape')

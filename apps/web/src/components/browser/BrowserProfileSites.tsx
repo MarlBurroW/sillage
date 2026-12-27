@@ -14,6 +14,7 @@ import {
   useRefreshBrowserProfileSite,
   useUpdateBrowserProfileSite,
 } from '../../lib/browsers'
+import { fieldAttributes } from '../../lib/field-kind'
 import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, InfoHint, Select, cx } from '../ui'
 import { FormDialog, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
 import { BrowserFailure } from './BrowserErrorBanner'
@@ -253,10 +254,10 @@ function ImportCookiesDialog({ profileId, onClose }: { profileId: string; onClos
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="font-medium">{t('browserCookies.import.paste')}</span>
         <textarea
+          {...fieldAttributes('code')}
           value={text}
           onChange={(event) => setText(event.target.value)}
           rows={5}
-          spellCheck={false}
           placeholder='[{ "name": "…", "value": "…", "domain": ".example.com" }]'
           className="min-h-24 rounded-md border border-line bg-sunken px-2.5 py-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
           data-browser-cookies-text
@@ -287,10 +288,12 @@ function AddSiteDialog({ profileId, suggestions, onClose }: { profileId: string;
       submitLabel={t('browserSites.add')}
       busy={add.isPending}
       submitDisabled={!url.trim()}
+      initialFocus="field"
       onSubmit={() => submit()}
     >
       <Field
         label={t('browserSites.url')}
+        kind="url"
         value={url}
         onChange={(event) => setUrl(event.target.value)}
         placeholder="github.com"
@@ -339,7 +342,7 @@ function EditSiteDialog({ profileId, site, onClose }: { profileId: string; site:
       busy={update.isPending}
       onSubmit={() => update.mutate({ id: site.id, url, sessionCookie: cookie === AUTO ? null : cookie, intervalHours: Number(frequency) }, { onSuccess: onClose })}
     >
-      <Field label={t('browserSites.page')} value={url} onChange={(event) => setUrl(event.target.value)} error={failure ? t(failure) : undefined} />
+      <Field label={t('browserSites.page')} kind="url" value={url} onChange={(event) => setUrl(event.target.value)} error={failure ? t(failure) : undefined} />
       <Select<string>
         label={t('browserSites.cookie')}
         value={cookie}

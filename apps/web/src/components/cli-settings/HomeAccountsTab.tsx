@@ -2,7 +2,7 @@ import { IdCard, LogOut, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { isHostLoginAgent } from '@sillage/protocol'
 import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../ui'
-import { FormDialog, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
+import { FormDialog, GroupAction, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
 import { HostLoginGroup } from '../HostCliLogin'
 import { ANTIGRAVITY_METHODS, LoginControls } from '../AccountLogin'
 import { ApiRequestError } from '../../lib/api'
@@ -115,7 +115,7 @@ export function HomeAccountsTab<A extends HomeAccountAgent>({ agent }: { agent: 
         title={t('accounts.existing.title')}
         count={accounts.length}
         hint={<>{t(page.description)}<br /><br />{t(page.banner)}</>}
-        action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('accounts.create.open')}</Button>}
+        action={<GroupAction icon={<Plus size={15} />} label={t('accounts.create.open')} onClick={openForm} />}
       >
         {accounts.length === 0 ? (
           <li><EmptyState icon={<IdCard size={22} />} title={t('accounts.empty.title')} description={t(page.empty)} /></li>
@@ -129,6 +129,7 @@ export function HomeAccountsTab<A extends HomeAccountAgent>({ agent }: { agent: 
         submitLabel={create.isPending ? t('accounts.create.pending') : t('accounts.create.action')}
         busy={create.isPending}
         submitDisabled={!label.trim()}
+        initialFocus="field"
         onSubmit={() => create.mutate({ agent, label: label.trim() }, { onSuccess: (account) => { setAdding(false); setSigningIn(account.id) } })}
       >
         <Field label={t('accounts.label.label')} hint={t('accounts.label.hint')} value={label}
@@ -188,6 +189,7 @@ function AccountRow<A extends HomeAccountAgent>({ agent, account, onSignIn }: { 
         submitLabel={rename.isPending ? t('accounts.edit.pending') : t('accounts.edit.action')}
         busy={rename.isPending}
         submitDisabled={!label.trim() || label.trim() === account.label}
+        initialFocus="field"
         onSubmit={() => rename.mutate({ id: account.id, label: label.trim() }, { onSuccess: () => setEditing(false) })}
       >
         <Field label={t('accounts.label.label')} value={label} onChange={(event) => setLabel(event.target.value)}

@@ -2,10 +2,11 @@ import { conversationPath, newConversationPath, sessionReference } from '@sillag
 import type { ConversationDto, ProjectDto } from '@sillage/protocol'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Archive, ArchiveRestore, Check, FolderInput, FolderPlus, Link2, Minus, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react'
-import { useContext, useMemo, useState } from 'react'
+import { Archive, ArchiveRestore, Check, FolderInput, FolderPlus, Info, Link2, Minus, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react'
+import { useContext, useState } from 'react'
 import { NavLink, useMatch, useNavigate } from 'react-router-dom'
 import { opensHere } from '../../lib/activity'
+import { ask } from '../../lib/ask'
 import { useCopy } from '../../lib/clipboard'
 import {
   useArchiveConversation,
@@ -13,12 +14,11 @@ import {
   useRenameConversation,
   type useToggleFavorite,
 } from '../../lib/conversations'
-import { useLiveBackground, useLiveLoops, useLiveMetrics, useLiveSeq, useLiveStatus } from '../../lib/conversation-status'
 import { compactRelativeDate, relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { projectViewPath, useProjectView } from '../../lib/project-view'
 import { isUnread } from '../../lib/reads'
-import { buildSidebarSignals, presentSignal } from '../../lib/signals'
+import { presentSignal } from '../../lib/signals'
 import { AgentIcon } from '../AgentIcon'
 import { SignalDot } from '../chat/Signals'
 import { ProjectAvatar } from '../ProjectAvatar'
@@ -27,7 +27,8 @@ import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, Men
 import { useMediaQuery } from '../../lib/viewport'
 import { useSetConversationTopic, useTopics } from '../../lib/topics'
 import { TopicMark } from '../TopicMark'
-import { RenameInput, useContextMenuEnabled } from './shared'
+import { useSessionState } from './session-state'
+import { RenameInput } from './shared'
 import { TopicCreationContext } from './topic-creation'
 import { SESSION_ROW_FIELDS, sessionRowFields, sessionRowLines, sessionRows } from '../../lib/session-rows'
 import { SessionRowLines } from './SessionRowLines'
@@ -41,7 +42,6 @@ export type FavoriteMutation = ReturnType<typeof useToggleFavorite>
 export function SessionRow({
   conversation,
   toggleFavorite,
-  onNavigate,
   draggable = true,
   project,
   to,
@@ -50,7 +50,6 @@ export function SessionRow({
 }: {
   conversation: ConversationDto
   toggleFavorite: FavoriteMutation
-  onNavigate: () => void
   /** Named under the title in lists that span projects; `null` stands for a personal discussion. */
   project?: ProjectDto | null
   /**
@@ -71,22 +70,12 @@ export function SessionRow({
   const projectMatch = useMatch('/p/:projectId/c/:conversationId')
   const personalMatch = useMatch('/discussions/:conversationId')
   const openMatch = projectMatch ?? personalMatch
-  const contextMenu = useContextMenuEnabled()
+  const touch = useMediaQuery('(pointer: coarse)')
   const [editing, setEditing] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [contextOpen, setContextOpen] = useState(false)
-  // Socket status takes precedence over the load-time list snapshot.
-  const status = useLiveStatus(conversation.id) ?? conversation.status
-  const background = useLiveBackground(conversation.id)
-  const loops = useLiveLoops(conversation.id)
-  const pushedSeq = useLiveSeq(conversation.id)
-  // Same precedence as status: pushed values override the load-time list. Cold threads have no
-  // pushes yet, so list readings remain correct.
-  const metrics = useLiveMetrics(conversation.id) ?? conversation.metrics
-  const signals = useMemo(
-    () => buildSidebarSignals({ status, background, loops }),
-    [status, background, loops],
-  )
+  const [details, setDetails] = useState(false)
+  const { signals, metrics, pushedSeq } = useSessionState(conversation)
   const present = presentSignal(signals)
   const loop = signals.find((signal) => signal.kind === 'loop') ?? null
   const sortable = draggable && !isArchived
@@ -146,14 +135,13 @@ export function SessionRow({
   )
 
   return (
-    <ContextMenu disabled={!contextMenu} onOpenChange={setContextOpen} trigger={
+    <ContextMenu onOpenChange={setContextOpen} trigger={
       <li ref={setNodeRef} style={style} {...(sortable ? attributes : {})} {...(sortable ? listeners : {})}
         data-sidebar-session={conversation.id}
         data-session-rows={preset}
-        className={cx('group/row sidebar-session', project !== undefined && !multiLine && 'sidebar-session-wide', multiLine && 'sidebar-session-multiline', isDragging && 'relative z-10 bg-surface-high opacity-90', isActive && 'sidebar-current', unread && 'sidebar-unread')}>
-        <SessionPreview conversation={conversation} metrics={metrics} signals={signals} disabled={menuOpen || contextOpen} treeInRow={fields.has('branch')} trigger={
+        className={cx('group/row sidebar-session', project !== undefined && !multiLine && 'sidebar-session-wide', multiLine && 'sidebar-session-multiline', isDragging && 'relative z-10 bg-surface-high opacity-90 pointer-coarse:opacity-100 pointer-coarse:shadow-[var(--sg-shadow-md)]', isActive && 'sidebar-current', unread && 'sidebar-unread')}>
+        <SessionPreview conversation={conversation} metrics={metrics} signals={signals} disabled={menuOpen || contextOpen} treeInRow={fields.has('branch')} open={details} onOpenChange={setDetails} trigger={
           <NavLink to={to ?? conversationPath(conversation)} onClick={(event) => {
-              onNavigate()
               if (!onOpen || !opensHere(event)) return
               event.preventDefault()
               onOpen()
@@ -193,7 +181,7 @@ export function SessionRow({
           </span>
         </SessionPreview>
       </li>}>
-      <ConversationMenuItems variant="context" conversation={conversation} toggleFavorite={toggleFavorite} onRename={() => setEditing(true)} />
+      <ConversationMenuItems variant="context" conversation={conversation} toggleFavorite={toggleFavorite} onRename={() => setEditing(true)} onDetails={touch ? () => setDetails(true) : undefined} />
     </ContextMenu>
   )
 }
@@ -202,16 +190,19 @@ export function SessionRow({
  * Conversation actions shared by ellipsis dropdown and row context menu: one list, two Radix
  * primitives with separate entries, like explorer actions.
  */
-function ConversationMenuItems({
+export function ConversationMenuItems({
   variant,
   conversation,
   toggleFavorite,
   onRename,
+  onDetails,
 }: {
   variant: 'context' | 'dropdown'
   conversation: ConversationDto
   toggleFavorite: FavoriteMutation
   onRename: () => void
+  /** Where the row shows no button for them. */
+  onDetails?: () => void
 }) {
   const t = useTranslate()
   const { copy, state: copyState } = useCopy()
@@ -225,16 +216,20 @@ function ConversationMenuItems({
   const projectView = useProjectView(conversation.projectId ?? '')
   const Item = variant === 'context' ? ContextMenuItem : MenuItem
   const Separator = variant === 'context' ? ContextMenuSeparator : MenuSeparator
+  // A submenu has room on neither side of the menu there: its choices stand in the menu itself.
+  const flat = useMediaQuery('(max-width: 47.99rem)')
+  const topics = conversation.projectId && !isArchived ? <TopicItems variant={variant} conversation={conversation} flat={flat} /> : null
 
   return (
     <>
+      {onDetails ? <Item icon={<Info size={14} />} onSelect={onDetails}>{t('shell.conversation.details')}</Item> : null}
       <Item icon={<Star size={14} />} disabled={toggleFavorite.isPending} onSelect={() => toggleFavorite.mutate({ id: conversation.id, favorite: !conversation.favorite })}>
         {conversation.favorite ? t('shell.conversation.unfavorite') : t('shell.conversation.favorite')}
       </Item>
       <Item icon={<Link2 size={14} />} onSelect={event => { event.preventDefault(); copy(sessionReference(conversation.id)) }}>
         {t(copyState === 'copied' ? 'sessionRef.copied' : copyState === 'failed' ? 'sessionRef.copyFailed' : 'sessionRef.copy')}
       </Item>
-      {conversation.projectId && !isArchived ? <TopicItems variant={variant} conversation={conversation} /> : null}
+      {flat ? null : topics}
       {conversation.isOwner ? (
         <>
           <Separator />
@@ -247,13 +242,15 @@ function ConversationMenuItems({
           >
             {isArchived ? t('shell.conversation.unarchive') : t('shell.conversation.archive')}
           </Item>
+          {/* As many lines as the project has topics: they must not push what the row itself does out of sight. */}
+          {flat ? topics : null}
           <Separator />
           <Item
             icon={<Trash2 size={14} />}
             tone="critical"
-            onSelect={() => {
-              if (!confirm(t(conversation.projectId ? 'shell.conversation.deleteConfirm' : 'discussions.deleteConfirm', { title: conversation.title })))
-                return
+            onSelect={async () => {
+              const body = t(conversation.projectId ? 'shell.conversation.deleteConfirm.body' : 'discussions.deleteConfirm.body')
+              if (!await ask({ title: t('shell.conversation.deleteConfirm', { title: conversation.title }), body, confirmLabel: t('shell.delete') })) return
               const wasOpen = openMatch?.params.conversationId === conversation.id
               remove.mutate(conversation.id, {
                 // Leave the view only if it is the deleted conversation, falling back to the
@@ -267,7 +264,7 @@ function ConversationMenuItems({
             {t('shell.delete')}
           </Item>
         </>
-      ) : null}
+      ) : flat ? topics : null}
     </>
   )
 }
@@ -275,16 +272,14 @@ function ConversationMenuItems({
 /**
  * "Move to": the project's topics, "no topic" and, in the project column, a new topic named in
  * place. Anyone who sees a shared project files its sessions, as anyone reorders them; the menu
- * appears without topics too, since it is where the first one is made from a row. On a narrow
- * screen a submenu has room on neither side of the menu, so the choices follow in the menu itself.
+ * appears without topics too, since it is where the first one is made from a row.
  */
-function TopicItems({ variant, conversation }: { variant: 'context' | 'dropdown'; conversation: ConversationDto }) {
+function TopicItems({ variant, conversation, flat }: { variant: 'context' | 'dropdown'; conversation: ConversationDto; flat: boolean }) {
   const t = useTranslate()
   const { data: topics = [] } = useTopics(conversation.projectId)
   const setTopic = useSetConversationTopic()
   const requestTopic = useContext(TopicCreationContext)
   const current = topics.find((topic) => topic.id === conversation.topicId) ?? null
-  const narrow = useMediaQuery('(max-width: 47.99rem)')
   if (topics.length === 0 && !requestTopic) return null
   const Sub = variant === 'context' ? ContextMenuSub : MenuSub
   const Item = variant === 'context' ? ContextMenuItem : MenuItem
@@ -310,8 +305,7 @@ function TopicItems({ variant, conversation }: { variant: 'context' | 'dropdown'
       ) : null}
     </>
   )
-  // The context menu never opens on touch screens, so only the dropdown needs the flat form.
-  if (narrow && variant === 'dropdown') {
+  if (flat) {
     return (
       <>
         <Separator />

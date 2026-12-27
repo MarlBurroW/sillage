@@ -1,11 +1,11 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { Check, Copy, ExternalLink, Link2, Loader2, X } from 'lucide-react'
+import { Check, Copy, ExternalLink, Link2, Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { USER_BROWSER_LABEL_MAX, USER_BROWSER_STORE_URL, type UserBrowserDeviceDto } from '@sillage/protocol'
 import { useCopy } from '../../lib/clipboard'
 import { useTranslate } from '../../lib/i18n'
 import { inDesktopWindow, linkBrowserUrl, renameFailure, useExtensionHere, useLinkThisBrowser, usePrepareLinkTicket, useRenameUserBrowser, useUserBrowsers } from '../../lib/user-browser'
-import { Button, buttonClass, Field, IconButton, InfoHint } from '../ui'
+import { Button, buttonClass, Field } from '../ui'
+import * as Sheet from '../ui/Sheet'
 
 /**
  * Links a new browser. The extension comes from the Chrome Web Store alone. When the browser
@@ -67,18 +67,10 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
   const about = inDesktopWindow ? 'aboutDesktop' : here.data ? 'aboutHere' : 'aboutStore'
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content aria-describedby={undefined} data-user-browser-install
-          className="surface fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-[min(30rem,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg border border-line p-4 shadow-pop">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1">
-              <Dialog.Title className="text-[0.9375rem] font-semibold tracking-tight">{t('userBrowser.install.title')}</Dialog.Title>
-              <InfoHint label={t(`userBrowser.install.${about}`)}>{t(`userBrowser.install.${about}Text`)}</InfoHint>
-            </div>
-            <Dialog.Close asChild><IconButton size="sm" label={t('common.close')}><X size={16} /></IconButton></Dialog.Close>
-          </div>
+    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+      <Sheet.Content width="30rem" data-user-browser-install>
+        <Sheet.Header title={t('userBrowser.install.title')} hint={t(`userBrowser.install.${about}Text`)} />
+        <Sheet.Body className="flex flex-col gap-4">
           <ol className="flex flex-col gap-3" aria-busy={probing}>
             {(probing ? [] : steps).map((step, index) => (
               <li key={index} className="flex items-start gap-3 text-sm">
@@ -95,9 +87,9 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
               {t('userBrowser.install.waiting')}
             </p>
           )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </Sheet.Body>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 

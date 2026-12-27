@@ -93,8 +93,11 @@ try {
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
     const apiOrder = async () => (await (await context.request.get(`${base}/api/projects/${project.id}/conversations`)).json())
       .filter((entry) => !entry.archivedAt && !entry.scheduleId).map((entry) => entry.id)
-    const rows = page.locator('[data-sidebar-session][aria-roledescription="sortable"]')
-    const domOrder = () => rows.evaluateAll((elements) => elements.map((element) => element.dataset.sidebarSession))
+    // A phone has the list as a page of its own, where beside the page it is a column.
+    const path = `/p/${project.id}/${mobile ? 'sessions' : 'c/new'}`
+    // The rows of no topic: dropped on another topic's row, a session changes topic instead of place.
+    const rows = page.locator(mobile ? 'section[data-topic=""] [data-phone-session]' : '[data-sidebar-session][aria-roledescription="sortable"]')
+    const domOrder = () => rows.evaluateAll((elements) => elements.map((element) => element.dataset.sidebarSession ?? element.dataset.phoneSession))
     const drag = async (from, to) => {
       const a = await rows.nth(from).boundingBox()
       const b = await rows.nth(to).boundingBox()
@@ -102,10 +105,10 @@ try {
       const y0 = a.y + a.height / 2
       const y1 = b.y + b.height / 2 + (to > from ? 4 : -4)
       if (mobile) {
-        // Long press, then move: the touch sensor activates after 250 ms without movement.
+        // A held finger opens the row's menu, and carries the row once it moves.
         const cdp = await context.newCDPSession(page)
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] })
-        await delay(400)
+        await delay(700)
         for (let step = 1; step <= 20; step++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 + (y1 - y0) * step / 20 }] })
         await delay(100)
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
@@ -128,10 +131,11 @@ try {
       const stored = await apiOrder()
       assert.deepEqual(stored.filter((id) => expected.includes(id)), expected, `stored order after dragging ${from} to ${to}`)
       assert.deepEqual(errors, [])
-      assert.equal(page.url(), `${base}/p/${project.id}/c/new`, 'dropping must not open the session')
+      assert.equal(page.url(), base + path, 'dropping must not open the session')
     }
-    await page.goto(`${base}/p/${project.id}/c/new`)
-    await page.locator('textarea').waitFor()
+    await page.goto(base + path)
+    await (mobile ? rows.first() : page.locator('textarea')).waitFor()
+    if (mobile) await rows.nth(3).evaluate((row) => row.scrollIntoView({ block: 'center' }))
     return { context, page, project, errors, rows, domOrder, apiOrder, drag, expectMove }
   }
 
@@ -178,7 +182,6 @@ try {
   // Phone: long press drags, and the drop must not open the session either.
   {
     const { context, page, expectMove, rows } = await session({ width: 390, height: 844 }, true)
-    await page.getByRole('button', { name: /navigation/i }).first().click()
     await page.waitForTimeout(500)
     assert.ok(await rows.count() >= 6)
     for (const [from, to] of [[0, 3], [3, 0], [5, 1]]) await expectMove(from, to)

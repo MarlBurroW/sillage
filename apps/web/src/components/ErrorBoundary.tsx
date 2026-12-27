@@ -2,8 +2,12 @@ import { newConversationPath } from '@sillage/protocol'
 import { AlertTriangle, Home, RefreshCw, RotateCcw } from 'lucide-react'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { backTarget } from '../lib/back-target'
 import { useTranslate } from '../lib/i18n'
 import { reloadForUpdate } from '../lib/lazy-reload'
+import { forgetLocalStore } from '../lib/local-store'
+import { usePhoneLayout } from '../lib/viewport'
+import { PhoneFrame } from './PageLoading'
 import { Button } from './ui'
 
 /**
@@ -33,6 +37,8 @@ export class ErrorBoundary extends Component<
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error(`sillage: ${this.props.label ?? 'view'} failed to render`, error, info.componentStack)
+    // A whole screen lost: if what the device kept is the cause, the next start must not read it again.
+    if (this.props.label === 'interface' || this.props.label === 'page') void forgetLocalStore()
   }
 
   private readonly reset = () => this.setState({ error: null })
@@ -43,8 +49,8 @@ export class ErrorBoundary extends Component<
 }
 
 /**
- * Last resort for the whole interface. Try again first: composer drafts live in memory and survive
- * a re-render, not a reload. Reloading also asks the service worker for a newer version, since a
+ * Last resort for the whole interface. Try again first: it is instant, and keeps what a reload
+ * loses, an open terminal's scrollback or a file being edited. Reloading also asks the service worker for a newer version, since a
  * tab left open across a deployment is the usual cause.
  */
 export function AppCrash({ error, reset }: { error: Error; reset: () => void }) {
@@ -68,16 +74,18 @@ export function AppCrash({ error, reset }: { error: Error; reset: () => void }) 
 }
 
 /**
- * A broken page inside the shell: navigation stays usable, and leaving the page clears it. On a
- * phone the broken page may have been the one drawing the menu button, hence a way out. Not `/`:
- * home redirects to the last conversation, often the broken one, which drew the same error again.
+ * A broken page inside the shell: navigation stays usable, and leaving the page clears it. A phone's
+ * bar was part of the page that broke, so this one has its own. The way out is not `/`: home
+ * redirects to the last conversation, often the broken one, which drew the same error again.
  */
 export function PageCrash({ error, reset }: { error: Error; reset: () => void }) {
   const t = useTranslate()
   const navigate = useNavigate()
-  const project = /^\/p\/([^/]+)\//.exec(useLocation().pathname)?.[1]
-  const exit = project ? `/p/${project}/board` : newConversationPath(null)
-  return (
+  const { pathname } = useLocation()
+  const phone = usePhoneLayout()
+  const project = /^\/p\/([^/]+)\//.exec(pathname)?.[1]
+  const exit = (phone ? backTarget(pathname)?.to : null) ?? (project ? `/p/${project}/board` : newConversationPath(null))
+  const crash = (
     <div role="alert" className="mx-auto flex max-w-md flex-col gap-3 p-6">
       <h2 className="flex items-center gap-2 font-semibold">
         <AlertTriangle size={16} className="text-critical" />
@@ -88,10 +96,11 @@ export function PageCrash({ error, reset }: { error: Error; reset: () => void })
       <div className="flex flex-wrap gap-2">
         <Button size="sm" icon={<RotateCcw size={14} />} onClick={reset}>{t('crash.retry')}</Button>
         <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} onClick={() => void reloadForUpdate()}>{t('crash.reload')}</Button>
-        <Button size="sm" variant="ghost" icon={<Home size={14} />} onClick={() => navigate(exit)}>{t('crash.home')}</Button>
+        <Button size="sm" variant="ghost" icon={<Home size={14} />} onClick={() => navigate(exit, { replace: phone })}>{t('crash.home')}</Button>
       </div>
     </div>
   )
+  return phone ? <PhoneFrame>{crash}</PhoneFrame> : crash
 }
 
 /** One thread element that cannot be drawn: the rest of the conversation, its composer and Stop stay. */

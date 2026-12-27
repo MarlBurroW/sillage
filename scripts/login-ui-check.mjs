@@ -150,7 +150,8 @@ try {
       const layout = await page.evaluate(() => {
         const water = document.querySelector('canvas.sg-login-water').getBoundingClientRect()
         const help = [...document.querySelectorAll('main p')].at(-1).getBoundingClientRect()
-        const scroller = document.querySelector('canvas.sg-login-water').closest('.overflow-y-auto')
+        // The page itself on a wide screen, what lies under the bar on a phone.
+        const scroller = document.querySelector('canvas.sg-login-water').closest('.scroll-y, .overflow-y-auto')
         return {
           waterTop: water.top + scroller.scrollTop,
           waterBottom: water.bottom + scroller.scrollTop,
@@ -217,7 +218,7 @@ try {
   // A landscape phone is shorter than the page: the page scrolls and the button stays reachable.
   {
     const { context, page } = await open({ viewport: { width: 844, height: 390 }, mobile: true })
-    const scroll = await page.locator('.overflow-y-auto').first().evaluate((scroller) => scroller.scrollHeight - scroller.clientHeight)
+    const scroll = await page.locator('.scroll-y, .overflow-y-auto').first().evaluate((scroller) => scroller.scrollHeight - scroller.clientHeight)
     assert.ok(scroll > 0, 'landscape: the page scrolls')
     await fields(page).submit.scrollIntoViewIfNeeded()
     assert.ok(await fields(page).submit.isVisible())

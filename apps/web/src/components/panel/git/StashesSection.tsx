@@ -1,13 +1,13 @@
 import { Archive, ArchiveRestore, Ellipsis, Loader, Trash2, Undo2 } from 'lucide-react'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import type { GitActionDto, GitRepoStatusDto, GitStashDto } from '@sillage/protocol'
 import { relativeDate } from '../../../lib/dates'
 import { useNow } from '../../../lib/now'
 import { useGitAction, useGitStashes } from '../../../lib/git'
 import { useTranslate } from '../../../lib/i18n'
-import { Banner, Button, ConfirmDialog, IconButton, Menu, MenuItem, MenuSeparator } from '../../ui'
+import { Banner, Button, ConfirmDialog, IconButton, ListRow, Menu, MenuItem, MenuSeparator } from '../../ui'
 import { failureNotice, useGitPane } from './context'
-import { Section, useSectionOpen } from './Section'
+import { AloneSection, Section, useSectionOpen } from './Section'
 
 /**
  * Stashes hold work to restore or discard. Name apply and pop separately by whether they retain or
@@ -20,6 +20,7 @@ export function StashesSection({ repo }: { repo: GitRepoStatusDto }) {
   useNow()
   const { scope, notify } = useGitPane()
   const [open, toggle] = useSectionOpen('stashes', false)
+  const alone = useContext(AloneSection)
   const [creating, setCreating] = useState(false)
   const stashes = useGitStashes(scope, open)
   const apply = useGitAction<{ index: number }, GitActionDto>(scope, 'stash/apply')
@@ -59,10 +60,11 @@ export function StashesSection({ repo }: { repo: GitRepoStatusDto }) {
         </IconButton>
       }
     >
+      {alone && !creating ? <ListRow className="px-4!" icon={<Archive className="text-accent" />} title={t('git.stash.new')} disabled={!hasChanges} onClick={() => setCreating(true)} /> : null}
       {creating ? <StashForm onClose={() => setCreating(false)} /> : null}
 
       {stashes.isPending ? (
-        <p className="flex items-center gap-1.5 px-2.5 py-2 text-xs text-ink-faint">
+        <p className="flex items-center gap-1.5 px-2.5 py-2 text-xs text-ink-faint phone:px-4 phone:type-14">
           <Loader size={11} className="animate-spin" />
           {t('git.stash.loading')}
         </p>
@@ -75,7 +77,7 @@ export function StashesSection({ repo }: { repo: GitRepoStatusDto }) {
       ) : null}
 
       {stashes.data && list.length === 0 ? (
-        <p className="px-2.5 py-2 text-xs text-ink-faint">{t('git.stash.empty')}</p>
+        <p className="px-2.5 py-2 text-xs text-ink-faint phone:px-4 phone:type-14">{t('git.stash.empty')}</p>
       ) : null}
 
       {list.map((stash) => {
@@ -85,9 +87,9 @@ export function StashesSection({ repo }: { repo: GitRepoStatusDto }) {
             key={`${stash.index}-${stash.ts}`}
             className="group/stash flex items-center gap-0.5 border-b border-line/60 pr-1 hover:bg-surface-high"
           >
-            <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 pl-2.5">
-              <span className="shrink-0 font-mono text-[0.625rem] text-ink-faint">{name}</span>
-              <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-ink-soft" title={stash.message}>
+            <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 pl-2.5 phone:min-h-12 phone:gap-2.5 phone:pl-4">
+              <span className="shrink-0 font-mono text-[0.625rem] text-ink-faint phone:type-12">{name}</span>
+              <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-ink-soft phone:type-15" title={stash.message}>
                 {stash.message}
               </span>
               {stash.branch ? (
@@ -95,7 +97,7 @@ export function StashesSection({ repo }: { repo: GitRepoStatusDto }) {
                   {t('git.stash.on', { branch: stash.branch })}
                 </span>
               ) : null}
-              <span className="shrink-0 text-[0.625rem] text-ink-faint">{relativeDate(stash.ts)}</span>
+              <span className="shrink-0 text-[0.625rem] text-ink-faint phone:type-12">{relativeDate(stash.ts)}</span>
             </div>
             <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/stash:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 pointer-coarse:opacity-100">
               <IconButton
@@ -177,7 +179,7 @@ function StashForm({ onClose }: { onClose: () => void }) {
 
   return (
     <form
-      className="flex flex-col gap-2 border-b border-line/60 bg-sunken/40 p-2"
+      className="flex flex-col gap-2 border-b border-line/60 bg-sunken/40 p-2 phone:gap-3 phone:px-4 phone:py-3"
       onSubmit={(event) => {
         event.preventDefault()
         submit()
@@ -189,9 +191,9 @@ function StashForm({ onClose }: { onClose: () => void }) {
         onChange={(event) => setMessage(event.target.value)}
         placeholder={t('git.stash.message')}
         aria-label={t('git.stash.message')}
-        className="h-8 w-full rounded-md border border-line bg-surface px-2 text-[0.8125rem] text-ink outline-none placeholder:text-ink-faint focus:border-accent"
+        className="h-8 w-full rounded-md border border-line bg-surface px-2 text-[0.8125rem] text-ink phone:h-11 phone:rounded-[12px] phone:px-3 outline-none placeholder:text-ink-faint focus:border-accent"
       />
-      <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+      <label className="flex items-center gap-1.5 text-xs text-ink-soft phone:type-15 phone:min-h-11 phone:gap-2.5">
         <input
           type="checkbox"
           checked={includeUntracked}

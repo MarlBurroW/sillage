@@ -8,7 +8,7 @@ type ButtonSize = 'sm' | 'md'
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'sg-primary',
-  secondary: 'surface border border-line text-ink hover:border-line-strong',
+  secondary: 'surface border border-line text-ink hover:border-line-strong press',
   ghost: 'text-ink-soft hover:bg-surface-high hover:text-ink',
   danger: 'text-critical hover:bg-critical/12',
 }
@@ -16,7 +16,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
 // Where the primary's rim is a gradient that turns, a background transition would chase it.
 const TRANSITIONS: Record<ButtonVariant, string> = {
   primary: 'transition-[color,opacity] duration-150',
-  secondary: 'transition-[background,border-color,color] duration-150',
+  secondary: 'transition-[background,border-color,color,opacity] duration-150',
   ghost: 'transition-[background,color] duration-150',
   danger: 'transition-[background,color] duration-150',
 }

@@ -88,7 +88,15 @@ try {
 
   await page.goto(`${base}/p/${project.id}/c/${hero.id}`)
   await composer.waitFor()
-  const rows = await column.locator('[data-sidebar-session] a').evaluateAll((links) => links.map((link) => link.pathname))
+  const order = () => column.locator('[data-sidebar-session] a').evaluateAll((links) => links.map((link) => link.pathname))
+  let rows = await order()
+  // The field may be there before the topics, which regroup the column as they come.
+  for (let still = 0; still < 5; still++) {
+    await page.waitForTimeout(150)
+    const now = await order()
+    if (now.join() !== rows.join()) still = -1
+    rows = now
+  }
   const at = rows.indexOf(`/p/${project.id}/c/${hero.id}`)
   assert.ok(at >= 0 && at + 1 < rows.length, rows.join(' '))
 

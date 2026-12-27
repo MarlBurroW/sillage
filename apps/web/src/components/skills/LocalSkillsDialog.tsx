@@ -1,13 +1,13 @@
 import { SkillLoading } from './SkillLoading'
-import * as Dialog from '@radix-ui/react-dialog'
-import { HardDrive, X } from 'lucide-react'
+import { HardDrive } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { skillNameSchema, type LibrarySkillScope, type LocalSkillDto } from '@sillage/protocol'
 import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { useAdoptLocalSkill, useLocalSkills } from '../../lib/skill-library'
-import { Badge, Banner, Button, EmptyState, IconButton } from '../ui'
+import { Badge, Banner, Button, EmptyState } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { NameField } from './SkillDialog'
 import { originLabel } from './SkillList'
 
@@ -32,34 +32,22 @@ export function LocalSkillsDialog({
   const skills = (data?.skills ?? []).filter((skill) => scope === 'project' || !skill.origin.endsWith('-repo'))
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/35 backdrop-blur-sm" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-2xl border border-line shadow-pop sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[min(680px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
-        >
-          <header className="flex items-center justify-between border-b border-line px-5 py-4">
-            <Dialog.Title className="text-lg font-semibold">{t('skills.local.title')}</Dialog.Title>
-            <IconButton label={t('skills.dialog.close')} onClick={onClose}>
-              <X size={18} />
-            </IconButton>
-          </header>
-          <div className="flex min-h-0 flex-col gap-3 overflow-y-auto p-5">
-            <p className="text-sm text-ink-faint">{t('skills.local.description')}</p>
-            {isLoading ? (
-              <SkillLoading label={t('skills.local.loading')} rows={3} />
-            ) : error ? <Banner>{error.message}</Banner> : skills.length === 0 ? (
-              <EmptyState icon={<HardDrive size={22} />} title={t('skills.local.empty')} />
-            ) : (
-              skills.map((skill) => (
-                <LocalSkillRow key={skill.path} skill={skill} scope={scope} projectId={projectId} onAdopted={onClose} />
-              ))
-            )}
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Sheet.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+      <Sheet.Content width="42.5rem">
+        <Sheet.Header title={t('skills.local.title')} hint={t('skills.local.description')} />
+        <Sheet.Body className="flex flex-col gap-3">
+          {isLoading ? (
+            <SkillLoading label={t('skills.local.loading')} rows={3} />
+          ) : error ? <Banner>{error.message}</Banner> : skills.length === 0 ? (
+            <EmptyState icon={<HardDrive size={22} />} title={t('skills.local.empty')} />
+          ) : (
+            skills.map((skill) => (
+              <LocalSkillRow key={skill.path} skill={skill} scope={scope} projectId={projectId} onAdopted={onClose} />
+            ))
+          )}
+        </Sheet.Body>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 

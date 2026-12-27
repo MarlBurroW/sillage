@@ -35,6 +35,7 @@ try {
   // Full Chromium is covered by the server's AppArmor profile.
   browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    const phone = viewport.width < 500
     const page = await browser.newPage({ viewport, locale: 'fr-FR' })
     const errors = []
     const submissions = []
@@ -95,7 +96,7 @@ try {
       // The server writes Codex notices in English; the thread shows them in the interface language.
       window.appendEvent({ type: 'agent.notice', code: 'codex_retry', level: 'info', message: 'Euclid is retrying after an interruption: Reconnecting... 1/5', details: { agent: 'Euclid', message: 'Reconnecting... 1/5' } })
     })
-    await page.getByText("L'agent te pose une question", { exact: true }).waitFor()
+    await page.getByText(phone ? "L'agent te pose 2 questions" : "L'agent te pose une question", { exact: true }).waitFor()
     await page.getByText('Vérifier les interactions', { exact: true }).waitFor()
     await page.getByText('Changements du tour', { exact: true }).click()
     await page.getByText('+after', { exact: false }).waitFor()

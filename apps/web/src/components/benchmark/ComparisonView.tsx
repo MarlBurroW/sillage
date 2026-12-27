@@ -16,10 +16,11 @@ import { formatListPrice } from '../../lib/benchmark-lineup'
 import { METRIC_LABELS, formatMetric, isOpenRun, type MetricKey } from '../../lib/benchmarks'
 import { formatDate } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { AgentIcon } from '../AgentIcon'
 import { FollowUpBadge, followUpEntries } from './FollowUps'
 import { CommentBadge } from './RunComments'
-import { Banner, Button, IconButton, cx } from '../ui'
+import { Banner, Button, IconButton, InfoHint, cx } from '../ui'
 import { OutputsViewer } from './OutputsViewer'
 
 /**
@@ -70,6 +71,7 @@ export default function ComparisonView({
   onRunSettings: () => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const lang = locale()
   const variants = ids.flatMap((id) => benchmark.variants.find((variant) => variant.id === id) ?? [])
   const keys = COMPARED.filter((key) => (key === 'passRate' ? !!benchmark.checkScript : metricKeys.includes(key)))
@@ -102,6 +104,9 @@ export default function ComparisonView({
     }
     return formatMetric(key, measure.median, lang)
   }
+
+  // How to read it all: under the measures, or behind the info button of a phone.
+  const legend = [variants.length > 2 ? t('benchmark.compare.matrixLegend') : null, t('benchmark.compare.legend'), t('benchmark.compare.trophyLegend')].filter(Boolean).join(' ')
 
   /** A contestant's heading; mirrored on the duel's right side so actions sit beside each name. */
   const header = (variant: BenchmarkVariantDto, index: number, mirrored = false) => (
@@ -157,6 +162,8 @@ export default function ComparisonView({
         </div>
       ) : null}
 
+      {phone ? <h2 className="list-heading -mb-4 px-1">{t('benchmark.tab.measures')}<InfoHint label={t('benchmark.tab.measures')}>{legend}</InfoHint></h2> : null}
+
       {variants.length === 2 ? (
         <div className="flex flex-col rounded-lg border border-line" data-compare-duel>
           <div className="grid grid-cols-2 gap-4 border-b border-line px-4 py-3">
@@ -203,9 +210,7 @@ export default function ComparisonView({
           </table>
         </div>
       )}
-      <p className="text-xs text-ink-faint">
-        {variants.length > 2 ? `${t('benchmark.compare.matrixLegend')} ` : null}{t('benchmark.compare.legend')} {t('benchmark.compare.trophyLegend')}
-      </p>
+      {phone ? null : <p className="text-xs text-ink-faint">{legend}</p>}
 
       <div className="flex flex-col gap-3">
         <h2 className="text-sm font-medium">{t('benchmark.tab.outputs')}</h2>

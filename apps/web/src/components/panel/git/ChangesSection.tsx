@@ -1,15 +1,15 @@
 import { Check, ChevronRight, Loader, Minus, Plus, Undo2, FileCode } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { GitArea, GitChangeDto, GitRepoStatusDto } from '@sillage/protocol'
-import { parseUnifiedDiff } from '../../../lib/diff'
-import { useGitAction, useGitFileDiff } from '../../../lib/git'
 import { useTranslate } from '../../../lib/i18n'
+import { fieldAttributes } from '../../../lib/field-kind'
 import { DiffHunks } from '../../DiffHunks'
-import { Button, ConfirmDialog, IconButton, cx } from '../../ui'
+import { Button, IconButton, cx } from '../../ui'
 import { CHANGE_KINDS, splitPath } from './change-kind'
 import { CommitForm } from './CommitForm'
-import { failureNotice, useGitPane } from './context'
+import { useGitPane } from './context'
 import { Section, useSectionOpen } from './Section'
+import { useChangeDiff, useChangePage, useChanges } from './use-changes'
 
 /**
  * Uncommitted work in conflict, staged, and unstaged groups, followed by commit form. Expose the
@@ -18,25 +18,8 @@ import { Section, useSectionOpen } from './Section'
  */
 export function ChangesSection({ repo }: { repo: GitRepoStatusDto }) {
   const t = useTranslate()
-  const { scope, notify } = useGitPane()
   const [open, toggle] = useSectionOpen('changes', true)
-  const stage = useGitAction<{ paths?: string[] }>(scope, 'stage')
-  const unstage = useGitAction<{ paths?: string[] }>(scope, 'unstage')
-  const discard = useGitAction<{ paths: string[] }>(scope, 'discard')
-  /** Changes proposed for discard, awaiting confirmation. */
-  const [discarding, setDiscarding] = useState<GitChangeDto[] | null>(null)
-  const busy = stage.isPending || unstage.isPending || discard.isPending
-
-  const onError = (error: unknown) => notify(failureNotice(error, t('git.changes.failed')))
-  const total = repo.staged.length + repo.unstaged.length + repo.conflicted.length
-
-  const confirmDiscard = () => {
-    if (!discarding) return
-    discard.mutate(
-      { paths: discarding.map((change) => change.path) },
-      { onError, onSettled: () => setDiscarding(null) },
-    )
-  }
+  const { busy, total, stage, unstage, setDiscarding, dialog } = useChanges(repo)
 
   return (
     <Section title={t('git.changes.title')} count={total} open={open} onToggle={toggle}>
@@ -56,7 +39,7 @@ export function ChangesSection({ repo }: { repo: GitRepoStatusDto }) {
                   label={t('git.changes.resolve')}
                   size="sm"
                   disabled={busy}
-                  onClick={() => stage.mutate({ paths: [change.path] }, { onError })}
+                  onClick={() => stage([change.path])}
                 >
                   <Check size={14} />
                 </IconButton>
@@ -75,7 +58,7 @@ export function ChangesSection({ repo }: { repo: GitRepoStatusDto }) {
               label={t('git.changes.unstageAll')}
               size="sm"
               disabled={busy}
-              onClick={() => unstage.mutate({}, { onError })}
+              onClick={() => unstage()}
             >
               <Minus size={14} />
             </IconButton>
@@ -91,7 +74,7 @@ export function ChangesSection({ repo }: { repo: GitRepoStatusDto }) {
                   label={t('git.changes.unstage')}
                   size="sm"
                   disabled={busy}
-                  onClick={() => unstage.mutate({ paths: [change.path] }, { onError })}
+                  onClick={() => unstage([change.path])}
                 >
                   <Minus size={14} />
                 </IconButton>
@@ -119,7 +102,7 @@ export function ChangesSection({ repo }: { repo: GitRepoStatusDto }) {
                 label={t('git.changes.stageAll')}
                 size="sm"
                 disabled={busy}
-                onClick={() => stage.mutate({ paths: repo.unstaged.map((c) => c.path) }, { onError })}
+                onClick={() => stage(repo.unstaged.map((c) => c.path))}
               >
                 <Plus size={14} />
               </IconButton>
@@ -145,7 +128,7 @@ export function ChangesSection({ repo }: { repo: GitRepoStatusDto }) {
                     label={t('git.changes.stage')}
                     size="sm"
                     disabled={busy}
-                    onClick={() => stage.mutate({ paths: [change.path] }, { onError })}
+                    onClick={() => stage([change.path])}
                   >
                     <Plus size={14} />
                   </IconButton>
@@ -158,31 +141,7 @@ export function ChangesSection({ repo }: { repo: GitRepoStatusDto }) {
 
       <CommitForm repo={repo} />
 
-      <ConfirmDialog
-        open={discarding !== null}
-        onOpenChange={(value) => {
-          if (!value) setDiscarding(null)
-        }}
-        title={
-          discarding && discarding.length === 1
-            ? t('git.changes.discard.title', { name: splitPath(discarding[0]!.path).name })
-            : t('git.changes.discardAll.title')
-        }
-        confirmLabel={t('git.changes.discard.confirm')}
-        tone="critical"
-        busy={discard.isPending}
-        onConfirm={confirmDiscard}
-      >
-        {discarding && discarding.length === 1 ? (
-          <p>
-            {discarding[0]!.kind === 'untracked'
-              ? t('git.changes.discard.body.untracked')
-              : t('git.changes.discard.body.tracked')}
-          </p>
-        ) : (
-          <p>{t('git.changes.discardAll.body', { count: discarding?.length ?? 0 })}</p>
-        )}
-      </ConfirmDialog>
+      {dialog}
     </Section>
   )
 }
@@ -201,19 +160,7 @@ function Group({
   children: (change: GitChangeDto) => ReactNode
 }) {
   const t = useTranslate()
-  const [query, setQuery] = useState('')
-  const [page, setPage] = useState(0)
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase()
-    return needle ? changes.filter((change) =>
-      [change.path, change.oldPath].some((path) => path?.toLocaleLowerCase().includes(needle)),
-    ) : changes
-  }, [changes, query])
-  // Bound rendering before rows and tooltips so thousands of untracked files cannot freeze the UI.
-  const pageSize = 100
-  const lastPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
-  const currentPage = Math.min(page, lastPage)
-  const start = currentPage * pageSize
+  const { query, setQuery, searchable, filtered, shown, start, pageSize, currentPage, lastPage, setPage } = useChangePage(changes)
   return (
     <div data-git-change-group>
       <div className="flex items-center gap-1 border-b border-line/60 bg-sunken/40 py-0.5 pr-1 pl-2.5">
@@ -222,17 +169,18 @@ function Group({
         <span className="flex-1" />
         {actions}
       </div>
-      {changes.length > pageSize || query ? (
+      {searchable ? (
         <input
+          {...fieldAttributes('search')}
           type="search"
           aria-label={t('git.changes.search')}
           placeholder={t('git.changes.search')}
           value={query}
-          onChange={(event) => { setQuery(event.target.value); setPage(0) }}
+          onChange={(event) => setQuery(event.target.value)}
           className="m-2 w-[calc(100%-1rem)] rounded border border-line bg-sunken px-2 py-1 text-xs text-ink"
         />
       ) : null}
-      {filtered.slice(start, start + pageSize).map(children)}
+      {shown.map(children)}
       {filtered.length === 0 ? (
         <p className="px-2.5 py-2 text-xs text-ink-faint">{t('git.changes.noResults')}</p>
       ) : null}
@@ -329,9 +277,7 @@ function ChangeRow({
 /** Load file diffs only on expansion. */
 function FileDiffBody({ path, area }: { path: string; area: GitArea }) {
   const t = useTranslate()
-  const { scope } = useGitPane()
-  const { data, error, isPending } = useGitFileDiff(scope, path, area, true)
-  const file = useMemo(() => (data ? (parseUnifiedDiff(data.patch)[0] ?? null) : null), [data])
+  const { data, error, isPending, file } = useChangeDiff(path, area)
 
   return (
     <div className="border-t border-line/60 bg-sunken/40">

@@ -1,0 +1,512 @@
+/*
+ * A conversation on a phone: what lies over the end of its thread, the line that says how the session
+ * stands, and the message field. The bar at the top is the one of every screen (phone.css). Only
+ * phones render the components behind these classes (`usePhoneLayout`).
+ */
+@layer components {
+  /* While one searches the thread, the search has the place of the bar and the results that of the field. */
+  [data-finding] > .screen-bar {
+    display: none;
+  }
+
+  /*
+   * Lies over the thread, which keeps clear of it (routes/conversation/ThreadDock.tsx) and fades
+   * behind it. Its own ground takes no press: the last lines answer up to where it is opaque.
+   */
+  .thread-dock {
+    position: absolute;
+    z-index: 5;
+    inset: auto 0 0;
+    padding-top: 20px;
+    padding-bottom: max(8px, var(--sg-safe-bottom) - 8px);
+    pointer-events: none;
+  }
+  .thread-dock::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent, color-mix(in oklch, var(--sg-canvas) 88%, transparent) 20px, var(--sg-canvas) 60px);
+  }
+  .thread-dock > * > * {
+    pointer-events: auto;
+  }
+  [data-finding] > .thread-dock {
+    position: relative;
+    padding-block: 0;
+  }
+  [data-finding] > .thread-dock::before {
+    display: none;
+  }
+
+  /*
+   * While a finger reads on (routes/conversation/use-reading-bars.ts), the header keeps the clock
+   * alone and the session line goes. Moved, never resized: the thread does not know.
+   */
+  .conversation-bar > :is(.screen-bar-ground, .screen-bar-row),
+  .thread-dock::before,
+  .session-line,
+  .thread-end {
+    transition: translate 200ms var(--sg-ease-sheet), opacity 200ms ease-out;
+  }
+  [data-reading] > .conversation-bar {
+    pointer-events: none;
+  }
+  [data-reading] > .conversation-bar > .screen-bar-ground {
+    translate: 0 -44px;
+  }
+  [data-reading] > .conversation-bar > .screen-bar-ground::after {
+    opacity: 0;
+  }
+  [data-reading] > .conversation-bar > .screen-bar-row {
+    translate: 0 -12px;
+    opacity: 0;
+  }
+  [data-reading] .thread-dock::before,
+  [data-reading] .thread-end {
+    translate: 0 34px;
+  }
+  [data-reading] .session-line {
+    translate: 0 8px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Back to the end of the thread. Drawn 40 px across, pressed over 44. */
+  .thread-end {
+    width: 40px;
+    height: 40px;
+    border: 0.5px solid var(--sg-line-strong);
+    box-shadow: var(--sg-shadow-dock);
+  }
+  .thread-end::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+  }
+
+  /*
+   * How the session stands, on one line. Drawn 32 px high: its targets reach 44 by going up into the
+   * fade, never down, where they would take the top of the message field.
+   */
+  .session-line {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    margin: 0 6px 2px 18px;
+    color: var(--sg-ink-soft);
+    font-size: calc(13 * var(--sg-type));
+  }
+  .session-line > button {
+    position: relative;
+  }
+  .session-line > button::before {
+    content: '';
+    position: absolute;
+    inset: -12px 0 0;
+  }
+  .session-line-state {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    align-self: stretch;
+    gap: 6px;
+    min-width: 0;
+    text-align: left;
+  }
+  .session-line-lead,
+  .session-line-figure {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .session-line-lead {
+    flex: 0 1 auto;
+  }
+  .session-line-figure {
+    flex-shrink: 0;
+    gap: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .session-line-dot {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .session-line-dot[data-working] {
+    animation: session-line-pulse 1.6s ease-in-out infinite;
+  }
+  .session-line-place {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .session-line-branch {
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: calc(12 * var(--sg-type));
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .session-line-context {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 5px;
+    padding-inline: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .session-line-tool {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 38px;
+    min-height: 32px;
+    color: var(--sg-ink-faint);
+  }
+  .session-line-tool:disabled {
+    opacity: 0.45;
+  }
+  .session-line-tool svg {
+    width: 18px;
+    height: 18px;
+  }
+  .session-line-mark {
+    position: absolute;
+    top: 2px;
+    right: 5px;
+    display: flex;
+  }
+
+  /*
+   * The message field (components/phone/ComposerBar.tsx). `data-form` alone decides where things
+   * stand: around the field in one capsule, or under it in a block while one writes.
+   */
+  .composer-phone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    isolation: isolate;
+  }
+  /* Drawn apart, for the field to open without its text being stretched. */
+  .composer-ground {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border: 0.5px solid var(--sg-line-strong);
+    border-radius: 24px;
+    background: var(--sg-gradient-surface);
+    background-color: var(--sg-surface);
+    box-shadow: var(--sg-shadow-dock);
+    transform-origin: bottom;
+  }
+  .composer-phone[data-form='pill'] {
+    min-height: 48px;
+    padding-inline: 2px;
+  }
+  .composer-phone[data-form='block'] {
+    padding: 1px 4px 5px;
+  }
+  [data-form='block'] > .composer-ground {
+    border-width: 1px;
+    border-radius: 22px;
+  }
+  .composer-phone:has(textarea:focus) > .composer-ground {
+    border-color: color-mix(in oklch, var(--sg-line-strong), var(--sg-accent) 50%);
+  }
+  .thread-dock .composer-phone[data-form='pill'] {
+    margin-inline: 10px;
+  }
+  .thread-dock .composer-phone[data-form='block'] {
+    margin-inline: 8px;
+  }
+  .composer-trays {
+    flex-basis: 100%;
+    min-width: 0;
+    padding-inline: 8px;
+  }
+  .composer-trays:has(> *) {
+    padding-top: 10px;
+  }
+  .composer-field {
+    position: relative;
+    flex: 1 1 0;
+    order: 1;
+    min-width: 0;
+  }
+  /* The highlights lie under the text, letter for letter: both read all of this. */
+  .composer-text {
+    padding: 12px 4px;
+    font-size: max(16px, 1rem);
+    line-height: 1.5;
+  }
+  .composer-phone textarea::placeholder {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-form='block'] > .composer-field {
+    flex-basis: 100%;
+    order: 0;
+  }
+  [data-form='block'] > .composer-field .composer-text {
+    padding: 10px 12px 4px;
+  }
+
+  .composer-bar {
+    display: contents;
+  }
+  [data-form='block'] > .composer-bar {
+    display: flex;
+    flex: 1 1 100%;
+    /* Wrapped by a large text, the ways to send go above and the rest stays where it is. */
+    flex-wrap: wrap-reverse;
+    align-items: center;
+    min-width: 0;
+  }
+  .composer-insert {
+    order: 0;
+  }
+  .composer-mic {
+    order: 2;
+  }
+  .composer-settings {
+    order: 3;
+    min-width: 0;
+  }
+  .composer-gap {
+    display: none;
+    flex: 1 1 0;
+    order: 4;
+    min-width: 0;
+  }
+  [data-form='block'] .composer-gap {
+    display: flex;
+  }
+  .composer-stop {
+    order: 5;
+  }
+  .composer-sends {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    order: 6;
+    margin-left: auto;
+  }
+  .composer-end:not(.composer-stop) {
+    order: 8;
+  }
+  /* A dictation begun from the capsule: the microphone stays where it was, under the finger that stops it. */
+  [data-mic='end'] .composer-mic {
+    order: 9;
+  }
+  [data-mic='end'] .composer-end {
+    order: 10;
+  }
+
+  .composer-tool,
+  .composer-end {
+    position: relative;
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    /* 44, but for the narrowest phones: what sends has to fit on the same row. */
+    width: clamp(42px, 10vw + 5px, 44px);
+    height: 44px;
+    border-radius: 22px;
+    color: var(--sg-ink-soft);
+  }
+  .composer-tool:disabled {
+    pointer-events: none;
+    opacity: 0.45;
+  }
+  .composer-insert {
+    width: 44px;
+  }
+  .composer-mic {
+    width: clamp(40px, 10vw + 4px, 44px);
+  }
+  .composer-tool > svg {
+    width: 21px;
+    height: 21px;
+    stroke-width: 1.9;
+  }
+  .composer-insert > svg {
+    width: 23px;
+    height: 23px;
+  }
+  .composer-mic[data-recording] {
+    isolation: isolate;
+    color: var(--sg-critical);
+  }
+  .composer-mic[data-recording]::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 4px 2px;
+    border-radius: 50%;
+    background: color-mix(in oklch, var(--sg-critical) 14%, transparent);
+  }
+  .composer-stop > i {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--sg-ink);
+  }
+  .composer-stop > i::after {
+    content: '';
+    width: 12px;
+    height: 12px;
+    border-radius: 2.5px;
+    background: var(--sg-canvas);
+  }
+  /* Pressed, and its turn still ending. A turn that ends at once shows none of it. */
+  .composer-stop > i {
+    transition: opacity 160ms;
+  }
+  .composer-stop::before {
+    content: '';
+    position: absolute;
+    inset: calc(50% - 20px);
+    border: 2px solid transparent;
+    border-top-color: var(--sg-ink);
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 160ms;
+  }
+  .composer-stop[aria-busy='true'] > i {
+    opacity: 0.5;
+    transition-delay: 200ms;
+  }
+  .composer-stop[aria-busy='true']::before {
+    opacity: 1;
+    animation: spin 0.9s linear infinite;
+    transition-delay: 200ms;
+  }
+  .composer-send > span {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--sg-gradient-accent);
+    background-color: var(--sg-accent);
+    color: var(--sg-accent-ink);
+    transition: opacity 160ms ease-out;
+  }
+  .composer-send > span > svg {
+    width: 20px;
+    height: 20px;
+  }
+  .composer-send:disabled > span {
+    opacity: 0.4;
+  }
+  /* Their place is kept, unseen, for the first letter to fill. */
+  .composer-steer,
+  .composer-queue {
+    position: relative;
+    flex-shrink: 0;
+    min-height: 36px;
+    font-size: calc(14 * var(--sg-type));
+    white-space: nowrap;
+    transition: opacity 160ms ease-out;
+  }
+  .composer-steer::before,
+  .composer-queue::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .composer-steer {
+    padding-inline: clamp(6px, 6vw - 13.6px, 10px);
+    color: var(--sg-ink-soft);
+    font-weight: 500;
+  }
+  .composer-queue {
+    margin-right: 4px;
+    padding-inline: clamp(8px, 12vw - 33px, 14px);
+    border-radius: 18px;
+    background: var(--sg-gradient-accent);
+    background-color: var(--sg-accent);
+    color: var(--sg-accent-ink);
+    font-weight: 600;
+  }
+  .composer-steer:disabled,
+  .composer-queue:disabled {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .composer-chip {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    min-height: 32px;
+    padding-inline: 10px;
+    border-radius: 16px;
+    color: var(--sg-ink-soft);
+    font-size: calc(14 * var(--sg-type));
+  }
+  .composer-chip::before {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
+  .composer-chip > svg {
+    width: 15px;
+    height: 15px;
+  }
+  .composer-chip:disabled {
+    opacity: 0.45;
+  }
+
+  /* Held sideways there is width to use and no height to spare: the block keeps to one row. */
+  @variant sideways {
+    [data-form='block'] > .composer-field {
+      flex: 1 1 0;
+      order: 1;
+      min-width: 12rem;
+    }
+    [data-form='block'] > .composer-bar {
+      display: contents;
+    }
+    .composer-phone[data-form='block'] {
+      align-items: flex-end;
+      padding: 0 2px 1px;
+    }
+    [data-form='block'] > .composer-field .composer-text {
+      padding: 10px 4px;
+    }
+    [data-form='block'] .composer-gap:empty {
+      display: none;
+    }
+    .composer-chip {
+      min-height: 44px;
+    }
+    .composer-sends {
+      margin-bottom: 4px;
+    }
+  }
+}
+
+@keyframes session-line-pulse {
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .conversation-bar > :is(.screen-bar-ground, .screen-bar-row),
+  .thread-dock::before,
+  .session-line,
+  .thread-end {
+    transition: none !important;
+  }
+  .session-line-dot[data-working] {
+    animation: none;
+  }
+}

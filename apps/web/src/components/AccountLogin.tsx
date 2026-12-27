@@ -161,13 +161,12 @@ function DeviceCodeSignIn({ agent, account, bare, text }: Required<SignInProps> 
         <form onSubmit={submitKey} className="flex flex-col gap-3">
           <Field
             label={t(keyText.label)}
+            kind="token"
             hint={t(keyText.hint)}
             type="password"
             value={apiKey}
             onChange={(event) => setApiKey(event.target.value)}
             autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
             autoFocus
             required
           />
@@ -223,7 +222,7 @@ function GoogleSignIn({ account, bare }: Omit<Required<SignInProps>, 'agent'>) {
           {t('antigravityAccounts.oauth.open')} <ExternalLink size={14} />
         </a>
         <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); callback.mutate(callbackUrl, { onSuccess: () => setCallbackUrl('') }) }}>
-          <Field label={t('antigravityAccounts.callback.label')} hint={t('antigravityAccounts.callback.hint')} value={callbackUrl} onChange={(event) => setCallbackUrl(event.target.value)} type="password" autoComplete="off" required />
+          <Field label={t('antigravityAccounts.callback.label')} kind="token" hint={t('antigravityAccounts.callback.hint')} value={callbackUrl} onChange={(event) => setCallbackUrl(event.target.value)} type="password" autoComplete="off" required />
           <Button type="submit" size="sm" disabled={callback.isPending || !callbackUrl}>{t('antigravityAccounts.callback.action')}</Button>
         </form>
       </> : null}
@@ -234,10 +233,10 @@ function GoogleSignIn({ account, bare }: Omit<Required<SignInProps>, 'agent'>) {
           {Object.entries(ANTIGRAVITY_METHODS).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
         </select>
       </label>
-      {method === 'gemini-api-key' || method === 'agent-platform' ? <Field label={t('antigravityAccounts.apiKey.label')} hint={t(method === 'agent-platform' ? 'antigravityAccounts.adc.hint' : 'antigravityAccounts.apiKey.hint')} type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} autoComplete="off" required={method === 'gemini-api-key'} /> : null}
+      {method === 'gemini-api-key' || method === 'agent-platform' ? <Field label={t('antigravityAccounts.apiKey.label')} kind="token" hint={t(method === 'agent-platform' ? 'antigravityAccounts.adc.hint' : 'antigravityAccounts.apiKey.hint')} type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} autoComplete="off" required={method === 'gemini-api-key'} /> : null}
       {method === 'oauth-business' || (method === 'agent-platform' && !apiKey) ? <>
-        <Field label={t('antigravityAccounts.project')} value={project} onChange={(event) => setProject(event.target.value)} required />
-        <Field label={t('antigravityAccounts.location')} value={location} onChange={(event) => setLocation(event.target.value)} required />
+        <Field label={t('antigravityAccounts.project')} kind="code" value={project} onChange={(event) => setProject(event.target.value)} required />
+        <Field label={t('antigravityAccounts.location')} kind="code" value={location} onChange={(event) => setLocation(event.target.value)} required />
       </> : null}
       <Button type="submit" size="sm" icon={<KeyRound size={15} />} disabled={start.isPending}>{t(start.isPending ? 'accounts.apiKey.pending' : 'accounts.apiKey.action')}</Button>
     </form>}

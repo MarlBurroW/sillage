@@ -31,29 +31,32 @@ export function Banner({ tone = 'critical', children }: { tone?: BannerTone; chi
       className={cx('flex items-start gap-2 px-3 py-2 text-sm', (tone === 'info' || tone === 'positive') && 'rounded-md border', className)}
     >
       <span className="sg-notice-icon mt-0.5 shrink-0">{icon}</span>
-      <span className="min-w-0">{children}</span>
+      <span data-selectable className="min-w-0">{children}</span>
     </div>
   )
 }
 
 interface EmptyStateProps {
+  /** Drawn at 32 px on a phone, whatever size it is given. */
   icon?: ReactNode
   title: string
   description?: ReactNode
   action?: ReactNode
+  /** All its phone screen holds: it stands a little above the middle instead of at the top. */
+  alone?: boolean
 }
 
-export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
+export function EmptyState({ icon, title, description, action, alone = false }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+    <div className={cx('flex flex-col items-center gap-3 px-6 py-16 text-center phone:gap-2', alone && 'phone:min-h-[60dvh] phone:justify-center')}>
       {icon ? (
-        <span className="flex size-12 items-center justify-center rounded-xl bg-surface-high text-ink-faint">
+        <span className="flex size-12 items-center justify-center rounded-xl bg-surface-high text-ink-faint phone:mb-1 phone:size-8 phone:bg-transparent phone:[&>svg]:size-8">
           {icon}
         </span>
       ) : null}
-      <p className="font-medium text-ink-soft">{title}</p>
+      <p className="font-medium text-ink-soft phone:type-17 phone:font-semibold phone:text-ink">{title}</p>
       {description ? (
-        <div className="max-w-sm text-sm text-ink-faint">{description}</div>
+        <div className="max-w-sm text-sm text-ink-faint phone:type-15">{description}</div>
       ) : null}
       {action ? <div className="mt-1">{action}</div> : null}
     </div>
@@ -90,4 +93,9 @@ export function Badge({
       {children}
     </span>
   )
+}
+
+/** How many things wait, in amber, on the corner of what leads to them. The caller places it. */
+export function CountDot({ count, className }: { count: number; className?: string }) {
+  return <span className={cx('count-dot', className)}>{count > 99 ? '99+' : count}</span>
 }

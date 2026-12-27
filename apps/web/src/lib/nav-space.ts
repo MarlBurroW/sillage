@@ -42,28 +42,12 @@ export function routeSpace(pathname: string): NavSpace | null {
   return null
 }
 
-/**
- * Current space and the column to show. Beside the page, Activity is routed like any space: its
- * list fills the wall. In a phone drawer it is only a list to pick from, so `activity` keeps it
- * selected while the sessions it opens change the route, until another rail entry is chosen.
- */
-export function useNavSpace(fallback: NavSpace | null): {
-  space: NavSpace | null
-  /** Last space that owned a column: what a phone drawer shows on a tool page. */
-  columnSpace: NavSpace | null
-  activity: boolean
-  setActivity: (next: boolean) => void
-} {
+/** The space of the page, else the last one there was: a page outside every space keeps its list beside it. */
+export function useNavSpace(fallback: NavSpace | null): NavSpace | null {
   const { pathname } = useLocation()
   const routed = routeSpace(pathname)
-  const [activity, setActivity] = useState(false)
   // Adopted during render so the column never shows one frame of the previous space.
   const [remembered, setRemembered] = useState(routed)
   if (routed && routed !== remembered) setRemembered(routed)
-  const [listed, setListed] = useState(routed && hasColumn(routed) ? routed : null)
-  if (routed && hasColumn(routed) && routed !== listed) setListed(routed)
-
-  const space = activity ? 'activity' : routed ?? remembered ?? fallback
-  const columnSpace = space && hasColumn(space) ? space : listed ?? fallback
-  return { space, columnSpace, activity, setActivity }
+  return routed ?? remembered ?? fallback
 }

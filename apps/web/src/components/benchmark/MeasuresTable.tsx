@@ -20,7 +20,7 @@ import { useLiveStatus } from '../../lib/conversation-status'
 import { formatDate } from '../../lib/dates'
 import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
-import { Badge, cx } from '../ui'
+import { Badge, Hint, cx } from '../ui'
 import { FollowUpBadge, followUpEntries } from './FollowUps'
 import { CommentBadge } from './RunComments'
 
@@ -371,11 +371,12 @@ function RunStatus({ run }: { run: BenchmarkRunDto }) {
       </Link>
     )
   }
+  const status = <><span aria-hidden className={cx('size-1.5 rounded-full', RUN_TONES[run.status])} />{t(RUN_STATUS_LABELS[run.status])}</>
+  if (!run.error) return <span className="inline-flex items-center gap-1.5">{status}</span>
   return (
-    <span className="inline-flex items-center gap-1.5" title={run.error ?? undefined}>
-      <span aria-hidden className={cx('size-1.5 rounded-full', RUN_TONES[run.status])} />
-      {t(RUN_STATUS_LABELS[run.status])}
-    </span>
+    <Hint label={t(RUN_STATUS_LABELS[run.status])} content={run.error}>
+      <button type="button" className="hit inline-flex cursor-help items-center gap-1.5">{status}</button>
+    </Hint>
   )
 }
 

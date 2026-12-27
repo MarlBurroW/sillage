@@ -1,9 +1,8 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { ArrowRight, X } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { cloneElement, useState, type ReactElement, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useTranslate } from '../lib/i18n'
-import { IconButton, Popover } from './ui'
+import { Popover } from './ui'
+import * as Sheet from './ui/Sheet'
 
 /**
  * Part of a settings page within reach of what it changes, and a way to the rest of it. Controls
@@ -13,7 +12,7 @@ import { IconButton, Popover } from './ui'
  * Beside its trigger where there is room. On a phone it would cover everything, so it opens as a
  * sheet over the lower half, what it changes still visible above.
  */
-export function QuickPanel({ trigger, title, wide, side, align = 'end', className, onOpen, more, open: shown, onOpenChange, children }: {
+export function QuickPanel({ trigger, title, wide, side, align = 'end', className, more, open: shown, onOpenChange, children }: {
   trigger: ReactElement<{ onClick?: () => void }>
   title: string
   wide: boolean
@@ -21,8 +20,6 @@ export function QuickPanel({ trigger, title, wide, side, align = 'end', classNam
   align?: 'start' | 'end'
   /** Width beside the trigger. */
   className: string
-  /** Before the sheet of a phone opens. */
-  onOpen?: () => void
   /** The whole page. */
   more: { label: string; hint?: string; to: string }
   /**
@@ -33,7 +30,6 @@ export function QuickPanel({ trigger, title, wide, side, align = 'end', classNam
   onOpenChange?: (open: boolean) => void
   children: ReactNode
 }) {
-  const t = useTranslate()
   const navigate = useNavigate()
   const [ownOpen, setOwnOpen] = useState(false)
   const open = shown ?? ownOpen
@@ -42,7 +38,7 @@ export function QuickPanel({ trigger, title, wide, side, align = 'end', classNam
   const panel = (
     <>
       {children}
-      <footer className="shrink-0 border-t border-line p-1.5 pb-[max(0.375rem,var(--sg-safe-bottom))]">
+      <footer className="sg-sheet-end shrink-0 border-t border-line p-1.5 [--sheet-end:0.375rem]">
         <button type="button" onClick={() => { setOpen(false); navigate(more.to) }}
           className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-sm text-ink-soft hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11">
           {more.label}
@@ -62,20 +58,14 @@ export function QuickPanel({ trigger, title, wide, side, align = 'end', classNam
   }
   return (
     <>
-      {cloneElement(trigger, { onClick: () => { onOpen?.(); setOpen(true) } })}
+      {cloneElement(trigger, { onClick: () => setOpen(true) })}
       {/* Not modal: what is behind stays live, and scrolling it must not close the sheet. */}
-      <Dialog.Root open={open} onOpenChange={setOpen} modal={false}>
-        <Dialog.Portal>
-          <Dialog.Content aria-describedby={undefined} onInteractOutside={(event) => event.preventDefault()}
-            className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[60dvh] flex-col rounded-t-xl border-t border-line shadow-pop">
-            <header className="flex shrink-0 items-center gap-2 border-b border-line py-1 pr-1 pl-4">
-              <Dialog.Title className="flex-1 text-sm font-semibold">{title}</Dialog.Title>
-              <Dialog.Close asChild><IconButton label={t('common.close')}><X size={18} /></IconButton></Dialog.Close>
-            </header>
-            {panel}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Sheet.Root open={open} onOpenChange={setOpen} modal={false}>
+        <Sheet.Content style={{ maxHeight: '60dvh' }} onInteractOutside={(event) => event.preventDefault()}>
+          <Sheet.Header title={title} />
+          {panel}
+        </Sheet.Content>
+      </Sheet.Root>
     </>
   )
 }

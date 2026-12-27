@@ -8,10 +8,11 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { fakeClaude } from './checks/fake-claude.mjs'
 
-// Real components/API and real Claude CLI in a temporary database: this task really
-// fires at the minute. Allow two very short quota turns. Screenshots go to
-// SCHEDULE_SHOTS or a temporary directory announced at completion.
+// Real components and API in a temporary database: this task really fires at the minute, on a
+// stand-in for the Claude CLI. Screenshots go to SCHEDULE_SHOTS or a temporary directory
+// announced at completion.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -51,9 +52,11 @@ try {
   const apiPort = await freePort()
   const webPort = await freePort()
   const config = join(data, 'config.toml')
-  await writeFile(config, '[agents.codex]\nenabled = false\n[agents.opencode]\nenabled = false\n')
+  const cli = await fakeClaude(data)
+  await writeFile(config, cli.config)
   const env = {
     ...process.env,
+    ...cli.env,
     SILLAGE_PORT: String(apiPort),
     SILLAGE_HOST: '127.0.0.1',
     SILLAGE_CONFIG: config,
@@ -170,27 +173,36 @@ try {
   await card.getByText('En pause', { exact: true }).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
   await page.screenshot({ animations: 'disabled', path: join(shots, 'schedule-mobile.png') })
+  // A task there is a line, and has a page of its own: its actions, its settings and its runs.
+  await card.getByRole('link').click()
   await card.getByRole('button', { name: 'Lancer maintenant', exact: true }).click()
   const manual = await until('le tir manuel part', (task) => task.runs.some((entry) => entry.trigger === 'manual'), 60_000)
   assert.equal(manual.enabled, false, 'Lancer maintenant ne sort pas la tâche de sa pause')
   await card.getByText('en cours', { exact: true }).waitFor({ timeout: 30_000 })
-
-  await card.getByRole('button', { name: /Historique des tirs/ }).click()
   await card.locator('a[href*="/c/"]').nth(1).waitFor()
-  await page.getByRole('button', { name: /^Ouvrir la navigation/ }).click()
-  await automations.locator('.nav-view-figure').getByText('1', { exact: true }).waitFor()
-  await page.screenshot({ animations: 'disabled', path: join(shots, 'sidebar-mobile.png') })
-  await page.getByRole('button', { name: 'Fermer la navigation', exact: true }).click()
 
   await card.getByRole('button', { name: 'Plus', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Modifier', exact: true }).click()
   const editor = page.getByRole('dialog', { name: 'Modifier la tâche', exact: true })
   assert.equal(await editor.getByRole('textbox', { name: 'Nom', exact: true }).inputValue(), 'Veille de test')
+  await page.waitForTimeout(500) // the sheet has risen
   const saveBox = await editor.getByRole('button', { name: 'Enregistrer', exact: true }).boundingBox()
   assert.ok(saveBox.y + saveBox.height <= 844, 'The mobile save action remains visible')
   assert.equal(await editor.evaluate((node) => node.scrollWidth <= node.clientWidth), true)
   await page.screenshot({ animations: 'disabled', path: join(shots, 'form-mobile.png') })
   await editor.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await editor.waitFor({ state: 'detached' })
+
+  // The window has taken its step out of the history, as it has long before a finger reaches the bar.
+  await page.waitForFunction(() => !history.state?.sg?.depth)
+  // The page above is the list of tasks, and the project's sessions above it lead there again.
+  await page.locator('[data-back]').first().click()
+  // Its own page links to its runs: the list is the address, not the first link that shows.
+  await page.waitForURL((url) => url.pathname === `/p/${project.id}/schedules`)
+  await card.getByRole('link').waitFor()
+  await page.locator('[data-back]').first().click()
+  await page.locator('[data-project-view=schedules]').click()
+  await card.waitFor()
 
   await until('le tir manuel se termine', (task) => task.runs.every((entry) => entry.status !== 'running'), 150_000)
 

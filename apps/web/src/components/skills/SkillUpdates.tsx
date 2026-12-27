@@ -6,13 +6,15 @@ import type { LibrarySkillDto } from '@sillage/protocol'
 import { api } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { useApplySkillUpdate, useRefreshSkillSource, useSkillSources } from '../../lib/skill-sources'
-import { Badge, Banner, Button } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Badge, Banner, Button, EmptyState } from '../ui'
 import { useSkillPermissions } from './permissions'
 import { UpdateDialog } from './UpdateDialog'
 
 /** Combine discovery, review, and application without leaving the library. */
 export function SkillUpdates({ skills, showEmpty = false }: { skills: LibrarySkillDto[]; showEmpty?: boolean }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const queryClient = useQueryClient()
   const permissions = useSkillPermissions()
   const sources = useSkillSources()
@@ -85,6 +87,7 @@ export function SkillUpdates({ skills, showEmpty = false }: { skills: LibrarySki
   }
 
   if (sources.isLoading) return <SkillLoading label={t('skills.loading.sources')} rows={2} />
+  if (linked.size === 0 && phone) return showEmpty ? <EmptyState icon={<RefreshCw />} title={t('skills.updates.none')} description={t('skills.updates.noneHint')} /> : null
   if (linked.size === 0) return showEmpty ? <p className="py-8 text-center text-sm text-ink-faint">{t('skills.updates.noLinked')}</p> : null
   return <section className="rounded-lg border border-line p-4" aria-label={t('skills.updates.title')}>
     <div className="flex flex-wrap items-center justify-between gap-3">

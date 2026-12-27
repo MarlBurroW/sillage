@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { useSetOpencodeShownModels } from '../../lib/opencode-providers'
+import { fieldAttributes } from '../../lib/field-kind'
 import { Banner, Segmented } from '../ui'
 import { FormDialog } from '../settings/SettingsKit'
 
@@ -64,6 +65,7 @@ export function ProviderModelsDialog({ provider, onClose }: { provider: Opencode
         <div className="flex items-center gap-2 rounded-lg border border-line bg-sunken px-3 focus-within:border-accent">
           <Search size={15} className="shrink-0 text-ink-faint" />
           <input
+            {...fieldAttributes('search')}
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}

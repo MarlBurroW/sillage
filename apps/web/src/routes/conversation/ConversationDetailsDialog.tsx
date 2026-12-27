@@ -1,6 +1,5 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { Link } from 'react-router-dom'
-import { FolderTree, GitBranch, SquareKanban, Terminal, TriangleAlert, X } from 'lucide-react'
+import { FolderTree, GitBranch, SquareKanban, Terminal, TriangleAlert } from 'lucide-react'
 import {
   conversationPath,
   type ClaudeAccountDto,
@@ -11,7 +10,7 @@ import {
 import type { ChatState } from '@sillage/protocol/chat-state'
 import { AGENT_LABELS, AgentIcon } from '../../components/AgentIcon'
 import { UsageSummary } from '../../components/chat/UsageSummary'
-import { IconButton } from '../../components/ui'
+import * as Sheet from '../../components/ui/Sheet'
 import { sessionVersionGap } from '../../lib/session-version'
 import { useTranslate } from '../../lib/i18n'
 
@@ -43,19 +42,10 @@ export function ConversationDetailsDialog({
   const versionGap = sessionVersionGap(conversation.agent, state.cliVersion)
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="surface fixed top-1/2 left-1/2 z-50 max-h-[85dvh] w-[min(30rem,92vw)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-line p-4 shadow-pop"
-        >
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <Dialog.Title className="text-sm font-semibold">{t('conversation.meta.details')}</Dialog.Title>
-            <Dialog.Close asChild>
-              <IconButton label={t('common.close')}><X size={18} /></IconButton>
-            </Dialog.Close>
-          </div>
+    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+      <Sheet.Content width="30rem">
+        <Sheet.Header title={t('conversation.meta.details')} />
+        <Sheet.Body>
           <p className="mb-3 break-words text-sm text-ink-soft">{conversation.title}</p>
           <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
             <Meta title={AGENT_LABELS[conversation.agent]}>
@@ -162,7 +152,7 @@ export function ConversationDetailsDialog({
                     budget: Math.round(handoff.budgetTokens / 1000),
                   })}
                 </summary>
-                <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-sunken p-2 text-[0.6875rem] whitespace-pre-wrap text-ink-soft">
+                <pre className="mt-2 rounded-md bg-sunken p-2 text-[0.6875rem] break-words whitespace-pre-wrap text-ink-soft pointer-fine:max-h-64 pointer-fine:overflow-auto">
                   {handoff.text}
                 </pre>
               </details>
@@ -189,9 +179,9 @@ export function ConversationDetailsDialog({
               <span>{state.cliVersion} · {versionGap}</span>
             </p>
           ) : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </Sheet.Body>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 

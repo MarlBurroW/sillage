@@ -126,19 +126,25 @@ try {
       }
       const column = async () => {
         await page.goto(`${base}/p/${project.id}/c/${open.id}`)
-        if (phone) await page.locator('[data-navigation-trigger]').click()
         const nav = page.locator('.nav-column:visible')
         await nav.locator(`[data-sidebar-session="${open.id}"]`).waitFor()
-        // The phone drawer slides in: measure and capture it once it has landed.
-        if (phone) await page.waitForFunction(() => {
-          const box = document.querySelector('.nav-column:not([hidden])')?.getBoundingClientRect()
-          return box && box.left >= 0 && box.width > 0
-        })
-        if (phone) await page.waitForTimeout(250)
         return nav
       }
 
-      for (const preset of PRESETS) {
+      // A phone's list has rows of its own: whatever the column of a computer shows, they say the same.
+      for (const preset of phone ? ['minimal', 'complete'] : []) {
+        await choose(preset)
+        await page.goto(`${base}/p/${project.id}/sessions`)
+        await page.locator(`[data-phone-session="${open.id}"]`).waitFor()
+        const rows = await page.locator('[data-phone-session] > a').evaluateAll((links) => links.map((row) => ({
+          height: Math.round(row.getBoundingClientRect().height), cut: row.scrollWidth > row.clientWidth + 1,
+          cli: row.querySelectorAll('svg, img').length > 0, detail: row.querySelector('.list-line-detail').textContent.trim() !== '',
+        })))
+        assert.ok(rows.length >= 4, `${preset}: rows on the phone`)
+        for (const row of rows) assert.ok(row.height >= 56 && !row.cut && row.cli && row.detail, `${preset}: ${JSON.stringify(row)}`)
+        await page.screenshot({ path: join(shots, `${preset}-${tag}.png`) })
+      }
+      for (const preset of phone ? [] : PRESETS) {
         await choose(preset)
         if (preset === 'complete') await page.screenshot({ path: join(shots, `settings-${tag}.png`), fullPage: true })
         const nav = await column()
@@ -166,7 +172,7 @@ try {
         } else {
           assert.equal(facts.multiline, facts.rows, `${preset}: every row has lines under its title`)
           // Air inside the row: two lines take about sixty pixels, three about eighty.
-          assert.ok(Math.min(...facts.heights) >= (phone ? 60 : 56), `${preset}: rows keep their air (${facts.heights})`)
+          assert.ok(Math.min(...facts.heights) >= 56, `${preset}: rows keep their air (${facts.heights})`)
         }
         if (preset === 'message') assert.ok(facts.excerpts > 0, 'the last message shows')
         if (preset === 'git') assert.ok(facts.trees > 0, 'a worktree session shows its branch')

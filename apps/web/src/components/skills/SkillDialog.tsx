@@ -1,9 +1,8 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { X } from 'lucide-react'
 import type { FormEvent, ReactNode } from 'react'
 import { skillNameSchema } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
-import { Button, Field, IconButton } from '../ui'
+import { Button, Field } from '../ui'
+import * as Sheet from '../ui/Sheet'
 
 /**
  * Shell for small library forms: create, duplicate, move, and import rename. Match card creation
@@ -37,33 +36,22 @@ export function SkillDialog({
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !busy) onClose() }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/35 backdrop-blur-sm" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[95dvh] flex-col rounded-t-2xl border border-line shadow-pop sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[min(560px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
-        >
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4">
-            <Dialog.Title className="min-w-0 break-words text-lg font-semibold">{title}</Dialog.Title>
-            <IconButton label={t('skills.dialog.close')} disabled={busy} onClick={onClose}>
-              <X size={18} />
-            </IconButton>
-          </header>
-          <form className="flex min-h-0 flex-col" onSubmit={submit}>
-            <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-5">{children}</div>
-            <footer className="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-4">
-              {!hideCancel ? <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
-                {t('skills.dialog.cancel')}
-              </Button> : null}
-              <Button type="submit" busy={busy} disabled={!canSubmit}>
-                {submitLabel}
-              </Button>
-            </footer>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Sheet.Root open={open} onOpenChange={(next) => { if (!next && !busy) onClose() }}>
+      <Sheet.Content width="35rem" busy={busy}>
+        <Sheet.Header title={title} busy={busy} />
+        <form className="flex min-h-0 flex-auto flex-col" onSubmit={submit}>
+          <Sheet.Body className="flex flex-col gap-4">{children}</Sheet.Body>
+          <Sheet.Footer>
+            {!hideCancel ? <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+              {t('skills.dialog.cancel')}
+            </Button> : null}
+            <Button type="submit" busy={busy} disabled={!canSubmit}>
+              {submitLabel}
+            </Button>
+          </Sheet.Footer>
+        </form>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 
@@ -104,14 +92,12 @@ export function NameField({ value, onChange, disabled }: { value: string; onChan
   return (
     <Field
       label={t('skills.field.name')}
+      kind="code"
       hint={t('skills.field.name.hint')}
       error={invalid ? t('skills.field.name.invalid') : undefined}
       value={value}
       disabled={disabled}
       onChange={(event) => onChange(event.target.value)}
-      autoCapitalize="none"
-      autoCorrect="off"
-      spellCheck={false}
       className="font-mono"
     />
   )

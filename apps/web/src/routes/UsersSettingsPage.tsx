@@ -1,8 +1,8 @@
 import { KeyRound, Pencil, Plus, ShieldCheck, ShieldOff, Trash2, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import type { UserDto } from '@sillage/protocol'
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, Select } from '../components/ui'
-import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { Badge, Banner, ConfirmDialog, EmptyState, Field, IconButton, Select } from '../components/ui'
+import { FormDialog, HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { AccountForm } from '../components/AccountForm'
 import { ApiRequestError } from '../lib/api'
 import { useTranslate } from '../lib/i18n'
@@ -57,7 +57,7 @@ export function UsersSettingsPage() {
         title={t('users.section.title')}
         description={t('users.section.description')}
         hint={t('users.banner')}
-        action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('users.create.open')}</Button>}
+        action={<HeaderAction icon={<Plus size={15} />} label={t('users.create.open')} onClick={openForm} />}
       />
 
       {users ? (
@@ -77,11 +77,10 @@ export function UsersSettingsPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={t('users.username.label')}
+            kind="code"
             icon={<UserRound size={16} />}
             value={form.username}
             onChange={(event) => setForm({ ...form, username: event.target.value })}
-            autoCapitalize="none"
-            autoCorrect="off"
             autoFocus
             required
           />

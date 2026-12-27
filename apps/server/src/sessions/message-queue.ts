@@ -61,8 +61,13 @@ export class MessageQueue {
   constructor(private readonly db: Db, private readonly log: EventLog) {}
 
   accept(conversationId: string, input: DeliveryInput, state: 'queued' | 'preparing' | 'steering'): string {
-    const queueId = randomUUID()
     const { clientMessageId, ...payload } = input
+    // The sender's own ID also names the message in the journal: a client that shows it before this
+    // answer recognizes it there, whatever it says. Queue IDs are unique across conversations, so an
+    // ID already taken elsewhere gets a new one.
+    const taken = this.db.select({ id: messageDeliveries.position }).from(messageDeliveries)
+      .where(eq(messageDeliveries.queueId, clientMessageId)).limit(1).get()
+    const queueId = taken ? randomUUID() : clientMessageId
     const request = identity(payload)
     const reserve = (tx: Tx) => {
       if (request.attachmentIds.length) {

@@ -1,13 +1,15 @@
 import { useConcentration } from '../../lib/concentration'
 import { TooltipButton } from '../ui/Tooltip'
 import { MoreHorizontal, ChevronRight, FileText, GitBranch, GitPullRequest, MessagesSquare } from 'lucide-react'
-import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { conversationPath, isAudioType, isPlayableMediaType, parsePullRequestWake, parseSessionMessage, type ContentBlock, type SessionMessageEnvelope } from '@sillage/protocol'
 import { formatBytes } from '../../lib/format'
 import { renderableBlocks, type MessageItem } from '../../lib/chat-fold'
 import type { MessageResources } from '../../lib/markdown'
+import { MessageMenuContext, useHeldMessage, type HeldMessage } from '../../lib/message-menu'
 import { MockupMessageContext } from '../../lib/mockups'
+import { isOutgoing } from '../../lib/outbox'
 import { formatDateTime, formatMoment } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { sessionHref, useSessionReferences } from '../../lib/session-references'
@@ -18,6 +20,7 @@ import { Hint } from '../ui/InfoHint'
 import { CopyButton } from './CopyButton'
 import { ImageGallery } from './ImageViewer'
 import { Markdown } from './Markdown'
+import { OutgoingFooter } from './OutgoingFooter'
 
 /** Message action bar: timestamp then available actions. */
 function MessageFooter({
@@ -70,7 +73,7 @@ function MessageFooter({
           onClick={onFork}
           title={t('message.fork.title')}
           className={cx(
-            'flex items-center gap-1 rounded-md px-1.5 py-1 transition-[color,opacity]',
+            'hit flex items-center gap-1 rounded-md px-1.5 py-1 transition-[color,opacity]',
             'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
             'text-ink-faint hover:text-ink',
           )}
@@ -84,6 +87,34 @@ function MessageFooter({
 }
 
 /**
+ * What a phone shows of a message's actions. The last answer has its time and a copy button; the
+ * others a « … » that opens the menu a held finger opens too; one still being written, nothing.
+ */
+export type PhoneActions = 'full' | 'more' | 'none'
+
+function PhoneMessageActions({ held, actions, copyLabel }: { held: HeldMessage; actions: PhoneActions; copyLabel: string }) {
+  const t = useTranslate()
+  const open = useContext(MessageMenuContext)
+  if (actions === 'none') return null
+  if (actions === 'full') {
+    return (
+      <div className="sg-message-footer -mt-1.5 flex h-9 items-center type-13 text-ink-faint" data-last-answer>
+        <time dateTime={new Date(held.ts).toISOString()}>{formatMoment(held.ts)}</time>
+        {held.summarized ? <Hint label={t('message.summarized')} content={t('message.summarized.hint')}>
+          <button type="button" className="hit ml-1">· {t('message.summarized')}</button>
+        </Hint> : null}
+        <CopyButton text={held.text} label={copyLabel} bare />
+      </div>
+    )
+  }
+  return (
+    <TooltipButton type="button" aria-haspopup="menu" aria-label={t('concentration.actions')} title={t('concentration.actions')}
+      className="sg-message-reveal flex size-11 shrink-0 items-center justify-center text-ink-faint"
+      onClick={(event) => open?.(held, event.currentTarget.getBoundingClientRect())}><MoreHorizontal size={16} /></TooltipButton>
+  )
+}
+
+/**
  * Memoize: only the last message changes per delta batch. Otherwise 200-message threads redraw
  * entirely sixteen times per second. The fold replaces changed objects, making reference
  * comparisons exact.
@@ -92,14 +123,18 @@ export const MessageBubble = memo(function MessageBubble({
   message,
   onFork,
   reveal = false,
+  actions = 'none',
 }: {
   message: MessageItem
   /** Absent in read-only or nonforkable conversations. */
   onFork?: (message: MessageItem) => void
   /** Thread search is open: folded reasoning opens so matches inside are found. */
   reveal?: boolean
+  /** On a phone only, for an answer; see `PhoneActions`. */
+  actions?: PhoneActions
 }) {
   const t = useTranslate()
+  const phone = useContext(MessageMenuContext) !== null
   const chosenDisplay = thinkingDisplayPreference.use()
   // A plain thread (the welcome conversation) keeps the reasoning out, whatever the setting.
   const thinkingDisplay: ThinkingDisplay = usePlainThread() ? 'hidden' : chosenDisplay
@@ -128,6 +163,12 @@ export const MessageBubble = memo(function MessageBubble({
   // Reasoning that has started without text yet (Codex sends it whole at the end) still shows its line.
   const reasoningShown = thinkingDisplay !== 'hidden' && (!!reasoning || !!message.thinkingPending)
 
+  const heldMessage: HeldMessage = {
+    text: shown, ts: message.ts, summarized: blocks.some((block) => block.type === 'text' && block.summarized),
+    onFork: onFork ? () => onFork(message) : undefined,
+  }
+  const held = useHeldMessage(heldMessage)
+
   const hasAttachments = images.length > 0 || files.length > 0
   if (!shown && !reasoningShown && !hasAttachments) return null
 
@@ -148,7 +189,7 @@ export const MessageBubble = memo(function MessageBubble({
     const wake = !hasAttachments && parsePullRequestWake(text)
     if (wake) {
       return <div className="group flex flex-col gap-1">
-        <div className="sg-bubble border-l-2 border-accent bg-accent-wash px-3 py-2 text-sm">
+        <div {...held} className="sg-bubble border-l-2 border-accent bg-accent-wash px-3 py-2 text-sm">
           <div className="flex flex-wrap items-center gap-2 font-medium">
             <GitPullRequest size={15} className="text-accent" />{t('pr.history.woke')}
             <a className="min-w-0 truncate text-accent hover:underline" href={wake.url} target="_blank" rel="noreferrer">
@@ -161,16 +202,23 @@ export const MessageBubble = memo(function MessageBubble({
             <pre className="mt-2 text-ink-soft whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</pre>
           </details>
         </div>
-        <MessageFooter ts={message.ts} text={text} label={t('message.copy.user')} align="start" onFork={onFork ? () => onFork(message) : undefined} />
+        {phone ? null : <MessageFooter ts={message.ts} text={text} label={t('message.copy.user')} align="start" onFork={onFork ? () => onFork(message) : undefined} />}
       </div>
     }
+    const sending = isOutgoing(message)
+    const bubble = (
+      <div {...(shown ? held : null)} className="sg-bubble sg-user-bubble flex min-w-0 max-w-[85%] flex-col gap-2 rounded-lg rounded-br-sm border px-3.5 py-2.5 shadow-card">
+        {shown ? <Markdown text={shown} resources={resources} /> : null}
+        <Attachments images={images} files={files} />
+      </div>
+    )
     return (
       <div className="group flex flex-col items-end gap-0.5">
-        <div className="sg-bubble sg-user-bubble flex min-w-0 max-w-[85%] flex-col gap-2 rounded-lg rounded-br-sm border px-3.5 py-2.5 shadow-card">
-          {shown ? <Markdown text={shown} resources={resources} /> : null}
-          <Attachments images={images} files={files} />
-        </div>
-        {shown ? (
+        {phone ? <div className="flex w-full items-end justify-end">
+          {shown && !sending ? <PhoneMessageActions held={heldMessage} actions="more" copyLabel={t('message.copy.user')} /> : null}
+          {bubble}
+        </div> : bubble}
+        {sending ? <OutgoingFooter id={message.id} /> : shown && !phone ? (
           <MessageFooter
             ts={message.ts}
             text={shown}
@@ -201,13 +249,13 @@ export const MessageBubble = memo(function MessageBubble({
            * sg-bubble targets turn/search highlights. Agent replies have no bubble, so their
            * content serves as the target.
            */}
-          <div className="sg-bubble min-w-0 rounded-lg">
+          <div {...held} className="sg-bubble min-w-0 rounded-lg">
             <MockupMessageContext.Provider value={mockupMessage}>
               <Markdown text={shown} />
             </MockupMessageContext.Provider>
           </div>
-          <MessageFooter ts={message.ts} text={shown} label={t('message.copy.agent')} align="start"
-            summarized={blocks.some((block) => block.type === 'text' && block.summarized)} />
+          {phone ? <PhoneMessageActions held={heldMessage} actions={actions} copyLabel={t('message.copy.agent')} />
+            : <MessageFooter ts={message.ts} text={shown} label={t('message.copy.agent')} align="start" summarized={heldMessage.summarized} />}
         </>
       ) : null}
     </div>
@@ -240,12 +288,15 @@ function PeerMessage({
   // A sender from another project (cross-project sessions) lives under that project's route.
   const { sessions } = useSessionReferences(null)
   const known = sessions.get(envelope.from)
+  const phone = useContext(MessageMenuContext) !== null
+  const heldMessage: HeldMessage = { text: envelope.body, ts, onFork }
+  const held = useHeldMessage(heldMessage)
   const href = known ? sessionHref(known) : projectId && !envelope.project ? conversationPath({ projectId, id: envelope.from }) : null
   const sender = envelope.title || envelope.from
 
   return (
-    <div className="group flex flex-col items-start gap-0.5">
-      <div className="sg-bubble flex min-w-0 max-w-[85%] flex-col gap-2 rounded-lg rounded-bl-sm border border-dashed border-accent/50 bg-accent-wash/40 px-3.5 py-2.5">
+    <div className={cx('group flex', phone ? 'items-end' : 'flex-col items-start gap-0.5')}>
+      <div {...held} className="sg-bubble flex min-w-0 max-w-[85%] flex-col gap-2 rounded-lg rounded-bl-sm border border-dashed border-accent/50 bg-accent-wash/40 px-3.5 py-2.5">
         {/* Wraps so another project's name moves to its own line rather than being cut on phones. */}
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-soft">
           <MessagesSquare size={13} className="shrink-0 text-accent" />
@@ -266,13 +317,13 @@ function PeerMessage({
         </div>
         <Markdown text={envelope.body} />
       </div>
-      <MessageFooter
+      {phone ? <PhoneMessageActions held={heldMessage} actions="more" copyLabel={t('message.copy.peer')} /> : <MessageFooter
         ts={ts}
         text={envelope.body}
         label={t('message.copy.peer')}
         align="start"
         onFork={onFork}
-      />
+      />}
     </div>
   )
 }

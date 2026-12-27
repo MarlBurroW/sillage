@@ -2,6 +2,7 @@ import { parseSessionQuery, type ProjectDto } from '@sillage/protocol'
 import { CircleHelp, Search, X } from 'lucide-react'
 import { forwardRef, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslate } from '../../lib/i18n'
+import { fieldAttributes } from '../../lib/field-kind'
 import { cx, IconButton } from '../ui'
 import { PROBLEM_LABELS, suggest, type Suggestion } from './query-vocabulary'
 
@@ -68,13 +69,13 @@ export const QueryField = forwardRef<HTMLInputElement, {
       <div className="wall-query-stack">
         <div ref={overlay} className="wall-query-overlay" aria-hidden>{highlighted}</div>
         <input
+          {...fieldAttributes('search')}
           ref={(node) => {
             input.current = node
             if (typeof ref === 'function') ref(node)
             else if (ref) ref.current = node
           }}
           value={value}
-          spellCheck={false}
           autoComplete="off"
           aria-label={t('wall.query.label')}
           aria-autocomplete="list"

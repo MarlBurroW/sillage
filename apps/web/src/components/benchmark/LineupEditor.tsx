@@ -1,4 +1,4 @@
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { ArrowUpDown, ListPlus, Plus, Undo2 } from 'lucide-react'
@@ -16,6 +16,7 @@ import {
   type MeasuredRows,
 } from '../../lib/benchmark-lineup'
 import { availabilityOf, unavailableReason } from '../../lib/agents'
+import { useDragSensors } from '../../lib/drag-sensors'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { Button, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui'
 import { AddModelsDialog } from './AddModelsDialog'
@@ -126,10 +127,7 @@ export function LineupEditor({
     }))
   }, [rows])
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  )
+  const sensors = useDragSensors({ keyboard: sortableKeyboardCoordinates })
   const nameOf = (key: unknown) => titles.get(String(key)) ?? String(key)
   const positionOf = (key: unknown) => rows.findIndex((row) => row.key === key) + 1
 

@@ -34,7 +34,7 @@ export function LanguageSwitch({ compact = false, plain = false }: {
             setLocale(option).catch((error: unknown) => console.warn(error))
           }}
           className={cx(
-            'inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium transition-colors',
+            'hit inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium transition-colors phone:px-3 phone:text-sm',
             active !== option
               ? plain
                 ? 'text-ink-faint hover:text-ink'

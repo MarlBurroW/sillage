@@ -25,7 +25,7 @@ import {
 import { useTranslate } from '../../lib/i18n'
 import { useNow } from '../../lib/now'
 import { showTerminal } from '../../lib/panel'
-import { Badge, Banner, Button, Card, ConfirmDialog, IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
+import { Badge, Banner, Button, Card, ClampedBlock, ConfirmDialog, IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
 import { ActionDialog } from './ActionDialog'
 
 /**
@@ -141,10 +141,10 @@ export function useActionDialogs(projectId: string) {
             title: reviewing?.agentConversationTitle ?? t('actions.proposedInGone'),
           })}
         </p>
-        <pre className="max-h-48 overflow-auto rounded-md border border-line bg-sunken px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap text-ink">
-          {reviewing?.subdir ? `${reviewing.subdir}/ $ ` : '$ '}
-          {reviewing?.command}
-        </pre>
+        <ClampedBlock max="12rem" title={reviewing?.label ?? ''} className="rounded-md border border-line bg-sunken px-3 py-2 font-mono text-xs break-all text-ink">
+          <pre className="[font:inherit] whitespace-pre-wrap">{reviewing?.subdir ? `${reviewing.subdir}/ $ ` : '$ '}
+          {reviewing?.command}</pre>
+        </ClampedBlock>
         {reviewing?.url ? (
           <p className="text-xs text-ink-faint">{t('actions.opensAt', { url: reviewing.url })}</p>
         ) : null}

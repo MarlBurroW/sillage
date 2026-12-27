@@ -73,6 +73,8 @@ try {
   for (const viewport of [{ name: 'wide', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
     const context = await browser.newContext({ viewport, locale: 'fr-FR', serviceWorkers: 'block', hasTouch: viewport.name === 'phone' })
     await context.addInitScript(() => { localStorage.setItem('sillage.locale', 'fr'); localStorage.setItem('sillage.theme', 'dark') })
+    // Every load here is a first one: what the device keeps would show at once (continuity-ui-check).
+    await context.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }))
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
@@ -81,18 +83,21 @@ try {
     await page.getByRole('textbox', { name: "Nom d'utilisateur", exact: true }).fill('alex')
     await page.getByRole('textbox', { name: 'Mot de passe', exact: true }).fill('sillage-demo')
     await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
-    await page.waitForURL(/\/p\/[^/]+\/c\/[^/]+$/)
+    // Beside the page, the sessions stand in a column under their count; on a phone they are a page.
+    const phone = viewport.name === 'phone'
+    await page.waitForURL(phone ? /\/p\/[^/]+\/sessions$/ : /\/p\/[^/]+\/c\/[^/]+$/)
     const projectId = new URL(page.url()).pathname.split('/')[2]
-    const column = page.locator('[data-nav-column]')
+    const column = page.locator(phone ? '[data-project-sessions]' : '[data-nav-column]')
+    const known = column.locator(phone ? '[data-phone-session]' : '.sidebar-sessions-heading .nav-count')
+    if (phone) await known.first().waitFor()
+    const countKnown = async () => (phone ? String(await known.count()) : known.innerText())
 
-    const threadPath = new URL(page.url()).pathname
-    const openDrawer = async () => {
-      if (viewport.name === 'phone') {
-        await page.locator('[data-navigation-trigger]:visible').first().click()
-        await column.waitFor()
-        await page.waitForFunction(() => Math.abs(document.querySelector('aside[role="dialog"]').getBoundingClientRect().x) < 1)
-      }
+    const threadPath = phone ? await known.first().locator('a').getAttribute('href') : new URL(page.url()).pathname
+    /** The sessions of the page on screen: a phone's chevron leads there, from a page still loading as well. */
+    const openSessions = async () => {
+      if (phone) await page.locator('[data-back]:visible').first().click()
     }
+    const reopen = () => (phone ? page.goto(`${base}/p/${projectId}/c/new`) : page.reload())
     let releaseProjects
     let releaseSessions
     let projectsGate = new Promise(resolve => { releaseProjects = resolve })
@@ -116,46 +121,48 @@ try {
 
     await page.goto(base + '/p/' + projectId + '/c/new')
     await page.locator('[data-page-loading]').waitFor()
-    await openDrawer()
-    await column.getByRole('status', { name: 'Chargement du projet…' }).waitFor()
-    assert.equal(await column.locator('.nav-count').count(), 0)
+    await openSessions()
+    await (phone ? page : column).getByRole('status', { name: 'Chargement du projet…' }).waitFor()
+    assert.equal(await known.count(), 0)
     await page.screenshot({ path: join(shots, viewport.name + '-project-loading.png') })
     releaseProjects()
-    await column.getByRole('link', { name: 'Réglages', exact: true }).waitFor()
+    await column.getByRole('link', { name: 'Réglages', exact: true }).waitFor({ state: 'attached' })
     await column.getByRole('status', { name: 'Chargement des sessions…' }).waitFor()
-    assert.equal(await column.locator('.sidebar-sessions-heading .nav-count').count(), 0)
+    assert.equal(await known.count(), 0)
     await page.screenshot({ path: join(shots, viewport.name + '-sessions-loading.png') })
     releaseSessions()
-    await column.locator('.sidebar-sessions-heading .nav-count').waitFor()
-    const count = await column.locator('.sidebar-sessions-heading .nav-count').innerText()
+    await known.first().waitFor()
+    const count = await countKnown()
     assert.ok(Number(count) > 0)
 
     // A slow manual refresh keeps the known list and count in place.
     sessionsGate = new Promise(resolve => { releaseSessions = resolve })
-    await column.locator('.nav-column-head').getByRole('button', { name: /Actions/ }).click()
+    await column.locator(phone ? '[data-screen-header]' : '.nav-column-head').getByRole('button', { name: /Actions/ }).click()
     const refreshingList = page.waitForRequest(request => new URL(request.url()).pathname === '/api/conversations')
     await page.getByRole('menuitem', { name: /Rafraîchir/ }).click()
     await refreshingList
-    assert.equal(await column.locator('.sidebar-sessions-heading .nav-count').innerText(), count)
+    assert.equal(await countKnown(), count)
     assert.equal(await column.getByRole('status', { name: 'Chargement des sessions…' }).count(), 0)
     releaseSessions()
 
     // Failure is not emptiness; retry without reloading the app.
     failSessions = true
-    await page.reload()
+    await reopen()
     await page.locator('h1', { hasText: 'Nouvelle conversation' }).waitFor()
-    await openDrawer()
+    await openSessions()
     await column.getByRole('alert').waitFor()
-    assert.equal(await column.locator('.sidebar-sessions-heading .nav-count').count(), 0)
-    failSessions = false
+    assert.equal(await known.count(), 0)
+    // Answered from the click on: the app asks again by itself too, and the button would be gone.
     await column.getByRole('button', { name: 'Réessayer', exact: true }).click()
-    await column.locator('.sidebar-sessions-heading .nav-count').waitFor()
+    failSessions = false
+    await known.first().waitFor()
 
     emptySessions = true
-    await page.reload()
+    await reopen()
     await page.locator('h1', { hasText: 'Nouvelle conversation' }).waitFor()
-    await openDrawer()
-    await column.locator('.sidebar-sessions-heading .nav-count').filter({ hasText: /^0$/ }).waitFor()
+    await openSessions()
+    await (phone ? column.getByText('Aucune conversation', { exact: false }) : known.filter({ hasText: /^0$/ })).first().waitFor()
+    if (phone) assert.equal(await known.count(), 0)
     assert.equal(await column.getByRole('status', { name: 'Chargement des sessions…' }).count(), 0)
     emptySessions = false
 

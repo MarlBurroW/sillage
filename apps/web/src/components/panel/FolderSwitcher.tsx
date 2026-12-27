@@ -46,7 +46,7 @@ export function FolderSwitcher({ scope, projectId, selected, rootPath: fallbackP
     <Menu align="start" scrollable onOpenChange={open => { if (open && projectId) void folders.refetch() }} trigger={
       <button type="button" disabled={openFolder.isPending} title={currentPath || rootLabel}
         aria-label={t('panel.folder.switch', { name })}
-        className="flex min-h-6 max-w-full items-center gap-1 rounded text-xs text-ink-soft hover:text-ink focus-visible:outline-accent">
+        className="flex min-h-6 max-w-full items-center gap-1 rounded text-xs text-ink-soft hover:text-ink focus-visible:outline-accent phone:hit phone:min-h-0 phone:text-inherit phone:text-ink-faint">
         {openFolder.isPending ? <LoaderCircle size={12} className="shrink-0 animate-spin" /> : <Folder size={12} className="shrink-0" />}
         <span className="truncate">{name}</span><ChevronDown size={12} className="shrink-0" />
       </button>

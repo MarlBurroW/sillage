@@ -45,7 +45,7 @@ export function BrowsersList({ browsers }: { browsers: BrowserDto[] }) {
                 <span className="block truncate text-xs text-ink-faint">
                   {[project?.name, origin].filter(Boolean).join(' · ')}
                 </span>
-                {tab?.url ? <span className="block truncate font-mono text-[11px] text-ink-faint">{tab.url}</span> : null}
+                {tab?.url ? <span className="block truncate font-mono text-2xs text-ink-faint">{tab.url}</span> : null}
               </button>
               <div className="hidden shrink-0 items-center gap-2 sm:flex">
                 {browser.tabs.length > 1 ? <Badge>{t('browsers.tabs', { count: browser.tabs.length })}</Badge> : null}

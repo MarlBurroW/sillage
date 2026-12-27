@@ -187,9 +187,10 @@ async function instance(profile, webRoot) {
   await until('progress saved', async () => (await guides())[0].read.length === 1)
   await until('reader put away', async () => (await api('GET', `/api/conversations/${writing.writerId}`)).archivedAt !== null)
   await page.setViewportSize(phone)
+  // The panel becomes a layer of the phone, with an entry in the history: reloaded once it is there.
+  await delay(300)
   await page.reload()
-  // The panel comes back open after a reload and covers the thread on a phone.
-  await button('conversation.panel.close').first().click()
+  // On a phone, where it would cover the thread, the panel does not come back with a reload.
   await strip.getByRole('button', { name: `${t('review.title')} 1/3` }).click()
   await button('review.send.one', panel, { count: 1 }).waitFor()
   await capture('phone')
@@ -235,7 +236,8 @@ async function instance(profile, webRoot) {
   await api('PATCH', '/api/me/settings', { features: { git: false } })
   await page.reload()
   await strip.waitFor()
-  assert.equal(await strip.getByRole('button', { name: t('review.title') }).count(), 0)
+  // The settings kept on the device show first, until the server gives this one.
+  await strip.getByRole('button', { name: t('review.title') }).waitFor({ state: 'detached' })
   await context.close()
   server.kill('SIGTERM')
   await once(server, 'exit')

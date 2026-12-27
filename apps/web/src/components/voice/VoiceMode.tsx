@@ -7,6 +7,7 @@ import { useVoiceSetup } from '../../lib/voice/api'
 import { voiceEngine, type VoiceSnapshot } from '../../lib/voice/engine'
 import { closeVoice, useVoicePresence, type VoiceTarget } from '../../lib/voice/target'
 import { useVoiceConversation, useVoiceSettings, useVoiceSnapshot } from '../../lib/voice/use-voice-conversation'
+import { OverScreen } from '../phone/OverScreen'
 import { QuickPanel } from '../QuickPanel'
 import { IconButton, cx } from '../ui'
 import { TooltipButton } from '../ui/Tooltip'
@@ -106,7 +107,7 @@ export default function VoiceMode({ target, conversationId, projectId, title, st
   }
 
   return (
-    <Cover label={t('voice.title')} onEscape={() => setCollapsed(true)}>
+    <OverScreen><Cover label={t('voice.title')} onEscape={() => setCollapsed(true)}>
       <div className="flex shrink-0 items-center gap-1 px-2 py-1">
         <p className="min-w-0 flex-1 truncate px-2 text-sm text-ink-faint">{title}</p>
         <Options />
@@ -132,7 +133,7 @@ export default function VoiceMode({ target, conversationId, projectId, title, st
         {close}
       </div>
       {lock}
-    </Cover>
+    </Cover></OverScreen>
   )
 }
 
@@ -211,7 +212,7 @@ function Cover({ label, onEscape, children }: { label: string; onEscape: () => v
       tabIndex={-1}
       data-voice="cover"
       onKeyDown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) onEscape() }}
-      className="absolute inset-0 z-30 flex flex-col overflow-clip bg-canvas pb-safe outline-none sg-voice-in"
+      className="absolute inset-0 z-30 flex flex-col overflow-clip bg-canvas pb-safe outline-none phone:pt-(--sg-safe-top) sg-voice-in"
     >
       {children}
     </div>

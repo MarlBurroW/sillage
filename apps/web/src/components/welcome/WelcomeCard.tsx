@@ -501,9 +501,8 @@ function AddressCard({ conversationId, item, canDecide }: CardProps) {
       <div className="mt-3 flex flex-col gap-3">
         {admin ? (
           <div className="flex flex-col gap-2">
-            <Field label={t('onboarding.address.public')} icon={<Globe size={16} />} value={url} onChange={(event) => setDraft(event.target.value)}
-              error={info.valid ? undefined : t('onboarding.address.invalid')}
-              autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+            <Field label={t('onboarding.address.public')} kind="url" icon={<Globe size={16} />} value={url} onChange={(event) => setDraft(event.target.value)}
+              error={info.valid ? undefined : t('onboarding.address.invalid')} />
             {state}
             {moves ? <Banner tone="caution">{t('onboarding.address.moves', { current: currentOrigin() })}</Banner> : null}
           </div>

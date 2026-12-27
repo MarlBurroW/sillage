@@ -5,13 +5,14 @@ import { useSyncExternalStore, type KeyboardEventHandler, type MouseEvent, type 
 import { worktreeDisplayState, type CardDto, type WorktreeStatusDto } from '@sillage/protocol'
 import { liveStatus, subscribeStatus } from '../../lib/conversation-status'
 import { relativeDate } from '../../lib/dates'
+import { DRAG_GRIP } from '../../lib/drag-sensors'
 import { useTranslate } from '../../lib/i18n'
 import { useCardWorktrees } from '../../lib/worktrees'
 import { useTopics } from '../../lib/topics'
 import { TopicLabel } from '../TopicMark'
 import { AgentIcon } from '../AgentIcon'
 import { WorktreeStateIcon, WorktreeStateLine } from '../WorktreeTag'
-import { cx } from '../ui'
+import { ContextMenu, cx } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
 import { GitHubMark } from './GitHubMark'
 import { TagChip } from './CardTags'
@@ -29,8 +30,10 @@ interface CardTileProps {
   showArrival?: boolean
   /** Picked for a grouped launch: the tile shows a check where its launch button sits. */
   picked?: boolean
-  /** Controls beside the drag handle, such as the launch button. Hidden while picking. */
+  /** Controls beside the drag handle, such as the launch button. Hidden while picking. An overlay only keeps their room. */
   actions?: ReactNode
+  /** Entries of the menu a held finger opens. */
+  menu?: ReactNode
   /** False while the board shows a single topic: every card there carries the same one. */
   showTopic?: boolean
   onOpen?: (event: MouseEvent) => void
@@ -40,7 +43,7 @@ interface CardTileProps {
  * A running session takes precedence when another session on the card is waiting for input.
  * The primitive snapshot only changes when the tile's visible state changes.
  */
-function useCardActivity(card: CardDto) {
+export function useCardActivity(card: CardDto) {
   return useSyncExternalStore(subscribeStatus, () => {
     let waiting = false
     for (const session of card.conversations) {
@@ -83,10 +86,11 @@ function CardTree({ tree, others }: { tree: WorktreeStatusDto; others: WorktreeS
 
 /**
  * Board card. Pointer users grab the whole body: small handles were awkward, and sensor thresholds
- * (6px mouse, touch long-press) distinguish clicks. Keyboard uses Space for both actions, so the
- * body remains an open button and only the handle starts dragging, preserving mouse-free access.
+ * (6px mouse, touch long-press then a move) distinguish clicks. A finger that rests without moving
+ * opens the card's menu. Keyboard uses Space for both actions, so the body remains an open button
+ * and only the handle starts dragging, preserving mouse-free access.
  */
-export function CardTile({ card, selected = false, overlay = false, disabled = false, showArrival = false, picked = false, actions, showTopic = true, onOpen }: CardTileProps) {
+export function CardTile({ card, selected = false, overlay = false, disabled = false, showArrival = false, picked = false, actions, menu, showTopic = true, onOpen }: CardTileProps) {
   const t = useTranslate()
   const activity = useCardActivity(card)
   const working = activity !== 'idle'
@@ -197,10 +201,11 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
   )
 
   if (overlay) {
-    return <div className={cx(skin, 'shadow-float rotate-2 p-2.5')}>{body}</div>
+    // Padded like the tile it leaves, or its text would shift as it lifts.
+    return <div className={cx(skin, 'sg-card-lifted shadow-float rotate-2 p-3.5')}>{body}</div>
   }
 
-  return (
+  const tile = (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
@@ -213,9 +218,12 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
         'group/card transition-colors',
         // Placeholder left by the dragged card; its appearance lives in the overlay.
         isDragging ? 'opacity-40' : 'hover:border-line-strong',
+        // The whole card gives under a finger, rather than its text dimming.
+        'pointer-coarse:transition-[scale,border-color,opacity] pointer-coarse:duration-200 pointer-coarse:has-[[data-card-open]:active]:scale-[0.975]',
+        'pointer-coarse:data-held:scale-[1.015] pointer-coarse:data-held:border-line-strong pointer-coarse:data-held:shadow-[var(--sg-shadow-md)]',
       )}
     >
-      <button data-card-open={card.id} type="button" onClick={onOpen} aria-pressed={picked || undefined} className="w-full p-3.5 text-left">
+      <button data-card-open={card.id} data-press="none" type="button" onClick={onOpen} aria-pressed={picked || undefined} className="w-full p-3.5 text-left">
         {body}
       </button>
 
@@ -237,10 +245,11 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
         type="button"
         ref={setActivatorNodeRef}
         {...attributes}
+        {...DRAG_GRIP}
         onKeyDown={gesture?.onKeyDown}
         aria-label={t('board.card.drag', { number: card.number })}
         className={cx(
-          'flex size-11 items-center justify-center cursor-grab touch-none rounded text-ink-faint md:size-6',
+          'flex size-11 items-center justify-center cursor-grab touch-none rounded text-ink-faint md:size-6 pointer-coarse:active:text-ink',
           'opacity-0 transition-opacity group-hover/card:opacity-100 focus-visible:opacity-100',
           // Touch has no hover, so keep the handle visible.
           '[@media(hover:none)]:opacity-60',
@@ -251,4 +260,5 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
       </div>
     </div>
   )
+  return menu ? <ContextMenu trigger={tile}>{menu}</ContextMenu> : tile
 }

@@ -13,7 +13,7 @@ import {
 } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER } from './backpressure.js'
-import type { StatusBroadcast } from '../events/app-events.js'
+import type { DoingBroadcast, StatusBroadcast } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import type { Services } from '../composition.js'
 import type { AppContext } from '../context.js'
@@ -269,6 +269,10 @@ class Connection {
     this.send({ t: 'status', ...update })
   }
 
+  notifyDoing(update: DoingBroadcast): void {
+    if (this.subscriptions.has(update.conversationId) || canReadConversation(this.ctx.db, update.conversationId, this.userId)) this.send({ t: 'doing', ...update })
+  }
+
   notifyTitle(conversationId: string, title: string): void {
     if (this.subscriptions.has(conversationId)) {
       this.send({ t: 'title', conversationId, title })
@@ -427,10 +431,18 @@ export async function registerWebSocketHub(
     },
   })
 
+  /** What sessions are at, for a tab that opens in the middle of it. */
+  const doings = new Map<string, DoingBroadcast>()
+
   // The hub only presents what the daemon announces: who changed what is the domain's to say.
   const unsubscribe = [
     events.on('status', (update) => {
       for (const connection of connections) connection.notifyStatus(update)
+    }),
+    events.on('doing', (update) => {
+      if (update.doing) doings.set(update.conversationId, update)
+      else doings.delete(update.conversationId)
+      for (const connection of connections) connection.notifyDoing(update)
     }),
     events.on('title', ({ conversationId, title }) => {
       for (const connection of connections) connection.notifyTitle(conversationId, title)
@@ -456,6 +468,7 @@ export async function registerWebSocketHub(
     const connection = new Connection(socket, user.id, ctx, log, sessions)
     connections.add(connection)
     connection.sendLiveStatuses()
+    for (const update of doings.values()) connection.notifyDoing(update)
 
     socket.on('message', (raw: Buffer) => {
       let parsed

@@ -80,6 +80,9 @@ async function exercise(context, base, profile) {
     await page.getByRole('button', { name: 'Déclarer le serveur' }).click()
     const server = await (await created).json()
     assert.deepEqual(server.transport.headers, { Authorization: 'Bearer pasted-token' })
+    // The window takes its entry out of the history as it closes: a page opened meanwhile would be cancelled.
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.waitForFunction(() => !history.state?.sg?.depth)
   }
 
   // Reopen: the header comes back in the dedicated field, then switches to the stored secret.

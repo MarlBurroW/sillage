@@ -1,13 +1,14 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type KeyboardCoordinateGetter } from '@dnd-kit/core'
+import { DndContext, closestCenter, type DragEndEvent, type KeyboardCoordinateGetter } from '@dnd-kit/core'
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, X } from 'lucide-react'
+import { GripVertical } from 'lucide-react'
 import { useState } from 'react'
 import { agentKindSchema, type AgentKind, type StatusBarFormat, type StatusBarWindows } from '@sillage/protocol'
 import { AGENT_LABELS, AgentIcon } from '../../AgentIcon'
-import { Button, IconButton, Segmented, Switch, cx } from '../../ui'
+import { Button, Segmented, Switch, cx } from '../../ui'
+import * as Sheet from '../../ui/Sheet'
+import { DRAG_GRIP, useDragSensors } from '../../../lib/drag-sensors'
 import { useTranslate } from '../../../lib/i18n'
 import { statusItemSpec, useStatusBar, type StatusItem, type StatusItemKey } from '../../../lib/status-bar'
 import type { StatusData } from '../../../lib/status-data'
@@ -95,10 +96,7 @@ export function StatusBarSettings({ open, onOpenChange, agent }: {
   const [previewAgent, setPreviewAgent] = useState<AgentKind>(agent)
   const [now] = useState(() => Date.now())
   const narrow = useMediaQuery('(max-width: 639px)')
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
-  )
+  const sensors = useDragSensors({ keyboard: keyboardCoordinates })
   const name = (key: unknown) => t(`statusBar.item.${key as StatusItemKey}.name`)
   const position = (key: unknown) => items.findIndex((item) => item.key === key) + 1
   const update = (key: StatusItemKey, patch: Partial<StatusItem>) => save(items.map((item) => (item.key === key ? { ...item, ...patch } : item)))
@@ -109,70 +107,55 @@ export function StatusBarSettings({ open, onOpenChange, agent }: {
   const absent = items.filter((item) => item.on && !(statusItemSpec(item.key).agents?.includes(previewAgent) ?? true))
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { if (next) setPreviewAgent(agent); onOpenChange(next) }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content aria-describedby={undefined}
-          className={cx(
-            'surface fixed z-50 flex flex-col overflow-hidden border-line shadow-pop',
-            'inset-0 border-0',
-            'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[88dvh] sm:w-[min(46rem,94vw)]',
-            'sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:border',
-          )}>
-          <header className="flex shrink-0 items-start gap-2 border-b border-line py-1.5 pr-1 pl-4 pt-[max(0.375rem,var(--sg-safe-top))]">
-            <div className="min-w-0 flex-1 py-1">
-              <Dialog.Title className="text-sm font-semibold">{t('statusBar.settings.title')}</Dialog.Title>
-              <p className="text-xs text-ink-soft">{t('statusBar.settings.scope')}</p>
-            </div>
-            <Dialog.Close asChild><IconButton label={t('common.close')}><X size={18} /></IconButton></Dialog.Close>
-          </header>
+    <Sheet.Root open={open} onOpenChange={(next) => { if (next) setPreviewAgent(agent); onOpenChange(next) }}>
+      <Sheet.Content width="46rem" size="full">
+        <Sheet.Header title={t('statusBar.settings.title')} detail={t('statusBar.settings.scope')} />
 
-          <section aria-label={t('statusBar.settings.previewFor')} className="shrink-0 border-b border-line bg-sunken px-4 py-3">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <span className="text-xs text-ink-soft">{t('statusBar.settings.previewFor')}</span>
-              <Segmented label={t('statusBar.settings.previewAgent')} value={previewAgent} onChange={setPreviewAgent}
-                options={AGENTS.map((kind) => ({ value: kind, label: AGENT_LABELS[kind], icon: <AgentIcon agent={kind} size={14} /> }))} />
-            </div>
-            <div className="mt-2 rounded-md border border-line bg-canvas px-1 pb-1" data-status-preview>
-              <StatusBar items={items} data={sampleData(previewAgent, now)} onConfigure={() => undefined} onOpen={() => undefined} preview />
-            </div>
-            <p className="mt-1.5 text-[0.6875rem] text-ink-faint">
-              {t('statusBar.settings.sample')}{' '}
-              {absent.length > 0
-                ? t('statusBar.settings.absent', { agent: AGENT_LABELS[previewAgent], items: absent.map((item) => name(item.key)).join(', ') })
-                : t('statusBar.settings.complete', { agent: AGENT_LABELS[previewAgent] })}
-            </p>
-          </section>
-
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
-            <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}
-              accessibility={{
-                screenReaderInstructions: { draggable: t('statusBar.settings.reorderInstructions') },
-                announcements: {
-                  onDragStart: ({ active }) => t('composer.settings.reorder.picked', { setting: name(active.id) }),
-                  onDragOver: ({ active, over }) => over ? t('composer.settings.reorder.moved', { setting: name(active.id), position: String(position(over.id)) }) : undefined,
-                  onDragEnd: ({ active, over }) => over ? t('composer.settings.reorder.dropped', { setting: name(active.id), position: String(position(over.id)) }) : undefined,
-                  onDragCancel: ({ active }) => t('composer.settings.reorder.cancelled', { setting: name(active.id) }),
-                },
-              }}>
-              <SortableContext items={items.map((item) => item.key)} strategy={verticalListSortingStrategy}>
-                <ul className="flex flex-col">
-                  {items.map((item) => (
-                    <ItemRow key={item.key} item={item} previewAgent={previewAgent} narrow={narrow} onChange={(patch) => update(item.key, patch)} />
-                  ))}
-                </ul>
-              </SortableContext>
-            </DndContext>
+        <section aria-label={t('statusBar.settings.previewFor')} className="shrink-0 border-b border-line bg-sunken px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="text-xs text-ink-soft">{t('statusBar.settings.previewFor')}</span>
+            <Segmented label={t('statusBar.settings.previewAgent')} value={previewAgent} onChange={setPreviewAgent}
+              options={AGENTS.map((kind) => ({ value: kind, label: AGENT_LABELS[kind], icon: <AgentIcon agent={kind} size={14} /> }))} />
           </div>
+          <div className="mt-2 rounded-md border border-line bg-canvas px-1 pb-1" data-status-preview>
+            <StatusBar items={items} data={sampleData(previewAgent, now)} onConfigure={() => undefined} onOpen={() => undefined} preview />
+          </div>
+          <p className="mt-1.5 text-[0.6875rem] text-ink-faint">
+            {t('statusBar.settings.sample')}{' '}
+            {absent.length > 0
+              ? t('statusBar.settings.absent', { agent: AGENT_LABELS[previewAgent], items: absent.map((item) => name(item.key)).join(', ') })
+              : t('statusBar.settings.complete', { agent: AGENT_LABELS[previewAgent] })}
+          </p>
+        </section>
 
-          <footer className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2 pb-[max(0.5rem,var(--sg-safe-bottom))]">
-            <Button variant="ghost" size="sm" onClick={() => save(null)}>{t('statusBar.settings.reset')}</Button>
-            <span className="flex-1" />
-            <Dialog.Close asChild><Button size="sm">{t('statusBar.settings.done')}</Button></Dialog.Close>
-          </footer>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        <Sheet.Body className="px-2 py-2">
+          <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}
+            accessibility={{
+              screenReaderInstructions: { draggable: t('statusBar.settings.reorderInstructions') },
+              announcements: {
+                onDragStart: ({ active }) => t('composer.settings.reorder.picked', { setting: name(active.id) }),
+                onDragOver: ({ active, over }) => over ? t('composer.settings.reorder.moved', { setting: name(active.id), position: String(position(over.id)) }) : undefined,
+                onDragEnd: ({ active, over }) => over ? t('composer.settings.reorder.dropped', { setting: name(active.id), position: String(position(over.id)) }) : undefined,
+                onDragCancel: ({ active }) => t('composer.settings.reorder.cancelled', { setting: name(active.id) }),
+              },
+            }}>
+            <SortableContext items={items.map((item) => item.key)} strategy={verticalListSortingStrategy}>
+              <ul className="flex flex-col">
+                {items.map((item) => (
+                  <ItemRow key={item.key} item={item} previewAgent={previewAgent} narrow={narrow} onChange={(patch) => update(item.key, patch)} />
+                ))}
+              </ul>
+            </SortableContext>
+          </DndContext>
+        </Sheet.Body>
+
+        <Sheet.Footer className="px-4 py-2 [--sheet-end:0.5rem]">
+          <Button variant="ghost" size="sm" onClick={() => save(null)}>{t('statusBar.settings.reset')}</Button>
+          <span className="flex-1" />
+          <Sheet.Close asChild><Button size="sm">{t('statusBar.settings.done')}</Button></Sheet.Close>
+        </Sheet.Footer>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 
@@ -206,7 +189,7 @@ function ItemRow({ item, previewAgent, narrow, onChange }: {
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-status-item={item.key}
       className={cx('relative flex items-start gap-1 rounded-md py-1.5 pr-1.5', isDragging ? 'z-10 bg-surface shadow-pop' : 'hover:bg-surface-high/50')}>
       {/* Only the handle starts a drag: touch scrolling stays possible over the rest of the row. */}
-      <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={t('statusBar.settings.move', { item: name })}
+      <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} {...DRAG_GRIP} aria-label={t('statusBar.settings.move', { item: name })}
         className="flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-ink-faint hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent active:cursor-grabbing">
         <GripVertical size={16} />
       </button>

@@ -1,9 +1,10 @@
 import { isNativeOpenHost, isNativeOpenPath } from '@sillage/protocol'
-import { useContext, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useCardRefs } from '../../lib/card-refs'
 import { useOpenPanelFile } from '../../lib/editor-focus'
 import { lineTarget } from '../../lib/editor-reveal'
 import { FileLinkContext, useKnownFiles } from '../../lib/file-links'
+import { useLiveHtml } from '../../lib/live-html'
 import { parseMarkdown, type MessageResources } from '../../lib/markdown'
 import { useCardRefPreview } from '../board/CardRefPreview'
 import { CodeBlock } from './CodeBlock'
@@ -71,7 +72,7 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
    * Open cited paths through one delegated container listener: injected HTML has no React component
    * for individual onClick handlers.
    */
-  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+  const open = (event: MouseEvent<HTMLDivElement>) => {
     const element = event.target as HTMLElement
     const image = element instanceof HTMLImageElement ? element : element.closest('button, a')?.querySelector('img')
     if (image) {
@@ -101,6 +102,10 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
       else openPanelFile(scope, path, null)
     })
   }
+  // The same function throughout, for the parts below to skip what a live message did not change.
+  const latest = useRef(open)
+  useLayoutEffect(() => { latest.current = open })
+  const onClick = useCallback((event: MouseEvent<HTMLDivElement>) => latest.current(event), [])
 
   return (
     // Listen on the whole container, not per segment: card references can occur inside separately
@@ -161,8 +166,7 @@ function combineHandlers<A extends Record<string, (event: never) => void>, B ext
   return merged as A & B
 }
 
-/** Equal HTML must retain its DOM, including portal state and the reader's text selection. */
-function MarkdownHtml({ html, onClick }: { html: string; onClick: (event: MouseEvent<HTMLDivElement>) => void }) {
-  const markup = useMemo(() => ({ __html: html }), [html])
-  return <div className="sg-markdown" onClick={onClick} dangerouslySetInnerHTML={markup} />
-}
+const MarkdownHtml = memo(function MarkdownHtml({ html, onClick }: { html: string; onClick: (event: MouseEvent<HTMLDivElement>) => void }) {
+  const element = useRef<HTMLDivElement>(null)
+  return <div ref={element} className="sg-markdown" onClick={onClick} dangerouslySetInnerHTML={useLiveHtml(element, html)} />
+})

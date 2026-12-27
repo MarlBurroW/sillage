@@ -5,6 +5,7 @@ import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { AgentConfig, AgentKind, BenchmarkRunDto, ModelListPrice } from '@sillage/protocol'
 import { type LineupFacts, formatListPrice } from '../../lib/benchmark-lineup'
 import { RUN_STATUS_LABELS, RUN_TONES } from '../../lib/benchmarks'
+import { DRAG_GRIP } from '../../lib/drag-sensors'
 import { locale, useTranslate } from '../../lib/i18n'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { useAgentSettings } from '../chat/agent-settings'
@@ -53,6 +54,7 @@ function SortableShell({ rowKey, index, sortable, expanded, removed, children }:
       ref={setActivatorNodeRef}
       {...attributes}
       {...listeners}
+      {...DRAG_GRIP}
       aria-label={t('benchmark.lineup.drag', { position: index + 1 })}
       className="flex h-11 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-ink-faint hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent active:cursor-grabbing md:h-9 pointer-coarse:h-11"
     >

@@ -27,8 +27,9 @@ session, qui range cette session dans le nouveau topic.
 
 - Fais glisser la session sur l’en-tête d’un topic ou parmi ses sessions. Pour la sortir de tout
   topic, fais-la glisser parmi les sessions sans topic, en haut ; s’il n’y en a aucune, une zone
-  **Sans topic** apparaît à cet endroit pendant le glisser. Le glisser est coupé quand la
-  liste est filtrée.
+  **Sans topic** apparaît à cet endroit pendant le glisser. Sur un écran tactile, garde
+  d’abord le doigt posé sur la session, puis déplace-le. Le glisser est coupé quand la liste est
+  filtrée.
 - Ou ouvre le menu de la session et choisis **Déplacer vers**, puis le topic.
 - Ou, au moment de lancer une session, choisis le **Topic**. Une session lancée depuis une
   carte commence dans le topic de la carte.

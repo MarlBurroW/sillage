@@ -1,8 +1,8 @@
 import { KeyRound, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { voiceSecrets, type Secret } from '@sillage/protocol'
-import { Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
-import { FormDialog, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { Banner, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
+import { FormDialog, HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { useAppSettings } from '../lib/app-settings'
 import { formatDateTime } from '../lib/dates'
@@ -57,7 +57,7 @@ export function SecretsSettingsPage() {
         title={t('secrets.section.title')}
         description={t('secrets.section.description')}
         hint={t('secrets.banner')}
-        action={<Button size="sm" icon={<Plus size={15} />} onClick={openForm}>{t('secrets.create.open')}</Button>}
+        action={<HeaderAction icon={<Plus size={15} />} label={t('secrets.create.open')} onClick={openForm} />}
       />
 
       {secrets.length === 0 ? (
@@ -81,17 +81,17 @@ export function SecretsSettingsPage() {
       >
         <Field
           label={t('secrets.name.label')}
+          kind="code"
           hint={t('secrets.name.hint')}
           value={name}
           onChange={(event) => setName(event.target.value)}
           pattern="[A-Za-z0-9_]+"
-          autoCapitalize="none"
-          autoCorrect="off"
           autoFocus
           required
         />
         <Field
           label={t('secrets.value.label')}
+          kind="token"
           hint={t('secrets.value.hint')}
           type="password"
           value={value}

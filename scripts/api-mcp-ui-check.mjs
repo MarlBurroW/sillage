@@ -88,7 +88,7 @@ async function exercise(context, base, profile) {
       const bounds = await page.locator('[data-api-settings]').boundingBox()
       assert.equal(Math.round(bounds.width), 896, `Settings left their reading width: ${bounds.width}`)
       const column = await page.locator('[data-api-settings]').evaluate((node) => {
-        const box = node.parentElement.parentElement.getBoundingClientRect()
+        const box = node.closest('.scroll-content').getBoundingClientRect()
         return { left: box.left, right: box.right }
       })
       assert.ok(Math.abs((bounds.x - column.left) - (column.right - bounds.x - bounds.width)) <= 24, `Settings not centred: ${JSON.stringify({ bounds, column })}`)

@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useBrowserProfiles } from '../../lib/browsers'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
+import { ProjectSection } from '../phone/ProjectSection'
 import { Button, Card, CardBody, CardHeader, EmptyState } from '../ui'
 import { SettingsGroup } from '../settings/SettingsKit'
 import { BrowserEngineNotice, BrowserProfileDialog, BrowserProfileRow } from './BrowserProfileRow'
@@ -17,7 +19,22 @@ export function ProjectBrowserProfiles({ projectId, isOwner }: { projectId: stri
   const { data: profiles = [] } = useBrowserProfiles(projectId)
   const { data: personal = [] } = useBrowserProfiles(null)
   const [adding, setAdding] = useState(false)
+  const rows = profiles.length > 0 ? (
+    <SettingsGroup>
+      {profiles.map((profile) => <BrowserProfileRow key={profile.id} profile={profile} />)}
+    </SettingsGroup>
+  ) : null
+  const dialog = adding ? <BrowserProfileDialog projectId={projectId} onClose={() => setAdding(false)} /> : null
 
+  if (usePhoneLayout()) return <>
+    <ProjectSection title={t('project.browsers.title')} hint={t('project.browsers.description')} notice={<BrowserEngineNotice />}
+      add={isOwner ? { label: t('browserProfiles.add'), onClick: () => setAdding(true), data: { 'data-browser-profile-add': '' } } : null}
+      empty={rows ? null : { icon: <Globe size={22} />, title: t('browserProfiles.empty'), description: t(isOwner ? 'project.browsers.empty.owner' : 'project.browsers.empty.member') }}
+      shared={{ label: t('project.browsers.personal.link'), count: personal.length, to: '/settings/navigateurs-sillage' }}>
+      {rows}
+    </ProjectSection>
+    {dialog}
+  </>
   return (
     <div className="flex flex-col gap-4">
       <Card>
@@ -42,13 +59,9 @@ export function ProjectBrowserProfiles({ projectId, isOwner }: { projectId: stri
         </CardBody>
       </Card>
 
-      {profiles.length > 0 ? (
-        <SettingsGroup>
-          {profiles.map((profile) => <BrowserProfileRow key={profile.id} profile={profile} />)}
-        </SettingsGroup>
-      ) : null}
+      {rows}
 
-      {adding ? <BrowserProfileDialog projectId={projectId} onClose={() => setAdding(false)} /> : null}
+      {dialog}
     </div>
   )
 }

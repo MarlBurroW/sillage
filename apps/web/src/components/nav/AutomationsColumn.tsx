@@ -1,6 +1,6 @@
 import { conversationPath, type PullRequestWatchDto, type ScheduledTaskDto } from '@sillage/protocol'
 import { Plus, Search, Webhook, X } from 'lucide-react'
-import { useRef, useState, type ComponentPropsWithRef } from 'react'
+import { useRef, type ComponentPropsWithRef } from 'react'
 import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { relativeDate } from '../../lib/dates'
 import { useNow } from '../../lib/now'
@@ -10,10 +10,12 @@ import { usePullRequests } from '../../lib/pull-requests'
 import { WatchChecks, WatchIcon, watchStatus } from '../pull-requests/WatchDialog'
 import { useProjects } from '../../lib/projects'
 import { PERSONAL_TASKS, SCHEDULE_STATE_LABELS, SCHEDULE_STATE_TONES, scheduleState, tasksByProject, useSchedules } from '../../lib/schedules'
+import { fieldAttributes } from '../../lib/field-kind'
+import { useViewMemory } from '../../lib/view-memory'
 import { NewAutomationItems } from '../schedule/NewAutomationItems'
 import { Tooltip } from '../ui/Tooltip'
 import { IconButton, Menu, cx } from '../ui'
-import { ColumnHead, ColumnHeading, useNavChrome } from './chrome'
+import { ColumnHead, ColumnHeading, useColumnScroll } from './chrome'
 
 /** The state's tone as a dot, the colour its badge has on the task's card. */
 const TONE_DOTS: Record<(typeof SCHEDULE_STATE_TONES)[keyof typeof SCHEDULE_STATE_TONES], string> = {
@@ -34,13 +36,12 @@ export function AutomationsColumn() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [params] = useSearchParams()
-  const { onNavigate } = useNavChrome()
   const { data: schedules } = useSchedules()
   const { data: projects } = useProjects()
   // The rows' "in 2 hours" age with the clock, not only when the list is refetched with changes.
   useNow(60_000)
-  const [filterOpen, setFilterOpen] = useState(false)
-  const [filter, setFilter] = useState('')
+  const [{ filterOpen, filter }, setView] = useViewMemory('automations', { filterOpen: false as boolean, filter: '' })
+  const list = useColumnScroll('automations')
   const filterInput = useRef<HTMLInputElement>(null)
   const all = schedules ?? []
   const listed = pathname === '/automations'
@@ -59,8 +60,7 @@ export function AutomationsColumn() {
   })
   const creatable = (projects ?? []).filter((project) => project.archivedAt === null)
   const toggleFilter = () => {
-    setFilterOpen((value) => !value)
-    setFilter('')
+    setView({ filterOpen: !filterOpen, filter: '' })
     if (!filterOpen) requestAnimationFrame(() => filterInput.current?.focus())
   }
 
@@ -69,18 +69,18 @@ export function AutomationsColumn() {
       <ColumnHead title={t(pulls ? 'pr.watches' : 'schedule.title')} actions={<>
         <IconButton label={pulls ? search : t('schedule.column.filter')} size="sm" aria-expanded={filterOpen} onClick={toggleFilter}><Search size={14} /></IconButton>
         {!pulls ? <Menu scrollable trigger={<AddButton label={t('schedule.new')} />}>
-          <NewAutomationItems projects={creatable} onSelect={(project) => { navigate(`/automations?new=${project?.id ?? PERSONAL_TASKS}`); onNavigate() }} />
+          <NewAutomationItems projects={creatable} onSelect={(project) => navigate(`/automations?new=${project?.id ?? PERSONAL_TASKS}`)} />
         </Menu> : null}
       </>} />
-      {filterOpen && <div className="sidebar-session-filter"><Search size={14} /><input ref={filterInput} type="search" value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setFilterOpen(false); setFilter('') } }} aria-label={search} placeholder={search} /><IconButton label={t('shell.sessions.clear')} size="sm" onClick={() => { setFilter(''); filterInput.current?.focus() }}><X size={13} /></IconButton></div>}
-      {pulls ? <WatchGroups query={query} shown={shown} onNavigate={onNavigate} /> :
-      <div className="nav-column-scroll nav-column-sections" data-sidebar-automations>
+      {filterOpen && <div className="sidebar-session-filter"><Search size={14} /><input {...fieldAttributes('search')} ref={filterInput} type="search" value={filter} onChange={(event) => setView({ filter: event.target.value })} onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setView({ filterOpen: false, filter: '' }) } }} aria-label={search} placeholder={search} /><IconButton label={t('shell.sessions.clear')} size="sm" onClick={() => { setView({ filter: '' }); filterInput.current?.focus() }}><X size={13} /></IconButton></div>}
+      {pulls ? <WatchGroups query={query} shown={shown} /> :
+      <div ref={list} className="nav-column-scroll nav-column-sections" data-sidebar-automations>
         {groups.map((group) => (
           <section key={group.key} aria-label={group.name} data-automation-project={group.name}>
             <ColumnHeading label={group.name} count={group.tasks.length}
-              link={{ to: `/automations?project=${group.key}`, current: shown === group.key, onClick: onNavigate }} />
+              link={{ to: `/automations?project=${group.key}`, current: shown === group.key }} />
             <ul className="flex flex-col gap-px">
-              {group.tasks.map((task) => <AutomationRow key={task.id} task={task} onNavigate={onNavigate} />)}
+              {group.tasks.map((task) => <AutomationRow key={task.id} task={task} />)}
             </ul>
           </section>
         ))}
@@ -91,9 +91,10 @@ export function AutomationsColumn() {
   )
 }
 
-function WatchGroups({ query, shown, onNavigate }: { query: string; shown: string | null; onNavigate: () => void }) {
+function WatchGroups({ query, shown }: { query: string; shown: string | null }) {
   const t = useTranslate()
   const { data } = usePullRequests({})
+  const list = useColumnScroll('watches')
   const groups = new Map<string, { name: string; watches: PullRequestWatchDto[] }>()
   for (const row of data ?? []) {
     const names = [row.projectName, row.conversationTitle, row.branch, `${row.repo}#${row.number}`]
@@ -101,15 +102,15 @@ function WatchGroups({ query, shown, onNavigate }: { query: string; shown: strin
     if (!groups.has(row.projectId)) groups.set(row.projectId, { name: row.projectName, watches: [] })
     groups.get(row.projectId)!.watches.push(row)
   }
-  return <div className="nav-column-scroll nav-column-sections" data-sidebar-watches>
+  return <div ref={list} className="nav-column-scroll nav-column-sections" data-sidebar-watches>
     {[...groups].map(([id, group]) => (
       <section key={id} aria-label={group.name}>
         <ColumnHeading label={group.name} count={group.watches.length}
-          link={{ to: `/automations?tab=pulls&project=${id}`, current: id === shown, onClick: onNavigate }} />
+          link={{ to: `/automations?tab=pulls&project=${id}`, current: id === shown }} />
         <ul className="flex flex-col gap-px">
           {group.watches.map((row) => (
             <li key={row.id}>
-              <NavLink to={conversationPath({ id: row.conversationId, projectId: id })} onClick={onNavigate}
+              <NavLink to={conversationPath({ id: row.conversationId, projectId: id })}
                 className="sidebar-session nav-automation" title={`${row.repo}#${row.number} · ${watchStatus(row)}`}>
                 <WatchIcon watch={row} size={13} /><span className="sr-only">{watchStatus(row)}</span>
                 <span className="sidebar-session-title flex-1">#{row.number} · {row.conversationTitle || row.branch || row.repo}</span>
@@ -124,7 +125,7 @@ function WatchGroups({ query, shown, onNavigate }: { query: string; shown: strin
   </div>
 }
 
-function AutomationRow({ task, onNavigate }: { task: ScheduledTaskDto; onNavigate: () => void }) {
+function AutomationRow({ task }: { task: ScheduledTaskDto }) {
   const t = useTranslate()
   const state = scheduleState(task)
   const label = t(SCHEDULE_STATE_LABELS[state])
@@ -134,7 +135,6 @@ function AutomationRow({ task, onNavigate }: { task: ScheduledTaskDto; onNavigat
     <li>
       <NavLink
         to={`/automations/${task.id}`}
-        onClick={onNavigate}
         title={`${task.name} · ${label}`}
         data-automation={task.name}
         className={({ isActive }) => cx('sidebar-session nav-automation', isActive && 'sidebar-current')}

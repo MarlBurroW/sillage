@@ -183,11 +183,10 @@ export function BrowserProfileDialog({ projectId, profile, onClose }: { projectI
       />
       <Field
         label={t('browserProfiles.homeUrl')}
+        kind="url"
         value={homeUrl}
         onChange={(event) => setHomeUrl(event.target.value)}
         placeholder={engineHome}
-        inputMode="url"
-        spellCheck={false}
         error={failure === 'homeUrl' ? t('browserProfiles.homeUrl.invalid') : undefined}
         data-browser-profile-home
       />

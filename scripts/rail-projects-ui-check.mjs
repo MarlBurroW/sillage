@@ -220,28 +220,26 @@ try {
   await page.setViewportSize({ width: 1440, height: 640 })
   await assertInside(rail.locator('[data-nav-space^="project:"][aria-current="page"]'), 1440, 640)
 
-  // On a phone the same panel opens from the drawer and fits beside the rail.
+  // On a phone the projects kept stand above their sessions, and the full list opens from beside them.
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-FR', serviceWorkers: 'block', storageState: await context.storageState() })
   const phone = await mobile.newPage()
   phone.setDefaultTimeout(12000)
   phone.on('pageerror', (error) => errors.push(error.message))
-  await phone.goto(`${base}/p/${nimbus.id}/board`)
-  await phone.locator('[data-navigation-trigger]').click()
-  const drawer = phone.locator('.sidebar-layout:visible')
-  await drawer.locator('[data-nav-add-project]').tap()
-  const sheet = phone.getByRole('dialog', { name: 'Projets du rail' })
-  await sheet.waitFor()
-  await assertInside(sheet, 390, 844)
-  assert.ok((await sheet.boundingBox()).x >= (await drawer.locator('[data-nav-rail]').boundingBox()).width, 'The panel leaves the rail in view')
-  await phone.screenshot({ path: join(shots, 'mobile-picker.png') })
-  await sheet.getByRole('button', { name: 'Ajouter Onyx au rail', exact: true }).tap()
-  await sheet.getByRole('button', { name: 'Retirer Onyx du rail', exact: true }).waitFor()
-  await sheet.getByRole('button', { name: 'Gérer les projets', exact: true }).tap()
+  await phone.goto(`${base}/p/${nimbus.id}/sessions`)
+  const strip = phone.locator('[data-project-mark]')
+  await strip.first().waitFor()
+  const kept = await strip.count()
+  await phone.locator('[data-add-project]').evaluate((node) => { node.scrollIntoView(); node.click() })
   const phoneDialog = phone.getByRole('dialog', { name: /^Projets/ })
   await phoneDialog.waitFor()
   await assertInside(phoneDialog, 390, 844)
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await phone.screenshot({ path: join(shots, 'mobile-dialog.png') })
+  await phoneDialog.getByRole('button', { name: 'Garder Onyx dans la rangée', exact: true }).tap()
+  await phoneDialog.getByRole('button', { name: 'Retirer Onyx de la rangée', exact: true }).waitFor()
+  await phoneDialog.getByRole('button', { name: 'Fermer', exact: true }).tap()
+  await strip.nth(kept).waitFor()
+  assert.equal(await strip.count(), kept + 1, 'The project kept joins the row')
   await mobile.close()
 
   assert.deepEqual(errors, [])
@@ -260,6 +258,8 @@ try {
 }
 
 async function assertInside(locator, width, height) {
+  // On a phone it slides in from below.
+  await locator.evaluate((node) => Promise.allSettled(node.getAnimations().map((animation) => animation.finished)))
   const box = await locator.boundingBox()
   assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, `Out of the ${width}×${height} viewport: ${JSON.stringify(box)}`)
 }

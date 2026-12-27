@@ -79,9 +79,9 @@ Une conversation a trois parties.
 - **Créer un projet** dans une conversation personnelle.
 - **Activer le mode concentration**, qui ne garde que la conversation à l’écran ([appearance-and-preferences](appearance-and-preferences.md)).
 
-**Plus**, le bouton `…` qui les suit, contient le reste : **Détails de la session**, **Consommation du compte**, les consignes du projet (ou **Mémoire et consignes** dans une conversation personnelle), **Compacter le contexte**, **Exporter et partager** (réservé au propriétaire de la conversation), **Continuer dans un autre CLI...** pour la passer à un autre agent ([switch-agents](switch-agents.md)), et **Déplacer vers un autre projet** là où le déplacement est permis. Dans le coin tout à droite, **Ouvrir le panneau** ou **Fermer le panneau** ne bouge jamais.
+**Plus**, le bouton `…` qui les suit, contient le reste : **Détails de la session**, **Consommation du compte**, les consignes du projet (ou **Mémoire et consignes** dans une conversation personnelle), **Compacter le contexte**, **Tours de la conversation** pour retrouver un de tes messages et y aller, **Exporter et partager** (réservé au propriétaire de la conversation), **Continuer dans un autre CLI...** pour la passer à un autre agent ([switch-agents](switch-agents.md)), et **Déplacer vers un autre projet** là où le déplacement est permis. Dans le coin tout à droite, **Ouvrir le panneau** ou **Fermer le panneau** ne bouge jamais.
 
-**Le fil** montre les messages, les appels d’outils et ce que l’agent a modifié.
+**Le fil** montre les messages, les appels d’outils et ce que l’agent a modifié. Les tours plus anciens se chargent tout seuls quand tu remontes. **Revenir en bas** ramène à la fin, avec un point quand du nouveau est arrivé entre-temps ; dans une conversation assez large, les flèches au-dessus vont d’un de tes messages à l’autre.
 
 **Le composeur** est en bas : écris ton message, et utilise les contrôles autour pour le modèle et l’effort, les permissions et les autres réglages de la conversation. Voir [composer-and-status-line](composer-and-status-line.md). Dans une nouvelle conversation, tu choisis d’abord l’agent, sous **Agent**.
 
@@ -133,6 +133,15 @@ Les réglages d’un projet sont à part : ouvre la vue **Réglages** du projet,
 ## Sur téléphone
 
 Il n’y a pas de rail à l’écran. Le bouton de menu en haut à gauche (**Ouvrir la navigation**) ouvre un tiroir qui contient le rail et la colonne. Choisir un espace avec une liste garde le tiroir ouvert dessus ; choisir une session ou une page d’outils le ferme. Le panneau recouvre la page au lieu de se tenir à côté.
+
+- **Les fenêtres** montent du bas de l’écran. Tire-en une vers le bas pour la fermer ; si tu y as écrit quelque chose, elle demande d’abord. Le tiroir et le panneau se glissent vers leur côté.
+- **Retour** (le bouton ou le geste d’Android, le balayage depuis le bord sur iPhone) ferme ce qui est au-dessus, une fenêtre, le tiroir, le panneau, une image ou un menu, et te laisse sur la page.
+- **Garde le doigt posé** sur une session, un topic, un projet, une carte, un fichier ou un onglet de terminal pour ouvrir son menu. Sans le lever, déplace-le pour emporter une session, une carte ou un projet du rail. Posé sur une icône, il montre son nom et n’appuie sur rien.
+- **Touche la barre** en haut d’une page, ou l’onglet déjà ouvert, pour remonter en haut.
+- **Les notifications** arrivent une par une sous la barre. Balaie-en une vers le haut ou le côté pour l’écarter.
+- **Une image** s’ouvre en plein écran : pince ou touche deux fois pour zoomer, tire-la vers le bas pour la fermer.
+
+Sillage s’ouvre sur le dernier écran où tu étais, même sans réseau, avec ce que cet appareil en a gardé. **Liaison coupée** s’affiche tant que le serveur ne répond pas. Te déconnecter efface ce que l’appareil a gardé.
 
 ## Te faire montrer une partie
 

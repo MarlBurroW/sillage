@@ -15,6 +15,7 @@ import { BrowserInstall, useInstanceAgentTools } from '../agent-tools/AgentTools
 import { PushEnrol } from '../PushControls'
 import { FormDialog, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
 import { Badge, Banner, Button, Switch, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { InstallBrowserDialog } from '../user-browser/InstallBrowserDialog'
 import { ConnectWindow } from '../voice/use-talk'
 
@@ -94,9 +95,9 @@ export function FeatureSetupDialog({ setup, title, open, onOpenChange }: { setup
   if (setup === 'voice') return open ? <ConnectWindow open onOpenChange={onOpenChange} needs={VOICE_JOBS} /> : null
   return (
     <FormDialog open={open} onOpenChange={onOpenChange} title={title} footer={
-      <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
+      <Sheet.Footer>
         <Button type="button" size="sm" onClick={() => onOpenChange(false)}>{t('common.close')}</Button>
-      </div>
+      </Sheet.Footer>
     }>
       <FeatureSetupBody setup={setup} />
     </FormDialog>

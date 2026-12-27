@@ -9,7 +9,7 @@ import { useProjects } from '../../lib/projects'
 import { useStoredSecrets } from '../../lib/secrets'
 import { useCurrentUser } from '../../lib/session'
 import { formToTransport, transportToForm, TransportFields } from '../mcp/McpServerForm'
-import { Badge, Button, ChoiceList, PasswordField } from '../ui'
+import { Badge, Button, ChoiceList, ClampedBlock, PasswordField } from '../ui'
 import { HighlightedCode } from './HighlightedCode'
 import { RequestActions, RequestCard, RequestFold, useRequestAnswer } from './RequestCard'
 
@@ -147,7 +147,9 @@ export function McpInstallPrompt({
         <form onSubmit={submit}>
           <div className="mt-2.5 flex flex-col gap-3">
             {/* What will run, whole and first: the form to correct it is one click away. */}
-            <HighlightedCode code={summary.code} language={summary.language} wrap className="sg-request-well max-h-40 overflow-auto p-2 font-mono text-xs" />
+            <ClampedBlock max="10rem" title={item.name} decisive className="sg-request-well p-2 font-mono text-xs">
+              <HighlightedCode code={summary.code} language={summary.language} wrap className="overflow-visible!" />
+            </ClampedBlock>
 
             {canDecide && canInstall ? (
               <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
@@ -159,8 +161,6 @@ export function McpInstallPrompt({
                       value={secretValues[name] ?? ''}
                       onChange={(event) => setSecretValues((prev) => ({ ...prev, [name]: event.target.value }))}
                       autoComplete="off"
-                      autoCapitalize="none"
-                      autoCorrect="off"
                       required
                     />
                     {stored.has(name) ? (

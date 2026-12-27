@@ -7,6 +7,7 @@ import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { openNative } from '../../lib/native-open'
 import type { WorkspaceScope } from '../../lib/workspace-scope'
+import { screenPadding } from '../../lib/screen-padding'
 import { MenuItem, MenuLabel, MenuSeparator, cx } from '../ui'
 
 export interface OpenWithRequest {
@@ -70,8 +71,8 @@ export function OpenWithMenu({ request, onClose, onOpenInPanel }: {
           }}
           align="start"
           sideOffset={4}
-          collisionPadding={8}
-          className={cx('z-50 min-w-56 max-w-[min(24rem,90vw)] rounded-lg border border-line p-1', 'surface shadow-pop',
+          collisionPadding={screenPadding()}
+          className={cx('sg-menu z-50 min-w-56 max-w-[min(24rem,90vw)] rounded-lg border border-line p-1', 'surface shadow-pop',
             'max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto overscroll-contain')}
         >
           <MenuLabel>{t('openWith.label')}</MenuLabel>

@@ -17,6 +17,8 @@ export async function checkEditor({ page, context, base, project }) {
   const save = panel.getByRole('button', { name: 'Enregistrer', exact: true })
   const waitText = (text) => page.waitForFunction((text) => document.querySelector('[data-panel="workspace"] .cm-content')?.textContent.includes(text), text)
   const waitClean = () => panel.getByRole('status').filter({ hasText: 'À jour' }).waitFor()
+  /** Anything that loses text asks first, in the app's own window. */
+  const answer = (name) => page.locator('[data-state="open"][role="dialog"]').getByRole('button', { name, exact: true }).click()
   // Tree rows are treeitems named with their Git letter: their path attribute is stable.
   const treeFile = (path) => panel.locator(`[data-tree-path="${path}"]`).first()
 
@@ -34,6 +36,9 @@ export async function checkEditor({ page, context, base, project }) {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.evaluate(() => localStorage.setItem('sillage.panelTree', '1'))
   await page.reload()
+  // It covers the page there: closed at every launch, and reached from the options of the board.
+  await page.getByRole('button', { name: 'Options du board', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Fichiers', exact: true }).click()
   await panel.getByRole('button', { name: 'Brouillons conservés (1)', exact: true }).click()
   await recovery.getByRole('button', { name: 'package.json', exact: true }).click()
   await waitText('"uiCheck": "a"')
@@ -90,11 +95,11 @@ export async function checkEditor({ page, context, base, project }) {
   const conflict = panel.getByRole('alert').filter({ hasText: 'Le fichier a changé sur le disque' })
   await conflict.waitFor()
   await waitText('"uiCheck": "c"')
-  page.once('dialog', dialog => dialog.dismiss())
   await panel.getByRole('button', { name: 'Utiliser la version du disque', exact: true }).click()
+  await answer('Annuler')
   await waitText('"uiCheck": "c"')
-  page.once('dialog', dialog => dialog.accept())
   await panel.getByRole('button', { name: 'Utiliser la version du disque', exact: true }).click()
+  await answer('Abandonner')
   await waitText('"uiCheck": "external"')
   await waitClean()
   await conflict.waitFor({ state: 'hidden' })
@@ -103,8 +108,8 @@ export async function checkEditor({ page, context, base, project }) {
   disk = await read()
   assert.ok((await context.request.put(endpoint, { data: { path: 'package.json', content: makeContent('external-again'), fingerprint: disk.fingerprint } })).ok())
   await conflict.waitFor()
-  page.once('dialog', dialog => dialog.accept())
   await panel.getByRole('button', { name: 'Remplacer par mon brouillon', exact: true }).click()
+  await answer('Remplacer')
   await waitClean()
   assert.equal((await read()).content, draftC)
 
@@ -114,16 +119,16 @@ export async function checkEditor({ page, context, base, project }) {
   const readGate = new Promise((resolve) => { readRelease = resolve })
   const readIntercepted = new Promise((resolve) => { readSent = resolve })
   await page.route(endpoint + '?path=package.json', async (route) => { readSent(); await readGate; await route.continue() })
-  page.once('dialog', dialog => dialog.accept())
   await panel.getByRole('button', { name: 'Abandonner les modifications', exact: true }).click()
+  await answer('Abandonner')
   await readIntercepted
   await code.fill(draftB)
   readRelease()
   await panel.getByRole('status').filter({ hasText: 'Non enregistré' }).waitFor()
   await waitText('"uiCheck": "b"')
   await page.unroute(endpoint + '?path=package.json')
-  page.once('dialog', dialog => dialog.accept())
   await panel.getByRole('button', { name: 'Abandonner les modifications', exact: true }).click()
+  await answer('Abandonner')
   await waitText('"uiCheck": "c"')
   await waitClean()
   console.log('OK : conflit réel avec le disque, rechargement effectif, choix explicite du brouillon et relecture lente sans perte.')
@@ -155,8 +160,10 @@ export async function checkEditor({ page, context, base, project }) {
   await waitClean()
   await page.setViewportSize({ width: 390, height: 844 })
   assert.equal(await code.isVisible(), false, 'The editor behind the mobile file tree is hidden from the keyboard path')
-  await panel.getByRole('button', { name: "Masquer l'arborescence", exact: true }).click()
+  await panel.getByRole('button', { name: 'Fichiers ouverts', exact: true }).click()
   await code.waitFor()
+  // The file slides in over its tree.
+  await page.waitForFunction(() => !document.querySelector('[data-panel="workspace"]').getAnimations({ subtree: true }).some((move) => move.playState === 'running'))
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Editor overflow at ${width}px`)

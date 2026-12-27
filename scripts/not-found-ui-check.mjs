@@ -84,8 +84,9 @@ try {
     const expect = async (path, title, button, name) => {
       await page.goto(`${base}${path}`)
       await notFound.getByText(title, { exact: true }).waitFor()
-      // The shell's phone header and the page's own strip must not both draw a menu button.
-      if (mobile) assert.equal(await page.locator('[data-navigation-trigger]:visible').count(), 1, `${path}: one menu button`)
+      // The shell's phone header and the page's own bar must not both offer a way out.
+      // An address the app does not know has no page above it: its button is the way out.
+      if (mobile) assert.equal(await page.locator('[data-back]:visible').count(), path === '/nulle-part' ? 0 : 1, `${path}: one way out`)
       assert.equal(await page.getByRole('button', { name: 'Réessayer' }).count(), 0, `${path}: a 404 offers no retry`)
       if (shots) await page.screenshot({ path: join(shots, `not-found-${label}-${name}.png`) })
       await notFound.getByRole('button', { name: button, exact: true }).click()
@@ -102,7 +103,7 @@ try {
     for (const [suffix, name] of [['', 'project'], ['/board', 'board'], ['/c/new', 'draft']]) {
       await page.goto(`${base}/p/${missing}${suffix}`)
       await notFound.getByText('Projet introuvable', { exact: true }).waitFor()
-      if (mobile) assert.equal(await page.locator('[data-navigation-trigger]:visible').count(), 1, `${suffix}: one menu button`)
+      if (mobile) assert.equal(await page.locator('[data-back]:visible').count(), 1, `${suffix}: one way out`)
       if (shots) await page.screenshot({ path: join(shots, `not-found-${label}-${name}.png`) })
       if (!mobile) {
         assert.equal(await page.locator('[data-nav-column]').getByText('Aucun projet', { exact: true }).count(), 0)

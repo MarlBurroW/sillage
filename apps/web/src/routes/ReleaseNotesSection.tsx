@@ -3,7 +3,7 @@ import { ExternalLink, Sparkles } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { releaseVersion, type ReleaseHistoryEntry } from '@sillage/protocol'
 import { ReleaseNote } from '../components/ReleaseNote'
-import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { Badge, Button, Card, CardBody, Switch } from '../components/ui'
 import { useTranslate } from '../lib/i18n'
 import { useReleaseHistory } from '../lib/system'
@@ -120,9 +120,8 @@ function ReplayWhatsNew({ installed }: { installed: string | null }) {
   const version = installed ? releaseVersion(installed) : null
   if (!version) return null
   return (
-    <Button variant="secondary" size="sm" icon={<Sparkles size={14} />} onClick={() => openWhatsNew({ from: null, to: version })}>
-      {t('whatsNew.settings.replay', { version: version.replace(/\.\d+$/, '') })}
-    </Button>
+    <HeaderAction variant="secondary" icon={<Sparkles size={14} />} label={t('whatsNew.settings.replay', { version: version.replace(/\.\d+$/, '') })}
+      onClick={() => openWhatsNew({ from: null, to: version })} />
   )
 }
 

@@ -48,9 +48,13 @@
 .sg-quiet-footer > :not(.sg-message-reveal) {
   opacity: 0;
 }
-.group:hover > .sg-quiet-footer > :not(.sg-message-reveal),
 .sg-quiet-footer:focus-within > :not(.sg-message-reveal) {
   opacity: 1;
+}
+@media (hover: hover) {
+  .group:hover > .sg-quiet-footer > :not(.sg-message-reveal) {
+    opacity: 1;
+  }
 }
 @media (pointer: coarse) {
   .sg-quiet-footer:not(.sg-footer-expanded) > :not(.sg-message-reveal) {

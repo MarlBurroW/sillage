@@ -53,7 +53,7 @@ async function mount(page) {
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     function Screen() {
       useAppearanceSync()
-      return React.createElement('main', { className: 'mx-auto flex h-screen max-w-3xl flex-col p-4' },
+      return React.createElement('main', { className: 'mx-auto flex max-w-3xl flex-col p-4', style: { height: '100dvh' } },
         React.createElement('p', { id: 'sample-text' }, 'Texte courant'),
         React.createElement('code', { id: 'sample-code', className: 'font-mono' }, 'const x = 1'),
         React.createElement(AppearanceSection))

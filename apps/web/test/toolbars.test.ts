@@ -17,7 +17,7 @@ const everywhere = () => true
 test('the default toolbar keeps what is used mid-conversation in view, the occasional dialogs in More', () => {
   const { shown, more } = splitToolbar(toolbar(), everywhere)
   assert.deepEqual(shown, ['find', 'side-question', 'card', 'actions', 'create-project', 'concentration'])
-  assert.deepEqual(more, ['details', 'usage', 'instructions', 'compact', 'export', 'handoff', 'move'])
+  assert.deepEqual(more, ['turns', 'details', 'usage', 'instructions', 'compact', 'export', 'handoff', 'move'])
 })
 
 test('the default rail keeps discussions and puts the occasional entries in More', () => {
@@ -41,7 +41,7 @@ test('a button this conversation does not offer shows nowhere, pinned or not', (
 test('on a narrow row the last pinned buttons wait at the head of More', () => {
   const { shown, more } = splitToolbar(toolbar(), everywhere, 4)
   assert.deepEqual(shown, ['find', 'side-question', 'card', 'actions'])
-  assert.deepEqual(more.slice(0, 3), ['create-project', 'concentration', 'details'])
+  assert.deepEqual(more.slice(0, 3), ['create-project', 'concentration', 'turns'])
   assert.deepEqual(splitToolbar(toolbar(), everywhere, 0).shown, [])
 })
 

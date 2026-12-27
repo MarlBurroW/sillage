@@ -6,6 +6,7 @@ import { useAgentCapabilities } from '../../lib/agents'
 import { reconnectMcpServer, useConversation } from '../../lib/conversations'
 import { serversForProject, useMcpOAuth, useMcpServers, usesOAuth } from '../../lib/mcp'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
+import { PanelPage } from '../phone/PanelPage'
 import { Badge, EmptyState, IconButton } from '../ui'
 
 /**
@@ -78,18 +79,21 @@ export function McpPane({
 
   if (servers.length === 0) {
     return (
-      <PanelEmptyState>
-        <EmptyState
-          icon={<PlugZap size={22} />}
-          title={t('panel.mcp.empty.title')}
-          description={t('panel.mcp.empty.description')}
-        />
-      </PanelEmptyState>
+      <PanelPage title={t('panel.tab.mcp')}>
+        <PanelEmptyState>
+          <EmptyState
+            icon={<PlugZap size={22} />}
+            title={t('panel.mcp.empty.title')}
+            description={t('panel.mcp.empty.description')}
+          />
+        </PanelEmptyState>
+      </PanelPage>
     )
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2">
+    <PanelPage title={t('panel.tab.mcp')}>
+    <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2 phone:gap-2 phone:p-3">
       {servers.map((server) => {
         const attempt = attempts[server.name]
         const discoveryWarning = server.state === 'connected' && !!server.toolsError
@@ -100,15 +104,15 @@ export function McpPane({
         return (
           <div
             key={server.name}
-            className="flex items-center gap-2 rounded-md border border-line bg-surface-high px-2 py-1.5"
+            className="flex items-center gap-2 rounded-md border border-line bg-surface-high px-2 py-1.5 phone:min-h-14 phone:rounded-[14px] phone:gap-3 phone:px-3.5"
           >
             <span className={`shrink-0 ${discoveryWarning ? 'text-caution' : STATE_TONES[server.state]}`}>
               {attempt === 'pending' ? <Loader size={13} /> : discoveryWarning ? <CircleAlert size={13} /> : STATE_ICONS[server.state]}
             </span>
 
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs text-ink">{server.name}</span>
-              <span className="block truncate text-[0.6875rem] text-ink-faint" title={detail}>
+              <span className="block truncate text-xs text-ink phone:type-16">{server.name}</span>
+              <span className="block truncate text-[0.6875rem] text-ink-faint phone:type-13" title={detail}>
                 {/* Errors replace status: the reason matters more than Failed already conveyed by icons. */}
                 {detail}
               </span>
@@ -161,5 +165,6 @@ export function McpPane({
         )
       })}
     </div>
+    </PanelPage>
   )
 }

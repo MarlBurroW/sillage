@@ -8,7 +8,11 @@ import { agentKindSchema, type AgentAvailabilityDto, type AgentCapabilities, typ
 import './helpers/storage'
 
 // `lib/agents` reaches modules that listen on `window` when loaded (unsaved editor documents).
-Object.assign(globalThis, { window: globalThis, addEventListener: () => {}, removeEventListener: () => {} })
+Object.assign(globalThis, {
+  window: globalThis, addEventListener: () => {}, removeEventListener: () => {},
+  // Open layers count their entries in it.
+  history: { state: null, pushState: () => {}, replaceState: () => {} },
+})
 // Components import their stylesheets, which Vite bundles and Node cannot load: they become empty modules.
 registerHooks({
   load: (url, context, next) => (url.endsWith('.css') ? { format: 'module', source: '', shortCircuit: true } : next(url, context)),

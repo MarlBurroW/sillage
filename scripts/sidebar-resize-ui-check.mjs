@@ -97,7 +97,7 @@ try {
   const threshold = await page.evaluate(() => {
     const trail = document.querySelector('form button[type="submit"]').closest('.ml-auto')
     const bar = trail.parentElement
-    const prefs = bar.querySelector(':scope > .min-w-0')
+    const prefs = bar.querySelector('.flex.min-w-0')
     const lead = bar.querySelector(':scope > div')
     // Simulate a longer model label so wrapping happens above the compact toolbar breakpoint.
     prefs.firstElementChild.style.minWidth = `${prefs.firstElementChild.offsetWidth + 160}px`

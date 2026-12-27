@@ -1,7 +1,7 @@
 import { PanelEmptyState } from './PanelEmptyState'
 import { Tooltip, TooltipButton } from '../ui/Tooltip'
-import { Check, Code2, Download, Eye, FileDiff, Loader, MessageSquareQuote, MoreHorizontal, RotateCcw, Save, Search, WrapText, X } from 'lucide-react'
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Check, Code2, Download, Ellipsis, Eye, FileDiff, FolderTree, Loader, MessageSquareQuote, MoreHorizontal, RotateCcw, Save, Search, WrapText, X } from 'lucide-react'
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { lazyWithReload } from '../../lib/lazy-reload'
 import {
   OPENABLE_MODEL_EXTENSIONS,
@@ -9,6 +9,7 @@ import {
   VIEWABLE_IMAGE_TYPES,
   VIEWABLE_MEDIA_TYPES,
 } from '@sillage/protocol'
+import { ask } from '../../lib/ask'
 import { useEditorDocument, useEditorDraftPaths } from '../../lib/editor-documents'
 import { clearReveal, useReveal } from '../../lib/editor-reveal'
 import { citeInComposer, newCitation } from '../../lib/code-citations'
@@ -32,7 +33,9 @@ import { editorWrap, isMarkdownPath, isSvgPath, markdownView, svgView } from '..
 import { wsClient } from '../../lib/ws-client'
 import { Markdown } from '../chat/Markdown'
 import { FileLinkContext } from '../../lib/file-links'
-import { Banner, Button, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator, cx } from '../ui'
+import { setPanelTree } from '../../lib/panel'
+import { PanelPage, usePhonePanel } from '../phone/PanelPage'
+import { Banner, Button, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator, ScreenButton, cx, useFinePointer } from '../ui'
 import { CodeEditor, type CodeEditorHandle } from './CodeEditor'
 import { indentationOf, lineBreakOf } from './editor-setup'
 import { MediaView } from './MediaView'
@@ -43,18 +46,27 @@ const ModelView = lazyWithReload(() => import('./ModelView').then((m) => ({ defa
 /** Tab drag transfer type distinct from explorer entries. */
 const TAB_DRAG_TYPE = 'application/x-sillage-tab'
 
-/** Open tabs above the active file. */
-export function EditorPane({ scope }: { scope: string }) {
-  const { data: user } = useCurrentUser()
-  return user ? <UserEditorPane key={`${user.id}:${scope}`} userId={user.id} scope={scope} /> : null
+interface EditorPaneProps {
+  scope: string
+  /** Where `ActiveFile` shows: it outlives this frame, which a phone and a wide screen draw differently. */
+  file: ReactNode
+  onQuickOpen?: () => void
 }
 
-function UserEditorPane({ userId, scope }: { userId: string; scope: string }) {
+/** Open tabs above the active file. */
+export function EditorPane(props: EditorPaneProps) {
+  const { data: user } = useCurrentUser()
+  return user ? <UserEditorPane key={`${user.id}:${props.scope}`} userId={user.id} {...props} /> : null
+}
+
+function UserEditorPane({ userId, scope, file, onQuickOpen }: EditorPaneProps & { userId: string }) {
   const { paths, active, preview } = useEditorTabs(scope)
   useEffect(() => restoreTabs(scope), [scope])
   const drafts = useEditorDraftPaths(userId, scope)
   const closedDrafts = drafts.filter((path) => !paths.includes(path))
   const t = useTranslate()
+  // The bar of a phone names the file, and its menu holds the others.
+  const phone = usePhonePanel() !== null
   const tabList = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const node = tabList.current
@@ -66,8 +78,28 @@ function UserEditorPane({ userId, scope }: { userId: string; scope: string }) {
     return () => observer.disconnect()
   }, [active, paths])
 
-  return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col">
+  const download = active ? { label: t(drafts.includes(active) ? 'editor.download.saved' : 'editor.download', { path: active }), run: () => downloadFile(scope, active) } : null
+  const tabItems = <>
+    <MenuLabel>{t('editor.tabs.open')}</MenuLabel>
+    <div className="max-h-60 max-w-[min(28rem,85vw)] overflow-auto">
+      {paths.map((path) => <MenuItem key={path} icon={active === path ? <Check size={14} /> : undefined}
+        onSelect={() => activateTab(scope, path)}><span className="truncate">{path}{drafts.includes(path) ? ' •' : ''}</span></MenuItem>)}
+    </div>
+    <MenuSeparator />
+    <MenuItem
+      icon={<X size={14} />}
+      disabled={active === null || paths.length < 2}
+      onSelect={() => closeOtherTabs(scope, active)}
+    >
+      {t('editor.tabs.closeOthers')}
+    </MenuItem>
+    <MenuItem icon={<X size={14} />} onSelect={() => closeOtherTabs(scope, null)}>
+      {t('editor.tabs.closeAll')}
+    </MenuItem>
+  </>
+
+  const pane = (
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       {closedDrafts.length > 0 ? (
         <details open className="shrink-0 border-b border-line bg-accent-wash px-3 py-2 text-xs text-ink-soft">
           <summary className="cursor-pointer py-1">{t('editor.drafts.recover', { count: closedDrafts.length })}</summary>
@@ -77,7 +109,7 @@ function UserEditorPane({ userId, scope }: { userId: string; scope: string }) {
         </details>
       ) : null}
       {paths.length === 0 ? <PanelEmptyState><p className="text-sm text-ink-faint">{t('editor.empty')}</p></PanelEmptyState> : <>
-      <div className="flex shrink-0 items-center border-b border-line">
+      {phone ? null : <div className="flex shrink-0 items-center border-b border-line">
         <div ref={tabList} data-file-tabs className="flex min-w-0 flex-1 items-center gap-px overflow-x-auto">
           {paths.map((path, index) => (
             <Tab
@@ -96,11 +128,7 @@ function UserEditorPane({ userId, scope }: { userId: string; scope: string }) {
           ))}
         </div>
 
-        {active ? <IconButton
-          size="sm"
-          label={t(drafts.includes(active) ? 'editor.download.saved' : 'editor.download', { path: active })}
-          onClick={() => downloadFile(scope, active)}
-        ><Download size={14} /></IconButton> : null}
+        {download ? <IconButton size="sm" label={download.label} onClick={download.run}><Download size={14} /></IconButton> : null}
         <Menu
           trigger={
             <TooltipButton
@@ -112,36 +140,31 @@ function UserEditorPane({ userId, scope }: { userId: string; scope: string }) {
             </TooltipButton>
           }
         >
-          <MenuLabel>{t('editor.tabs.open')}</MenuLabel>
-          <div className="max-h-60 max-w-[min(28rem,85vw)] overflow-auto">
-            {paths.map((path) => <MenuItem key={path} icon={active === path ? <Check size={14} /> : undefined}
-              onSelect={() => activateTab(scope, path)}><span className="truncate">{path}{drafts.includes(path) ? ' •' : ''}</span></MenuItem>)}
-          </div>
-          <MenuSeparator />
-          <MenuItem
-            icon={<X size={14} />}
-            disabled={active === null || paths.length < 2}
-            onSelect={() => closeOtherTabs(scope, active)}
-          >
-            {t('editor.tabs.closeOthers')}
-          </MenuItem>
-          <MenuItem icon={<X size={14} />} onSelect={() => closeOtherTabs(scope, null)}>
-            {t('editor.tabs.closeAll')}
-          </MenuItem>
+          {tabItems}
         </Menu>
-      </div>
+      </div>}
 
-      {/* Only one CodeMirror mounted; documents and drafts live outside the panel. */}
-      {active ? (
-        <FileView
-          key={active}
-          scope={scope}
-          userId={userId}
-          path={active}
-        />
-      ) : null}
+      {active ? file : null}
       </>}
     </div>
+  )
+  if (!phone) return pane
+  const dirty = active !== null && drafts.includes(active)
+  return (
+    <PanelPage
+      title={active ? <>{active.split('/').pop()}{dirty ? <span role="img" aria-label={t('editor.tab.unsaved')} className="ml-1.5 inline-block size-1.5 rounded-full bg-accent align-middle" /> : null}</> : t('panel.tab.files')}
+      detail={active?.includes('/') ? <span className="truncate" title={active}>{active.slice(0, active.lastIndexOf('/'))}</span> : null}
+      mark={active ? <img src={fileIconUrl(active.split('/').pop() ?? active, false)} alt="" aria-hidden className="size-5" /> : null}
+      actions={<>
+        <ScreenButton label={t('panel.tree.show')} onClick={() => setPanelTree(true, false)}><FolderTree aria-hidden /></ScreenButton>
+        <Menu trigger={<ScreenButton label={t('toolbar.more')}><Ellipsis aria-hidden /></ScreenButton>}>
+          {onQuickOpen ? <MenuItem icon={<Search size={14} />} onSelect={onQuickOpen}>{t('editor.quickOpen.title')}</MenuItem> : null}
+          {download ? <MenuItem icon={<Download size={14} />} onSelect={download.run}>{t(dirty ? 'editor.download.savedVersion' : 'filetree.entry.download')}</MenuItem> : null}
+          {active ? <MenuItem icon={<X size={14} />} onSelect={() => closeTab(scope, active)}>{t('editor.tab.closeThis')}</MenuItem> : null}
+          {paths.length > 0 ? tabItems : null}
+        </Menu>
+      </>}
+    >{pane}</PanelPage>
   )
 }
 
@@ -171,11 +194,13 @@ function Tab({
   onDropAt: (from: string) => void
 }) {
   const [dropping, setDropping] = useState(false)
+  // The browser's own drag starts from a held finger, on tabs that scroll.
+  const draggable = useFinePointer()
   const t = useTranslate()
 
   return (
     <div
-      draggable
+      draggable={draggable}
       onDragStart={(event) => {
         event.dataTransfer.setData(TAB_DRAG_TYPE, path)
         event.dataTransfer.effectAllowed = 'move'
@@ -252,7 +277,15 @@ function Tab({
   )
 }
 
+/** The file of the tab in front. Only one CodeMirror mounted; documents and drafts live outside the panel. */
+export function ActiveFile({ scope }: { scope: string }) {
+  const { data: user } = useCurrentUser()
+  const { active } = useEditorTabs(scope)
+  return user && active ? <FileView key={`${user.id}:${active}`} scope={scope} userId={user.id} path={active} /> : null
+}
+
 function FileView({ userId, scope, path }: { userId: string; scope: string; path: string }) {
+  const inPhonePanel = usePhonePanel() !== null
   const editor = useRef<CodeEditorHandle>(null)
   const [position, setPosition] = useState({ line: 1, column: 1 })
   const [selecting, setSelecting] = useState(false)
@@ -325,8 +358,8 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
     [baseContent, path],
   )
 
-  const discard = () => {
-    if (dirty && !confirm(t('editor.discard.confirm', { path }))) return
+  const discard = async () => {
+    if (dirty && !await ask({ title: t('editor.discard.confirm'), body: t('editor.discard.confirm.body', { path }), confirmLabel: t('editor.discard.confirm.action') })) return
     void load(true)
   }
 
@@ -377,8 +410,8 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
           setComparing(true)
         }}>{t('editor.conflict.compare')}</Button> : null}
         <Button variant="secondary" size="sm" disabled={loading || saving} onClick={discard}>{t('editor.conflict.reload')}</Button>
-        <Button variant="secondary" size="sm" disabled={loading || saving} onClick={() => {
-          if (confirm(t('editor.conflict.overwriteConfirm', { path }))) void save(true)
+        <Button variant="secondary" size="sm" disabled={loading || saving} onClick={async () => {
+          if (await ask({ title: t('editor.conflict.overwriteConfirm'), body: t('editor.conflict.overwriteConfirm.body', { path }), confirmLabel: t('editor.conflict.overwriteConfirm.action') })) void save(true)
         }}>{t('editor.conflict.overwrite')}</Button>
       </div> : null}
 
@@ -423,7 +456,8 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
        * commands as icons on the right, Save last. It took three lines of every file's height.
        */}
       <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2.5 py-1 text-xs text-ink-faint">
-        <span className="min-w-16 flex-1 basis-24 truncate" title={path}>{path}</span>
+        {/* The bar of a phone already names the file. */}
+        {inPhonePanel ? null : <span className="min-w-16 flex-1 basis-24 truncate" title={path}>{path}</span>}
         {showingSource ? <button type="button" className="shrink-0 rounded px-1 py-1 hover:text-ink" aria-label={t('editor.position', position)} title={t('editor.goToLine')} onClick={() => editor.current?.goToLine()}>
           {t('editor.position.short', position)}
         </button> : null}

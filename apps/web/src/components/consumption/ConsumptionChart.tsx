@@ -1,8 +1,9 @@
 import type { AgentKind, ConsumptionReport } from '@sillage/protocol'
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { SERIES_AGENTS, formatBucket, totalTokens } from '../../lib/consumption'
 import { formatCompactCount, formatUsd } from '../../lib/format'
 import { locale, useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { AGENT_LABELS } from '../AgentIcon'
 import { cx } from '../ui'
 
@@ -24,7 +25,9 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
   const t = useTranslate()
   const lang = locale()
   const hintId = useId()
+  const phone = usePhoneLayout()
   const [active, setActive] = useState<number | null>(null)
+  const plot = useRef<HTMLDivElement>(null)
 
   const valueOf = (amount: ConsumptionReport['series'][number]['agents'][number]) => (metric === 'cost' ? amount.costUsd : totalTokens(amount))
   const format = (value: number) => (metric === 'cost' ? formatUsd(value, lang) : formatCompactCount(value, lang))
@@ -39,7 +42,7 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
   const present = SERIES_AGENTS.filter((agent) => buckets.some((bucket) => bucket.parts.some((part) => part.agent === agent)))
   const ceiling = niceCeiling(Math.max(0, ...buckets.map((bucket) => bucket.total)))
   // A label per bar would collide: a handful, evenly spread, the last one included.
-  const every = Math.max(1, Math.ceil(buckets.length / 6))
+  const every = Math.max(1, Math.ceil(buckets.length / (phone ? 4 : 6)))
   const labeled = (index: number) => (buckets.length - 1 - index) % every === 0
   const shown = active === null ? null : buckets[active]
 
@@ -50,6 +53,19 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
     event.preventDefault()
     setActive((current) => Math.min(buckets.length - 1, Math.max(0, (current ?? (step > 0 ? -1 : buckets.length)) + step)))
   }
+
+  // The finger covers the bar it reads: it slides along them, and what it read stays once lifted.
+  const onPointerMove = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse' || !plot.current) return
+    const box = plot.current.getBoundingClientRect()
+    setActive(Math.min(buckets.length - 1, Math.max(0, Math.floor(((event.clientX - box.left) / box.width) * buckets.length))))
+  }
+  useEffect(() => {
+    if (active === null) return
+    const elsewhere = (event: globalThis.PointerEvent) => { if (event.pointerType !== 'mouse' && !plot.current?.contains(event.target as Node)) setActive(null) }
+    window.addEventListener('pointerdown', elsewhere, { capture: true, passive: true })
+    return () => window.removeEventListener('pointerdown', elsewhere, { capture: true })
+  }, [active])
 
   if (ceiling === 0) return <p className="py-10 text-center text-sm text-ink-faint">{t('consumption.chart.empty')}</p>
 
@@ -70,14 +86,16 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
         </div>
         <div className="min-w-0 flex-1">
           <div
+            ref={plot}
             role="group"
             tabIndex={0}
             aria-label={t('consumption.chart.aria')}
             aria-describedby={hintId}
             onKeyDown={onKeyDown}
-            onPointerLeave={() => setActive(null)}
+            onPointerMove={onPointerMove}
+            onPointerLeave={(event) => { if (event.pointerType === 'mouse') setActive(null) }}
             onBlur={() => setActive(null)}
-            className="relative h-48 rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+            className="relative h-48 touch-pan-y rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
           >
             {[1, 0.5, 0].map((ratio) => (
               <span key={ratio} aria-hidden className={cx('absolute inset-x-0 h-px', ratio === 0 ? 'bg-line-strong' : 'bg-line')} style={{ top: `${(1 - ratio) * 100}%` }} />
@@ -128,7 +146,7 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
           <div aria-hidden className={cx('mt-1.5 flex text-[0.6875rem] text-ink-faint', buckets.length > 45 ? 'gap-px' : 'gap-1')}>
             {buckets.map((bucket, index) => (
               <span key={bucket.date} className="relative h-4 min-w-0 flex-1">
-                {labeled(index) ? <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap">{formatBucket(bucket.date, lang)}</span> : null}
+                {labeled(index) ? <span className={cx('absolute whitespace-nowrap', phone && index === buckets.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2')}>{formatBucket(bucket.date, lang)}</span> : null}
               </span>
             ))}
           </div>

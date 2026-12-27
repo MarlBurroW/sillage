@@ -119,4 +119,5 @@ Desktop n’a pas de push : il garde les toasts et les sons ci-dessus.
    **Retirer cet appareil** en retire un.
 
 Rien n’est envoyé tant que la conversation est ouverte devant toi. L’appareil où Sillage est ouvert
-affiche un toast au lieu d’un push.
+affiche un toast au lieu d’un push. Toucher une notification ouvre sa page dans le Sillage déjà
+lancé, et le nombre sur l’icône de l’application installée compte tout ce qui t’attend.

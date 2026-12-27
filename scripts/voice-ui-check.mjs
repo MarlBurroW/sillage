@@ -171,7 +171,8 @@ try {
   await page.goto(draft)
   for (const name of ['Dicter un message', 'Passer en mode vocal']) {
     await page.getByRole('button', { name }).click()
-    await page.getByText("Demande à un administrateur de ce Sillage de l'activer.").waitFor()
+    // In the window itself: the one just closed is still on its way out, with the same words.
+    await page.getByRole('dialog').getByText("Demande à un administrateur de ce Sillage de l'activer.").waitFor()
     assert.equal(await page.getByRole('dialog').locator('input').count(), 0)
     await page.keyboard.press('Escape')
   }
@@ -842,6 +843,12 @@ try {
   await page.getByRole('button', { name: 'Passer en mode vocal' }).click()
   await state(page, 'À toi')
   await fits(page, 'voice mode')
+  // Mounted in the dock of the message field, which must not hold it.
+  const covers = async (what) => {
+    const { x, y, width, height } = await cover(page).boundingBox()
+    assert.deepEqual([x, y, width, height].map(Math.round), [0, 0, 390, 844], `${what} covers the screen`)
+  }
+  await covers('voice mode in a draft')
   await shot(page, 'phone')
   await page.getByRole('button', { name: 'Réglages de la voix' }).click()
   const sheet = page.getByRole('dialog', { name: 'Réglages de la voix' })
@@ -865,6 +872,26 @@ try {
   await lock.dispatchEvent('pointerdown')
   await lock.waitFor({ state: 'detached' })
   await cover(page).waitFor()
+  await page.getByRole('button', { name: 'Quitter le mode vocal' }).click()
+  await cover(page).waitFor({ state: 'detached' })
+
+  // Over a thread, then folded into a strip that leaves the message field in reach.
+  const conversations = await (await page.request.get(`${base}/api/conversations`)).json()
+  const quietThread = conversations.find(({ title }) => title === 'Release notes for v0.9')
+  await page.goto(`${base}/p/${project.id}/c/${quietThread.id}`)
+  await page.getByRole('button', { name: 'Passer en mode vocal' }).click()
+  await state(page, 'À toi')
+  await covers('voice mode in a conversation')
+  await shot(page, 'phone-conversation')
+  await page.getByRole('button', { name: 'Voir le fil' }).click()
+  const folded = page.locator('[data-voice=strip]')
+  await folded.waitFor()
+  const [stripBox, lineBox] = [await folded.boundingBox(), await page.locator('[data-session-line]').boundingBox()]
+  assert.ok(stripBox.y + stripBox.height <= lineBox.y + 1, 'the strip stands above the session line')
+  await fits(page, 'the strip')
+  await shot(page, 'phone-strip')
+  await folded.getByRole('button', { name: 'Revenir en plein écran' }).click()
+  await covers('voice mode opened again')
 
   assert.deepEqual(errors, [])
   console.log(`Voice checks passed. Screenshots: ${shots}`)

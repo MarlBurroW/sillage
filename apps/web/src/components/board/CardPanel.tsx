@@ -1,31 +1,31 @@
-import { Check, ChevronDown, ExternalLink, FolderPlus, GitBranch, Link2, Minus, MoreHorizontal, Pencil, Play, Plus, Trash2, Unlink, X } from 'lucide-react'
+import { ChevronDown, ExternalLink, FolderPlus, GitBranch, MoreHorizontal, Pencil, Play, Plus, Trash2, Unlink, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CARD_COLUMNS, conversationPath, type BoardLinkDto, type CardColumn, type CardDto } from '@sillage/protocol'
-import { useDetachCard, usePublishCard } from '../../lib/board-link'
+import { conversationPath, type BoardLinkDto, type CardDto } from '@sillage/protocol'
 import { restoreCardPanelWidth, setCardPanelWidth } from '../../lib/board-panel'
-import { useCardSaving, useDeleteCard, useUpdateCard } from '../../lib/cards'
-import { useCardDraft } from '../../lib/card-drafts'
-import { useCurrentUser } from '../../lib/session'
-import { translate, useTranslate } from '../../lib/i18n'
-import { resizeHandle } from '../../lib/resize-handle'
-import { useMediaQuery } from '../../lib/viewport'
+import { useTranslate } from '../../lib/i18n'
+import { RESIZE_HANDLE, resizeHandle } from '../../lib/resize-handle'
+import { useSheetDrag } from '../../lib/use-sheet-drag'
+import { usePhoneLayout } from '../../lib/viewport'
 import { conversationWorktree, useWorktreeStatuses } from '../../lib/worktrees'
 import { useTopics } from '../../lib/topics'
 import { TopicLabel, TopicMark } from '../TopicMark'
 import { PanelFocus } from '../PanelFocus'
 import { Markdown } from '../chat/Markdown'
 import { AgentIcon } from '../AgentIcon'
+import { CardScreen } from '../phone/CardScreen'
 import { WorktreeStateLine } from '../WorktreeTag'
-import { Badge, Banner, Button, ConfirmDialog, IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
+import { Badge, Banner, Button, IconButton, Menu, cx } from '../ui'
 import { CardAttachments } from './CardAttachments'
 import { CardEditor } from './CardEditor'
 import { CardLaunch } from './CardLaunch'
+import { CardColumnItems, CardGitHubItems, CardTopicItems, ColumnDot, PublishCardDialog } from './CardMenus'
 import { CardNotes } from './CardNotes'
 import { CardRelations } from './CardRelations'
 import { CardTagsField } from './CardTags'
 import { COLUMN_TONES, columnLabel } from './columns'
 import { GitHubMark } from './GitHubMark'
+import { useCardDetails } from './use-card-details'
 
 interface CardPanelProps {
   card: CardDto
@@ -64,10 +64,11 @@ export function CardPanel({ card, projectId, link, open, onClose, onSelectCard }
     apply: setCardPanelWidth,
   })
 
-  const modal = !useMediaQuery('(min-width: 48rem)')
+  const modal = usePhoneLayout()
+  useSheetDrag(aside, { toward: 'right', enabled: open && modal, stays: true, onDismiss: onClose })
 
   return (
-    <PanelFocus open={open} modal={modal} onClose={onClose} fallbackFocus={`[data-card-open="${card.id}"], [data-navigation-trigger]`}>
+    <PanelFocus open={open} modal={modal} onClose={onClose} fallbackFocus={`[data-card-open="${card.id}"], [data-back]`}>
     <aside
       ref={aside}
       inert={!open}
@@ -77,16 +78,18 @@ export function CardPanel({ card, projectId, link, open, onClose, onSelectCard }
       aria-label={t('board.card.panelLabel', { number: card.number })}
       className={cx(
         // No overflow here or it would clip the protruding left handle; inner scrolling bounds content.
-        'surface z-20 flex flex-col border-l border-line shadow-pop',
+        'z-20 flex flex-col shadow-pop',
+        modal ? 'bg-canvas' : 'surface border-l border-line',
         // Absolute rather than fixed references the shell layer and follows visual viewport on
         // keyboard opening. Clamp in CSS too so shrinking windows cannot leave an oversized drawer.
-        'absolute inset-0 md:left-auto md:w-[min(var(--card-panel-width,40rem),calc(100vw-10rem))]',
-        // Transition translate rather than transform: Tailwind v4 uses the distinct translate property.
-        'transition-[translate] duration-200 ease-out',
+        'absolute inset-0 roomy:left-auto roomy:w-[min(var(--card-panel-width,40rem),calc(100vw-10rem))]',
+        'sg-side',
         entered && open ? 'translate-x-0' : 'translate-x-full',
       )}
     >
-      <CardDetails card={card} projectId={projectId} link={link} onClose={onClose} onSelectCard={onSelectCard} />
+      {modal
+        ? <CardScreen key={card.id} card={card} projectId={projectId} link={link} back={{ label: t('board.panel.close'), go: onClose }} onRemoved={onClose} onSelectCard={onSelectCard} />
+        : <CardDetails card={card} projectId={projectId} link={link} onClose={onClose} onSelectCard={onSelectCard} />}
 
       {/* Left-edge resize handle only on desktop; fullscreen touch drawers have nothing to adjust. */}
       <div
@@ -96,12 +99,7 @@ export function CardPanel({ card, projectId, link, open, onClose, onSelectCard }
         tabIndex={0}
         onPointerDown={handle.onPointerDown}
         onKeyDown={handle.onKeyDown}
-        className={cx(
-          'absolute inset-y-0 -left-1 hidden w-2 cursor-col-resize md:block',
-          'after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2',
-          'after:transition-colors hover:after:bg-accent focus-visible:after:bg-accent',
-          'outline-none',
-        )}
+        className={cx(RESIZE_HANDLE, 'absolute inset-y-0 -left-1 hidden roomy:block')}
       />
     </aside>
     </PanelFocus>
@@ -122,44 +120,16 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
 }) {
   const t = useTranslate()
   const navigate = useNavigate()
-  const updateCard = useUpdateCard(projectId)
   const { data: trees } = useWorktreeStatuses(projectId)
   const { data: topics = [] } = useTopics(projectId)
   const topic = topics.find((entry) => entry.id === card.topicId)
-  const deleteCard = useDeleteCard(projectId)
-  const publish = usePublishCard(projectId)
-  const detach = useDetachCard(projectId)
+  const {
+    updateCard, deleteCard, publish, detach, saving, issue, detached, latestSession,
+    title, description, draft, setDraft, dirty, editing, setEditing, save, cancel, remove,
+  } = useCardDetails(card, projectId, onClose)
   const [publishing, setPublishing] = useState(false)
-  const saving = useCardSaving(card.id)
-  /** Tracked issue; detached cards retain its reference but become local again. */
-  const issue = card.external && !card.external.detached ? card.external : null
-  const detached = card.external?.detached ? card.external : null
-  const latestSession = card.conversations.filter((session) => !session.archivedAt)
-    .sort((a, b) => b.createdAt - a.createdAt)[0]
-
-  const { data: user } = useCurrentUser()
-  const { draft, setDraft, acknowledge } = useCardDraft(user?.id ?? '', card.id)
-  const title = draft?.title ?? card.title
-  const description = draft?.description ?? card.description
-  const [editing, setEditing] = useState(false)
   const [tab, setTab] = useState<'details' | 'activity' | 'sessions'>('details')
   const editVisible = editing || draft !== null
-
-  const dirty = title !== card.title || description !== card.description
-  // After reload during a request the server may already have received text. Do not let this draft
-  // mask future server updates.
-  useEffect(() => {
-    if (draft && !dirty) acknowledge(draft)
-  }, [draft, dirty, acknowledge])
-
-  const save = () => {
-    if (!title.trim() || !dirty || saving) return
-    if (!draft) return
-    // The promise continues even if the panel closes during saving.
-    void updateCard.mutateAsync({ id: card.id, title: title.trim(), description })
-      .then(() => { acknowledge(draft); setEditing(false) })
-      .catch(() => { /* Display errors and preserve drafts unchanged. */ })
-  }
 
   return (
     <div
@@ -172,7 +142,7 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
       }}
     >
       <header className="flex shrink-0 items-center gap-2 border-b border-line px-5 py-3">
-        <span className="text-xs font-medium text-ink-faint">#{card.number}</span>
+        <span data-selectable className="text-xs font-medium text-ink-faint">#{card.number}</span>
         <Menu align="start" trigger={
           <button type="button" disabled={saving} aria-label={t('board.card.changeColumn', { column: columnLabel(card.column) })}
             className="flex min-h-11 items-center gap-1 rounded-md px-1 text-ink-faint hover:bg-surface-high md:min-h-9 pointer-coarse:min-h-11">
@@ -180,12 +150,7 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
             <ChevronDown size={13} />
           </button>
         }>
-          {CARD_COLUMNS.map((column) => (
-            <MenuItem key={column} icon={<span aria-hidden><ColumnDot column={column} /></span>} disabled={column === card.column}
-              onSelect={() => updateCard.mutate({ id: card.id, column })}>
-              {columnLabel(column)}
-            </MenuItem>
-          ))}
+          <CardColumnItems card={card} updateCard={updateCard} />
         </Menu>
         {/* Beside the column: both say where the card lives, and its sessions start under this topic. */}
         {topics.length > 0 || topic ? (
@@ -198,18 +163,7 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
               <ChevronDown size={13} className="shrink-0 text-ink-faint" />
             </button>
           }>
-            {topics.map((entry) => (
-              <MenuItem key={entry.id} icon={<span className="grid size-[14px] place-items-center"><TopicMark topic={entry} /></span>}
-                onSelect={() => { if (entry.id !== card.topicId) updateCard.mutate({ id: card.id, topicId: entry.id }) }}>
-                <span className="min-w-0 flex-1 truncate">{entry.name}</span>
-                {entry.id === card.topicId ? <Check size={13} className="shrink-0 text-accent" /> : null}
-              </MenuItem>
-            ))}
-            {topics.length > 0 ? <MenuSeparator /> : null}
-            <MenuItem icon={<Minus size={14} />} onSelect={() => { if (card.topicId) updateCard.mutate({ id: card.id, topicId: null }) }}>
-              <span className="min-w-0 flex-1 truncate">{t('shell.topics.none')}</span>
-              {card.topicId === null ? <Check size={13} className="shrink-0 text-accent" /> : null}
-            </MenuItem>
+            <CardTopicItems card={card} topics={topics} updateCard={updateCard} />
           </Menu>
         ) : null}
         {issue ? (
@@ -223,24 +177,7 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
         <div className="flex-1" />
         {link || card.external ? (
           <Menu align="end" trigger={<IconButton label={t('board.github.menu')} size="sm"><MoreHorizontal size={15} /></IconButton>}>
-            {issue ? (
-              <MenuItem icon={<Unlink size={14} />} disabled={detach.isPending} onSelect={() => detach.mutate(card.id)}>
-                {t('board.github.detach')}
-              </MenuItem>
-            ) : null}
-            {link && !card.external ? (
-              <MenuItem icon={<GitHubMark size={14} />} onSelect={() => setPublishing(true)}>{t('board.github.publish')}</MenuItem>
-            ) : null}
-            {link && detached ? (
-              <MenuItem icon={<Link2 size={14} />} disabled={publish.isPending} onSelect={() => publish.mutate(card.id)}>
-                {t('board.github.reattach', { number: detached.number })}
-              </MenuItem>
-            ) : null}
-            {card.external ? (
-              <MenuItem icon={<ExternalLink size={14} />} onSelect={() => window.open(card.external!.url, '_blank', 'noreferrer')}>
-                {t('board.github.openIssue', { number: card.external.number })}
-              </MenuItem>
-            ) : null}
+            <CardGitHubItems card={card} link={link} publish={publish} detach={detach} issue={issue} detached={detached} onPublish={() => setPublishing(true)} />
           </Menu>
         ) : null}
         {onClose ? (
@@ -292,7 +229,7 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
         <div className="flex flex-col gap-4">
           {editVisible ? <CardEditor title={title} description={description} onChange={setDraft} /> : <>
             <div className="flex flex-col items-start gap-3 sm:flex-row">
-              <h2 className="min-w-0 flex-1 break-words text-2xl font-semibold leading-snug tracking-tight text-ink">{card.title}</h2>
+              <h2 data-selectable className="min-w-0 flex-1 break-words text-2xl font-semibold leading-snug tracking-tight text-ink">{card.title}</h2>
               <Button variant="secondary" size="sm" icon={<Pencil size={14} />} onClick={() => setEditing(true)}>{t('board.card.edit')}</Button>
             </div>
             <CardTagsField card={card} projectId={projectId} />
@@ -366,33 +303,18 @@ export function CardDetails({ card, projectId, link, onClose, onSelectCard }: {
       <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-sunken/40 px-5 py-3">
         {editVisible ? <>
           <p className="min-w-0 flex-1 text-xs text-ink-faint" role="status">{t(dirty ? (issue ? 'board.github.draft' : 'board.card.draft') : 'board.editor.saved')}</p>
-          <Button size="sm" variant="ghost" disabled={saving} onClick={() => { setDraft(null); setEditing(false) }}>{t('board.card.cancel')}</Button>
+          <Button size="sm" variant="ghost" disabled={saving} onClick={cancel}>{t('board.card.cancel')}</Button>
           <Button size="sm" disabled={!dirty || !title.trim() || saving} onClick={save}>{t(saving ? 'board.card.saving' : 'board.card.save')}</Button>
         </> : <>
           <p className="min-w-0 flex-1 text-xs text-ink-faint">
             {card.external?.author ? t('board.github.author', { login: card.external.author }) : t('board.card.author', { name: card.createdByName })}
           </p>
-          <IconButton label={t('board.card.remove')} size="sm" disabled={deleteCard.isPending} onClick={() => {
-            const question = issue
-              ? translate('board.github.remove.confirm', { number: card.number, issue: issue.number })
-              : translate('board.card.remove.confirm', { number: card.number })
-            if (!confirm(question)) return
-            deleteCard.mutate(card.id, { onSuccess: () => onClose?.() })
-          }}><Trash2 size={15} /></IconButton>
+          <IconButton label={t('board.card.remove')} size="sm" disabled={deleteCard.isPending} onClick={() => void remove()}><Trash2 size={15} /></IconButton>
         </>}
         {deleteCard.isError ? <p role="alert" className="w-full text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.files.error')}</p> : null}
       </footer>
 
-      <ConfirmDialog
-        open={publishing}
-        onOpenChange={setPublishing}
-        title={t('board.github.publish.title', { number: card.number })}
-        confirmLabel={t('board.github.publish')}
-        busy={publish.isPending}
-        onConfirm={() => publish.mutate(card.id, { onSettled: () => setPublishing(false) })}
-      >
-        <p>{t('board.github.publish.body', { repo: link?.repo ?? '' })}</p>
-      </ConfirmDialog>
+      <PublishCardDialog card={card} link={link} publish={publish} open={publishing} onOpenChange={setPublishing} />
     </div>
   )
 }
@@ -426,22 +348,5 @@ function CardLinkList({
         ))}
       </ul>
     </div>
-  )
-}
-
-/** Referenced card state without a heavy filled badge in a list. */
-function ColumnDot({ column }: { column: CardColumn }) {
-  const tone = COLUMN_TONES[column]
-  return (
-    <span
-      title={columnLabel(column)}
-      className={cx(
-        'size-1.5 shrink-0 rounded-full',
-        tone === 'accent' && 'bg-accent',
-        tone === 'caution' && 'bg-caution',
-        tone === 'positive' && 'bg-positive',
-        tone === 'neutral' && 'bg-line-strong',
-      )}
-    />
   )
 }

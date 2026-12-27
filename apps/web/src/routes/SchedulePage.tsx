@@ -1,18 +1,25 @@
-import { ArrowLeft, CalendarClock, Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { CalendarClock, Layers, ListFilter, Plus } from 'lucide-react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { ProjectDto, ScheduledTaskDto } from '@sillage/protocol'
 import { WatchList } from '../components/pull-requests/WatchList'
 import { useFeature } from '../lib/features'
-import { MobileNavigationButton } from '../components/MobileNavigation'
+import { BackLink } from '../components/BackLink'
+import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
+import { AutomationRow } from '../components/phone/AutomationRow'
+import { AutomationScreen } from '../components/phone/AutomationScreen'
+import { PhoneScreen } from '../components/phone/PhoneScreen'
+import { ProjectMark } from '../components/ProjectMark'
 import { AutomationGroupMark } from '../components/schedule/AutomationGroupMark'
 import { NewAutomationItems } from '../components/schedule/NewAutomationItems'
 import { ScheduleDialog } from '../components/schedule/ScheduleDialog'
 import { TaskCard } from '../components/schedule/TaskCard'
-import { Badge, Banner, Button, EmptyState, InfoHint, Menu, Select, Tabs, buttonClass, cx } from '../components/ui'
+import { Badge, Banner, Button, EmptyState, InfoHint, Menu, MenuItem, ScreenButton, ScrollArea, Select, Tabs, TabStrip, buttonClass } from '../components/ui'
+import { tabId } from '../components/ui/TabStrip'
 import { useTranslate } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
 import { PERSONAL_TASKS, inAutomationFilter, tasksByProject, useAutomationPaths, useSchedules } from '../lib/schedules'
+import { usePhoneLayout } from '../lib/viewport'
 
 /** The filter's value for every project: Radix refuses an empty one. */
 const ALL = 'all'
@@ -34,7 +41,7 @@ export function SchedulePage() {
   const navigate = useNavigate()
   const paths = useAutomationPaths()
   const { data: projects } = useProjects()
-  const { data: schedules, isPending, isError } = useSchedules()
+  const { data: schedules, isPending, isError, refetch } = useSchedules()
   const [searchParams, setSearchParams] = useSearchParams()
   // In the Automations space the filter is part of the address: the column's project headings lead to it.
   const filter = routeProject ?? searchParams.get('project')
@@ -90,6 +97,9 @@ export function SchedulePage() {
     ? [{ key: filter, project: project ?? null }, ...groups]
     : groups
 
+  const { pathname } = useLocation()
+  const phone = usePhoneLayout()
+  const panel = useId()
   const enableWatches = useFeature('pullRequestWatch')
   const enableTasks = useFeature('schedules')
   const pulls = enableWatches && (!enableTasks || searchParams.get('tab') === 'pulls')
@@ -130,14 +140,80 @@ export function SchedulePage() {
     )}
   </>
 
-  return (
+  const openTab = (value: 'tasks' | 'pulls') => setSearchParams((params) => {
+    if (value === 'pulls') {
+      params.set('tab', 'pulls')
+      if (personal) params.delete('project')
+    } else params.delete('tab')
+    return params
+  })
+  const tabs = [{ value: 'tasks' as const, label: t('pr.tasks') }, { value: 'pulls' as const, label: t('pr.watches') }]
+  const memory = `${pathname}?${pulls ? 'pulls' : 'tasks'}`
+  const form = editing ? (
+    <ScheduleDialog
+      // The key remounts the form between tasks: fields are initial state,
+      // not a live reflection of the task.
+      key={editing.task?.id ?? `new:${editing.project?.id ?? PERSONAL_TASKS}`}
+      project={editing.project}
+      task={editing.task}
+      onClose={() => setEditing(null)}
+      // Webhook automation configuration uses a real call: its dedicated page expects one.
+      onCreated={(created) => navigate(paths.task(created.id))}
+    />
+  ) : null
+
+  // Beside the page rather than in it: a tablet's window made narrow changes the page, and what is being written stays.
+  const framed = (page: ReactNode) => <>{page}{form}</>
+
+  if (phone) {
+    const shown = pulls ? 'pulls' : 'tasks'
+    const choices = pulls ? creatable.map((entry) => ({ key: entry.id, project: entry })) : filterGroups
+    const name = (group: { project: ProjectDto | null }) => group.project?.name ?? t('schedule.personal')
+    return framed(
+      <PhoneScreen title={t('schedule.title')} memory={memory} onRefresh={() => refetch()}
+        mark={routeProject && project ? <ProjectMark project={project} size={26} /> : undefined}
+        detail={routeProject ? project?.name : undefined}
+        row={enableWatches && enableTasks ? <TabStrip look="segments" label={t('schedule.title')} items={tabs} value={shown} onChange={openTab} panel={panel} /> : undefined}
+        actions={<>
+          {!routeProject && (choices.length > 1 || filter) ? (
+            <Menu scrollable trigger={<ScreenButton label={t('schedule.filter')} aria-pressed={Boolean(filter)} className={filter ? 'text-accent' : undefined}><ListFilter /></ScreenButton>}>
+              {[{ key: ALL, label: t('schedule.filter.all'), icon: <Layers size={16} /> }, ...choices.map((group) => ({ key: group.key, label: name(group), icon: <AutomationGroupMark project={group.project} size={16} /> }))].map((choice) => (
+                <MenuItem key={choice.key} icon={choice.icon} onSelect={() => setFilter(choice.key)}>
+                  <span className={choice.key === (filter ?? ALL) ? 'text-accent' : undefined}>{choice.label}</span>
+                </MenuItem>
+              ))}
+            </Menu>
+          ) : null}
+          {pulls ? null : project || routeProject || personal ? (
+            <ScreenButton label={t('schedule.new')} disabled={!project && !personal} onClick={() => setEditing({ project: project ?? null })}><Plus /></ScreenButton>
+          ) : (
+            <Menu scrollable trigger={<ScreenButton label={t('schedule.new')}><Plus /></ScreenButton>}>
+              <NewAutomationItems projects={creatable} onSelect={(chosen) => setEditing({ project: chosen })} />
+            </Menu>
+          )}
+        </>}>
+        <div {...(enableWatches && enableTasks ? { id: panel, role: 'tabpanel', 'aria-labelledby': tabId(panel, shown) } : {})}>{pulls ? <WatchList projectId={personal ? undefined : filter ?? undefined} /> : <>
+          {isError ? <div className="px-4 pb-2"><Banner>{t('schedule.loadError')}</Banner></div> : null}
+          {isPending ? null : tasks.length === 0 ? (
+            <EmptyState alone icon={<CalendarClock />} title={t(personal ? 'schedule.emptyPersonal' : filter ? 'schedule.empty' : 'schedule.emptyAll')} description={t('schedule.emptyHint')} />
+          ) : groups.filter((group) => !filter || group.key === filter).map((group) => (
+            <section key={group.key} aria-label={name(group)} data-automation-group={name(group)}>
+              {/* Inside a project, the bar already names it. */}
+              {routeProject ? null : (
+                <h2 className="list-heading"><AutomationGroupMark project={group.project} size={18} /><span className="min-w-0 truncate">{name(group)}</span><span className="font-normal">{group.tasks.length}</span></h2>
+              )}
+              <ul>{group.tasks.map((task) => <AutomationRow key={task.id} task={task} onEdit={() => editTask(task)} />)}</ul>
+            </section>
+          ))}
+        </>}</div>
+      </PhoneScreen>,
+    )
+  }
+
+  return framed(
     <div className="flex h-full min-h-0 flex-col">
-      <header
-        className={cx(
-          'flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-4 py-3 md:px-6',
-        )}
-      >
-        <MobileNavigationButton />
+      <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-4 py-3 md:px-6">
+        <NavColumnUnfoldButton />
         <CalendarClock size={19} className="shrink-0 text-ink-faint" />
         <div className="min-w-0">
           <h1 className="text-base font-semibold">{t('schedule.title')}</h1>
@@ -169,35 +245,14 @@ export function SchedulePage() {
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+      <ScrollArea memory={memory} contentClassName="p-4 md:p-6">
         <div className="mx-auto flex max-w-3xl flex-col gap-4">
-          {enableWatches && enableTasks ? <Tabs label={t('schedule.title')} tabs={[
-            { value: 'tasks', label: t('pr.tasks') }, { value: 'pulls', label: t('pr.watches') },
-          ]} value={pulls ? 'pulls' : 'tasks'} onChange={(value) => setSearchParams((params) => {
-            if (value === 'pulls') {
-              params.set('tab', 'pulls')
-              if (personal) params.delete('project')
-            } else params.delete('tab')
-            return params
-          })}>
+          {enableWatches && enableTasks ? <Tabs label={t('schedule.title')} tabs={tabs} value={pulls ? 'pulls' : 'tasks'} onChange={openTab}>
             <div className="flex flex-col gap-4">{content}</div>
           </Tabs> : content}
         </div>
-      </div>
-
-      {editing ? (
-        <ScheduleDialog
-          // The key remounts the form between tasks: fields are initial state,
-          // not a live reflection of the task.
-          key={editing.task?.id ?? `new:${editing.project?.id ?? PERSONAL_TASKS}`}
-          project={editing.project}
-          task={editing.task}
-          onClose={() => setEditing(null)}
-          // Webhook automation configuration uses a real call: its dedicated page expects one.
-          onCreated={(created) => navigate(paths.task(created.id))}
-        />
-      ) : null}
-    </div>
+      </ScrollArea>
+    </div>,
   )
 }
 
@@ -212,28 +267,31 @@ export function ScheduleTaskPage({ task }: { task: ScheduledTaskDto }) {
   const { data: projects } = useProjects()
   const project = projects?.find((entry) => entry.id === task.projectId)
   const [editing, setEditing] = useState(false)
+  const form = editing && (project || task.projectId === null) ? (
+    <ScheduleDialog key={task.id} project={project ?? null} task={task} onClose={() => setEditing(false)} />
+  ) : null
+  const leave = () => navigate(paths.list, { replace: true })
+  // Beside the page, as in the list: what is being written outlives a change of width.
+  const phone = usePhoneLayout()
+  if (phone) return <><AutomationScreen task={task} project={project ?? null} onEdit={() => setEditing(true)} onDeleted={leave} />{form}</>
 
-  return (
+  return <>
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-3 sm:gap-3 md:px-6">
-        <MobileNavigationButton />
-        <Link to={paths.list} className="grid size-9 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-surface-high hover:text-ink" aria-label={t('automation.back')} title={t('automation.back')}>
-          <ArrowLeft size={17} />
-        </Link>
+        <NavColumnUnfoldButton />
+        <BackLink to={paths.list} label={t('automation.back')} />
         <CalendarClock size={19} className="hidden shrink-0 text-ink-faint sm:block" />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-base font-semibold">{t('schedule.title')}</h1>
           {project || task.projectId === null ? <p className="truncate text-xs text-ink-faint">{project?.name ?? t('schedule.personal.one')}</p> : null}
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+      <ScrollArea memory={paths.task(task.id)} contentClassName="p-4 md:p-6">
         <ul className="mx-auto flex max-w-3xl flex-col gap-3">
-          <TaskCard task={task} standalone onEdit={() => setEditing(true)} onDeleted={() => navigate(paths.list, { replace: true })} />
+          <TaskCard task={task} standalone onEdit={() => setEditing(true)} onDeleted={leave} />
         </ul>
-      </div>
-      {editing && (project || task.projectId === null) ? (
-        <ScheduleDialog key={task.id} project={project ?? null} task={task} onClose={() => setEditing(false)} />
-      ) : null}
+      </ScrollArea>
     </div>
-  )
+    {form}
+  </>
 }

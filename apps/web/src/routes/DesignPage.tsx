@@ -1,8 +1,10 @@
 import { Bot, Droplet, GitBranch, Globe, Lock, Search, Send, Sparkles, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { AppearanceControls } from '../components/AppearanceControls'
+import { PhoneKit } from '../components/PhoneKit'
 import { resolveToken, useAppearance } from '../lib/appearance'
 import { useTranslate } from '../lib/i18n'
+import { usePhoneLayout } from '../lib/viewport'
 import {
   Badge,
   Banner,
@@ -46,6 +48,10 @@ const AGENTS: SelectOption<string>[] = [
 ]
 
 export function DesignPage() {
+  return usePhoneLayout() ? <PhoneKit /> : <Catalog />
+}
+
+function Catalog() {
   const t = useTranslate()
   const [agent, setAgent] = useState('claude')
   const [text, setText] = useState('')

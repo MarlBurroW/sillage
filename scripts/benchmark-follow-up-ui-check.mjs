@@ -171,7 +171,12 @@ async function scenario(page, base, profile, phone) {
   await page.keyboard.press('Escape')
 
   // Sharing offers the comments, off by default.
-  await page.getByRole('button', { name: /Partager/ }).first().click()
+  // A phone keeps it behind « ⋯ » with the rest of what one does to a benchmark.
+  const more = page.locator('[data-benchmark-more]')
+  if (await more.isVisible()) {
+    await more.click()
+    await page.getByRole('menuitem', { name: /Partager/ }).click()
+  } else await page.getByRole('button', { name: /Partager/ }).first().click()
   const commentsOption = page.getByRole('switch', { name: 'Tes commentaires' })
   await commentsOption.waitFor()
   assert.equal(await commentsOption.getAttribute('aria-checked'), 'false')

@@ -1,11 +1,12 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { Plus, Scissors, X, ExternalLink } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type { ExportField, ExportFinding, ExportRenderRequest } from '@sillage/protocol'
 import { exportImageUrl } from '../../../lib/conversation-export'
 import { maskedExcerpt, phraseMasks } from '../../../lib/export-review'
 import { useTranslate } from '../../../lib/i18n'
+import { fieldAttributes } from '../../../lib/field-kind'
 import { Button, Field, IconButton, cx } from '../../ui'
+import * as Sheet from '../../ui/Sheet'
 import { CheckField, ExportTabs, textareaClass } from './controls'
 import { ImageViewer } from '../ImageViewer'
 type Manual = ExportRenderRequest['manual']
@@ -116,7 +117,7 @@ function ManualRedaction({ field, manual, setManual }: { field: ExportField; man
     <summary className="min-h-9 cursor-pointer text-ink-soft">{t('export.privacy.showText')}{selected.length ? ' (' + selected.length + ')' : ''}</summary>
     {open && <div className="space-y-2 pt-2">
       <p className="text-xs text-ink-faint">{t('export.privacy.manual')}</p>
-      <textarea ref={textarea} readOnly value={field.text} aria-label={t('export.privacy.original')} className={cx(textareaClass, 'min-h-44 font-mono text-xs')}
+      <textarea {...fieldAttributes('code')} ref={textarea} readOnly value={field.text} aria-label={t('export.privacy.original')} className={cx(textareaClass, 'min-h-44 font-mono text-xs')}
         onSelect={() => setSelection({ start: textarea.current?.selectionStart ?? 0, end: textarea.current?.selectionEnd ?? 0 })} />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" icon={<Scissors size={14} />} disabled={selection.end <= selection.start}
@@ -138,21 +139,20 @@ function PhraseDialog({ fields, manual, setManual, onClose }: { fields: ExportFi
   const [phrase, setPhrase] = useState('')
   const matches = useMemo(() => phraseMasks(fields, phrase, manual), [fields, phrase, manual])
   const tooMany = matches.length + manual.length > 10_000
-  return <Dialog.Root open onOpenChange={open => { if (!open) onClose() }}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
-      <Dialog.Content className="surface fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[min(30rem,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg border border-line p-5 shadow-pop">
-        <Dialog.Title className="font-semibold">{t('export.privacy.addPhrase')}</Dialog.Title>
-        <Dialog.Description className="text-sm leading-relaxed text-ink-soft">{t('export.privacy.phraseHint')}</Dialog.Description>
-        <form onSubmit={event => { event.preventDefault(); if (matches.length && !tooMany) { setManual([...manual, ...matches]); onClose() } }} className="flex flex-col gap-3">
-          <Field label={t('export.privacy.phrase')} value={phrase} maxLength={5000} onChange={event => setPhrase(event.target.value)} autoComplete="off" />
-          <p role="status" className="text-xs text-ink-faint">{t(tooMany ? 'export.privacy.tooMany' : 'export.privacy.matches', { count: matches.length })}</p>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={onClose}>{t('export.cancel')}</Button>
-            <Button type="submit" disabled={!matches.length || tooMany}>{t('export.privacy.applyPhrase')}</Button>
-          </div>
-        </form>
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>
+  return <Sheet.Root open onOpenChange={open => { if (!open) onClose() }}>
+    <Sheet.Content width="30rem" initialFocus="field">
+      <Sheet.Header title={t('export.privacy.addPhrase')} />
+      <form onSubmit={event => { event.preventDefault(); if (matches.length && !tooMany) { setManual([...manual, ...matches]); onClose() } }} className="flex min-h-0 flex-auto flex-col">
+        <Sheet.Body className="flex flex-col gap-3">
+          <Sheet.Description className="text-sm leading-relaxed text-ink-soft">{t('export.privacy.phraseHint')}</Sheet.Description>
+        <Field label={t('export.privacy.phrase')} kind="code" value={phrase} maxLength={5000} onChange={event => setPhrase(event.target.value)} autoComplete="off" />
+        <p role="status" className="text-xs text-ink-faint">{t(tooMany ? 'export.privacy.tooMany' : 'export.privacy.matches', { count: matches.length })}</p>
+        </Sheet.Body>
+        <Sheet.Footer>
+          <Button type="button" variant="ghost" onClick={onClose}>{t('export.cancel')}</Button>
+          <Button type="submit" disabled={!matches.length || tooMany}>{t('export.privacy.applyPhrase')}</Button>
+        </Sheet.Footer>
+      </form>
+    </Sheet.Content>
+  </Sheet.Root>
 }

@@ -99,10 +99,10 @@ export function useReviewRequest(): ReviewTarget | null {
  * One action wherever a change shows: open its guide, or offer to have one written. Null where it
  * would lead nowhere: a personal discussion, the Git feature off, a reader with no guide to open.
  */
-export function useReviewAction(conversation: ConversationDto): (target: ReviewTarget) => { guide: ReviewGuideDto | null; open: () => void } | null {
-  const available = useFeature('git') && conversation.projectId !== null
+export function useReviewAction(conversation: ConversationDto | null): (target: ReviewTarget) => { guide: ReviewGuideDto | null; open: () => void } | null {
+  const available = useFeature('git') && Boolean(conversation?.projectId)
   const { data } = useReviewGuides(conversation)
-  const { isOwner } = conversation
+  const isOwner = conversation?.isOwner ?? false
   return useCallback((target) => {
     const guide = guideOf(data, target)
     if (!available || (!guide && !isOwner)) return null

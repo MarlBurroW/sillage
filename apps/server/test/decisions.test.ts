@@ -29,6 +29,7 @@ import { DecisionService } from '../src/decisions/service.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerDecisionRoutes } from '../src/http/routes/decisions.js'
 import { Notifications, type OutgoingNotification } from '../src/notifications/dispatcher.js'
+import { waitingCount } from '../src/notifications/waiting.js'
 import type { PushService } from '../src/push/push-service.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -133,7 +134,6 @@ test('decisions: offered only to allowed autonomous sessions, one at a time, ans
   const announced = dispatched.at(-1)!
   assert.equal(announced.userId, 'owner')
   assert.equal(announced.notification.kind, 'decision')
-  assert.equal(announced.notification.push.badge, 1)
   assert.deepEqual(announced.notification.toast, { kind: 'decision', decisionId: row.id, question: 'Push the fix to main?', sourceLabel: 'Veille Codex', sourceKind: 'schedule', projectName: 'Nimbus' })
 
   assert.equal((await ask(TASK_SESSION, 'request_decision', { question: 'Another one?' })).isError, true, 'One pending at a time')
@@ -268,7 +268,7 @@ test('les anciennes propositions de nettoyage se retirent sans action, les déci
       ...(status === 'answered' ? { answerOption: 'keep', resolvedAt: now, deliveredAt: now } : {}),
     }).run()
   }
-  assert.equal(service.pendingCount('owner'), 1, 'Le badge compte seulement les demandes des agents')
+  assert.equal(waitingCount(db, 'owner'), 1, 'Le badge compte seulement les demandes des agents')
   const notificationsBefore = dispatched.length
   const changesBefore = changed.length
   await service.tick()

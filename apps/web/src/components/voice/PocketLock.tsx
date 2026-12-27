@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { haptic } from '../../lib/haptics'
 import { useTranslate } from '../../lib/i18n'
 import { cx } from '../ui'
 
@@ -36,7 +37,7 @@ export function PocketLock({ onUnlock }: { onUnlock: () => void }) {
   useEffect(() => {
     if (!holding) return
     const timer = setTimeout(() => {
-      navigator.vibrate?.(30)
+      haptic('unlock')
       unlock.current()
     }, HOLD_MS)
     return () => clearTimeout(timer)
@@ -46,6 +47,8 @@ export function PocketLock({ onUnlock }: { onUnlock: () => void }) {
     <div
       ref={root}
       data-voice="pocket"
+      // Dimmed under the finger like a button, the cover would let the page through.
+      data-press="none"
       role="button"
       tabIndex={0}
       aria-label={t('voice.pocket.unlock')}

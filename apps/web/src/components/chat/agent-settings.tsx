@@ -220,7 +220,8 @@ export function useAgentSettings({
     summary: model?.summary ?? NO_SUMMARY,
     mcp,
     mcpPanel,
-    catalogError,
+    // Lost by the network, the list is asked for again as soon as the server is back: nothing to say yet.
+    catalogError: catalogError instanceof TypeError && catalogFetching ? null : catalogError,
     refreshCatalog,
   }
 }

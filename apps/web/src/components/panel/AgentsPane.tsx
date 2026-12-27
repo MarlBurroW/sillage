@@ -1,9 +1,9 @@
-import { applyFollow, followAfterScroll, useThreadLayout } from '../../lib/use-thread-layout'
+import { ThreadScrollContext, useThreadScroll } from '../../lib/use-thread-scroll'
 import { PanelEmptyState } from './PanelEmptyState'
 import { TooltipButton } from '../ui/Tooltip'
 import type { AgentKind } from '@sillage/protocol'
 import { ArrowLeft, Bot, ChevronRight, Radio, Square, SquareTerminal, Target, Waves } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useMemo, useState, type ReactNode } from 'react'
 import { useAgentCapabilities } from '../../lib/agents'
 import { parseAnsi } from '../../lib/ansi'
 import { AnsiText } from '../AnsiText'
@@ -25,7 +25,8 @@ import { useThinkingShown } from '../../lib/thinking-display'
 import { ChatThread } from '../chat/ChatThread'
 import { TurnActivity } from '../chat/TurnActivity'
 import { SubAgentRow } from '../chat/SubAgentRow'
-import { EmptyState, cx } from '../ui'
+import { PanelPage, usePhonePanel } from '../phone/PanelPage'
+import { ClampedBlock, EmptyState, Screen, ScreenHeader, cx } from '../ui'
 import { WorkflowPhases, workflowAgentDetails } from './WorkflowPhases'
 
 /**
@@ -80,16 +81,18 @@ export function AgentsPane({
 
   if (agents.length === 0 && background.length === 0) {
     return (
-      <PanelEmptyState>
-        <EmptyState
-          title={t('subagent.pane.empty.title')}
-          description={t('subagent.pane.empty.description')}
-        />
-      </PanelEmptyState>
+      <PanelPage title={t('panel.tab.agents')} earlier>
+        <PanelEmptyState>
+          <EmptyState
+            title={t('subagent.pane.empty.title')}
+            description={t('subagent.pane.empty.description')}
+          />
+        </PanelEmptyState>
+      </PanelPage>
     )
   }
 
-  return <AgentsList conversationId={conversationId} agent={agent} agents={agents} background={background} />
+  return <PanelPage title={t('panel.tab.agents')} earlier><AgentsList conversationId={conversationId} agent={agent} agents={agents} background={background} /></PanelPage>
 }
 
 type BackgroundFamily = 'workflow' | 'shell' | 'subagent' | 'monitor' | 'goal'
@@ -162,7 +165,7 @@ function AgentsList({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2 phone:gap-2 phone:p-3">
       {tree.background.length > 0 ? (
         <section className="mb-1 flex flex-col gap-1">
           <h2 className="px-1 text-[0.6875rem] font-medium uppercase tracking-wide text-ink-faint">
@@ -230,13 +233,13 @@ function BackgroundRow({ task, rows }: { task: BackgroundWork; rows: BackgroundR
         {family ? KIND_ICONS[family] : <Waves size={13} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-xs text-ink">{task.description}</span>
-        <span className="block truncate text-[0.6875rem] text-ink-faint">{subtitle}</span>
+        <span className="block truncate text-xs text-ink phone:type-15">{task.description}</span>
+        <span className="block truncate text-[0.6875rem] text-ink-faint phone:type-12">{subtitle}</span>
       </span>
     </>
   )
   return (
-    <div className="flex flex-col gap-1.5 rounded-md border border-line bg-surface-high px-2 py-1.5">
+    <div className="flex flex-col gap-1.5 rounded-md border border-line bg-surface-high px-2 py-1.5 phone:rounded-[14px] phone:px-3.5 phone:py-2.5">
       <div className="flex items-center gap-2">
         {readable ? (
           <button
@@ -270,7 +273,7 @@ function BackgroundRow({ task, rows }: { task: BackgroundWork; rows: BackgroundR
             disabled={rows.stopping.has(task.id)}
             title={t(family === 'goal' ? 'panel.background.pauseGoal' : 'panel.background.stop')}
             aria-label={t(family === 'goal' ? 'panel.background.pauseGoal' : 'panel.background.stop')}
-            className="shrink-0 rounded p-1 text-ink-faint transition-colors hover:bg-surface hover:text-critical disabled:cursor-default disabled:opacity-40"
+            className="hit shrink-0 rounded p-1 text-ink-faint transition-colors hover:bg-surface hover:text-critical disabled:cursor-default disabled:opacity-40"
           >
             <Square size={11} fill="currentColor" />
           </TooltipButton>
@@ -281,7 +284,7 @@ function BackgroundRow({ task, rows }: { task: BackgroundWork; rows: BackgroundR
           <WorkflowPhases progress={task.workflow} onOpenAgent={showWorkflowAgent} />
         </div>
       ) : null}
-      {expanded ? <BackgroundOutput conversationId={rows.conversationId} taskId={task.id} command={task.command} /> : null}
+      {expanded ? <BackgroundOutput conversationId={rows.conversationId} taskId={task.id} title={task.command ?? task.description} command={task.command} /> : null}
     </div>
   )
 }
@@ -295,16 +298,16 @@ function BackgroundRow({ task, rows }: { task: BackgroundWork; rows: BackgroundR
 function BackgroundOutput({
   conversationId,
   taskId,
+  title,
   command,
 }: {
   conversationId: string
   taskId: string
+  title: string
   command: string | null
 }) {
   const t = useTranslate()
   const { data, isError, isPending } = useBackgroundTaskOutput(conversationId, taskId, true)
-  const scroller = useRef<HTMLDivElement>(null)
-  const following = useRef(true)
   const lines = useMemo(() => {
     if (!data) return []
     const parsed = parseAnsi(data.output)
@@ -312,15 +315,6 @@ function BackgroundOutput({
     while (parsed.length > 0 && parsed[parsed.length - 1]!.length === 0) parsed.pop()
     return parsed
   }, [data])
-
-  useLayoutEffect(() => {
-    const node = scroller.current
-    if (node && following.current) node.scrollTop = node.scrollHeight
-  }, [lines])
-  // A fresh row starts at the end, whatever the previous one left behind.
-  useEffect(() => {
-    following.current = true
-  }, [taskId])
 
   let status: string | null = null
   if (isError) status = t('panel.background.output.unavailable')
@@ -335,14 +329,8 @@ function BackgroundOutput({
           <span className="truncate">{command}</span>
         </div>
       ) : null}
-      <div
-        ref={scroller}
-        onScroll={(event) => {
-          const node = event.currentTarget
-          following.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8
-        }}
-        className="max-h-80 overflow-auto px-2 py-1.5"
-      >
+      {/* A fresh row starts at the end, whatever the previous one left behind. */}
+      <ClampedBlock key={taskId} tail max="20rem" title={title} className="px-2 py-1.5">
         {data?.truncated ? (
           // The tail is what the CLI keeps: the cut is above, so say so where it happens.
           <p className="mb-1 select-none text-ink-faint">
@@ -365,7 +353,7 @@ function BackgroundOutput({
             />
           )}
         </pre>
-      </div>
+      </ClampedBlock>
     </div>
   )
 }
@@ -392,7 +380,7 @@ function SubAgentThread({
   const rows = useMemo(() => buildRows(agent.items, agent.id, running, thinkingShown), [agent.items, agent.id, running, thinkingShown])
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <ThreadPage>
       <PaneHeader
         onBack={onBack}
         icon={<Bot size={14} className={cx('shrink-0', running ? 'text-accent' : 'text-ink-faint')} />}
@@ -403,7 +391,7 @@ function SubAgentThread({
       >
         {/* Subagent tokens appear nowhere else: turn usage includes only the main agent. */}
         {agent.totalTokens > 0 ? (
-          <span className="shrink-0 text-[0.6875rem] tabular-nums text-ink-faint">
+          <span className="shrink-0 text-[0.6875rem] tabular-nums text-ink-faint phone:type-12">
             {t('subagent.tokens', { count: formatTokens(agent.totalTokens) })}
           </span>
         ) : null}
@@ -415,7 +403,7 @@ function SubAgentThread({
             disabled={stopping.has(agent.taskId)}
             title={t('subagent.pane.stop')}
             aria-label={t('subagent.pane.stop')}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-surface hover:text-critical disabled:cursor-default disabled:opacity-40"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-surface hover:text-critical disabled:cursor-default disabled:opacity-40 phone:size-11 phone:[&>svg]:size-4"
           >
             <Square size={12} fill="currentColor" />
           </TooltipButton>
@@ -423,21 +411,17 @@ function SubAgentThread({
       </PaneHeader>
 
       <FollowedThread>
-        {(following) => (
-          <>
-            {rows.length === 0 ? (
-              <p className="text-xs text-ink-faint">
-                {/* CLI streams subagent work; there is nothing to show before its first output. */}
-                {running ? t('subagent.pane.starting') : t('subagent.pane.silent')}
-              </p>
-            ) : (
-              <ChatThread rows={rows} conversationId={conversationId} mayCollapseTools={following} />
-            )}
-            {running && rows.length > 0 ? <TurnActivity label={agent.activity ?? t('message.thinking.label')} /> : null}
-          </>
+        {rows.length === 0 ? (
+          <p className="text-xs text-ink-faint">
+            {/* CLI streams subagent work; there is nothing to show before its first output. */}
+            {running ? t('subagent.pane.starting') : t('subagent.pane.silent')}
+          </p>
+        ) : (
+          <ChatThread rows={rows} conversationId={conversationId} turnRunning={running} />
         )}
+        {running && rows.length > 0 ? <TurnActivity label={agent.activity ?? t('message.thinking.label')} /> : null}
       </FollowedThread>
-    </div>
+    </ThreadPage>
   )
 }
 
@@ -449,14 +433,14 @@ function WorkflowView({ task, onBack }: { task: TaskState | null; onBack: () => 
   const t = useTranslate()
   if (!task?.workflow) {
     return (
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <ThreadPage>
         <PaneHeader onBack={onBack} icon={<Waves size={14} className="shrink-0 text-ink-faint" />} title={t('panel.workflow.gone')} subtitle="" />
-      </div>
+      </ThreadPage>
     )
   }
   const state = task.done ? t(`toolcall.workflow.ended.${task.outcome ?? 'completed'}`) : t('panel.workflow.agent.running')
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <ThreadPage>
       <PaneHeader
         onBack={onBack}
         icon={<Waves size={14} className={cx('shrink-0', task.done ? 'text-ink-faint' : 'text-accent')} />}
@@ -466,7 +450,7 @@ function WorkflowView({ task, onBack }: { task: TaskState | null; onBack: () => 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         <WorkflowPhases progress={task.workflow} ended={task.done} onOpenAgent={showWorkflowAgent} />
       </div>
-    </div>
+    </ThreadPage>
   )
 }
 
@@ -514,7 +498,7 @@ function WorkflowAgentThread({
   else body = null
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <ThreadPage>
       <PaneHeader
         onBack={onBack}
         backLabel={backLabel}
@@ -523,23 +507,24 @@ function WorkflowAgentThread({
         subtitle={details}
       />
       <FollowedThread>
-        {(following) => (
-          <>
-            {data && data.earlier > 0 ? (
-              <button type="button" onClick={() => setLimit(limit + WORKFLOW_THREAD_PAGE)} className="self-center text-[0.6875rem] text-ink-faint hover:text-accent">
-                {t('panel.workflow.thread.earlier', { count: data.earlier })}
-              </button>
-            ) : null}
-            {body ?? <ChatThread rows={rows} conversationId={conversationId} mayCollapseTools={following} />}
-            {agent?.state === 'error' && agent.error ? <p className="text-xs sg-notice sg-notice-critical sg-notice-message">{agent.error}</p> : null}
-            {running && rows.length > 0 ? (
-              <TurnActivity label={agent?.lastTool ? t('activity.toolRunning', { name: agent.lastTool }) : t('message.thinking.label')} />
-            ) : null}
-          </>
-        )}
+        {data && data.earlier > 0 ? (
+          <button type="button" onClick={() => setLimit(limit + WORKFLOW_THREAD_PAGE)} className="self-center text-[0.6875rem] text-ink-faint hover:text-accent">
+            {t('panel.workflow.thread.earlier', { count: data.earlier })}
+          </button>
+        ) : null}
+        {body ?? <ChatThread rows={rows} conversationId={conversationId} turnRunning={running} />}
+        {agent?.state === 'error' && agent.error ? <p className="text-xs sg-notice sg-notice-critical sg-notice-message">{agent.error}</p> : null}
+        {running && rows.length > 0 ? (
+          <TurnActivity label={agent?.lastTool ? t('activity.toolRunning', { name: agent.lastTool }) : t('message.thinking.label')} />
+        ) : null}
       </FollowedThread>
-    </div>
+    </ThreadPage>
   )
+}
+
+/** One thread, over the list it was opened from: a screen of its own on a phone. */
+function ThreadPage({ children }: { children: ReactNode }) {
+  return usePhonePanel() ? <Screen>{children}</Screen> : <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
 }
 
 /** Back button, icon and two lines: the head every thread of the pane shares. */
@@ -563,6 +548,12 @@ function PaneHeader({
   children?: ReactNode
 }) {
   const t = useTranslate()
+  // On a phone the way back also knows where the thread was opened from.
+  const panel = usePhonePanel()
+  if (panel) {
+    return <ScreenHeader flow lined title={title} detail={subtitle ? <span className="truncate" title={subtitleTitle ?? undefined}>{subtitle}</span> : null}
+      mark={<span className="[&>svg]:size-5">{icon}</span>} back={panel.back} actions={children} />
+  }
   return (
     <div className="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1.5">
       <TooltipButton
@@ -589,16 +580,18 @@ function PaneHeader({
  * Scrolling thread that follows its end until the reader scrolls up, like the conversation.
  * Exported for test:thread-scroll-ui, which runs it through the conversation's races.
  */
-export function FollowedThread({ children }: { children: (following: boolean) => ReactNode }) {
+export function FollowedThread({ children }: { children: ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null)
-  const [following, setFollowing] = useState(true)
-  const lastTop = useRef(0)
-  useThreadLayout(scroller, following, lastTop)
+  const thread = useThreadScroll(48)
+  useLayoutEffect(() => {
+    if (scroller.current) thread.open(scroller.current, null)
+    return () => thread.close()
+  }, [thread])
   return (
-    <div ref={scroller} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3" onScroll={(event) => {
-      applyFollow(followAfterScroll(event.currentTarget, lastTop, 48), following, setFollowing)
-    }}>
-      <div className="flex flex-col gap-3">{children(following)}</div>
+    <div ref={scroller} data-thread-scroller className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3">
+      <div className="flex flex-col gap-3">
+        <ThreadScrollContext.Provider value={thread}>{children}</ThreadScrollContext.Provider>
+      </div>
     </div>
   )
 }

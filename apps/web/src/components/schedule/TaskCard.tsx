@@ -1,4 +1,4 @@
-import { ArrowUpRight, BellOff, ChevronRight, Clock3, Ellipsis, FlaskConical, History, Pause, Pencil, Play, ShieldAlert, SlidersHorizontal, Trash2, TriangleAlert, Webhook, Zap } from 'lucide-react'
+import { ArrowUpRight, BellOff, ChevronRight, Clock3, Ellipsis, FlaskConical, History, Pause, Pencil, Play, SlidersHorizontal, Trash2, TriangleAlert, Webhook, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { conversationPath, type ScheduledRunDto, type ScheduledTaskDto } from '@sillage/protocol'
@@ -11,18 +11,16 @@ import {
   SCHEDULE_STATE_TONES,
   type ScheduleState,
   describeCadence,
-  scheduleState,
   useAutomationPaths,
-  useDeleteSchedule,
-  useRunSchedule,
-  useUpdateSchedule,
 } from '../../lib/schedules'
 import { AgentIcon } from '../AgentIcon'
 import { NotificationMuteToggle } from '../notifications/NotificationMuteToggle'
-import { Badge, Banner, Button, ConfirmDialog, Fact, IconButton, Menu, MenuItem, MenuSeparator, Switch, cx } from '../ui'
+import { Badge, Button, ClampedBlock, Fact, IconButton, Menu, MenuItem, MenuSeparator, Switch, cx } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
-import { CheckApprovalDialog } from './CheckReview'
 import { RUN_STATUS, RunStrip } from './RunStrip'
+import { TaskDeletion } from './TaskDeletion'
+import { TaskNotices } from './TaskNotices'
+import { useTaskControls } from './use-task-controls'
 
 /**
  * A task with its facts, controls and run history: one per task on the automations list, alone on
@@ -37,25 +35,12 @@ export function TaskCard({ task, onEdit, standalone = false, onDeleted }: {
   onDeleted?: () => void
 }) {
   const t = useTranslate()
-  const update = useUpdateSchedule()
-  const run = useRunSchedule()
-  const remove = useDeleteSchedule()
+  const { state, check, running, starting, runNow, runWithoutCheck, canToggle, toggle, remove, error } = useTaskControls(task)
   const paths = useAutomationPaths()
   const [historyOpen, setHistoryOpen] = useState(standalone)
   const [detailsOpen, setDetailsOpen] = useState(standalone)
   const [confirming, setConfirming] = useState(false)
-  const [reviewing, setReviewing] = useState(false)
-  const state = scheduleState(task)
-  const runNow = () => run.mutate({ id: task.id })
-  const runWithoutCheck = () => run.mutate({ id: task.id, skipCheck: true })
-  // A finished one-time task needs a new date in the form before it can resume.
-  const canToggle = !update.isPending && state !== 'done'
-  const toggleEnabled = () => update.mutate({ id: task.id, enabled: !task.enabled })
-  const error = update.error ?? run.error ?? remove.error
-  const check = task.webhook ? null : task.check
   const webhook = task.webhook
-  // Newest first: the latest move is the one in effect. It stays up while its run is in the history.
-  const moved = task.runs.find((entry) => entry.modelAliasMoved)
 
   return (
     <li className={cx('surface @container flex min-w-0 flex-col gap-3 rounded-lg border border-line', standalone ? 'p-4' : 'px-3 py-2.5')} data-schedule={task.name}>
@@ -77,15 +62,15 @@ export function TaskCard({ task, onEdit, standalone = false, onDeleted }: {
                 </Link>
               </Tooltip>
             ) : state !== 'running' && (
-              <IconButton size="sm" label={t('schedule.action.runNow')} disabled={run.isPending} onClick={runNow}>
+              <IconButton size="sm" label={t('schedule.action.runNow')} disabled={starting} onClick={runNow}>
                 <Play size={16} />
               </IconButton>
             )}
-            <Switch label={t(task.enabled ? 'schedule.action.pause' : 'schedule.action.resume')} checked={task.enabled} disabled={!canToggle} onCheckedChange={toggleEnabled} />
+            <Switch label={t(task.enabled ? 'schedule.action.pause' : 'schedule.action.resume')} checked={task.enabled} disabled={!canToggle} onCheckedChange={toggle} />
             <Menu trigger={<IconButton size="sm" label={t('actions.more')}><Ellipsis size={17} /></IconButton>}>
               {!webhook && <MenuItem icon={<Pencil size={15} />} onSelect={onEdit}>{t('schedule.action.edit')}</MenuItem>}
               {check && (
-                <MenuItem icon={<FlaskConical size={15} />} disabled={run.isPending || state === 'running'} onSelect={runWithoutCheck}>
+                <MenuItem icon={<FlaskConical size={15} />} disabled={running} onSelect={runWithoutCheck}>
                   {t('schedule.action.runWithoutCheck')}
                 </MenuItem>
               )}
@@ -125,39 +110,13 @@ export function TaskCard({ task, onEdit, standalone = false, onDeleted }: {
             </Fact>
           </dl>
 
-          <p className="max-h-56 overflow-y-auto rounded-md bg-sunken px-3 py-2 text-xs wrap-anywhere whitespace-pre-wrap text-ink-soft">
+          <ClampedBlock max="14rem" title={task.name} className="rounded-md bg-sunken px-3 py-2 text-xs wrap-anywhere whitespace-pre-wrap text-ink-soft">
             {task.prompt}
-          </p>
+          </ClampedBlock>
         </>
       )}
 
-      {webhook?.trippedAt ? (
-        <Banner tone="caution">
-          {t('automation.tripped', { max: webhook.maxRunsPerHour, date: formatDayTime(webhook.trippedAt) })}
-        </Banner>
-      ) : null}
-      {moved?.modelAliasMoved ? (
-        <Banner tone="caution">
-          <span data-model-alias-banner={moved.modelAliasMoved.alias}>
-            {t('schedule.modelAliasMoved', {
-              date: formatDayTime(moved.startedAt),
-              alias: moved.modelAliasMoved.alias,
-              model: moved.modelAliasMoved.model,
-              previous: moved.modelAliasMoved.previous,
-            })}
-          </span>
-        </Banner>
-      ) : null}
-      {check && !check.approved ? (
-        <Banner tone="caution">
-          <span className="block font-medium">{t('schedule.check.pendingTitle')}</span>
-          <span className="block">{t('schedule.check.pending')}</span>
-          <Button className="mt-1.5" size="sm" variant="secondary" icon={<ShieldAlert size={14} />} onClick={() => setReviewing(true)}>
-            {t('schedule.check.review')}
-          </Button>
-        </Banner>
-      ) : null}
-      {error ? <Banner>{error.message}</Banner> : null}
+      <TaskNotices task={task} error={error} />
 
       {standalone && (
         <div className="flex flex-wrap items-center gap-1 border-t border-line pt-3">
@@ -165,7 +124,7 @@ export function TaskCard({ task, onEdit, standalone = false, onDeleted }: {
             variant="secondary"
             size="sm"
             icon={<Zap size={14} />}
-            disabled={run.isPending || state === 'running'}
+            disabled={running}
             onClick={runNow}
           >
             {t('schedule.action.runNow')}
@@ -176,7 +135,7 @@ export function TaskCard({ task, onEdit, standalone = false, onDeleted }: {
               variant="ghost"
               size="sm"
               icon={<FlaskConical size={14} />}
-              disabled={run.isPending || state === 'running'}
+              disabled={running}
               onClick={runWithoutCheck}
             >
               {t('schedule.action.runWithoutCheck')}
@@ -187,7 +146,7 @@ export function TaskCard({ task, onEdit, standalone = false, onDeleted }: {
             size="sm"
             icon={task.enabled ? <Pause size={14} /> : <Play size={14} />}
             disabled={!canToggle}
-            onClick={toggleEnabled}
+            onClick={toggle}
           >
             {t(task.enabled ? 'schedule.action.pause' : 'schedule.action.resume')}
           </Button>
@@ -230,21 +189,7 @@ export function TaskCard({ task, onEdit, standalone = false, onDeleted }: {
         </div>
       )}
 
-      {check && !check.approved ? (
-        <CheckApprovalDialog task={task} open={reviewing} onOpenChange={setReviewing} />
-      ) : null}
-
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t('schedule.delete.title', { name: task.name })}
-        confirmLabel={t('schedule.action.delete')}
-        tone="critical"
-        busy={remove.isPending}
-        onConfirm={() => remove.mutate(task.id, { onSettled: () => setConfirming(false), onSuccess: onDeleted })}
-      >
-        <p>{t('schedule.delete.body')}</p>
-      </ConfirmDialog>
+      <TaskDeletion task={task} remove={remove} open={confirming} onOpenChange={setConfirming} onDeleted={onDeleted} />
     </li>
   )
 }
@@ -295,7 +240,8 @@ function RunRow({ run, projectId }: { run: ScheduledRunDto; projectId: string | 
       {run.trigger === 'manual' ? <span className="shrink-0">{t('schedule.run.manual')}</span> : null}
       {/* Skipped by its script: “nothing to do”, not an anomaly like overlap. */}
       {run.status === 'skipped' && run.check ? <span className="shrink-0">{t('schedule.run.byCheck')}</span> : null}
-      {run.error ? <span className="min-w-0 truncate" title={run.check?.stdout || run.error}>{run.error}</span> : null}
+      {/* Under a finger there is no tooltip to read the rest in. */}
+      {run.error ? <span className="min-w-0 truncate pointer-coarse:line-clamp-4 pointer-coarse:basis-full pointer-coarse:pl-3.5 pointer-coarse:whitespace-normal pointer-coarse:wrap-anywhere" title={run.check?.stdout || run.error}>{run.error}</span> : null}
     </>
   )
   const className = 'flex min-h-9 min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded px-1 py-1 text-xs text-ink-faint'

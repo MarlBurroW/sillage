@@ -47,12 +47,12 @@ export function CliSettingsPage({ agent }: { agent: AgentKind }) {
       <SettingsHeader
         icon={<AgentIcon agent={agent} size={20} />}
         title={AGENT_LABELS[agent]}
-        description={description}
+        detail={description}
         badge={attention ? <Badge tone={cliNeedsUpdate(attention) ? 'caution' : 'neutral'}>{t(cliStatusKey(attention))}</Badge> : undefined}
       />
       <Tabs<CliSettingsTab>
         label={AGENT_LABELS[agent]}
-        pinned={false}
+        pinned="phone"
         value={tab}
         // General is the page's own address, the one cliSettingsPath writes.
         onChange={(next) => setParams(next === 'general' ? {} : { section: next }, { replace: true })}

@@ -119,20 +119,20 @@ export function ArchivingSettingsPage() {
         <div className="flex flex-col gap-2">
           <Field
             label={t('archiving.schedule.label')}
+            kind="code"
             error={human ? undefined : t('archiving.schedule.invalid')}
             value={schedule}
-            spellCheck={false}
             onChange={(event) => setSchedule(event.target.value)}
           />
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 phone:gap-2">
             {PRESETS.map((preset) => (
               <button
                 key={preset.schedule}
                 type="button"
                 onClick={() => setSchedule(preset.schedule)}
                 className={cx(
-                  'rounded-md border px-2 py-0.5 text-xs transition-colors',
+                  'rounded-md border px-2 py-0.5 text-xs transition-colors phone:min-h-9 phone:px-3 phone:text-sm',
                   preset.schedule === schedule
                     ? 'border-accent bg-accent-wash text-ink'
                     : 'border-line text-ink-faint hover:border-line-strong hover:text-ink-soft',

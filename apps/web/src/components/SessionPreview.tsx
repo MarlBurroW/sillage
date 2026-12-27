@@ -24,7 +24,7 @@ import { WORKTREE_STATE_TEXT, WorktreeStateIcon, type WorktreePreviewState } fro
 import { WorktreePullRequest } from './WorktreePullRequest'
 
 /** Keep Git details independent of navigation, including when opening them on a touch device. */
-export function SessionPreview({ conversation, metrics, signals, trigger, children, disabled = false, treeInRow = false }: {
+export function SessionPreview({ conversation, metrics, signals, trigger, children, disabled = false, treeInRow = false, ...controlled }: {
   conversation: ConversationDto
   metrics: ConversationMetrics
   signals: Signal[]
@@ -33,12 +33,17 @@ export function SessionPreview({ conversation, metrics, signals, trigger, childr
   disabled?: boolean
   /** The row already shows the worktree's glyph with its branch: the details button turns to ⓘ rather than repeat it. */
   treeInRow?: boolean
+  /** Lets the row's own menu open the details, where their button is out of sight. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const t = useTranslate()
   const narrow = useMediaQuery('(max-width: 767px)')
   const tree = useConversationWorktree(conversation)
   const git: WorktreePreviewState | null = tree ? worktreeDisplayState(tree) : conversation.worktreeId ? 'unknown' : null
-  const [pinned, setPinned] = useState(false)
+  const [own, setOwn] = useState(false)
+  const pinned = controlled.open ?? own
+  const setPinned = controlled.onOpenChange ?? setOwn
   const detailsButton = useRef<HTMLButtonElement>(null)
   const returningFocus = useRef(false)
   const label = t('shell.preview.open', { title: conversation.title })

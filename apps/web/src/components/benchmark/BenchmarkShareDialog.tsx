@@ -1,5 +1,4 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { Check, CircleSlash, Copy, Download, ExternalLink, Eye, Files, Link2, MonitorPlay, RefreshCw, Share2, X } from 'lucide-react'
+import { Check, CircleSlash, Copy, Download, ExternalLink, Eye, Files, Link2, MonitorPlay, RefreshCw, Share2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import {
   MAX_BENCHMARK_NAME_CHARS,
@@ -29,6 +28,7 @@ import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
 import { useCapability } from '../../lib/instance'
 import { AgentIcon } from '../AgentIcon'
 import { Banner, Button, ConfirmDialog, Field, IconButton, Segmented, Select, Switch, Tabs, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 
 const BLOCKER_LABELS: Record<BenchmarkExportBlocker, MessageKey> = {
   build: 'benchmark.share.blocked.build',
@@ -193,93 +193,80 @@ export default function BenchmarkShareDialog({ benchmark, onClose }: { benchmark
   )
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose() }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby="benchmark-share-description"
-          className="surface fixed inset-0 top-[var(--sg-window-bar,0px)] z-50 flex min-h-0 flex-col overflow-clip border-line shadow-pop sm:inset-x-[max(1.25rem,calc((100vw-1040px)/2))] sm:inset-y-6 sm:top-[calc(1.5rem+var(--sg-window-bar,0px))] sm:rounded-lg sm:border"
-          data-benchmark-share
-        >
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-6">
-            <div className="min-w-0">
-              <Dialog.Title className="flex items-center gap-2 text-base font-semibold"><Share2 size={18} className="text-accent" />{t('benchmark.share')}</Dialog.Title>
-              <Dialog.Description id="benchmark-share-description" className="mt-1 text-sm text-ink-faint">{t('benchmark.share.description')}</Dialog.Description>
-            </div>
-            <Dialog.Close asChild><IconButton label={t('common.close')}><X size={19} /></IconButton></Dialog.Close>
-          </div>
+    <Sheet.Root open onOpenChange={(open) => { if (!open) onClose() }}>
+      <Sheet.Content size="full" width="65rem" busy={publish.isPending} className="h-[calc(100dvh-3rem-var(--sg-window-bar,0px))] max-h-none" data-benchmark-share>
+        <Sheet.Header title={t('benchmark.share')} icon={<Share2 size={18} />} hint={t('benchmark.share.description')} />
 
-          {/* No top padding above pinned tabs: what scrolls under them would show through it. */}
-          <div className={cx('min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-6', publicSharing ? null : 'pt-4')}>
-            {publicSharing ? (
-              <Tabs label={t('benchmark.share')} value={tab} onChange={setTab} tabs={[
-                { value: 'page', label: t('benchmark.share.tab.page') },
-                { value: 'links', label: t('benchmark.share.tab.links', { count: links.length }) },
-              ]}>
-                {tab === 'page' ? page : <Links benchmark={benchmark} links={links} pending={state.isPending} />}
-              </Tabs>
-            ) : page}
-          </div>
+        {/* No top padding above pinned tabs: what scrolls under them would show through it. */}
+        <Sheet.Body className={cx('px-4 sm:px-6', publicSharing && 'pt-0')}>
+          {publicSharing ? (
+            <Tabs label={t('benchmark.share')} value={tab} onChange={setTab} tabs={[
+              { value: 'page', label: t('benchmark.share.tab.page') },
+              { value: 'links', label: t('benchmark.share.tab.links', { count: links.length }) },
+            ]}>
+              {tab === 'page' ? page : <Links benchmark={benchmark} links={links} pending={state.isPending} />}
+            </Tabs>
+          ) : page}
+        </Sheet.Body>
 
-          {tab === 'page' ? (
-            <div className="flex shrink-0 flex-col gap-3 border-t border-line px-4 py-3 sm:px-6">
-              {publish.error ? <Banner>{publish.error.message}</Banner> : null}
-              {published?.url ? <PublishedLink url={published.url} /> : null}
-              {publicSharing && state.data && !state.data.canPublish ? <Banner tone="info">{t('benchmark.share.needsAddress')}</Banner> : null}
-              <div className="flex flex-wrap items-end justify-end gap-2">
-                <p className="mr-auto min-w-0 flex-1 basis-56 text-xs leading-relaxed text-ink-faint">
-                  {t(publicSharing ? 'benchmark.share.archiveHint' : 'benchmark.share.archiveOnly')}
-                </p>
-                {/* Rendered live over the run folders: what the link or the archive would show, before making them. */}
-                <Button size="sm" variant="secondary" icon={<Eye size={15} />} disabled={!titled} onClick={() => openPagePreview(benchmark.id, cleaned)} title={t('benchmark.share.previewHint')} data-share-preview>
-                  {t('benchmark.share.preview')}
-                </Button>
-                <Button size="sm" variant="secondary" icon={<MonitorPlay size={15} />} disabled={!titled} onClick={() => openSlides(benchmark.id, cleaned)} title={t('benchmark.page.presentHint')} data-share-present>
-                  {t('benchmark.page.present')}
-                </Button>
-                {/* A plain link: the browser streams the archive to disk without holding it in memory. */}
-                <a
-                  href={ready ? benchmarkArchiveUrl(benchmark.id, cleaned) : undefined}
-                  aria-disabled={!ready}
-                  className={cx(
-                    'inline-flex h-11 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap md:h-9 pointer-coarse:h-11',
-                    !ready && 'pointer-events-none opacity-45',
-                    canPublish ? 'surface border border-line text-ink transition-colors hover:border-line-strong' : 'sg-primary',
+        {tab === 'page' ? (
+          <Sheet.Footer className="flex-col items-stretch gap-3 px-4 sm:px-6">
+            {publish.error ? <Banner>{publish.error.message}</Banner> : null}
+            {published?.url ? <PublishedLink url={published.url} /> : null}
+            {publicSharing && state.data && !state.data.canPublish ? <Banner tone="info">{t('benchmark.share.needsAddress')}</Banner> : null}
+            <div className="flex flex-wrap items-end justify-end gap-2">
+              <p className="mr-auto min-w-0 flex-1 basis-56 text-xs leading-relaxed text-ink-faint">
+                {t(publicSharing ? 'benchmark.share.archiveHint' : 'benchmark.share.archiveOnly')}
+              </p>
+              {/* Rendered live over the run folders: what the link or the archive would show, before making them. */}
+              <Button size="sm" variant="secondary" icon={<Eye size={15} />} disabled={!titled} onClick={() => openPagePreview(benchmark.id, cleaned)} title={t('benchmark.share.previewHint')} data-share-preview>
+                {t('benchmark.share.preview')}
+              </Button>
+              <Button size="sm" variant="secondary" icon={<MonitorPlay size={15} />} disabled={!titled} onClick={() => openSlides(benchmark.id, cleaned)} title={t('benchmark.page.presentHint')} data-share-present>
+                {t('benchmark.page.present')}
+              </Button>
+              {/* A plain link: the browser streams the archive to disk without holding it in memory. */}
+              <a
+                href={ready ? benchmarkArchiveUrl(benchmark.id, cleaned) : undefined}
+                aria-disabled={!ready}
+                className={cx(
+                  'inline-flex h-11 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap md:h-9 pointer-coarse:h-11',
+                  !ready && 'pointer-events-none opacity-45',
+                  canPublish ? 'surface border border-line text-ink transition-colors hover:border-line-strong' : 'sg-primary',
+                )}
+                data-share-archive
+              >
+                <Download size={15} />{t('benchmark.share.archive')}
+              </a>
+              {canPublish ? <>
+                <Select
+                  className="w-40"
+                  value={expiry}
+                  onChange={setExpiry}
+                  options={[
+                    { value: '7', label: t('benchmark.share.expiry.7') },
+                    { value: '30', label: t('export.expiry.30') },
+                    { value: 'never', label: t('export.expiry.never') },
+                  ]}
+                />
+                <Button
+                  size="sm"
+                  icon={<Link2 size={15} />}
+                  busy={publish.isPending}
+                  disabled={!ready || shown === 0}
+                  onClick={() => publish.mutate(
+                    { ...cleaned, expiresAt: expiry === 'never' ? null : Date.now() + Number(expiry) * 86_400_000 },
+                    { onSuccess: setPublished },
                   )}
-                  data-share-archive
                 >
-                  <Download size={15} />{t('benchmark.share.archive')}
-                </a>
-                {canPublish ? <>
-                  <Select
-                    className="w-40"
-                    value={expiry}
-                    onChange={setExpiry}
-                    options={[
-                      { value: '7', label: t('benchmark.share.expiry.7') },
-                      { value: '30', label: t('export.expiry.30') },
-                      { value: 'never', label: t('export.expiry.never') },
-                    ]}
-                  />
-                  <Button
-                    size="sm"
-                    icon={<Link2 size={15} />}
-                    busy={publish.isPending}
-                    disabled={!ready || shown === 0}
-                    onClick={() => publish.mutate(
-                      { ...cleaned, expiresAt: expiry === 'never' ? null : Date.now() + Number(expiry) * 86_400_000 },
-                      { onSuccess: setPublished },
-                    )}
-                  >
-                    {t('benchmark.share.publish')}
-                  </Button>
-                </> : null}
-              </div>
+                  {t('benchmark.share.publish')}
+                </Button>
+              </> : null}
             </div>
-          ) : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </Sheet.Footer>
+        ) : null}
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 

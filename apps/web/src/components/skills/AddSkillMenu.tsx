@@ -5,7 +5,8 @@ import { skillDescriptionSchema, skillNameSchema, type LibrarySkillScope } from 
 import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { useCreateLibrarySkill, useImportLibrarySkill } from '../../lib/skill-library'
-import { Banner, Button, Menu, MenuItem } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Banner, Button, IconButton, Menu, MenuItem, ScreenButton } from '../ui'
 import { CatalogDialog } from './CatalogDialog'
 import { LocalSkillsDialog } from './LocalSkillsDialog'
 import { DescriptionField, NameField, SkillDialog } from './SkillDialog'
@@ -20,6 +21,8 @@ export function AddSkillMenu({ scope, projectId, onDiscover }: { scope: LibraryS
   const t = useTranslate()
   const navigate = useNavigate()
   const importSkill = useImportLibrarySkill()
+  const phone = usePhoneLayout()
+  const Trigger = scope === 'global' ? ScreenButton : IconButton
   const archiveInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
   const [creating, setCreating] = useState(false)
@@ -54,9 +57,12 @@ export function AddSkillMenu({ scope, projectId, onDiscover }: { scope: LibraryS
     <div className="flex flex-col items-end gap-2">
       <Menu
         trigger={
-          <Button size="sm" icon={<Plus size={15} />} busy={importSkill.isPending}>
-            {importSkill.isPending ? t('skills.add.importing') : t('skills.add.action')}
-          </Button>
+          // On a phone, the global library's stands in the bar, a project's beside the heading of its list.
+          phone
+            ? <Trigger label={t('skills.add.action')} aria-busy={importSkill.isPending || undefined} disabled={importSkill.isPending}><Plus size={scope === 'global' ? undefined : 15} /></Trigger>
+            : <Button size="sm" icon={<Plus size={15} />} busy={importSkill.isPending}>
+              {importSkill.isPending ? t('skills.add.importing') : t('skills.add.action')}
+            </Button>
         }
       >
         {onDiscover ? <MenuItem icon={<Library size={15} />} onSelect={onDiscover}>
@@ -83,7 +89,7 @@ export function AddSkillMenu({ scope, projectId, onDiscover }: { scope: LibraryS
       {/* React lacks webkitdirectory typing, so set the attribute manually. */}
       <input ref={folderInput} type="file" hidden onChange={picked} {...{ webkitdirectory: '' }} />
 
-      {importSkill.isError && renaming === null ? <Banner>{errorOf(importSkill.error)}</Banner> : null}
+      {importSkill.isError && renaming === null ? <div className={phone && scope === 'global' ? 'absolute inset-x-3 top-full' : undefined}><Banner>{errorOf(importSkill.error)}</Banner></div> : null}
 
       <NewSkillDialog open={creating} onClose={() => setCreating(false)} scope={scope} projectId={projectId} />
       <LocalSkillsDialog open={browsing} onClose={() => setBrowsing(false)} scope={scope} projectId={projectId} />

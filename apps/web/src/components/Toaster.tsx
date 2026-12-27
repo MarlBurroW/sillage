@@ -1,31 +1,50 @@
-import { FileText, X } from 'lucide-react'
-import { useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { FileText } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { useLocation } from 'react-router-dom'
 import type { InAppNotification, NotificationRecordRef } from '@sillage/protocol'
 import { useDecisions } from '../lib/decisions'
 import { useTranslate } from '../lib/i18n'
-import { dismissDecisionToasts, dismissToast, pushToast, useToasts } from '../lib/toasts'
+import { dismissDecisionToasts, dismissSaidBy, dismissToast, pushToast, saidBy, sessionOnScreen, useToasts } from '../lib/toasts'
+import { closeLayers } from '../lib/overlay-history'
+import { useJump } from '../lib/phone-nav'
+import { usePhoneLayout } from '../lib/viewport'
 import { wsClient } from '../lib/ws-client'
-import { Button, IconButton } from './ui'
+import { Button } from './ui'
 import { ActionRunToast } from './actions/ActionRunNotices'
 import { CardLaunchToast } from './board/CardLaunchToast'
 import { AppUpdatedToast } from './whats-new/AppUpdatedToast'
 import { describeNotification, openNotificationTarget } from './notifications/describe'
 import { NotificationActionButtons } from './notifications/NotificationActionButtons'
+import { UnsentToast } from './chat/UnsentToast'
 import { attachmentUrl } from './notifications/NotificationContent'
+import { leaveWith, ToastFrame, ToastPlaceContext } from './ToastFrame'
 
 /** Summarize beyond this count: screen-covering stacks are unreadable. */
 const VISIBLE = 2
+/** Long enough to read a banner; after that it folds, since it covers what the reader came for. */
+const READ_MS = 6_000
 
 /**
- * App toasts bottom-right on desktop, top on phones. Only actionable decisions, CLIs waiting
- * elsewhere and the end of action runs this tab launched belong here. Servers target visible tabs
- * and send system notifications to other devices.
+ * App toasts bottom-right on desktop, under the header on phones. Only actionable decisions, CLIs
+ * waiting elsewhere and the end of action runs this tab launched belong here. Servers target
+ * visible tabs and send system notifications to other devices.
+ *
+ * Out of the app's own layer, above every window: a request that arrives while a form is open can
+ * be answered, and answering it is not a press outside the form (`data-toaster`).
  */
-export function Toaster() {
+export function Toaster({ children }: {
+  /** The prompt to reload on a new version, which shares the place on phones. */
+  children?: ReactNode
+}) {
   const t = useTranslate()
-  const toasts = useToasts()
+  const all = useToasts()
+  const { pathname, search } = useLocation()
+  const session = sessionOnScreen(pathname, search)
+  const toasts = useMemo(() => all.filter((toast) => !saidBy(session, toast.notification)), [all, session])
+  const phone = usePhoneLayout()
   const { data: pending } = useDecisions('pending')
+  const tray = useRef<HTMLElement>(null)
 
   useEffect(() => wsClient.onNotify((notification, record) => pushToast(notification, { record })), [])
   // Remove decisions resolved elsewhere through tabs, phones, or deadlines.
@@ -33,88 +52,176 @@ export function Toaster() {
     if (pending) dismissDecisionToasts(new Set(pending.map((decision) => decision.id)))
   }, [pending])
 
-  if (toasts.length === 0) return null
-  const shown = toasts.slice(-VISIBLE).reverse()
-  const hidden = toasts.length - shown.length
+  // The server tells only who does not follow a session; one just opened may be told all the same.
+  useEffect(() => { if (session) dismissSaidBy(session) }, [all, session])
 
-  return (
-    <section
-      aria-label={t('toast.region')}
-      className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-50 flex flex-col gap-2 md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:w-[24rem]"
-    >
-      {shown.map((toast) =>
-        toast.notification.kind === 'actionRun' ? (
-          <ActionRunToast key={toast.id} id={toast.id} notice={toast.notification} />
-        ) : toast.notification.kind === 'cardLaunch' ? (
-          <CardLaunchToast key={toast.id} id={toast.id} notice={toast.notification} />
-        ) : toast.notification.kind === 'appUpdated' ? (
-          <AppUpdatedToast key={toast.id} id={toast.id} notice={toast.notification} />
-        ) : (
-          <ToastCard key={toast.id} id={toast.id} notification={toast.notification} record={toast.record} />
-        ),
-      )}
+  const newest = toasts.at(-1)
+  const { folded, onUnfold, onHeld } = useFolding(tray, phone && newest && !newest.passing ? `${newest.id} ${newest.at}` : null)
+  const place = useMemo(
+    () => ({ phone, folded, others: phone ? toasts.length - 1 : 0, onUnfold, onHeld }),
+    [phone, folded, toasts.length, onUnfold, onHeld],
+  )
+  const shown = toasts.slice(phone ? -1 : -VISIBLE).reverse()
+  const hidden = phone ? 0 : toasts.length - shown.length
+  useClosingUp(tray)
+  useUnderBar(tray, phone, newest?.id)
+
+  return createPortal(
+    <section ref={tray} data-toaster className="sg-tray" aria-label={toasts.length > 0 ? t('toast.region') : undefined}
+      // What keeps a modal window from hiding this from assistive technology; each toast announces itself.
+      aria-live="off">
+      {children}
+      <ToastPlaceContext.Provider value={place}>
+        {shown.map((toast) =>
+          toast.notification.kind === 'actionRun' ? (
+            <ActionRunToast key={toast.id} id={toast.id} notice={toast.notification} />
+          ) : toast.notification.kind === 'cardLaunch' ? (
+            <CardLaunchToast key={toast.id} id={toast.id} notice={toast.notification} />
+          ) : toast.notification.kind === 'appUpdated' ? (
+            <AppUpdatedToast key={toast.id} id={toast.id} notice={toast.notification} />
+          ) : toast.notification.kind === 'unsent' ? (
+            <UnsentToast key={toast.id} id={toast.id} notice={toast.notification} />
+          ) : (
+            <ToastCard key={toast.id} id={toast.id} notification={toast.notification} record={toast.record} />
+          ),
+        )}
+      </ToastPlaceContext.Provider>
       {hidden > 0 ? (
         <p className="surface pointer-events-auto rounded-lg border border-line px-3 py-2 text-xs text-ink-faint shadow-pop">
           {t('toast.more', { count: hidden })}
         </p>
       ) : null}
-    </section>
+    </section>,
+    document.body,
   )
+}
+
+/**
+ * On a phone a banner says its piece, then waits as a pill: it must stay until answered
+ * (lib/toasts.ts), and must not stay in the way. Opened again from the pill, it folds at the next
+ * touch elsewhere. `key` names the banner, null for one that leaves by itself.
+ */
+function useFolding(tray: RefObject<HTMLElement | null>, key: string | null) {
+  const [folded, setFolded] = useState(false)
+  const [reopened, setReopened] = useState(false)
+  const [held, setHeld] = useState(false)
+  // A new one unfolds the place, whatever was there.
+  const [known, setKnown] = useState(key)
+  if (key !== known) {
+    setKnown(key)
+    if (!reopened) setFolded(false)
+  }
+
+  useEffect(() => {
+    if (!key || folded || reopened || held) return
+    const timer = setTimeout(() => {
+      // Someone is on one of its buttons with a keyboard.
+      if (!tray.current?.contains(document.activeElement)) setFolded(true)
+    }, READ_MS)
+    return () => clearTimeout(timer)
+  }, [tray, key, folded, reopened, held])
+
+  useEffect(() => {
+    if (!reopened) return
+    const onPress = (event: PointerEvent) => {
+      if (event.target instanceof Node && tray.current?.contains(event.target)) return
+      setReopened(false)
+      setFolded(true)
+    }
+    document.addEventListener('pointerdown', onPress, { capture: true })
+    return () => document.removeEventListener('pointerdown', onPress, { capture: true })
+  }, [tray, reopened])
+
+  const onUnfold = useCallback(() => { setFolded(false); setReopened(true) }, [])
+  return { folded: key !== null && folded, onUnfold, onHeld: setHeld }
+}
+
+/**
+ * On a phone, right under the bar of the page, whatever its height: a conversation's holds two rows
+ * of buttons, which a banner must not cover.
+ */
+function useUnderBar(tray: RefObject<HTMLElement | null>, phone: boolean, newest: string | undefined) {
+  const { pathname } = useLocation()
+  useLayoutEffect(() => {
+    if (!phone) return void tray.current?.style.removeProperty('--tray-bar')
+    const measure = () => {
+      const bar = [...document.querySelectorAll('.app-main header')].map((node) => node.getBoundingClientRect())
+        .find(({ top, width, height }) => height > 0 && width > window.innerWidth / 2 && top < window.innerHeight / 8)
+      if (bar && bar.bottom < window.innerHeight / 3) tray.current?.style.setProperty('--tray-bar', `${bar.bottom}px`)
+      else tray.current?.style.removeProperty('--tray-bar')
+    }
+    measure()
+    // The page just opened may still be loading.
+    const later = setTimeout(measure, 500)
+    return () => clearTimeout(later)
+  }, [tray, phone, newest, pathname])
+}
+
+/** When one leaves, the others slide to their new place instead of jumping there. */
+function useClosingUp(tray: RefObject<HTMLElement | null>) {
+  const places = useRef(new Map<Element, number>())
+  useLayoutEffect(() => {
+    const node = tray.current
+    if (!node) return
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const next = new Map<Element, number>()
+    for (const toast of node.querySelectorAll<HTMLElement>(':scope > [data-toast]:not([data-leaving])')) {
+      const top = node.offsetTop + toast.offsetTop
+      const before = places.current.get(toast)
+      if (before !== undefined && before !== top && !still) {
+        toast.animate({ transform: [`translateY(${before - top}px)`, 'none'] }, { duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' })
+      }
+      next.set(toast, top)
+    }
+    places.current = next
+  })
 }
 
 function ToastCard({ id, notification, record }: { id: string; notification: InAppNotification; record?: NotificationRecordRef }) {
   const t = useTranslate()
-  const navigate = useNavigate()
+  const navigate = useJump()
   const view = describeNotification(notification, t, record?.id)
   // Facts from a newer server: the system notification and the history still carry its text.
   if (!view) return null
   const Icon = view.icon
   const thumbnail = record?.attachments?.find((file) => file.inlineImage)
   const firstFile = record?.attachments?.[0]
+  const open = () => leaveWith(id, () => openNotificationTarget(view.target, navigate), { page: 'to' in view.target })
+  // A decision with many options answers from its dialog: a toast is no place for a row of six.
+  const answers = record?.actions.length ? (
+    <NotificationActionButtons notificationId={record.id} actions={record.actions} result={null} resolved={false} maxReplies={3}
+      onActed={() => dismissToast(id)} onOpen={() => closeLayers(() => dismissToast(id))} />
+  ) : null
 
   return (
-    <div role="status" className="surface pointer-events-auto flex gap-3 rounded-xl border border-accent/40 p-3.5 shadow-pop">
-      <span className="mt-0.5 shrink-0 text-accent">
-        <Icon size={18} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium text-accent">{view.title}</p>
-        <p className="mt-0.5 line-clamp-2 text-sm font-medium text-ink">{view.headline}</p>
-        <p className="mt-0.5 truncate text-xs text-ink-faint">{view.detail}</p>
-        {/* The first file as a shortcut, an image shown: what a run produced is often the point.
-            The history holds the text and the other files. */}
-        {thumbnail ? (
-          <a href={attachmentUrl(thumbnail)} target="_blank" rel="noreferrer" className="mt-2 block w-fit">
-            <img src={attachmentUrl(thumbnail)} alt={thumbnail.filename} className="max-h-24 rounded-md border border-line object-contain" />
-          </a>
-        ) : firstFile ? (
-          <a href={attachmentUrl(firstFile)} target="_blank" rel="noreferrer" className="mt-2 flex w-fit max-w-full items-center gap-2 rounded-md border border-line bg-sunken px-2 py-1 text-xs hover:text-accent">
-            <FileText size={14} className="shrink-0 text-ink-faint" /><span className="truncate">{firstFile.filename}</span>
-          </a>
-        ) : null}
-        <div className="mt-2.5 flex flex-wrap items-start gap-2">
-          <Button
-            size="sm"
-            onClick={() => {
-              dismissToast(id)
-              openNotificationTarget(view.target, navigate)
-            }}
-          >
-            {view.openLabel}
-          </Button>
-          {/* A decision with many options answers from its dialog: a toast is no place for a row of six. */}
-          {record?.actions.length ? (
-            <NotificationActionButtons notificationId={record.id} actions={record.actions} result={null} resolved={false} maxReplies={3}
-              onActed={() => dismissToast(id)} onOpen={() => dismissToast(id)} />
-          ) : null}
-          <Button size="sm" variant="ghost" onClick={() => dismissToast(id)}>
-            {t('toast.later')}
-          </Button>
-        </div>
+    <ToastFrame
+      id={id}
+      icon={<Icon size={18} />}
+      title={view.title}
+      headline={view.headline}
+      detail={view.detail}
+      open={{ label: view.openLabel, run: open }}
+      thumbnail={thumbnail ? attachmentUrl(thumbnail) : null}
+      answers={answers}
+    >
+      {/* The first file as a shortcut, an image shown: what a run produced is often the point.
+          The history holds the text and the other files. */}
+      {thumbnail ? (
+        <a href={attachmentUrl(thumbnail)} target="_blank" rel="noreferrer" className="mt-2 block w-fit">
+          <img src={attachmentUrl(thumbnail)} alt={thumbnail.filename} className="max-h-24 rounded-md border border-line object-contain" />
+        </a>
+      ) : firstFile ? (
+        <a href={attachmentUrl(firstFile)} target="_blank" rel="noreferrer" className="mt-2 flex w-fit max-w-full items-center gap-2 rounded-md border border-line bg-sunken px-2 py-1 text-xs hover:text-accent">
+          <FileText size={14} className="shrink-0 text-ink-faint" /><span className="truncate">{firstFile.filename}</span>
+        </a>
+      ) : null}
+      <div className="mt-2.5 flex flex-wrap items-start gap-2">
+        <Button size="sm" onClick={open}>{view.openLabel}</Button>
+        {answers}
+        <Button size="sm" variant="ghost" onClick={() => dismissToast(id)}>
+          {t('toast.later')}
+        </Button>
       </div>
-      <IconButton size="sm" label={t('common.close')} onClick={() => dismissToast(id)}>
-        <X size={14} />
-      </IconButton>
-    </div>
+    </ToastFrame>
   )
 }

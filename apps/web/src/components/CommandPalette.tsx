@@ -2,10 +2,9 @@ import { toggleConcentration, useConcentration } from '../lib/concentration'
 import { toggleRadio, useRadio, useRadioStation } from '../lib/radio'
 import { useFeatures } from '../lib/features'
 import { toggleSounds, useSoundPrefs } from '../lib/sounds'
-import * as Dialog from '@radix-ui/react-dialog'
 import { Loader, Maximize2, Radio, Search, Ticket, Volume2, VolumeX, X } from 'lucide-react'
 import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useMatch, useNavigate } from 'react-router-dom'
+import { useMatch } from 'react-router-dom'
 import { newConversationPath, SEARCH_MIN_QUERY, sessionReference } from '@sillage/protocol'
 import type { ProjectActionDto } from '@sillage/protocol'
 import { useQueryClient } from '@tanstack/react-query'
@@ -24,6 +23,7 @@ import {
 } from '../lib/conversations'
 import { openDecision, useDecisions } from '../lib/decisions'
 import { focusEditorFile, useOpenPanelFile } from '../lib/editor-focus'
+import { fieldAttributes } from '../lib/field-kind'
 import { useTranslate } from '../lib/i18n'
 import { useInstance } from '../lib/instance'
 import { useMcpServers } from '../lib/mcp'
@@ -53,6 +53,9 @@ import {
   type ScopedPalette,
 } from '../lib/palette'
 import { setPanelOpen, setPanelTab, showTerminal, type PanelTab } from '../lib/panel'
+import { sessionsPath } from '../lib/back-target'
+import { useJump } from '../lib/phone-nav'
+import { usePhoneLayout } from '../lib/viewport'
 import { projectViewOf, projectViewPath } from '../lib/project-view'
 import { useProjects } from '../lib/projects'
 import { isUnread } from '../lib/reads'
@@ -85,7 +88,8 @@ import {
   StepToken,
   WidenRow,
 } from './palette/rows'
-import { IconButton, cx } from './ui'
+import { IconButton } from './ui'
+import * as Sheet from './ui/Sheet'
 import { useSetConversationTopic, useTopics } from '../lib/topics'
 import { queryKeys } from '../lib/query-keys'
 
@@ -156,7 +160,8 @@ export function CommandPalette({
   onOpenChange: (open: boolean) => void
 }) {
   const t = useTranslate()
-  const navigate = useNavigate()
+  const navigate = useJump()
+  const phone = usePhoneLayout()
   const queryClient = useQueryClient()
   const listId = useId()
   const list = useRef<HTMLDivElement>(null)
@@ -521,7 +526,8 @@ export function CommandPalette({
     const listed = layout(view.groups, expanded, view.fallback ? null : scopeId)
     if (notice?.item) {
       const item = notice.item
-      listed.unshift({ type: 'single', key: 'notice', rows: [{ type: 'hit', key: item.key, group: 'notice', hit: { item, score: 0, title: [], detail: [] } }] })
+      // Under a key of its own: the lists reread since may already show what was just made.
+      listed.unshift({ type: 'single', key: 'notice', rows: [{ type: 'hit', key: `notice:${item.key}`, group: 'notice', hit: { item, score: 0, title: [], detail: [] } }] })
     }
     // After the results and before the creations: a search that found nothing useful is one Enter
     // away from the other projects, and starting something new stays the last resort.
@@ -587,7 +593,8 @@ export function CommandPalette({
     if (target.type === 'navigate') {
       // The app's own address: a new tab in a browser, a new window in the desktop app.
       if (aside) window.open(target.to, '_blank')
-      else navigate(target.to)
+      // A phone has a page for what stands beside the others on a computer.
+      else navigate(phone && item.kind === 'project' && item.projectId ? sessionsPath(item.projectId) : target.to)
     } else if (target.type === 'run') target.run()
     else openFile(target.projectId, target.path)
   }
@@ -680,240 +687,241 @@ export function CommandPalette({
       : t('search.placeholder')
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          onKeyDown={onShortcut}
-          onEscapeKeyDown={(event) => {
-            // Escape answers the question in front: leave the step first, the palette next.
-            if (!step) return
-            event.preventDefault()
-            leaveStep()
-          }}
-          onCloseAutoFocus={(event) => {
-            const file = chosenFile.current
-            if (!file) return
-            chosenFile.current = null
-            event.preventDefault()
-            focusEditorFile(file.scope, file.path)
-          }}
-          className={cx(
-            'surface fixed z-50 flex flex-col overflow-hidden border-line shadow-pop',
-            'inset-0 border-0',
-            'sm:inset-auto sm:top-[12dvh] sm:left-1/2 sm:max-h-[76dvh] sm:w-[min(44rem,94vw)]',
-            'sm:-translate-x-1/2 sm:rounded-xl sm:border',
-          )}
+    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+      <Sheet.Content
+        aria-describedby={undefined}
+        size="full"
+        width="min(44rem, 94vw)"
+        // Opened to type in, and closed without a question: a search is not worth one.
+        initialFocus="field"
+        dirty={false}
+        onKeyDown={onShortcut}
+        onEscapeKeyDown={(event) => {
+          // Escape answers the question in front: leave the step first, the palette next.
+          if (!step) return
+          event.preventDefault()
+          leaveStep()
+        }}
+        onCloseAutoFocus={(event) => {
+          const file = chosenFile.current
+          if (!file) return
+          chosenFile.current = null
+          event.preventDefault()
+          focusEditorFile(file.scope, file.path)
+        }}
+        // The field stays where it is while the list under it grows and shrinks.
+        className="mt-[12dvh] mb-auto max-h-[min(76dvh,calc(var(--sg-sheet-room)-12dvh))]"
+      >
+        <Sheet.Title className="sr-only">{t('search.title')}</Sheet.Title>
+
+        <div data-sheet-handle className="flex shrink-0 items-center gap-2 border-b border-line px-3">
+          <Search size={16} className="shrink-0 text-ink-faint" />
+          {step ? (
+            <StepToken title={step.title} onLeave={leaveStep} />
+          ) : scopeProject ? (
+            <ScopeToken project={scopeProject} onRemove={leaveScope} />
+          ) : homeProject ? (
+            <ScopeOffer project={homeProject} onAdd={() => enterScope(homeProject.id, false)} />
+          ) : null}
+          <input
+            ref={input}
+            autoFocus
+            role="combobox"
+            aria-label={step ? step.title : t('search.dialog.label')}
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={rows.length ? `${listId}-${activeIndex}` : undefined}
+            value={query}
+            maxLength={200}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              // The outcome of the previous action belongs to the previous text.
+              setNotice(null)
+            }}
+            onKeyDown={onKeyDown}
+            {...fieldAttributes('search')}
+            enterKeyHint="go"
+            placeholder={placeholder}
+            className="h-12 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint"
+          />
+          {pending && typed ? <Loader size={15} className="shrink-0 animate-spin text-ink-faint" /> : null}
+
+          {/* Touch palettes fill the screen with no Escape or external backdrop; this button provides the exit. */}
+          <IconButton label={t('search.close')} className="roomy:hidden" onClick={() => onOpenChange(false)}>
+            <X size={18} />
+          </IconButton>
+        </div>
+
+        <div
+          ref={list}
+          id={listId}
+          role="listbox"
+          aria-label={t('search.results')}
+          data-lowers-keyboard
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-[max(0.375rem,var(--sg-safe-bottom))]"
         >
-          <Dialog.Title className="sr-only">{t('search.title')}</Dialog.Title>
+          {notice ? <NoticeLine text={notice.text} error={notice.error} /> : null}
+          {view.fallback && scopeProject ? (
+            <p role="status" className="px-2.5 pt-3 text-xs text-ink-faint">
+              {t('search.fallback', { name: scopeProject.name })}
+            </p>
+          ) : null}
+          {blocks.map((block, position) => {
+            if (block.type === 'single') {
+              const [row] = block.rows
+              const index = rows.indexOf(row)
+              const selected = row.key === active?.key
+              if (row.type === 'widen') {
+                return (
+                  <WidenRow
+                    key={block.key}
+                    id={`${listId}-${index}`}
+                    count={row.count}
+                    // Alone, it is the answer to the query rather than an afterthought below results.
+                    separated={position > 0}
+                    selected={selected}
+                    onHover={() => setActiveKey(row.key)}
+                    onSelect={() => choose(row)}
+                  />
+                )
+              }
+              if (row.type === 'action') {
+                return (
+                  <ActionRow
+                    key={block.key}
+                    id={`${listId}-${index}`}
+                    label={row.label}
+                    disabled={row.disabled}
+                    selected={selected}
+                    onSelect={() => choose(row)}
+                  />
+                )
+              }
+              return row.type === 'hit' ? (
+                <HitRow
+                  key={block.key}
+                  id={`${listId}-${index}`}
+                  hit={row.hit}
+                  selected={selected}
+                  onHover={() => setActiveKey(row.key)}
+                  onSelect={(aside) => choose(row, aside)}
+                />
+              ) : null
+            }
 
-          <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 pt-safe">
-            <Search size={16} className="shrink-0 text-ink-faint" />
-            {step ? (
-              <StepToken title={step.title} onLeave={leaveStep} />
-            ) : scopeProject ? (
-              <ScopeToken project={scopeProject} onRemove={leaveScope} />
-            ) : homeProject ? (
-              <ScopeOffer project={homeProject} onAdd={() => enterScope(homeProject.id, false)} />
-            ) : null}
-            <input
-              ref={input}
-              autoFocus
-              role="combobox"
-              aria-label={step ? step.title : t('search.dialog.label')}
-              aria-expanded="true"
-              aria-controls={listId}
-              aria-autocomplete="list"
-              aria-activedescendant={rows.length ? `${listId}-${activeIndex}` : undefined}
-              value={query}
-              maxLength={200}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                // The outcome of the previous action belongs to the previous text.
-                setNotice(null)
-              }}
-              onKeyDown={onKeyDown}
-              placeholder={placeholder}
-              className="h-12 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint"
-            />
-            {pending && typed ? <Loader size={15} className="shrink-0 animate-spin text-ink-faint" /> : null}
-
-            {/* Touch palettes fill the screen with no Escape or external backdrop; this button provides the exit. */}
-            <IconButton label={t('search.close')} className="sm:hidden" onClick={() => onOpenChange(false)}>
-              <X size={18} />
-            </IconButton>
-          </div>
-
-          <div
-            ref={list}
-            id={listId}
-            role="listbox"
-            aria-label={t('search.results')}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5 pb-safe"
-          >
-            {notice ? <NoticeLine text={notice.text} error={notice.error} /> : null}
-            {view.fallback && scopeProject ? (
-              <p role="status" className="px-2.5 pt-3 text-xs text-ink-faint">
-                {t('search.fallback', { name: scopeProject.name })}
-              </p>
-            ) : null}
-            {blocks.map((block, position) => {
-              if (block.type === 'single') {
-                const [row] = block.rows
-                const index = rows.indexOf(row)
-                const selected = row.key === active?.key
-                if (row.type === 'widen') {
-                  return (
-                    <WidenRow
-                      key={block.key}
-                      id={`${listId}-${index}`}
-                      count={row.count}
-                      // Alone, it is the answer to the query rather than an afterthought below results.
-                      separated={position > 0}
-                      selected={selected}
+            const { group } = block
+            const project = group.projectId ? projectsById.get(group.projectId) : undefined
+            // The token already names the scoped project or the step: a heading above its results
+            // would repeat it. Below another group it stays, or these rows would read as part of
+            // that group.
+            const headless =
+              position === 0 &&
+              !view.fallback &&
+              (step !== null || (project !== undefined && project.id === scopeId))
+            return (
+              <div
+                key={block.key}
+                role="group"
+                {...(headless
+                  ? { 'aria-label': step ? step.title : project?.name }
+                  : { 'aria-labelledby': `${listId}-g-${group.key}` })}
+                className={headless ? 'pt-1.5' : undefined}
+              >
+                {headless ? null : (
+                  <GroupHeader
+                    id={`${listId}-g-${group.key}`}
+                    group={group.key}
+                    project={project}
+                    current={group.projectId !== null && group.projectId === currentProjectId}
+                    onScope={project ? () => enterScope(project.id, false) : undefined}
+                  />
+                )}
+                {block.rows.map((row) =>
+                  row.type === 'hit' ? (
+                    <HitRow
+                      key={row.key}
+                      // Use an index rather than a file key containing paths whose spaces are invalid in identifiers.
+                      id={`${listId}-${rows.indexOf(row)}`}
+                      hit={row.hit}
+                      selected={row.key === active?.key}
+                      onHover={() => setActiveKey(row.key)}
+                      onSelect={(aside) => choose(row, aside)}
+                    />
+                  ) : row.type === 'more' ? (
+                    <MoreRow
+                      key={row.key}
+                      id={`${listId}-${rows.indexOf(row)}`}
+                      hidden={row.hidden}
+                      selected={row.key === active?.key}
                       onHover={() => setActiveKey(row.key)}
                       onSelect={() => choose(row)}
                     />
-                  )
-                }
-                if (row.type === 'action') {
-                  return (
-                    <ActionRow
-                      key={block.key}
-                      id={`${listId}-${index}`}
-                      label={row.label}
-                      disabled={row.disabled}
-                      selected={selected}
-                      onSelect={() => choose(row)}
-                    />
-                  )
-                }
-                return row.type === 'hit' ? (
-                  <HitRow
-                    key={block.key}
-                    id={`${listId}-${index}`}
-                    hit={row.hit}
-                    selected={selected}
-                    onHover={() => setActiveKey(row.key)}
-                    onSelect={(aside) => choose(row, aside)}
-                  />
-                ) : null
-              }
+                  ) : null,
+                )}
+              </div>
+            )
+          })}
 
-              const { group } = block
-              const project = group.projectId ? projectsById.get(group.projectId) : undefined
-              // The token already names the scoped project or the step: a heading above its results
-              // would repeat it. Below another group it stays, or these rows would read as part of
-              // that group.
-              const headless =
-                position === 0 &&
-                !view.fallback &&
-                (step !== null || (project !== undefined && project.id === scopeId))
-              return (
-                <div
-                  key={block.key}
-                  role="group"
-                  {...(headless
-                    ? { 'aria-label': step ? step.title : project?.name }
-                    : { 'aria-labelledby': `${listId}-g-${group.key}` })}
-                  className={headless ? 'pt-1.5' : undefined}
-                >
-                  {headless ? null : (
-                    <GroupHeader
-                      id={`${listId}-g-${group.key}`}
-                      group={group.key}
-                      project={project}
-                      current={group.projectId !== null && group.projectId === currentProjectId}
-                      onScope={project ? () => enterScope(project.id, false) : undefined}
-                    />
-                  )}
-                  {block.rows.map((row) =>
-                    row.type === 'hit' ? (
-                      <HitRow
-                        key={row.key}
-                        // Use an index rather than a file key containing paths whose spaces are invalid in identifiers.
-                        id={`${listId}-${rows.indexOf(row)}`}
-                        hit={row.hit}
-                        selected={row.key === active?.key}
-                        onHover={() => setActiveKey(row.key)}
-                        onSelect={(aside) => choose(row, aside)}
-                      />
-                    ) : row.type === 'more' ? (
-                      <MoreRow
-                        key={row.key}
-                        id={`${listId}-${rows.indexOf(row)}`}
-                        hidden={row.hidden}
-                        selected={row.key === active?.key}
-                        onHover={() => setActiveKey(row.key)}
-                        onSelect={() => choose(row)}
-                      />
-                    ) : null,
-                  )}
-                </div>
-              )
-            })}
+          {rows.length === 0 && !pending ? (
+            <p role="status" className="px-2.5 py-8 text-center text-sm text-ink-faint">
+              {step
+                ? t('search.empty.none')
+                : !typed
+                  ? t('search.empty.start')
+                  : live.prefix === '/' && live.text.length < PALETTE_FILES_MIN_QUERY
+                    ? t('search.empty.file')
+                    : live.prefix === null && live.text.length < SEARCH_MIN_QUERY
+                      ? t('search.empty.moreChars', { count: SEARCH_MIN_QUERY - live.text.length })
+                      : t('search.empty.none')}
+            </p>
+          ) : null}
+          {files.isError && searching && live.text.length >= PALETTE_FILES_MIN_QUERY ? (
+            <p role="alert" className="px-2.5 py-2 text-xs sg-notice sg-notice-critical sg-notice-message">{t('search.files.error')}</p>
+          ) : null}
+          {/* The prefixes are invisible until taught; the quiet moment before typing is where to say them. */}
+          {!typed && !step && rows.length > 0 ? (
+            <p className="hidden px-2.5 pt-3 pb-1 text-[0.6875rem] text-ink-faint sm:block pointer-coarse:hidden">
+              {t('search.prefixes')}
+            </p>
+          ) : null}
+        </div>
 
-            {rows.length === 0 && !pending ? (
-              <p role="status" className="px-2.5 py-8 text-center text-sm text-ink-faint">
-                {step
-                  ? t('search.empty.none')
-                  : !typed
-                    ? t('search.empty.start')
-                    : live.prefix === '/' && live.text.length < PALETTE_FILES_MIN_QUERY
-                      ? t('search.empty.file')
-                      : live.prefix === null && live.text.length < SEARCH_MIN_QUERY
-                        ? t('search.empty.moreChars', { count: SEARCH_MIN_QUERY - live.text.length })
-                        : t('search.empty.none')}
-              </p>
-            ) : null}
-            {files.isError && searching && live.text.length >= PALETTE_FILES_MIN_QUERY ? (
-              <p role="alert" className="px-2.5 py-2 text-xs sg-notice sg-notice-critical sg-notice-message">{t('search.files.error')}</p>
-            ) : null}
-            {/* The prefixes are invisible until taught; the quiet moment before typing is where to say them. */}
-            {!typed && !step && rows.length > 0 ? (
-              <p className="hidden px-2.5 pt-3 pb-1 text-[0.6875rem] text-ink-faint sm:block pointer-coarse:hidden">
-                {t('search.prefixes')}
-              </p>
-            ) : null}
-          </div>
-
-          {/* Shortcuts matter only with keyboards; omit meaningless touch hints. */}
-          <div className="hidden shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-[0.6875rem] text-ink-faint sm:flex pointer-coarse:hidden">
-            <Hint keys="↑ ↓" label={t('search.hint.navigate')} />
-            <Hint
-              keys="↵"
-              label={
-                step?.type === 'input'
-                  ? t('search.hint.confirm')
-                  : active?.type === 'hit' && active.hit.item.target.type === 'step'
-                    ? t('search.hint.continue')
-                    : t('search.hint.open')
-              }
-            />
-            {canOpenAside ? (
-              <Hint keys={`${PALETTE_MODIFIER} ↵`} label={t(instance?.profile === 'desktop' ? 'search.hint.window' : 'search.hint.tab')} />
-            ) : null}
-            {scopeTarget ? (
-              <Hint keys="⇥" label={t('search.hint.scope')} />
-            ) : blocks.length > 1 ? (
-              <Hint keys="⇥" label={t('search.hint.group')} />
-            ) : null}
-            {step ? (
-              <Hint keys="esc" label={t('search.hint.back')} />
-            ) : (
-              <>
-                {scopeProject ? (
-                  <Hint keys={PALETTE_SHORTCUT} label={t('search.hint.everywhere')} />
-                ) : homeProject ? (
-                  <Hint keys={PALETTE_SHORTCUT} label={t('search.hint.inProject', { name: homeProject.name })} />
-                ) : null}
-                <Hint keys="esc" label={t('search.hint.close')} />
-              </>
-            )}
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        {/* Shortcuts matter only with keyboards; omit meaningless touch hints. */}
+        <div className="hidden shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-[0.6875rem] text-ink-faint sm:flex pointer-coarse:hidden">
+          <Hint keys="↑ ↓" label={t('search.hint.navigate')} />
+          <Hint
+            keys="↵"
+            label={
+              step?.type === 'input'
+                ? t('search.hint.confirm')
+                : active?.type === 'hit' && active.hit.item.target.type === 'step'
+                  ? t('search.hint.continue')
+                  : t('search.hint.open')
+            }
+          />
+          {canOpenAside ? (
+            <Hint keys={`${PALETTE_MODIFIER} ↵`} label={t(instance?.profile === 'desktop' ? 'search.hint.window' : 'search.hint.tab')} />
+          ) : null}
+          {scopeTarget ? (
+            <Hint keys="⇥" label={t('search.hint.scope')} />
+          ) : blocks.length > 1 ? (
+            <Hint keys="⇥" label={t('search.hint.group')} />
+          ) : null}
+          {step ? (
+            <Hint keys="esc" label={t('search.hint.back')} />
+          ) : (
+            <>
+              {scopeProject ? (
+                <Hint keys={PALETTE_SHORTCUT} label={t('search.hint.everywhere')} />
+              ) : homeProject ? (
+                <Hint keys={PALETTE_SHORTCUT} label={t('search.hint.inProject', { name: homeProject.name })} />
+              ) : null}
+              <Hint keys="esc" label={t('search.hint.close')} />
+            </>
+          )}
+        </div>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }

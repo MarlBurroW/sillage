@@ -1,9 +1,11 @@
-import { evaluateSessionQuery, MAX_SESSION_VIEWS, type SessionFacts, type SessionView } from '@sillage/protocol'
-import { Activity, Check, Gauge, LayoutGrid, MoreHorizontal, Pencil, Plus, RotateCcw, Save, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { conversationPath, evaluateSessionQuery, MAX_SESSION_VIEWS, type SessionFacts, type SessionView } from '@sillage/protocol'
+import { Activity, Check, Gauge, LayoutGrid, List, MoreHorizontal, Pencil, Plus, RotateCcw, Save, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { MobileNavigationButton } from '../components/MobileNavigation'
-import { Button, ConfirmDialog, cx, EmptyState, Field, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from '../components/ui'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
+import { ActivityScreen } from '../components/phone/ActivityScreen'
+import { BarRow } from '../components/phone/PhoneScreen'
+import { Button, ConfirmDialog, cx, EmptyState, Field, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator, ScreenButton, ScreenHeader, ScrollArea, TabStrip } from '../components/ui'
 import { TooltipProvider } from '../components/ui/Tooltip'
 import { describeQuery } from '../components/wall/describe-query'
 import { NewViewDialog } from '../components/wall/NewViewDialog'
@@ -16,9 +18,12 @@ import { isAhead, isMoving, useWallSession } from '../components/wall/use-wall-s
 import { WallSession } from '../components/wall/WallSession'
 import { WallTile } from '../components/wall/WallTile'
 import { UNDER_WAY_MS } from '../components/wall/window-motion'
+import { activityForm } from '../lib/activity-form'
 import { activitySectionIds, activitySectionOf, ACTIVITY_SECTIONS, useFollowedActivity, type ActivitySection } from '../lib/activity'
+import { useRefreshLists } from '../lib/conversation-status'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import { useNow } from '../lib/now'
+import { usePhoneLayout } from '../lib/viewport'
 import { restWithin } from '../lib/quiet-animations'
 import { setPanelOverlay } from '../lib/panel'
 import { MAX_WALL_TILES, useWallSources } from '../lib/session-wall'
@@ -48,13 +53,21 @@ const SECTION_QUERIES: Record<ActivitySection | 'live', string> = {
   favorites: 'is:favorite',
 }
 
+/** Activity's page: the wall of cards, or on a phone the list it stands behind. */
+export function WallPage() {
+  const phone = usePhoneLayout()
+  const form = activityForm.use()
+  return phone && form === 'list' ? <ActivityScreen /> : <Wall phone={phone} />
+}
+
 /**
- * Activity's page: the sessions of its list, working side by side. The list's sections choose the
+ * The sessions of Activity's list, working side by side. The list's sections choose the
  * tiles, so nothing has to be typed. Saved views are the advanced way in: a GitHub-style query
  * whose text is the only source of truth, rewritten by the filter buttons.
  */
-export function WallPage() {
+function Wall({ phone }: { phone: boolean }) {
   const t = useTranslate()
+  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { views } = useSessionViews()
   const { mutate: saveViews } = useSaveSessionViews()
@@ -111,8 +124,14 @@ export function WallPage() {
     return { ids, total: ids.length, tokens: [] }
   }, [view, query, facts, now, followed, section, factsById])
 
-  const { windows, open: openSession, arrived: sessionArrived, close: closeSession, left: sessionLeft } = useWallSession()
+  const { windows, open: openOver, arrived: sessionArrived, close: closeSession, left: sessionLeft } = useWallSession()
   const front = windows.at(-1)
+  /** Over the wall; on a phone, whose screen a session fills, as a page of its own with the way back here. */
+  const openSession = useCallback((id: string) => {
+    const conversation = phone ? conversations.get(id) : undefined
+    if (conversation) navigate(conversationPath(conversation))
+    else openOver(id)
+  }, [phone, conversations, navigate, openOver])
   // A dead link, or a session deleted meanwhile: there is no window to send back.
   useEffect(() => {
     if (loading) return
@@ -165,6 +184,7 @@ export function WallPage() {
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
+  const { refreshing, refresh } = useRefreshLists()
   const layout = wallLayout(placed.length, size.width, size.height, layoutMode, GAP)
 
   const queryInput = useRef<HTMLInputElement>(null)
@@ -225,52 +245,68 @@ export function WallPage() {
   const capped = result.ids.length > wanted.length - pinned.length && wanted.length === MAX_WALL_TILES
   const outOfView = away.length ? <><span>{t('wall.bar.away', { count: away.length })} </span><button type="button" className="wall-link" onClick={() => away.forEach((id) => dismissTile(id))}>{t('wall.bar.tidy')}</button></> : null
 
+  const tabs = (
+    <TabStrip label={t('wall.views.label')} className={phone ? undefined : 'wall-tabs'} look={phone ? 'chips' : 'line'} value={view ? `view:${view.id}` : `section:${section ?? 'live'}`}
+      onChange={(tab) => tab.startsWith('view:') ? openView(tab.slice(5)) : openSection(SECTION_TABS.find((key) => `section:${key ?? 'live'}` === tab) ?? null)}
+      items={[
+        ...SECTION_TABS.map((key) => {
+          const ids = key === section && !view ? result.ids : sectionIds(key)
+          // Waiting sessions colour the count wherever they show, as on saved views.
+          const attention = (key === null || key === 'awaiting') && ids.some((id) => factsById.get(id)?.state === 'attention')
+          return { value: `section:${key ?? 'live'}`, label: t(SECTION_LABELS[key ?? 'live']), badge: <TabCount count={ids.length} attention={attention} />, data: { 'data-wall-section': key ?? 'live' } }
+        }),
+        // Sections first, saved views after the rule.
+        ...tabViews.map((entry, index) => {
+          const ids = entry.id === view?.id ? result.ids : evaluateSessionQuery(entry.query, facts, now).ids
+          return {
+            value: `view:${entry.id}`, label: viewName(entry, t), divider: index === 0, data: { 'data-wall-view': entry.id },
+            badge: <>
+              {entry.id === view?.id && modified ? <span className="wall-tab-modified" title={t('wall.views.modified')} /> : null}
+              <TabCount count={ids.length} attention={ids.some((id) => factsById.get(id)?.state === 'attention')} />
+            </>,
+          }
+        }),
+      ]} />
+  )
+  const viewActions = view ? <>
+    <MenuItem icon={<Pencil size={14} />} onSelect={() => { setDraftName(viewName(view, t)); setRenaming(view) }}>{t('wall.views.rename')}</MenuItem>
+    <MenuItem icon={<Trash2 size={14} />} onSelect={() => setDeleting(view)}>{t('wall.views.delete')}</MenuItem>
+  </> : null
+  /** All that changes how the wall looks besides its columns: its cards and the band above them. */
+  const display = <>
+    <MenuItem icon={<LayoutGrid size={14} />} onSelect={() => setCustomizing('cards')}>{t('wall.cards.settings.title')}</MenuItem>
+    <MenuItem icon={<Gauge size={14} />} onSelect={() => setCustomizing('indicators')}>{t('wall.indicators.label')}</MenuItem>
+  </>
+
   return (
     <TooltipProvider delayDuration={150}>
     <div className="wall-page">
-    <div ref={desk} className="wall-desk" inert={asleep}>
+    <div ref={desk} className={cx('wall-desk', phone && 'screen')} data-screen={phone || undefined} inert={asleep}>
+    {phone ? (
+      <ScreenHeader large flow title={t('shell.overview.heading')} actions={<>
+        <ScreenButton label={t('activityList.list')} onClick={() => activityForm.apply('list')}><List /></ScreenButton>
+        <Menu trigger={<ScreenButton label={t('toolbar.more')}><MoreHorizontal /></ScreenButton>}>
+          {viewActions}
+          {viewActions ? <MenuSeparator /> : null}
+          <MenuItem icon={<Plus size={14} />} disabled={views.length >= MAX_SESSION_VIEWS} onSelect={() => setCreating(true)}>{t(view ? 'wall.views.new' : 'wall.views.newTitle')}</MenuItem>
+          {display}
+        </Menu>
+      </>}>
+        <BarRow>{tabs}</BarRow>
+      </ScreenHeader>
+    ) : (
       <header className="wall-head">
-        <MobileNavigationButton />
+        <NavColumnUnfoldButton />
         <h1 className="wall-title"><Activity size={16} className="text-accent" />{t('shell.overview.heading')}</h1>
-        <nav className="wall-tabs" role="tablist" aria-label={t('wall.views.label')}>
-          {SECTION_TABS.map((key) => {
-            const ids = key === section && !view ? result.ids : sectionIds(key)
-            // Waiting sessions colour the count wherever they show, as on saved views.
-            const attention = (key === null || key === 'awaiting') && ids.some((id) => factsById.get(id)?.state === 'attention')
-            return (
-              <button key={key ?? 'live'} type="button" role="tab" aria-selected={!view && key === section} className="wall-tab" data-wall-section={key ?? 'live'} onClick={() => openSection(key)}>
-                <span className="truncate">{t(SECTION_LABELS[key ?? 'live'])}</span>
-                <span className={cx('wall-tab-count', attention && 'wall-tab-count-attention')} title={attention ? t('wall.views.attention') : undefined}>{ids.length}</span>
-              </button>
-            )
-          })}
-          {tabViews.length > 0 ? <span className="wall-tabs-rule" aria-hidden /> : null}
-          {tabViews.map((entry) => {
-            const ids = entry.id === view?.id ? result.ids : evaluateSessionQuery(entry.query, facts, now).ids
-            const count = ids.length
-            const attention = ids.some((id) => factsById.get(id)?.state === 'attention')
-            return (
-              <button key={entry.id} type="button" role="tab" aria-selected={entry.id === view?.id} className="wall-tab" data-wall-view={entry.id} onClick={() => openView(entry.id)}>
-                <span className="truncate">{viewName(entry, t)}</span>
-                {entry.id === view?.id && modified ? <span className="wall-tab-modified" title={t('wall.views.modified')} /> : null}
-                <span className={cx('wall-tab-count', attention && 'wall-tab-count-attention')} title={attention ? t('wall.views.attention') : undefined}>{count}</span>
-              </button>
-            )
-          })}
-        </nav>
+        {tabs}
         <IconButton size="sm" label={t(view ? 'wall.views.new' : 'wall.views.newTitle')} disabled={views.length >= MAX_SESSION_VIEWS} onClick={() => setCreating(true)}><Plus size={16} /></IconButton>
-        {view ? (
-          <Menu trigger={<IconButton size="sm" label={t('wall.views.actions', { name: viewName(view, t) })}><MoreHorizontal size={16} /></IconButton>}>
-            <MenuItem icon={<Pencil size={14} />} onSelect={() => { setDraftName(viewName(view, t)); setRenaming(view) }}>{t('wall.views.rename')}</MenuItem>
-            <MenuItem icon={<Trash2 size={14} />} onSelect={() => setDeleting(view)}>{t('wall.views.delete')}</MenuItem>
-          </Menu>
-        ) : null}
+        {view ? <Menu trigger={<IconButton size="sm" label={t('wall.views.actions', { name: viewName(view, t) })}><MoreHorizontal size={16} /></IconButton>}>{viewActions}</Menu> : null}
         {/* Beside the tabs: a line that comes above the cards and goes would move them all. */}
         {outOfView && !view ? <span className="wall-out-of-view">{outOfView}</span> : null}
         {/* All that changes how the wall looks, in one place: its columns, its cards and the band above them. */}
         <span className="ml-auto shrink-0">
           <Menu trigger={<IconButton size="sm" label={t('wall.display.label')} data-wall-layout={layoutMode}><SlidersHorizontal size={16} /></IconButton>}>
-            {/* A phone has one column whatever is chosen. */}
+            {/* A narrow window has one column whatever is chosen. */}
             <div className="max-md:hidden">
               <MenuLabel>{t('wall.layout.label')}</MenuLabel>
               {LAYOUTS.map((mode) => (
@@ -280,11 +316,11 @@ export function WallPage() {
               ))}
               <MenuSeparator />
             </div>
-            <MenuItem icon={<LayoutGrid size={14} />} onSelect={() => setCustomizing('cards')}>{t('wall.cards.settings.title')}</MenuItem>
-            <MenuItem icon={<Gauge size={14} />} onSelect={() => setCustomizing('indicators')}>{t('wall.indicators.label')}</MenuItem>
+            {display}
           </Menu>
         </span>
       </header>
+    )}
 
       <WallIndicators />
 
@@ -312,7 +348,7 @@ export function WallPage() {
         {capped ? <span className="text-caution">{t('wall.bar.capped', { max: MAX_WALL_TILES })}</span> : null}
       </div> : null}
 
-      <main ref={wall} className="wall-grid-area">
+      <ScrollArea ref={wall} as="main" className="wall-grid-area" memory={`wall:${scope}`} restore="always" onRefresh={refresh} refreshing={refreshing}>
         {placed.length === 0 && !loading ? (
           view
             ? <EmptyState icon={<LayoutGrid size={20} />} title={t('wall.empty.none')} description={query ? t('wall.empty.query', { query }) : t('wall.empty.hint')} />
@@ -333,7 +369,7 @@ export function WallPage() {
             })}
           </div>
         )}
-      </main>
+      </ScrollArea>
     </div>
 
       {windows.map(({ key, id, phase }) => {
@@ -382,6 +418,12 @@ export function WallPage() {
     </div>
     </TooltipProvider>
   )
+}
+
+/** How many sessions a tab holds, coloured when one of them waits. */
+function TabCount({ count, attention }: { count: number; attention: boolean }) {
+  const t = useTranslate()
+  return <span className={cx('wall-tab-count', attention && 'wall-tab-count-attention')} title={attention ? t('wall.views.attention') : undefined}>{count}</span>
 }
 
 const HELP_ROWS = [

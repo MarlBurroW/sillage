@@ -59,7 +59,7 @@ In a project's column:
 3. Archived sessions sit at the bottom under "Archived", folded. Open it to read them, and use **Unarchive** on a row to bring one back.
 4. **Refresh the list** reloads the list from the column's `…` menu.
 
-Point at a row to see a preview of the session's details, or open its `…` menu for rename, favorite, topic and archive actions (see [conversations](conversations.md)).
+Point at a row to see a preview of the session's details, or open its `…` menu for rename, favorite, topic and archive actions (see [conversations](conversations.md)). On a touch screen, hold a finger on the row to open that menu; its first entry, **Details**, shows the preview.
 
 ### Choose what each row shows
 

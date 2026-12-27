@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ApiRequestError } from '../lib/api'
 import { useTranslate } from '../lib/i18n'
 import { useBranches, useCreateWorktree, useWorktrees } from '../lib/worktrees'
+import { ChoiceRows } from './phone/ChoiceRows'
 import { Banner, Button, ChoiceList, Field, Select, cx, type SelectOption } from './ui'
 
 /** Sentinel for working in the project directory without a worktree. */
@@ -15,8 +16,8 @@ interface WorktreeSelectProps {
   onChange: (worktreeId: string | null) => void
   /** Hide for non-Git projects where worktrees have no meaning. */
   isRepository: boolean
-  /** list expands options instead of a dropdown, allowing spacious screens to show directories side by side. */
-  layout?: 'select' | 'list'
+  /** list expands options instead of a dropdown, allowing spacious screens to show directories side by side; rows fills a sheet of a phone, whose title names the choice. */
+  layout?: 'select' | 'list' | 'rows'
   /** Suggested editable branch name on creation, such as feat/12-slug when starting from a card. */
   suggestedName?: string
 }
@@ -95,7 +96,20 @@ export function WorktreeSelect({
 
   return (
     <div className="flex flex-col gap-2">
-      {layout === 'list' ? (
+      {layout === 'rows' ? (
+        <ChoiceRows
+          label={t('worktree.select.label')}
+          value={selected}
+          choices={options.map(({ value: option, label, icon, hint }) => ({
+            value: option,
+            title: label,
+            detail: hint,
+            icon,
+            opens: option === NEW,
+          }))}
+          onPick={pick}
+        />
+      ) : layout === 'list' ? (
         <ChoiceList
           label={t('worktree.select.label')}
           value={selected}
@@ -120,22 +134,20 @@ export function WorktreeSelect({
         <div className={cx('flex flex-col gap-2 rounded-md border border-line bg-sunken p-3')}>
           <Field
             label={t('worktree.branch.label')}
+            kind="code"
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder={t('worktree.branch.placeholder')}
             hint={t('worktree.branch.hint')}
             className="font-mono"
-            autoCapitalize="none"
-            spellCheck={false}
           />
           <Field
             label={t('worktree.branch.from')}
+            kind="code"
             value={baseRef}
             onChange={(event) => setBaseRef(event.target.value)}
             placeholder={branchInfo?.current ?? 'HEAD'}
             className="font-mono"
-            autoCapitalize="none"
-            spellCheck={false}
           />
           {error ? <Banner>{error}</Banner> : null}
           <div className="flex gap-2">

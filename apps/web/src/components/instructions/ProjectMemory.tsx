@@ -12,10 +12,16 @@ import {
   useWriteMemoryFile,
 } from '../../lib/memory'
 import { Banner, Button, Card, CardBody, CardHeader, ChoiceList, ConfirmDialog, Field, IconButton, type Choice } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { PhoneMemory } from '../phone/PhoneMemory'
 import { HowItWorks, MEMORY_HELP } from './HowItWorks'
 import { MarkdownEditor } from './Instructions'
 
 export function ProjectMemory({ projectId }: { projectId: string | null }) {
+  return usePhoneLayout() ? <PhoneMemory projectId={projectId} /> : <MemoryCard projectId={projectId} />
+}
+
+function MemoryCard({ projectId }: { projectId: string | null }) {
   const t = useTranslate()
   const { data, error } = useProjectMemory(projectId)
   const browser = useMemoryBrowser(data?.files)
@@ -123,7 +129,7 @@ function PersonalMemoryControls() {
       event.preventDefault()
       write.mutate({ file: file.endsWith('.md') ? file : `${file}.md`, content }, { onSuccess: () => { setAdding(false); setFile(''); setContent('') } })
     }}>
-      <Field label={t('discussions.memory.filename')} value={file} onChange={event => setFile(event.target.value)} required pattern="[a-zA-Z0-9][a-zA-Z0-9._-]*" />
+      <Field label={t('discussions.memory.filename')} kind="code" value={file} onChange={event => setFile(event.target.value)} required pattern="[a-zA-Z0-9][a-zA-Z0-9._-]*" />
       <label className="flex flex-col gap-2 text-sm">{t('discussions.memory.content')}<textarea className="min-h-28 rounded-md border border-line bg-canvas p-3" required maxLength={MAX_MEMORY_FILE_CHARS} value={content} onChange={event => setContent(event.target.value)} /></label>
       {write.error ? <Banner>{write.error.message}</Banner> : null}
       <Button type="submit" size="sm" className="self-start" disabled={write.isPending || data?.files.some(entry => entry.file === (file.endsWith('.md') ? file : `${file}.md`))}>{t('editor.save')}</Button>
@@ -131,7 +137,7 @@ function PersonalMemoryControls() {
     <details className="rounded-md border border-line px-3 py-2">
       <summary className="cursor-pointer text-sm">{t('discussions.memory.history')}</summary>
       <p className="mt-2 text-xs text-ink-faint">{t('discussions.memory.historyHint')}</p>
-      <div className="mt-3 max-h-80 overflow-y-auto">{data?.changes?.map(change => <details key={change.id} className="border-t border-line py-2 text-xs">
+      <div className="mt-3 pointer-fine:max-h-80 pointer-fine:overflow-y-auto">{data?.changes?.map(change => <details key={change.id} className="border-t border-line py-2 text-xs">
         <summary className="cursor-pointer break-all">{change.file} · {formatDateTime(change.createdAt)}</summary>
         <p className="mt-3 font-medium">{t('discussions.memory.before')}</p><pre className="my-2 whitespace-pre-wrap break-words font-mono text-ink-soft">{change.before ?? t('discussions.memory.absent')}</pre>
         <p className="font-medium">{t('discussions.memory.after')}</p><pre className="my-2 whitespace-pre-wrap break-words font-mono text-ink-soft">{change.after ?? t('discussions.memory.absent')}</pre>

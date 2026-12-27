@@ -3,10 +3,6 @@ import { TooltipButton } from '../ui/Tooltip'
 import {
   closestCenter,
   DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core'
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers'
@@ -14,8 +10,10 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities'
 import { Check, ChevronLeft, ChevronRight, GripVertical, Pin, PinOff, Plug, RefreshCw, Search, X } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { DRAG_GRIP, useDragSensors } from '../../lib/drag-sensors'
 import { useTranslate } from '../../lib/i18n'
 import { matchesModelQuery } from '../../lib/model-search'
+import { fieldAttributes } from '../../lib/field-kind'
 import { cx } from '../ui'
 import { MODEL_EFFORT_KEYS, pinnedExtras, type SettingGroup } from './ComposerSettings'
 
@@ -223,10 +221,7 @@ function PinnedList({ groups, disabled, onOpen, onTogglePin, onMove }: {
   onMove: (from: string, to: string) => void
 }) {
   const t = useTranslate()
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  )
+  const sensors = useDragSensors({ keyboard: sortableKeyboardCoordinates })
   const label = (key: unknown) => groups.find((group) => group.key === key)?.label ?? String(key)
   const position = (key: unknown) => groups.findIndex((group) => group.key === key) + 1
   const onDragEnd = (event: DragEndEvent) => {
@@ -270,7 +265,7 @@ function SortableRow({ group, disabled, onOpen, onTogglePin, sortable }: {
     >
       {sortable ? (
         // Only handles start dragging: rows remain buttons and touch scrolling stays possible.
-        <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners}
+        <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} {...DRAG_GRIP}
           aria-label={t('composer.settings.reorder', { setting: group.label })}
           className="flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-ink-faint hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent active:cursor-grabbing"
         >
@@ -366,7 +361,7 @@ export function SettingsHeading({ title, onClose, onBack, action }: { title: str
     if (onBack) heading.current?.focus({ preventScroll: true })
   }, [onBack, title])
   return (
-    <header className={cx('flex shrink-0 items-center gap-1 border-b border-line py-2 pr-2', onBack ? 'pl-1' : 'pl-4')}>
+    <header data-sheet-handle className={cx('flex shrink-0 items-center gap-1 border-b border-line py-2 pr-2', onBack ? 'pl-1' : 'pl-4')}>
       {onBack ? (
         <TooltipButton type="button" onClick={onBack} aria-label={t('composer.settings.back')} className="flex size-11 shrink-0 items-center justify-center rounded-md text-ink-soft hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
           <ChevronLeft size={18} />
@@ -445,7 +440,7 @@ export function SettingOptions({ group, onPick, disabled = false, compact = fals
       {searchable ? (
         <label className="mb-2 flex min-h-11 items-center gap-2 rounded-md border border-line px-3 text-ink-faint">
           <Search size={16} className="shrink-0" />
-          <input ref={search} type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+          <input {...fieldAttributes('search')} ref={search} type="search" value={query} onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
               const first = selectable[0]
               if (first === undefined) return

@@ -123,10 +123,18 @@ try {
         await bubble.waitFor()
         assert.equal(await page.locator('.sg-thinking', { hasText: 'séparateurs' }).count(), 0, 'A progress update is not reasoning')
         await page.screenshot({ path: `${output}/update-${width}.png`, fullPage: true })
-        const mark = page.getByRole('button', { name: 'résumé' })
-        await mark.hover()
-        await page.getByText('Le texte exact n’est pas disponible').first().waitFor()
-        await page.mouse.move(0, 0)
+        if (width < 700) {
+          // A phone has nothing under a message that others follow, and says it in the menu of a held finger.
+          await page.evaluate(async () => (await import('/src/lib/long-press.ts')).installLongPress())
+          await bubble.locator('p').first().dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, pointerId: 1, button: 0, clientX: 60, clientY: 60 })
+          await page.getByText(/· résumé$/).waitFor()
+          await page.keyboard.press('Escape')
+          await page.getByRole('menu').waitFor({ state: 'detached' })
+        } else {
+          await page.getByRole('button', { name: 'résumé' }).hover()
+          await page.getByText('Le texte exact n’est pas disponible').first().waitFor()
+          await page.mouse.move(0, 0)
+        }
         await page.evaluate(() => window.setItems(window.cases.live))
         const live = page.locator('.sg-thinking-live')
         await live.locator('.sg-thinking-clipped').waitFor()

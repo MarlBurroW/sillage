@@ -2,7 +2,8 @@ import { useId, useState, type ReactNode } from 'react'
 import { eligibleRuns, niceCeiling, variantMeasure, type BenchmarkRunDto } from '@sillage/protocol'
 import { METRIC_LABELS, formatMetric, metricValue, type MetricKey } from '../../lib/benchmarks'
 import { locale, useTranslate } from '../../lib/i18n'
-import { Select, cx } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { InfoHint, Select, cx } from '../ui'
 
 interface ChartRow {
   id: string
@@ -35,6 +36,7 @@ export function BenchmarkChart({ rows, metrics, emphasis, checkScript }: {
   checkScript: string | null
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const lang = locale()
   const titleId = useId()
   const [metric, setMetric] = useState<MetricKey>(metrics.includes('durationMs') ? 'durationMs' : metrics[0]!)
@@ -75,7 +77,10 @@ export function BenchmarkChart({ rows, metrics, emphasis, checkScript }: {
         onChange={setMetric}
         options={metrics.map((key) => ({ value: key, label: t(METRIC_LABELS[key]) }))}
       />
-      <h2 id={titleId} className="text-sm font-medium">{t(METRIC_LABELS[metric])}</h2>
+      <div className="flex items-center gap-1">
+        <h2 id={titleId} className="text-sm font-medium">{t(METRIC_LABELS[metric])}</h2>
+        {phone ? <InfoHint label={t(METRIC_LABELS[metric])}>{t('benchmark.chart.legend')}<br /><br />{t('benchmark.measures.explanation')}</InfoHint> : null}
+      </div>
 
       {ceiling === 0 ? (
         <p className="text-sm text-ink-faint">{t('benchmark.chart.empty')}</p>
@@ -169,9 +174,9 @@ export function BenchmarkChart({ rows, metrics, emphasis, checkScript }: {
           </div>
         </div>
       )}
-      <p className="text-xs text-ink-faint">{t('benchmark.chart.legend')}</p>
+      {phone ? null : <p className="text-xs text-ink-faint">{t('benchmark.chart.legend')}</p>}
       {hollow ? <p className="text-xs text-ink-faint" data-chart-hollow-legend>{t('benchmark.chart.leftOut')}</p> : null}
-      <p className="text-xs text-ink-faint">{t('benchmark.measures.explanation')}</p>
+      {phone ? null : <p className="text-xs text-ink-faint">{t('benchmark.measures.explanation')}</p>}
     </section>
   )
 }

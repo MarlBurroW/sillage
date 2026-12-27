@@ -1,5 +1,5 @@
 ---
-source: da1ee6fedb84
+source: 29c4180ced73
 title: Démarrer avec Sillage
 nav: Premiers pas avec Sillage
 summary: De zéro à une première conversation avec un agent, puis la reprendre depuis un autre appareil.
@@ -78,7 +78,7 @@ Donne-lui un {{ui:projects.create.name}} et clique sur {{ui:projects.create.subm
 
 1. Ouvre le projet dans le rail, puis clique sur le bouton {{ui:draft.title}} de sa colonne.
 2. Sous {{ui:draft.cli.legend}}, choisis l’agent qui va travailler. Si tu as dit à la discussion de bienvenue que tu n’es pas technique, la page montre seulement l’agent à qui tu as parlé en dernier et le composeur ; {{ui:draft.more}} montre les autres agents et réglages, et {{ui:draft.less}} les replie.
-3. Écris dans le composeur et envoie. <kbd>Entrée</kbd> envoie, <kbd>Maj</kbd> <kbd>Entrée</kbd> ajoute une ligne.
+3. Écris dans le composeur et envoie. <kbd>Entrée</kbd> envoie, <kbd>Maj</kbd> <kbd>Entrée</kbd> ajoute une ligne ; sur un téléphone, c'est le bouton qui envoie.
 
 L’agent travaille dans le dossier du projet, et la conversation montre ce qu’il fait. Un tour continue de tourner navigateur fermé. Voir [conversations](conversations.md) et [composer-and-status-line](composer-and-status-line.md). Pour d’abord faire le tour de l’écran, vois [interface-tour](interface-tour.md).
 

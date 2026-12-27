@@ -66,7 +66,7 @@ export function BrowserTabs({ tabs, watching, loading, agentTab = null, onWatch,
               {tabLabel(tab, blank)}
             </button>
             {tab.targetId === agentTab ? <Bot size={12} aria-label={t('browser.tab.agent')} className="shrink-0 text-accent" data-browser-agent-tab /> : null}
-            {tab.conversationTitle ? <span className="max-w-20 shrink-0 truncate rounded-sm bg-accent/10 px-1 text-[10px] text-accent" title={t('browser.tab.conversation', { title: tab.conversationTitle })}>{tab.conversationTitle}</span> : null}
+            {tab.conversationTitle ? <span className="max-w-20 shrink-0 truncate rounded-sm bg-accent/10 px-1 text-3xs text-accent" title={t('browser.tab.conversation', { title: tab.conversationTitle })}>{tab.conversationTitle}</span> : null}
             {/* The last tab stays: there would be nothing left to show or type an address into. */}
             {onClose && tabs.length > 1 ? (
               <button type="button" aria-label={t('browser.closeTab')} onClick={() => onClose(tab.targetId)}
@@ -108,13 +108,15 @@ function bare(url: string): string {
  * a narrow one (a conversation panel, a phone) the address takes the line below, a URL needing the
  * width to be read. A thin bar under it moves while the page loads.
  */
-export function BrowserToolbar({ url, loading, onHistory, onNavigate, actions, onHome, profileId, addressRef }: {
+export function BrowserToolbar({ url, loading, onHistory, onNavigate, actions, inline = false, onHome, profileId, addressRef }: {
   url: string | undefined
   loading: boolean
   onHistory: (action: 'back' | 'forward' | 'reload' | 'stop') => void
   onNavigate: (url: string) => void
   /** The screen's own buttons, at the end of the line. */
   actions: ReactNode
+  /** One line whatever the width: the buttons are elsewhere, in the bar of a phone. */
+  inline?: boolean
   /** Opens a profile's home page. */
   onHome?: () => void
   /** The profile whose followed sites and history the address suggests; none, no suggestions. */
@@ -132,10 +134,10 @@ export function BrowserToolbar({ url, loading, onHistory, onNavigate, actions, o
           ? <IconButton label={t('browser.stop')} size="sm" onClick={() => onHistory('stop')}><X size={15} /></IconButton>
           : <IconButton label={t('browser.reload')} size="sm" onClick={() => onHistory('reload')}><RotateCw size={14} /></IconButton>}
         {onHome ? <IconButton label={t('browser.home')} size="sm" onClick={onHome} data-browser-home><House size={15} /></IconButton> : null}
-        <div className="order-last basis-full pt-1 @2xl:order-none @2xl:min-w-0 @2xl:flex-1 @2xl:basis-auto @2xl:px-1 @2xl:pt-0">
+        <div className={inline ? 'min-w-0 flex-1 px-1' : 'order-last basis-full pt-1 @2xl:order-none @2xl:min-w-0 @2xl:flex-1 @2xl:basis-auto @2xl:px-1 @2xl:pt-0'}>
           <AddressField url={url} profileId={profileId ?? null} onNavigate={onNavigate} inputRef={addressRef} />
         </div>
-        <span className="flex-1 @2xl:hidden" />
+        {inline ? null : <span className="flex-1 @2xl:hidden" />}
         {actions}
       </div>
       {loading ? <div className="absolute inset-x-0 bottom-0 h-0.5 bg-accent motion-safe:animate-pulse" data-browser-loading /> : null}
@@ -291,6 +293,7 @@ function AddressField({ url, profileId, onNavigate, inputRef }: {
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
+          enterKeyHint="go"
           autoComplete="off"
           className="h-8 w-full min-w-0 rounded-full border border-transparent bg-sunken pr-3 pl-8 text-sm text-ink placeholder:text-ink-faint hover:border-line focus:border-accent focus:bg-surface focus:outline-none"
           data-browser-address
@@ -327,7 +330,7 @@ function SuggestionRow({ id, suggestion, active, onPick, onHover }: {
         <span className="truncate text-ink">{suggestion.title || address}</span>
         {suggestion.title ? <span className="truncate text-xs text-ink-faint">{address}</span> : null}
       </span>
-      {suggestion.kind === 'site' ? <span className="shrink-0 text-[11px] text-ink-faint">{t('browser.bookmarks')}</span> : null}
+      {suggestion.kind === 'site' ? <span className="shrink-0 text-2xs text-ink-faint">{t('browser.bookmarks')}</span> : null}
     </li>
   )
 }

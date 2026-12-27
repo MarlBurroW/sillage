@@ -1,5 +1,5 @@
 ---
-source: a99f40df692a
+source: f779e981a152
 title: Créer et gérer des projets
 nav: Projets
 summary: Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.
@@ -46,7 +46,7 @@ Colle l’adresse du dépôt, ou choisis-en un dans ton compte GitHub quand un a
 
 ## Garder des projets dans le rail
 
-Le rail montre les projets que tu y gardes. {{ui:shell.rail.add}} liste les autres sous {{ui:shell.rail.picker.others}} : ouvre-en un, ou garde-le dans le rail. {{ui:shell.switcher.manage}} liste tous les projets que tu peux ouvrir, les tiens et les partagés. Pour sortir un projet du rail, fais un clic droit sur sa marque, ou passe par le menu `…` de sa colonne, et choisis {{ui:shell.rail.remove}}. Fais glisser les marques pour les réordonner. Cela ne change que ton rail, jamais le projet.
+Le rail montre les projets que tu y gardes. {{ui:shell.rail.add}} liste les autres sous {{ui:shell.rail.picker.others}} : ouvre-en un, ou garde-le dans le rail. {{ui:shell.switcher.manage}} liste tous les projets que tu peux ouvrir, les tiens et les partagés. Pour sortir un projet du rail, fais un clic droit sur sa marque (sur un écran tactile, garde le doigt posé dessus), ou passe par le menu `…` de sa colonne, et choisis {{ui:shell.rail.remove}}. Fais glisser les marques pour les réordonner. Cela ne change que ton rail, jamais le projet.
 
 ## Réglages du projet
 

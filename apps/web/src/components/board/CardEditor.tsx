@@ -21,7 +21,7 @@ export function CardEditor({ title, description, onChange, disabled = false }: {
         <textarea rows={2} maxLength={200} value={title} disabled={disabled}
           placeholder={t('board.card.new.placeholder')}
           onChange={(event) => onChange({ title: event.target.value, description })}
-          className="min-h-20 w-full resize-y rounded-xl border border-line bg-sunken px-4 py-3 text-lg font-semibold leading-snug text-ink outline-none placeholder:font-normal placeholder:text-ink-faint focus:border-accent" />
+          className="min-h-20 w-full resize-y phone:resize-none phone:[field-sizing:content] rounded-xl border border-line bg-sunken px-4 py-3 text-lg font-semibold leading-snug text-ink outline-none placeholder:font-normal placeholder:text-ink-faint focus:border-accent" />
       </label>
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -37,7 +37,7 @@ export function CardEditor({ title, description, onChange, disabled = false }: {
           <textarea id={descriptionId} value={description} disabled={disabled} rows={10} maxLength={20000}
             placeholder={t('board.editor.placeholder')}
             onChange={(event) => onChange({ title, description: event.target.value })}
-            className="min-h-56 w-full resize-y rounded-xl border border-line bg-sunken px-4 py-3 text-sm leading-relaxed text-ink outline-none placeholder:text-ink-faint focus:border-accent" />}
+            className="min-h-56 w-full resize-y phone:resize-none phone:[field-sizing:content] rounded-xl border border-line bg-sunken px-4 py-3 text-sm leading-relaxed text-ink outline-none placeholder:text-ink-faint focus:border-accent" />}
         <p className="text-xs text-ink-faint">{t('board.editor.hint')}</p>
       </div>
     </div>

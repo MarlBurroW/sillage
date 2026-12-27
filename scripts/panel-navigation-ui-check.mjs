@@ -101,7 +101,13 @@ try {
     await panel.waitFor({ state: 'detached' })
 
     const navigate = async (id, tag = false) => {
-      if (width < 700) await page.locator('[data-navigation-trigger]').click()
+      // On a phone the list is the page above; its rows give the details from their held menu.
+      if (width < 700) {
+        await page.locator('[data-back]').first().tap()
+        await page.locator(`[data-phone-session="${id}"] a`).evaluate((link) => { link.scrollIntoView({ block: 'center' }); link.click() })
+        await page.waitForURL(`**/c/${id}`)
+        return
+      }
       const row = page.locator(`.sidebar-session[data-sidebar-session="${id}"]`)
       if (tag) {
         const before = page.url()
@@ -122,7 +128,11 @@ try {
       await navigate(rooted.id)
     }
     await navigate(hero.id, true)
-    await worktreeBar(page).getByRole('button', { name: 'Voir le Git', exact: true }).click()
+    // The worktree bar is a line of the session's sheet on a phone.
+    if (width < 700) {
+      await page.locator('[data-session-line] [data-toolbar-more]').click()
+      await page.locator('[data-session-sheet] [data-session-place]').click()
+    } else await worktreeBar(page).getByRole('button', { name: 'Voir le Git', exact: true }).click()
     await panel.waitFor()
     assert.equal(await page.evaluate(() => localStorage.getItem('sillage.panelOpen')), '1')
     assert.deepEqual(errors, [])

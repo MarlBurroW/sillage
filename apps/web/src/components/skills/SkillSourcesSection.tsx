@@ -185,13 +185,12 @@ function AddSourceDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (
         onSuccess: (source) => { setCreated(source.id); retrieve(source.id) },
       })
     }}>
-    <Field label={t('skills.sources.url')} hint={t('skills.sources.url.hint')} value={url}
-      onChange={(event) => setUrl(event.target.value)} disabled={busy || !!created}
-      autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
-    <Field label={t('skills.sources.ref')} hint={t('skills.sources.ref.hint')} value={ref}
-      onChange={(event) => setRef(event.target.value)} disabled={busy || !!created} autoCapitalize="none" />
-    <Field label={t('skills.sources.subpath')} hint={t('skills.sources.subpath.hint')} value={subpath}
-      onChange={(event) => setSubpath(event.target.value)} disabled={busy || !!created} autoCapitalize="none" />
+    <Field label={t('skills.sources.url')} kind="url" hint={t('skills.sources.url.hint')} value={url}
+      onChange={(event) => setUrl(event.target.value)} disabled={busy || !!created} required />
+    <Field label={t('skills.sources.ref')} kind="code" hint={t('skills.sources.ref.hint')} value={ref}
+      onChange={(event) => setRef(event.target.value)} disabled={busy || !!created} />
+    <Field label={t('skills.sources.subpath')} kind="code" hint={t('skills.sources.subpath.hint')} value={subpath}
+      onChange={(event) => setSubpath(event.target.value)} disabled={busy || !!created} />
     {busy ? <SkillLoading label={t(refresh.isPending ? 'skills.sources.refreshing' : 'skills.sources.adding')} detail={url} /> : null}
     {create.error ? <Banner>{create.error.message}</Banner> : null}
     {refresh.error ? <Banner>{refresh.error.message}</Banner> : null}

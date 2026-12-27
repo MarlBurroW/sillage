@@ -1,45 +1,51 @@
-import { useId, type ReactNode } from 'react'
+import { useContext, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { openUnderTabs } from '../../lib/scroll-memory'
+import { usePhoneLayout } from '../../lib/viewport'
+import { PageTabsContext } from './page-tabs'
+import { TabStrip, tabId } from './TabStrip'
 import { cx } from './cx'
 
-/** Sections of one panel, each reachable without scrolling past another. Arrow keys move between tabs. */
+/** Past this many, a phone gives each tab the width of its words and scrolls the rest. */
+const SEGMENTS = 3
+
+/**
+ * Sections of one panel, each reachable without scrolling past another. Arrow keys move between
+ * tabs. On a phone they are the segments of the page's bar when the page has one to give
+ * (`PageTabsContext`), chips past three.
+ */
 export function Tabs<T extends string>({ label, tabs, value, onChange, pinned = true, children }: {
   label: string
   tabs: { value: T; label: string }[]
   value: T
   onChange: (value: T) => void
-  /** Keeps the tab list in view while its panel scrolls. Off where the panel is the whole page: there the list would cover what is being read. */
-  pinned?: boolean
+  /**
+   * Keeps the tab list in view while its panel scrolls. Off where the panel is the whole page: there
+   * the list would cover what is being read. `phone`: only there, where the way back up is long.
+   */
+  pinned?: boolean | 'phone'
   children: ReactNode
 }) {
-  const id = useId()
+  const panel = useId()
+  const phone = usePhoneLayout()
+  const bar = useContext(PageTabsContext)
+  const inBar = pinned && bar !== null
+  const list = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const shown = useRef(value)
+  // Before a page that remembers each tab's place, which then has the last word.
+  useLayoutEffect(() => {
+    if (shown.current === value) return
+    shown.current = value
+    if (inBar) body.current?.closest('.scroll-y')?.scrollTo({ top: 0, behavior: 'instant' })
+    else if (pinned && list.current) openUnderTabs(list.current)
+  }, [value, pinned, inBar])
+  const strip = <TabStrip label={label} items={tabs} value={value} onChange={onChange} panel={panel} fill look={!phone ? 'line' : tabs.length > SEGMENTS ? 'chips' : 'segments'} />
   return <div className="flex min-w-0 flex-col gap-4">
-    {/*
-     * Each tab is as wide as its label, then all share what is left: equal columns ran a long label
-     * into its neighbour on a phone (OpenCode's five tabs at 390 px). A label with spaces still wraps
-     * before the bar outgrows the screen.
-     */}
-    <div role="tablist" aria-label={label} className={cx('grid auto-cols-auto grid-flow-col border-b border-line bg-surface', pinned && 'sticky top-0 z-10')}>
-      {tabs.map((tab, index) => <button key={tab.value} type="button" role="tab"
-        id={`${id}-${tab.value}`} aria-controls={`${id}-panel`} aria-selected={value === tab.value}
-        tabIndex={value === tab.value ? 0 : -1}
-        onClick={() => onChange(tab.value)}
-        onKeyDown={(event) => {
-          const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length
-            : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
-            : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null
-          if (next === null) return
-          const nextTab = tabs[next]
-          if (!nextTab) return
-          event.preventDefault()
-          onChange(nextTab.value)
-          document.getElementById(`${id}-${nextTab.value}`)?.focus()
-        }}
-        className={cx('min-h-12 border-b-2 px-1 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm',
-          value === tab.value ? 'border-accent text-accent' : 'border-transparent text-ink-faint hover:text-ink')}>
-        {tab.label}
-      </button>)}
-    </div>
-    <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${value}`} tabIndex={0}>
+    {inBar ? bar.node ? createPortal(strip, bar.node) : null : (
+      <div ref={list} className={cx('roomy:border-b roomy:border-line roomy:bg-surface roomy:[&_[role=tab]]:min-h-12', pinned && 'sticky-tabs', pinned === 'phone' && 'roomy:static')}>{strip}</div>
+    )}
+    <div ref={body} role="tabpanel" id={panel} aria-labelledby={tabId(panel, value)} tabIndex={0}>
       {children}
     </div>
   </div>

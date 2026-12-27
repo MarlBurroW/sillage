@@ -1,5 +1,5 @@
 ---
-source: 40b04347f03b
+source: 17f6c03f7eb7
 title: Savoir quand Sillage a besoin de toi
 nav: Activité et notifications
 summary: Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.
@@ -120,4 +120,5 @@ Desktop n’a pas de push : il garde les toasts et les sons ci-dessus.
    {{ui:push.devices.remove}} en retire un.
 
 Rien n’est envoyé tant que la conversation est ouverte devant toi. L’appareil où Sillage est ouvert
-affiche un toast au lieu d’un push.
+affiche un toast au lieu d’un push. Toucher une notification ouvre sa page dans le Sillage déjà
+lancé, et le nombre sur l’icône de l’application installée compte tout ce qui t’attend.

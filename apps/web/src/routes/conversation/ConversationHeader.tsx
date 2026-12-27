@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Skeleton } from '../../components/ui/Loading'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, CalendarClock, FlaskConical, Maximize2, SquareKanban, X } from 'lucide-react'
@@ -6,7 +7,7 @@ import { AGENT_LABELS, AgentIcon } from '../../components/AgentIcon'
 import { columnLabel } from '../../components/board/columns'
 import { SignalRow } from '../../components/chat/Signals'
 import { WorkspaceLabel } from '../../components/chat/WorkspaceLabel'
-import { MobileNavigationButton } from '../../components/MobileNavigation'
+import { NavColumnUnfoldButton } from '../../components/NavColumnUnfoldButton'
 import { PanelToggle } from '../../components/panel/PanelToggle'
 import { Tooltip, TooltipProvider } from '../../components/ui/Tooltip'
 import { IconButton, cx } from '../../components/ui'
@@ -18,8 +19,11 @@ import type { ConversationDialogState } from './use-conversation-dialogs'
 /** Header-retained states indicating that displayed content is no longer current. */
 const HEADER_SIGNALS = new Set<SignalKind>(['error', 'interrupted', 'offline'])
 
-/** The conversation's title row: agent, project, branch and card, then the toolbar and panel toggle. */
-export function ConversationHeader({
+/**
+ * The conversation's title row: agent, project, branch and card, then the toolbar and panel toggle.
+ * Memoized, as the composer is: the page renders at each beat of a streamed reply.
+ */
+export const ConversationHeader = memo(function ConversationHeader({
   conversationId,
   conversation,
   project,
@@ -76,6 +80,9 @@ export function ConversationHeader({
         // `py-1` around 44px controls gives the panel header's height: the two rules meet
         // when the panel is docked, and the two panel toggles share one spot.
         'border-b border-line px-2 py-1 @min-[44rem]/thread:gap-3 @min-[44rem]/thread:px-4',
+        // Held sideways, a phone's keyboard leaves room for the thread and the field alone. While one
+        // searches the thread on a phone, the search takes this place.
+        'phone:in-data-finding:hidden keyboard-glide sideways:max-h-14 sideways:overflow-hidden sideways:kb:invisible sideways:kb:max-h-0 sideways:kb:border-0 sideways:kb:py-0',
         // The show-navigation button occupies this corner: without reserved space,
         // it covers the CLI icon.
         concentration && 'sg-concentration-header',
@@ -83,7 +90,7 @@ export function ConversationHeader({
     >
       {/* On a phone the window fills the screen, and the way back takes the menu's corner. */}
       {onClose ? <IconButton label={t('wall.session.back')} onClick={onClose} className="md:hidden"><ArrowLeft size={20} /></IconButton>
-        : !concentration ? <MobileNavigationButton /> : null}
+        : !concentration ? <NavColumnUnfoldButton /> : null}
       <span
         role="img"
         aria-label={AGENT_LABELS[conversation.agent]}
@@ -103,13 +110,16 @@ export function ConversationHeader({
           >
             {projectPending ? <span role="status" aria-label={t('project.loading')}><Skeleton className="h-3 w-24" /></span> : project?.name ?? t('shell.project.settings')}
           </Link>
-          {!conversation.worktreeId ? <WorkspaceLabel
-            worktreeId={conversation.worktreeId}
-            worktree={worktree}
-            worktreesLoaded={worktreesLoaded}
-            projectGit={project?.git}
-            projectPath={project?.workspacePath}
-          /> : null}
+          {/* A worktree has a bar of its own below, and takes this place while that bar is folded. */}
+          <span className={conversation.worktreeId ? 'hidden min-w-0 cramped:flex sideways:flex' : 'contents'}>
+            <WorkspaceLabel
+              worktreeId={conversation.worktreeId}
+              worktree={worktree}
+              worktreesLoaded={worktreesLoaded}
+              projectGit={project?.git}
+              projectPath={project?.workspacePath}
+            />
+          </span>
           {/*
            * The card sits with the project and branch: it names what the session is for.
            * Opening it in the panel keeps the thread in view, unlike leaving for the board.
@@ -193,4 +203,4 @@ export function ConversationHeader({
       </TooltipProvider>
     </header>
   )
-}
+})

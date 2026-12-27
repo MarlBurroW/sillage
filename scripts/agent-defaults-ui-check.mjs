@@ -92,9 +92,13 @@ try {
     page.on('pageerror', (error) => errors.push(error.message))
 
     const openPanel = async () => {
-      // Phones reach the full panel from the model chip; desktop from its own button.
-      if (phone) await page.getByRole('button', { name: /^Modèle( et effort)? :/ }).first().click()
-      else await page.getByRole('button', { name: /^Réglages de la conversation,/ }).click()
+      // A phone has it behind the model: a chip of the draft, then a line of the session's sheet.
+      if (!phone) await page.getByRole('button', { name: /^Réglages de la conversation,/ }).click()
+      else if (page.url().includes('/c/new')) await page.locator('[data-draft-chip="model"]').click()
+      else {
+        await page.locator('[data-session-line] [data-toolbar-more]').click()
+        await page.locator('[data-session-model]').click()
+      }
       await page.getByText('Réglages de la conversation', { exact: true }).last().waitFor()
     }
     const pickPermission = async (label) => {

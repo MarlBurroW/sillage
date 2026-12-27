@@ -13,6 +13,7 @@ import {
 } from '@sillage/protocol'
 import { Button, IconButton, InfoHint, Segmented, Select, cx } from '../ui'
 import { formatDayTime, homeTimeZone } from '../../lib/dates'
+import { fieldAttributes } from '../../lib/field-kind'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { weekdayName } from '../../lib/schedules'
 
@@ -93,6 +94,7 @@ export function windowsCandidate(draft: WindowsDraft): unknown {
 function InlineInput({ label, className, ...props }: Omit<ComponentPropsWithRef<'input'>, 'aria-label'> & { label: string }) {
   return (
     <input
+      {...(props.type === 'number' ? fieldAttributes('number') : null)}
       {...props}
       aria-label={label}
       className={cx(

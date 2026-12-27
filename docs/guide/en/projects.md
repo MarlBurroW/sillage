@@ -45,7 +45,7 @@ Paste the repository address, or pick one from your GitHub account when a Git ac
 
 ## Keep projects in the rail
 
-The rail shows the projects you keep there. {{ui:shell.rail.add}} lists the others under {{ui:shell.rail.picker.others}}: open one, or keep it in the rail. {{ui:shell.switcher.manage}} lists every project you can open, yours and the shared ones. To take a project out of the rail, right-click its mark, or use its column's `…` menu, and choose {{ui:shell.rail.remove}}. Drag the marks to reorder them. This changes only your rail, never the project.
+The rail shows the projects you keep there. {{ui:shell.rail.add}} lists the others under {{ui:shell.rail.picker.others}}: open one, or keep it in the rail. {{ui:shell.switcher.manage}} lists every project you can open, yours and the shared ones. To take a project out of the rail, right-click its mark (hold a finger on it on a touch screen), or use its column's `…` menu, and choose {{ui:shell.rail.remove}}. Drag the marks to reorder them. This changes only your rail, never the project.
 
 ## Project settings
 

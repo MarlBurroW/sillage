@@ -1,7 +1,9 @@
 import * as RadixSelect from '@radix-ui/react-select'
 import { Check, ChevronDown } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslate } from '../../lib/i18n'
+import { ClosesOnBack } from '../../lib/overlay-history'
+import { screenPadding } from '../../lib/screen-padding'
 import { cx } from './cx'
 
 export interface SelectOption<T extends string> {
@@ -40,13 +42,17 @@ export function Select<T extends string>({
   className,
 }: SelectProps<T>) {
   const t = useTranslate()
+  const [open, setOpen] = useState(false)
   const selected = options.find((option) => option.value === value)
 
   return (
     <div className={cx('flex min-w-0 flex-col gap-1.5', className)}>
       {label ? <span className="text-sm font-medium text-ink-soft">{label}</span> : null}
 
+      {open ? <ClosesOnBack onClose={() => setOpen(false)} /> : null}
       <RadixSelect.Root
+        open={open}
+        onOpenChange={setOpen}
         // Radix shows the placeholder for an empty value.
         value={value ?? ''}
         // Radix forbids empty option values, so empty emissions cannot be user choices; they come
@@ -89,10 +95,11 @@ export function Select<T extends string>({
           <RadixSelect.Content
             position="popper"
             sideOffset={6}
-            collisionPadding={8}
+            collisionPadding={screenPadding()}
             className={cx(
               // Long hints wrap on a phone rather than run off its edge.
-              'z-50 max-h-72 max-w-[calc(100vw-1rem)] min-w-[var(--radix-select-trigger-width)] overflow-hidden',
+              'sg-menu z-50 max-h-72 max-w-[calc(100vw-1rem)] min-w-[var(--radix-select-trigger-width)] overflow-hidden',
+              'pointer-coarse:max-h-[min(24rem,var(--radix-select-content-available-height))]',
               'surface rounded-lg border border-line shadow-pop',
             )}
           >
@@ -102,8 +109,9 @@ export function Select<T extends string>({
                   key={option.value}
                   value={option.value}
                   disabled={option.disabled}
+                  data-press="none"
                   className={cx(
-                    'relative flex cursor-pointer items-center gap-2.5 rounded-md py-2 pr-8 pl-2.5',
+                    'relative flex cursor-pointer items-center gap-2.5 rounded-md py-2 pr-8 pl-2.5 pointer-coarse:min-h-11 pointer-coarse:active:bg-accent-wash',
                     'text-sm text-ink-soft outline-none select-none',
                     'data-[highlighted]:bg-accent-wash data-[highlighted]:text-ink',
                     'data-[state=checked]:text-ink',

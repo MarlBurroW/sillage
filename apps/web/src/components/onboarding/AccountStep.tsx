@@ -86,6 +86,7 @@ function SetupForm({ nav, hostname }: StepProps) {
           />
           <Field
             label={t('onboarding.account.username')}
+            kind="code"
             hint={t('onboarding.account.username.hint')}
             icon={<IdCard size={16} />}
             value={username}
@@ -95,8 +96,6 @@ function SetupForm({ nav, hostname }: StepProps) {
             }}
             error={usernameInvalid ? t('onboarding.account.username.invalid') : undefined}
             autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
             required
           />
           <div className="grid gap-4 sm:grid-cols-2">

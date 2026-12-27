@@ -1,0 +1,444 @@
+/*
+ * What a conversation contains, on a phone: the sizes and the few surfaces of the approved drawings.
+ * Larger screens keep the looks of index.css and tools.css. Unlayered, like tools.css, whose rules
+ * it completes.
+ */
+@variant phone {
+  /*
+   * Calls. One line of the text's own size, as tall as a thumb, without a frame: the chosen style
+   * keeps what it draws around the list, and a call that went well needs no tick.
+   */
+  .sg-tool-heading,
+  .sg-tool-group-heading,
+  .sg-tools-console .sg-tool-heading,
+  .sg-tools-sober > .sg-tool-group-heading {
+    height: auto;
+    min-height: 44px;
+    gap: 8px;
+    padding: 0;
+    font-size: calc(14 * var(--sg-type));
+    color: var(--sg-ink-faint);
+  }
+  :is(.sg-tool-heading, .sg-tool-group-heading) .text-xs {
+    font-size: inherit;
+  }
+  .sg-tool-heading .font-mono {
+    font-size: calc(13 * var(--sg-type));
+  }
+  .sg-tool-label,
+  .sg-tool-group-heading > .font-medium {
+    color: var(--sg-ink-soft);
+  }
+  .sg-tool-label {
+    max-width: 60%;
+  }
+  .sg-tool-counts {
+    gap: 8px;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Said to a screen reader, no longer drawn: a tick on every line says nothing. */
+  .sg-tool-done > .sg-tool-heading > .sg-tool-state {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sg-tools-sober > .sg-tool-group-heading {
+    border: 0;
+  }
+
+  /* The air around a line is its own height: the thread's gap would double it. */
+  .sg-tool-sequence:not(.sg-tools-cards, .sg-tools-classic, .sg-tools-console),
+  .sg-conversation-content > .sg-tool:not(.sg-tools-cards, .sg-tools-classic, .sg-tools-console) {
+    margin-block: -6px;
+  }
+  .sg-tool:not(.sg-tools-cards, .sg-tools-classic) {
+    border-bottom: 0;
+  }
+  .sg-tool-group-heading {
+    border-bottom: 0;
+  }
+  :is(.sg-tools-inline, .sg-tools-intent) > .sg-tool-list {
+    gap: 0;
+  }
+  .sg-tools-inline > .sg-tool-group-heading + .sg-tool-list {
+    padding-left: 22px;
+  }
+  /* A frame of its own needs its content off its edge. */
+  :is(.sg-tools-cards, .sg-tools-classic).sg-tool > .sg-tool-heading,
+  :is(.sg-tools-cards, .sg-tools-classic, .sg-tools-console) > .sg-tool-group-heading,
+  .sg-tools-console .sg-tool-heading,
+  .sg-tool:is(.sg-tool-sillage, .sg-tool-mcp, .sg-tool-running) > .sg-tool-heading {
+    padding-inline: 10px;
+  }
+
+  /* An opened call: its content alone, on the thread itself. */
+  .sg-tool-detail {
+    padding: 0 0 10px;
+    border-top: 0;
+    background: transparent;
+  }
+  :is(.sg-tools-cards, .sg-tools-classic, .sg-tools-console).sg-tool > .sg-tool-detail,
+  .sg-tool:is(.sg-tool-sillage, .sg-tool-mcp) > .sg-tool-detail {
+    padding-inline: 10px;
+  }
+}
+
+/*
+ * Cards that wait for an answer (RequestCard): the accent on the edge and in the corner the
+ * light comes from, nothing that moves. One step above the rules of index.css in the same layer, so
+ * that high contrast keeps the last word.
+ */
+@layer components {
+  @variant phone {
+    :root .sg-request {
+      border-radius: 1.25rem;
+      padding: 0.875rem 1rem;
+      box-shadow: none;
+    }
+    :root .sg-request[data-awaiting] {
+      border: 1.5px solid color-mix(in oklch, var(--sg-accent) 70%, transparent);
+      padding: 1rem;
+      background:
+        radial-gradient(130% var(--wash-reach, 90%) at 0 0, color-mix(in oklch, var(--sg-accent-wash) 75%, transparent), transparent 75%),
+        var(--sg-surface);
+      box-shadow: none;
+      animation: none;
+    }
+    /* The light stays in the corner of a card taller than the screen. */
+    :root .sg-request:has(.sg-request-pinned) {
+      --wash-reach: 22rem;
+    }
+    :root .sg-request-well {
+      border: 0;
+      border-radius: 0.75rem;
+      box-shadow: none;
+    }
+  }
+}
+
+@variant phone {
+  /* Two answers side by side, 48 px under a thumb; what goes further than yes or no has its own line. */
+  .sg-request-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-top: 0.875rem;
+  }
+  .sg-request-actions > * {
+    height: auto;
+    min-height: 3rem;
+    padding: 0.25rem 0.75rem;
+    border: 0;
+    border-radius: 0.875rem;
+    background: var(--sg-surface-high);
+    font-size: calc(16 * var(--sg-type));
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .sg-request-actions > :only-child,
+  .sg-request-actions:not([data-long]) > :nth-child(n + 3),
+  .sg-request-actions[data-long] > :first-child,
+  .sg-request-actions[data-long] > :last-child:nth-child(even) {
+    grid-column: 1 / -1;
+  }
+  .sg-request-actions > :nth-child(n + 3),
+  .sg-request-actions[data-long] > :not(:first-child) {
+    font-weight: 500;
+  }
+  .sg-request-actions > .sg-primary {
+    background: var(--sg-gradient-accent), var(--sg-accent);
+    color: var(--sg-accent-ink);
+    animation: none;
+  }
+  .sg-request-actions > .sg-primary:not([aria-busy='true'])::before,
+  .sg-request-actions > .sg-primary:not([aria-busy='true'])::after {
+    content: none;
+  }
+  .sg-request-actions > :active {
+    opacity: 0.7;
+  }
+  .sg-request-wide {
+    display: inline;
+  }
+  .sg-request-narrow {
+    display: none;
+  }
+
+  /*
+   * A plan is as long as it is: its answers wait at the bottom of the screen for as long as any of
+   * it is there, on the card's own ground, which fades above them and hides the plan down to the
+   * bar that lies over the thread (its height is the scroller's padding: ThreadDock.tsx).
+   */
+  .sg-request:has(> .sg-request-pinned) {
+    overflow: clip;
+  }
+  .sg-request-actions.sg-request-pinned {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: 0.5rem -1rem -1rem;
+    padding: 0.5rem 1rem 1rem;
+    border-radius: 0 0 calc(1.25rem - 1.5px) calc(1.25rem - 1.5px);
+    background: var(--sg-surface);
+  }
+  .sg-request-pinned::before,
+  .sg-request-pinned::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 100%;
+    height: 1.5rem;
+    background: linear-gradient(to top, var(--sg-surface), transparent);
+    pointer-events: none;
+  }
+  .sg-request-pinned::after {
+    inset: 100% 0 auto;
+    height: 12rem;
+    background: var(--sg-surface);
+  }
+  /* The way back to the end of the thread stands above these answers, never on one of them. */
+  @media (max-width: 40rem) {
+    [data-screen]:has([data-thread-scroller] .sg-request-pinned) .thread-end {
+      margin-bottom: 9.25rem;
+    }
+  }
+}
+/* A phone held sideways has the width for one line, and no height for two. */
+@variant sideways {
+  .sg-request-actions.sg-request-pinned {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 1fr;
+  }
+  .sg-request-actions.sg-request-pinned > * {
+    grid-column: auto;
+  }
+}
+
+@variant phone {
+  /* Messages. The bubble; its « … » sits beside it, level with its last line. */
+  .sg-user-bubble {
+    max-width: 84%;
+    padding: 10px 14px;
+    border-width: 0.5px;
+    border-radius: 18px 18px 4px 18px;
+    box-shadow: none;
+  }
+  /* The drawing under the edge of the text, and a line of the thread no taller than it has to be. */
+  .sg-message-reveal {
+    margin-block: -10px;
+  }
+  .group.flex-col > .sg-message-reveal {
+    margin-inline: -14px auto;
+  }
+  .sg-message-reveal > svg {
+    opacity: 0.75;
+  }
+  [data-last-answer] {
+    animation: sg-actions-in 0.24s ease-out;
+  }
+  /* Over the corner of the code, which fades under it as it scrolls. */
+  .sg-code-copy {
+    background: radial-gradient(circle at 100% 0, var(--sg-sunken) 45%, transparent 72%);
+  }
+  .sg-code-copy > svg {
+    opacity: 0.8;
+  }
+  /* A word in code: its ground says it, without a frame, and the lines around it keep their pace. */
+  .sg-markdown :not(pre) > code,
+  .sg-markdown .sg-file {
+    border-color: transparent;
+  }
+  .sg-markdown :not(pre) > code {
+    line-height: 1;
+  }
+  .sg-markdown .sg-file {
+    margin-block: -3px;
+  }
+  .sg-markdown pre {
+    border: 0;
+    border-radius: 0.75rem;
+  }
+  /* Where grounds are all but black, a line says what the ground says elsewhere. */
+  :root[data-theme='dark-contrast'] :is(.sg-code-ground, .sg-request-well, .sg-markdown pre, .sg-request-actions > :not(.sg-primary)) {
+    box-shadow: inset 0 0 0 1px var(--sg-line);
+  }
+  /* What was copied, said for a moment where the thumb was. */
+  .sg-copied {
+    position: fixed;
+    z-index: 60;
+    left: 50%;
+    bottom: calc(var(--sg-safe-bottom, 0px) + 9rem);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding-inline: 16px;
+    translate: -50% 0;
+    animation: sg-copied-in 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+    pointer-events: none;
+  }
+  /*
+   * A held finger opens the menu of the message, which offers to select its text: the system's own
+   * selection would start at the same moment. What has the system's preview keeps it.
+   */
+  @media (pointer: coarse) {
+    [data-long-press='text'] :is(.sg-reading, .sg-markdown, pre, code, .font-mono) {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    [data-long-press='text'] :is(a[target='_blank'], img) {
+      -webkit-touch-callout: default;
+    }
+  }
+}
+@keyframes sg-actions-in {
+  from { opacity: 0; }
+}
+@keyframes sg-copied-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-last-answer],
+  .sg-copied,
+  .draft-thread,
+  .account-glance,
+  .draft-mark > span > svg {
+    animation: none;
+  }
+}
+
+/*
+ * A conversation not yet created (components/phone/DraftScreen.tsx): an empty page with its mark in
+ * the middle, then a dock where the conversation will have its own.
+ */
+@layer components {
+  .draft-page {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: var(--screen-top) 24px 0;
+    container-type: size;
+  }
+  .draft-mark {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+    text-align: center;
+    transition: opacity 160ms ease-out;
+  }
+  .draft-mark > span > svg {
+    animation: draft-mark-in 0.32s var(--sg-ease-sheet);
+  }
+  /* Under the mark without counting in it: a quota takes seconds to read, and must not push the name up. */
+  .account-glance {
+    position: absolute;
+    top: calc(100% + 14px);
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: max-content;
+    max-width: calc(100vw - 48px);
+    min-height: 52px;
+    padding: 6px 14px 6px 8px;
+    border-radius: 16px;
+    transform: translateX(-50%);
+    animation: draft-glance-in 0.2s ease-out;
+  }
+  .account-glance:active {
+    background: var(--sg-surface-high);
+  }
+  /* The keyboard or a long message takes the room: the page has nothing to say beside them. */
+  @container (max-height: 8.5rem) {
+    .draft-mark {
+      opacity: 0;
+    }
+  }
+  /* It hangs under the middle: half the page must hold it. */
+  @container (max-height: 19rem) {
+    .account-glance {
+      display: none;
+    }
+  }
+  /* The first message, where the conversation it creates will have it. */
+  .draft-thread {
+    flex: 1;
+    min-height: 0;
+    padding-top: var(--screen-top);
+    overflow: hidden;
+    animation: draft-message-in 0.2s ease-out;
+  }
+  .draft-options {
+    transition: opacity 160ms ease-out;
+  }
+  .draft-options[inert] {
+    opacity: 0;
+  }
+  /* That of a conversation (phone-conversation.css), under the page rather than over it. */
+  .thread-dock.draft-dock {
+    position: relative;
+    flex-shrink: 0;
+    min-width: 0;
+    padding-top: 0;
+    pointer-events: auto;
+  }
+  .draft-chips {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 2px;
+    padding-inline: 12px;
+    scroll-padding-inline: 12px;
+  }
+  .draft-chip {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    padding-inline: 11px;
+    color: var(--sg-ink-soft);
+    font-size: calc(14 * var(--sg-type));
+    white-space: nowrap;
+  }
+  .draft-chip::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 6px 0;
+    border-radius: 9999px;
+    background: var(--sg-surface-high);
+  }
+  /* What could be chosen, and is not: an outline, no weight. */
+  .draft-chip[data-unset] {
+    color: var(--sg-ink-faint);
+  }
+  .draft-chip[data-unset]::before {
+    border: 1px solid var(--sg-line-strong);
+    background: transparent;
+  }
+  .draft-chip:disabled {
+    opacity: 0.45;
+  }
+}
+@keyframes draft-message-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@keyframes draft-glance-in {
+  from { opacity: 0; }
+}
+@keyframes draft-mark-in {
+  from { opacity: 0; transform: scale(0.86); }
+}

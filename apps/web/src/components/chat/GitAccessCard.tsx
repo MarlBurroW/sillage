@@ -59,15 +59,14 @@ export function GitAccessCard({ conversationId, item, canDecide }: { conversatio
             {/* A forge Sillage does not know may want the account's own name with the token. */}
             {known === null ? (
               <div className="w-full sm:w-44">
-                <Field label={t('gitCredentials.username.label')} value={username} onChange={(event) => setUsername(event.target.value)}
-                  autoCapitalize="none" autoCorrect="off" required />
+                <Field label={t('gitCredentials.username.label')} kind="code" value={username} onChange={(event) => setUsername(event.target.value)} required />
               </div>
             ) : null}
             <div className="min-w-0 flex-1 basis-56">
               {/* Said where the secret is typed: the first thing one wonders. */}
               <PasswordField label={t('gitCredentials.token.label')} hint={t('request.private')} value={token} onChange={(event) => setToken(event.target.value)}
                 // The browser password manager has nothing to save here.
-                autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} required data-git-access-token />
+                autoComplete="off" required data-git-access-token />
             </div>
           </div>
           <RequestActions>

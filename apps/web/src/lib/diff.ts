@@ -1,3 +1,5 @@
+import { unifiedDiff } from '@sillage/protocol'
+
 /**
  * Unified diff parsing. Local implementation rather than a dependency: Git's output format fits in
  * roughly a hundred lines, while most diff libraries primarily compute diffs, which Git already
@@ -14,7 +16,7 @@ export interface DiffLine {
 }
 
 export interface DiffHunk {
-  /** The `@@ ... @@` header, also containing the enclosing function name. */
+  /** The `@@ ... @@` header, also containing the enclosing function name. Empty for an excerpt. */
   header: string
   lines: DiffLine[]
 }
@@ -120,4 +122,44 @@ export function parseUnifiedDiff(patch: string): DiffFile[] {
   }
 
   return files
+}
+
+/** Lines of an excerpt, without what is no line of it: the last newline, and the other line ends. */
+const excerpt = (text: string) => text.replace(/\r\n/g, '\n').replace(/\n$/, '')
+
+/**
+ * What an edit given as two excerpts changed. Nobody knows where in the file they were, so the
+ * lines carry no number and the hunk no header: made-up ones would send the reader to a wrong line.
+ */
+export function excerptHunk(before: string, after: string): DiffHunk {
+  const side = (kind: 'added' | 'removed', text: string): DiffLine[] =>
+    text === '' ? [] : excerpt(text).split('\n').map((line) => ({ kind, text: line, before: null, after: null }))
+  if (before === '' || after === '') return { header: '', lines: [...side('removed', before), ...side('added', after)] }
+  const lines = parseUnifiedDiff(unifiedDiff('excerpt', excerpt(before), excerpt(after)))[0]?.hunks[0]?.lines ?? []
+  return { header: '', lines: lines.map((line) => ({ ...line, before: null, after: null })) }
+}
+
+/**
+ * The beginning of a diff, for a place that only shows some: at most `max` lines, starting just
+ * before the first change, with the margin every line shares taken off. `rest` counts the others.
+ */
+export function diffPreview(hunks: DiffHunk[], max: number): { hunks: DiffHunk[]; rest: number } {
+  const shown: DiffHunk[] = []
+  let room = max
+  for (const hunk of hunks) {
+    if (room <= 0) break
+    const first = hunk.lines.findIndex((line) => line.kind === 'added' || line.kind === 'removed')
+    const lines = hunk.lines.slice(Math.max(0, first - 2)).slice(0, room)
+    if (!lines.length) continue
+    shown.push({ ...hunk, lines })
+    room -= lines.length
+  }
+  const code = shown.flatMap((hunk) => hunk.lines).filter((line) => line.kind !== 'meta' && line.text.trim())
+  let margin = /^\s*/.exec(code[0]?.text ?? '')![0]
+  for (const { text } of code) while (margin && !text.startsWith(margin)) margin = margin.slice(0, -1)
+  const all = hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0)
+  return {
+    hunks: shown.map((hunk) => ({ ...hunk, lines: hunk.lines.map((line) => line.text.startsWith(margin) ? { ...line, text: line.text.slice(margin.length) } : line) })),
+    rest: all - shown.reduce((sum, hunk) => sum + hunk.lines.length, 0),
+  }
 }

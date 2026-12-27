@@ -47,13 +47,13 @@ export const EntryRow = memo(function EntryRow({
         actions.open(entry.path)
       }}
       className={cx(
-        'flex w-full min-w-0 items-center gap-1.5 px-2 py-1 text-left select-none',
+        'flex w-full min-w-0 items-center gap-1.5 px-2 py-1 phone:gap-2.5 phone:px-3.5 phone:py-1.5 text-left select-none pointer-coarse:min-h-11 data-held:bg-surface-high',
         // Inset the global focus ring or the column would clip it.
         'transition-colors focus-visible:-outline-offset-2',
         rowTone(selected, active),
       )}
     >
-      <img src={fileIconUrl(entry.name, false)} alt="" aria-hidden className="size-4 shrink-0" />
+      <img src={fileIconUrl(entry.name, false)} alt="" aria-hidden className="size-4 shrink-0 phone:size-5" />
       {children}
     </button>
   )

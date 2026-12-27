@@ -1,6 +1,7 @@
 import { FolderSearch } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslate } from '../lib/i18n'
+import { fieldAttributes } from '../lib/field-kind'
 import { DirectoryPicker } from './DirectoryPicker'
 import { cx } from './ui'
 
@@ -45,6 +46,7 @@ export function PathField({
           )}
         >
           <input
+            {...fieldAttributes('code')}
             id={id}
             value={value}
             onChange={(e) => onChange(e.target.value)}
@@ -52,9 +54,6 @@ export function PathField({
             aria-describedby={describedBy}
             aria-invalid={error ? true : undefined}
             required={required}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
             className="min-w-0 flex-1 bg-transparent font-mono text-sm text-ink outline-none placeholder:text-ink-faint"
           />
         </div>

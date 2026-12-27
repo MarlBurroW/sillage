@@ -4,12 +4,13 @@ import { memo, useMemo, type CSSProperties, type MouseEvent, type PointerEvent, 
 import { Link } from 'react-router-dom'
 import { opensHere } from '../../lib/activity'
 import { CardRefContext } from '../../lib/card-refs'
-import { describeActivity, isAwaitingUser } from '../../lib/chat-fold'
+import { describeActivity, isAwaitingUser, type TurnCheckpoint } from '../../lib/chat-fold'
 import { compactRelativeDate } from '../../lib/dates'
 import { openDecision } from '../../lib/decisions'
 import { FileLinkContext } from '../../lib/file-links'
 import { GlanceContext } from '../../lib/glance'
 import { useTranslate } from '../../lib/i18n'
+import { useReviewAction } from '../../lib/review-guides'
 import { buildSidebarSignals, presentSignal } from '../../lib/signals'
 import { windowRows } from '../../lib/thread-window'
 import { buildRows } from '../../lib/tool-rows'
@@ -146,6 +147,7 @@ export const WallTile = memo(function WallTile({ conversation, facts, project, t
     const before = windowRows(buildRows(items.slice(0, Math.max(0, at)), null, false, thinkingShown, welcome), Math.max(0, WINDOW_ROWS - rows.length))
     return { earlier: before.rows, whole: !stream.hasMore && !cut && before.hidden === 0 }
   }, [opened, items, at, rows, cut, thinkingShown, welcome, stream.hasMore])
+  const review = useReviewAction(opened ? conversation : null)
   // Answers and actions, on rows drawn alike in the card, in the picture that leaves it and in the conversation.
   const thread = {
     conversationId: conversation.id,
@@ -154,6 +156,7 @@ export const WallTile = memo(function WallTile({ conversation, facts, project, t
     agentSessionId: stream.state.agentSessionId,
     onFork: opened && conversation.isOwner ? noop : undefined,
     onRestoreCheckpoint: opened && conversation.isOwner && !turnRunning ? noop : undefined,
+    reviewOf: (checkpoint: TurnCheckpoint) => review({ scope: 'turn', turnKey: checkpoint.key }),
   }
   const runningTool = useRunningToolLabel()
   const state = facts.state

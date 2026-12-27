@@ -1,23 +1,21 @@
-import { DndContext, closestCenter, useDroppable, type DragEndEvent, type DragOverEvent } from '@dnd-kit/core'
+import { DndContext, closestCenter, useDroppable } from '@dnd-kit/core'
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
-import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { newConversationPath, TOPIC_COLORS, type ConversationDto, type TopicDto } from '@sillage/protocol'
-import { ArrowDown, ArrowUp, ChevronRight, MoreHorizontal, Pencil, Plus, SquareKanban, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { NavLink, useMatch, useNavigate } from 'react-router-dom'
-import { activityTone, useActivity, type ActivityCounts } from '../../lib/activity'
-import { useReorderConversations } from '../../lib/conversations'
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { newConversationPath, type ConversationDto, type TopicDto } from '@sillage/protocol'
+import { ChevronRight, MoreHorizontal, Plus } from 'lucide-react'
+import { NavLink, useMatch } from 'react-router-dom'
+import { activityTone, type ActivityCounts } from '../../lib/activity'
+import { dragSurface } from '../../lib/drag-sensors'
 import { useTranslate } from '../../lib/i18n'
-import { useCreateTopic, useDeleteTopic, useFoldedTopics, useReorderTopics, useSetConversationTopic, useTopics, useUpdateTopic } from '../../lib/topics'
+import { useFoldedTopics } from '../../lib/topics'
+import { useMediaQuery } from '../../lib/viewport'
 import { TopicMark } from '../TopicMark'
-import { ConfirmDialog, Menu, MenuItem, MenuLabel, MenuSeparator, MenuSwatch, MenuSwatchRow, cx } from '../ui'
+import { ContextMenu, Menu, cx } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
-import { useNavChrome } from './chrome'
 import { SessionRow, type FavoriteMutation } from './SessionRow'
-import { RenameInput, countsLabel, swallowNextClick, useDragSensors } from './shared'
+import { countsLabel } from './shared'
+import { CONTEXT, DROPDOWN, GROUP_PREFIX, TopicCreation, useTopicActions, useTopicGroups } from './topic-groups'
 
-/** Drop targets that stand for a whole group rather than a row: a heading, or "no topic". */
-const GROUP_PREFIX = 'topic:'
 const NO_COUNTS: ActivityCounts = { awaiting: 0, running: 0, unread: 0 }
 
 /**
@@ -38,94 +36,25 @@ export function TopicList({ projectId, active, matches, filtering, toggleFavorit
   onCreated: () => void
 }) {
   const t = useTranslate()
-  const { onNavigate } = useNavChrome()
-  const { data: topics = [] } = useTopics(projectId)
   const { folded, setFolded } = useFoldedTopics()
-  const reorder = useReorderConversations(projectId)
-  const setTopic = useSetConversationTopic()
-  const createTopic = useCreateTopic(projectId)
-  const sensors = useDragSensors()
   const openId = useMatch('/p/:projectId/c/:conversationId')?.params.conversationId
-  const activity = useActivity(active, openId)
-  const [dragging, setDragging] = useState(false)
-  const [overGroup, setOverGroup] = useState<string | null | undefined>(undefined)
-
-  // A session whose topic is unknown here (deleted meanwhile, not loaded yet) sits with the loose ones.
-  const known = useMemo(() => new Set(topics.map((topic) => topic.id)), [topics])
-  const topicOf = (conversation: ConversationDto) => (conversation.topicId && known.has(conversation.topicId) ? conversation.topicId : null)
-  const byId = useMemo(() => new Map(active.map((entry) => [entry.id, entry])), [active])
-  const loose = active.filter((entry) => topicOf(entry) === null)
-  const groups = topics.map((topic) => ({ topic, rows: active.filter((entry) => topicOf(entry) === topic.id) }))
-  // What a folded heading still says: the strongest state among the rows it hides.
-  const countsOf = (topicId: string): ActivityCounts => {
-    const hidden = (entry: { conversation: ConversationDto }) => entry.conversation.topicId === topicId && entry.conversation.id !== openId
-    return {
-      awaiting: activity.awaiting.filter(hidden).length,
-      running: activity.running.filter(hidden).length,
-      unread: activity.unread.filter(hidden).length,
-    }
-  }
-
-  const groupOf = (id: string): string | null =>
-    id.startsWith(GROUP_PREFIX) ? id.slice(GROUP_PREFIX.length) || null : (byId.get(id) ? topicOf(byId.get(id)!) : null)
-
-  const onDragOver = (event: DragOverEvent) => setOverGroup(event.over ? groupOf(String(event.over.id)) : undefined)
-  const onDragEnd = (event: DragEndEvent) => {
-    // Dragging ends with mouseup on the link, causing a click: suppress it or moving opens the conversation.
-    swallowNextClick()
-    setDragging(false)
-    setOverGroup(undefined)
-    const { active: dragged, over } = event
-    if (!over || dragged.id === over.id) return
-    const id = String(dragged.id)
-    const overId = String(over.id)
-    const from = groupOf(id)
-    const to = groupOf(overId)
-    if (from !== to) setTopic.mutate({ id, topicId: to })
-    // The visual order, rows of each group together, is the order written back.
-    const ids = [...loose, ...groups.flatMap((group) => group.rows)].map((entry) => entry.id)
-    let next: string[]
-    if (!overId.startsWith(GROUP_PREFIX) && from === to) {
-      next = arrayMove(ids, ids.indexOf(id), ids.indexOf(overId))
-    } else {
-      next = ids.filter((entry) => entry !== id)
-      // Onto a row: before it. Onto a heading: first in that topic.
-      const at = overId.startsWith(GROUP_PREFIX) ? next.findIndex((entry) => groupOf(entry) === to) : next.indexOf(overId)
-      next.splice(at === -1 ? next.length : at, 0, id)
-    }
-    if (next.some((entry, index) => entry !== ids[index])) reorder.mutate(next)
-  }
+  const { topics, loose, groups, countsOf, dragging, overGroup, drag } = useTopicGroups(projectId, active, openId)
 
   const row = (conversation: ConversationDto) => (
-    <SessionRow key={conversation.id} conversation={conversation} toggleFavorite={toggleFavorite} draggable={!filtering} onNavigate={onNavigate} />
+    <SessionRow key={conversation.id} conversation={conversation} toggleFavorite={toggleFavorite} draggable={!filtering} />
   )
   const shownLoose = loose.filter(matches)
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]}
-      onDragStart={() => setDragging(true)} onDragOver={onDragOver} onDragEnd={onDragEnd}
-      onDragCancel={() => { swallowNextClick(); setDragging(false); setOverGroup(undefined) }}>
-      <ul className="flex flex-col gap-px">
+    <DndContext {...drag} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]}>
+      <ul ref={dragSurface} className="flex flex-col gap-px">
         <SortableContext items={shownLoose.map((entry) => entry.id)} strategy={verticalListSortingStrategy}>
           {shownLoose.map(row)}
         </SortableContext>
         {/* While a row is dragged and nothing is loose, a zone takes it out of every topic. */}
         {dragging && loose.length === 0 && topics.length > 0 ? <LooseZone over={overGroup === null} /> : null}
       </ul>
-      {creating ? (
-        <div className="nav-topic nav-topic-head nav-topic-naming">
-          <RenameInput value="" onCancel={onCreated} onCommit={(name) => {
-            onCreated()
-            if (!name.trim()) return
-            createTopic.mutate({ name }, {
-              onSuccess: (topic) => {
-                if (creating.conversationId) setTopic.mutate({ id: creating.conversationId, topicId: topic.id })
-              },
-            })
-          }} className="nav-topic-input" />
-        </div>
-      ) : null}
-      {createTopic.isError ? <p role="alert" className="px-3 pt-1 text-xs text-critical">{createTopic.error.message}</p> : null}
+      <TopicCreation projectId={projectId} creating={creating} onCreated={onCreated} className="nav-topic nav-topic-head nav-topic-naming" />
       {groups.map(({ topic, rows }, index) => {
         const shown = rows.filter(matches)
         if (filtering && shown.length === 0) return null
@@ -136,16 +65,16 @@ export function TopicList({ projectId, active, matches, filtering, toggleFavorit
           <section key={topic.id} className="nav-topic" aria-label={topic.name} data-topic={topic.id}>
             <TopicHeading projectId={projectId} topic={topic} count={rows.length} folded={isFolded}
               counts={isFolded ? countsOf(topic.id) : NO_COUNTS} first={index === 0} last={index === groups.length - 1}
-              topics={topics} droppable={dragging} over={dragging && overGroup === topic.id}
+              topics={topics} droppable={dragging} over={overGroup === topic.id}
               onToggle={() => setFolded(topic.id, !isFolded)} />
             {visible.length > 0 ? (
-              <ul className="flex flex-col gap-px">
+              <ul ref={dragSurface} className="flex flex-col gap-px">
                 <SortableContext items={visible.map((entry) => entry.id)} strategy={verticalListSortingStrategy}>
                   {visible.map(row)}
                 </SortableContext>
               </ul>
             ) : !isFolded && !filtering ? (
-              <NavLink to={newConversationPath(projectId, { topic: topic.id })} onClick={onNavigate} className="nav-topic-empty">
+              <NavLink to={newConversationPath(projectId, { topic: topic.id })} className="nav-topic-empty">
                 <Plus size={13} />{t('shell.project.newSession')}
               </NavLink>
             ) : null}
@@ -180,76 +109,47 @@ function TopicHeading({ projectId, topic, topics, count, folded, counts, first, 
   onToggle: () => void
 }) {
   const t = useTranslate()
-  const navigate = useNavigate()
-  const { onNavigate } = useNavChrome()
-  const update = useUpdateTopic(projectId)
-  const remove = useDeleteTopic(projectId)
-  const reorder = useReorderTopics(projectId)
-  const [renaming, setRenaming] = useState(false)
-  const [confirming, setConfirming] = useState(false)
+  const actions = useTopicActions({ projectId, topic, topics, first, last })
+  const renaming = actions.renaming !== null
   const { setNodeRef } = useDroppable({ id: `${GROUP_PREFIX}${topic.id}`, disabled: !droppable })
   const tone = activityTone(counts)
-  const move = (step: -1 | 1) => {
-    const ids = topics.map((entry) => entry.id)
-    const from = ids.indexOf(topic.id)
-    reorder.mutate(arrayMove(ids, from, from + step))
-  }
-  const go = (path: string) => { navigate(path); onNavigate() }
+  const touch = useMediaQuery('(pointer: coarse)')
 
   return (
-    <div ref={setNodeRef} className={cx('nav-topic-head', over && 'nav-topic-drop')} data-folded={folded}>
-      {renaming ? (
-        <RenameInput value={topic.name} onCancel={() => setRenaming(false)} onCommit={(name) => {
-          setRenaming(false)
-          if (name.trim() && name.trim() !== topic.name) update.mutate({ id: topic.id, name })
-        }} className="nav-topic-input" />
-      ) : (
-        <button type="button" className="nav-topic-toggle" aria-expanded={!folded} onClick={onToggle}
-          onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}
-          aria-label={t(folded ? 'shell.topics.unfold' : 'shell.topics.fold', { name: topic.name, count })}>
-          <TopicMark topic={topic} />
-          <span className="nav-topic-name">{topic.name}</span>
-          <span className="nav-topic-count">{count}</span>
-          {tone ? (
-            <Tooltip label={countsLabel(counts, t)}>
-              <span className={cx('nav-inline-dot', `nav-tone-${tone}`)} role="img" aria-label={countsLabel(counts, t)} />
-            </Tooltip>
-          ) : null}
-          <span className="nav-topic-rule" />
-          <ChevronRight size={12} className="nav-topic-chevron" aria-hidden />
-        </button>
-      )}
-      {renaming ? null : (
-        <span className="nav-topic-actions">
-          <Tooltip label={t('shell.topics.newSession')}>
-            <NavLink to={newConversationPath(projectId, { topic: topic.id })} onClick={onNavigate} aria-label={t('shell.topics.newSessionIn', { name: topic.name })} className="nav-topic-action nav-topic-new">
-              <Plus size={13} />
-            </NavLink>
-          </Tooltip>
-          <Menu trigger={<button type="button" className="nav-topic-action" aria-label={t('shell.topics.actions', { name: topic.name })}><MoreHorizontal size={14} /></button>}>
-            <MenuItem icon={<Plus size={14} />} onSelect={() => go(newConversationPath(projectId, { topic: topic.id }))}>{t('shell.topics.newSession')}</MenuItem>
-            <MenuItem icon={<SquareKanban size={14} />} onSelect={() => go(`/p/${projectId}/board?topic=${topic.id}`)}>{t('shell.topics.cards')}</MenuItem>
-            <MenuItem icon={<Pencil size={14} />} onSelect={() => setRenaming(true)}>{t('shell.rename')}</MenuItem>
-            <MenuItem icon={<ArrowUp size={14} />} disabled={first} onSelect={() => move(-1)}>{t('shell.topics.up')}</MenuItem>
-            <MenuItem icon={<ArrowDown size={14} />} disabled={last} onSelect={() => move(1)}>{t('shell.topics.down')}</MenuItem>
-            <MenuSeparator />
-            <MenuLabel>{t('shell.topics.color')}</MenuLabel>
-            <MenuSwatchRow>
-              {TOPIC_COLORS.map((color) => (
-                <MenuSwatch key={color} color={color} selected={topic.color.toUpperCase() === color} label={color}
-                  onSelect={() => update.mutate({ id: topic.id, color })} />
-              ))}
-            </MenuSwatchRow>
-            <MenuSeparator />
-            <MenuItem icon={<Trash2 size={14} />} tone="critical" onSelect={() => setConfirming(true)}>{t('shell.topics.delete')}</MenuItem>
-          </Menu>
-        </span>
-      )}
-      <ConfirmDialog open={confirming} onOpenChange={setConfirming} tone="critical" title={t('shell.topics.deleteTitle', { name: topic.name })}
-        confirmLabel={t('shell.topics.delete')} busy={remove.isPending}
-        onConfirm={() => remove.mutate(topic.id, { onSuccess: () => setConfirming(false) })}>
-        <p className="text-sm text-ink-soft">{t('shell.topics.deleteBody')}</p>
-      </ConfirmDialog>
-    </div>
+    <>
+      <ContextMenu disabled={!touch || renaming} trigger={
+        <div ref={setNodeRef} className={cx('nav-topic-head', over && 'nav-topic-drop')} data-folded={folded}>
+          {actions.renaming ?? (
+            <button type="button" className="nav-topic-toggle" aria-expanded={!folded} onClick={onToggle}
+              onDoubleClick={(event) => { event.preventDefault(); actions.startRenaming() }}
+              aria-label={t(folded ? 'shell.topics.unfold' : 'shell.topics.fold', { name: topic.name, count })}>
+              <TopicMark topic={topic} />
+              <span className="nav-topic-name">{topic.name}</span>
+              <span className="nav-topic-count">{count}</span>
+              {tone ? (
+                <Tooltip label={countsLabel(counts, t)}>
+                  <span className={cx('nav-inline-dot', `nav-tone-${tone}`)} role="img" aria-label={countsLabel(counts, t)} />
+                </Tooltip>
+              ) : null}
+              <span className="nav-topic-rule" />
+              <ChevronRight size={12} className="nav-topic-chevron" aria-hidden />
+            </button>
+          )}
+          {renaming ? null : (
+            <span className="nav-topic-actions">
+              <Tooltip label={t('shell.topics.newSession')}>
+                <NavLink to={newConversationPath(projectId, { topic: topic.id })} aria-label={t('shell.topics.newSessionIn', { name: topic.name })} className="nav-topic-action nav-topic-new">
+                  <Plus size={13} />
+                </NavLink>
+              </Tooltip>
+              <Menu trigger={<button type="button" className="nav-topic-action" aria-label={t('shell.topics.actions', { name: topic.name })}><MoreHorizontal size={14} /></button>}>
+                {actions.items(DROPDOWN)}
+              </Menu>
+            </span>
+          )}
+        </div>
+      }>{actions.items(CONTEXT)}</ContextMenu>
+      {actions.confirm}
+    </>
   )
 }

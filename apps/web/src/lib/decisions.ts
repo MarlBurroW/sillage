@@ -46,10 +46,9 @@ export function useAnswerDecision() {
   })
 }
 
-/** Follow server-pushed changes and set the installed app badge to the pending decision count. */
+/** Follow server-pushed changes. */
 export function useDecisionsLive(): void {
   const queryClient = useQueryClient()
-  const { data } = useDecisions('pending')
   useEffect(
     () =>
       wsClient.onDecisionsChanged(() => {
@@ -58,12 +57,6 @@ export function useDecisionsLive(): void {
       }),
     [queryClient],
   )
-  const count = data?.length ?? 0
-  useEffect(() => {
-    const badge = navigator as Navigator & { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> }
-    if (count > 0) void badge.setAppBadge?.(count).catch(() => {})
-    else void badge.clearAppBadge?.().catch(() => {})
-  }, [count])
 }
 
 // --- Open decision shared outside React --------------------------------------

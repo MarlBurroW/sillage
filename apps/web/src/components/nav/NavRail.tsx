@@ -6,7 +6,9 @@ import { NOTIFICATION_INBOX_SIZE, type ProjectDto } from '@sillage/protocol'
 import { Activity, Bell, CalendarClock, FlaskConical, Gauge, LogOut, MessageSquare, Minus, MoreHorizontal, Palette, Plus, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useState, type ComponentPropsWithRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import { activityTone, type ActivityCounts } from '../../lib/activity'
+import { dragSurface, useDragSensors } from '../../lib/drag-sensors'
 import { useTranslate } from '../../lib/i18n'
+import { swallowNextClick } from '../../lib/long-press'
 import type { NavSpace } from '../../lib/nav-space'
 import { toggleRadio, useRadio, useRadioStation } from '../../lib/radio'
 import { useFeatures } from '../../lib/features'
@@ -18,8 +20,8 @@ import { ProjectMark } from '../ProjectMark'
 import { Tooltip, TooltipProvider } from '../ui/Tooltip'
 import { UpdateDot } from '../UpdateDot'
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, Menu, MenuItem, MenuLabel, cx } from '../ui'
-import { useNavChrome } from './chrome'
-import { countsLabel, swallowNextClick, useContextMenuEnabled, useDragSensors } from './shared'
+import { describeRailEntry, RAIL_ENTRY } from './rail-entries'
+import { countsLabel } from './shared'
 import { tourAnchor } from '../tour/anchors'
 import { MoreMenu, PinnedButton, type ToolbarEntry } from '../toolbar/MoreMenu'
 import { ToolbarSettings } from '../toolbar/ToolbarSettings'
@@ -72,7 +74,6 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
   const [list, ends] = useHiddenEnds(rail.kept.length, space)
   const radio = useRadio()
   const { data: station } = useRadioStation()
-  const { wide, onNavigate } = useNavChrome()
   const features = useFeatures()
   const { items: railItems, save: saveRail } = useRailEntries()
   const [customizing, setCustomizing] = useState(false)
@@ -186,10 +187,10 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
   }
   movable.set('appearance', {
     // From the menu, the panel opens beside « More », once the menu has closed.
-    entry: { key: 'appearance', label: t('settings.appearance.title'), icon: <Palette size={16} />, afterClose: true, run: () => { if (!wide) onNavigate(); setAppearanceOpen(true) } },
+    entry: { key: 'appearance', label: t('settings.appearance.title'), icon: <Palette size={16} />, afterClose: true, run: () => setAppearanceOpen(true) },
     tone: null,
     // Like the radio, a control rather than a space: it opens a panel over the page, not a column.
-    pinned: <QuickAppearance wide={wide} onLeaveDrawer={onNavigate} trigger={
+    pinned: <QuickAppearance trigger={
       <RailEntry data-rail-entry="appearance" label={t('settings.appearance.title')} detail={t('quickAppearance.rail.detail')} data-quick-appearance><Palette size={18} /></RailEntry>
     } />,
   })
@@ -203,23 +204,6 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
       {movable.get(key)!.pinned}
     </PinnedButton>
   ))
-  const railNames: Record<RailEntryKey, string> = {
-    discussions: t('discussions.title'),
-    benchmarks: t('benchmark.title'),
-    automations: t('schedule.title'),
-    radio: t('radio.title'),
-    supervision: t('supervision.title'),
-    appearance: t('settings.appearance.title'),
-  }
-  const railIcons: Record<RailEntryKey, ReactNode> = {
-    discussions: <MessageSquare size={18} />,
-    benchmarks: <FlaskConical size={18} />,
-    automations: <CalendarClock size={18} />,
-    radio: <Radio size={18} />,
-    supervision: <Gauge size={18} />,
-    appearance: <Palette size={18} />,
-  }
-
   return (
     <TooltipProvider delayDuration={120}>
       <div className="nav-rail" data-nav-rail {...tourAnchor('rail')}>
@@ -242,7 +226,7 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
             {hiddenTone ? <span className={cx('nav-rail-dot', `nav-tone-${hiddenTone}`)} /> : null}
           </RailEntry>,
           (entry) => (
-            <div className="nav-rail-projects">
+            <div ref={dragSurface} className="nav-rail-projects">
               {/* Only the kept projects scroll: what adds one stays in reach however long the list grows. */}
               <div ref={list} className="nav-rail-projects-list" data-more-above={ends.above > 0 || undefined} data-more-below={ends.below > 0 || undefined}
                 style={{ '--fade-above': `${ends.above}px`, '--fade-below': `${ends.below}px` } as CSSProperties}>
@@ -270,20 +254,20 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
                 </RailEntry>
               }
               entries={inside.map(({ entry }) => entry)}
-              nameOf={(key) => railNames[key]}
+              nameOf={(key) => t(RAIL_ENTRY[key].name)}
               onPin={(key) => saveRail(setPinned(railItems, key, true))}
               onCustomize={() => setCustomizing(true)}
             />
             {/* Opened from « More »: an invisible mark over that entry places the panel beside it. */}
             {shown.includes('appearance') ? null : (
-              <QuickAppearance wide={wide} onLeaveDrawer={onNavigate} open={appearanceOpen} onOpenChange={setAppearanceOpen}
+              <QuickAppearance open={appearanceOpen} onOpenChange={setAppearanceOpen}
                 trigger={<span aria-hidden="true" className="pointer-events-none absolute inset-0" />} />
             )}
           </div>
           <ToolbarSettings open={customizing} onOpenChange={setCustomizing}
             title={t('toolbar.settings.title.rail')} fixed={t('toolbar.settings.fixed.rail')}
             items={railItems.filter((item) => movable.has(item.key))}
-            describe={(key) => ({ name: railNames[key], icon: railIcons[key] })}
+            describe={describeRailEntry}
             save={(next) => saveRail(next ? [...next, ...railItems.filter((item) => !movable.has(item.key))] : null)} />
           <RailEntry label={t('shell.settings.label')} detail={updateNotice} current={space === 'settings'} onClick={() => onSpace('settings')} data-nav-space="settings">
             <span className="relative"><Settings size={18} />{updateNotice ? <UpdateDot /> : null}</span>
@@ -362,18 +346,17 @@ type ProjectEntryProps = Omit<ComponentPropsWithRef<'button'>, 'onSelect'> & {
   onSettings: () => void
 }
 
-/** A project in the rail: its mark and one state, and by right click what keeps it there or not. */
+/** A project in the rail: its mark and one state, and by right click or a held finger what keeps it there or not. */
 function ProjectEntry({ project, counts, current, visiting = false, canRemove, onSelect, onKeep, onSettings, className, ...props }: ProjectEntryProps) {
   const t = useTranslate()
-  const contextMenu = useContextMenuEnabled()
   const tone = activityTone(counts)
   return (
-    <ContextMenu disabled={!contextMenu} trigger={
+    <ContextMenu title={project.name} trigger={
       <RailEntry
         {...props}
         label={project.name}
         detail={[countsLabel(counts, t), visiting ? t('shell.rail.visiting') : null].filter(Boolean).join(' · ') || undefined}
-        hint={visiting && contextMenu ? t('shell.rail.visitingHint') : undefined}
+        hint={visiting ? t('shell.rail.visitingHint') : undefined}
         current={current}
         onClick={onSelect}
         data-nav-space={`project:${project.id}`}

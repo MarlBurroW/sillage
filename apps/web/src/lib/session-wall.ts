@@ -4,7 +4,9 @@ import { worktreeDisplayState, type ConversationDto, type ConversationStatus, ty
 import { useAllConversations } from './conversations'
 import { liveActivityAt, liveBackground, liveSeq, liveStatus, subscribeStatus } from './conversation-status'
 import { useProjects } from './projects'
+import { queryKeys } from './query-keys'
 import { isUnread } from './reads'
+import { useAnswered } from './use-answered'
 import { conversationWorktree, worktreeStatusQuery } from './worktrees'
 
 /**
@@ -30,6 +32,7 @@ interface WallSources {
   projects: Map<string, ProjectDto>
   /** Each session's tree, as the sidebar picks it; absent while its project's trees load. */
   trees: Map<string, WorktreeStatusDto | null>
+  /** The server has not told yet: a list kept on the device (lib/local-store.ts) has no session at work. */
   loading: boolean
 }
 
@@ -39,7 +42,8 @@ interface WallSources {
  * activity overview.
  */
 export function useWallSources(now: number): WallSources {
-  const { data: list, isLoading } = useAllConversations()
+  const { data: list } = useAllConversations()
+  const loading = !useAnswered(queryKeys.conversations.visible())
   const { data: projectList } = useProjects()
   const conversations = list ?? EMPTY
 
@@ -94,7 +98,7 @@ export function useWallSources(now: number): WallSources {
         createdAt: conversation.createdAt,
       })
     })
-    return { facts, conversations: new Map(conversations.map((entry) => [entry.id, entry])), projects, trees, loading: isLoading }
-  }, [conversations, projectList, live, treesByProject, now, isLoading])
+    return { facts, conversations: new Map(conversations.map((entry) => [entry.id, entry])), projects, trees, loading }
+  }, [conversations, projectList, live, treesByProject, now, loading])
 }
 const EMPTY: ConversationDto[] = []

@@ -116,7 +116,7 @@ try {
 
       await page.goto(`${base}/p/${home.id}/c/${recipient.id}`)
       // The thread is shown once placed (as in performance-audit-browser.mjs).
-      await page.locator('.sg-conversation-width.opacity-100').waitFor({ timeout: 60000 }).catch(async (error) => {
+      await page.locator('[data-thread-scroller] .sg-conversation-width:not(.opacity-0)').waitFor({ timeout: 60000 }).catch(async (error) => {
         await page.screenshot({ path: join(shots, 'failure.png') })
         const thread = await context.request.get(`${base}/api/conversations/${recipient.id}/thread`)
         console.error(thread.status(), (await thread.text()).slice(0, 600))

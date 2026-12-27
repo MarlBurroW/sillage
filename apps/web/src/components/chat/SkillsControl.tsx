@@ -7,6 +7,7 @@ import type { AgentConfig, AgentSkillDto, SlashCommandDto } from '@sillage/proto
 import { useTranslate } from '../../lib/i18n'
 import { useSkillLibrary } from '../../lib/skill-library'
 import { useAgentCapabilities } from '../../lib/agents'
+import { fieldAttributes } from '../../lib/field-kind'
 import { AGENT_LABELS } from '../AgentIcon'
 import { SettingsSurface } from './ComposerSettings'
 import { SettingsHeading } from './SettingsPanel'
@@ -35,7 +36,7 @@ export function SkillsControl({ inputRef, narrow = false, ...props }: SkillsCont
   )
 }
 
-function SkillsInventory({ projectId, config, skills, commands, onClose }: Omit<SkillsControlProps, 'inputRef'> & { onClose: () => void }) {
+export function SkillsInventory({ projectId, config, skills, commands, onClose }: Omit<SkillsControlProps, 'inputRef'> & { onClose: () => void }) {
   const t = useTranslate()
   const [search, setSearch] = useState('')
   const [view, setView] = useState<'library' | 'reported'>('library')
@@ -57,7 +58,7 @@ function SkillsInventory({ projectId, config, skills, commands, onClose }: Omit<
       <Link to="/settings/skills" onClick={onClose} className="mb-3 flex min-h-11 items-center gap-2 text-sm text-accent"><BookOpen size={16} />{t('composer.skills.manage')}</Link>
       <label className="flex items-center gap-2 rounded-md border border-line bg-sunken px-3">
         <Search size={15} className="shrink-0 text-ink-faint" />
-        <input value={search} onChange={(event) => setSearch(event.target.value)} aria-label={t('composer.skills.search')}
+        <input {...fieldAttributes('search')} value={search} onChange={(event) => setSearch(event.target.value)} aria-label={t('composer.skills.search')}
           placeholder={t('composer.skills.search')} className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none" />
       </label>
       <div className="mt-3 flex gap-2" role="group" aria-label={t('composer.skills.title')}>

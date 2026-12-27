@@ -125,6 +125,8 @@ try {
   await mobile.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
   const phone = await mobile.newPage()
   await phone.goto(`${base}/p/${project.id}/c/new?agent=claude`)
+  // With the CLI it belongs to, in the sheet of its chip.
+  await phone.locator('[data-draft-chip=agent]').tap()
   await phone.getByRole('radiogroup', { name: 'Compte' }).waitFor()
   await delay(1500)
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

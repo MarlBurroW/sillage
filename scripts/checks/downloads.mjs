@@ -126,10 +126,12 @@ export async function checkDownloads({ page, context, base, project, hero, data 
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await openFile('ui-downloads/note.txt')
-    const button = panel.getByRole('button', { name: 'Télécharger la version enregistrée de ui-downloads/note.txt', exact: true })
-    const bounds = await button.boundingBox()
+    // A phone has the actions of the file behind the « ⋯ » of its bar.
+    const more = panel.locator('[data-screen-header]').getByRole('button', { name: 'Plus', exact: true })
+    const bounds = await more.boundingBox()
     assert.ok(bounds.width >= 44 && bounds.height >= 44)
-    await expectDownload('note.txt', () => button.click())
+    await more.click()
+    await expectDownload('note.txt', () => page.getByRole('menuitem', { name: 'Télécharger la version enregistrée', exact: true }).click())
     assert.equal(await code.innerText(), 'Brouillon local, à conserver.')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
   }

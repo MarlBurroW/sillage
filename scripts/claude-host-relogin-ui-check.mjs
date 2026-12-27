@@ -187,7 +187,7 @@ async function check(profile, webRoot) {
   await dialog.getByRole('textbox', { name: 'Code' }).fill('good-code')
   await dialog.getByRole('button', { name: 'Valider le code', exact: true }).click()
   await dialog.getByText('Le CLI est reconnecté', { exact: false }).waitFor()
-  await dialog.getByRole('button', { name: 'Fermer', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Fermer', exact: true }).last().click()
   await dialog.waitFor({ state: 'hidden' })
 
   const logins = (await readFile(loginLog, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))

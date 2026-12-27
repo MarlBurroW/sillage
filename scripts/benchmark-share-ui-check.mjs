@@ -231,10 +231,19 @@ async function checkPages(page, base, profile) {
   // Loaded at phone size: shrinking a wide window leaves the navigation drawer mid-way.
   await page.setViewportSize(PHONE)
   await page.goto(base + '/benchmarks')
+  // There is no column there: the index is the list itself, and a benchmark a page one comes back from.
+  const listed = page.locator('[data-benchmarks-list]').getByRole('link')
+  await listed.first().waitFor()
+  assert.equal(await listed.count(), 3)
+  await shot('phone-index')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the list does not overflow a phone')
+  await listed.first().click()
   await page.locator('[data-benchmark-brief]').waitFor()
   await page.waitForTimeout(300)
-  await shot('phone-index')
+  await shot('phone-benchmark')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the opened benchmark does not overflow a phone')
+  await page.locator('[data-back]').click()
+  await listed.first().waitFor()
 
   // Detail: the page uses the whole width.
   await page.setViewportSize(WIDE)

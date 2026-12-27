@@ -4,6 +4,7 @@ import { OPENCODE_CUSTOM_KINDS, OPENCODE_RUNTIME_KINDS, type OpencodeCustomKind,
 import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { providerIdFrom, useProbeOpencodeEndpoint, useSaveOpencodeCustomProvider } from '../../lib/opencode-providers'
+import { fieldAttributes } from '../../lib/field-kind'
 import { FormDialog } from '../settings/SettingsKit'
 import { Banner, Button, Field, PasswordField, Select, inputClass, cx } from '../ui'
 
@@ -108,14 +109,11 @@ export function CustomProviderDialog({ open, onClose, editing, taken }: {
       )}
       <Field
         label={t('opencodeProviders.custom.address.label')}
+        kind="url"
         error={address !== '' && !addressValid ? t('opencodeProviders.custom.address.invalid') : undefined}
         value={baseUrl}
         onChange={(event) => { setBaseUrl(event.target.value); probe.reset() }}
         placeholder={ADDRESS_EXAMPLES[kind]}
-        inputMode="url"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
         required
       />
       <PasswordField
@@ -137,14 +135,12 @@ export function CustomProviderDialog({ open, onClose, editing, taken }: {
         </div>
         {runtime ? null : (
           <textarea
+            {...fieldAttributes('code')}
             id={modelsId}
             rows={4}
             value={models}
             onChange={(event) => setModels(event.target.value)}
             placeholder={t('opencodeProviders.custom.models.placeholder')}
-            spellCheck={false}
-            autoCapitalize="none"
-            autoCorrect="off"
             className={cx(inputClass, 'resize-y py-2 font-mono text-xs')}
           />
         )}

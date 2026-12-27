@@ -215,7 +215,10 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await setDate(30)
   await page.getByRole('button', { name: 'Revérifier la connexion de l’hôte', exact: true }).click()
   await page.getByText('Renouvelle la connexion maintenant', { exact: false }).waitFor({ state: 'hidden' })
+  // The bell belongs to the rail, which a phone does not have: its bottom bar is checked below.
+  await page.setViewportSize({ width: 1440, height: 900 })
   await bellSays('Rien de nouveau')
+  await page.setViewportSize({ width: 390, height: 844 })
   // The settings say what alerts the account in both editions; only Server, which has push, adds
   // the devices tab.
   await page.goto(`${base}/settings/notifications`)
@@ -226,6 +229,7 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   assert.equal(await page.getByRole('tab', { name: 'Appareils', exact: true }).count(), profile === 'desktop' ? 0 : 1)
   // A phone gets the list as a page; the message says the renewal settled it.
   await page.goto(`${base}/notifications`)
+  await page.locator('[data-bottom-bar-root]').getByRole('link', { name: 'Notifications', exact: true }).waitFor()
   await page.locator('main [data-notification-row="credentialExpiry"]').first().click()
   await message.getByText('Résolue', { exact: true }).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the message fits a phone')

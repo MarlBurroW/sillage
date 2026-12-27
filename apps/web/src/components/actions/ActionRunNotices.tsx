@@ -1,12 +1,14 @@
-import { CircleCheck, CircleSlash, CircleX, ExternalLink, ScrollText, SquareTerminal, X } from 'lucide-react'
+import { CircleCheck, CircleSlash, CircleX, ExternalLink, ScrollText, SquareTerminal } from 'lucide-react'
 import { useEffect } from 'react'
-import { useMatch, useNavigate } from 'react-router-dom'
+import { useMatch } from 'react-router-dom'
 import { actionView, markRunAnnounced, unwatchRun, useActions, useRunAction, useWatchedRuns } from '../../lib/actions'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { showTerminal } from '../../lib/panel'
+import { useJump } from '../../lib/phone-nav'
 import { projectViewOf, projectViewPath } from '../../lib/project-view'
 import { dismissToast, pushToast, type ActionRunNotice } from '../../lib/toasts'
-import { Button, IconButton, cx } from '../ui'
+import { leaveWith, ToastFrame } from '../ToastFrame'
+import { Button } from '../ui'
 import { formatDuration } from '../../lib/format'
 
 /** A service still up after this long started as intended: stop following it. */
@@ -96,16 +98,15 @@ const TITLES: Record<ActionRunNotice['outcome'], MessageKey> = {
 /** Toast for an action run's end, in the shape of the other toasts. */
 export function ActionRunToast({ id, notice }: { id: string; notice: ActionRunNotice }) {
   const t = useTranslate()
-  const navigate = useNavigate()
+  const navigate = useJump()
   const projectRoute = useMatch('/p/:projectId/*')
   const { data: actions } = useActions()
   const { mutate: run } = useRunAction()
   const ok = notice.outcome === 'succeeded' || notice.outcome === 'serviceStarted'
   const stopped = notice.outcome === 'interrupted' || notice.outcome === 'serviceStopped'
-  const tone = ok ? 'text-positive' : stopped ? 'text-ink-faint' : 'text-critical'
+  const outputLabel = t(notice.terminalId ? 'actions.notice.output' : 'actions.notice.logs')
 
-  const open = () => {
-    dismissToast(id)
+  const open = () => leaveWith(id, () => {
     // The panel shows the current project's terminals.
     if (projectRoute?.params.projectId !== notice.projectId) {
       navigate(projectViewPath(notice.projectId, projectViewOf(notice.projectId)))
@@ -116,55 +117,45 @@ export function ActionRunToast({ id, notice }: { id: string; notice: ActionRunNo
     }
     const action = actions?.find((candidate) => candidate.id === notice.actionId)
     if (action) run({ action, op: 'logs' })
-  }
+  })
+
+  const address = notice.href ? (
+    <a
+      href={notice.href}
+      target="_blank"
+      rel="noreferrer"
+      onClick={() => dismissToast(id)}
+      className="sg-primary inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap md:h-9 pointer-coarse:h-11"
+    >
+      <ExternalLink size={14} className="shrink-0" />
+      <span className="truncate">{t('actions.notice.openApp')}</span>
+    </a>
+  ) : null
 
   return (
-    <div
-      role="status"
-      className={cx(
-        'pointer-events-auto flex gap-3 p-3.5 shadow-pop',
-        ok ? 'surface rounded-xl border border-positive/40' : stopped ? 'surface rounded-xl border border-line' : 'sg-notice sg-notice-critical',
-      )}
+    <ToastFrame
+      id={id}
+      tone={ok ? 'positive' : stopped ? 'neutral' : 'critical'}
+      icon={ok ? <CircleCheck size={18} /> : stopped ? <CircleSlash size={18} /> : <CircleX size={18} />}
+      title={t(TITLES[notice.outcome], { code: notice.exitCode ?? '' })}
+      headline={notice.label}
+      detail={notice.durationMs >= SHOWN_DURATION_MS
+        ? t('actions.notice.after', { duration: formatDuration(Math.round(notice.durationMs / 1000) * 1000) })
+        : null}
+      open={{ label: outputLabel, run: open }}
+      answers={address}
     >
-      <span className={cx('mt-0.5 shrink-0', tone)}>
-        {ok ? <CircleCheck size={18} /> : stopped ? <CircleSlash size={18} /> : <CircleX size={18} />}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className={cx('text-xs font-medium', ok || stopped ? tone : 'text-ink')}>
-          {t(TITLES[notice.outcome], { code: notice.exitCode ?? '' })}
-        </p>
-        <p className="mt-0.5 truncate text-sm font-medium text-ink">{notice.label}</p>
-        {notice.durationMs >= SHOWN_DURATION_MS ? (
-          <p className="mt-0.5 truncate text-xs text-ink-faint">
-            {t('actions.notice.after', { duration: formatDuration(Math.round(notice.durationMs / 1000) * 1000) })}
-          </p>
-        ) : null}
-        <div className="mt-2.5 flex gap-2">
-          {notice.href ? (
-            <a
-              href={notice.href}
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => dismissToast(id)}
-              className="sg-primary inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap md:h-9 pointer-coarse:h-11"
-            >
-              <ExternalLink size={14} className="shrink-0" />
-              <span className="truncate">{t('actions.notice.openApp')}</span>
-            </a>
-          ) : null}
-          <Button
-            size="sm"
-            variant={ok || notice.href ? 'ghost' : 'primary'}
-            icon={notice.terminalId ? <SquareTerminal size={14} /> : <ScrollText size={14} />}
-            onClick={open}
-          >
-            {t(notice.terminalId ? 'actions.notice.output' : 'actions.notice.logs')}
-          </Button>
-        </div>
+      <div className="mt-2.5 flex gap-2">
+        {address}
+        <Button
+          size="sm"
+          variant={ok || notice.href ? 'ghost' : 'primary'}
+          icon={notice.terminalId ? <SquareTerminal size={14} /> : <ScrollText size={14} />}
+          onClick={open}
+        >
+          {outputLabel}
+        </Button>
       </div>
-      <IconButton size="sm" label={t('common.close')} onClick={() => dismissToast(id)}>
-        <X size={14} />
-      </IconButton>
-    </div>
+    </ToastFrame>
   )
 }

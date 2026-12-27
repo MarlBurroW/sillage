@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { conversationPath } from '@sillage/protocol'
+import { conversationPath, type AttachmentDto } from '@sillage/protocol'
 import type { MessageItem } from '../../lib/chat-fold'
 import {
   bumpConversationLocally,
@@ -11,10 +11,13 @@ import {
   steerConversation,
 } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
+import { outgoing, post, type OutgoingMessage } from '../../lib/outbox'
 import { recordPerformance } from '../../lib/performance-diagnostics'
 import { queryKeys } from '../../lib/query-keys'
+import type { ChatStream } from '../../lib/use-chat-stream'
 
-type Submit = (text: string, attachmentIds: string[], mentions: string[], skills: string[], clientMessageId: string, voice?: boolean) => Promise<void>
+type Submit = (text: string, attachmentIds: string[], mentions: string[], skills: string[], clientMessageId: string, voice?: boolean, attachments?: AttachmentDto[]) => Promise<void>
+type SendNow = (text: string, clientMessageId: string, voice?: boolean) => Promise<void>
 
 /**
  * The conversation's one-off actions: fork, compaction, sending, steering and composer commands.
@@ -25,10 +28,12 @@ type Submit = (text: string, attachmentIds: string[], mentions: string[], skills
 export function useConversationActions({
   conversationId,
   projectId,
+  stream,
   flushConfig,
 }: {
   conversationId: string | undefined
   projectId: string | null | undefined
+  stream: ChatStream
   flushConfig: () => Promise<unknown>
 }) {
   const t = useTranslate()
@@ -75,7 +80,7 @@ export function useConversationActions({
     [conversationId, navigate, queryClient, t],
   )
 
-  const compact = async () => {
+  const compact = useCallback(async () => {
     if (!conversationId) return
     setCompacting(true)
     setActionError(null)
@@ -86,7 +91,7 @@ export function useConversationActions({
     } finally {
       setCompacting(false)
     }
-  }
+  }, [conversationId, t])
 
   /**
    * Commands Sillage executes itself, launched from the composer.
@@ -94,7 +99,7 @@ export function useConversationActions({
    * Errors return to the input, restoring the command verbatim, rather than the page banner:
    * the action starts in the input and is retried there.
    *
-   * This and the two below are stable for the same reason as `fork`: the composer is memoized,
+   * This and those below are stable for the same reason as `fork`: the composer is memoized,
    * and a new function on each render would redraw it with every beat of a streamed reply. Each
    * reads only its dependencies, so the latest conversation and settings writer always answer.
    */
@@ -104,25 +109,52 @@ export function useConversationActions({
     if (name === 'compact') await compactConversation(conversationId)
   }, [conversationId, flushConfig])
 
-  const send = useCallback<Submit>(async (text, attachmentIds, mentions, skills, clientMessageId, voice) => {
+  /** Sent and awaited: speech and a prepared first message, whose caller answers for a failure. */
+  const sendNow = useCallback<SendNow>(async (text, clientMessageId, voice) => {
+    if (!conversationId) return
+    await flushConfig()
+    await sendMessage(conversationId, clientMessageId, text, [], [], [], voice)
+    bumpConversationLocally(queryClient, conversationId)
+  }, [conversationId, flushConfig, queryClient])
+
+  const steerNow = useCallback<SendNow>(async (text, clientMessageId, voice) => {
+    if (!conversationId) return
+    await flushConfig()
+    await steerConversation(conversationId, clientMessageId, text, [], [], [], voice)
+    bumpConversationLocally(queryClient, conversationId)
+  }, [conversationId, flushConfig, queryClient])
+
+  /** What was on screen when a message was written, read by callbacks the composer keeps. */
+  const written = useRef(stream)
+  written.current = stream
+  /**
+   * From the composer: the message is in the thread before anything is asked of the network, and
+   * the field is free again. What becomes of it is told on the message itself (`lib/outbox`).
+   */
+  const write = useCallback((kind: OutgoingMessage['kind'], ...[text, , mentions, skills, id, , attachments = []]: Parameters<Submit>) => {
     if (!conversationId || projectId === undefined) return
+    const { state, status } = written.current
+    const busy = kind === 'steer' || state.turnRunning || status === 'running' || status === 'awaiting_input'
     // Desktop diagnostics split a slow send between settings and delivery: Windows reports of
     // seconds after Enter could not be located without it.
     const started = performance.now()
-    await flushConfig()
-    const configMs = performance.now() - started
-    await sendMessage(conversationId, clientMessageId, text, attachmentIds, mentions, skills, voice)
-    bumpConversationLocally(queryClient, conversationId)
-    recordPerformance('send', { configMs, postMs: performance.now() - started - configMs })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.ofProject(projectId) })
+    let configMs = 0
+    post(conversationId, {
+      id, kind, text, attachments, mentions, skills, after: state.lastSeq,
+      // Behind another still on its way, the server will queue it too.
+      place: busy || outgoing(conversationId).some((row) => row.state !== 'failed') ? 'queue' : 'thread',
+    }, {
+      before: () => flushConfig().finally(() => { configMs = performance.now() - started }),
+      sent: () => {
+        bumpConversationLocally(queryClient, conversationId)
+        recordPerformance('send', { configMs, postMs: performance.now() - started - configMs })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.ofProject(projectId) })
+      },
+    })
   }, [conversationId, projectId, flushConfig, queryClient])
 
-  const steer = useCallback<Submit>(async (text, attachmentIds, mentions, skills, clientMessageId, voice) => {
-    if (!conversationId) return
-    await flushConfig()
-    await steerConversation(conversationId, clientMessageId, text, attachmentIds, mentions, skills, voice)
-    bumpConversationLocally(queryClient, conversationId)
-  }, [conversationId, flushConfig, queryClient])
+  const send = useCallback<Submit>(async (...message) => write('send', ...message), [write])
+  const steer = useCallback<Submit>(async (...message) => write('steer', ...message), [write])
 
   return {
     forking,
@@ -135,5 +167,7 @@ export function useConversationActions({
     runCommand,
     send,
     steer,
+    sendNow,
+    steerNow,
   }
 }

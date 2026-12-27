@@ -66,7 +66,8 @@ export async function checkEventBodies(page) {
       toggle()
       await until(() => host.textContent.includes('Full output restored'))
       checked.push('error and retry by reopening')
-      host.querySelector('summary').click()
+      // A line of its own on a phone, a folded box elsewhere.
+      host.querySelector('summary, .sg-tool-group-heading').click()
       await until(() => host.textContent.includes('Full patch restored'))
       check(JSON.stringify([tool, diff]) === before, 'Heavy bodies contaminated the fold/snapshots')
       checked.push('patch restored without modifying references')
@@ -127,7 +128,8 @@ export async function checkEventImages(page) {
     assert.ok(Math.abs(after.width / after.height - 2) < 0.02, `Image box lost its aspect ratio: ${JSON.stringify(after)}`)
     await page.locator('#body-image-host button').click()
     await page.getByRole('dialog').waitFor()
-    await page.getByText('640 × 320', { exact: true }).waitFor()
+    // A phone's bar leaves the room to the actions.
+    if (page.viewportSize().width >= 768) await page.getByText('640 × 320', { exact: true }).waitFor()
     const downloadWait = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Télécharger l’original', exact: true }).click()
     const download = await downloadWait

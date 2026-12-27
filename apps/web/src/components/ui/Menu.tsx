@@ -1,6 +1,11 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronRight } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { onlyCloses } from '../../lib/long-press'
+import { ClosesOnBack } from '../../lib/overlay-history'
+import { screenPadding } from '../../lib/screen-padding'
+import { useMediaQuery } from '../../lib/viewport'
 import { cx } from './cx'
 
 interface MenuProps {
@@ -13,23 +18,67 @@ interface MenuProps {
 }
 
 export function Menu({ trigger, children, align = 'end', onOpenChange, scrollable = false }: MenuProps) {
+  // Rows are taller under a finger: there, any menu may outgrow the screen.
+  const scrolls = useMediaQuery('(pointer: coarse)') || scrollable
   return (
-    <DropdownMenu.Root onOpenChange={onOpenChange}>
-      <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+    <MenuRoot trigger={trigger} onOpenChange={onOpenChange}>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           align={align}
           sideOffset={4}
-          collisionPadding={scrollable ? 8 : undefined}
-          className={cx(
-            'z-50 min-w-44 rounded-lg border border-line p-1',
-            'surface shadow-pop',
-            scrollable ? 'max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto overscroll-contain' : 'overflow-hidden',
-          )}
+          collisionPadding={scrolls ? screenPadding() : undefined}
+          onPointerDownOutside={onlyCloses}
+          onCloseAutoFocus={(event) => { if (focusMovedOn()) event.preventDefault() }}
+          className={cx(menuClass, 'min-w-44', scrolls ? menuScrollClass : 'overflow-hidden')}
         >
           {children}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
+    </MenuRoot>
+  )
+}
+
+/** Closes the menu an entry belongs to. */
+const CloseMenu = createContext(() => {})
+
+/** An entry may have opened a field or a window, which has the focus by the time its menu is gone. */
+export function focusMovedOn(): boolean {
+  const { activeElement } = document
+  return activeElement !== null && activeElement !== document.body && !activeElement.closest('[role=menu]')
+}
+
+/**
+ * The root and trigger of every dropdown. Radix opens on pointer down whatever the pointer: a finger
+ * that started a scroll on a « … » opened the menu instead, and VoiceOver, which sends a click
+ * without any pointer event, opened nothing. The mouse keeps that; anything else opens on the click,
+ * which the browser cancels by itself when the finger scrolls.
+ */
+export function MenuRoot({ trigger, onOpenChange, children }: { trigger: ReactNode; onOpenChange?: (open: boolean) => void; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const pressedWith = useRef('')
+  const change = (next: boolean) => {
+    setOpen(next)
+    onOpenChange?.(next)
+  }
+  return (
+    <DropdownMenu.Root open={open} onOpenChange={change}>
+      <DropdownMenu.Trigger
+        asChild
+        onPointerDown={(event) => {
+          pressedWith.current = event.pointerType
+          if (event.pointerType !== 'mouse') event.preventDefault()
+        }}
+        onClick={(event) => {
+          // The mouse button already answered; a click made by script or assistive tech has no detail.
+          const answered = pressedWith.current === 'mouse' && event.detail > 0
+          pressedWith.current = ''
+          if (!answered) change(!open)
+        }}
+      >
+        {trigger}
+      </DropdownMenu.Trigger>
+      {open ? <ClosesOnBack onClose={() => change(false)} /> : null}
+      <CloseMenu value={() => change(false)}>{children}</CloseMenu>
     </DropdownMenu.Root>
   )
 }
@@ -45,6 +94,11 @@ interface MenuItemProps {
   disabled?: boolean
   /** Equivalent shortcut; see MenuHint. */
   hint?: string
+  /**
+   * The entry opens a field. An open menu keeps the focus to itself: this one closes before the field
+   * shows, within the same tap, without which iOS raises no keyboard.
+   */
+  opensField?: boolean
   children: ReactNode
 }
 
@@ -61,19 +115,15 @@ export function MenuItem({
   tone = 'neutral',
   disabled = false,
   hint,
+  opensField = false,
   children,
 }: MenuItemProps) {
+  const close = useContext(CloseMenu)
   return (
     <DropdownMenu.Item
-      onSelect={onSelect}
+      onSelect={opensField ? (event) => { flushSync(close); onSelect(event) } : onSelect}
       disabled={disabled}
-      className={cx(
-        'flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none',
-        'data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
-        tone === 'critical'
-          ? 'text-critical data-[highlighted]:bg-critical/12'
-          : 'text-ink-soft data-[highlighted]:bg-accent-wash data-[highlighted]:text-ink',
-      )}
+      className={itemClass(tone)}
     >
       {icon ? <span className="shrink-0">{icon}</span> : null}
       {children}
@@ -104,9 +154,7 @@ export function MenuCheckboxItem({
       onSelect={(event) => event.preventDefault()}
       disabled={disabled}
       className={cx(
-        'flex cursor-pointer items-center gap-2.5 rounded-md py-2 pr-2.5 pl-7 text-sm outline-none',
-        'relative text-ink-soft data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
-        'data-[highlighted]:bg-accent-wash data-[highlighted]:text-ink',
+        itemClass('neutral'), 'relative pl-7 pointer-coarse:pl-8',
       )}
     >
       <DropdownMenu.ItemIndicator className="absolute left-2 flex items-center">
@@ -118,7 +166,7 @@ export function MenuCheckboxItem({
 }
 
 export function MenuSeparator() {
-  return <DropdownMenu.Separator className="my-1 h-px bg-line" />
+  return <DropdownMenu.Separator className={separatorClass} />
 }
 
 export function MenuLabel({ children }: { children: ReactNode }) {
@@ -151,11 +199,7 @@ export function MenuSwatch({
         type="button"
         aria-label={label}
         title={label}
-        className={cx(
-          'size-5 shrink-0 cursor-pointer rounded-full outline-none transition-transform',
-          'hover:scale-110 focus-visible:scale-110',
-          selected ? 'ring-2 ring-ink ring-offset-2 ring-offset-[var(--sg-surface)]' : '',
-        )}
+        className={swatchClass(selected)}
         style={{ background: color ?? 'var(--sg-accent)' }}
       />
     </DropdownMenu.Item>
@@ -163,7 +207,7 @@ export function MenuSwatch({
 }
 
 export function MenuSwatchRow({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-1 pb-2">{children}</div>
+  return <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-1 pb-2 pointer-coarse:gap-5 pointer-coarse:px-4 pointer-coarse:py-3">{children}</div>
 }
 
 /**
@@ -180,7 +224,7 @@ export function MenuSub({ icon, label, hint, children }: { icon?: ReactNode; lab
         <ChevronRight size={13} className="shrink-0 text-ink-faint" />
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.SubContent sideOffset={4} collisionPadding={8} className={subContentClass}>
+        <DropdownMenu.SubContent sideOffset={4} collisionPadding={screenPadding()} className={subContentClass}>
           {children}
         </DropdownMenu.SubContent>
       </DropdownMenu.Portal>
@@ -188,12 +232,29 @@ export function MenuSub({ icon, label, hint, children }: { icon?: ReactNode; lab
   )
 }
 
-/** Shared with ContextMenuSub: the two primitives cannot share components, only their look. */
-export const subTriggerClass = cx(
-  'flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-ink-soft outline-none',
-  'data-[highlighted]:bg-accent-wash data-[highlighted]:text-ink data-[state=open]:bg-accent-wash data-[state=open]:text-ink',
-)
-export const subContentClass = cx(
-  'z-50 max-h-[min(24rem,var(--radix-popper-available-height))] min-w-48 overflow-y-auto rounded-lg border border-line p-1',
-  'surface shadow-pop',
+/*
+ * The look the dropdown and the context menu share: the two primitives cannot share components.
+ * Under a finger, rows take 44 px, answer while pressed (Radix only highlights under a mouse) and
+ * keep a destructive one apart from its neighbour.
+ */
+const rowClass = 'flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none pointer-coarse:min-h-11 pointer-coarse:px-3 pointer-coarse:text-[0.9375rem]'
+const neutralClass = 'text-ink-soft data-[highlighted]:bg-accent-wash data-[highlighted]:text-ink active:bg-accent-wash active:text-ink'
+export function itemClass(tone: 'neutral' | 'critical'): string {
+  return cx(
+    rowClass,
+    'data-[disabled]:pointer-events-none data-[disabled]:opacity-45',
+    tone === 'critical' ? 'text-critical data-[highlighted]:bg-critical/12 active:bg-critical/12 pointer-coarse:not-first:mt-2' : neutralClass,
+  )
+}
+export const separatorClass = 'my-1 h-px bg-line'
+/** `sg-menu` grows it from its trigger on touch (styles/touch.css). */
+export const menuClass = 'sg-menu z-50 max-w-[calc(100vw-1rem)] rounded-lg border border-line p-1 surface shadow-pop'
+export const menuScrollClass = 'max-h-[var(--radix-popper-available-height)] overflow-x-hidden overflow-y-auto overscroll-contain'
+export const subTriggerClass = cx(rowClass, neutralClass, 'data-[state=open]:bg-accent-wash data-[state=open]:text-ink')
+export const subContentClass = cx(menuClass, 'max-h-[min(24rem,var(--radix-popper-available-height))] min-w-48 overflow-y-auto')
+/** The drawing stays small; the touch area is a finger's. */
+export const swatchClass = (selected: boolean) => cx(
+  'hit size-5 shrink-0 cursor-pointer rounded-full outline-none transition-transform',
+  'hover:scale-110 focus-visible:scale-110',
+  selected ? 'ring-2 ring-ink ring-offset-2 ring-offset-[var(--sg-surface)]' : '',
 )

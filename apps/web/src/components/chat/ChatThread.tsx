@@ -5,10 +5,14 @@ import { AutoReviewDenialNotice } from './AutoReviewDenialNotice'
 import { AUTO_REVIEW_DENIED_NOTICE } from '@sillage/protocol'
 import { DiffCard } from './DiffCard'
 import { Fragment, Suspense, type ComponentProps, type RefObject } from 'react'
+import { closingAnswers } from '../../lib/closing-answers'
 import { noticeText, type MessageItem, type TurnCheckpoint } from '../../lib/chat-fold'
 import { MessageTurnContext, messageTurn, type MessageTurn } from '../../lib/file-excerpt'
+import { isOutgoing } from '../../lib/outbox'
 import type { ChatRow } from '../../lib/tool-rows'
 import { translate, translateError } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
+import { MessageMenu } from '../phone/MessageMenu'
 import { Banner, cx } from '../ui'
 import { ElicitationPrompt } from './ElicitationPrompt'
 import { McpInstallPrompt } from './McpInstallPrompt'
@@ -83,6 +87,7 @@ export function ChatThread({
   onShowChanges,
   onRestoreCheckpoint,
   reviewOf,
+  turnRunning,
 }: {
   rows: ChatRow[]
   conversationId: string
@@ -96,7 +101,7 @@ export function ChatThread({
    * can no longer be allowed. Absent on subagent threads, which hold no denials.
    */
   agentSessionId?: string | null
-  /** A completed sequence may fold now: false while the reader is elsewhere, so nothing moves. */
+  /** Completed sequences may fold; each waits by itself while the reader is elsewhere (`useFollowing`). */
   mayCollapseTools?: boolean
   /**
    * Thread search is open: one-line sequences show their calls and folded reasoning opens, so
@@ -117,8 +122,12 @@ export function ChatThread({
   onRestoreCheckpoint?: (checkpoint: TurnCheckpoint, undo: boolean) => void
   /** The guided review of a turn's changes, or null where none can be offered. */
   reviewOf?: (checkpoint: TurnCheckpoint) => ComponentProps<typeof TurnChanges>['review']
+  /** On a phone the last answer gets its time and copy button once this says the turn is over. */
+  turnRunning?: boolean
 }) {
   const concentration = useConcentration()
+  const phone = usePhoneLayout()
+  const answers = phone ? closingAnswers(rows, turnRunning ?? true) : null
   // Earlier restarts keep their notice; only one nobody wrote after can still be resumed.
   const lastWord = rows.findLast((row) => row.kind === 'item' && ((row.item.kind === 'error' && row.item.code === 'daemon_restarted') || (row.item.kind === 'message' && row.item.role === 'user' && !row.item.parentToolCallId)))
   const lastCut = lastWord?.kind === 'item' && lastWord.item.kind === 'error' ? lastWord.item.id : null
@@ -148,7 +157,7 @@ export function ChatThread({
     ) : null
 
   return (
-    <>
+    <MessageMenu enabled={phone}>
       {compactNoticeRows(rows).map((row) => {
         if (row.kind === 'item' && row.item.kind === 'message' && row.item.role === 'user' && !row.item.parentToolCallId) {
           const closing = strip(current)
@@ -165,7 +174,7 @@ export function ChatThread({
         return renderRow(row)
       })}
       {strip(current)}
-    </>
+    </MessageMenu>
   )
 
   /** Each element behind its own boundary: one view that cannot draw a payload (a CLI update changed its shape) must not take the thread, the composer and Stop with it. */
@@ -195,7 +204,7 @@ export function ChatThread({
               <div
                 key={item.id}
                 data-seq={item.seq}
-                className={cx(flashedId === item.id && 'sg-flash-turn')}
+                className={cx(flashedId === item.id && 'sg-flash-turn', phone && item.role === 'user' && 'mt-2 first:mt-0')}
                 ref={
                   anchors && item.role === 'user'
                     ? (node) => {
@@ -212,8 +221,9 @@ export function ChatThread({
                 <MessageTurnContext.Provider value={turnOf(item.role === 'user' ? null : current)}>
                   <MessageBubble
                     message={item}
-                    onFork={item.role === 'user' ? onFork : undefined}
+                    onFork={item.role === 'user' && !isOutgoing(item) ? onFork : undefined}
                     reveal={revealTools}
+                    actions={answers?.last === item.id ? 'full' : answers?.earlier.has(item.id) ? 'more' : 'none'}
                   />
                 </MessageTurnContext.Provider>
               </div>

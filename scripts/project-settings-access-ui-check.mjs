@@ -81,42 +81,48 @@ try {
     await page.getByRole('textbox', { name: "Nom d'utilisateur", exact: true }).fill('alex')
     await page.getByRole('textbox', { name: 'Mot de passe', exact: true }).fill('sillage-demo')
     await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
+    if (viewport.name === 'phone') {
+      // The project's own screen has them, one tap from its sessions, and the chevron leads back there.
+      await page.waitForURL(/\/p\/[^/]+\/sessions$/)
+      const sessions = page.url()
+      const line = page.locator('[data-project-view=settings]')
+      await line.waitFor()
+      await page.screenshot({ path: join(shots, 'phone-line.png') })
+      await line.click()
+      await page.waitForURL(sessions.replace(/\/sessions$/, ''))
+      await page.getByRole('navigation', { name: 'Réglages du projet', exact: true }).waitFor()
+      await page.locator('[data-back]').click()
+      await page.waitForURL(sessions)
+      assert.deepEqual(errors, [])
+      await context.close()
+      continue
+    }
     await page.waitForURL(/\/p\/[^/]+\/c\/[^/]+$/)
     const projectId = new URL(page.url()).pathname.split('/')[2]
     const column = page.locator('[data-nav-column]')
-    if (viewport.name === 'phone') {
-      await page.getByRole('button', { name: /navigation|menu/i }).first().click()
-      await column.waitFor()
-    }
 
     // The view bar's entry: one click from the column, and marked while the page is shown.
     const line = column.getByRole('link', { name: 'Réglages', exact: true })
     await line.click()
     await page.waitForURL(new RegExp(`/p/${projectId}$`))
-    if (viewport.name === 'phone') {
-      await page.getByRole('button', { name: /navigation|menu/i }).first().click()
-      await column.waitFor()
-    }
     await line.and(page.locator('[aria-current="page"]')).waitFor({ timeout: 4000 })
     await page.screenshot({ path: join(shots, `${viewport.name}-line.png`) })
 
-    if (viewport.name === 'wide') {
-      // The mark opens the same page from a conversation.
-      await page.goBack()
-      await page.waitForURL(/\/c\/[^/]+$/)
-      assert.equal(await line.getAttribute('aria-current'), null)
-      await column.getByRole('link', { name: 'Réglages du projet', exact: true }).click()
-      await page.waitForURL(new RegExp(`/p/${projectId}$`))
+    // The mark opens the same page from a conversation.
+    await page.goBack()
+    await page.waitForURL(/\/c\/[^/]+$/)
+    assert.equal(await line.getAttribute('aria-current'), null)
+    await column.getByRole('link', { name: 'Réglages du projet', exact: true }).click()
+    await page.waitForURL(new RegExp(`/p/${projectId}$`))
 
-      // The rail's context menu reaches it while another space fills the column.
-      await page.goBack()
-      await page.locator('[data-nav-rail]').getByRole('button', { name: /^Activité/ }).first().click()
-      await page.locator(`[data-nav-space="project:${projectId}"]`).click({ button: 'right' })
-      await page.getByRole('menuitem', { name: 'Réglages du projet' }).click()
-      await page.waitForURL(new RegExp(`/p/${projectId}$`))
-      await column.getByRole('link', { name: 'Réglages', exact: true }).waitFor()
-      await page.screenshot({ path: join(shots, 'wide-rail-menu.png') })
-    }
+    // The rail's context menu reaches it while another space fills the column.
+    await page.goBack()
+    await page.locator('[data-nav-rail]').getByRole('button', { name: /^Activité/ }).first().click()
+    await page.locator(`[data-nav-space="project:${projectId}"]`).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Réglages du projet' }).click()
+    await page.waitForURL(new RegExp(`/p/${projectId}$`))
+    await column.getByRole('link', { name: 'Réglages', exact: true }).waitFor()
+    await page.screenshot({ path: join(shots, 'wide-rail-menu.png') })
     assert.deepEqual(errors, [])
     await context.close()
   }

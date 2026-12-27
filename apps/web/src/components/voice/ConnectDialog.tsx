@@ -12,6 +12,7 @@ import { chooseBrowserDictation, dictationBrowser } from '../../lib/voice/dictat
 import { UNSUPPORTED, useParakeet, useParakeetInstall } from '../../lib/voice/parakeet'
 import { FormDialog } from '../settings/SettingsKit'
 import { Banner, Button, ConfirmDialog, Field, PasswordField, Segmented, Select } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { ParakeetProgress } from './ParakeetProgress'
 import { SpokenLanguageSelect } from './VoiceControls'
 
@@ -210,10 +211,10 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, device, a
         onOpenChange={onOpenChange}
         title={title}
         footer={
-          <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
+          <Sheet.Footer>
             <Button size="sm" variant="ghost" onClick={() => onOpenChange(false)}>{t('common.close')}</Button>
             {action ? <Button size="sm" autoFocus onClick={() => { onOpenChange(false); action.run() }}>{action.label}</Button> : null}
-          </div>
+          </Sheet.Footer>
         }
       >
         <Banner tone="positive">{t(needs.includes('speaking') ? 'voice.connect.done' : 'voice.missing.speaking')}</Banner>
@@ -247,10 +248,10 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, device, a
       submitLabel={t(here ? 'voice.browser.use' : builtIn ? 'voice.parakeet.install' : 'voice.connect.submit')}
       busy={change.isPending || install.isPending}
       footer={installing && builtIn ? (
-        <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
+        <Sheet.Footer>
           <Button type="button" size="sm" variant="ghost" busy={install.isPending} onClick={() => { setAwaited(false); install.mutate('cancel') }}>{t('voice.parakeet.stop')}</Button>
           <Button type="button" size="sm" onClick={() => onOpenChange(false)}>{t('voice.parakeet.background')}</Button>
-        </div>
+        </Sheet.Footer>
       ) : undefined}
       submitDisabled={here ? false : builtIn ? !runs : custom ? !url.trim() || !urlValid || !server.model.trim()
         : info?.local ? !url.trim() || !urlValid : Boolean(info?.keyUrl && !apiKey.trim())}
@@ -293,11 +294,10 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, device, a
       {info?.local ? (
         <Field
           label={t('voice.server.baseUrl')}
+          kind="url"
           hint={t('voice.connect.local')}
           error={urlValid ? undefined : t('voice.server.baseUrl.invalid')}
           value={localUrl}
-          spellCheck={false}
-          autoCapitalize="none"
           onChange={(event) => setAddress(event.target.value)}
         />
       ) : null}
@@ -307,28 +307,25 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, device, a
         ) : null}
         <Field
           label={t('voice.server.baseUrl')}
+          kind="url"
           hint={t('voice.server.baseUrl.hint')}
           error={urlValid ? undefined : t('voice.server.baseUrl.invalid')}
           value={server.baseUrl}
-          spellCheck={false}
-          autoCapitalize="none"
           placeholder={EXAMPLES[job].baseUrl}
           onChange={(event) => setServer({ ...server, baseUrl: event.target.value })}
         />
         <Field
           label={t(`voice.option.model.${job}`)}
+          kind="code"
           value={server.model}
-          spellCheck={false}
-          autoCapitalize="none"
           placeholder={EXAMPLES[job].model}
           onChange={(event) => setServer({ ...server, model: event.target.value })}
         />
         {job === 'speaking' ? (
           <Field
             label={t('voice.server.voice')}
+            kind="code"
             value={server.voice}
-            spellCheck={false}
-            autoCapitalize="none"
             placeholder="ff_siwis"
             onChange={(event) => setServer({ ...server, voice: event.target.value })}
           />
@@ -336,10 +333,9 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, device, a
         {job === 'listening' ? (
           <Field
             label={t('voice.server.cleanup')}
+            kind="code"
             hint={t('voice.server.cleanup.hint')}
             value={server.cleanupModel}
-            spellCheck={false}
-            autoCapitalize="none"
             onChange={(event) => setServer({ ...server, cleanupModel: event.target.value })}
           />
         ) : null}

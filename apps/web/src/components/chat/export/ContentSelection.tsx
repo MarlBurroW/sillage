@@ -95,7 +95,7 @@ export function ContentSelection({ draftId, source, options, setOptions, total, 
           </div>
         </div>
         <div className="flex items-end gap-1">
-          <div className="flex-1"><Field label={t('export.search')} value={query} maxLength={500} onChange={event => setQuery(event.target.value)} /></div>
+          <div className="flex-1"><Field label={t('export.search')} kind="search" value={query} maxLength={500} onChange={event => setQuery(event.target.value)} /></div>
           {query && <IconButton label={t('export.search.clear')} onClick={() => setQuery('')}><X size={17} /></IconButton>}
         </div>
         {query && <p className="mt-2 text-xs text-ink-faint">{t('export.search.hint')}</p>}

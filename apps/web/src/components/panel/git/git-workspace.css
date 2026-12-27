@@ -1,3 +1,5 @@
+@reference '../../../styles/index.css';
+
 /* Inherit Sillage theme; redefine only Git lane colors. */
 .git-workspace {
   container-name: git-workspace;
@@ -36,14 +38,14 @@
   display: none;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .git-history-title > svg {
   color: var(--sg-ink-faint);
 }
 .git-history-title > span {
   color: var(--sg-ink-faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
   background: var(--sg-surface);
   padding: 2px 7px;
   border-radius: 5px;
@@ -61,7 +63,7 @@
   padding: 0 2px;
   background: transparent;
   color: inherit;
-  font-size: 12px;
+  font-size: 0.75rem;
   cursor: pointer;
 }
 .git-scope-select option {
@@ -107,11 +109,13 @@
   height: 56px;
   border-left: 3px solid transparent;
 }
-.git-commit-row:hover {
-  background: color-mix(in srgb, var(--sg-surface-high) 70%, transparent);
+.git-commit-row {
+  @variant hover {
+    background: color-mix(in srgb, var(--sg-surface-high) 70%, transparent);
+  }
 }
 .git-commit-selected,
-.git-commit-selected:hover {
+.git-commit-selected:is(:hover, :active) {
   background: var(--sg-accent-wash);
 }
 .git-commit-content {
@@ -121,28 +125,31 @@
   line-height: 19px;
 }
 .git-commit-meta {
-  font-size: 11px;
+  font-size: 0.6875rem;
   line-height: 17px;
 }
 .git-commit-hash {
-  font-size: 10px;
+  font-size: 0.625rem;
   opacity: 0.85;
 }
 .git-ref {
   line-height: 18px;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 500;
 }
+/* Opaque: a panel too low for its bars lets the list run under it. */
 .git-history-footer {
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
   min-height: 32px;
   padding: 6px 14px;
   border-top: 1px solid var(--sg-line);
+  background: var(--sg-canvas);
   color: var(--sg-ink-faint);
-  font-size: 10px;
+  font-size: 0.625rem;
 }
 .git-history-footer > span:first-child {
   display: none;
@@ -165,7 +172,7 @@
   justify-content: space-between;
   align-items: center;
   color: var(--sg-ink-faint);
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 .git-inspector-kicker > span {
   display: flex;
@@ -174,7 +181,7 @@
 }
 .git-inspector-heading h3 {
   margin: 8px 0 10px;
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 600;
   line-height: 1.45;
   letter-spacing: -0.02em;
@@ -201,40 +208,42 @@
   color: var(--sg-ink-soft);
   border: 1px solid var(--sg-line);
   border-radius: 50%;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
 }
 .git-author-card strong {
   display: block;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
 }
 .git-author-card small {
   display: block;
   margin-top: 3px;
-  font-size: 10px;
+  font-size: 0.625rem;
   color: var(--sg-ink-faint);
 }
 .git-copy-hash {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 10px;
+  font-size: 0.625rem;
   color: var(--sg-ink-faint);
   padding: 5px 0;
 }
 .git-copy-hash code {
   color: var(--sg-ink-soft);
 }
-.git-copy-hash:hover {
-  color: var(--sg-ink);
+.git-copy-hash {
+  @variant hover {
+    color: var(--sg-ink);
+  }
 }
 .git-merge-label {
   display: flex;
   align-items: center;
   gap: 6px;
   margin-top: 8px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--sg-ink-faint);
 }
 .git-diff-summary {
@@ -242,7 +251,7 @@
   align-items: center;
   gap: 10px;
   padding: 12px 16px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   border-bottom: 1px solid var(--sg-line);
 }
 .git-diff-summary strong {
@@ -275,6 +284,50 @@
     display: flex;
   }
 }
+/* A hint for a mouse and a keyboard. */
+.git-workspace.screen .git-history-footer {
+  display: none;
+}
+/*
+ * On a phone, a commit is a screen of its own over the whole pane, with Back: two halves of what
+ * the bars leave would both be too low to read, and each would take the finger.
+ */
+.git-workspace:has([data-cover]) {
+  position: relative;
+}
+.git-inspector[data-cover] {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  max-height: none;
+  overflow: hidden;
+  border-top: 0;
+  background: var(--sg-canvas);
+  transition: translate 280ms var(--sg-ease-sheet), opacity 160ms;
+  @starting-style {
+    translate: 2.5rem 0;
+    opacity: 0;
+  }
+}
+/* Over the bar of the page as well: it comes with its own (components/phone/CommitPage.tsx). */
+.git-workspace.screen .git-inspector[data-cover] {
+  z-index: 21;
+}
+.git-workspace.screen .git-history-toolbar {
+  padding: 4px 12px 8px;
+}
+.git-workspace.screen .git-search {
+  min-height: 38px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--sg-surface-high);
+}
+.git-workspace.screen .git-search input::-webkit-search-cancel-button {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .git-inspector[data-cover] { transition: none; }
+}
 @container git-workspace (min-width: 72rem) {
   .git-history-body {
     flex-direction: row;
@@ -290,7 +343,7 @@
   }
   .git-inspector-heading h3 {
     margin-top: 16px;
-    font-size: 18px;
+    font-size: 1.125rem;
   }
 }
 @media (pointer: coarse) {
@@ -338,7 +391,7 @@
     padding: 4px 14px 10px;
   }
   .git-inspector-heading h3 {
-    font-size: 14px;
+    font-size: 0.875rem;
     margin: 8px 0;
   }
   .git-author-card {

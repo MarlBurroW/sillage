@@ -1,5 +1,6 @@
 import { FocusScope } from '@radix-ui/react-focus-scope'
 import { cloneElement, useEffect, useRef, type HTMLAttributes, type ReactElement } from 'react'
+import { useBackClosesLayers } from '../lib/overlay-history'
 
 // Only the foreground fullscreen panel disables the rest. Recompute the stack so two panels cannot
 // make each other inert.
@@ -46,6 +47,8 @@ export function PanelFocus({ open, modal, onClose, fallbackFocus, protectEditor 
   const fallback = useRef(fallbackFocus)
   fallback.current = fallbackFocus
   const shown = useRef(false)
+  const touch = useRef(false)
+  touch.current = useBackClosesLayers()
 
   useEffect(() => {
     const node = container.current
@@ -65,7 +68,9 @@ export function PanelFocus({ open, modal, onClose, fallbackFocus, protectEditor 
         if (shown.current) return
         const focused = document.activeElement
         if (focused !== document.body && focused?.isConnected && !node.contains(focused)) return
-        const candidates = [returnTo.current, ...document.querySelectorAll<HTMLElement>(fallback.current ?? '[data-navigation-trigger]')]
+        // Not to a field on touch: the keyboard would come up over what the panel has just uncovered.
+        const back = touch.current && returnTo.current?.matches('input, textarea, [contenteditable="true"]') ? null : returnTo.current
+        const candidates = [back, ...document.querySelectorAll<HTMLElement>(fallback.current ?? '[data-back]')]
         candidates.find((target) => target?.isConnected && !target.closest('[inert]') && target.getClientRects().length > 0)?.focus({ preventScroll: true })
       })
     }

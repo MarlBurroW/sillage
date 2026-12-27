@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseUnifiedDiff } from '../src/lib/diff'
+import { diffPreview, excerptHunk, parseUnifiedDiff } from '../src/lib/diff'
+import { patchFiles } from '../src/lib/edit-files'
 
 const MODIFIED = [
   'diff --git a/src/app.ts b/src/app.ts',
@@ -88,4 +89,37 @@ test('ignores text before the first file and restarts numbering at each hunk', (
 test('a trailing newline does not add a phantom context line', () => {
   const [file] = parseUnifiedDiff(`${MODIFIED}\n`)
   assert.equal(file!.hunks[0]!.lines.length, 6)
+})
+
+test('an excerpt becomes a line diff without any line number', () => {
+  const hunk = excerptHunk('keep\nbefore\nend\n', 'keep\r\nafter\r\nextra\r\nend\r\n')
+  assert.equal(hunk.header, '')
+  assert.deepEqual(hunk.lines.map((line) => [line.kind, line.text]), [
+    ['context', 'keep'], ['removed', 'before'], ['added', 'after'], ['added', 'extra'], ['context', 'end'],
+  ])
+  assert.ok(hunk.lines.every((line) => line.before === null && line.after === null))
+  // Nothing before: there is no empty line to take away.
+  assert.deepEqual(excerptHunk('', 'a\n\nb').lines.map((line) => [line.kind, line.text]), [['added', 'a'], ['added', ''], ['added', 'b']])
+  assert.deepEqual(excerptHunk('gone', '').lines.map((line) => line.kind), ['removed'])
+})
+
+test('a preview starts at the change, without the margin its lines share', () => {
+  const lines = ['    a', '    b', '    c', '    d', '', '    e']
+  const { hunks, rest } = diffPreview([excerptHunk(lines.join('\n'), lines.join('\n').replace('    d', '      D'))], 4)
+  assert.deepEqual(hunks[0]!.lines.map((line) => [line.kind, line.text]), [['context', 'b'], ['context', 'c'], ['removed', 'd'], ['added', '  D']])
+  assert.equal(rest, 3)
+  assert.deepEqual(diffPreview([], 4), { hunks: [], rest: 0 })
+})
+
+test('reads the files of a patch in both forms', () => {
+  const files = patchFiles(['*** Begin Patch', '*** Update File: src/a.ts', '@@ function a()', ' keep', '-old', '+new', '@@', '+more',
+    '*** Add File: b.md', '+hello', '*** Delete File: c.md', '*** End Patch'].join('\n'), null)
+  assert.deepEqual(files.map((file) => [file.path, file.kind, file.hunks.map((hunk) => [hunk.header, hunk.lines.map((line) => line.kind)])]), [
+    ['src/a.ts', 'update', [['function a()', ['context', 'removed', 'added']], ['', ['added']]]],
+    ['b.md', 'add', [['', ['added']]]],
+    ['c.md', 'delete', []],
+  ])
+  const [file] = patchFiles('@@ -3 +3 @@\n-a\n+b', 'src/x.ts')
+  assert.equal(file?.path, 'src/x.ts')
+  assert.deepEqual(file?.hunks[0]?.lines.map((line) => line.before ?? line.after), [3, 3])
 })

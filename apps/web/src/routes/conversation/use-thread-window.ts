@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChatStream } from '../../lib/use-chat-stream'
 import type { ChatRow } from '../../lib/tool-rows'
 import {
@@ -8,38 +8,39 @@ import {
   windowToReveal,
   type ThreadWindow,
 } from '../../lib/thread-window'
+import { useThreadEvent, type ThreadScroll } from '../../lib/use-thread-scroll'
 
 interface ThreadWindowState {
   view: ThreadWindow
-  /** Thread position before expansion, restored after inserting earlier content. */
-  scrollAnchor: RefObject<{ height: number; top: number } | null>
   reveal: (itemId: string) => boolean
-  showEarlier: () => void
+  loadEarlier: () => void
   growWindowTo: (seq: number) => boolean
 }
 
-/** Which rows of the thread are mounted, and how earlier ones are brought in. See `thread-window`. */
+/**
+ * Which rows of the thread are mounted, and how earlier ones are brought in: by themselves, well
+ * before the reader reaches the first one. See `thread-window`.
+ */
 export function useThreadWindow({
   conversationId,
   rows,
   findOpen,
+  turnsOpen,
   stream,
-  scroller,
+  thread,
 }: {
   conversationId: string | undefined
   rows: ChatRow[]
   findOpen: boolean
+  /** The list of turns is open. */
+  turnsOpen: boolean
   stream: ChatStream
-  scroller: RefObject<HTMLDivElement | null>
+  thread: ThreadScroll
 }): ThreadWindowState {
   const { loadOlder } = stream
-  const currentThread = useRef(conversationId)
-  currentThread.current = conversationId
 
   /** Mounted row count, from the end. See `thread-window`. */
   const [windowSize, setWindowSize] = useState(INITIAL_WINDOW_ROWS)
-  /** Thread position before expansion, restored after inserting earlier content. */
-  const scrollAnchor = useRef<{ height: number; top: number } | null>(null)
 
   // A different conversation starts from the end; otherwise it would open with as
   // many expanded rows as the previous one, unrelated to its own length.
@@ -47,9 +48,11 @@ export function useThreadWindow({
     setWindowSize(INITIAL_WINDOW_ROWS)
   }, [conversationId])
 
+  // Both look through the whole conversation.
+  const whole = findOpen || turnsOpen
   useEffect(() => {
-    if (findOpen && stream.hasMore && !stream.loadingOlder && !stream.error && !stream.loading) void loadOlder()
-  }, [findOpen, stream.hasMore, stream.loadingOlder, stream.error, stream.loading, loadOlder, stream.state.items])
+    if (whole && stream.hasMore && !stream.loadingOlder && !stream.error && !stream.loading) void loadOlder()
+  }, [whole, stream.hasMore, stream.loadingOlder, stream.error, stream.loading, loadOlder, stream.state.items])
 
   const view = useMemo(
     // Thread search traverses the DOM: windowing would search truncated content and
@@ -70,16 +73,21 @@ export function useThreadWindow({
     [rows],
   )
 
-  const showEarlier = useCallback(() => {
-    const expand = () => {
-      if (currentThread.current !== conversationId) return
-      const node = scroller.current
-      if (node) scrollAnchor.current = { height: node.scrollHeight, top: node.scrollTop }
-      setWindowSize((size) => size + WINDOW_STEP_ROWS)
-    }
-    if (view.hidden === 0 && stream.hasMore) void loadOlder().then(expand)
-    else expand()
-  }, [view.hidden, stream.hasMore, loadOlder, conversationId, scroller])
+  /** One step at a time: the next is asked for once the rows of this one are measured. */
+  const asked = useRef(false)
+  useLayoutEffect(() => { asked.current = false }, [view, stream.loadingOlder])
+
+  const loadEarlier = useCallback(() => {
+    if (asked.current || stream.loadingOlder || (view.hidden === 0 && !stream.hasMore)) return
+    asked.current = true
+    // Room is made before the page arrives: its rows are then mounted in the render that brings
+    // them, rather than counted as hidden first and mounted by a second one.
+    setWindowSize((size) => size + WINDOW_STEP_ROWS)
+    if (view.hidden === 0) void loadOlder()
+  }, [view.hidden, stream.hasMore, stream.loadingOlder, loadOlder])
+
+  // Not after a failure: the button in the thread is then the way to try again.
+  useThreadEvent(thread, 'nearTop', () => { if (!findOpen && !stream.loading && !stream.error) loadEarlier() })
 
   /**
    * Mount a message before the window by its `seq`.
@@ -107,5 +115,5 @@ export function useThreadWindow({
     [stream.state.items, rows, windowSize, stream.hasMore, stream.error, stream.loadingOlder, loadOlder],
   )
 
-  return { view, scrollAnchor, reveal, showEarlier, growWindowTo }
+  return { view, reveal, loadEarlier, growWindowTo }
 }

@@ -40,8 +40,9 @@ export function ConversationWorktreeBar({ conversation, canClean }: { conversati
   return (
     <section
       aria-label={t('worktrees.conversation.label')}
-      className="flex min-h-9 shrink-0 items-center gap-2 border-b border-line bg-sunken/40 px-3 text-xs @min-[44rem]/thread:px-4"
+      className="keyboard-fold phone:in-data-finding:hidden shrink-0 border-b border-line bg-sunken/40 cramped:border-b-0 sideways:border-b-0"
     >
+      <div className="flex min-h-[calc(2.25rem-1px)] items-center gap-2 px-3 text-xs @min-[44rem]/thread:px-4">
       {shown ? <WorktreeStateIcon state={shown} size={13} /> : <FolderGit2 size={12} className="shrink-0 text-critical" />}
       <Link
         to={`/p/${conversation.projectId}#worktrees`}
@@ -82,6 +83,7 @@ export function ConversationWorktreeBar({ conversation, canClean }: { conversati
           {t('worktrees.clean')}
         </button>
       ) : null}
+      </div>
       {tree && reviewingPath === tree.path ? (
         <WorktreeLeftoversDialog projectId={conversation.projectId} tree={tree} base={base} onClose={() => setReviewingPath(null)} />
       ) : null}

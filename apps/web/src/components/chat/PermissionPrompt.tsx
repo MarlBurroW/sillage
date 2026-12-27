@@ -1,9 +1,14 @@
 import { ShieldQuestion } from 'lucide-react'
+import { useMemo } from 'react'
 import { offeredApprovals } from '@sillage/protocol'
 import type { PermissionItem } from '../../lib/chat-fold'
 import { decidePermission } from '../../lib/conversations'
+import { proposedFiles } from '../../lib/edit-files'
 import { useTranslate } from '../../lib/i18n'
-import { Button } from '../ui'
+import { permissionQuestion } from '../../lib/permission-question'
+import { usePhoneLayout } from '../../lib/viewport'
+import { EditDiff } from '../tools/EditDiff'
+import { Button, ClampedBlock } from '../ui'
 import { HighlightedCode } from './HighlightedCode'
 import { NarrowLabel, RequestActions, RequestCard, useRequestAnswer } from './RequestCard'
 
@@ -22,6 +27,10 @@ export function PermissionPrompt({
   const summary = summarizeInput(permission.input)
   // Only the approvals the CLI can keep: a session button it would apply once misleads.
   const offered = offeredApprovals(permission.suggestions)
+  // On a phone the card asks in one short sentence, and shows what would be written.
+  const phone = usePhoneLayout()
+  const question = phone && pending ? permissionQuestion(permission) : null
+  const files = useMemo(() => phone ? proposedFiles(permission.toolName, permission.input) : [], [phone, permission])
 
   const STATUS_LABEL: Record<Exclude<PermissionItem['status'], 'pending'>, string> = {
     allowed: t('permission.status.allowed'),
@@ -33,21 +42,28 @@ export function PermissionPrompt({
     <RequestCard
       icon={ShieldQuestion}
       // CLI titles explain action and reason; fallback reconstructs a phrase from the tool name alone.
-      title={permission.title ?? t(pending ? 'permission.title.pending' : 'permission.title.past', { tool: permission.toolName })}
-      detail={permission.description}
+      title={question ? t(question.key, question.vars) : permission.title ?? t(pending ? 'permission.title.pending' : 'permission.title.past', { tool: permission.toolName })}
+      detail={question ? question.said.length > 0 ? question.said.map((line) => <span key={line}>{line}</span>) : null : permission.description}
       // Why it asks despite the session's mode, in the CLI's words: a safety check that bypass mode
       // does not lift otherwise looks like a bug.
       info={permission.reason}
       pending={pending}
       canAnswer={canDecide}
       outcome={permission.status === 'pending' ? null : { label: STATUS_LABEL[permission.status], positive: permission.status === 'allowed' }}
-      error={error}
+      error={pending ? error : null}
     >
-      {summary ? (
-        <HighlightedCode code={summary.content} language={summary.language} wrap className="sg-request-well mt-2.5 max-h-40 overflow-auto p-2 font-mono text-xs" />
+      {files.length > 0 ? files.map((file, index) => (
+        <div key={`${file.path}-${index}`} className="mt-3">
+          <p className="mb-1.5 font-mono type-13 [overflow-wrap:anywhere] text-ink-soft" data-selectable>{file.path}</p>
+          <EditDiff path={file.path} hunks={file.hunks} />
+        </div>
+      )) : summary ? (
+        <ClampedBlock max={question ? '20rem' : '10rem'} title={permission.title ?? permission.toolName} decisive={pending} className="sg-request-well mt-2.5 p-2 font-mono text-xs phone:mt-3 phone:px-3.5 phone:py-3 phone:type-13 phone:leading-[1.6]">
+          <HighlightedCode code={summary.content} language={summary.language} wrap className="overflow-visible!" />
+        </ClampedBlock>
       ) : null}
       {pending && canDecide ? (
-        <RequestActions>
+        <RequestActions long={!offered.once}>
           {offered.once ? (
             <Button size="sm" {...button('once')} onClick={() => void answer('once', () => decidePermission(conversationId, permission.id, 'allowed', 'once'))}>
               {t('permission.allow')}
@@ -71,7 +87,7 @@ export function PermissionPrompt({
  * Call identity: command, path, or URL, otherwise full input JSON. Carry language to avoid
  * JSON-highlighting commands.
  */
-function summarizeInput(input: unknown): { content: string; language: string } | null {
+export function summarizeInput(input: unknown): { content: string; language: string } | null {
   if (input === null || input === undefined) return null
   if (typeof input === 'string') return { content: input, language: '' }
 

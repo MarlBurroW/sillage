@@ -115,3 +115,38 @@ export function findRanges(container: HTMLElement, query: string): Range[] {
 export function supportsHighlight(): boolean {
   return typeof CSS !== 'undefined' && 'highlights' in CSS
 }
+
+/**
+ * Of `count` matches in document order, the one nearest to what is being read: the first in view, or
+ * the closest above or below. `topOf` says how far under the top of the view one is; it is asked for
+ * a few only, as each answer is a measure of the page.
+ */
+export function nearestMatch(count: number, topOf: (index: number) => number, viewHeight: number): number {
+  let low = 0
+  let high = count
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (topOf(middle) >= 0) high = middle
+    else low = middle + 1
+  }
+  if (low === 0) return 0
+  if (low === count) return count - 1
+  const under = topOf(low)
+  return under <= viewHeight || under - viewHeight <= -topOf(low - 1) ? low : low - 1
+}
+
+/** Where the match `before` is among `ranges`, read again since: rows came above it, or left. -1 when it is gone. */
+export function samePlace(ranges: Range[], before: Range): number {
+  // Its text was drawn again: the browser took the range back to the element that held it.
+  if (before.collapsed) return -1
+  let low = 0
+  let high = ranges.length - 1
+  while (low <= high) {
+    const middle = (low + high) >> 1
+    const side = ranges[middle]!.compareBoundaryPoints(Range.START_TO_START, before)
+    if (side === 0) return middle
+    if (side < 0) low = middle + 1
+    else high = middle - 1
+  }
+  return -1
+}

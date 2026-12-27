@@ -39,7 +39,7 @@ export function ModelField({ group, disabled = false }: { group: SettingGroup; d
   const noComposer = useRef<HTMLTextAreaElement>(null)
   const selected = group.options.find((option) => option.value === group.value && !option.shortcut)
   const trigger = (
-    <button type="button" disabled={disabled} aria-label={`${group.label} · ${selected?.label ?? group.value}`}
+    <button type="button" disabled={disabled} aria-label={`${group.label} · ${selected?.label ?? group.value}`} data-select=""
       className="group tap-target flex w-full min-w-0 items-center gap-2 rounded-md border border-line bg-sunken px-3 text-left text-sm text-ink transition-colors hover:border-line-strong disabled:pointer-events-none disabled:opacity-45 data-[state=open]:border-accent">
       <span className="min-w-0 flex-1 truncate">
         {selected?.label ?? group.value}

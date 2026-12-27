@@ -1,6 +1,5 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { useQueryClient } from '@tanstack/react-query'
-import { BookmarkPlus, ListOrdered, RotateCcw, X } from 'lucide-react'
+import { BookmarkPlus, ListOrdered, RotateCcw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
   MAX_BENCHMARK_TOTAL_VARIANTS,
@@ -20,6 +19,7 @@ import { useBenchmarkPresets, useUpdateBenchmarkLineup } from '../../lib/benchma
 import { useTranslate } from '../../lib/i18n'
 import { useUserSettings } from '../../lib/user-settings'
 import { Banner, Button, ConfirmDialog, IconButton } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { LineupEditor, type LockedRow } from './LineupEditor'
 import { SavePresetDialog } from './PresetDialogs'
 import { queryKeys } from '../../lib/query-keys'
@@ -239,129 +239,117 @@ export default function LineupDialog({ benchmark, intent, onClose }: {
   ].filter(Boolean).join(' · ') || t('benchmark.lineup.dialog.unchanged')
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) requestClose() }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby="benchmark-lineup-description"
-          className="surface fixed inset-0 top-[var(--sg-window-bar,0px)] z-50 flex min-h-0 flex-col overflow-clip border-line shadow-pop sm:inset-x-[max(1.25rem,calc((100vw-56rem)/2))] sm:inset-y-6 sm:top-[calc(1.5rem+var(--sg-window-bar,0px))] sm:rounded-lg sm:border"
-          onEscapeKeyDown={onEscapeKeyDown}
-          data-benchmark-lineup-dialog
-        >
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-6">
-            <div className="min-w-0">
-              <Dialog.Title className="flex items-center gap-2 text-base font-semibold"><ListOrdered size={18} className="shrink-0 text-accent" /><span className="truncate">{t('benchmark.lineup.dialog.title', { name: benchmark.name })}</span></Dialog.Title>
-              <Dialog.Description id="benchmark-lineup-description" className="mt-1 text-sm text-ink-faint">{t('benchmark.lineup.dialog.description')}</Dialog.Description>
-            </div>
-            <Dialog.Close asChild><IconButton label={t('common.close')}><X size={19} /></IconButton></Dialog.Close>
-          </div>
+    <Sheet.Root open onOpenChange={(open) => { if (!open) requestClose() }}>
+      {/* It asks before dropping the changes by itself: `dirty` would ask twice. */}
+      <Sheet.Content size="full" width="56rem" dirty={false} busy={save.isPending} className="h-[calc(100dvh-3rem-var(--sg-window-bar,0px))] max-h-none"
+        onEscapeKeyDown={onEscapeKeyDown} data-benchmark-lineup-dialog>
+        <Sheet.Header title={t('benchmark.lineup.dialog.title', { name: benchmark.name })} icon={<ListOrdered size={18} />} hint={t('benchmark.lineup.dialog.description')} />
 
-          <div className="@container/lineup min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
-            <div className="flex flex-col gap-3">
-              {blind ? <Banner tone="caution">{t('benchmark.lineup.dialog.blind')}</Banner> : null}
-              {stale ? (
-                <div className="flex flex-wrap items-center gap-2 sg-notice sg-notice-caution px-3 py-2 text-sm" role="alert" data-lineup-stale>
-                  <p className="min-w-0 flex-1 text-ink">{t('benchmark.lineup.dialog.changed')}</p>
-                  <Button type="button" size="sm" variant="secondary" icon={<RotateCcw size={14} />} busy={fresh === null} onClick={reload} data-lineup-reload>{t('benchmark.lineup.dialog.reload')}</Button>
-                </div>
-              ) : null}
-              <LineupEditor
-                rows={rows}
-                onRowsChange={change}
-                expandedKey={expandedKey}
-                onExpandedKeyChange={setExpandedKey}
-                maxRows={MAX_BENCHMARK_TOTAL_VARIANTS}
-                canAdd={kept.length < MAX_BENCHMARK_TOTAL_VARIANTS && added.length < MAX_BENCHMARK_VARIANTS}
-                remaining={Math.min(MAX_BENCHMARK_TOTAL_VARIANTS - kept.length, MAX_BENCHMARK_VARIANTS - added.length)}
-                addLimit={kept.length >= MAX_BENCHMARK_TOTAL_VARIANTS
-                  ? t('benchmark.lineup.dialog.limitTotal', { max: MAX_BENCHMARK_TOTAL_VARIANTS })
-                  : t('benchmark.lineup.dialog.limitNew', { max: MAX_BENCHMARK_VARIANTS })}
-                defaults={defaults}
-                firstAgent={firstAgent}
-                availability={availability?.agents}
-                locked={locked}
-                removed={removed}
-                onRemoveLocked={(key) => { setRemoved(new Set([...removed, key])); if (expandedKey === key) setExpandedKey(null) }}
-                onRestoreLocked={(key) => setRemoved(new Set([...removed].filter((entry) => entry !== key)))}
-                measured={measured}
-                undo={undo ? { message: undo.message, onUndo: () => { setRows(undo.rows); setUndo(null) } } : null}
-                heading={<h3 className="text-sm font-medium text-ink-soft">{t('benchmark.form.variants')}</h3>}
-                // Never disabled: above the preset limit its window says why it cannot save, which a
-                // greyed-out icon could only tell a mouse, not a keyboard or a finger.
-                toolbar={
-                  <IconButton type="button" size="sm" label={t('benchmark.lineup.dialog.savePreset')} onClick={() => setSavingPreset(true)}>
-                    <BookmarkPlus size={15} />
-                  </IconButton>
-                }
-              />
-            </div>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-line px-4 py-3 sm:px-6">
-            <div className="mr-auto min-w-0 flex-1 basis-56">
-              <p className="text-sm text-ink" data-lineup-summary>{summary}</p>
-              {problem ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{problem}</p> : null}
-              {save.error && !stale ? <p className="text-xs sg-notice sg-notice-critical sg-notice-message" role="alert" data-lineup-error>{save.error.message}</p> : null}
-            </div>
-            <Button type="button" variant="ghost" disabled={save.isPending} onClick={requestClose}>{t('dialog.cancel')}</Button>
-            <Button
-              type="button"
-              disabled={!changed || problem !== null || stale}
-              busy={save.isPending && !confirming}
-              onClick={() => (needsConfirmation ? setConfirming(true) : submit(false))}
-              data-lineup-save
-            >
-              {t('benchmark.lineup.dialog.save')}
-            </Button>
-          </div>
-
-          <ConfirmDialog
-            open={confirming}
-            onOpenChange={(open) => { if (!open && !save.isPending) setConfirming(false) }}
-            title={t(removing.length === 1 ? 'benchmark.lineup.dialog.confirmTitle.one' : 'benchmark.lineup.dialog.confirmTitle', { count: removing.length })}
-            confirmLabel={t('benchmark.lineup.dialog.confirm')}
-            tone="critical"
-            busy={save.isPending}
-            onConfirm={() => submit(true)}
-          >
-            <p>{t('benchmark.lineup.dialog.confirmBody')}</p>
-          </ConfirmDialog>
-
-          <ConfirmDialog
-            open={discarding}
-            onOpenChange={setDiscarding}
-            title={t('benchmark.lineup.dialog.discardTitle')}
-            confirmLabel={t('benchmark.lineup.dialog.discard')}
-            tone="critical"
-            confirmDisabled={save.isPending}
-            onConfirm={() => { if (save.isPending) return; setDiscarding(false); onClose() }}
-          >
-            <p>{t('benchmark.lineup.dialog.discardBody')}</p>
-          </ConfirmDialog>
-
-          {savingPreset ? (
-            <SavePresetDialog
-              open
-              onOpenChange={(open) => { if (!open) setSavingPreset(false) }}
-              presets={presets.data}
-              defaultName={benchmark.name}
-              prompt={benchmark.prompt}
-              checkScript={benchmark.checkScript}
-              variantCount={kept.length}
-              blocked={null}
-              build={(name, include) => presetBody({
-                name,
-                rows: kept,
-                settings: { repetitions: benchmark.repetitions, concurrency: benchmark.concurrency, maxDurationMinutes: benchmark.maxDurationMinutes },
-                comparisons: comparisonsFromBenchmark(benchmark, existing).filter((comparison) => comparison.keys.every((key) => !removed.has(key))),
-                prompt: include.prompt ? benchmark.prompt : null,
-                checkScript: include.checkScript ? benchmark.checkScript : null,
-                checkTimeoutSeconds: benchmark.checkTimeoutSeconds,
-              })}
+        <Sheet.Body className="@container/lineup px-4 sm:px-6">
+          <div className="flex flex-col gap-3">
+            {blind ? <Banner tone="caution">{t('benchmark.lineup.dialog.blind')}</Banner> : null}
+            {stale ? (
+              <div className="flex flex-wrap items-center gap-2 sg-notice sg-notice-caution px-3 py-2 text-sm" role="alert" data-lineup-stale>
+                <p className="min-w-0 flex-1 text-ink">{t('benchmark.lineup.dialog.changed')}</p>
+                <Button type="button" size="sm" variant="secondary" icon={<RotateCcw size={14} />} busy={fresh === null} onClick={reload} data-lineup-reload>{t('benchmark.lineup.dialog.reload')}</Button>
+              </div>
+            ) : null}
+            <LineupEditor
+              rows={rows}
+              onRowsChange={change}
+              expandedKey={expandedKey}
+              onExpandedKeyChange={setExpandedKey}
+              maxRows={MAX_BENCHMARK_TOTAL_VARIANTS}
+              canAdd={kept.length < MAX_BENCHMARK_TOTAL_VARIANTS && added.length < MAX_BENCHMARK_VARIANTS}
+              remaining={Math.min(MAX_BENCHMARK_TOTAL_VARIANTS - kept.length, MAX_BENCHMARK_VARIANTS - added.length)}
+              addLimit={kept.length >= MAX_BENCHMARK_TOTAL_VARIANTS
+                ? t('benchmark.lineup.dialog.limitTotal', { max: MAX_BENCHMARK_TOTAL_VARIANTS })
+                : t('benchmark.lineup.dialog.limitNew', { max: MAX_BENCHMARK_VARIANTS })}
+              defaults={defaults}
+              firstAgent={firstAgent}
+              availability={availability?.agents}
+              locked={locked}
+              removed={removed}
+              onRemoveLocked={(key) => { setRemoved(new Set([...removed, key])); if (expandedKey === key) setExpandedKey(null) }}
+              onRestoreLocked={(key) => setRemoved(new Set([...removed].filter((entry) => entry !== key)))}
+              measured={measured}
+              undo={undo ? { message: undo.message, onUndo: () => { setRows(undo.rows); setUndo(null) } } : null}
+              heading={<h3 className="text-sm font-medium text-ink-soft">{t('benchmark.form.variants')}</h3>}
+              // Never disabled: above the preset limit its window says why it cannot save, which a
+              // greyed-out icon could only tell a mouse, not a keyboard or a finger.
+              toolbar={
+                <IconButton type="button" size="sm" label={t('benchmark.lineup.dialog.savePreset')} onClick={() => setSavingPreset(true)}>
+                  <BookmarkPlus size={15} />
+                </IconButton>
+              }
             />
-          ) : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </div>
+        </Sheet.Body>
+
+        <Sheet.Footer className="flex-wrap gap-x-4 gap-y-2 px-4 sm:px-6">
+          <div className="mr-auto min-w-0 flex-1 basis-56">
+            <p className="text-sm text-ink" data-lineup-summary>{summary}</p>
+            {problem ? <p className="text-xs sg-notice sg-notice-caution sg-notice-message">{problem}</p> : null}
+            {save.error && !stale ? <p className="text-xs sg-notice sg-notice-critical sg-notice-message" role="alert" data-lineup-error>{save.error.message}</p> : null}
+          </div>
+          <Button type="button" variant="ghost" disabled={save.isPending} onClick={requestClose}>{t('dialog.cancel')}</Button>
+          <Button
+            type="button"
+            disabled={!changed || problem !== null || stale}
+            busy={save.isPending && !confirming}
+            onClick={() => (needsConfirmation ? setConfirming(true) : submit(false))}
+            data-lineup-save
+          >
+            {t('benchmark.lineup.dialog.save')}
+          </Button>
+        </Sheet.Footer>
+
+        <ConfirmDialog
+          open={confirming}
+          onOpenChange={(open) => { if (!open && !save.isPending) setConfirming(false) }}
+          title={t(removing.length === 1 ? 'benchmark.lineup.dialog.confirmTitle.one' : 'benchmark.lineup.dialog.confirmTitle', { count: removing.length })}
+          confirmLabel={t('benchmark.lineup.dialog.confirm')}
+          tone="critical"
+          busy={save.isPending}
+          onConfirm={() => submit(true)}
+        >
+          <p>{t('benchmark.lineup.dialog.confirmBody')}</p>
+        </ConfirmDialog>
+
+        <ConfirmDialog
+          open={discarding}
+          onOpenChange={setDiscarding}
+          title={t('benchmark.lineup.dialog.discardTitle')}
+          confirmLabel={t('benchmark.lineup.dialog.discard')}
+          tone="critical"
+          confirmDisabled={save.isPending}
+          onConfirm={() => { if (save.isPending) return; setDiscarding(false); onClose() }}
+        >
+          <p>{t('benchmark.lineup.dialog.discardBody')}</p>
+        </ConfirmDialog>
+
+        {savingPreset ? (
+          <SavePresetDialog
+            open
+            onOpenChange={(open) => { if (!open) setSavingPreset(false) }}
+            presets={presets.data}
+            defaultName={benchmark.name}
+            prompt={benchmark.prompt}
+            checkScript={benchmark.checkScript}
+            variantCount={kept.length}
+            blocked={null}
+            build={(name, include) => presetBody({
+              name,
+              rows: kept,
+              settings: { repetitions: benchmark.repetitions, concurrency: benchmark.concurrency, maxDurationMinutes: benchmark.maxDurationMinutes },
+              comparisons: comparisonsFromBenchmark(benchmark, existing).filter((comparison) => comparison.keys.every((key) => !removed.has(key))),
+              prompt: include.prompt ? benchmark.prompt : null,
+              checkScript: include.checkScript ? benchmark.checkScript : null,
+              checkTimeoutSeconds: benchmark.checkTimeoutSeconds,
+            })}
+          />
+        ) : null}
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }

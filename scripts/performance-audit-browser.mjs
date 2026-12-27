@@ -147,7 +147,7 @@ try {
     }
     await page.waitForURL(base + route)
     await page.waitForFunction((id) => window.__audit.requests.some((e) => e.url.includes(id)), id)
-    await page.locator('.sg-conversation-width.opacity-100').waitFor({ timeout: 120000 })
+    await page.locator('[data-thread-scroller] .sg-conversation-width:not(.opacity-0)').waitFor({ timeout: 120000 })
     await metrics(page, cdp, `${index >= ids.length ? 'warm' : 'cold'}-${id.slice(0, 8)}`, started, wallStart)
   }
   console.log(JSON.stringify({ pageErrors: errors }))
@@ -156,7 +156,7 @@ try {
     const id = ids[cycle % ids.length]
     await page.locator(`a[href="/p/audit/c/${id}"]`).first().click()
     await page.waitForURL(`${base}/p/audit/c/${id}`)
-    await page.locator('.sg-conversation-width.opacity-100').waitFor()
+    await page.locator('[data-thread-scroller] .sg-conversation-width:not(.opacity-0)').waitFor()
     await delay(150)
     await cdp.send('HeapProfiler.collectGarbage')
     cycleHeaps.push((await cdp.send('Runtime.getHeapUsage')).usedSize)
@@ -187,7 +187,7 @@ try {
   await mobileCdp.send('Emulation.setCPUThrottlingRate', { rate: cpuRate })
   const started = performance.now(), wallStart = Date.now()
   await mobilePage.goto(`${base}/p/audit/c/${ids[1]}`)
-  await mobilePage.locator('.sg-conversation-width.opacity-100').waitFor({ timeout: 120000 })
+  await mobilePage.locator('[data-thread-scroller] .sg-conversation-width:not(.opacity-0)').waitFor({ timeout: 120000 })
   await metrics(mobilePage, mobileCdp, 'mobile-cold-images', started, wallStart)
   if (process.env.AUDIT_HISTORY === '1') await checkThreadHistory(mobilePage, base, ids[1], ids[0])
   await mobile.close()
@@ -195,7 +195,7 @@ try {
     const historyContext = await contextFor()
     const historyPage = await historyContext.newPage()
     await historyPage.goto(`${base}/p/audit/c/${ids[0]}`)
-    await historyPage.locator('.sg-conversation-width.opacity-100').waitFor()
+    await historyPage.locator('[data-thread-scroller] .sg-conversation-width:not(.opacity-0)').waitFor()
     await checkThreadHistory(historyPage, base, ids[0], ids[1])
     await historyContext.close()
   }

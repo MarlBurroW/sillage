@@ -1,8 +1,8 @@
-import { Suspense, useMemo } from 'react'
+import { useMemo } from 'react'
 import type { ConversationDto, WorktreeDto } from '@sillage/protocol'
+import { lazyPage } from '../../components/LazyPage'
 import type { BackgroundWork } from '../../lib/background'
 import { useSetConversationCard } from '../../lib/conversations'
-import { lazyWithReload } from '../../lib/lazy-reload'
 import type { usePanelLayout, usePanelPresence } from '../../lib/panel'
 import type { SubAgent } from '../../lib/subagents'
 import type { ChatStream } from '../../lib/use-chat-stream'
@@ -10,11 +10,9 @@ import type { workflowTasksByToolCall } from '../../lib/workflows'
 
 /**
  * Lazy-loaded: the editor bundles CodeMirror, and including it initially would charge every
- * conversation opening for a panel users may never open.
+ * conversation opening for a panel users may never open. Fetched once the app is at rest.
  */
-const SidePanel = lazyWithReload(() =>
-  import('../../components/panel/SidePanel').then((m) => ({ default: m.SidePanel })),
-)
+const SidePanel = lazyPage(() => import('../../components/panel/SidePanel').then((m) => ({ default: m.SidePanel })), { frame: () => null, ready: true })
 
 /** The conversation's side panel, fed with this thread's workspace, history and running work. */
 export function ConversationSidePanel({
@@ -58,28 +56,26 @@ export function ConversationSidePanel({
   // controls document presence. No loading overlay: show the panel once its code loads
   // instead of flashing an empty column.
   return panel.mounted ? (
-    <Suspense fallback={null}>
-      <SidePanel
-        projectId={conversation.projectId}
-        conversationId={conversationId}
-        worktreePath={worktree?.path}
-        workspaceName={conversation.worktreeId ? (worktree?.name ?? '…') : undefined}
-        agent={conversation.agent}
-        editTurns={stream.state.editTurns}
-        history={history}
-        checkpoints={stream.state.checkpoints}
-        canRestore={isOwner && !stream.state.turnRunning}
-        turnRunning={stream.state.turnRunning}
-        subAgents={subAgents}
-        background={background}
-        workflows={workflowTasks}
-        mcpServers={stream.state.mcp}
-        cardId={conversation.card?.id ?? null}
-        cardActions={cardActions}
-        open={panel.open}
-        docked={panelLayout.docked}
-        canDock={panelLayout.canDock}
-      />
-    </Suspense>
+    <SidePanel
+      projectId={conversation.projectId}
+      conversationId={conversationId}
+      worktreePath={worktree?.path}
+      workspaceName={conversation.worktreeId ? (worktree?.name ?? '…') : undefined}
+      agent={conversation.agent}
+      editTurns={stream.state.editTurns}
+      history={history}
+      checkpoints={stream.state.checkpoints}
+      canRestore={isOwner && !stream.state.turnRunning}
+      turnRunning={stream.state.turnRunning}
+      subAgents={subAgents}
+      background={background}
+      workflows={workflowTasks}
+      mcpServers={stream.state.mcp}
+      cardId={conversation.card?.id ?? null}
+      cardActions={cardActions}
+      open={panel.open}
+      docked={panelLayout.docked}
+      canDock={panelLayout.canDock}
+    />
   ) : null
 }

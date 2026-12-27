@@ -48,7 +48,7 @@ export function SessionRowsControls() {
           <div className="sidebar-rows-preview" inert data-session-rows-preview>
             <ul className="flex flex-col gap-px">
               {sample.map((conversation) => (
-                <SessionRow key={conversation.id} conversation={conversation} toggleFavorite={toggleFavorite} onNavigate={() => {}} draggable={false} />
+                <SessionRow key={conversation.id} conversation={conversation} toggleFavorite={toggleFavorite} draggable={false} />
               ))}
             </ul>
           </div>

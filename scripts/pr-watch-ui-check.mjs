@@ -175,7 +175,9 @@ async function instance(profile, webRoot) {
   await until('notification kept', async () => JSON.stringify(await api('GET', '/api/notifications')).includes('pullRequest'))
 
   await page.goto(sessionPage)
-  const badge = page.getByRole('region', { name: t('pr.title') }).getByRole('button', { name: /#42/ })
+  // On a phone the watch is a row of the « Session » sheet.
+  await page.locator('[data-session-line] [data-toolbar-more]').click()
+  const badge = page.locator('[data-session-sheet]').getByRole('button', { name: /#42/ })
   await badge.click()
   const dialog = page.getByRole('dialog')
   await dialog.getByText(t('pr.history.auto')).waitFor()
@@ -192,6 +194,8 @@ async function instance(profile, webRoot) {
   await page.getByText(t('pr.prompt')).waitFor()
   await until('live CI state', async () => (await badge.getAttribute('aria-label'))?.includes(t('worktrees.pr.checks.failure')))
   await capture('wake-phone')
+  await page.keyboard.press('Escape')
+  await page.locator('[data-session-sheet]').waitFor({ state: 'hidden' })
   await page.setViewportSize(wide)
   await capture('wake')
   assert.equal(github.merges.length, 0)
@@ -236,7 +240,10 @@ async function instance(profile, webRoot) {
   await capture('watches')
   await page.setViewportSize(phone)
   await capture('watches-phone')
-  await button('pr.detail').click()
+  // The row is the button there: what it leads to (the PR, its session, its project) is in the window.
+  await page.getByRole('tabpanel', { name: t('pr.watches') }).getByRole('button', { name: /#42/ }).click()
+  await dialog.getByRole('link', { name: /#42/ }).waitFor()
+  assert.equal(await dialog.locator(`a[href="${sessionPage}"]`).count(), 1)
   await capture('details-phone')
   await button('pr.stop', dialog).click()
   await button('pr.stop', page.getByRole('dialog', { name: t('pr.stop.title') })).click()

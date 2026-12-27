@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { toolbarAction } from './checks/toolbar.mjs'
 
 // Project actions end to end: real API, MCP server, terminals, and on Linux a real
 // systemd user unit (`sillage-app-action-*`), stopped/removed at completion.
@@ -357,16 +358,22 @@ try {
   const mobile = await phone.newPage()
   mobile.on('pageerror', (error) => errors.push(error.message))
   await mobile.goto(`${base}/p/${project.id}/c/${conversation.id}`)
-  await mobile.getByRole('button', { name: 'Actions', exact: true }).click()
-  await mobile.getByRole('dialog', { name: 'Actions' }).getByText('Dire bonjour').waitFor()
-  await mobile.screenshot({ path: join(shots, 'actions-phone-launcher.png') })
-  await mobile.getByRole('dialog', { name: 'Actions' }).getByRole('button', { name: 'Lancer : Vérifier' }).click()
+  // The tool opens the panel there, which has the whole screen, rather than a list hung from a button.
+  await (await toolbarAction(mobile, 'Actions')).click()
+  const list = mobile.locator('[data-panel="workspace"]')
+  await list.getByText('Dire bonjour').waitFor()
+  await list.getByRole('button', { name: 'Lancer : Vérifier' }).click()
   await mobile.getByRole('status').filter({ hasText: 'Vérifier' }).getByText('Réussie').waitFor({ timeout: 15000 })
   await mobile.screenshot({ path: join(shots, 'actions-phone-notice.png') })
-  await mobile.keyboard.press('Escape')
+  await list.locator('[data-back]').filter({ visible: true }).last().click()
+  await list.waitFor({ state: 'detached' })
   await mobile.getByRole('button', { name: 'Ouvrir le panneau' }).first().click()
-  await mobile.locator('button[aria-pressed][aria-label^="Actions"]').click()
-  await mobile.getByText('Dire bonjour').waitFor()
+  // The strip has room for the tabs one opens the most: from another one, this one is behind « Plus ».
+  const strip = mobile.locator('[data-panel-strip]')
+  await strip.getByRole('button', { name: 'Fichiers', exact: true }).click()
+  await strip.getByRole('button', { name: 'Plus', exact: true }).click()
+  await mobile.getByRole('dialog').getByRole('button', { name: /^Actions/ }).click()
+  await list.getByText('Dire bonjour').waitFor()
   await mobile.screenshot({ path: join(shots, 'actions-phone.png') })
 
   // Deleting service stops and removes its unit.

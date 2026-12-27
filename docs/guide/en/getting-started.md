@@ -77,7 +77,7 @@ Give it a {{ui:projects.create.name}} and click {{ui:projects.create.submit}}. L
 
 1. Open the project in the rail, then click the {{ui:draft.title}} button in its column.
 2. Under {{ui:draft.cli.legend}}, pick the agent that will work. If you told the welcome conversation you are not technical, the page shows only the agent you last talked to and the composer; {{ui:draft.more}} shows the other agents and settings, and {{ui:draft.less}} folds them back.
-3. Write in the composer and send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line.
+3. Write in the composer and send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line; on a phone, the button sends.
 
 The agent works in the project folder, and the conversation shows what it does. A turn keeps running with the browser closed. See [conversations](conversations.md) and [composer-and-status-line](composer-and-status-line.md). To look around the screen first, see [interface-tour](interface-tour.md).
 

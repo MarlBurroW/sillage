@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import type { AttachmentDto } from '@sillage/protocol'
 
 /**
  * Paths sent from the explorer to the composer. Use events rather than state: there is only a
@@ -29,13 +30,14 @@ export function useComposerReferences(onReference: Listener): void {
  * channel as paths for the same reason: suggestion and composer live separately with nothing to
  * retain between them.
  */
-type TextListener = (text: string) => void
+type TextListener = (text: string, attachments: AttachmentDto[]) => void
 
 const prefillListeners = new Set<TextListener>()
 const availabilityListeners = new Set<() => void>()
 
-export function prefillComposer(text: string): void {
-  for (const listener of prefillListeners) listener(text)
+/** With the files of a message taken back before it left. */
+export function prefillComposer(text: string, attachments: AttachmentDto[] = []): void {
+  for (const listener of prefillListeners) listener(text, attachments)
 }
 
 /** Whether a composer is on the page to receive text: senders hide their button when none is. */
@@ -56,7 +58,7 @@ export function useComposerPrefill(onPrefill: TextListener): void {
   latest.current = onPrefill
 
   useEffect(() => {
-    const listener: TextListener = (text) => latest.current(text)
+    const listener: TextListener = (text, attachments) => latest.current(text, attachments)
     prefillListeners.add(listener)
     for (const notify of availabilityListeners) notify()
     return () => {

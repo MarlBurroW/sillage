@@ -1,5 +1,4 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { Search, X } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { defaultConfigFor, shortModelName, type AgentAvailabilityDto, type AgentConfig, type AgentKind } from '@sillage/protocol'
 import { useAgentModels } from '../../lib/agents'
@@ -7,8 +6,10 @@ import { formatListPrice, newRowKey, withCatalogModel, type LineupRow } from '..
 import { locale, useTranslate } from '../../lib/i18n'
 import { matchesModelQuery } from '../../lib/model-search'
 import { formatContextWindow, formatCount } from '../../lib/format'
+import { fieldAttributes } from '../../lib/field-kind'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
-import { Banner, Button, IconButton, Segmented, cx } from '../ui'
+import { Banner, Button, Segmented, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 
 /** Short catalogs read at a glance; past this a search field helps. */
 const SEARCH_FROM = 8
@@ -62,71 +63,58 @@ export function AddModelsDialog({ rows, availability, remaining, defaults, onAdd
   }
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose() }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby="benchmark-add-models-description"
-          className="surface fixed inset-0 top-[var(--sg-window-bar,0px)] z-50 flex min-h-0 flex-col overflow-clip border-line shadow-pop sm:inset-x-[max(1.25rem,calc((100vw-40rem)/2))] sm:inset-y-[8dvh] sm:rounded-lg sm:border"
-          data-add-models
-        >
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-            <div className="min-w-0">
-              <Dialog.Title className="text-base font-semibold">{t('benchmark.lineup.addModels.title')}</Dialog.Title>
-              <Dialog.Description id="benchmark-add-models-description" className="mt-1 text-sm text-ink-faint">{t('benchmark.lineup.addModels.description')}</Dialog.Description>
-            </div>
-            <Dialog.Close asChild><IconButton label={t('common.close')}><X size={19} /></IconButton></Dialog.Close>
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3 sm:px-5">
-            {installed.length > 1 ? (
-              <Segmented
-                label={t('draft.cli.legend')}
-                value={agent}
-                onChange={change}
-                options={installed.map((value) => ({ value, label: AGENT_LABELS[value], icon: <AgentIcon agent={value} size={15} />, text: AGENT_LABELS[value] }))}
-              />
-            ) : null}
-            {none ? <Banner tone="caution">{t('benchmark.lineup.addModels.noCli')}</Banner>
-              : catalog.isPending ? <p role="status" className="py-8 text-center text-sm text-ink-faint">{t('schedule.loading')}</p>
-              : catalog.isError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner>
-                : (<>
-                  {models.length > SEARCH_FROM ? (
-                    <label className="flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-ink-faint">
-                      <Search size={16} className="shrink-0" />
-                      <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('composer.settings.searchModels')} placeholder={t('composer.settings.searchModels')}
-                        className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none focus-visible:outline-2 focus-visible:outline-accent" />
-                    </label>
-                  ) : null}
-                  {shown.length === 0 ? <p className="px-3 py-4 text-sm text-ink-faint">{t('composer.settings.noMatch')}</p> : null}
-                  <ul className="flex flex-col divide-y divide-line rounded-lg border border-line empty:hidden" data-add-models-list>
-                    {shown.map((model) => {
-                      const checked = picked.includes(model.value)
-                      const disabled = !checked && full
-                      return (
-                        <li key={model.value}>
-                          <label className={cx('flex cursor-pointer items-center gap-3 px-3 py-2', disabled && 'cursor-not-allowed opacity-45')}>
-                            <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggle(model.value)} className="size-4 shrink-0 accent-[var(--sg-accent)]" />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm text-ink">{model.publicName ? shortModelName(model.publicName) : model.displayName}</span>
-                              <span className="block truncate font-mono text-[0.6875rem] text-ink-faint">{model.hint ?? model.value}</span>
-                            </span>
-                            {present.has(model.value) ? <span className="shrink-0 rounded-sm bg-surface-high px-1.5 text-[0.6875rem] leading-5 text-ink-soft">{t('benchmark.lineup.addModels.present')}</span> : null}
-                            {model.contextWindow ? <span className="shrink-0 text-xs text-ink-faint tabular-nums" title={t('composer.model.context', { count: formatCount(model.contextWindow) })}>{formatContextWindow(model.contextWindow)}</span> : null}
-                            <span className="shrink-0 text-xs text-ink-faint tabular-nums">{model.listPrice ? formatListPrice(model.listPrice, locale()) : t('benchmark.lineup.price.unknown')}</span>
-                          </label>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </>)}
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3 sm:px-5">
-            <p className="mr-auto text-xs text-ink-faint">{full ? t('benchmark.lineup.addModels.full', { count: remaining }) : t('benchmark.lineup.addModels.picked', { count: picked.length })}</p>
-            <Dialog.Close asChild><Button variant="ghost">{t('dialog.cancel')}</Button></Dialog.Close>
-            <Button disabled={picked.length === 0} onClick={add}>{t('benchmark.lineup.addModels.confirm', { count: picked.length })}</Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Sheet.Root open onOpenChange={(open) => { if (!open) onClose() }}>
+      <Sheet.Content size="full" width="40rem" dirty={false} className="h-[84dvh]" data-add-models>
+        <Sheet.Header title={t('benchmark.lineup.addModels.title')} hint={t('benchmark.lineup.addModels.description')} />
+        <Sheet.Body className="flex flex-col gap-3 px-4 py-3 sm:px-5">
+          {installed.length > 1 ? (
+            <Segmented
+              label={t('draft.cli.legend')}
+              value={agent}
+              onChange={change}
+              options={installed.map((value) => ({ value, label: AGENT_LABELS[value], icon: <AgentIcon agent={value} size={15} />, text: AGENT_LABELS[value] }))}
+            />
+          ) : null}
+          {none ? <Banner tone="caution">{t('benchmark.lineup.addModels.noCli')}</Banner>
+            : catalog.isPending ? <p role="status" className="py-8 text-center text-sm text-ink-faint">{t('schedule.loading')}</p>
+            : catalog.isError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner>
+              : (<>
+                {models.length > SEARCH_FROM ? (
+                  <label className="flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-ink-faint">
+                    <Search size={16} className="shrink-0" />
+                    <input {...fieldAttributes('search')} type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('composer.settings.searchModels')} placeholder={t('composer.settings.searchModels')}
+                      className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none focus-visible:outline-2 focus-visible:outline-accent" />
+                  </label>
+                ) : null}
+                {shown.length === 0 ? <p className="px-3 py-4 text-sm text-ink-faint">{t('composer.settings.noMatch')}</p> : null}
+                <ul className="flex flex-col divide-y divide-line rounded-lg border border-line empty:hidden" data-add-models-list>
+                  {shown.map((model) => {
+                    const checked = picked.includes(model.value)
+                    const disabled = !checked && full
+                    return (
+                      <li key={model.value}>
+                        <label className={cx('flex cursor-pointer items-center gap-3 px-3 py-2', disabled && 'cursor-not-allowed opacity-45')}>
+                          <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggle(model.value)} className="size-4 shrink-0 accent-[var(--sg-accent)]" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm text-ink">{model.publicName ? shortModelName(model.publicName) : model.displayName}</span>
+                            <span className="block truncate font-mono text-[0.6875rem] text-ink-faint">{model.hint ?? model.value}</span>
+                          </span>
+                          {present.has(model.value) ? <span className="shrink-0 rounded-sm bg-surface-high px-1.5 text-[0.6875rem] leading-5 text-ink-soft">{t('benchmark.lineup.addModels.present')}</span> : null}
+                          {model.contextWindow ? <span className="shrink-0 text-xs text-ink-faint tabular-nums" title={t('composer.model.context', { count: formatCount(model.contextWindow) })}>{formatContextWindow(model.contextWindow)}</span> : null}
+                          <span className="shrink-0 text-xs text-ink-faint tabular-nums">{model.listPrice ? formatListPrice(model.listPrice, locale()) : t('benchmark.lineup.price.unknown')}</span>
+                        </label>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </>)}
+        </Sheet.Body>
+        <Sheet.Footer className="flex-wrap px-4 sm:px-5">
+          <p className="mr-auto text-xs text-ink-faint">{full ? t('benchmark.lineup.addModels.full', { count: remaining }) : t('benchmark.lineup.addModels.picked', { count: picked.length })}</p>
+          <Sheet.Close asChild><Button variant="ghost">{t('dialog.cancel')}</Button></Sheet.Close>
+          <Button disabled={picked.length === 0} onClick={add}>{t('benchmark.lineup.addModels.confirm', { count: picked.length })}</Button>
+        </Sheet.Footer>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }

@@ -41,8 +41,8 @@ export async function checkJournalCache(page) {
         function Probe() {
           const stream = useChatStream(id, 'idle')
           React.useEffect(() => {
-            if (!stream.loading) resolve(stream.state.items[0]?.streamingText)
-          }, [stream.loading, stream.state])
+            if (stream.confirmed) resolve(stream.state.items[0]?.streamingText)
+          }, [stream.confirmed, stream.state])
           return null
         }
         root = createRoot(host)

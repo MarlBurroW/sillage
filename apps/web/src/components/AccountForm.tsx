@@ -75,12 +75,11 @@ export function AccountForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label={t('account.username.label')}
+          kind="code"
           icon={<UserRound size={16} />}
           value={form.username}
           onChange={(event) => setForm({ ...form, username: event.target.value })}
           hint={t('account.username.hint')}
-          autoCapitalize="none"
-          autoCorrect="off"
         />
         <Field
           label={t('account.displayName.label')}

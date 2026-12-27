@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { pinRailEntries } from './checks/toolbar.mjs'
+import { fingerOn } from './checks/touch.mjs'
 
 // Appearance panel opened from the rail: a popover beside the page, a sheet on a phone. Each
 // control acts on the app behind and reaches the account. Server and Desktop, desktop and phone.
@@ -119,20 +120,17 @@ try {
       page.on('pageerror', error => errors.push(error.message))
       const html = (read) => page.evaluate(read)
       const panel = page.locator('[data-quick-appearance-panel]')
-      const entry = page.locator('[data-quick-appearance]:visible')
+      // Pinned, it stands in the rail; on a phone, in the bar under the lists.
+      const entry = page.locator(phone ? '[data-tab=appearance]' : '[data-quick-appearance]:visible')
 
-      await page.goto(`${base}/p/${project.id}/c/${open.id}`)
+      await page.goto(phone ? `${base}/p/${project.id}/sessions` : `${base}/p/${project.id}/c/${open.id}`)
       await page.locator('[data-thread-scroll], main').first().waitFor()
-      if (phone) {
-        await page.locator('[data-navigation-trigger]').first().click()
-        await page.waitForFunction(() => (document.querySelector('aside')?.getBoundingClientRect().left ?? -1) >= 0)
-      }
       await entry.click()
       await panel.waitFor()
 
       if (phone) {
-        // The drawer leaves so the page shows above the sheet.
-        await page.waitForFunction(() => (document.querySelector('aside')?.getBoundingClientRect().right ?? 1) <= 0)
+        // The page shows above the sheet.
+        await page.waitForTimeout(600) // risen, on a busy machine too
         const sheet = await page.getByRole('dialog', { name: 'Apparence' }).boundingBox()
         assert.ok(sheet && sheet.y >= viewport.height * 0.38, `the sheet keeps the upper page visible (top at ${sheet?.y})`)
         assert.equal(Math.round(sheet.y + sheet.height), viewport.height, 'the sheet sits on the bottom edge')
@@ -176,19 +174,11 @@ try {
       assert.deepEqual(await html(() => ['toolStyle', 'thinkingDisplay', 'typingIndicator'].map((key) => localStorage.getItem(`sillage.${key}`))), ['console', 'live', 'wave'])
 
       if (phone) {
-        // Touching the thread leaves the sheet in place: the point is to look at the page.
-        // A paragraph of the thread between the header and the sheet, away from any link.
-        const spot = await page.evaluate(() => {
-          const sheet = document.querySelector('[role=dialog]').getBoundingClientRect().top
-          for (const node of document.querySelectorAll('main p')) {
-            const box = node.getBoundingClientRect()
-            if (box.top > 140 && box.bottom < sheet && !node.querySelector('a, button')) return { x: box.left + 8, y: box.top + box.height / 2 }
-          }
-          return null
-        })
-        assert.ok(spot, 'a paragraph of the thread shows above the sheet')
-        await page.touchscreen.tap(spot.x, spot.y)
-        assert.match(page.url(), /\/c\//, 'the tap stayed on the thread')
+        // Moving the page leaves the sheet in place: the point is to look at it.
+        const spot = await page.locator('[data-topic] .phone-topic').first().boundingBox()
+        assert.ok(spot, 'the list shows above the sheet')
+        await (await fingerOn(page)).fling([spot.x + 80, spot.y + 10], [spot.x + 80, spot.y - 60])
+        assert.match(page.url(), /\/sessions$/, 'the finger stayed on the list')
         await page.waitForTimeout(200)
         assert.ok(await panel.isVisible(), 'the sheet stays while the page is touched')
       }
@@ -205,13 +195,10 @@ try {
       // The way out to the full settings.
       await page.getByRole('button', { name: 'Tous les réglages d’apparence' }).click()
       await page.waitForURL(/\/settings\/apparence$/)
-      assert.equal(await panel.count(), 0, 'the panel closes on its way to Settings')
+      await panel.waitFor({ state: 'detached', timeout: 5000 }) // the panel closes on its way to Settings
 
       // Back to the defaults for the next pass, which shares this account.
-      if (phone) {
-        await page.locator('[data-navigation-trigger]').first().click()
-        await page.waitForFunction(() => (document.querySelector('aside')?.getBoundingClientRect().left ?? -1) >= 0)
-      }
+      if (phone) await page.goto(`${base}/p/${project.id}/sessions`)
       await entry.click()
       await panel.waitFor()
       await panel.locator('[data-segment="dark"]').click()

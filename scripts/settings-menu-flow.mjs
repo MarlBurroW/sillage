@@ -9,7 +9,13 @@ export async function checkSettingsMenu(context, origin, width, profile, shots, 
   await context.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
   await page.goto(`${origin}/settings${width >= 1024 ? '/apparence' : ''}`)
   const menu = page.getByRole('navigation', { name: 'Réglages', exact: true })
-  const search = menu.getByRole('searchbox', { name: 'Rechercher un réglage', exact: true })
+  // A phone has the field above the blocks of the list, which it scrolls away with.
+  const phone = width < 768
+  const search = page.getByRole('searchbox', { name: 'Rechercher un réglage', exact: true })
+  const back = () => phone
+    ? page.locator('[data-back]').click()
+    : page.locator('main').getByRole('link', { name: 'Réglages', exact: true }).click()
+  const agentsGroup = phone ? menu.getByRole('region', { name: 'Agents', exact: true }) : menu.getByRole('list', { name: 'Agents', exact: true })
   await search.waitFor()
   await search.fill('mot de passe')
   assert.equal(await menu.getByRole('link').count(), profile === 'desktop' ? 0 : 1)
@@ -25,14 +31,14 @@ export async function checkSettingsMenu(context, origin, width, profile, shots, 
   await appearance.waitFor()
   await appearance.click()
   await page.getByRole('navigation', { name: 'Catégories d’apparence', exact: true }).waitFor()
-  if (width < 1024) await page.locator('main').getByRole('link', { name: 'Réglages', exact: true }).click()
+  if (width < 1024) await back()
   assert.equal(await search.inputValue(), 'apparence')
   await search.press('Escape')
   // Groups are plain headings: every category stays reachable without unfolding anything.
   assert.equal(await menu.getByRole('button', { name: /^Agents/ }).count(), 0)
   await menu.getByRole('heading', { name: 'Agents', exact: true }).waitFor()
   // Each CLI has one entry holding all of its settings, before what concerns every CLI.
-  const agents = menu.getByRole('list', { name: 'Agents', exact: true }).getByRole('link')
+  const agents = agentsGroup.getByRole('link')
   assert.deepEqual(await agents.evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
     [...CLI_ENTRIES.map(([agent]) => `/settings/${agent}`), '/settings/limites', ...(admin ? ['/settings/outils-agents'] : [])])
   for (const [agent, label] of CLI_ENTRIES) assert.equal(await agents.filter({ hasText: new RegExp(`^${label}`) }).getAttribute('href'), `/settings/${agent}`)
@@ -42,10 +48,13 @@ export async function checkSettingsMenu(context, origin, width, profile, shots, 
     await menu.getByRole('link', { name: /^Grok Build/ }).waitFor()
     assert.deepEqual(await menu.getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href'))), found, words)
   }
-  await menu.getByRole('button', { name: 'Effacer la recherche', exact: true }).click()
+  await page.getByRole('button', { name: 'Effacer la recherche', exact: true }).click()
   assert.equal(await search.inputValue(), '')
-  await menu.locator('[data-settings-list]').evaluate((el) => { el.scrollTop = el.scrollHeight })
-  assert.ok((await search.boundingBox()).y >= 0)
+  if (phone) await menu.getByRole('link').last().scrollIntoViewIfNeeded()
+  else {
+    await menu.locator('[data-settings-list]').evaluate((el) => { el.scrollTop = el.scrollHeight })
+    assert.ok((await search.boundingBox()).y >= 0)
+  }
   await page.screenshot({ path: join(shots, `${profile}-${width}-${admin ? 'admin' : 'reader'}-settings-menu.png`), animations: 'disabled' })
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   // The former Grok accounts address opens Grok Build's page on its Accounts tab, keeping its query.
@@ -53,7 +62,7 @@ export async function checkSettingsMenu(context, origin, width, profile, shots, 
   await page.waitForURL((address) => address.pathname === '/settings/grok' && address.search === '?section=accounts&from=bookmark')
   await page.getByRole('heading', { name: 'Grok Build', exact: true }).waitFor()
   await page.getByRole('tab', { name: 'Comptes', exact: true, selected: true }).waitFor()
-  if (width < 1024) await page.locator('main').getByRole('link', { name: 'Réglages', exact: true }).click()
+  if (width < 1024) await back()
   else await menu.getByRole('link', { name: /^Grok Build/ }).and(page.locator('[aria-current="page"]')).waitFor()
   await page.close()
 }

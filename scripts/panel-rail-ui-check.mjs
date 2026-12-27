@@ -90,6 +90,47 @@ try {
   }
 
 
+  // Under the thumb on a phone: a row of the same eight tabs, the last ones behind « Plus ».
+  const verifyStrip = async (page, panel, buttons) => {
+    const { width, height } = page.viewportSize()
+    // It comes in from the right.
+    await panel.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)))
+    const title = () => panel.locator('.screen-bar-title').filter({ visible: true }).last().innerText()
+    const boxes = await buttons.evaluateAll((nodes) => nodes.map((node) => {
+      const r = node.getBoundingClientRect()
+      return { x: r.x, y: r.y, width: r.width, height: r.height }
+    }))
+    assert.ok(boxes.every((box) => box.y === boxes[0].y && box.width >= 44 && box.height >= 44), JSON.stringify(boxes))
+    assert.ok(boxes.every((box, i) => !i || box.x > boxes[i - 1].x))
+    assert.ok(boxes.at(-1).x + boxes.at(-1).width <= width && boxes[0].y + boxes[0].height <= height)
+    const shown = await buttons.count() - 1
+    for (let i = 0; i < shown; i++) {
+      const button = buttons.nth(i)
+      await button.click()
+      assert.equal(await button.getAttribute('aria-pressed'), 'true')
+      assert.ok((await title()).length > 0)
+    }
+    const more = buttons.last()
+    await more.click()
+    const names = await page.getByRole('dialog').locator('.list-row').evaluateAll((nodes) => nodes.map((node) => node.textContent.trim()))
+    assert.equal(shown + names.length, 8, `no tab is lost on the way: ${names}`)
+    for (const [i, name] of names.entries()) {
+      if (i > 0) await more.click()
+      await page.getByRole('dialog').getByRole('button', { name, exact: true }).click()
+      await page.locator('.sg-sheet').waitFor({ state: 'detached' })
+      assert.equal(await title(), name)
+    }
+    await buttons.first().click()
+    await page.waitForTimeout(250)
+    await page.screenshot({ path: `/tmp/sillage-rail-${width}.png` })
+    assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    const close = panel.getByRole('button', { name: 'Fermer le panneau', exact: true }).filter({ visible: true })
+    const closeBox = await close.boundingBox()
+    assert.ok(closeBox.x >= 0 && closeBox.x < 16)
+    await close.click()
+    await panel.waitFor({ state: 'detached' })
+  }
+
   for (const width of [1440, 390, 320]) {
     const { page, context, errors } = await session({ width, height: 900 }, width < 700)
     await page.getByRole('button', { name: 'Ouvrir le panneau', exact: true }).click()
@@ -97,6 +138,13 @@ try {
     const rail = panel.getByRole('navigation')
     await rail.waitFor()
     const buttons = rail.getByRole('button')
+    if (width < 700) {
+      await verifyStrip(page, panel, buttons)
+      assert.deepEqual(errors, [])
+      await context.close()
+      console.log(`Bande vérifiée à ${width}px`)
+      continue
+    }
     assert.equal(await buttons.count(), 8)
     const boxes = await buttons.evaluateAll((nodes) => nodes.map((node) => {
       const r = node.getBoundingClientRect()

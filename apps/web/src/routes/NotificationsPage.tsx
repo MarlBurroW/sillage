@@ -1,37 +1,34 @@
 import { ArrowUpRight, Bell, CalendarClock, ListX, MessageSquare, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { NOTIFICATION_RETENTION_DAYS, NOTIFICATIONS_PATH, notificationPath, type DeleteNotificationsBody, type NotificationAction, type NotificationDetailDto, type NotificationDto, type ProjectDto } from '@sillage/protocol'
 import { Logo } from '../components/Logo'
-import { MobileNavigationButton } from '../components/MobileNavigation'
+import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
 import { actionLabel, describeKeptNotification, noticeOrigin, senderOf } from '../components/notifications/describe'
 import { NotificationActionButtons } from '../components/notifications/NotificationActionButtons'
 import { NotificationContent } from '../components/notifications/NotificationContent'
-import { NotificationList } from '../components/notifications/NotificationList'
+import { PhoneNotifications } from '../components/notifications/PhoneNotifications'
 import { NotificationMuteToggle } from '../components/notifications/NotificationMuteToggle'
 import { NotificationTargetLink } from '../components/notifications/NotificationTargetLink'
 import { ProjectMark } from '../components/ProjectMark'
-import { Badge, Banner, ConfirmDialog, EmptyState, Fact, IconButton, Menu, MenuItem } from '../components/ui'
+import { Badge, Banner, ConfirmDialog, EmptyState, Fact, IconButton, Menu, MenuItem, Screen, ScreenHeader, ScrollArea } from '../components/ui'
 import { formatDayTime, relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
 import { isUnread, leaveAfterDelete, useDeleteNotifications, useMarkNotificationsRead, useNotification, useNotificationAction, useNotificationHistory, useNotificationInbox } from '../lib/notifications'
+import { usePhoneBack, useWaitingElsewhere } from '../lib/phone-nav'
 import { useProjects } from '../lib/projects'
 import { useCurrentUser } from '../lib/session'
-import { useMediaQuery } from '../lib/viewport'
-
-/** The shell's own breakpoint: past it the navigation column stands beside the page. */
-const WIDE = '(min-width: 48rem)'
+import { usePhoneLayout } from '../lib/viewport'
 
 /**
  * The Notifications space's page. Beside the column, which is the list, it opens the newest unread
- * message, else the newest, as the benchmarks space opens its latest. On a phone the drawer holds
- * the column and would cover a message opened behind it, reading it unseen: the page shows the list
- * instead. Addresses from before the space had its own pages lead to the message they name. After a
+ * message, else the newest, as the benchmarks space opens its latest. On a phone the page is the
+ * list, and nothing is read before it is chosen. Addresses from before the space had its own pages lead to the message they name. After a
  * deletion nothing opens: the next message would be read without being chosen.
  */
 export function NotificationsPage() {
   const t = useTranslate()
-  const wide = useMediaQuery(WIDE)
+  const phone = usePhoneLayout()
   const afterDelete = (useLocation().state as { picked?: boolean } | null)?.picked === false
   const [params] = useSearchParams()
   const history = useNotificationHistory()
@@ -47,25 +44,25 @@ export function NotificationsPage() {
   const focus = params.get('focus')
   if (focus) return <Navigate to={notificationPath(focus)} replace />
 
-  if (wide) {
-    if (history.isPending || inbox.isPending) return null
-    const newest = inbox.data?.[0] ?? history.data?.pages[0]?.notifications[0]
-    if (newest && !afterDelete) return <Navigate to={notificationPath(newest.id)} replace />
-  }
+  if (phone) return <PhoneNotifications />
+
+  if (history.isPending || inbox.isPending) return null
+  const newest = inbox.data?.[0] ?? history.data?.pages[0]?.notifications[0]
+  if (newest && !afterDelete) return <Navigate to={notificationPath(newest.id)} replace />
   const empty = !history.data?.pages[0]?.notifications.length
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 md:px-6">
-        <MobileNavigationButton />
+      <header className="page-bar min-h-0 border-b border-line">
+        <NavColumnUnfoldButton />
         <Bell size={19} className="shrink-0 text-ink-faint" />
         <h1 className="text-base font-semibold">{t('notifications.page.title')}</h1>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2 md:p-6">
-        {!wide ? <NotificationList /> : empty
+      <ScrollArea memory="notifications" onRefresh={() => Promise.all([history.refetch(), inbox.refetch()])} contentClassName="p-2 md:p-6">
+        {empty
           ? <EmptyState icon={<Bell size={22} />} title={t('notifications.page.empty')} description={t('notifications.page.emptyHint', { days: NOTIFICATION_RETENTION_DAYS })} />
           : <EmptyState icon={<Bell size={22} />} title={t('notifications.page.pick')} />}
-      </div>
+      </ScrollArea>
     </div>
   )
 }
@@ -74,6 +71,7 @@ export function NotificationsPage() {
 export function NotificationPage() {
   const t = useTranslate()
   const navigate = useNavigate()
+  const phone = usePhoneLayout()
   const { id = '' } = useParams()
   const { data: notification, isPending, isError } = useNotification(id)
   const markRead = useMarkNotificationsRead()
@@ -96,26 +94,21 @@ export function NotificationPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, unread])
 
-  if (isPending) return null
+  // Its bar stays from one message to the next; the rest is there in a moment.
+  if (isPending) return phone ? <MessageScreen title="">{null}</MessageScreen> : null
   // Deleted from here: leave for the space without first saying it no longer exists.
   if (remove.isSuccess || (remove.isPending && isError)) return null
   if (isError || !notification) {
     return (
-      <div className="flex h-full min-h-0 flex-col">
-        <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 md:px-6">
-          <MobileNavigationButton />
-          <Bell size={19} className="shrink-0 text-ink-faint" />
-          <h1 className="text-base font-semibold">{t('notifications.page.title')}</h1>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-          <EmptyState
-            icon={<Bell size={22} />}
-            title={t('notifications.detail.notFound')}
-            description={t('notifications.detail.notFoundHint', { days: NOTIFICATION_RETENTION_DAYS })}
-            action={<Link to="/notifications" className="text-sm text-accent hover:underline">{t('notifications.detail.all')}</Link>}
-          />
-        </div>
-      </div>
+      <MessageScreen title={t('notifications.page.title')} mark={<Bell size={19} className="shrink-0 text-ink-faint" />}>
+        <EmptyState
+          alone
+          icon={<Bell size={22} />}
+          title={t('notifications.detail.notFound')}
+          description={t('notifications.detail.notFoundHint', { days: NOTIFICATION_RETENTION_DAYS })}
+          action={<Link to="/notifications" className="text-sm text-accent hover:underline">{t('notifications.detail.all')}</Link>}
+        />
+      </MessageScreen>
     )
   }
   return <NotificationDetail notification={notification} pressed={pressed} onPressedDone={clearPressed} remove={remove} onDelete={deleteAndLeave} />
@@ -164,16 +157,8 @@ function NotificationDetail({ notification, pressed, onPressedDone, remove, onDe
     : null
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 md:px-6">
-        <MobileNavigationButton />
-        <SenderMark project={project} />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-semibold">{sender}</h1>
-          {project ? <p className="truncate text-xs text-ink-faint">{project.name}</p> : null}
-        </div>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-6">
+    <>
+      <MessageScreen title={sender} detail={project?.name} mark={<SenderMark project={project} />} memory={notificationPath(notification.id)}>
         <article className="surface mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 rounded-lg border border-line p-4" data-notification-detail={notification.kind}>
           <div className="flex flex-wrap items-center gap-2">
             <Icon size={16} className="shrink-0 text-ink-faint" />
@@ -227,7 +212,7 @@ function NotificationDetail({ notification, pressed, onPressedDone, remove, onDe
             </span>
           </div>
         </article>
-      </div>
+      </MessageScreen>
       <ConfirmDialog
         open={confirmSource}
         onOpenChange={(open) => { setConfirmSource(open); if (!open) remove.reset() }}
@@ -241,6 +226,34 @@ function NotificationDetail({ notification, pressed, onPressedDone, remove, onDe
         {remove.error ? <p role="alert" className="text-critical">{remove.error.message}</p> : null}
       </ConfirmDialog>
       {pressed ? <PressedAction notification={notification} actionId={pressed} onDone={onPressedDone} /> : null}
+    </>
+  )
+}
+
+/** The bar and the scroller around a message: beside the page the column is the list, on a phone the chevron leads to it. */
+function MessageScreen({ title, detail, mark, memory, children }: { title: string; detail?: string; mark?: ReactNode; memory?: string; children: ReactNode }) {
+  const phone = usePhoneLayout()
+  const back = usePhoneBack()
+  const waiting = useWaitingElsewhere()
+  if (phone) {
+    return (
+      <Screen>
+        <ScreenHeader title={title} detail={detail ? <span className="truncate">{detail}</span> : undefined} mark={mark} back={back} waiting={waiting} />
+        <ScrollArea memory={memory} contentClassName="p-3">{children}</ScrollArea>
+      </Screen>
+    )
+  }
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="page-bar min-h-0 border-b border-line">
+        <NavColumnUnfoldButton />
+        {mark}
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-base font-semibold">{title}</h1>
+          {detail ? <p className="truncate text-xs text-ink-faint">{detail}</p> : null}
+        </div>
+      </header>
+      <ScrollArea memory={memory} contentClassName="p-3 md:p-6">{children}</ScrollArea>
     </div>
   )
 }

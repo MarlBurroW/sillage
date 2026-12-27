@@ -1,5 +1,5 @@
 ---
-source: ac9bb85acce2
+source: a40155842379
 title: Planifier le travail sur le board du projet
 nav: Board
 summary: Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.
@@ -25,8 +25,13 @@ défaut ; {{ui:board.column.abandoned}} n’apparaît que si elle contient des c
 contiennent, {{ui:board.closed}} dans l’en-tête du board les replie et les rouvre. Sur un écran
 étroit, le board montre une colonne à la fois, avec des onglets.
 
-Déplace une carte en la faisant glisser (un appui long sur un écran tactile), ou en choisissant la
-colonne dans le menu en haut de son panneau. Dans une colonne, {{ui:board.order.label}} choisit
+Déplace une carte en la faisant glisser, ou en choisissant la colonne dans le menu en haut de son
+panneau. Sur un écran tactile, garde le doigt posé sur la carte, puis déplace-le : sur l’onglet d’une
+colonne, la carte y va, et la colonne s’ouvre si tu attends ; au-dessus des onglets, elle revient à sa
+place. Tenue sans bouger, une carte ouvre un menu avec {{ui:board.card.open}},
+{{ui:board.select.toggle}} et {{ui:board.card.moveTo}}.
+
+Dans une colonne, {{ui:board.order.label}} choisit
 l’ordre : {{ui:board.order.manual}} (celui où tu poses les cartes), {{ui:board.order.recent}} ou
 {{ui:board.order.oldest}}. Ce choix n’appartient qu’à toi. Réordonner dans une colonne marche en
 ordre manuel ; glisser une carte vers une autre colonne marche dans tous les ordres. Le glisser est

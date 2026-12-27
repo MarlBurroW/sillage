@@ -3,6 +3,7 @@ import { Check, Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslate } from '../../lib/i18n'
 import type { RailProjects } from '../../lib/rail-projects'
+import { usePhoneLayout } from '../../lib/viewport'
 import { TooltipButton } from '../ui/Tooltip'
 import { cx } from '../ui'
 
@@ -12,6 +13,8 @@ import { cx } from '../ui'
  */
 export function RailToggle({ project, rail }: { project: ProjectDto; rail: RailProjects }) {
   const t = useTranslate()
+  // A phone has no rail, but the same projects in a row above their sessions.
+  const phone = usePhoneLayout()
   const kept = rail.isKept(project.id)
   // Kept reachable rather than disabled: its tooltip says why the last project stays.
   const locked = kept && !rail.canRemove
@@ -25,8 +28,8 @@ export function RailToggle({ project, rail }: { project: ProjectDto; rail: RailP
       data-rail-toggle={project.id}
       aria-pressed={kept}
       aria-disabled={locked || undefined}
-      aria-label={t(kept ? 'shell.rail.toggle.removeNamed' : 'shell.rail.toggle.addNamed', { name: project.name })}
-      title={locked ? t('shell.rail.toggle.last') : undefined}
+      aria-label={t(kept ? (phone ? 'phoneNav.projects.removeNamed' : 'shell.rail.toggle.removeNamed') : phone ? 'phoneNav.projects.addNamed' : 'shell.rail.toggle.addNamed', { name: project.name })}
+      title={locked ? t(phone ? 'phoneNav.projects.last' : 'shell.rail.toggle.last') : undefined}
       // The visible words already say it: a tooltip would repeat the button.
       tooltipDisabled={locked ? undefined : true}
       onClick={() => { if (!locked) { setSettled(false); rail.setKept(project, !kept) } }}
@@ -42,7 +45,7 @@ export function RailToggle({ project, rail }: { project: ProjectDto; rail: RailP
       {kept ? (
         // Both labels share one cell, so the button keeps its width when hover swaps them.
         <>
-          <span className={cx('col-start-1 row-start-1 inline-flex items-center justify-center gap-1', swaps && 'group-hover/toggle:invisible')}><Check size={13} className="text-accent" />{t('shell.rail.toggle.kept')}</span>
+          <span className={cx('col-start-1 row-start-1 inline-flex items-center justify-center gap-1', swaps && 'group-hover/toggle:invisible')}><Check size={13} className="text-accent" />{t(phone ? 'phoneNav.projects.kept' : 'shell.rail.toggle.kept')}</span>
           <span aria-hidden className={cx('invisible col-start-1 row-start-1 inline-flex items-center justify-center gap-1', swaps && 'group-hover/toggle:visible')}><Minus size={13} />{t('shell.rail.toggle.remove')}</span>
         </>
       ) : (

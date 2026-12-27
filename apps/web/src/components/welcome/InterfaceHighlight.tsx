@@ -7,7 +7,7 @@ import { Button } from '../ui'
 import { LANDMARK_ANCHORS } from '../tour/anchors'
 import { HALO, anchorOf, boxOf, bubblePlace, sameBox, type Box } from './highlight-geometry'
 
-/** The first anchor of the landmark on screen: the menu button stands for the drawer on a phone. */
+/** The first anchor of the landmark on screen: on a phone the way back stands for the list. */
 function landmarkNode(highlight: InterfaceHighlightMessage): HTMLElement | null {
   for (const anchor of LANDMARK_ANCHORS[highlight.landmark]) {
     const node = anchorOf(anchor)

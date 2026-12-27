@@ -64,7 +64,7 @@ function AllowedValues({ label, allLabel, value, options, onChange }: {
         </label>)}
       </div>
       <details><summary className="cursor-pointer text-xs text-ink-faint">{t('apiTokens.policy.ids', { label })}</summary>
-        <Field label={t('apiTokens.policy.ids', { label })} hint={t('apiTokens.policy.idsHint')} value={custom}
+        <Field label={t('apiTokens.policy.ids', { label })} kind="code" hint={t('apiTokens.policy.idsHint')} value={custom}
           onChange={(event) => setCustom(event.target.value)} onBlur={() => {
             if (!custom.trim()) return
             onChange([...new Set([...value, ...custom.split(',').map((entry) => entry.trim()).filter(Boolean)])])

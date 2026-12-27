@@ -70,7 +70,7 @@ async function mount(page) {
     const { useVisualViewport } = await import('/src/lib/viewport.ts')
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
     client.setQueryData(['auth', 'me'], { id: 'test-user' })
-    const { EditorPane } = await import('/src/components/panel/EditorPane.tsx')
+    const { ActiveFile, EditorPane } = await import('/src/components/panel/EditorPane.tsx')
     ;(await import('/src/lib/editor-tabs.ts')).openTab('test-session', 'src/app.ts')
     window.client = client
     function Harness() {
@@ -99,9 +99,10 @@ async function mount(page) {
         onSteer: async () => { window.steered = true },
       })
     }
-    createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client }, React.createElement(MemoryRouter, { initialEntries: ['/p/demo/c/demo'] }, React.createElement(TooltipProvider, null, React.createElement('div', { 'data-editor': '', style: { height: '220px', display: 'flex', flexDirection: 'column' } }, React.createElement(EditorPane, { scope: 'test-session' })), React.createElement('div', { 'data-diff': '' }, React.createElement(DiffHunks, { hunks: parseUnifiedDiff(window.patch)[0].hunks, path: 'src/app.ts', citable: true })), React.createElement(Harness)))))
+    createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client }, React.createElement(MemoryRouter, { initialEntries: ['/p/demo/c/demo'] }, React.createElement(TooltipProvider, null, React.createElement('div', { 'data-editor': '', style: { height: '220px', display: 'flex', flexDirection: 'column' } }, React.createElement(EditorPane, { scope: 'test-session', file: React.createElement(ActiveFile, { scope: 'test-session' }) })), React.createElement('div', { 'data-diff': '' }, React.createElement(DiffHunks, { hunks: parseUnifiedDiff(window.patch)[0].hunks, path: 'src/app.ts', citable: true })), React.createElement(Harness)))))
   })
-  await page.getByRole('button', { name: 'Modèle et effort : Modèle Alpha · Élevé', exact: true }).waitFor()
+  // A phone's field at rest is a capsule, which names no model.
+  await page.getByRole('button', { name: 'Modèle et effort : Modèle Alpha · Élevé', exact: true }).or(page.locator('.composer-phone[data-form=pill]')).waitFor()
 }
 
 const patch = [

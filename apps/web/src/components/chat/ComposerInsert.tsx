@@ -1,16 +1,20 @@
 import { AudioLines, BookOpen, FileCode, Hash, MessagesSquare, Mic, Paperclip, Plus, Terminal, type LucideIcon } from 'lucide-react'
-import { useRef, type RefObject } from 'react'
+import type { RefObject } from 'react'
+import type { ConversationStatus } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
 import { SettingsSurface } from './ComposerSettings'
+import { usePhoneLayout } from '../../lib/viewport'
 import { TooltipButton } from '../ui/Tooltip'
 import { InfoHint } from '../ui/InfoHint'
 import { SettingsHeading } from './SettingsPanel'
 
 export type ComposerPrefix = '@' | '@@' | '#' | '/' | '$'
 
-export function useComposerPlaceholder({ disabled }: { disabled: boolean }): string {
+/** `status`, on a phone: its field says alone what a message would do now, without the buttons that do beside a larger one. */
+export function useComposerPlaceholder({ disabled, status }: { disabled: boolean; status?: ConversationStatus }): string {
   const t = useTranslate()
-  return disabled ? t('composer.placeholder.readonly') : t('composer.placeholder.write')
+  if (disabled) return t('composer.placeholder.readonly')
+  return t(status === 'awaiting_input' ? 'composer.placeholder.awaiting' : status === 'running' ? 'composer.placeholder.running' : 'composer.placeholder.write')
 }
 
 /** One entry point for attachments and the same suggestions that typing a prefix opens. */
@@ -27,7 +31,6 @@ export function ComposerInsert({ inputRef, disabled, project, commands, skills, 
   onTalk?: () => void
 }) {
   const t = useTranslate()
-  const pending = useRef<(() => void) | null>(null)
   const entries: { prefix: ComposerPrefix; label: string; hint: string; icon: LucideIcon }[] = []
   if (project) entries.push(
     { prefix: '@', label: t('composer.insert.file'), hint: t('composer.insert.fileHint'), icon: FileCode },
@@ -37,20 +40,13 @@ export function ComposerInsert({ inputRef, disabled, project, commands, skills, 
   if (commands) entries.push({ prefix: '/', label: t(combinedCommands ? 'composer.insert.commandsSkills' : 'composer.insert.command'), hint: t('composer.insert.commandHint'), icon: Terminal })
   if (skills) entries.push({ prefix: '$', label: t('composer.insert.skill'), hint: t('composer.insert.skillHint'), icon: BookOpen })
   const title = t('composer.insert.trigger')
+  const phone = usePhoneLayout()
   const row = 'flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-left text-sm hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-45'
   return (
     <SettingsSurface label={title} inputRef={inputRef} disabled={disabled} quick
-      onCloseAutoFocus={(event) => {
-        const action = pending.current
-        pending.current = null
-        if (!action) return
-        // Wait for the modal focus trap to unmount before focusing the field, including on touch.
-        event.preventDefault()
-        action()
-      }}
       trigger={
         <TooltipButton type="button" disabled={disabled} aria-label={title} title={title}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-accent data-[state=open]:bg-surface-high disabled:opacity-45 @[30rem]:pointer-fine:size-9 pointer-fine:border pointer-fine:border-line pointer-fine:bg-surface-high pointer-fine:hover:border-line-strong">
+          className={phone ? 'composer-tool composer-insert' : 'flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-accent data-[state=open]:bg-surface-high disabled:opacity-45 @[30rem]:pointer-fine:size-9 pointer-fine:border pointer-fine:border-line pointer-fine:bg-surface-high pointer-fine:hover:border-line-strong'}>
           <Plus size={19} />
         </TooltipButton>
       }
@@ -62,18 +58,18 @@ export function ComposerInsert({ inputRef, disabled, project, commands, skills, 
           </InfoHint>
         } />
         <div className="min-h-0 overflow-y-auto overscroll-contain px-2 pt-1 pb-[max(0.5rem,var(--sg-safe-bottom))]">
-          <button type="button" disabled={!onAttach} onClick={() => { pending.current = onAttach ?? null; close() }} className={row}>
+          <button type="button" disabled={!onAttach} onClick={() => close(false, onAttach)} className={row}>
             <Paperclip size={17} />{t('composer.attach.label')}
           </button>
           {entries.map(({ prefix, label, hint, icon: Icon }) => (
-            <button key={prefix} type="button" aria-label={label} title={hint} onClick={() => { pending.current = () => onInsert(prefix); close() }} className={row}>
+            <button key={prefix} type="button" aria-label={label} title={hint} onClick={() => close(false, () => onInsert(prefix))} className={row}>
               <Icon size={17} />{label}
               <code aria-hidden className="ml-auto min-w-6 rounded border border-line bg-surface-high px-1 text-center text-xs leading-5 text-ink-soft">{prefix}</code>
             </button>
           ))}
           {onDictate || onTalk ? <div className="mt-1 border-t border-line pt-1">
-            {onDictate ? <button type="button" onClick={() => { pending.current = onDictate; close() }} className={row}><Mic size={17} />{t('composer.dictate.start')}</button> : null}
-            {onTalk ? <button type="button" onClick={() => { pending.current = onTalk; close() }} className={row}><AudioLines size={17} />{t('voice.open')}</button> : null}
+            {onDictate ? <button type="button" onClick={() => close(false, onDictate)} className={row}><Mic size={17} />{t('composer.dictate.start')}</button> : null}
+            {onTalk ? <button type="button" onClick={() => close(false, onTalk)} className={row}><AudioLines size={17} />{t('voice.open')}</button> : null}
           </div> : null}
         </div>
       </>}

@@ -35,7 +35,7 @@ export function ProjectSkills({ projectId, isOwner }: { projectId: string; isOwn
       />
       <CardBody className="flex flex-col gap-4">
         {data && !data.enabled ? <Banner tone="caution">{t('skills.instanceDisabled')}</Banner> : null}
-        <Tabs label={t('skills.project.title')} value={tab} onChange={setTab} tabs={[
+        <Tabs label={t('skills.project.title')} pinned={false} value={tab} onChange={setTab} tabs={[
           { value: 'installed', label: t('skills.tabs.installed') },
           { value: 'discover', label: t('skills.tabs.discover') },
           { value: 'updates', label: t('skills.tabs.updates') },

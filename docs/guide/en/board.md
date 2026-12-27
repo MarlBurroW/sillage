@@ -23,9 +23,12 @@ are closed columns, shown by default; {{ui:board.column.abandoned}} appears only
 Once they hold cards, {{ui:board.closed}} in the board header folds them away and brings them back.
 On a narrow screen the board shows one column at a time, with tabs.
 
-Move a card by dragging it (a long press on a touch screen), or by choosing the column from the menu
-at the top of its panel. Within a column, {{ui:board.order.label}} chooses the order:
-{{ui:board.order.manual}} (the order you drag cards into), {{ui:board.order.recent}} or
+Move a card by dragging it, or by choosing the column from the menu at the top of its panel. On a
+touch screen, hold the card, then move: over a column's tab, it goes to that column, which opens if
+you wait there, and above the tabs it returns to its place. Held without moving, a card opens a menu
+with {{ui:board.card.open}}, {{ui:board.select.toggle}} and {{ui:board.card.moveTo}}.
+
+Within a column, {{ui:board.order.label}} chooses the order: {{ui:board.order.manual}} (the order you drag cards into), {{ui:board.order.recent}} or
 {{ui:board.order.oldest}}. The choice is yours alone. Reordering inside a column works in the manual
 order; dragging a card to another column works in every order. Dragging is off while a search or a
 filter is active.

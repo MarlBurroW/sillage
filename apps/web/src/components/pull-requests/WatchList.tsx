@@ -5,7 +5,8 @@ import { conversationPath, type PullRequestWatchDto } from '@sillage/protocol'
 import { formatMoment } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { usePullRequests, watching } from '../../lib/pull-requests'
-import { Badge, Banner, Button, EmptyState, Select } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Badge, Banner, Button, cx, EmptyState, Select, TabStrip } from '../ui'
 import { WatchChecks, WatchDialog, WatchIcon, watchStatus } from './WatchDialog'
 
 type Filter = 'all' | 'active' | 'paused' | 'ended'
@@ -18,19 +19,47 @@ export function WatchList({ projectId }: { projectId?: string }) {
   const { data, error, isPending } = usePullRequests({})
   const [detail, setDetail] = useState<string>()
   const [filter, setFilter] = useState<Filter>('all')
-  if (isPending) return <p role="status" className="text-sm text-ink-faint">{t('pr.loading')}</p>
-  if (error) return <Banner>{error.message}</Banner>
+  const phone = usePhoneLayout()
+  if (isPending) return phone ? null : <p role="status" className="text-sm text-ink-faint">{t('pr.loading')}</p>
+  if (error) return <div className="phone:px-4"><Banner>{error.message}</Banner></div>
   const rows = projectId ? data.filter((row) => row.projectId === projectId) : data
   const visible = rows.filter((row) => filter === 'all' || (filter === 'ended' ? !watching(row) : row.state === filter))
     .sort((a, b) => priority(a) - priority(b))
   const selected = rows.find((row) => row.id === detail)
+  const dialog = selected ? <WatchDialog watches={[selected]} initial={selected.id} onClose={() => setDetail(undefined)} /> : null
+  const filters = [
+    { value: 'all' as const, label: t('pr.all') }, { value: 'active' as const, label: t('pr.state.active') },
+    { value: 'paused' as const, label: t('pr.state.paused') }, { value: 'ended' as const, label: t('pr.ended') },
+  ]
+  if (phone) {
+    if (rows.length === 0) return <EmptyState alone icon={<GitPullRequest />} title={t('pr.empty')} description={t('pr.empty.hint')} />
+    return <>
+      <TabStrip look="chips" label={t('pr.filter')} className="px-4 pb-1" value={filter} onChange={setFilter} items={filters} />
+      {visible.length === 0 ? <EmptyState alone icon={<GitPullRequest />} title={t('pr.empty')} /> : (
+        <ul>{visible.map((row) => (
+          <li key={row.id}>
+            <button type="button" className="list-line w-full" onClick={() => setDetail(row.id)}>
+              <WatchIcon watch={row} size={24} />
+              <span className="list-line-text">
+                <span className="list-line-title">{row.repo}#{row.number}</span>
+                <span className="list-line-detail">
+                  <span className={cx('shrink-0', row.state === 'paused' && 'text-caution')}>{watchStatus(row)}</span>
+                  <span className="truncate">· {[row.projectName, row.conversationTitle].filter(Boolean).join(' · ')}</span>
+                </span>
+                {row.issue ? <span className="type-13 block text-caution">{t(`pr.issue.${row.issue}`)}</span> : null}
+              </span>
+              <span className="list-line-end"><WatchChecks watch={row} compact /></span>
+            </button>
+          </li>
+        ))}</ul>
+      )}
+      {dialog}
+    </>
+  }
   return <div className="flex flex-col gap-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="flex items-center gap-2 text-sm font-medium">{t('pr.watches')}<Badge>{visible.length}</Badge></span>
-      <Select<Filter> placeholder={t('pr.filter')} value={filter} onChange={setFilter} options={[
-        { value: 'all', label: t('pr.all') }, { value: 'active', label: t('pr.state.active') },
-        { value: 'paused', label: t('pr.state.paused') }, { value: 'ended', label: t('pr.ended') },
-      ]} />
+      <Select<Filter> placeholder={t('pr.filter')} value={filter} onChange={setFilter} options={filters} />
     </div>
     {!visible.length ? <EmptyState icon={<GitPullRequest size={22} />} title={t('pr.empty')} description={!rows.length ? t('pr.empty.hint') : undefined} /> :
       <ul className="surface divide-y divide-line rounded-lg border border-line">
@@ -61,6 +90,6 @@ export function WatchList({ projectId }: { projectId?: string }) {
           </li>
         ))}
       </ul>}
-    {selected ? <WatchDialog watches={[selected]} initial={selected.id} onClose={() => setDetail(undefined)} /> : null}
+    {dialog}
   </div>
 }

@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { agentConfigSchema, type AgentConfig, type ConversationDto } from '@sillage/protocol'
-import { api } from './api'
+import { api, outOfReach } from './api'
 import { queryKeys } from './query-keys'
 
 interface Snapshot {
@@ -10,7 +10,7 @@ interface Snapshot {
 }
 
 /** One queue per conversation, retained if the user navigates away during writing. */
-class ConfigWriter {
+export class ConfigWriter {
   private snapshot: Snapshot = { chosen: null, error: null }
   private listeners = new Set<() => void>()
   private pending: Promise<void> | null = null
@@ -54,8 +54,12 @@ class ConfigWriter {
 
   retry = () => { if (this.snapshot.chosen) this.change(this.snapshot.chosen) }
 
-  /** Messages wait for selected settings, including choices added while waiting. */
+  /**
+   * Messages wait for selected settings, including choices added while waiting. A choice the network
+   * lost is written again: a message held back by it would otherwise never leave, network or not.
+   */
   flush = async () => {
+    if (!this.pending && this.snapshot.error && outOfReach(this.snapshot.error)) this.retry()
     while (this.pending) await this.pending
     if (this.snapshot.error) throw this.snapshot.error
   }

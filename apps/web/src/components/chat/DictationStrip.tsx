@@ -45,7 +45,7 @@ export function DictationStrip({ state, metered, takeLevel, className }: {
   }, [recording, takeLevel])
 
   return (
-    <div role="status" aria-label={t('composer.dictate.recording')} className={cx('flex items-center gap-2 px-1', className)}>
+    <div data-holds-page role="status" aria-label={t('composer.dictate.recording')} className={cx('flex items-center gap-2 px-1', className)}>
       <span className={cx('size-2 shrink-0 rounded-full bg-critical', recording ? 'animate-pulse' : 'opacity-40')} />
       <span className="shrink-0 text-xs text-ink-soft tabular-nums">
         {formatClock(elapsed)}

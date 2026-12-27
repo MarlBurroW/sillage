@@ -1,5 +1,4 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { ArrowRight, X } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import notes from 'virtual:sillage-release-notes'
@@ -10,7 +9,8 @@ import { highlightsIn, inRange, type WhatsNewRange } from '../../lib/whats-new'
 import { highlightImages, type Highlight } from '../../lib/whats-new-highlights'
 import { Logo } from '../Logo'
 import { ReleaseNote } from '../ReleaseNote'
-import { Badge, Button, IconButton, cx } from '../ui'
+import { Badge, Button, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 
 const RELEASES_URL = 'https://github.com/MarlBurroW/sillage/releases'
 
@@ -56,106 +56,85 @@ export function WhatsNewDialog({ range, onClose }: { range: WhatsNewRange; onClo
   )
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose() }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          tabIndex={-1}
-          onKeyDown={highlights.length ? onKeyDown : undefined}
-          onOpenAutoFocus={(event) => {
-            // The window speaks first: no button lit up before the reader chooses.
-            event.preventDefault()
-            ;(event.currentTarget as HTMLElement).focus()
-          }}
-          data-whats-new
-          className={cx(
-            'surface fixed z-50 flex flex-col overflow-hidden outline-none',
-            'inset-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2',
-            'sm:rounded-xl sm:border sm:border-line sm:shadow-pop',
-            highlights.length
-              ? 'sm:h-[min(40rem,90dvh)] sm:w-[min(36rem,94vw)] md:h-[min(31rem,90dvh)] md:w-[min(56rem,94vw)]'
-              : 'sm:max-h-[min(40rem,90dvh)] sm:w-[min(38rem,94vw)]',
-          )}
-        >
-          <header className="flex items-center gap-2 border-b border-line py-2.5 pr-2.5 pl-4 pt-[max(0.625rem,env(safe-area-inset-top))]">
-            <Logo size={18} className="shrink-0 text-accent" />
-            <Dialog.Title className="text-[0.9375rem] font-semibold tracking-tight">{t('whatsNew.title')}</Dialog.Title>
-            <span className="font-mono text-xs text-ink-faint">{versions}</span>
-            <Dialog.Close asChild>
-              <IconButton size="sm" label={t('common.close')} className="ml-auto">
-                <X size={16} />
-              </IconButton>
-            </Dialog.Close>
-          </header>
+    <Sheet.Root open onOpenChange={(open) => { if (!open) onClose() }}>
+      <Sheet.Content size="full" data-whats-new
+        onKeyDown={highlights.length ? onKeyDown : undefined}
+        onOpenAutoFocus={(event) => {
+          // The window speaks first: no button lit up before the reader chooses.
+          event.preventDefault()
+          ;(event.currentTarget as HTMLElement).focus()
+        }}
+        width={highlights.length ? '56rem' : '38rem'}
+        className={highlights.length ? 'h-[min(40rem,90dvh)] md:h-[min(31rem,90dvh)]' : 'max-h-[min(40rem,90dvh)]'}
+      >
+        <Sheet.Header icon={<Logo size={18} />} title={<>{t('whatsNew.title')} <span className="font-mono text-xs font-normal text-ink-faint">{versions}</span></>} />
 
-          {highlights.length ? (
-            <>
-              <div
-                ref={track}
-                onScroll={(event) => setIndex(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
-                className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
+        {highlights.length ? (
+          <>
+            <div
+              ref={track}
+              onScroll={(event) => setIndex(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
+              className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
+            >
+              {highlights.map((highlight, position) => (
+                <Slide
+                  key={highlight.id}
+                  highlight={highlight}
+                  label={t('whatsNew.slide', { index: position + 1, total: slides })}
+                  onTry={(to) => leave(to)}
+                />
+              ))}
+              <section
+                aria-roledescription={t('whatsNew.slideRole')}
+                aria-label={t('whatsNew.slide', { index: slides, total: slides })}
+                className="flex w-full shrink-0 snap-start flex-col overflow-y-auto px-5 py-4"
               >
-                {highlights.map((highlight, position) => (
-                  <Slide
-                    key={highlight.id}
-                    highlight={highlight}
-                    label={t('whatsNew.slide', { index: position + 1, total: slides })}
-                    onTry={(to) => leave(to)}
-                  />
-                ))}
-                <section
-                  aria-roledescription={t('whatsNew.slideRole')}
-                  aria-label={t('whatsNew.slide', { index: slides, total: slides })}
-                  className="flex w-full shrink-0 snap-start flex-col overflow-y-auto px-5 py-4"
-                >
-                  <div className="mb-2 flex items-baseline justify-between gap-4">
-                    <h2 className="text-lg font-semibold tracking-tight">{t('whatsNew.alsoTitle')}</h2>
-                    {allNotes}
-                  </div>
-                  <Releases range={range} />
-                </section>
-              </div>
-              <footer className="flex items-center gap-3 border-t border-line px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                <div className="flex">
-                  {Array.from({ length: slides }, (_, position) => (
-                    <button
-                      key={position}
-                      type="button"
-                      aria-label={position < highlights.length ? t(highlights[position]!.title) : t('whatsNew.alsoTitle')}
-                      aria-current={position === index}
-                      onClick={() => go(position)}
-                      className={cx('group grid h-6 place-items-center', position === index ? 'w-8' : 'w-6')}
-                    >
-                      <span className={cx('h-[7px] rounded-full transition-[width,background-color]', position === index ? 'w-5 bg-accent' : 'w-[7px] bg-line-strong group-hover:bg-ink-faint')} />
-                    </button>
-                  ))}
+                <div className="mb-2 flex items-baseline justify-between gap-4">
+                  <h2 className="text-lg font-semibold tracking-tight">{t('whatsNew.alsoTitle')}</h2>
+                  {allNotes}
                 </div>
-                <div className="ml-auto flex gap-2">
-                  {/* On phones a swipe goes back. */}
-                  <Button variant="ghost" className={cx('max-sm:hidden', index === 0 && 'invisible')} onClick={() => go(index - 1)}>
-                    {t('whatsNew.previous')}
-                  </Button>
-                  <Button className="min-w-28" onClick={() => (last ? onClose() : go(index + 1))}>
-                    {last ? t('whatsNew.done') : t('whatsNew.next')}
-                  </Button>
-                </div>
-              </footer>
-            </>
-          ) : (
-            <>
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
                 <Releases range={range} />
+              </section>
+            </div>
+            <Sheet.Footer className="justify-start gap-3 px-4">
+              <div className="flex">
+                {Array.from({ length: slides }, (_, position) => (
+                  <button
+                    key={position}
+                    type="button"
+                    aria-label={position < highlights.length ? t(highlights[position]!.title) : t('whatsNew.alsoTitle')}
+                    aria-current={position === index}
+                    onClick={() => go(position)}
+                    className={cx('group grid h-6 place-items-center', position === index ? 'w-8' : 'w-6')}
+                  >
+                    <span className={cx('h-[7px] rounded-full transition-[width,background-color]', position === index ? 'w-5 bg-accent' : 'w-[7px] bg-line-strong group-hover:bg-ink-faint')} />
+                  </button>
+                ))}
               </div>
-              <footer className="flex items-center gap-3 border-t border-line px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                {allNotes}
-                <Button className="ml-auto min-w-28" onClick={onClose}>{t('whatsNew.done')}</Button>
-              </footer>
-            </>
-          )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+              <div className="ml-auto flex gap-2">
+                {/* On phones a swipe goes back. */}
+                <Button variant="ghost" className={cx('max-sm:hidden', index === 0 && 'invisible')} onClick={() => go(index - 1)}>
+                  {t('whatsNew.previous')}
+                </Button>
+                <Button className="min-w-28" onClick={() => (last ? onClose() : go(index + 1))}>
+                  {last ? t('whatsNew.done') : t('whatsNew.next')}
+                </Button>
+              </div>
+            </Sheet.Footer>
+          </>
+        ) : (
+          <>
+            <Sheet.Body className="py-3">
+              <Releases range={range} />
+            </Sheet.Body>
+            <Sheet.Footer className="justify-start gap-3 px-4">
+              {allNotes}
+              <Button className="ml-auto min-w-28" onClick={onClose}>{t('whatsNew.done')}</Button>
+            </Sheet.Footer>
+          </>
+        )}
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 

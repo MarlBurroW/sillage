@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslate } from '../../lib/i18n'
 import { useMcpServers } from '../../lib/mcp'
+import { usePhoneLayout } from '../../lib/viewport'
+import { ProjectSection } from '../phone/ProjectSection'
 import { Button, Card, CardBody, CardHeader, EmptyState } from '../ui'
 import { SettingsGroup } from '../settings/SettingsKit'
 import { CreateMcpServerDialog, McpServerRow } from './McpServerRow'
@@ -19,7 +21,22 @@ export function ProjectMcpServers({ projectId, isOwner }: { projectId: string; i
   const servers = all.filter((server) => server.projectId === projectId)
   const globals = all.filter((server) => server.projectId === null).length
   const [adding, setAdding] = useState(false)
+  const rows = servers.length > 0 ? (
+    <SettingsGroup>
+      {servers.map((server) => <McpServerRow key={server.id} server={server} canEdit={isOwner} />)}
+    </SettingsGroup>
+  ) : null
+  const dialog = adding ? <CreateMcpServerDialog projectId={projectId} onClose={() => setAdding(false)} /> : null
 
+  if (usePhoneLayout()) return <>
+    <ProjectSection title={t('project.mcp.title')} hint={t('project.mcp.description')}
+      add={isOwner ? { label: t('mcp.create.open'), onClick: () => setAdding(true) } : null}
+      empty={rows ? null : { icon: <Plug size={22} />, title: t('project.mcp.empty.title'), description: t(isOwner ? 'project.mcp.empty.description' : 'project.mcp.empty.member') }}
+      shared={{ label: t('project.mcp.globals.link'), count: globals, to: '/settings/mcp' }}>
+      {rows}
+    </ProjectSection>
+    {dialog}
+  </>
   return (
     <div className="flex flex-col gap-4">
       <Card>
@@ -53,13 +70,9 @@ export function ProjectMcpServers({ projectId, isOwner }: { projectId: string; i
         </CardBody>
       </Card>
 
-      {servers.length > 0 ? (
-        <SettingsGroup>
-          {servers.map((server) => <McpServerRow key={server.id} server={server} canEdit={isOwner} />)}
-        </SettingsGroup>
-      ) : null}
+      {rows}
 
-      {adding ? <CreateMcpServerDialog projectId={projectId} onClose={() => setAdding(false)} /> : null}
+      {dialog}
     </div>
   )
 }

@@ -1,10 +1,10 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { STORAGE_DELETE_DAYS, STORAGE_RETENTION_DAYS, conversationPath, type StorageDto, type StoragePlaceDto } from '@sillage/protocol'
 import { ArrowUpRight, Bell, Check, HardDrive, Image as ImageIcon, Play, RefreshCw, Scissors, ShieldCheck, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AgentIcon } from '../components/AgentIcon'
-import { Banner, Button, Card, EmptyState, IconButton, InfoHint, Segmented, Select, Switch, cx } from '../components/ui'
+import { Banner, Button, Card, EmptyState, Hint, IconButton, Segmented, Select, Switch, cx } from '../components/ui'
+import * as Sheet from '../components/ui/Sheet'
 import { Tooltip } from '../components/ui/Tooltip'
 import { formatBytes } from '../lib/format'
 import { formatDate } from '../lib/dates'
@@ -89,12 +89,12 @@ function Overview({ data }: { data: StorageDto }) {
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-faint">
             {PARTS.map((part) => (
-              <Tooltip key={part.key} label={t(part.hint)}>
-                <span tabIndex={0} className="flex cursor-help items-center gap-1.5">
+              <Hint key={part.key} label={t(part.label)} content={t(part.hint)}>
+                <span tabIndex={0} className="flex cursor-help items-center gap-1.5 pointer-coarse:py-1.5">
                   <span aria-hidden className={cx('size-2 rounded-[2px]', part.className)} />
                   {t(part.label)} <span className="tabular-nums text-ink-soft">{formatBytes(parts[part.key])}</span>
                 </span>
-              </Tooltip>
+              </Hint>
             ))}
           </div>
         </div>
@@ -114,7 +114,7 @@ function Figure({ label, value, critical, hint }: { label: string; value: string
       <span className={cx('text-xl font-semibold tabular-nums', critical ? 'text-critical' : 'text-ink')}>{value}</span>
     </div>
   )
-  return hint ? <Tooltip label={hint}><div tabIndex={0} className="cursor-help">{body}</div></Tooltip> : body
+  return hint ? <Hint label={label} content={hint}><div tabIndex={0} className="cursor-help">{body}</div></Hint> : body
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────────────────────
@@ -143,9 +143,9 @@ function Actions({ data, onCompact }: { data: StorageDto; onCompact: () => void 
         <SettingsRow icon={<ImageIcon size={16} />} title={t('storage.images')} hint={t('storage.images.hint')}
           status={move.pendingConversations === 0 ? <span className="flex items-center gap-1 text-positive"><Check size={13} />{t('storage.done')}</span>
             : move.paused ? (
-              <Tooltip label={t('storage.images.waitingHint', { free: formatBytes(data.disk?.free ?? 0), floor: formatBytes(move.floor) })}>
+              <Hint label={t('storage.images.waiting')} content={t('storage.images.waitingHint', { free: formatBytes(data.disk?.free ?? 0), floor: formatBytes(move.floor) })}>
                 <span tabIndex={0} className="cursor-help text-caution">{t('storage.images.waiting')}</span>
-              </Tooltip>
+              </Hint>
             ) : t('storage.images.running')} />
 
         <SettingsRow icon={<Scissors size={16} />} title={t('storage.lighten')} hint={t('storage.lighten.hint')} status={retentionGain}>
@@ -170,7 +170,7 @@ function Actions({ data, onCompact }: { data: StorageDto; onCompact: () => void 
             ? (database.freeBytes > 0 ? t('storage.compact.pending', { size: formatBytes(database.freeBytes) }) : <span className="flex items-center gap-1 text-positive"><Check size={13} />{t('storage.compact.automatic')}</span>)
             : compaction.state === 'scheduled' ? t(data.canRestart ? (compaction.when === 'now' ? 'storage.compact.now' : 'storage.compact.idle') : 'storage.compact.launch')
             : compaction.state === 'failed' ? (
-              <Tooltip label={compaction.error ?? ''}><span tabIndex={0} className="cursor-help text-critical">{t('storage.compact.failed')}</span></Tooltip>
+              <Hint label={t('storage.compact.failed')} content={compaction.error ?? ''}><span tabIndex={0} className="cursor-help text-critical">{t('storage.compact.failed')}</span></Hint>
             ) : database.fileBytes - database.compactedBytes > 1024 ** 3 ? `≈ ${formatBytes(database.fileBytes - database.compactedBytes)}` : null}>
           {incremental ? (database.freeBytes > 0 ? (
             <Button size="sm" variant="secondary" disabled={data.reclaiming || reclaim.isPending} onClick={() => reclaim.mutate()}>{t('storage.compact.reclaim')}</Button>
@@ -249,53 +249,45 @@ function CompactDialog({ open, onOpenChange, data }: { open: boolean; onOpenChan
   const chosen = data.places.find((place) => place.path === path) ?? data.places.find((place) => fits(place) && !place.volatile) ?? data.places.find(fits) ?? null
   const ready = !!chosen && fits(chosen) && (!chosen.volatile || accepted)
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { onOpenChange(next); if (!next) schedule.reset() }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content aria-describedby={undefined}
-          className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-xl border border-line shadow-pop sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[min(30rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
-          <div className="flex items-center gap-1 border-b border-line px-5 py-3">
-            <Dialog.Title className="text-sm font-semibold">{t('storage.compact')}</Dialog.Title>
-            <InfoHint label={t('storage.compact')} size={13}>{t('storage.compact.safety')}</InfoHint>
-            <Dialog.Close asChild><IconButton label={t('common.close')} className="ml-auto"><X size={18} /></IconButton></Dialog.Close>
-          </div>
-          <div className="flex flex-col gap-4 overflow-y-auto px-5 py-4">
-            <fieldset className="flex flex-col gap-1.5">
-              <legend className="mb-1 text-xs text-ink-faint">{t('storage.compact.where', { size: formatBytes(data.database.compactedBytes) })}</legend>
-              {data.places.map((place) => {
-                const enough = fits(place)
-                return (
-                  <label key={place.path} className={cx('flex items-center gap-3 rounded-md border px-3 py-2', chosen?.path === place.path ? 'border-accent bg-accent-wash' : 'border-line', enough ? 'cursor-pointer' : 'opacity-50')}>
-                    <input type="radio" name="storage-place" checked={chosen?.path === place.path} disabled={!enough} onChange={() => { setPath(place.path); setAccepted(false) }} className="accent-[var(--color-accent)]" />
-                    <code className="min-w-0 flex-1 truncate font-mono text-[0.8125rem]">{place.path}</code>
-                    {place.volatile ? <span className="text-xs text-caution">{t('storage.compact.memory')}</span> : null}
-                    <span className={cx('shrink-0 text-xs tabular-nums', enough ? 'text-ink-faint' : 'text-critical')}>{t('storage.free', { size: formatBytes(place.free) })}</span>
-                  </label>
-                )
-              })}
-              {!data.places.some(fits) ? <p className="text-xs text-critical">{t('storage.compact.noRoom')}</p> : null}
-              {chosen?.volatile ? (
-                <label className="mt-1 flex items-start gap-2 text-xs text-ink-soft">
-                  <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
-                  {t('storage.compact.memoryRisk')}
+    <Sheet.Root open={open} onOpenChange={(next) => { onOpenChange(next); if (!next) schedule.reset() }}>
+      <Sheet.Content width="30rem">
+        <Sheet.Header title={t('storage.compact')} hint={t('storage.compact.safety')} />
+        <Sheet.Body className="flex flex-col gap-4">
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="mb-1 text-xs text-ink-faint">{t('storage.compact.where', { size: formatBytes(data.database.compactedBytes) })}</legend>
+            {data.places.map((place) => {
+              const enough = fits(place)
+              return (
+                <label key={place.path} className={cx('flex items-center gap-3 rounded-md border px-3 py-2', chosen?.path === place.path ? 'border-accent bg-accent-wash' : 'border-line', enough ? 'cursor-pointer' : 'opacity-50')}>
+                  <input type="radio" name="storage-place" checked={chosen?.path === place.path} disabled={!enough} onChange={() => { setPath(place.path); setAccepted(false) }} className="accent-[var(--color-accent)]" />
+                  <code className="min-w-0 flex-1 truncate font-mono text-[0.8125rem]">{place.path}</code>
+                  {place.volatile ? <span className="text-xs text-caution">{t('storage.compact.memory')}</span> : null}
+                  <span className={cx('shrink-0 text-xs tabular-nums', enough ? 'text-ink-faint' : 'text-critical')}>{t('storage.free', { size: formatBytes(place.free) })}</span>
                 </label>
-              ) : null}
-            </fieldset>
-            {data.canRestart ? (
-              <Segmented label={t('storage.compact.when')} value={when} onChange={setWhen} className="self-start"
-                options={[{ value: 'idle', label: t('storage.compact.whenIdle'), text: t('storage.compact.whenIdle') }, { value: 'now', label: t('storage.compact.whenNow'), text: t('storage.compact.whenNow') }]} />
-            ) : <p className="text-xs text-ink-faint">{t('storage.compact.launch')}</p>}
-            {schedule.error ? <Banner>{schedule.error.message}</Banner> : null}
-          </div>
-          <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
-            <Dialog.Close asChild><Button size="sm" variant="ghost">{t('common.cancel')}</Button></Dialog.Close>
-            <Button size="sm" disabled={!ready || schedule.isPending}
-              onClick={() => chosen && schedule.mutate({ workDir: chosen.path, when: data.canRestart ? when : 'idle' }, { onSuccess: () => onOpenChange(false) })}>
-              {t('storage.compact.confirm')}
-            </Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+              )
+            })}
+            {!data.places.some(fits) ? <p className="text-xs text-critical">{t('storage.compact.noRoom')}</p> : null}
+            {chosen?.volatile ? (
+              <label className="mt-1 flex items-start gap-2 text-xs text-ink-soft">
+                <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
+                {t('storage.compact.memoryRisk')}
+              </label>
+            ) : null}
+          </fieldset>
+          {data.canRestart ? (
+            <Segmented label={t('storage.compact.when')} value={when} onChange={setWhen} className="self-start"
+              options={[{ value: 'idle', label: t('storage.compact.whenIdle'), text: t('storage.compact.whenIdle') }, { value: 'now', label: t('storage.compact.whenNow'), text: t('storage.compact.whenNow') }]} />
+          ) : <p className="text-xs text-ink-faint">{t('storage.compact.launch')}</p>}
+          {schedule.error ? <Banner>{schedule.error.message}</Banner> : null}
+        </Sheet.Body>
+        <Sheet.Footer>
+          <Sheet.Close asChild><Button size="sm" variant="ghost">{t('common.cancel')}</Button></Sheet.Close>
+          <Button size="sm" disabled={!ready || schedule.isPending}
+            onClick={() => chosen && schedule.mutate({ workDir: chosen.path, when: data.canRestart ? when : 'idle' }, { onSuccess: () => onOpenChange(false) })}>
+            {t('storage.compact.confirm')}
+          </Button>
+        </Sheet.Footer>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }

@@ -9,6 +9,7 @@ import { formatTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { DiffHunks } from '../DiffHunks'
 import { HighlightedCode } from '../chat/HighlightedCode'
+import { PanelPage, usePhonePanel } from '../phone/PanelPage'
 import { cx } from '../ui'
 import { ACTIONS, SectionTitle } from './diff-parts'
 
@@ -28,10 +29,12 @@ export function HistoryPane({
   onOpenFile: (path: string) => void
 }) {
   const t = useTranslate()
+  const phone = usePhonePanel() !== null
 
   return (
+    <PanelPage title={t('panel.tab.history')} earlier>
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pb-safe">
-      <SectionTitle>{t('changes.history.title')}</SectionTitle>
+      {phone ? null : <SectionTitle>{t('changes.history.title')}</SectionTitle>}
 
       {turns.length === 0 ? (
         <PanelEmptyState>
@@ -49,6 +52,7 @@ export function HistoryPane({
         />
       ))}
     </div>
+    </PanelPage>
   )
 }
 
@@ -70,19 +74,19 @@ function HistoryTurn({
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left hover:bg-surface-high"
+        className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left hover:bg-surface-high phone:min-h-[52px] phone:gap-2.5 phone:px-3.5"
       >
         <ChevronRight
           size={12}
           className={cx('shrink-0 text-ink-faint transition-transform', open && 'rotate-90')}
         />
-        <span className="shrink-0 font-mono text-[0.625rem] text-ink-faint">
+        <span className="shrink-0 font-mono text-[0.625rem] text-ink-faint phone:type-12">
           {formatTime(turn.ts)}
         </span>
-        <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-ink-soft" title={turn.label || t('activity.turn.noMessage')}>
+        <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-ink-soft phone:type-16 phone:text-ink" title={turn.label || t('activity.turn.noMessage')}>
           {turn.label || t('activity.turn.noMessage')}
         </span>
-        <span className="shrink-0 text-[0.625rem] text-ink-faint">
+        <span className="shrink-0 text-[0.625rem] text-ink-faint phone:type-12">
           {turn.files.length > 1
             ? t('changes.files.countMany', { count: turn.files.length })
             : t('changes.files.countOne', { count: turn.files.length })}
@@ -125,7 +129,7 @@ function HistoryFile({
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="flex w-full items-center gap-1.5 py-1 pr-2 pl-5 text-left hover:bg-surface-high"
+        className="flex w-full items-center gap-1.5 py-1 pr-2 pl-5 text-left hover:bg-surface-high phone:min-h-11 phone:gap-2.5 phone:px-3.5"
       >
         <ChevronRight
           size={11}
@@ -136,7 +140,7 @@ function HistoryFile({
         </span>
         <span
           className={cx(
-            'min-w-0 flex-1 truncate text-[0.75rem]',
+            'min-w-0 flex-1 truncate text-[0.75rem] phone:type-14',
             file.action === 'deleted' ? 'text-ink-faint line-through' : 'text-ink-soft',
           )}
           title={file.path}
@@ -168,7 +172,7 @@ function HistoryFile({
             <button
               type="button"
               onClick={() => onOpenFile(file.path)}
-              className="px-2.5 py-1.5 text-[0.6875rem] text-ink-faint underline hover:text-ink"
+              className="px-2.5 py-1.5 text-[0.6875rem] text-ink-faint underline hover:text-ink phone:type-14 phone:min-h-11 phone:px-3.5"
             >
               {t('changes.file.open')}
             </button>

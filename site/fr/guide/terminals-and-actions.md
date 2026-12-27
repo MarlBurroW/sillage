@@ -17,7 +17,7 @@ Le panneau contient un shell pour les vérifications à la main, et la liste des
 2. Clique sur **Nouveau terminal**. Un shell s’ouvre dans le dossier de travail de la conversation, ou dans le dossier du projet depuis une vue de projet.
 3. Tape dedans. L’onglet nomme l’endroit où se trouve le shell et suit tes `cd` : **workspace** pour le dossier du projet, sinon le nom du répertoire (un worktree affiche le sien).
 
-Un terminal continue de tourner quand tu fermes le panneau, changes d’onglet ou quittes la page. Un point vert sur l’onglet signifie que le shell est vivant, gris qu’il est terminé, rouge qu’il s’est terminé sur un code d’erreur. Un anneau autour du point signale une sortie que tu n’as pas encore vue, et une cloche un terminal qui a sonné pendant que tu regardais ailleurs. Double-clique sur un onglet pour le renommer, fais-le glisser pour le déplacer (après un appui long sur un écran tactile), et ferme-le avec sa croix. L’ordre est celui du projet, le même sur chaque appareil.
+Un terminal continue de tourner quand tu fermes le panneau, changes d’onglet ou quittes la page. Un point vert sur l’onglet signifie que le shell est vivant, gris qu’il est terminé, rouge qu’il s’est terminé sur un code d’erreur. Un anneau autour du point signale une sortie que tu n’as pas encore vue, et une cloche un terminal qui a sonné pendant que tu regardais ailleurs. Double-clique sur un onglet pour le renommer, fais-le glisser pour le déplacer, et ferme-le avec sa croix. Sur un écran tactile, garde le doigt posé sur un onglet pour le renommer, le fermer ou copier son chemin, et déplace-le de là pour faire glisser l’onglet. L’ordre est celui du projet, le même sur chaque appareil.
 
 - Un projet contient au plus 6 terminaux. Ils appartiennent au projet : toute personne qui peut l’ouvrir les voit, et ils sont les mêmes sur chaque appareil.
 - Les terminaux Windows ouvrent PowerShell, de préférence PowerShell 7 s’il est installé.
@@ -32,6 +32,7 @@ Un terminal continue de tourner quand tu fermes le panneau, changes d’onglet o
 - **Texte plus grand** et **Texte plus petit** (<kbd>Ctrl</kbd> + <kbd>=</kbd> et <kbd>Ctrl</kbd> + <kbd>-</kbd>, <kbd>Ctrl</kbd> + <kbd>0</kbd> pour revenir) changent la taille du texte sur cet appareil.
 - Clique sur une adresse `localhost` affichée par un serveur de dev : elle s’ouvre dans l’onglet [Aperçu](previews.md), sur ce port et cette page. <kbd>Ctrl</kbd> + clic (<kbd>Cmd</kbd> sur macOS) l’ouvre plutôt dans un onglet du navigateur. Les autres liens s’ouvrent dans un nouvel onglet. Sur Server sans domaine d’aperçu, les liens `localhost` s’ouvrent dans un onglet du navigateur.
 - Sélectionne une erreur et clique sur **Envoyer la sélection à l’agent** : elle arrive dans le composeur, en bloc de code.
+- Sur un écran tactile, un toucher ouvre le clavier et le doigt fait défiler l’historique ; **Revenir à la fin** ramène à la dernière ligne. Garde le doigt posé sur un mot pour le sélectionner : une barre propose **Copier**, **Coller**, **Tout sélectionner** et **Envoyer à l’agent**.
 - Sur un téléphone ou une tablette, une rangée de touches ajoute **Échap**, Tab, Ctrl (pour la prochaine touche tapée), Ctrl+C, les flèches, quelques symboles, **Coller** et **Copier**.
 
 ## Connexion, appareils et redémarrages

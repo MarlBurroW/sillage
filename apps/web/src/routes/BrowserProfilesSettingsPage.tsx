@@ -1,9 +1,9 @@
 import { Globe, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES, type SearchEngine } from '@sillage/protocol'
-import { Button, EmptyState, Select } from '../components/ui'
+import { EmptyState, Select } from '../components/ui'
 import { BrowserEngineNotice, BrowserProfileDialog, BrowserProfileRow } from '../components/browser/BrowserProfileRow'
-import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { useBrowserProfiles } from '../lib/browsers'
 import { useTranslate } from '../lib/i18n'
 import { useUpdateSearchEngine, useUserSettings } from '../lib/user-settings'
@@ -28,7 +28,7 @@ export function BrowserProfilesSettingsPage() {
         title={t('browserProfiles.settings.title')}
         description={t('browserProfiles.settings.description')}
         hint={t('browserProfiles.about')}
-        action={<Button size="sm" icon={<Plus size={14} />} onClick={() => setAdding(true)} data-browser-profile-add>{t('browserProfiles.add')}</Button>}
+        action={<HeaderAction icon={<Plus size={14} />} label={t('browserProfiles.add')} onClick={() => setAdding(true)} data-browser-profile-add />}
       />
       {/* Personal like the rest of this page: every browser this account drives, profiles or not. */}
       <SettingsGroup>

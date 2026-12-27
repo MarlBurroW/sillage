@@ -1,14 +1,21 @@
 import type { ReactNode } from 'react'
+import { usePhoneLayout } from '../../lib/viewport'
 import { cx } from './cx'
+import { InfoHint } from './InfoHint'
 
 interface CardProps {
   children: ReactNode
   className?: string
 }
 
-export function Card({ children, className }: CardProps) {
+/**
+ * A block of the page. On a phone its header stands above it, as over any list (styles/phone-pages.css);
+ * with `list` it is that list's block itself, its heading being the caller's.
+ */
+export function Card({ children, className, list = false }: CardProps & { list?: boolean }) {
+  const phone = usePhoneLayout()
   return (
-    <div className={cx('surface rounded-lg border border-line shadow-card', className)}>
+    <div className={cx(phone ? list ? 'list-group' : 'card' : 'surface rounded-lg border border-line shadow-card', className)}>
       {children}
     </div>
   )
@@ -24,6 +31,14 @@ interface CardHeaderProps {
 }
 
 export function CardHeader({ title, description, icon, actions, hint }: CardHeaderProps) {
+  if (usePhoneLayout()) return (
+    <div className="card-head list-heading">
+      <h2 className="min-w-0 truncate">{title}</h2>
+      {description ? <InfoHint label={title}>{description}</InfoHint> : null}
+      {hint}
+      {actions ? <div className="ml-auto shrink-0">{actions}</div> : null}
+    </div>
+  )
   return (
     <div className="flex items-start gap-3 border-b border-line px-5 py-4">
       {icon ? (
@@ -44,5 +59,6 @@ export function CardHeader({ title, description, icon, actions, hint }: CardHead
 }
 
 export function CardBody({ children, className }: CardProps) {
-  return <div className={cx('px-5 py-4', className)}>{children}</div>
+  const phone = usePhoneLayout()
+  return <div className={cx(phone ? 'card-body' : 'px-5 py-4', className)}>{children}</div>
 }

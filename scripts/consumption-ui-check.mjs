@@ -185,13 +185,12 @@ try {
   await refreshed
   if (shots) await page.screenshot({ path: join(shots, 'consumption-desktop.png'), fullPage: true })
 
-  // Phone: the period becomes a select, the table keeps a name, the tokens and the cost.
+  // Phone: the periods are chips under the finger, the table keeps a name, the tokens and the cost.
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`${base}/consumption`)
   await tile('Coût équivalent API').filter({ hasText: '24,60' }).waitFor()
   assert.equal(await view.getByRole('radiogroup', { name: 'Période' }).isVisible(), false)
-  await view.getByRole('combobox', { name: 'Période' }).click()
-  await page.getByRole('option', { name: '7 jours' }).click()
+  await view.getByRole('tablist', { name: 'Période' }).getByRole('tab', { name: '7 jours' }).click()
   await page.waitForURL(/period=7d/)
   await page.waitForFunction(() => document.querySelectorAll('[data-consumption-chart] [data-bucket]').length === 7)
   assert.equal(await view.getByRole('columnheader', { name: 'Lecture cache' }).isVisible(), false)

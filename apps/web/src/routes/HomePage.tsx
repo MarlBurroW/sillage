@@ -5,6 +5,8 @@ import { useProjects } from '../lib/projects'
 import { useAllConversations } from '../lib/conversations'
 import { useCurrentUser } from '../lib/session'
 import { lastContext } from '../lib/last-context'
+import { PROJECTS_PATH } from '../lib/back-target'
+import { usePhoneLayout } from '../lib/viewport'
 
 export function HomePage() {
   const { data: projects, isPending } = useProjects()
@@ -13,7 +15,9 @@ export function HomePage() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  const target = isPending || conversationsPending ? null : homeTarget()
+  // A phone starts from its list: a start on the session last open never comes through here (lib/last-context.ts).
+  const phone = usePhoneLayout()
+  const target = phone ? PROJECTS_PATH : isPending || conversationsPending ? null : homeTarget()
   useEffect(() => {
     // The router renders navigations in a transition: after a click elsewhere, this page stays
     // mounted while a lazy page loads, and redirecting then would undo the reader's click. The

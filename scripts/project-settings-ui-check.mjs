@@ -65,6 +65,9 @@ async function check(context, origin, project, width, profile) {
     await nav.getByRole('link', { name, exact: true }).click()
     await nav.getByRole('link', { name, exact: true }).and(page.locator('[aria-current=page]')).waitFor()
   }
+  // On a phone a note opens in a window over the list, which leaves it for the other sections.
+  const phone = width < 768
+  const steps = await page.evaluate(() => history.length)
   await page.getByLabel('Nom', { exact: true }).waitFor()
   assert.equal(await page.getByRole('combobox', { name: 'Visibilité', exact: true }).count(), profile === 'desktop' ? 0 : 1)
   assert.ok((await page.getByLabel('Nom', { exact: true }).boundingBox()).y < 500)
@@ -75,32 +78,49 @@ async function check(context, origin, project, width, profile) {
   await go('Mémoire')
   const memory = page.getByRole('region', { name: 'Mémoire', exact: true })
   await memory.locator('[data-memory-file]').first().waitFor()
-  assert.equal(await memory.locator('[data-memory-file]').count(), 12)
-  await memory.getByRole('button', { name: 'Suivant', exact: true }).click()
-  await memory.getByRole('status').filter({ hasText: 'Page 2' }).waitFor()
+  const note = phone ? page.getByRole('dialog') : memory
+  const closeNote = async () => {
+    if (!phone) return memory.getByRole('button', { name: 'Retour aux notes' }).click()
+    await note.getByRole('button', { name: 'Fermer', exact: true }).click()
+    await note.waitFor({ state: 'hidden' })
+    // The window's own step of the history goes a moment after it.
+    await page.waitForFunction(() => !history.state?.sg?.depth)
+  }
+  if (phone) assert.ok(await memory.locator('[data-memory-file]').count() >= 29, 'a phone scrolls the whole list')
+  else {
+    assert.equal(await memory.locator('[data-memory-file]').count(), 12)
+    await memory.getByRole('button', { name: 'Suivant', exact: true }).click()
+    await memory.getByRole('status').filter({ hasText: 'Page 2' }).waitFor()
+  }
   await page.getByLabel('Rechercher une note').fill('elephant')
   await memory.locator('[data-memory-file="note-28.md"]').waitFor()
   assert.equal(await memory.locator('[data-memory-file]').count(), 1)
   await memory.locator('[data-memory-file="note-28.md"]').click()
-  await memory.locator('textarea:visible').fill('Brouillon mémoire')
+  await note.locator('textarea:visible').fill('Brouillon mémoire')
+  if (phone) {
+    await closeNote()
+    await memory.locator('[data-memory-file="note-28.md"]').filter({ hasText: 'Non enregistré' }).waitFor()
+  }
   await go('Général')
   assert.equal(await page.getByLabel('Nom', { exact: true }).inputValue(), 'Brouillon conservé')
   await go('Consignes')
   assert.equal(await instructions.inputValue(), 'Consigne non enregistrée')
   await go('Mémoire')
-  assert.equal(await memory.locator('textarea:visible').inputValue(), 'Brouillon mémoire')
-  await memory.getByRole('button', { name: 'Retour aux notes' }).click()
+  if (phone) await memory.locator('[data-memory-file="note-28.md"]').click()
+  assert.equal(await note.locator('textarea:visible').inputValue(), 'Brouillon mémoire')
+  await closeNote()
   assert.equal(await page.getByLabel('Rechercher une note').inputValue(), 'elephant')
   await page.getByLabel('Rechercher une note').fill('note-00')
   await memory.locator('[data-memory-file="note-00.md"]').click()
-  await memory.getByRole('button', { name: 'Retour aux notes' }).click()
+  await closeNote()
   await page.getByLabel('Rechercher une note').fill('elephant')
   await memory.locator('[data-memory-file="note-28.md"]').click()
-  assert.equal(await memory.locator('textarea:visible').inputValue(), 'Brouillon mémoire')
-  await Promise.all([page.waitForResponse((r) => r.url().endsWith('/memory/note-28.md') && r.request().method() === 'PUT'), memory.getByRole('button', { name: 'Enregistrer', exact: true }).click()])
+  assert.equal(await note.locator('textarea:visible').inputValue(), 'Brouillon mémoire')
+  await Promise.all([page.waitForResponse((r) => r.url().endsWith('/memory/note-28.md') && r.request().method() === 'PUT'), note.getByRole('button', { name: 'Enregistrer', exact: true }).click()])
   const stored = await (await context.request.get(`${origin}/api/projects/${project.id}/memory`)).json()
   assert.equal(stored.files.find((f) => f.file === 'note-28.md').content, 'Brouillon mémoire')
-  await memory.getByRole('button', { name: 'Retour aux notes' }).click()
+  await closeNote()
+  if (phone) assert.equal(await memory.getByText('Non enregistré').count(), 0)
   await page.getByLabel('Rechercher une note').fill('no-such-note')
   await page.getByText('Aucune note ne correspond à la recherche.').waitFor()
   await page.getByLabel('Rechercher une note').fill('')
@@ -108,10 +128,15 @@ async function check(context, origin, project, width, profile) {
   await go('Skills')
   await go('Agents')
   await go('Général')
-  await page.goBack()
-  await nav.getByRole('link', { name: 'Agents', exact: true }).and(page.locator('[aria-current=page]')).waitFor()
-  await page.goForward()
-  await nav.getByRole('link', { name: 'Général', exact: true }).and(page.locator('[aria-current=page]')).waitFor()
+  // Back goes from one section to the one before on a computer, and leaves the project on a phone:
+  // there the sections add no step (one more is the window a note opened in).
+  if (phone) assert.ok(await page.evaluate(() => history.length) <= steps + 1)
+  else {
+    await page.goBack()
+    await nav.getByRole('link', { name: 'Agents', exact: true }).and(page.locator('[aria-current=page]')).waitFor()
+    await page.goForward()
+    await nav.getByRole('link', { name: 'Général', exact: true }).and(page.locator('[aria-current=page]')).waitFor()
+  }
   await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${width}-general.png`) })
   // The category bar remains reachable even at the bottom of the active section.
   await page.getByRole('region', { name: 'Général', exact: true }).evaluate((el) => { el.scrollTop = el.scrollHeight })

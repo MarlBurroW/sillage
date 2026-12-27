@@ -55,7 +55,7 @@ async function mount(page) {
     const wide = window.innerWidth >= 600
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client: new QueryClient() },
       React.createElement(TooltipProvider, null,
-        React.createElement('main', { className: 'flex h-dvh p-3' },
+        React.createElement('main', { className: 'flex p-3', style: { height: '100dvh' } },
           React.createElement('aside', { id: 'pane', className: 'flex min-h-0 shrink-0 flex-col border border-line', style: { width: wide ? 380 : '100%' } },
             React.createElement(AgentsPane, { conversationId: 'fixture', agent: 'claude', agents: [], background, selectedId: null }))))))
   })
@@ -128,14 +128,25 @@ try {
 
     await row('sleep 600').click()
     await pane.getByText('Sortie indisponible : la session ou la tâche est terminée.').waitFor()
-    await page.screenshot({ path: `${output}/${name}.png`, fullPage: true })
+    // Not `fullPage`: the pane is as high as the window, and Chromium forgets the finger after one.
+    await page.screenshot({ path: `${output}/${name}.png` })
 
-    // Scrolled up, the reader keeps their place when new lines arrive.
-    await longScroller.evaluate((node) => { node.scrollTop = 0; node.dispatchEvent(new Event('scroll')) })
-    const before = reads.get('long')
-    for (let i = 0; i < 60 && reads.get('long') === before; i++) await delay(100)
-    await delay(200)
-    assert.equal(await longScroller.evaluate((node) => node.scrollTop), 0)
+    if (width < 600) {
+      // A finger scrolls the pane, never the log inside it: cut to its last lines, which open.
+      assert.equal(await longScroller.evaluate((node) => getComputedStyle(node).overflowY), 'hidden')
+      await pane.getByRole('button', { name: /^Tout afficher · docker compose/ }).tap()
+      const whole = page.getByRole('dialog').filter({ hasText: 'GET /api/item/' })
+      await whole.waitFor()
+      await page.keyboard.press('Escape')
+      await whole.waitFor({ state: 'detached' })
+    } else {
+      // Scrolled up, the reader keeps their place when new lines arrive.
+      await longScroller.evaluate((node) => { node.scrollTop = 0; node.dispatchEvent(new Event('scroll')) })
+      const before = reads.get('long')
+      for (let i = 0; i < 60 && reads.get('long') === before; i++) await delay(100)
+      await delay(200)
+      assert.equal(await longScroller.evaluate((node) => node.scrollTop), 0)
+    }
 
     // Closing stops the reads.
     await row('pnpm test').click()

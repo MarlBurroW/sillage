@@ -5,6 +5,7 @@ import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { fingerOn } from './checks/touch.mjs'
 
 // Real components and local images, without daemon or production database.
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url))
@@ -105,8 +106,10 @@ try {
     await page.keyboard.press('Enter')
     const preview = page.getByRole('dialog')
     await preview.getByRole('heading', { name: 'avant-envoi.png', exact: true }).waitFor()
-    await preview.getByText('1 × 1', { exact: true }).waitFor()
-    await preview.getByRole('button', { name: 'Image suivante', exact: true }).click()
+    if (width >= 700) await preview.getByText('1 × 1', { exact: true }).waitFor()
+    // A phone turns its pictures with the finger: its bar has no arrows.
+    if (width >= 700) await preview.getByRole('button', { name: 'Image suivante', exact: true }).click()
+    else await page.keyboard.press('ArrowRight')
     await preview.getByRole('heading', { name: 'autre-image.png', exact: true }).waitFor()
     await page.keyboard.press('Escape')
     await preview.waitFor({ state: 'hidden' })
@@ -122,20 +125,104 @@ try {
     console.log(width, 'ouverture')
     await opener.click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByText('1600 × 1000').waitFor()
-    await dialog.getByRole('button', { name: 'Zoomer', exact: true }).click()
-    await dialog.getByText('125%', { exact: true }).waitFor()
-    const surface = dialog.locator('.touch-none')
+    const current = dialog.locator('[data-current]')
+    const viewOf = () => current.evaluate((node) => { const { a, e, f } = new DOMMatrixReadOnly(getComputedStyle(node).transform); return { zoom: a, x: e, y: f } })
+    /** Its place once the picture has settled. */
+    const settled = async (description, holds) => {
+      let view
+      for (let i = 0; i < 40; i++) {
+        await delay(100)
+        const next = await viewOf()
+        if (view && next.zoom === view.zoom && next.x === view.x && next.y === view.y && holds(next)) return next
+        view = next
+      }
+      assert.fail(`${width}: ${description}, left at ${JSON.stringify(view)}`)
+    }
+    const atRest = ({ zoom, x, y }) => zoom === 1 && !x && !y
+    await settled('the picture fits its stage', atRest)
+    const surface = dialog.locator('[data-image-stage]')
     const box = await surface.boundingBox()
-    await page.mouse.move(box.x + 100, box.y + 100)
-    await page.mouse.down()
-    await page.mouse.move(box.x + 130, box.y + 120)
-    await page.mouse.up()
-    assert.match(await dialog.locator('img').getAttribute('style'), /translate\(30px, 20px\)/)
+    if (width < 700) {
+      const finger = await fingerOn(page)
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+      const tap = async (point) => { await finger.down(point); await delay(40); await finger.up(); await delay(60) }
+      const caption = dialog.getByRole('heading', { name: 'generation.png' }).locator('..')
+      // A tap leaves the picture alone, another brings the bars back.
+      await tap([x, y])
+      await page.waitForFunction((node) => getComputedStyle(node).opacity === '0', await caption.elementHandle())
+      await tap([x, y])
+      await page.waitForFunction((node) => getComputedStyle(node).opacity === '1', await caption.elementHandle())
+      // Twice zooms on the finger, and back.
+      await tap([x + 60, y]); await tap([x + 60, y])
+      const zoomed = await settled('a double tap zooms', ({ zoom }) => zoom >= 2.5)
+      assert.ok(zoomed.x < 0, 'zoomed towards the finger')
+      // Dragged far past its edge, it stretches, then comes back to it.
+      const edge = (await current.locator('img').evaluate((img) => img.offsetWidth)) * zoomed.zoom / 2 - box.width / 2
+      await finger.down([x - 150, y]); await finger.move([x + 180, y], { ms: 200 })
+      await finger.move([x - 150, y], { ms: 10 }); await finger.move([x + 180, y], { ms: 200 }); await finger.up()
+      await finger.down([x - 170, y]); await finger.move([x + 180, y], { ms: 200 }); await finger.up()
+      const pushed = await settled('the picture stops at its edge', (view) => view.x <= edge + 1)
+      assert.ok(Math.abs(pushed.x - edge) < 2, `stopped at ${pushed.x}, edge at ${edge}`)
+      await tap([x, y]); await tap([x, y])
+      await settled('a second double tap fits it again', atRest)
+      const cdp = await context.newCDPSession(page)
+      const touches = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((at, id) => ({ x: at, y, id })) })
+      await touches('touchStart', 130, 230)
+      await touches('touchMove', 90, 270)
+      await touches('touchEnd')
+      await settled('a pinch zooms', ({ zoom }) => zoom > 1.5)
+      await touches('touchStart', 90, 270)
+      await touches('touchMove', 160, 200)
+      await touches('touchEnd')
+      await settled('a pinch the other way lets it fit', atRest)
+      await cdp.detach()
+      // A short pull is taken back, sideways goes to the next one, and past the last nothing.
+      await finger.down([x, y]); await finger.move([x, y + 60], { ms: 200 }); await delay(150); await finger.up()
+      await settled('a short pull is taken back', atRest)
+      await finger.fling([x + 100, y], [x - 120, y], { ms: 180 })
+      await dialog.getByRole('heading', { name: 'photo.jpg' }).waitFor()
+      await finger.fling([x + 100, y], [x - 120, y], { ms: 180 })
+      await delay(400)
+      await dialog.getByRole('heading', { name: 'photo.jpg' }).waitFor()
+      await finger.fling([x - 100, y], [x + 120, y], { ms: 180 })
+      await dialog.getByRole('heading', { name: 'generation.png' }).waitFor()
+      // Thrown down, it is put away, and its thumbnail is back in its place.
+      await finger.fling([x, y], [x, y + 260], { ms: 180 })
+      await dialog.waitFor({ state: 'hidden' })
+      assert.equal(await opener.locator('img').evaluate((img) => img.style.visibility), '')
+      // Back puts it away too, and leaves the page where it was.
+      const address = page.url()
+      await opener.click()
+      await dialog.waitFor()
+      await page.waitForFunction(() => history.state?.sg?.depth > 0)
+      await page.goBack()
+      await dialog.waitFor({ state: 'hidden' })
+      assert.equal(page.url(), address)
+      await opener.click()
+      await dialog.waitFor()
+      await settled('opened again', atRest)
+    } else {
+      await dialog.getByText('1600 × 1000').waitFor()
+      await dialog.getByRole('button', { name: 'Zoomer', exact: true }).click()
+      await dialog.getByText('125%', { exact: true }).waitFor()
+      await settled('zoomed', ({ zoom }) => zoom === 1.25)
+      await page.mouse.move(box.x + 100, box.y + 100)
+      await page.mouse.down()
+      await page.mouse.move(box.x + 130, box.y + 120)
+      // Held still before it is let go of, or it would be thrown.
+      await delay(200)
+      await page.mouse.up()
+      await settled('moved by hand', (view) => view.x === 30 && view.y === 20)
+    }
+    const rotation = () => current.locator('img').evaluate((img) => img.style.rotate)
     await dialog.getByRole('button', { name: 'Faire pivoter' }).click()
-    assert.match(await dialog.locator('img').getAttribute('style'), /rotate\(90deg\)/)
-    await dialog.getByRole('button', { name: 'Adapter à l’écran' }).click()
-    await dialog.getByText('100%', { exact: true }).waitFor()
+    assert.equal(await rotation(), '90deg')
+    if (width < 700) for (let turn = 1; turn < 4; turn++) await dialog.getByRole('button', { name: 'Faire pivoter' }).click()
+    else {
+      await dialog.getByRole('button', { name: 'Adapter à l’écran' }).click()
+      assert.equal(await rotation(), '0deg')
+      await dialog.getByText('100%', { exact: true }).waitFor()
+    }
     const downloaded = page.waitForEvent('download')
     await dialog.getByRole('button', { name: 'Télécharger l’original' }).click()
     assert.equal((await downloaded).suggestedFilename(), 'generation.png')
@@ -148,17 +235,10 @@ try {
     console.log(width, 'copie')
     await dialog.getByRole('button', { name: 'Copier l’image' }).click()
     await dialog.getByText('Image copiée', { exact: true }).waitFor()
-    await dialog.getByRole('button', { name: 'Taille réelle' }).click()
-    assert.ok(await dialog.locator('img').evaluate((img) => img.getBoundingClientRect().width >= 1599))
-    await dialog.getByRole('button', { name: 'Adapter à l’écran' }).click()
-    if (width < 700) {
-      const cdp = await context.newCDPSession(page)
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 130, y: 400, id: 1 }, { x: 230, y: 400, id: 2 }] })
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 90, y: 400, id: 1 }, { x: 270, y: 400, id: 2 }] })
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      assert.ok(await dialog.locator('img').evaluate((el) => Number(el.style.transform.match(/scale\(([^)]+)/)[1]) > 1))
+    if (width >= 700) {
+      await dialog.getByRole('button', { name: 'Taille réelle' }).click()
+      await page.waitForFunction((img) => img.getBoundingClientRect().width >= 1599, await current.locator('img').elementHandle())
       await dialog.getByRole('button', { name: 'Adapter à l’écran' }).click()
-      await cdp.detach()
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await page.screenshot({ path: `/tmp/image-viewer-${width}.png` })
@@ -193,7 +273,7 @@ try {
     assert.deepEqual(errors, [])
     await context.close()
   }
-  console.log('OK : galerie, vidéo jointe, outils Read/MCP, zoom, rotation, taille réelle, copie PNG/JPEG, téléchargement, clavier et focus ; ordinateur et téléphone.')
+  console.log('OK : galerie, vidéo jointe, outils Read/MCP, zoom, pincement, balayages, retour, rotation, taille réelle, copie PNG/JPEG, téléchargement, clavier et focus ; ordinateur et téléphone.')
 } finally {
   await browser?.close()
   vite.kill('SIGTERM')

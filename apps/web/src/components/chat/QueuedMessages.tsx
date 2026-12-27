@@ -4,8 +4,10 @@ import { parseSessionMessage } from '@sillage/protocol'
 import type { QueuedMessage } from '../../lib/chat-fold'
 import { cancelQueuedMessage, resumeQueuedMessage, steerQueuedMessage } from '../../lib/conversations'
 import { prefillComposer } from '../../lib/composer-ref'
+import { isOutgoing } from '../../lib/outbox'
 import { ConfirmDialog, IconButton, cx } from '../ui'
 import { useTranslate } from '../../lib/i18n'
+import { OutgoingFooter } from './OutgoingFooter'
 
 /**
  * Messages written during a running turn appear below activity, signaling the agent has not read
@@ -17,11 +19,14 @@ export function QueuedMessages({
   messages,
   canCancel,
   canSteer,
+  running,
 }: {
   conversationId: string
   messages: QueuedMessage[]
   canCancel: boolean
   canSteer: boolean
+  /** A turn holds them. Otherwise it is the network, for those this device could not send yet. */
+  running: boolean
 }) {
   const t = useTranslate()
   const [busy, setBusy] = useState<string | null>(null)
@@ -55,12 +60,17 @@ export function QueuedMessages({
     <div className="flex flex-col items-end gap-1.5">
       <p className="flex items-center gap-1.5 text-[0.6875rem] text-ink-faint">
         <Clock size={11} />
-        {messages.some((message) => message.recovery) ? t('queued.title') : messages.length === 1
+        {messages.some((message) => message.recovery || (!running && isOutgoing(message))) ? t('queued.title') : messages.length === 1
           ? t('queued.waiting.one')
           : t('queued.waiting.many', { count: messages.length })}
       </p>
 
-      {messages.map((message) => (
+      {messages.map((message) => isOutgoing(message) ? (
+        <div key={message.queueId} className="flex max-w-[85%] flex-col items-end gap-0.5">
+          <div className="min-w-0 rounded-lg rounded-br-sm border border-dashed border-line-strong bg-surface/40 px-3 py-2"><QueuedText text={message.text} /></div>
+          <OutgoingFooter id={message.queueId} />
+        </div>
+      ) : (
         <div
           key={message.queueId}
           className={cx(

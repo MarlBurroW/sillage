@@ -4,6 +4,7 @@ import {
   Brain,
   FileText,
   FolderOpen,
+  FolderSearch,
   GitBranch,
   GitPullRequest,
   ImagePlus,
@@ -16,9 +17,9 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react'
-import { NavColumnUnfoldButton } from '../components/MobileNavigation'
-import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   agentKindSchema,
   defaultConfigFor,
@@ -36,12 +37,16 @@ import { ProjectInstructions } from '../components/instructions/Instructions'
 import { InstructionsSummary, ProjectInstructionsIcon } from '../components/instructions/InstructionsPlace'
 import { ProjectMemory } from '../components/instructions/ProjectMemory'
 import { useUserSettings } from '../lib/user-settings'
+import { CopyButton } from '../components/chat/CopyButton'
+import { DirectoryPicker } from '../components/DirectoryPicker'
 import { PathField } from '../components/PathField'
+import { PhoneScreen } from '../components/phone/PhoneScreen'
 import { ProjectFolderSettings } from '../components/ProjectFolders'
 import { PullRequestSettings } from '../components/pull-requests/PullRequestSettings'
 import { useFeature } from '../lib/features'
 import { usePullRequestProject } from '../lib/pull-requests'
 import { ProjectAvatar } from '../components/ProjectAvatar'
+import { ProjectMark } from '../components/ProjectMark'
 import { WorktreeBoard } from '../components/WorktreeBoard'
 import { ProjectMcpServers } from '../components/mcp/ProjectMcpServers'
 import { ProjectBrowserProfiles } from '../components/browser/ProjectBrowserProfiles'
@@ -54,18 +59,26 @@ import {
   CardBody,
   CardHeader,
   ChoiceList,
-  cx,
   Field,
   InfoHint,
+  ListGroup,
+  ListRow,
+  ScreenButton,
+  ScrollArea,
   Select,
   Switch,
+  TabStrip,
   type Choice,
   type SelectOption,
 } from '../components/ui'
+import { useKeptContent } from '../components/ui/KeptContent'
+import { TooltipButton } from '../components/ui/Tooltip'
+import { ask } from '../lib/ask'
 import { ApiRequestError } from '../lib/api'
 import { useAllConversations } from '../lib/conversations'
 import { translate, useTranslate } from '../lib/i18n'
 import { useCapability } from '../lib/instance'
+import { usePhoneLayout } from '../lib/viewport'
 import {
   useDeleteProject,
   useProjects,
@@ -103,7 +116,7 @@ export function ProjectPage() {
   const project = projects?.find((p) => p.id === projectId)
   if (isPending) return <PageLoading />
   if (!projects) return <PageLoadError retry={() => refetch()} />
-  if (!project) return <PageNotFound title={t('project.notFound')} menu={false} />
+  if (!project) return <PageNotFound title={t('project.notFound')} />
 
   return <ProjectWorkspace key={project.id} project={project} hasConversations={Boolean(conversations?.some((c) => c.projectId === project.id))} />
 }
@@ -127,6 +140,7 @@ function ProjectWorkspace({ project, hasConversations }: { project: ProjectDto; 
   const [params] = useSearchParams()
   const sharedProjects = useCapability('sharedProjects')
   const pullRequests = useFeature('pullRequestWatch')
+  const phone = usePhoneLayout()
   const policy = usePullRequestProject(project.id, project.git !== null)
   const sections = PROJECT_SECTIONS.filter((section) =>
     (section.key !== 'pullRequests' || (pullRequests && !!policy.data?.repo)) &&
@@ -134,22 +148,76 @@ function ProjectWorkspace({ project, hasConversations }: { project: ProjectDto; 
   // Existing sidebar links use #worktrees; new links carry a shareable category.
   const requested = params.get('section') ?? (location.hash === '#worktrees' ? 'worktrees' : 'general')
   const active = sections.find((section) => section.key === requested)?.key ?? 'general'
-  // A section opened by link may sit past the strip's visible end on a phone.
-  const tabStrip = useRef<HTMLElement>(null)
-  useEffect(() => {
-    tabStrip.current?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [active])
   const [visited, setVisited] = useState<Set<string>>(() => new Set([active]))
   useEffect(() => {
     setVisited((previous) => previous.has(active) ? previous : new Set([...previous, active]))
   }, [active])
 
-  return (
+  const choose = (section: string) => {
+    const search = new URLSearchParams(params)
+    search.set('section', section)
+    return `?${search}`
+  }
+  const visibility = t(project.visibility === 'shared' ? 'project.visibility.shared' : 'project.visibility.private')
+  // Mount on first visit, then keep drafts across categories; the page remembers where each was left.
+  const content = sections.map(({ key }) => visited.has(key) || active === key ? (
+    <section key={key} aria-label={t(`project.section.${key}`)} hidden={active !== key}>
+      <div className={phone ? 'flex flex-col gap-5 px-4 pt-3 pb-4' : 'mx-auto flex max-w-3xl flex-col gap-5 p-4 md:p-6'}>
+        {key === 'general' ? project.isOwner ? <>
+          <ProjectSettings projectId={project.id} initialName={project.name} initialPath={project.workspacePath}
+            initialVisibility={project.visibility} turnCheckpoints={project.turnCheckpoints}
+            hasConversations={hasConversations} onDeleted={() => navigate('/')}>
+            <ProjectImage project={project} />
+          </ProjectSettings>
+        </> : <Card><CardBody className="flex flex-col gap-3 text-sm text-ink-faint">
+          <p>{t('project.shared.readonly', { name: project.ownerName })}</p>
+          {phone ? <PathLine path={project.workspacePath} /> : <p className="break-all font-mono">{project.workspacePath}</p>}
+          <ProjectFolderSettings projectId={project.id} workspacePath={project.workspacePath} isOwner={false} />
+        </CardBody></Card> : null}
+        {key === 'agents' ? <>
+          <ProjectDefaults projectId={project.id} defaults={project.defaultConfig} />
+          <ProjectAgentTools projectId={project.id} overrides={project.agentTools} crossProjects={project.crossProjects} isOwner={project.isOwner} />
+        </> : null}
+        {key === 'instructions' ? <Card>
+          <CardHeader title={t('instructions.project.title')} description={t('instructions.project.description')} icon={<ProjectInstructionsIcon projectId={project.id} size={16} />} />
+          <CardBody className="flex flex-col gap-4"><InstructionsSummary projectId={project.id} selected="project" /><ProjectInstructions projectId={project.id} /></CardBody>
+        </Card> : null}
+        {key === 'memory' ? <ProjectMemory projectId={project.id} /> : null}
+        {key === 'skills' ? <ProjectSkills projectId={project.id} isOwner={project.isOwner} /> : null}
+        {key === 'mcp' ? <ProjectMcpServers projectId={project.id} isOwner={project.isOwner} /> : null}
+        {key === 'browsers' ? <ProjectBrowserProfiles projectId={project.id} isOwner={project.isOwner} /> : null}
+        {key === 'pullRequests' && policy.data ? <PullRequestSettings projectId={project.id} data={policy.data} isOwner={project.isOwner} /> : null}
+        {key === 'worktrees' ? <WorktreeBoard projectId={project.id} isRepository={project.git !== null} canClean={project.isOwner} showEmpty /> : null}
+      </div>
+    </section>
+  ) : null)
+  const { place, keep } = useKeptContent()
+
+  // On a phone the sections are chips of its bar, and going between them adds nothing to go back through.
+  if (phone) return <>
+    <PhoneScreen title={project.name} mark={<ProjectMark project={project} size={26} />} memory={`project:${project.id}:${active}`} restore="always"
+      detail={<>
+        {sharedProjects ? <><span>{visibility}</span><span aria-hidden>·</span></> : null}
+        {project.git ? <>
+          <span className="truncate">{project.git.branch}</span>
+          <span aria-hidden>·</span>
+          <span>{t(project.git.isDirty ? 'project.git.dirty' : 'project.git.clean')}</span>
+        </> : <span>{t('project.git.none')}</span>}
+      </>}
+      actions={<ScreenButton label={t('project.board.open')} onClick={() => navigate(`/p/${project.id}/board`)}><SquareKanban aria-hidden /></ScreenButton>}
+      row={<TabStrip look="chips" label={t('project.navigation')} value={active}
+        items={sections.map(({ key }) => ({ value: key, label: t(`project.section.${key}`), to: { pathname: location.pathname, search: choose(key) } }))} />}
+    >
+      {place}
+    </PhoneScreen>
+    {keep(content)}
+  </>
+
+  return <>
     <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 border-b border-line bg-surface px-4 pt-4 md:px-8 md:pt-6">
         <header className="mx-auto grid w-full max-w-4xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 pb-3">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            {/* The shell's own bar carries the phone drawer here: only the folded column needs a way back. */}
             <NavColumnUnfoldButton />
             <h1 className="flex min-w-0 items-center gap-2.5 text-lg font-semibold tracking-tight">
               <ProjectAvatar project={project} className="size-7 shrink-0" />
@@ -160,61 +228,35 @@ function ProjectWorkspace({ project, hasConversations }: { project: ProjectDto; 
             {t('project.board.open')}
           </Button>
           <div className="col-span-2 flex flex-wrap items-center gap-2">
-            {sharedProjects ? <Badge tone={project.visibility === 'shared' ? 'accent' : 'neutral'}>
-              {t(project.visibility === 'shared' ? 'project.visibility.shared' : 'project.visibility.private')}
-            </Badge> : null}
+            {sharedProjects ? <Badge tone={project.visibility === 'shared' ? 'accent' : 'neutral'}>{visibility}</Badge> : null}
             {project.git ? <>
               <Badge icon={<GitBranch size={11} />}>{project.git.branch}</Badge>
               <Badge tone={project.git.isDirty ? 'caution' : 'positive'}>{t(project.git.isDirty ? 'project.git.dirty' : 'project.git.clean')}</Badge>
             </> : <Badge>{t('project.git.none')}</Badge>}
           </div>
         </header>
-        {/* One scrolling row on phones: seven sections wrapped to three rows pushed the page down. */}
-        <nav ref={tabStrip} aria-label={t('project.navigation')} className="mx-auto flex max-w-4xl gap-x-1 overflow-x-auto [scrollbar-width:none]">
-          {sections.map(({ key, icon: Icon }) => {
-            const search = new URLSearchParams(params)
-            search.set('section', key)
-            return <Link key={key} to={{ pathname: location.pathname, search: `?${search}` }}
-              aria-current={active === key ? 'page' : undefined}
-              className={cx('flex min-h-11 shrink-0 items-center justify-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 whitespace-nowrap md:grow md:px-2',
-                active === key ? 'border-accent text-accent' : 'border-transparent text-ink-faint hover:bg-sunken hover:text-ink')}>
-              {key === 'instructions' ? <ProjectInstructionsIcon projectId={project.id} size={15} className="shrink-0" /> : <Icon size={15} className="shrink-0" />}<span>{t(`project.section.${key}`)}</span>
-            </Link>
-          })}
-        </nav>
+        <TabStrip label={t('project.navigation')} value={active} fill dense className="mx-auto max-w-4xl"
+          items={sections.map(({ key, icon: Icon }) => ({
+            value: key,
+            label: t(`project.section.${key}`),
+            icon: key === 'instructions' ? <ProjectInstructionsIcon projectId={project.id} size={15} /> : <Icon size={15} />,
+            to: { pathname: location.pathname, search: choose(key) },
+          }))} />
       </div>
-      {/* Mount on first visit, then keep drafts and scroll positions across categories. */}
-      {sections.map(({ key }) => visited.has(key) || active === key ? (
-        <section key={key} aria-label={t(`project.section.${key}`)} hidden={active !== key}
-          className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain', active !== key && 'hidden')}>
-          <div className="mx-auto flex max-w-3xl flex-col gap-5 p-4 md:p-6">
-            {key === 'general' ? project.isOwner ? <>
-              <ProjectSettings projectId={project.id} initialName={project.name} initialPath={project.workspacePath}
-                initialVisibility={project.visibility} turnCheckpoints={project.turnCheckpoints}
-                hasConversations={hasConversations} onDeleted={() => navigate('/')} />
-              <ProjectImage project={project} />
-            </> : <Card><CardBody className="flex flex-col gap-3 text-sm text-ink-faint">
-              <p>{t('project.shared.readonly', { name: project.ownerName })}</p>
-              <p className="break-all font-mono">{project.workspacePath}</p>
-              <ProjectFolderSettings projectId={project.id} workspacePath={project.workspacePath} isOwner={false} />
-            </CardBody></Card> : null}
-            {key === 'agents' ? <>
-              <ProjectDefaults projectId={project.id} defaults={project.defaultConfig} />
-              <ProjectAgentTools projectId={project.id} overrides={project.agentTools} crossProjects={project.crossProjects} isOwner={project.isOwner} />
-            </> : null}
-            {key === 'instructions' ? <Card>
-              <CardHeader title={t('instructions.project.title')} description={t('instructions.project.description')} icon={<ProjectInstructionsIcon projectId={project.id} size={16} />} />
-              <CardBody className="flex flex-col gap-4"><InstructionsSummary projectId={project.id} selected="project" /><ProjectInstructions projectId={project.id} /></CardBody>
-            </Card> : null}
-            {key === 'memory' ? <ProjectMemory projectId={project.id} /> : null}
-            {key === 'skills' ? <ProjectSkills projectId={project.id} isOwner={project.isOwner} /> : null}
-            {key === 'mcp' ? <ProjectMcpServers projectId={project.id} isOwner={project.isOwner} /> : null}
-            {key === 'browsers' ? <ProjectBrowserProfiles projectId={project.id} isOwner={project.isOwner} /> : null}
-            {key === 'pullRequests' && policy.data ? <PullRequestSettings projectId={project.id} data={policy.data} isOwner={project.isOwner} /> : null}
-            {key === 'worktrees' ? <WorktreeBoard projectId={project.id} isRepository={project.git !== null} canClean={project.isOwner} showEmpty /> : null}
-          </div>
-        </section>
-      ) : null)}
+      <ScrollArea memory={`project:${project.id}:${active}`} restore="always" className="min-h-0 flex-1">{place}</ScrollArea>
+    </div>
+    {keep(content)}
+  </>
+}
+
+/** Where the project lives, whole: read on a phone rather than typed, so it wraps, and it can be copied. */
+function PathLine({ path, children }: { path: string; children?: ReactNode }) {
+  const t = useTranslate()
+  return (
+    <div className="flex min-h-11 items-center gap-1 rounded-xl bg-sunken py-2 pr-1 pl-3">
+      <code className="type-13 min-w-0 flex-1 font-mono break-all text-ink">{path}</code>
+      <CopyButton bare text={path} label={t('filetree.entry.copyPath')} />
+      {children}
     </div>
   )
 }
@@ -309,6 +351,7 @@ function ProjectDefaults({
   const t = useTranslate()
   const update = useUpdateProject()
   const { data: settings } = useUserSettings()
+  const phone = usePhoneLayout()
 
   const [agent, setAgent] = useState<AgentKind>('claude')
   /**
@@ -359,7 +402,7 @@ function ProjectDefaults({
     <Card>
       <CardHeader
         title={t('project.defaults.title')}
-        description={t('project.defaults.description')}
+        description={phone ? `${t('project.defaults.description')} ${t('project.defaults.applies')}` : t('project.defaults.description')}
         icon={<SlidersHorizontal size={16} />}
       />
       <CardBody className="flex flex-col gap-4">
@@ -388,18 +431,19 @@ function ProjectDefaults({
             ))}
 
             <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-ink-soft">
+              <span className="flex items-center text-sm font-medium text-ink-soft">
                 {t('project.defaults.mcp.label')}
+                {phone ? <InfoHint label={t('project.defaults.mcp.label')}>{t('project.defaults.mcp.hint')}</InfoHint> : null}
               </span>
               {/*
                * The control already includes its icon and count; another marker would create
                * two handles for one setting.
                */}
               <div className="flex">{mcp}</div>
-              <p className="text-xs text-ink-faint">{t('project.defaults.mcp.hint')}</p>
+              {phone ? null : <p className="text-xs text-ink-faint">{t('project.defaults.mcp.hint')}</p>}
             </div>
 
-            <p className="text-xs text-ink-faint">{t('project.defaults.applies')}</p>
+            {phone ? null : <p className="text-xs text-ink-faint">{t('project.defaults.applies')}</p>}
           </>
         ) : null}
       </CardBody>
@@ -415,6 +459,7 @@ function ProjectSettings({
   turnCheckpoints,
   hasConversations,
   onDeleted,
+  children,
 }: {
   projectId: string
   initialName: string
@@ -423,7 +468,11 @@ function ProjectSettings({
   initialVisibility: ProjectVisibility
   hasConversations: boolean
   onDeleted: () => void
+  /** The rest of the page, before the removal where that one has a place of its own. */
+  children: ReactNode
 }) {
+  const phone = usePhoneLayout()
+  const [picking, setPicking] = useState(false)
   const updateProject = useUpdateProject()
   const deleteProject = useDeleteProject()
   const t = useTranslate()
@@ -446,94 +495,113 @@ function ProjectSettings({
 
   const error = updateProject.error instanceof ApiRequestError ? updateProject.error.message : null
 
-  return (
+  const remove = async () => {
+    if (!await ask({ title: translate('project.settings.remove.confirm', { name: initialName }), body: translate('project.settings.remove.confirm.body'), confirmLabel: translate('project.settings.remove') })) return
+    deleteProject.mutate(projectId, { onSuccess: onDeleted })
+  }
+
+  const fields = <>
+    <Field
+      label={t('project.settings.name')}
+      value={name}
+      onChange={(event) => setName(event.target.value)}
+      autoCorrect="off"
+    />
+
+    {phone ? (
+      <div className="flex flex-col gap-1.5">
+        <span className="flex items-center text-sm font-medium text-ink-soft">
+          {t('project.settings.workspacePath')}
+          <InfoHint label={t('project.settings.workspacePath')}>{t('project.settings.workspacePath.hint')}</InfoHint>
+        </span>
+        <PathLine path={workspacePath}>
+          <TooltipButton type="button" aria-label={t('pathField.browse')} onClick={() => setPicking(true)} className="hit flex h-9 w-10 items-center justify-center text-ink-faint"><FolderSearch aria-hidden size={18} /></TooltipButton>
+        </PathLine>
+        <DirectoryPicker open={picking} onOpenChange={setPicking} initialPath={workspacePath} onConfirm={setWorkspacePath} />
+      </div>
+    ) : (
+      <PathField
+        label={t('project.settings.workspacePath')}
+        value={workspacePath}
+        onChange={setWorkspacePath}
+        hint={t('project.settings.workspacePath.hint')}
+      />
+    )}
+
+    <ProjectFolderSettings projectId={projectId} workspacePath={initialPath} isOwner />
+
+    {pathChanged && hasConversations ? (
+      <Banner tone="caution">{t('project.settings.pathChanged.warning')}</Banner>
+    ) : null}
+
+    {sharedProjects ? (
+      <Select
+        label={t('project.settings.visibility')}
+        value={visibility}
+        onChange={setVisibility}
+        options={visibilityOptions()}
+      />
+    ) : null}
+
+    {/* Applied on click outside the form: a switch, not a checkbox to save. */}
+    <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-1">
+        <p className="text-sm">{t('project.settings.checkpoints')}</p>
+        <InfoHint label={t('common.about', { name: t('project.settings.checkpoints') })}>{t('project.settings.checkpoints.hint')}</InfoHint>
+      </div>
+      <Switch
+        checked={turnCheckpoints}
+        label={t('project.settings.checkpoints')}
+        disabled={updateProject.isPending}
+        onCheckedChange={(checked) => updateProject.mutate({ id: projectId, turnCheckpoints: checked })}
+      />
+    </div>
+
+    {error ? <Banner>{error}</Banner> : null}
+
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        disabled={!dirty || !name.trim() || updateProject.isPending}
+        icon={<Save size={15} />}
+        onClick={() =>
+          updateProject.mutate({ id: projectId, name: name.trim(), workspacePath, visibility })
+        }
+      >
+        {t('project.settings.save')}
+      </Button>
+      {dirty ? (
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setName(initialName)
+            setWorkspacePath(initialPath)
+            setVisibility(initialVisibility)
+          }}
+        >
+          {t('project.settings.cancel')}
+        </Button>
+      ) : null}
+    </div>
+  </>
+
+  if (phone) return <>
+    <Card><CardBody className="flex flex-col gap-4">{fields}</CardBody></Card>
+    {children}
+    {/* What it destroys is said where it is confirmed, not under the eyes of whoever came to rename. */}
+    <ListGroup><ListRow critical icon={<Trash2 />} title={t('project.settings.remove.project')} onClick={() => void remove()} /></ListGroup>
+  </>
+  return <>
     <Card>
       <CardHeader title={t('project.settings.title')} icon={<FolderOpen size={16} />} />
-      <CardBody className="flex flex-col gap-4">
-        <Field
-          label={t('project.settings.name')}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-
-        <PathField
-          label={t('project.settings.workspacePath')}
-          value={workspacePath}
-          onChange={setWorkspacePath}
-          hint={t('project.settings.workspacePath.hint')}
-        />
-
-        <ProjectFolderSettings projectId={projectId} workspacePath={initialPath} isOwner />
-
-        {pathChanged && hasConversations ? (
-          <Banner tone="caution">{t('project.settings.pathChanged.warning')}</Banner>
-        ) : null}
-
-        {sharedProjects ? (
-          <Select
-            label={t('project.settings.visibility')}
-            value={visibility}
-            onChange={setVisibility}
-            options={visibilityOptions()}
-          />
-        ) : null}
-
-        {/* Applied on click outside the form: a switch, not a checkbox to save. */}
-        <div className="flex items-center gap-3">
-          <div className="flex min-w-0 flex-1 items-center gap-1">
-            <p className="text-sm">{t('project.settings.checkpoints')}</p>
-            <InfoHint label={t('common.about', { name: t('project.settings.checkpoints') })}>{t('project.settings.checkpoints.hint')}</InfoHint>
-          </div>
-          <Switch
-            checked={turnCheckpoints}
-            label={t('project.settings.checkpoints')}
-            disabled={updateProject.isPending}
-            onCheckedChange={(checked) => updateProject.mutate({ id: projectId, turnCheckpoints: checked })}
-          />
-        </div>
-
-        {error ? <Banner>{error}</Banner> : null}
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            disabled={!dirty || !name.trim() || updateProject.isPending}
-            icon={<Save size={15} />}
-            onClick={() =>
-              updateProject.mutate({ id: projectId, name: name.trim(), workspacePath, visibility })
-            }
-          >
-            {t('project.settings.save')}
-          </Button>
-          {dirty ? (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setName(initialName)
-                setWorkspacePath(initialPath)
-                setVisibility(initialVisibility)
-              }}
-            >
-              {t('project.settings.cancel')}
-            </Button>
-          ) : null}
-        </div>
-      </CardBody>
-
+      <CardBody className="flex flex-col gap-4">{fields}</CardBody>
       <div className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-4">
         <TriangleAlert size={16} className="shrink-0 text-caution" />
         <p className="min-w-0 flex-1 text-sm text-ink-faint">{t('project.settings.remove.notice')}</p>
-        <Button
-          variant="danger"
-          size="sm"
-          icon={<Trash2 size={15} />}
-          onClick={() => {
-            if (!confirm(translate('project.settings.remove.confirm', { name: initialName }))) return
-            deleteProject.mutate(projectId, { onSuccess: onDeleted })
-          }}
-        >
+        <Button variant="danger" size="sm" icon={<Trash2 size={15} />} onClick={() => void remove()}>
           {t('project.settings.remove')}
         </Button>
       </div>
     </Card>
-  )
+    {children}
+  </>
 }

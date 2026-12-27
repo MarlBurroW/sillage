@@ -78,7 +78,7 @@ Give it a **Name** and click **Create project**. Later, the **Add to the rail** 
 
 1. Open the project in the rail, then click the **New conversation** button in its column.
 2. Under **Agent**, pick the agent that will work. If you told the welcome conversation you are not technical, the page shows only the agent you last talked to and the composer; **More options** shows the other agents and settings, and **Fewer options** folds them back.
-3. Write in the composer and send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line.
+3. Write in the composer and send. <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line; on a phone, the button sends.
 
 The agent works in the project folder, and the conversation shows what it does. A turn keeps running with the browser closed. See [conversations](conversations.md) and [composer-and-status-line](composer-and-status-line.md). To look around the screen first, see [interface-tour](interface-tour.md).
 
@@ -174,9 +174,9 @@ A conversation has three parts.
 - **Create a project** in a personal conversation.
 - **Enter focus mode**, which keeps only the conversation on screen ([appearance-and-preferences](appearance-and-preferences.md)).
 
-**More**, the `…` button after them, holds the rest: **Session details**, **Account usage**, the project instructions (or **Memory and instructions** in a personal conversation), **Compact the context**, **Export and share** (the conversation's owner only), **Continue in another CLI...** to hand it to another agent ([switch-agents](switch-agents.md)), and **Move to another project** where moving is allowed. At the far right corner, **Open the panel** or **Close the panel** never moves.
+**More**, the `…` button after them, holds the rest: **Session details**, **Account usage**, the project instructions (or **Memory and instructions** in a personal conversation), **Compact the context**, **Conversation turns** to find a message of yours and go to it, **Export and share** (the conversation's owner only), **Continue in another CLI...** to hand it to another agent ([switch-agents](switch-agents.md)), and **Move to another project** where moving is allowed. At the far right corner, **Open the panel** or **Close the panel** never moves.
 
-**The thread** shows messages, tool calls and what the agent changed.
+**The thread** shows messages, tool calls and what the agent changed. Earlier turns load by themselves as you go up. **Back to bottom** returns to the end, with a dot when something new arrived meanwhile; on a wide enough conversation, the arrows above it go from one of your messages to the next.
 
 **The composer** is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See [composer-and-status-line](composer-and-status-line.md). On a new conversation, you choose the agent first, under **Agent**.
 
@@ -228,6 +228,15 @@ A project's settings are separate: open the project's **Settings** view, or **Pr
 ### On a phone
 
 There is no rail on screen. The menu button at the top left (**Open navigation**) opens a drawer holding the rail and the column. Choosing a space with a list keeps the drawer open on it; choosing a session or a tool page closes it. The panel covers the page instead of sitting beside it.
+
+- **Windows** come up from the bottom of the screen. Pull one down to close it; if you typed something in it, it asks first. The drawer and the panel slide away toward their side.
+- **Back** (Android's button or gesture, the edge swipe on iPhone) closes what is on top, a window, the drawer, the panel, an image or a menu, and leaves you on the page.
+- **Hold a finger** on a session, a topic, a project, a card, a file or a terminal tab to open its menu. Keep it down and move to carry a session, a card or a project of the rail. Held on an icon, it shows the icon's name and presses nothing.
+- **Tap the bar** at the top of a page, or the tab already open, to go back to the top.
+- **Notifications** come one at a time under the bar. Swipe one up or sideways to dismiss it.
+- **An image** opens full screen: pinch or double tap to zoom, drag it down to close it.
+
+Sillage opens on the last screen you were on, even without a network, with what this device kept of it. **Connection lost** shows while the server does not answer. Signing out erases what the device kept.
 
 ### Have a part pointed out
 
@@ -820,7 +829,7 @@ Quotas show in three places:
 
 - **The status line of a conversation.** The quota item shows the usage windows the CLI reports, as a bar, a ring or text. It is on by default. Click it to open the usage panel: every window with its percentage and reset time, the plan, and when the figures were read. Use the refresh button there to read them again. Click **Customize the status line** to choose which windows show (**Most used** or **All**) and their **Bar**, **Ring** or **Text** format. See [composer-and-status-line](composer-and-status-line.md).
 - **The Activity wall.** A band above the sessions shows every subscription you can use at once, the CLIs' sign-ins and your own accounts: see [session-wall](session-wall.md).
-- **The new-conversation page.** When you have extra accounts, each one shows a ring for its most loaded window, so you can start on the freest: see [agent-accounts](agent-accounts.md). With only the CLI's own sign-in, a single card appears once its quota can be read.
+- **The new-conversation page.** When you have extra accounts, each one shows a ring for its most loaded window, so you can start on the freest: see [agent-accounts](agent-accounts.md). With only the CLI's own sign-in, a single card appears once its quota can be read. On a phone, the chosen account and its windows show in the middle of the page; tap them to see the other accounts and switch.
 
 What is reported depends on the CLI and the account. An account with no plan limits, such as an API key billed per use, shows no gauge (**No plan limits**). Copilot reports its budget only after its first turn.
 
@@ -902,7 +911,7 @@ For Claude Code, OpenCode (2.x), Antigravity and Copilot, a draft in the project
 
 ### Send, queue and steer
 
-Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. While the agent works you can keep writing:
+Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. With the on-screen keyboard of a phone or a tablet, <kbd>Enter</kbd> adds a line and the button sends; pull the thread down or tap beside a message to put the keyboard away. While the agent works you can keep writing:
 
 - **Queue**: click **After this turn** or press <kbd>Enter</kbd>. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under **Message queue**.
 - **Steer**: click **Now** to send a message during the current turn. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click **Steer now, without waiting for the turn to end**.
@@ -914,6 +923,8 @@ Claude Code, Codex, OpenCode and Grok Build accept instructions during a turn. G
 After a restart, a message whose delivery could not be confirmed shows **Delivery unconfirmed** (or **Delivery paused**). Use **Resume delivery** or **Resend message** to deliver it; resending may make the agent act twice on the same request.
 
 The same happens when the CLI stops answering. If it has not taken a message after 5 minutes, start included, Sillage stops it, says so in the thread and keeps the message in the queue; the next message starts a fresh CLI. A steer not acknowledged within 90 seconds stays in the queue the same way, and the turn goes on.
+
+Your message shows in the thread at once. If the server cannot be reached, it reads **Will leave as soon as Sillage answers** and leaves by itself when Sillage is back within ten minutes; past that, or when it is refused, it reads **Not sent**, with **Send again** and **Discard this message**. If you are elsewhere by then, a notification says so and opens the conversation. What you have not sent yet stays in the composer when you close Sillage, on this device.
 
 Press <kbd>↑</kbd> in an empty composer to recall your earlier messages, <kbd>↓</kbd> to go forward. Writing in an archived conversation unarchives it.
 
@@ -957,7 +968,7 @@ On a local desktop, click a PDF, Word, PowerPoint or Excel link to see **Open wi
 
 ### Keep your conversations tidy
 
-In a project's column, point at a conversation and click the `…` button (**Conversation actions**), or right-click it:
+In a project's column, point at a conversation and click the `…` button (**Conversation actions**), or right-click it. On a touch screen, hold a finger on it:
 
 - **Rename**, or double-click the title. A name you set is never replaced by the agent's suggestion.
 - **Add to favorites**, to find it under **Favorites** in Activity.
@@ -1256,7 +1267,7 @@ The styles:
 - **Classic**: one card per call.
 - **Minimal**: one line per run of calls, saying what kind of work it is. It changes what is shown, not only how, for readers who do not follow the details. It is the default for someone who told the welcome conversation they are not technical.
 
-Completed sequences fold when the agent speaks again, and failures stay visible. Click a call to open its details: the **Input** and **Output**, a **Readable** or **Raw** view, and for edits a diff with the number of lines added and removed. Long outputs load in full when you open them. While a command runs, its output fills in as it arrives (with Claude Code, from a few seconds in). A call made by an MCP server shows an MCP mark, and one made by Sillage's own tools the Sillage logo, in place of the tool icon; a folded sequence counts them in its heading. A browser call offers **Watch the browser**; a sub-agent call offers **View the sub-agent's thread**.
+Completed sequences fold when the agent speaks again, and failures stay visible. Click a call to open its details: the **Input** and **Output**, a **Readable** or **Raw** view, and for edits a diff with the number of lines added and removed. Long outputs load in full when you open them; on a touch screen they are cut, and **Show all** opens the rest. While a command runs, its output fills in as it arrives (with Claude Code, from a few seconds in). A call made by an MCP server shows an MCP mark, and one made by Sillage's own tools the Sillage logo, in place of the tool icon; a folded sequence counts them in its heading. A browser call offers **Watch the browser**; a sub-agent call offers **View the sub-agent's thread**.
 
 The setting follows your account on every device.
 
@@ -1417,7 +1428,7 @@ In a project's column:
 3. Archived sessions sit at the bottom under "Archived", folded. Open it to read them, and use **Unarchive** on a row to bring one back.
 4. **Refresh the list** reloads the list from the column's `…` menu.
 
-Point at a row to see a preview of the session's details, or open its `…` menu for rename, favorite, topic and archive actions (see [conversations](conversations.md)).
+Point at a row to see a preview of the session's details, or open its `…` menu for rename, favorite, topic and archive actions (see [conversations](conversations.md)). On a touch screen, hold a finger on the row to open that menu; its first entry, **Details**, shows the preview.
 
 #### Choose what each row shows
 
@@ -1526,7 +1537,7 @@ Paste the repository address, or pick one from your GitHub account when a Git ac
 
 ### Keep projects in the rail
 
-The rail shows the projects you keep there. **Add to the rail** lists the others under **Other projects**: open one, or keep it in the rail. **Manage projects** lists every project you can open, yours and the shared ones. To take a project out of the rail, right-click its mark, or use its column's `…` menu, and choose **Remove from the rail**. Drag the marks to reorder them. This changes only your rail, never the project.
+The rail shows the projects you keep there. **Add to the rail** lists the others under **Other projects**: open one, or keep it in the rail. **Manage projects** lists every project you can open, yours and the shared ones. To take a project out of the rail, right-click its mark (hold a finger on it on a touch screen), or use its column's `…` menu, and choose **Remove from the rail**. Drag the marks to reorder them. This changes only your rail, never the project.
 
 ### Project settings
 
@@ -1830,7 +1841,7 @@ The panel has a shell for manual checks, and a list of project actions: named co
 2. Click **New terminal**. A shell opens in the conversation's working folder, or in the project folder from a project view.
 3. Type in it. The tab names where the shell is and follows your `cd`: **workspace** for the project folder, otherwise the directory's name (a worktree shows its own).
 
-A terminal keeps running when you close the panel, switch tab or leave the page. A green dot on the tab means the shell is alive, grey that it ended, red that it ended with an error code. A ring around the dot marks output you have not seen yet, and a bell a terminal that rang while you looked elsewhere. Double-click a tab to rename it, drag it to move it (a long press first on a touch screen), and close it with its cross. The order is the project's, the same on every device.
+A terminal keeps running when you close the panel, switch tab or leave the page. A green dot on the tab means the shell is alive, grey that it ended, red that it ended with an error code. A ring around the dot marks output you have not seen yet, and a bell a terminal that rang while you looked elsewhere. Double-click a tab to rename it, drag it to move it, and close it with its cross. On a touch screen, hold a tab to rename or close it or copy its path, and move from there to drag it. The order is the project's, the same on every device.
 
 - A project holds at most 6 terminals. They belong to the project: everyone who can open it sees them, and they are the same on every device.
 - Windows terminals open PowerShell, preferring PowerShell 7 when installed.
@@ -1845,6 +1856,7 @@ A terminal keeps running when you close the panel, switch tab or leave the page.
 - **Larger text** and **Smaller text** (<kbd>Ctrl</kbd> + <kbd>=</kbd> and <kbd>Ctrl</kbd> + <kbd>-</kbd>, <kbd>Ctrl</kbd> + <kbd>0</kbd> to reset) change the text size on this device.
 - Click a `localhost` address a dev server prints: it opens in the [Preview](previews.md) tab, on that port and page. <kbd>Ctrl</kbd> + click (<kbd>Cmd</kbd> on macOS) opens it in a browser tab instead. Other links open in a new tab. On Server without a preview domain, `localhost` links open in a browser tab.
 - Select an error and click **Send the selection to the agent**: it lands in the composer as a code block.
+- On a touch screen, a tap opens the keyboard and a finger scrolls the history; **Back to the end** returns to the last line. Hold a word to select it: a bar offers **Copy**, **Paste**, **Select all** and **Send to the agent**.
 - On a phone or tablet, a row of keys adds **Esc**, Tab, Ctrl (for the next key you type), Ctrl+C, the arrows, a few symbols, **Paste** and **Copy**.
 
 ### Connection, devices and restarts
@@ -2084,9 +2096,12 @@ are closed columns, shown by default; **Abandoned** appears only when it holds c
 Once they hold cards, **Closed** in the board header folds them away and brings them back.
 On a narrow screen the board shows one column at a time, with tabs.
 
-Move a card by dragging it (a long press on a touch screen), or by choosing the column from the menu
-at the top of its panel. Within a column, **Card order** chooses the order:
-**Manual order** (the order you drag cards into), **Latest arrivals first** or
+Move a card by dragging it, or by choosing the column from the menu at the top of its panel. On a
+touch screen, hold the card, then move: over a column's tab, it goes to that column, which opens if
+you wait there, and above the tabs it returns to its place. Held without moving, a card opens a menu
+with **Open card**, **Select** and **Move to**.
+
+Within a column, **Card order** chooses the order: **Manual order** (the order you drag cards into), **Latest arrivals first** or
 **Oldest arrivals first**. The choice is yours alone. Reordering inside a column works in the manual
 order; dragging a card to another column works in every order. Dragging is off while a search or a
 filter is active.
@@ -2260,7 +2275,8 @@ which files that session under the new topic.
 
 - Drag the session onto a topic heading or among its sessions. To take it out of every topic, drag
   it among the sessions without a topic at the top; when there are none, a **No topic**
-  zone appears there while you drag. Dragging is off while the list is filtered.
+  zone appears there while you drag. On a touch screen, hold the session first, then move.
+  Dragging is off while the list is filtered.
 - Or open the session's menu and choose **Move to**, then the topic.
 - Or, when you start a session, pick the **Topic**. A session started from a card begins in
   the card's topic.
@@ -3724,7 +3740,8 @@ no push: it keeps toasts and the sounds above.
    **Subscribed devices** lists every device, and **Remove this device** drops one.
 
 Nothing is sent while the conversation is open in front of you. The device where Sillage is open
-shows a toast instead of a push.
+shows a toast instead of a push. Tapping a notification opens its page in the Sillage already
+running, and the number on the installed app's icon counts everything that waits for you.
 
 
 ## Drive Sillage from your own tools
@@ -4051,7 +4068,7 @@ Good to know:
 
 ### See what a session cost
 
-Hover a session in the navigation column to open its details, or click the information button on its row (the only way on a touch screen, where it opens the same summary, pinned). The details show:
+Hover a session in the navigation column to open its details. On a touch screen, hold a finger on the session and choose **Details**. The details show:
 
 - ****Cost****: the API-equivalent cost at public list prices. Hover the figure for the input, output and cached tokens.
 - ****Tools****: the number of tool calls, with how many failed, and ****Most used tools**** ranked below.
@@ -4617,7 +4634,7 @@ Scheduled runs, benchmark runs and tasks started through the API are not resumed
 
 ### Reload an open page
 
-On Server, after an update, a page you left open still runs the previous version. A card says **Sillage has been updated** with **Reload**; **Later** folds it to a pill. If you have an unsent message, the card warns it would be lost on reload.
+On Server, after an update, a page you left open still runs the previous version. A card says **Sillage has been updated** with **Reload**; **Later** folds it to a pill. An unsent message survives the reload. On a phone or a tablet, the page switches to the new version by itself while Sillage is in the background and nothing is in progress; the card only shows if no such moment comes.
 
 ### Read what a version brings
 

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { retainedBytes } from '../src/lib/cache-budget'
+import { QueryClient } from '@tanstack/react-query'
+import { JOURNAL_CACHE_BYTES, keepThread, retainedBytes, threadSnapshotKey, type ThreadSnapshot } from '../src/lib/cache-budget'
+import { emptyChatState } from '../src/lib/chat-fold'
 
 test('strings weigh two bytes per UTF-16 unit plus a header', () => {
   assert.equal(retainedBytes('', 1e9), 24)
@@ -29,4 +31,28 @@ test('the walk stops soon after the ceiling instead of traversing everything', (
   assert.ok(bytes > 1000)
   // The outer array's entries are counted in one step; the children behind them are never visited.
   assert.ok(bytes < retainedBytes(huge, Infinity) / 2)
+})
+
+test('threads are kept until their weight passes the ceiling, the one left longest ago first', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000 })
+  const client = new QueryClient()
+  const thread = (share: number) => ({
+    state: { ...emptyChatState(), lastUserMessage: 'x'.repeat(JOURNAL_CACHE_BYTES * share / 2) } as ReturnType<typeof emptyChatState>,
+    cursor: 1, before: 0, hasMore: false,
+  })
+  const kept = () => ['a', 'b', 'c', 'd'].filter((id) => client.getQueryData<ThreadSnapshot>(threadSnapshotKey(id)))
+  for (const id of ['a', 'b']) {
+    keepThread(client, id, thread(0.4))
+    t.mock.timers.tick(1_000)
+  }
+  // Read again since: the other is now the oldest.
+  keepThread(client, 'a', thread(0.4))
+  t.mock.timers.tick(1_000)
+  keepThread(client, 'c', thread(0.4))
+  assert.deepEqual(kept(), ['a', 'c'])
+  t.mock.timers.tick(1_000)
+  // Too heavy alone: it pushes out nothing and is reread when opened.
+  keepThread(client, 'd', thread(1.1))
+  assert.deepEqual(kept(), ['a', 'c'])
+  client.clear()
 })

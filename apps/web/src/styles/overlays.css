@@ -1,0 +1,243 @@
+/*
+ * Everything that opens over a page: how it looks, where it stands, how it comes and goes.
+ *
+ * `components/ui/Sheet.tsx` puts these classes on for every window and `components/ui/Popover.tsx`
+ * for every anchored panel; menus have their own motion (touch.css). Only transform-like properties
+ * and opacity move. Exits play either on Radix's own `data-state="closed"`, or on the picture
+ * lib/overlay-exit.ts leaves behind, marked `data-leaving`.
+ */
+:root {
+  /* A spring that does not bounce: leaves fast, lands softly. The curve of iOS sheets. */
+  --sg-ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Height a layer may take: below the clock and Desktop's title bar, above the keyboard. */
+  --sg-sheet-room: calc(var(--sg-app-height, 100dvh) - var(--sg-safe-top) - var(--sg-window-bar, 0px) - 0.5rem);
+}
+
+/*
+ * One scrim under every layer. The same z-index as the layer above it, on purpose: the order of the
+ * portals stacks them, so a question asked from a sheet dims that sheet too. Blurred on a computer
+ * only: it is costly to fade on a phone, where dimming alone already says which layer is live.
+ */
+.sg-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(0 0 0 / 0.5);
+  animation: sg-fade-in 240ms ease-out;
+}
+@media (pointer: fine) and (min-width: 48rem) {
+  .sg-scrim { background: rgb(0 0 0 / 0.6); backdrop-filter: blur(2px); }
+}
+.sg-scrim:is([data-state='closed'], [data-leaving]) {
+  animation: sg-fade-out var(--sg-exit-time, 220ms) ease-out forwards;
+}
+
+/* Large screens: a window in the middle of what is visible. In a layer, so a caller's classes size it. */
+@layer components {
+  .sg-window {
+    position: fixed;
+    inset: calc(var(--sg-viewport-top, 0px) + var(--sg-window-bar, 0px)) 0 var(--sg-keyboard);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    width: min(var(--sheet-width, 30rem), calc(100vw - 2rem));
+    height: fit-content;
+    max-height: min(90dvh, calc(var(--sg-sheet-room) - 1.5rem));
+    margin: auto;
+    border: 1px solid var(--sg-line);
+    border-radius: var(--radius-xl);
+    background: var(--sg-gradient-surface);
+    background-color: var(--sg-surface);
+    box-shadow: var(--sg-shadow-lg);
+    outline: none;
+    overflow: clip;
+  }
+
+  /* The three parts of every window, on every screen. */
+  .sg-sheet-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 3.25rem;
+    padding: 0.25rem 0.375rem 0.25rem 1.25rem;
+    border-bottom: 1px solid var(--sg-line);
+  }
+  .sg-sheet-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 1rem 1.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .sg-sheet-footer {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid var(--sg-line);
+  }
+}
+.sg-window {
+  animation: sg-window-in 180ms var(--sg-ease-sheet);
+}
+.sg-window:is([data-state='closed'], [data-leaving]) {
+  animation: sg-window-out 130ms ease-in forwards;
+}
+
+/*
+ * Phones: the same window, up from the bottom edge. Outside any layer: whatever width, height or
+ * place a caller gave the window of large screens, the sheet keeps its own.
+ */
+.sg-sheet {
+  position: fixed;
+  inset: auto max(0px, calc((100vw - 44rem) / 2)) var(--sg-keyboard);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: var(--sg-sheet-room);
+  margin: 0;
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: var(--sg-gradient-surface);
+  background-color: var(--sg-surface);
+  /* The light edge, then the sheet's own colour below it, for a finger pulling it up past its place. */
+  box-shadow: inset 0 1px 0 var(--sg-line), 0 6rem 0 var(--sg-surface);
+  outline: none;
+  overflow: clip;
+  overflow-clip-margin: 0px;
+  animation: sg-sheet-in 420ms var(--sg-ease-sheet);
+}
+/* Lists that shorten as one searches keep still: the field being typed in must not move. */
+.sg-sheet[data-size='tall'] { height: min(38rem, calc(var(--sg-sheet-room) * 0.86)); }
+.sg-sheet[data-size='full'] { height: var(--sg-sheet-room); }
+[data-keyboard='open'] .sg-sheet[data-size='tall'] { height: min(38rem, var(--sg-sheet-room)); }
+.sg-sheet:is([data-state='closed'], [data-leaving]) {
+  animation: sg-sheet-out var(--sg-exit-time, 260ms) var(--sg-ease-sheet) forwards;
+}
+/* Let go at speed: it goes on at the pace of the finger. */
+.sg-sheet[style*='--sg-exit-time']:is([data-state='closed'], [data-leaving]) {
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+}
+.sg-sheet[data-dragging] { will-change: translate; user-select: none; }
+
+/* A sheet that is a menu: a title and its tiles or rows, without a line between them. */
+.sg-sheet > .sg-sheet-header[data-menu] { min-height: 2.5rem; padding: 0 0.5rem 0.25rem 1.25rem; border-bottom: 0; }
+.sg-sheet > .sg-sheet-header[data-menu] + .sg-sheet-body { padding-inline: 1rem; padding-top: 0; }
+.sg-sheet-action { min-height: 44px; margin-block: -2px; padding-inline: 0.75rem; color: var(--sg-accent); font-weight: 500; }
+
+/* What the finger holds. A bar that cannot be dragged is never drawn. */
+.sg-grabber {
+  display: grid;
+  flex-shrink: 0;
+  height: 1rem;
+  place-items: center;
+  touch-action: none;
+}
+.sg-grabber::before {
+  content: '';
+  width: 2.25rem;
+  height: 0.3125rem;
+  border-radius: 9999px;
+  background: var(--sg-line-strong);
+}
+.sg-sheet [data-sheet-handle] { touch-action: none; user-select: none; -webkit-user-select: none; }
+
+/* The last block of a sheet stays clear of the home indicator. */
+.sg-sheet .sg-sheet-end { padding-bottom: calc(var(--sheet-end, 0.75rem) + var(--sg-safe-bottom)); }
+.sg-sheet > .sg-sheet-body:last-child { padding-bottom: calc(1rem + var(--sg-safe-bottom)); }
+.sg-sheet > .sg-sheet-header[data-menu] + .sg-sheet-body:last-child { padding-bottom: calc(0.625rem + var(--sg-safe-bottom)); }
+.sg-sheet .sg-sheet-body { scroll-padding-block: 1rem; }
+
+/* A phone held sideways leaves the keyboard two lines: the field and the actions take them. */
+@variant sideways {
+  [data-keyboard='open'] .sg-sheet :is(.sg-grabber, .sg-sheet-header) { display: none; }
+  [data-keyboard='open'] .sg-sheet .sg-sheet-end { padding-block: 0.375rem; }
+  [data-keyboard='open'] .sg-sheet .sg-sheet-body { padding-top: 0.75rem; }
+}
+
+/* Answers to a question, one under the other: the action on top, Cancel nearest the thumb. */
+.sg-sheet .sg-question { flex-direction: column-reverse; padding-inline: 1rem; --sheet-end: 0.5rem; }
+.sg-sheet .sg-question > button { width: 100%; min-height: 3.125rem; border-radius: var(--radius-lg); font-size: 1rem; }
+/* Red words alone would look like a caption at this width. */
+.sg-sheet .sg-question > button.text-critical { background: color-mix(in oklab, var(--sg-critical) 14%, transparent); }
+
+/*
+ * Installed on some iPhones, the page stops 62 px above the bottom of the screen and only the root's
+ * background reaches there (see index.css): it takes the sheet's colour while one is open, so the
+ * sheet goes to the edge. The app keeps its own colour behind.
+ */
+html[data-sheet-strip] { background-color: var(--sg-surface); }
+html[data-sheet-strip] .app-layer { background-color: var(--sg-canvas); }
+
+/*
+ * Layers that slide in from a side and stay in the page: the tool panel, a card's details.
+ * `translate`, which Tailwind's `translate-x-*` set, not `transform`.
+ */
+.sg-side {
+  transition: translate 200ms ease-out;
+  @variant phone { transition: translate 320ms var(--sg-ease-sheet); }
+}
+
+/* Panels hung from their button grow out of it. */
+.sg-pop { transform-origin: var(--radix-popover-content-transform-origin, center); animation: sg-pop-in 150ms var(--sg-ease-sheet); }
+.sg-pop:is([data-state='closed'], [data-leaving] > *) { animation: sg-pop-out 100ms ease-in forwards; }
+
+/* What dims the page behind a picture, and its bars: the picture itself flies (ImageViewer). */
+.sg-shade { animation: sg-fade-in 240ms ease-out; }
+
+/*
+ * Notifications, above every layer: in the corner of a large screen; on a phone under the header,
+ * whose buttons stay in reach, or under a sheet's own.
+ */
+.sg-tray {
+  --toast-from: 1rem;
+  position: fixed;
+  right: max(1rem, var(--sg-safe-right));
+  bottom: calc(max(1rem, var(--sg-safe-bottom)) + var(--sg-keyboard));
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 24rem;
+  pointer-events: none;
+  @variant phone {
+    --toast-from: -1.5rem;
+    top: calc(var(--tray-bar, var(--sg-viewport-top, 0px) + var(--sg-safe-top) + var(--header-height)) + var(--tray-drop, 0.5rem));
+    right: max(0.75rem, calc((100vw - 32rem) / 2));
+    bottom: auto;
+    left: max(0.75rem, calc((100vw - 32rem) / 2));
+    width: auto;
+    transition: top 240ms var(--sg-ease-sheet);
+  }
+}
+/* Under a sheet's own bar, when one covers the page's. */
+body:has(> .sg-sheet) .sg-tray { --tray-bar: calc(var(--sg-safe-top) + 4.25rem) !important; --tray-drop: 1rem; }
+.sg-toast { animation: sg-toast-in 340ms var(--sg-ease-sheet); }
+.sg-toast[data-leaving] { animation: sg-toast-out var(--sg-exit-time, 200ms) ease-in forwards; }
+
+@keyframes sg-fade-in { from { opacity: 0; } }
+@keyframes sg-fade-out { to { opacity: 0; } }
+@keyframes sg-sheet-in { from { translate: 0 100%; } }
+@keyframes sg-sheet-out { to { translate: 0 calc(100% + max(0px, 100dvh - var(--sg-app-height, 100dvh))); } }
+@keyframes sg-window-in { from { opacity: 0; scale: 0.97; } }
+@keyframes sg-window-out { to { opacity: 0; scale: 0.98; } }
+@keyframes sg-pop-in { from { opacity: 0; scale: 0.96; } }
+@keyframes sg-pop-out { to { opacity: 0; scale: 0.98; } }
+@keyframes sg-toast-in { from { opacity: 0; translate: 0 var(--toast-from, 1rem); } }
+@keyframes sg-toast-out { to { opacity: 0; translate: var(--toast-to, 0 var(--toast-from, 1rem)); } }
+
+/* No travel: layers only fade, fast. Following the finger stays, since the finger is what moves. */
+@media (prefers-reduced-motion: reduce) {
+  .sg-side { transition: none; }
+  .sg-scrim, .sg-window, .sg-sheet, .sg-pop, .sg-toast { animation: sg-fade-in 120ms linear; }
+  :is(.sg-scrim, .sg-window, .sg-sheet, .sg-pop, .sg-toast):is([data-state='closed'], [data-leaving], [data-leaving] > *) { animation: sg-fade-out 120ms linear forwards; }
+}
+
+/* High contrast draws every edge instead of leaving it to shade. */
+:root[data-theme='dark-contrast'] .sg-sheet { box-shadow: 0 -1px 0 var(--sg-line-strong), 0 6rem 0 var(--sg-surface); }

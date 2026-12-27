@@ -10,6 +10,7 @@ import { ApiRequestError } from '../../lib/api'
 import { useAppSettings, useUpdateAppSettings } from '../../lib/app-settings'
 import { useUpdateProject } from '../../lib/projects'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { sandboxSteps } from '../../lib/sandbox-command'
 import { useCurrentUser } from '../../lib/session'
 
@@ -232,7 +233,54 @@ export function ProjectAgentTools({ projectId, overrides, crossProjects, isOwner
   const { data: settings } = useAppSettings()
   const update = useUpdateProject()
   const instance = resolveAgentTools(settings?.agentTools ?? {}, null)
+  const phone = usePhoneLayout()
+  const choice = (family: AgentToolFamily) => {
+    const value: Choice = overrides[family] === undefined ? 'inherit' : overrides[family] ? 'on' : 'off'
+    return (
+      <Select<Choice>
+        className={phone ? undefined : 'col-start-2 w-full shrink-0 sm:w-52'}
+        placeholder={t(`agentTools.family.${family}`)}
+        value={value}
+        disabled={!settings || !isOwner || update.isPending}
+        onChange={(next) => update.mutate({ id: projectId, agentTools: { [family]: next === 'inherit' ? null : next === 'on' } })}
+        options={[
+          { value: 'inherit', label: t(instance[family] ? 'agentTools.project.inherit.on' : 'agentTools.project.inherit.off') },
+          { value: 'on', label: t('agentTools.project.on') },
+          { value: 'off', label: t('agentTools.project.off') },
+        ]}
+      />
+    )
+  }
+  const reach = (
+    <Switch
+      checked={crossProjects}
+      label={t('project.settings.crossProjects')}
+      disabled={!isOwner || update.isPending}
+      onCheckedChange={(checked) => update.mutate({ id: projectId, crossProjects: checked })}
+    />
+  )
+  const failure = update.error instanceof ApiRequestError ? <Banner tone="critical">{update.error.message}</Banner> : null
 
+  if (phone) return <>
+    {failure}
+    {GROUPS.map(({ key, families }) => (
+      <SettingsGroup key={key} title={t(`agentTools.group.${key}`)} hint={t('agentTools.project.description')}>
+        {families.map((family) => {
+          const count = toolCount(family)
+          return (
+            <SettingsRow key={family} icon={FAMILY_ICONS[family]} title={t(`agentTools.family.${family}`)}
+              hint={t(`agentTools.family.${family}.description`)} detail={count ? t('agentTools.toolCount', { count }) : null}>
+              {choice(family)}
+            </SettingsRow>
+          )
+        })}
+      </SettingsGroup>
+    ))}
+    {/* Not a family but the reach of several: the same tools, aimed at the account's other projects. */}
+    <SettingsGroup title={t('agentTools.group.scope')}>
+      <SettingsRow title={t('project.settings.crossProjects')} hint={t('project.settings.crossProjects.hint')}>{reach}</SettingsRow>
+    </SettingsGroup>
+  </>
   return (
     <Card>
       <CardHeader title={t('agentTools.project.title')} icon={<Wrench size={16} />} />
@@ -241,25 +289,7 @@ export function ProjectAgentTools({ projectId, overrides, crossProjects, isOwner
         {GROUPS.map(({ key, families }) => (
           <div key={key} className="flex flex-col gap-3">
             <GroupHeading group={key} />
-            {families.map((family) => {
-              const value: Choice = overrides[family] === undefined ? 'inherit' : overrides[family] ? 'on' : 'off'
-              return (
-                <FamilyRow key={family} family={family} stack>
-                  <Select<Choice>
-                    className="col-start-2 w-full shrink-0 sm:w-52"
-                    placeholder={t(`agentTools.family.${family}`)}
-                    value={value}
-                    disabled={!settings || !isOwner || update.isPending}
-                    onChange={(choice) => update.mutate({ id: projectId, agentTools: { [family]: choice === 'inherit' ? null : choice === 'on' } })}
-                    options={[
-                      { value: 'inherit', label: t(instance[family] ? 'agentTools.project.inherit.on' : 'agentTools.project.inherit.off') },
-                      { value: 'on', label: t('agentTools.project.on') },
-                      { value: 'off', label: t('agentTools.project.off') },
-                    ]}
-                  />
-                </FamilyRow>
-              )
-            })}
+            {families.map((family) => <FamilyRow key={family} family={family} stack>{choice(family)}</FamilyRow>)}
           </div>
         ))}
         {/* Not a family but the reach of several: the same tools, aimed at the account's other projects. */}
@@ -270,15 +300,10 @@ export function ProjectAgentTools({ projectId, overrides, crossProjects, isOwner
               <p className="text-sm">{t('project.settings.crossProjects')}</p>
               <p className="text-xs text-ink-faint">{t('project.settings.crossProjects.hint')}</p>
             </div>
-            <Switch
-              checked={crossProjects}
-              label={t('project.settings.crossProjects')}
-              disabled={!isOwner || update.isPending}
-              onCheckedChange={(checked) => update.mutate({ id: projectId, crossProjects: checked })}
-            />
+            {reach}
           </div>
         </div>
-        {update.error instanceof ApiRequestError ? <Banner tone="critical">{update.error.message}</Banner> : null}
+        {failure}
       </CardBody>
     </Card>
   )

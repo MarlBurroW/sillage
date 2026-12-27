@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useState, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { recordPerformance } from '../../lib/performance-diagnostics'
-import { movedUpFrom, useThreadLayout } from '../../lib/use-thread-layout'
+import { useThreadScroll, type ThreadScroll } from '../../lib/use-thread-scroll'
 
 /** Distance from the bottom within which scrolling down, or opening there, follows it again. */
-export const STICKY_THRESHOLD_PX = 120
+const FOLLOW_ZONE_PX = 120
 
 /**
  * Beyond this, journal replay is no longer instant and needs an indicator.
@@ -15,52 +15,21 @@ export const STICKY_THRESHOLD_PX = 120
  */
 const SLOW_REPLAY_MS = 400
 
-/**
- * Scroll the thread all the way down.
- *
- * Calculate the target instead of relying on clamping an oversized `scrollTop`, then reapply
- * next frame: code blocks and images still change thread height after the jump, and targeting
- * an outdated height stops short of the end. Unless the reader left in between: that second
- * jump would cancel their gesture.
- */
-export function scrollToBottom(node: HTMLElement): void {
-  node.scrollTop = node.scrollHeight - node.clientHeight
-  const reached = node.scrollTop
-  requestAnimationFrame(() => {
-    if (!movedUpFrom(node, reached)) node.scrollTop = node.scrollHeight - node.clientHeight
-  })
-}
-
 export interface ThreadPlacement {
-  stuckToBottom: boolean
-  setStuckToBottom: (stuck: boolean) => void
-  lastTop: RefObject<number>
+  thread: ThreadScroll
   placed: boolean
   setPlaced: (placed: boolean) => void
   slowReplay: boolean
 }
 
 /**
- * Whether the thread is shown yet and whether it follows its bottom.
+ * Whether the thread is shown yet, and what moves it once it is.
  *
  * Declared before the window and navigation hooks: its layout effects must keep running first,
  * as they did when everything lived in the page.
  */
-export function useThreadPlacement(
-  scroller: RefObject<HTMLDivElement | null>,
-  conversationId: string | undefined,
-): ThreadPlacement {
-  const [stuckToBottom, setStuckToBottom] = useState(true)
-  /**
-   * Position from the last scroll event or jump to the bottom, used to recognize a reading gesture.
-   *
-   * Following the bottom cannot rely solely on distance to it: content continues growing after
-   * snapping, as code highlights or images load, so the snap event is processed against an
-   * already changed height. The thread appeared abandoned, follow mode stopped, and live output
-   * continued screens below the reader. Growing height never lowers `scrollTop`, and snapping
-   * only raises it: now only an upward gesture detaches the thread.
-   */
-  const lastTop = useRef(0)
+export function useThreadPlacement(conversationId: string | undefined): ThreadPlacement {
+  const thread = useThreadScroll(FOLLOW_ZONE_PX)
   /**
    * The thread is positioned and ready to show.
    *
@@ -69,7 +38,6 @@ export function useThreadPlacement(
    * previous thread remains mounted.
    */
   const [placed, setPlaced] = useState(false)
-  useThreadLayout(scroller, stuckToBottom, lastTop, placed)
   /** Replay has lasted long enough for a hidden thread to look like a dead screen. */
   const [slowReplay, setSlowReplay] = useState(false)
 
@@ -78,7 +46,8 @@ export function useThreadPlacement(
   // position, which would briefly appear under the new title.
   useLayoutEffect(() => {
     setPlaced(false)
-  }, [conversationId])
+    return () => thread.close()
+  }, [conversationId, thread])
 
   // Arm the indicator only after hiding the thread, and disarm when shown:
   // ordinary conversations never reach the timeout, so nothing flashes
@@ -94,5 +63,5 @@ export function useThreadPlacement(
     if (placed) recordPerformance('thread-visible')
   }, [placed])
 
-  return { stuckToBottom, setStuckToBottom, lastTop, placed, setPlaced, slowReplay }
+  return { thread, placed, setPlaced, slowReplay }
 }

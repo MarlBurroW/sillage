@@ -6,8 +6,9 @@ import type { InterfaceLandmark } from '@sillage/protocol'
  * served. `apps/server/test/interface-anchors.test.ts` checks the link both ways in CI: an anchor
  * left without its element fails there, as does an element marked with an unknown anchor.
  *
- * When the interface moves, keep the anchor on whatever now plays the role. On a phone the rail and
- * the column live in the drawer, where the menu button stands for them.
+ * When the interface moves, keep the anchor on whatever now plays the role. On a phone the bottom
+ * bar is the rail and the list of sessions the column; from a page opened there, the way back
+ * (`menu`) stands for both, and for the search, which is on that list.
  */
 export const TOUR_ANCHORS = ['menu', 'rail', 'column', 'composer', 'panel', 'palette'] as const
 
@@ -24,6 +25,6 @@ export const LANDMARK_ANCHORS: Record<InterfaceLandmark, readonly TourAnchor[]> 
   column: ['column', 'menu'],
   composer: ['composer'],
   panel: ['panel'],
-  palette: ['palette'],
+  palette: ['palette', 'menu'],
   menu: ['menu'],
 }

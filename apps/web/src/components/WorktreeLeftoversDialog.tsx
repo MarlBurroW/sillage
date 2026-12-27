@@ -47,7 +47,7 @@ export function WorktreeLeftoversDialog({
       }}
     >
       <p>{t('worktrees.leftovers.intro', { base: base ?? 'HEAD' })}</p>
-      <ul className="flex max-h-60 flex-col gap-1 overflow-y-auto rounded-sm border border-line bg-sunken/40 p-2 text-xs">
+      <ul className="flex flex-col gap-1 rounded-sm pointer-fine:max-h-60 pointer-fine:overflow-y-auto border border-line bg-sunken/40 p-2 text-xs">
         {tree.files.map((file) => (
           <li key={file.path} className="flex min-w-0 items-baseline gap-2">
             <span className="w-16 shrink-0 text-ink-faint">{t(`worktrees.file.${file.kind}`)}</span>

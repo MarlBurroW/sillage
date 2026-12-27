@@ -1,5 +1,8 @@
 import * as RadixPopover from '@radix-ui/react-popover'
-import type { ReactElement, ReactNode } from 'react'
+import { useRef, type ReactElement, type ReactNode } from 'react'
+import { useExit } from '../../lib/overlay-exit'
+import { useOverlayHistory } from '../../lib/overlay-history'
+import { screenPadding } from '../../lib/screen-padding'
 import { cx } from './cx'
 
 interface PopoverProps {
@@ -44,6 +47,7 @@ export function Popover({
   className,
 }: PopoverProps) {
   const wired = <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
+  useOverlayHistory(open, () => onOpenChange(false), { mark: false })
   return (
     <RadixPopover.Root open={open} onOpenChange={onOpenChange}>
       {frame ? <RadixPopover.Anchor asChild>{frame(wired)}</RadixPopover.Anchor> : wired}
@@ -52,22 +56,33 @@ export function Popover({
           side={side}
           align={align}
           sideOffset={8}
-          collisionPadding={12}
+          collisionPadding={screenPadding(12)}
           aria-label={label}
           onEscapeKeyDown={onEscapeKeyDown}
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
           className={cx(
-            'z-50 flex flex-col overflow-hidden outline-none',
+            'sg-pop z-50 flex flex-col overflow-hidden outline-none',
             'surface rounded-xl border border-line shadow-pop',
             className,
           )}
           // Bound height by actual above-trigger space measured by Radix; constants overflow short windows.
           style={{ maxHeight: 'var(--radix-popover-content-available-height)' }}
         >
+          <Exit />
           {children}
         </RadixPopover.Content>
       </RadixPopover.Portal>
     </RadixPopover.Root>
   )
+}
+
+/**
+ * Fades the panel out as it goes. A picture of it does (lib/overlay-exit.ts), box and all: Radix
+ * would otherwise keep the panel, and focus with it, until the end of the animation.
+ */
+function Exit() {
+  const mark = useRef<HTMLSpanElement>(null)
+  useExit(() => [mark.current?.closest<HTMLElement>('[data-radix-popper-content-wrapper]') ?? null])
+  return <span ref={mark} hidden />
 }

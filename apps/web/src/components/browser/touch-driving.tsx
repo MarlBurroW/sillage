@@ -1,5 +1,6 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, type RefObject } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react'
 import type { BrowserClientMessage } from '@sillage/protocol'
+import { MomentumPan } from '../../lib/momentum-pan'
 
 /**
  * Driving a live browser from a phone: the page laid out at the view's size, a finger that scrolls
@@ -15,8 +16,6 @@ const FIT_BELOW = 700
 const FRAME_PIXELS = 3_500_000
 /** The daemon lays a page out at 2000 pixels at most each way. */
 const FIT_MAX = 2000
-/** A finger travelling less than this is a tap, more is a scroll. */
-const TAP_SLOP = 10
 
 /**
  * While someone drives the page, asks the daemon to lay it out at the view's size instead of
@@ -60,38 +59,52 @@ export function useFitViewport(surface: RefObject<HTMLElement | null>, active: b
   }, [surface, active, send, connection, always, inset])
 }
 
+interface TouchPoint { clientX: number; clientY: number }
+/** Where a point of the screen falls in the page, and page pixels per screen pixel; null beside the page. */
+type Place = (event: TouchPoint) => { x: number; y: number; ratio: number } | null
+
 /**
  * One finger on the page: a tap clicks where it lifted, a drag scrolls by the distance travelled
- * (as wheel events, in page pixels), instead of a mouse drag selecting text.
+ * (as wheel events, in page pixels), instead of a mouse drag selecting text, and a flung page
+ * glides on until it slows down or is touched again. At most one message per frame of the screen.
+ * `tab`: the one shown, which receives what is sent.
  */
-export function useTouchGesture(send: Send) {
-  const gesture = useRef<{ x: number; y: number; travelled: number } | null>(null)
-  return (type: 'down' | 'move' | 'up' | 'cancel', event: { clientX: number; clientY: number }, place: (event: { clientX: number; clientY: number }) => { x: number; y: number; ratio: number } | null) => {
+export function useTouchGesture(send: Send, tab: string | null) {
+  const latest = useRef(send)
+  latest.current = send
+  /** What the finger landed on scrolls until the end, wherever the finger goes, as on a phone. */
+  const landed = useRef<{ place: Place; at: ReturnType<Place> } | null>(null)
+  const [pan] = useState(() => new MomentumPan({
+    onPan: (dx, dy) => {
+      const at = landed.current?.at
+      if (!at) return false
+      latest.current({ t: 'wheel', x: at.x, y: at.y, deltaX: -dx * at.ratio, deltaY: -dy * at.ratio, modifiers: 0 })
+    },
+    onTap: ({ x, y }) => {
+      const point = landed.current?.place({ clientX: x, clientY: y })
+      if (!point) return
+      for (const press of ['mousePressed', 'mouseReleased'] as const) latest.current({ t: 'mouse', type: press, x: point.x, y: point.y, button: 'left', clickCount: 1, modifiers: 0 })
+    },
+  }))
+  // A glide belongs to the page it started on: another tab must not inherit it. The touch that
+  // opens one comes before the news of it, hence any touch, wherever it lands.
+  useEffect(() => () => pan.settle(), [pan, tab])
+  useEffect(() => {
+    const settle = () => pan.settle()
+    document.addEventListener('pointerdown', settle)
+    return () => {
+      document.removeEventListener('pointerdown', settle)
+      pan.stop()
+    }
+  }, [pan])
+  return (type: 'down' | 'move' | 'up' | 'cancel', event: TouchPoint & { timeStamp: number }, place: Place) => {
+    const at = { x: event.clientX, y: event.clientY }
     if (type === 'down') {
-      gesture.current = { x: event.clientX, y: event.clientY, travelled: 0 }
-      return
-    }
-    const current = gesture.current
-    if (!current) return
-    if (type === 'cancel') {
-      gesture.current = null
-      return
-    }
-    if (type === 'move') {
-      const dx = event.clientX - current.x
-      const dy = event.clientY - current.y
-      current.travelled += Math.abs(dx) + Math.abs(dy)
-      current.x = event.clientX
-      current.y = event.clientY
-      const point = current.travelled >= TAP_SLOP ? place(event) : null
-      if (point) send({ t: 'wheel', x: point.x, y: point.y, deltaX: -dx * point.ratio, deltaY: -dy * point.ratio, modifiers: 0 })
-      return
-    }
-    gesture.current = null
-    if (current.travelled >= TAP_SLOP) return
-    const point = place(event)
-    if (!point) return
-    for (const press of ['mousePressed', 'mouseReleased'] as const) send({ t: 'mouse', type: press, x: point.x, y: point.y, button: 'left', clickCount: 1, modifiers: 0 })
+      landed.current = { place, at: place(event) }
+      pan.down(at, event.timeStamp)
+    } else if (type === 'move') pan.move(at, event.timeStamp)
+    else if (type === 'up') pan.up(event.timeStamp)
+    else pan.cancel()
   }
 }
 

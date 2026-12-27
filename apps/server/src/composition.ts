@@ -70,6 +70,7 @@ import { createAccountKits, type AccountKits } from './agents/account-kits.js'
 import { McpOAuthService } from './mcp-oauth/service.js'
 import { loadOrCreateKey } from './secrets/cipher.js'
 import { SecretStore } from './secrets/store.js'
+import { SessionDoings } from './sessions/doing.js'
 import { SessionManager } from './sessions/session-manager.js'
 import { TerminalManager } from './terminals/terminal-manager.js'
 import { notifyTerminalBells } from './terminals/bell-notifier.js'
@@ -311,6 +312,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   // Dev-server previews on their own loopback listener, through the preview proxy: Desktop has
   // none and opens the servers' ports directly.
   const previews = instanceCapabilities(INSTANCE_PROFILE).previewProxy ? new PreviewService(db, config) : null
+  new SessionDoings(log, events)
   const mockups = new MockupStore(db, config.paths.data)
   log.subscribeAll((entry) => mockups.observe(entry))
   // A terminal's bell while nobody watches it.

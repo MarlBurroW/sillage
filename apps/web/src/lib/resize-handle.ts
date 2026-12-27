@@ -10,6 +10,19 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 /** Keyboard adjustment step: fine enough for precision, large enough for practical movement. */
 const KEY_STEP_PX = 16
 
+/**
+ * How a handle looks and is caught; its place is the caller's. The line shows under the mouse. A
+ * finger finds a grip at mid-height instead, on a strip three times as wide, where the page does
+ * not scroll.
+ */
+export const RESIZE_HANDLE = [
+  'w-2 cursor-col-resize outline-none',
+  'after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2',
+  'after:transition-colors hover:after:bg-accent focus-visible:after:bg-accent',
+  'pointer-coarse:touch-none pointer-coarse:before:absolute pointer-coarse:before:inset-y-0 pointer-coarse:before:-inset-x-2',
+  'pointer-coarse:after:inset-y-[calc(50%-1.25rem)] pointer-coarse:after:w-1 pointer-coarse:after:rounded-full pointer-coarse:after:bg-line-strong',
+].join(' ')
+
 interface ResizeHandle {
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void
   onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void

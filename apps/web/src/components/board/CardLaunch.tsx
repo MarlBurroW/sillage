@@ -11,11 +11,13 @@ import { TopicMark } from '../TopicMark'
 import { pushToast } from '../../lib/toasts'
 import { useUserSettings } from '../../lib/user-settings'
 import { uuidv4 } from '../../lib/uuid'
+import { returnSends } from '../../lib/viewport'
 import { AGENT_LABELS, AgentIcon } from '../AgentIcon'
 import { useAgentSettings } from '../chat/agent-settings'
 import { ComposerQuickSettings, ComposerSettingsButton, SettingsSurface } from '../chat/ComposerSettings'
 import { SettingsHeading } from '../chat/SettingsPanel'
 import { Banner, Button, Segmented, Select, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 
 /** No pins beside the model chip: the full settings button is right next to it. */
 const NO_PINS: string[] = []
@@ -43,7 +45,7 @@ export function CardLaunch({ projectId, cards, trigger, onLaunched, side = 'bott
       disabled={cards.length === 0}
       side={side}
       // Desktop opens on the instruction field, so Enter launches at once; touch keeps the keyboard down.
-      initialFocus={(content, sheet) => (sheet ? null : content.querySelector<HTMLElement>('textarea'))}
+      initialFocus={(content, touch) => (touch ? null : content.querySelector<HTMLElement>('textarea'))}
     >
       {(close) => (
         <LaunchPanel
@@ -59,6 +61,22 @@ export function CardLaunch({ projectId, cards, trigger, onLaunched, side = 'bott
         />
       )}
     </SettingsSurface>
+  )
+}
+
+/** The same panel without a button of its own, on a phone: the menu of a held card opens it. */
+export function CardLaunchSheet({ projectId, cards, open, onClose }: { projectId: string; cards: CardDto[]; open: boolean; onClose: () => void }) {
+  const t = useTranslate()
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  const card = cards[0]
+  const label = card ? t('board.launch.title', { number: card.number }) : ''
+  return (
+    <Sheet.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+      <Sheet.Content dirty={false} aria-describedby={undefined}>
+        <Sheet.Title className="sr-only">{label}</Sheet.Title>
+        <LaunchPanel projectId={projectId} cards={cards} title={label} textarea={textarea} onClose={onClose} onLaunched={onClose} />
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 
@@ -204,8 +222,9 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
             disabled={busy}
             onChange={(event) => setInstruction(event.target.value)}
             onKeyDown={(event) => {
-              // Same keys as the composer: Enter launches, Shift+Enter adds a line.
-              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              // Same keys as the composer: Enter launches, Shift+Enter adds a line, and so does Return
+              // on a touch keyboard, where the button launches.
+              if (returnSends(event)) {
                 event.preventDefault()
                 void submit()
               }

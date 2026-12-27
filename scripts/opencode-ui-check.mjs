@@ -31,6 +31,7 @@ try {
   // Full Chromium is covered by the server's AppArmor profile.
   browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    const phone = viewport.width < 500
     const page = await browser.newPage({ viewport, locale: 'fr-FR' })
     const errors = []
     const submissions = []
@@ -111,7 +112,8 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'le fil ne déborde pas')
 
     // Permission: send the decision with the selected scope, then close the card.
-    await page.getByText('Edit demande une autorisation', { exact: true }).waitFor()
+    // A phone asks the question itself.
+    await page.getByText(phone ? 'Faire cette modification ?' : 'Edit demande une autorisation', { exact: true }).waitFor()
     await Promise.all([
       page.waitForResponse((response) => response.url().includes('/permissions/permission')),
       page.getByRole('button', { name: 'Autoriser pour la session', exact: true }).click(),

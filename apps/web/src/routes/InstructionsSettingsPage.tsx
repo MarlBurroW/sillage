@@ -21,7 +21,7 @@ export function InstructionsSettingsPage() {
   const { data: global } = useGlobalInstructions()
   const { data: personal } = usePersonalInstructions()
   const section = SECTIONS.find((value) => value === params.get('section')) ?? 'personal'
-  const choose = (next: Section) => () => setParams({ section: next }, { replace: true })
+  const choose = (next: Section) => () => setParams(next === 'personal' ? {} : { section: next }, { replace: true })
   return (
     <div className="flex flex-col gap-4">
       <SettingsHeader title={t('instructions.section.title')} description={t('instructions.section.description')} hint={t('instructions.section.banner')} />

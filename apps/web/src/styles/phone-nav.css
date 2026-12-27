@@ -1,0 +1,371 @@
+/*
+ * A phone's navigation: the bottom bar, the list of projects and sessions, and the pages that slide.
+ * Only phones render what these classes name, as in phone.css, which has the pieces they are made of.
+ */
+
+/*
+ * This file reaches the page before index.css (the shell imports it), so the order of the layers is
+ * said here too: named first by a block of its own, `components` would come under Tailwind's `base`.
+ */
+@layer properties, theme, base, components, utilities;
+
+/*
+ * `--screen-bottom` is what the bar takes above the home indicator: lists and round buttons add it
+ * to their own room (scrolling.css, phone.css). The indicator fits in the air under the bar.
+ */
+.app-layer[data-bottom-bar] {
+  --dock-gap: max(calc(var(--sg-safe-bottom) - 10px), 12px);
+  --screen-bottom: calc(var(--dock-gap) + 64px - var(--sg-safe-bottom));
+}
+/* Asked for from « More »: over the bar one came from rather than under the clock. */
+.app-layer[data-bottom-bar] > [data-radio-player='shown'] {
+  top: auto;
+  right: max(12px, var(--sg-safe-right));
+  bottom: calc(max(12px, var(--sg-safe-bottom)) + var(--screen-bottom));
+}
+/* Typing in a list, a filter: the bar would sit on the keyboard. */
+:root[data-keyboard='open'] {
+  .app-layer[data-bottom-bar] { --screen-bottom: 0px; }
+  .bottom-bar { display: none; }
+}
+
+@layer components {
+  .bottom-bar {
+    position: absolute;
+    z-index: 15;
+    inset: auto 0 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 480px;
+    margin-inline: auto;
+    padding: 0 max(12px, var(--sg-safe-right)) var(--dock-gap) max(12px, var(--sg-safe-left));
+    /* The list goes on between and under them. */
+    pointer-events: none;
+  }
+  /* Rows fade out before the bar rather than being cut by it. */
+  .bottom-bar::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: auto calc(50% - 50vw) 0;
+    height: calc(var(--dock-gap) + 106px);
+    background: linear-gradient(transparent, var(--sg-canvas) 78%);
+  }
+  .phone-tabs {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    height: 54px;
+    padding: 4px;
+    pointer-events: auto;
+  }
+  .bottom-bar > .round-button {
+    width: 54px;
+    height: 54px;
+    pointer-events: auto;
+  }
+  .phone-tab {
+    position: relative;
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    place-items: center;
+    border-radius: 23px;
+    color: var(--sg-ink-faint);
+  }
+  .phone-tab > svg {
+    width: 23px;
+    height: 23px;
+    stroke-width: 1.9;
+  }
+  .phone-tab[aria-current] {
+    background: var(--sg-accent-wash);
+    color: var(--sg-ink);
+  }
+  .phone-tab:active {
+    opacity: 0.6;
+  }
+  :root[data-theme='dark-contrast'] .phone-tab[aria-current] {
+    box-shadow: inset 0 0 0 1px var(--sg-accent);
+  }
+  .phone-tab-count {
+    top: 4px;
+    left: calc(50% + 5px);
+  }
+  .phone-tab-dot,
+  .phone-project-dot,
+  .phone-topic-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--sg-accent);
+  }
+  .phone-tab-dot {
+    position: absolute;
+    top: 8px;
+    left: calc(50% + 7px);
+  }
+  :is(.phone-tab-dot, .phone-project-dot, .phone-topic-dot)[data-tone='awaiting'] {
+    background: var(--sg-caution);
+  }
+  :is(.phone-tab-dot, .phone-project-dot, .phone-topic-dot)[data-tone='running'] {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--sg-accent);
+  }
+
+  /* The projects at hand, one ringed. */
+  .phone-projects {
+    display: flex;
+    gap: 8px;
+    /* Room for the ring and the counts, which a scroller would cut. */
+    padding: 7px 12px 10px;
+  }
+  .phone-project {
+    position: relative;
+    display: grid;
+    flex-shrink: 0;
+    justify-items: center;
+    gap: 5px;
+    width: max(62px, calc(62 * var(--sg-type)));
+    color: var(--sg-ink-faint);
+    font-size: calc(12 * var(--sg-type));
+    line-height: 1.35;
+  }
+  .phone-project[aria-current] {
+    color: var(--sg-ink);
+  }
+  .phone-project-mark {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 22%;
+    transition: scale 220ms var(--sg-ease-sheet);
+  }
+  .phone-project:active .phone-project-mark {
+    scale: 0.94;
+  }
+  .phone-project[aria-current] .phone-project-mark {
+    box-shadow: 0 0 0 2px var(--sg-canvas), 0 0 0 4px var(--sg-accent);
+  }
+  .phone-project-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .phone-project-add {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border: 1.5px dashed var(--sg-line-strong);
+    border-radius: 22%;
+  }
+  .phone-project-count {
+    top: -6px;
+    right: -7px;
+    box-shadow: 0 0 0 2px var(--sg-canvas);
+  }
+  .phone-project-dot {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 10px;
+    height: 10px;
+    box-shadow: 0 0 0 2px var(--sg-canvas);
+  }
+  .phone-project-dot[data-tone='running'] {
+    background: var(--sg-canvas);
+    box-shadow: inset 0 0 0 2px var(--sg-accent), 0 0 0 2px var(--sg-canvas);
+  }
+
+  /* What a project holds besides its sessions. As wide as the screen together, or scrolling once they cannot. */
+  .phone-views {
+    display: flex;
+    gap: 8px;
+    padding: 4px 16px;
+    margin-block: -4px 0;
+  }
+  .phone-view {
+    position: relative;
+    display: flex;
+    flex: 1 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding-inline: 11px;
+    border-radius: 12px;
+    background: var(--sg-surface-high);
+    color: var(--sg-ink-soft);
+    font-size: calc(14 * var(--sg-type));
+    white-space: nowrap;
+  }
+  /* 44 px under the finger. */
+  .phone-view::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  .phone-view:active {
+    opacity: 0.6;
+  }
+  .phone-view > svg {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.9;
+  }
+  .phone-view-figure {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .phone-view-figure[data-tone='caution'] {
+    color: var(--sg-caution);
+  }
+  .phone-view-figure[data-tone='positive'] {
+    color: var(--sg-positive);
+  }
+
+  /* A topic: folds under the finger, and takes the row dropped on it. */
+  .phone-topic {
+    position: relative;
+    width: 100%;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .phone-topic::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .phone-topic:active {
+    opacity: 0.6;
+  }
+  .phone-topic > svg:last-child {
+    transition: rotate 220ms var(--sg-ease-sheet);
+  }
+  .phone-topic[aria-expanded='false'] > svg:last-child {
+    rotate: -90deg;
+  }
+  .phone-topic-over {
+    background: var(--sg-accent-wash);
+    color: var(--sg-ink);
+  }
+  .phone-topic-none {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--sg-line-strong);
+  }
+  .phone-topic-empty {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding-inline: 16px;
+    color: var(--sg-ink-faint);
+    font-size: calc(14 * var(--sg-type));
+  }
+  /* What is typed in place of a name, at a size iOS does not zoom on. */
+  .list-heading > .nav-topic-input,
+  .phone-rename {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    padding-inline: 10px;
+    border: 1px solid var(--sg-accent);
+    border-radius: 10px;
+    background: var(--sg-sunken);
+    color: var(--sg-ink);
+    font-size: max(16px, calc(16 * var(--sg-type)));
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+    outline: none;
+  }
+
+  /* Lifted under the finger, and the place it would leave. */
+  .phone-carried > .list-line {
+    border-left-color: transparent;
+    border-radius: 14px;
+    background: var(--sg-surface-high);
+    box-shadow: var(--sg-shadow-dock);
+  }
+  .phone-left {
+    opacity: 0.35;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .phone-project-mark,
+    .phone-topic > svg:last-child {
+      transition: none;
+    }
+    .phone-project:active .phone-project-mark {
+      scale: none;
+    }
+  }
+}
+
+/* The letters of a project, over those of the rail (sidebar.css), which follow its smaller mark. */
+.phone-project-mark > .nav-project-mark {
+  font-size: calc(15 * var(--sg-type));
+}
+.screen-bar-mark > .nav-project-mark {
+  font-size: calc(12 * var(--sg-type));
+}
+
+/*
+ * A page opened comes in from the right over the one it leaves, which gives way by a third and
+ * darkens; going back is the same film backwards (lib/page-transition.ts). The browser moves two
+ * pictures: nothing in the pages is laid out again, and the page underneath answers at once.
+ */
+:root[data-page-motion] {
+  &::view-transition {
+    background: black;
+    pointer-events: none;
+  }
+  &::view-transition-group(root) {
+    animation: none;
+  }
+  &::view-transition-old(root),
+  &::view-transition-new(root) {
+    animation: 350ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    mix-blend-mode: normal;
+  }
+  /* What was said meanwhile stays where it is. */
+  .sg-tray {
+    view-transition-name: sg-tray;
+  }
+}
+:root[data-page-motion='push'] {
+  &::view-transition-old(root) { animation-name: sg-page-under; }
+  &::view-transition-new(root) { animation-name: sg-page-in; }
+}
+:root[data-page-motion='pop'] {
+  &::view-transition-old(root) {
+    z-index: 1;
+    animation-name: sg-page-in;
+    animation-direction: reverse;
+    /* The curve of the way in, seen from the other end: quick to start, slow to settle. */
+    animation-timing-function: cubic-bezier(1, 0, 0.68, 0.28);
+  }
+  &::view-transition-new(root) {
+    animation-name: sg-page-under;
+    animation-direction: reverse;
+    animation-timing-function: cubic-bezier(1, 0, 0.68, 0.28);
+  }
+}
+@keyframes sg-page-in {
+  from { translate: 100% 0; }
+}
+@keyframes sg-page-under {
+  to {
+    translate: -30% 0;
+    opacity: 0.86;
+  }
+}

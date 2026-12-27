@@ -72,7 +72,7 @@ export async function checkNewsNavigation(context, origin, width, profile) {
   const full = { enabled: true, sources: Array.from({ length: 20 }, (_, i) => ({ url: `https://example.org/feed-${i}`, enabled: true })) }
   assert.ok((await context.request.put(saveUrl, { data: full })).ok())
   await page.reload()
-  assert.equal(await page.locator('[data-news-add]').isDisabled(), true)
+  await page.locator('[data-news-add]:disabled').waitFor()
   assert.ok((await context.request.put(saveUrl, { data: { enabled: false, sources: [] } })).ok())
   await page.reload()
   await page.getByText('Ajoute un flux pour composer ta veille.', { exact: true }).waitFor()

@@ -2,7 +2,7 @@ import './helpers/storage'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { QuotaSubject } from '@sillage/protocol'
-import { indicatorPieces, type IndicatorData } from '../src/components/wall/indicator-pieces'
+import { hasFigure, indicatorPieces, type IndicatorData } from '../src/components/wall/indicator-pieces'
 import { translate } from '../src/lib/i18n'
 import { resolveLine } from '../src/lib/status-bar'
 import { DEFAULT_WALL_INDICATORS, WALL_INDICATORS } from '../src/lib/wall-indicators'
@@ -43,4 +43,10 @@ test('a subscription without figures still shows, saying why', () => {
   assert.equal(turn!.value, '—')
   assert.equal(turn!.detail, translate('wall.quota.unknownTurn'))
   assert.equal(failed!.detail, translate('wall.quota.failed', { age: translate('usage.age.minutes', { minutes: 1 }) }))
+})
+
+test('a piece without its figure is known as such: a phone\'s band leaves it out', () => {
+  const usage = { agent: 'claude' as const, plan: null, limitsAvailable: true, credits: null, fetchedAt: now, windows: [{ id: 'w', label: 'w', utilization: 0.4, resetsAt: now + 60_000 }] }
+  const pieces = indicatorPieces(quota!, data([subject({ usage, source: 'read', updatedAt: now }), subject({ account: 'pro', label: 'Pro', readCost: 'turn' })]), context)
+  assert.deepEqual(pieces.map(hasFigure), [true, false])
 })

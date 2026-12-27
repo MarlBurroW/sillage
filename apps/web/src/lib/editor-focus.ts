@@ -4,6 +4,7 @@ import { requestReveal, type RevealTarget } from './editor-reveal'
 import { openTab, restoreTabs } from './editor-tabs'
 import { selectExplorerFolder } from './explorer-folders'
 import { setPanelOpen, setPanelTab, setPanelTree } from './panel'
+import { PHONE_LAYOUT } from './viewport'
 import { decodeScope, type WorkspaceScope } from './workspace-scope'
 import { queryKeys } from './query-keys'
 
@@ -22,9 +23,8 @@ export function useOpenPanelFile() {
     setPanelTab('files')
     setPanelOpen(true)
     const panel = document.querySelector<HTMLElement>('[data-panel="workspace"]')
-    if (panel ? panel.clientWidth < 560 : !window.matchMedia('(min-width: 48rem)').matches) {
-      setPanelTree(false, false)
-    }
+    // A phone shows one of the two whatever its width, on its side too.
+    if (window.matchMedia(PHONE_LAYOUT).matches || (panel && panel.clientWidth < 560)) setPanelTree(false, false)
   }
 }
 
@@ -37,7 +37,7 @@ export function focusEditorFile(scope: WorkspaceScope, path: string): void {
       .find((node) => node.dataset.editorFile === path)
     if (!file) return false
     // The tree overlays narrow panels even on desktop; keyboard selection must expose the file.
-    if (panel.clientWidth < 560) setPanelTree(false, false)
+    if (panel.clientWidth < 560 || window.matchMedia(PHONE_LAYOUT).matches) setPanelTree(false, false)
     const target = file.querySelector<HTMLElement>('.cm-content') ?? file
     target.focus({ preventScroll: true })
     return document.activeElement === target

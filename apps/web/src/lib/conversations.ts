@@ -269,6 +269,7 @@ export function sendMessage(
   mentions: string[] = [],
   skills: string[] = [],
   voice = false,
+  signal?: AbortSignal,
 ): Promise<unknown> {
   return api.post(`/api/conversations/${conversationId}/messages`, {
     // Stable client ID: the server ignores a retry after network timeout instead of posting twice (invariant I5).
@@ -278,7 +279,7 @@ export function sendMessage(
     mentions,
     skills,
     voice,
-  })
+  }, signal)
 }
 
 /**
@@ -293,6 +294,7 @@ export function steerConversation(
   mentions: string[] = [],
   skills: string[] = [],
   voice = false,
+  signal?: AbortSignal,
 ): Promise<unknown> {
   return api.post(`/api/conversations/${conversationId}/steer`, {
     clientMessageId,
@@ -301,7 +303,7 @@ export function steerConversation(
     mentions,
     skills,
     voice,
-  })
+  }, signal)
 }
 
 /**

@@ -250,7 +250,7 @@ try {
   await mobile.getByRole('region', { name: 'Banc d’essai' }).waitFor()
   await mobile.screenshot({ path: join(shots, 'automations-phone.png') })
   await mobile.goto(`${base}/p/${project.id}/schedules`)
-  await mobile.getByRole('heading', { name: 'Issues à traiter' }).waitFor()
+  await mobile.locator('[data-schedule="Issues à traiter"]').waitFor()
   await mobile.screenshot({ path: join(shots, 'automations-list-phone.png') })
 
   assert.deepEqual(errors, [])

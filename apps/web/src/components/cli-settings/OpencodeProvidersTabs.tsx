@@ -4,8 +4,8 @@ import type { OpencodeConnectionDto, OpencodeCustomProviderDto, OpencodeProvider
 import { ConnectProviderDialog } from '../opencode/ConnectProviderDialog'
 import { CUSTOM_KIND_NAMES, CustomProviderDialog } from '../opencode/CustomProviderDialog'
 import { ProviderModelsDialog } from '../opencode/ProviderModelsDialog'
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../ui'
-import { FormDialog, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
+import { Badge, Banner, ConfirmDialog, EmptyState, Field, IconButton } from '../ui'
+import { FormDialog, GroupAction, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
 import { LoadError } from '../ui/Loading'
 import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
@@ -62,11 +62,7 @@ export function OpencodeProvidersTab() {
           title={t('opencodeProviders.connected.title')}
           count={connections.length}
           hint={<>{t('opencodeProviders.section.description')}<br /><br />{t('opencodeProviders.banner')}</>}
-          action={(
-            <Button size="sm" icon={<Plus size={15} />} disabled={!data} onClick={() => setConnecting(true)}>
-              {t('opencodeProviders.connect.open')}
-            </Button>
-          )}
+          action={<GroupAction icon={<Plus size={15} />} label={t('opencodeProviders.connect.open')} disabled={!data} onClick={() => setConnecting(true)} />}
         >
           {isPending ? (
             <li className="px-5 py-3 text-sm text-ink-faint">{t('opencodeProviders.loading')}</li>
@@ -96,11 +92,7 @@ export function OpencodeEndpointsTab() {
         title={t('opencodeProviders.custom.title')}
         count={declared.length}
         hint={t('opencodeProviders.custom.hint')}
-        action={(
-          <Button size="sm" icon={<Plus size={15} />} disabled={!custom.data} onClick={() => setDeclaring('new')}>
-            {t('opencodeProviders.custom.add.open')}
-          </Button>
-        )}
+        action={<GroupAction icon={<Plus size={15} />} label={t('opencodeProviders.custom.add.open')} disabled={!custom.data} onClick={() => setDeclaring('new')} />}
       >
         {/* Neither a failed read nor one still on its way may pass for an empty list: the next step would be declaring an endpoint again. */}
         {custom.error ? (
@@ -215,6 +207,7 @@ function RenameDialog({ credentialId, label, onClose }: { credentialId: string; 
       submitLabel={t('common.save')}
       busy={rename.isPending}
       submitDisabled={!value.trim() || value.trim() === label}
+      initialFocus="field"
       onSubmit={() => rename.mutate({ credentialId, label: value.trim() }, { onSuccess: onClose })}
     >
       <Field label={t('opencodeProviders.name.label')} value={value} onChange={(event) => setValue(event.target.value)} maxLength={60} autoFocus required />

@@ -56,6 +56,8 @@ export interface Signal {
   label: string
   /** Additional tooltip information, empty when the label is sufficient. */
   detail: string
+  /** How many, for what is counted: the phone's session line only has room for the figure. */
+  count?: number
 }
 
 /**
@@ -96,8 +98,8 @@ export interface SignalInput {
 
 export function buildSignals(input: SignalInput): Signal[] {
   const found = new Map<SignalKind, Signal>()
-  const add = (kind: SignalKind, label: string, detail = '') => {
-    found.set(kind, { kind, family: SIGNAL_FAMILY[kind], label, detail })
+  const add = (kind: SignalKind, label: string, detail = '', count?: number) => {
+    found.set(kind, { kind, family: SIGNAL_FAMILY[kind], label, detail, count })
   }
 
   if (input.status === 'running') add('running', translate('signal.running'))
@@ -111,6 +113,7 @@ export function buildSignals(input: SignalInput): Signal[] {
           agent.activity ? `${subAgentLabel(agent)} · ${agent.activity}` : subAgentLabel(agent),
         )
         .join('\n'),
+      input.subAgents.length,
     )
   }
 
@@ -121,11 +124,12 @@ export function buildSignals(input: SignalInput): Signal[] {
       input.background
         .map((task) => (task.activity ? `${task.description} · ${task.activity}` : task.description))
         .join('\n'),
+      input.background.length,
     )
   }
 
   if (input.loops.length > 0) {
-    add('loop', plural('signal.loop', input.loops.length), describeLoops(input.loops, input.now))
+    add('loop', plural('signal.loop', input.loops.length), describeLoops(input.loops, input.now), input.loops.length)
   }
 
   if (input.queued.length > 0) {
@@ -133,6 +137,7 @@ export function buildSignals(input: SignalInput): Signal[] {
       'queued',
       plural('signal.queued', input.queued.length),
       input.queued.map((message) => message.text).join('\n'),
+      input.queued.length,
     )
   }
 

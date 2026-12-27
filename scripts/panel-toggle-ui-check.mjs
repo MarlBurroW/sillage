@@ -53,7 +53,7 @@ const CLOSE = 'Fermer le panneau'
 /** The visible toggle, whichever header currently holds it. */
 async function toggleBox(page, name) {
   const boxes = await page.getByRole('button', { name, exact: true }).evaluateAll((nodes) => nodes
-    .filter((node) => node.checkVisibility({ visibilityProperty: true }))
+    .filter((node) => node.checkVisibility({ visibilityProperty: true }) && !node.closest('[inert]'))
     .map((node) => {
       const r = node.getBoundingClientRect()
       return { x: r.x, y: r.y, width: r.width, height: r.height }
@@ -140,9 +140,36 @@ try {
       await page.goto(`${base}${view.path}`)
       await page.evaluate(() => localStorage.setItem('sillage.panelOpen', '0'))
       await page.reload()
-      await page.getByRole('button', { name: OPEN, exact: true }).first().waitFor()
+      await page.getByRole('button', { name: mobile && view.name === 'board' ? 'Options du board' : OPEN, exact: true }).first().waitFor()
       await page.waitForTimeout(400)
       if (shots) await page.screenshot({ path: join(shots, `${view.name}-${layout.name}-closed.png`) })
+
+      // A phone's panel is a page of its own: a way back at the left of its bar takes the place of
+      // a second toggle, and « ⋯ » of the board opens it on the tool asked for.
+      if (mobile && !captureOnly) {
+        const place = view.name === 'board' ? null : await toggleBox(page, OPEN)
+        if (place) {
+          // A new session's bar ends with « ⋯ », one button further.
+          assert.ok(layout.width - (place.x + place.width) <= (view.name === 'draft' ? 60 : 16), `${label}: the toggle is ${layout.width - (place.x + place.width)}px from the edge`)
+          await page.touchscreen.tap(place.x + place.width / 2, place.y + place.height / 2)
+        } else {
+          await page.getByRole('button', { name: 'Options du board', exact: true }).tap()
+          await page.getByRole('dialog').getByRole('button', { name: 'Fichiers', exact: true }).tap()
+        }
+        const panel = page.locator('[data-panel="workspace"]')
+        await panel.waitFor()
+        await page.waitForTimeout(450)
+        const back = await toggleBox(page, CLOSE)
+        assert.ok(back.x <= 8 && back.y < 8 && back.width >= 44 && back.height >= 44, `${label}: the way back is at ${JSON.stringify(back)}`)
+        const { x, y, width, height } = await panel.boundingBox()
+        assert.deepEqual([x, y, width, height], [0, 0, layout.width, 900], `${label}: the panel is a whole page`)
+        assert.ok(await page.evaluate(() => document.activeElement?.closest('[data-panel="workspace"]') !== null), `${label}: focus after opening`)
+        await page.touchscreen.tap(back.x + back.width / 2, back.y + back.height / 2)
+        await panel.waitFor({ state: 'detached' })
+        if (place) assert.deepEqual(await toggleBox(page, OPEN), place, `${label}: the toggle did not return to its place`)
+        console.log(`Verified: ${label}`)
+        continue
+      }
 
       const closed = captureOnly ? null : await toggleBox(page, OPEN)
       if (closed) {

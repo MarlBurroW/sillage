@@ -9,6 +9,7 @@ import {
 } from '@sillage/protocol'
 import { OPERATOR_LABELS } from '../../lib/automations'
 import { useTranslate } from '../../lib/i18n'
+import { fieldAttributes } from '../../lib/field-kind'
 import { Button, IconButton, Select, cx } from '../ui'
 
 /**
@@ -62,8 +63,8 @@ export function ConditionsEditor({
                 </span>
               ) : null}
               <input
+                {...fieldAttributes('code')}
                 value={rule.path}
-                spellCheck={false}
                 aria-label={t('automation.conditions.path')}
                 onChange={(change) => setRule(index, { ...rule, path: change.target.value })}
                 className="h-9 min-w-0 flex-1 rounded-md border border-line bg-sunken px-2 font-mono text-xs text-ink outline-none focus:border-accent"
@@ -81,8 +82,8 @@ export function ConditionsEditor({
               />
               {VALUELESS_OPERATORS.includes(rule.op) ? null : (
                 <input
+                  {...fieldAttributes('code')}
                   value={rule.value}
-                  spellCheck={false}
                   aria-label={t('automation.conditions.value')}
                   placeholder={rule.op === 'in' ? t('automation.conditions.inPlaceholder') : ''}
                   onChange={(change) => setRule(index, { ...rule, value: change.target.value })}

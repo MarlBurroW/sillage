@@ -1,6 +1,6 @@
 import { Check, ChevronRight, Eye, Loader, RefreshCw, SquareArrowOutUpRight, UnfoldVertical, X } from 'lucide-react'
 import { Fragment, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { conversationPath, type CheckpointFile, type ConversationDto, type ReviewExcerpt, type ReviewGuideDto, type ReviewStep } from '@sillage/protocol'
 import { citationOf, diffMarker, formatCitations } from '../../../lib/code-citations'
 import { sendMessage } from '../../../lib/conversations'
@@ -13,7 +13,8 @@ import {
 } from '../../../lib/review-guides'
 import { uuidv4 } from '../../../lib/uuid'
 import { DiffCode } from '../../DiffHunks'
-import { Banner, Button, IconButton, buttonClass, cx } from '../../ui'
+import { PanelPage, usePhonePanel } from '../../phone/PanelPage'
+import { Banner, Button, IconButton, ScreenButton, buttonClass, cx } from '../../ui'
 import { CHANGE_KINDS, splitPath } from './change-kind'
 
 interface Remarking {
@@ -39,22 +40,32 @@ export function ReviewGuideView({ guide, conversation, opener, onClose }: {
   const owner = conversation.isOwner
   const subject = guide.branch ?? opener
   const again = () => requestReview(guide.target)
+  const phone = usePhonePanel() !== null
+  const navigate = useNavigate()
+  const about = <>
+    {subject ? <span className={cx('min-w-0 truncate', guide.branch && 'font-mono')} title={guide.base ? t('review.against', { branch: subject, base: guide.base }) : subject}>{subject}</span> : null}
+    {subject ? <span aria-hidden="true">·</span> : null}
+    <span className="shrink-0">{t(guide.files.length > 1 ? 'changes.files.countMany' : 'changes.files.countOne', { count: guide.files.length })}</span>
+    <Counts added={added} removed={removed} />
+  </>
+  const writer = guide.writerId ? conversationPath({ projectId: conversation.projectId, id: guide.writerId }) : null
 
   return (
+    <PanelPage title={t('review.title')} detail={about} actions={<>
+      {owner && guide.state === 'ready' ? <ScreenButton label={t('review.again')} onClick={again}><RefreshCw aria-hidden /></ScreenButton> : null}
+      {writer ? <ScreenButton label={t('review.session.open')} onClick={() => navigate(writer)}><SquareArrowOutUpRight aria-hidden /></ScreenButton> : null}
+    </>}>
     <div className="flex min-h-0 flex-1 flex-col" data-review={guide.id}>
-      <div className="surface flex shrink-0 items-center gap-1 border-b border-line py-1.5 pr-1.5 pl-3">
+      {phone ? null : <div className="surface flex shrink-0 items-center gap-1 border-b border-line py-1.5 pr-1.5 pl-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold">{t('review.title')}</h2>
           <p className="flex min-w-0 items-center gap-1.5 text-xs text-ink-faint">
-            {subject ? <span className={cx('min-w-0 truncate', guide.branch && 'font-mono')} title={guide.base ? t('review.against', { branch: subject, base: guide.base }) : subject}>{subject}</span> : null}
-            {subject ? <span aria-hidden="true">·</span> : null}
-            <span className="shrink-0">{t(guide.files.length > 1 ? 'changes.files.countMany' : 'changes.files.countOne', { count: guide.files.length })}</span>
-            <Counts added={added} removed={removed} />
+            {about}
           </p>
         </div>
-        {guide.writerId ? (
+        {writer ? (
           <Link
-            to={conversationPath({ projectId: conversation.projectId, id: guide.writerId })}
+            to={writer}
             aria-label={t('review.session.open')}
             title={t('review.session.open')}
             className={buttonClass({ variant: 'ghost', size: 'sm', className: 'w-11 px-0 md:w-9 pointer-coarse:w-11' })}
@@ -66,7 +77,7 @@ export function ReviewGuideView({ guide, conversation, opener, onClose }: {
           <IconButton size="sm" label={t('review.again')} onClick={again}><RefreshCw size={14} /></IconButton>
         ) : null}
         <IconButton size="sm" label={t('checkpoint.view.close')} onClick={onClose}><X size={14} /></IconButton>
-      </div>
+      </div>}
 
       {guide.state === 'writing' ? (
         <p role="status" className="flex items-center gap-2 px-3 py-4 text-sm text-ink-soft">
@@ -84,6 +95,7 @@ export function ReviewGuideView({ guide, conversation, opener, onClose }: {
         <Steps key={guide.id} guide={guide} conversation={conversation} stale={detail?.stale ?? false} />
       ) : null}
     </div>
+    </PanelPage>
   )
 }
 
@@ -218,15 +230,15 @@ function Step({ guide, step, number, read, open, onToggle, onRead, onUnread, rem
           <span className={cx('mt-px flex size-5 shrink-0 items-center justify-center rounded-full border text-[0.6875rem] tabular-nums', read ? 'border-transparent bg-accent text-accent-ink' : 'border-line-strong text-ink-soft')}>
             {read ? <Check size={12} aria-label={t('review.read.done')} /> : number}
           </span>
-          <span className={cx('min-w-0 flex-1 text-sm leading-snug', read ? 'text-ink-faint' : 'font-semibold')}>{title}</span>
+          <span className={cx('min-w-0 flex-1 text-sm leading-snug phone:type-16', read ? 'text-ink-faint' : 'font-semibold')}>{title}</span>
           {step.attention ? <Eye size={15} className="mt-0.5 shrink-0 text-caution" aria-label={t('review.attention')} /> : null}
         </button>
       </h3>
       {open ? (
         <div className="flex flex-col gap-3 px-3 pb-3.5 @min-[30rem]:pl-[2.625rem]">
-          <p className="max-w-[64ch] text-sm whitespace-pre-line text-ink-soft">{step.rest ? t('review.rest.summary') : <GuideText text={step.summary} />}</p>
+          <p className="max-w-[64ch] text-sm whitespace-pre-line text-ink-soft phone:type-16">{step.rest ? t('review.rest.summary') : <GuideText text={step.summary} />}</p>
           {step.attention ? (
-            <p className="flex max-w-[64ch] gap-2 border-l-2 border-caution pl-2.5 text-[0.8125rem] whitespace-pre-line">
+            <p className="flex max-w-[64ch] gap-2 border-l-2 border-caution pl-2.5 text-[0.8125rem] whitespace-pre-line phone:type-15">
               <Eye size={14} className="mt-1 shrink-0 text-caution" aria-hidden="true" />
               <span className="min-w-0"><GuideText text={step.attention} /></span>
             </p>

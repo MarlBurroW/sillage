@@ -8,7 +8,7 @@ import { Field, type FieldProps } from './Field'
  * Password input that can show what was typed and warns when Caps Lock is on: the two usual
  * reasons a correct password is refused, a slip on a phone keyboard and a key left locked.
  */
-export function PasswordField({ hint, onKeyDown, onKeyUp, onBlur, ...props }: Omit<FieldProps, 'type' | 'trailing'>) {
+export function PasswordField({ kind = 'token', hint, onKeyDown, onKeyUp, onBlur, ...props }: Omit<FieldProps, 'type' | 'trailing'>) {
   const t = useTranslate()
   const [revealed, setRevealed] = useState(false)
   const [capsLock, setCapsLock] = useState(false)
@@ -18,6 +18,7 @@ export function PasswordField({ hint, onKeyDown, onKeyUp, onBlur, ...props }: Om
   return (
     <Field
       {...props}
+      kind={kind}
       type={revealed ? 'text' : 'password'}
       hint={capsLock ? t('common.password.capsLock') : hint}
       onKeyDown={(event) => {

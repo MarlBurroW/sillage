@@ -119,15 +119,15 @@ export function ConnectProviderDialog({ open, onClose, providers }: { open: bool
         <div className="flex flex-col gap-1.5">
           <Field
             label={t('opencodeProviders.provider.label')}
+            kind="search"
             icon={<Search size={14} />}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('opencodeProviders.provider.search')}
-            autoCapitalize="none"
-            autoCorrect="off"
+            role="searchbox"
             autoFocus
           />
-          <div role="listbox" aria-label={t('opencodeProviders.provider.label')} className="max-h-72 overflow-y-auto rounded-md border border-line p-1">
+          <div role="listbox" aria-label={t('opencodeProviders.provider.label')} className="rounded-md border border-line p-1 pointer-fine:max-h-72 pointer-fine:overflow-y-auto">
             {offered.length === 0 ? (
               <p className="p-2 text-xs text-ink-faint">{t('opencodeProviders.provider.none')}</p>
             ) : offered.map((entry) => (
@@ -137,7 +137,7 @@ export function ConnectProviderDialog({ open, onClose, providers }: { open: bool
                 role="option"
                 aria-selected={false}
                 onClick={() => pick(entry)}
-                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-ink-soft hover:bg-surface-high"
+                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-ink-soft hover:bg-surface-high pointer-coarse:min-h-11"
               >
                 <span className="min-w-0 flex-1 truncate">{entry.name}</span>
                 {entry.custom ? <Badge>{t('opencodeProviders.provider.custom')}</Badge> : null}
@@ -279,13 +279,11 @@ function AttemptDialog({ open, provider, attempt, onDone, onRetry }: {
           {attempt.input !== 'none' ? (
             <Field
               label={t(attempt.input === 'code' ? 'opencodeProviders.attempt.code' : 'opencodeProviders.attempt.redirect')}
+              kind="token"
               hint={attempt.input === 'redirect' ? t('opencodeProviders.attempt.redirect.hint') : undefined}
               value={pasted}
               onChange={(event) => setPasted(event.target.value)}
               placeholder={attempt.input === 'redirect' ? 'http://localhost:…' : undefined}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
             />
           ) : null}
           {/* What a running command prints, as it comes. */}

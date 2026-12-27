@@ -120,4 +120,5 @@ test('the shortcut reminder stays off touch-sized screens and keeps the far righ
   const [piece] = statusPieces(item('shortcuts'), data, context)
   assert.equal(piece?.end, true)
   assert.deepEqual(statusPieces(item('shortcuts'), data, { ...context, compact: true }), [])
+  assert.deepEqual(statusPieces(item('shortcuts'), data, { ...context, touch: true }), [])
 })

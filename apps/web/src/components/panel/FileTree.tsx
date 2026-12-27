@@ -1,6 +1,7 @@
 import { TooltipButton } from '../ui/Tooltip'
 import {
   ChevronsDownUp,
+  Ellipsis,
   FilePlus2,
   FolderPlus,
   Loader,
@@ -25,7 +26,10 @@ import {
   useTreeView,
 } from '../../lib/tree-view'
 import { carriesExternalFiles, enqueueUploads, registerTreeRefresh } from '../../lib/uploads'
+import { fieldAttributes } from '../../lib/field-kind'
+import { usePhoneLayout } from '../../lib/viewport'
 import { ContextMenu, cx } from '../ui'
+import { HeldMenu } from '../ui/ContextMenu'
 import { DeleteDialog } from './file-tree/DeleteDialog'
 import { copyModifier, DRAG_TYPE, readDragged } from './file-tree/drag'
 import { handleTreeKey } from './file-tree/keyboard'
@@ -53,12 +57,15 @@ export function FileTree({
   onOpenFile: () => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { active: activePath, paths: openPaths } = useEditorTabs(scope)
   const [query, setQuery] = useState('')
   /** Search file contents rather than names. */
   const [inContent, setInContent] = useState(false)
   /** Row the tree's menu opens for, or null for the empty space (the root). */
   const [menuEntry, setMenuEntry] = useState<TreeEntryDto | null>(null)
+  /** The same menu as the empty space, from a button: a full tree leaves a phone no empty space to hold. */
+  const [rootMenu, setRootMenu] = useState<{ box: DOMRect; item: Element; open: boolean } | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const typeahead = useRef({ text: '', at: 0 })
   /** Nested file-drag hover depth for outlining the whole column. */
@@ -100,6 +107,17 @@ export function FileTree({
   }
 
   const searching = query.trim().length >= 2
+  const rootItems = (
+    <RootMenuItems
+      actions={actions}
+      onCreate={(kind) => {
+        // Search results replace the tree, where the name input appears.
+        setQuery('')
+        setTreeDraft(scope, { mode: 'create', parent: '', kind })
+      }}
+      onRefresh={refresh}
+    />
+  )
 
   return (
     // The entire column accepts files: hitting a 28-pixel row is difficult with mouse and
@@ -155,7 +173,8 @@ export function FileTree({
         }}
       />
 
-      <div className="flex items-center gap-1 px-2 pb-1">
+      {/* On a phone the bar above names the page, and the button beside the search holds these. */}
+      {phone ? null : <div className="flex items-center gap-1 px-2 pb-1">
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-ink-soft">
           <span className="truncate">{t('filetree.title')}</span>
           {busy ? <Loader size={11} className="animate-spin text-ink-faint" /> : null}
@@ -190,14 +209,15 @@ export function FileTree({
           onClick={() => collapseAll(scope)}
         />
         <RootAction label={t('filetree.header.refresh')} icon={<RefreshCw size={13} />} onClick={refresh} />
-      </div>
-      <div className="flex items-center gap-1 px-2 pb-1.5">
+      </div>}
+      <div className={cx('flex items-center', phone ? 'py-1 pr-1 pl-3' : 'gap-1 px-2 pb-1.5')}>
         <div className="relative min-w-0 flex-1">
           <Search
             size={13}
-            className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-ink-faint"
+            className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-ink-faint phone:left-3 phone:size-4"
           />
           <input
+            {...fieldAttributes('search')}
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -217,6 +237,7 @@ export function FileTree({
               'outline-none focus:border-accent',
               // The field has its own clear button: the browser's would make two.
               '[&::-webkit-search-cancel-button]:hidden',
+              'phone:h-11 phone:rounded-xl phone:border-transparent phone:bg-surface-high phone:pr-10 phone:pl-9',
             )}
           />
           {query ? (
@@ -224,7 +245,7 @@ export function FileTree({
               type="button"
               onClick={() => setQuery('')}
               aria-label={t('filetree.search.clear')}
-              className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-0.5 text-ink-faint hover:text-ink"
+              className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-0.5 text-ink-faint hover:text-ink phone:right-0 phone:grid phone:size-11 phone:place-items-center"
             >
               <X size={12} />
             </TooltipButton>
@@ -240,8 +261,19 @@ export function FileTree({
             inContent ? 'bg-accent-wash text-ink' : 'text-ink-faint hover:bg-surface-high hover:text-ink',
           )}
         >
-          <TextSearch size={14} />
+          <TextSearch size={phone ? 20 : 14} />
         </TooltipButton>
+        {phone ? (
+          <TooltipButton
+            type="button"
+            aria-label={t('filetree.header.more')}
+            aria-haspopup="menu"
+            onClick={(event) => setRootMenu({ box: event.currentTarget.getBoundingClientRect(), item: event.currentTarget, open: true })}
+            className="flex size-11 shrink-0 items-center justify-center text-ink-faint"
+          >
+            <Ellipsis size={20} />
+          </TooltipButton>
+        ) : null}
       </div>
 
       <SelectionBar actions={actions} />
@@ -285,16 +317,14 @@ export function FileTree({
        * key, or a row's … button, which opens it in place.
        */}
       <ContextMenu
+        title={menuEntry?.name}
+        itemAt={(target) => target.closest('[data-tree-entry]') ?? target.closest('[data-tree-path]')}
         trigger={
           <div
             ref={list}
             className="flex flex-1 flex-col"
             onKeyDown={(event) => handleTreeKey(event, actions, typeahead.current)}
             onContextMenu={(event) => setMenuEntry(entryAt(event.target))}
-            // A long press opens the menu later, from this event: note its row now.
-            onPointerDown={(event) => {
-              if (event.pointerType !== 'mouse') setMenuEntry(entryAt(event.target))
-            }}
           >
             {searching && inContent ? (
               <ContentResults scope={scope} query={query} actions={actions} />
@@ -314,18 +344,9 @@ export function FileTree({
       >
         {menuEntry ? (
           <EntryMenuItems entry={menuEntry} actions={actions} />
-        ) : (
-          <RootMenuItems
-            actions={actions}
-            onCreate={(kind) => {
-              // Search results replace the tree, where the name input appears.
-              setQuery('')
-              setTreeDraft(scope, { mode: 'create', parent: '', kind })
-            }}
-            onRefresh={refresh}
-          />
-        )}
+        ) : rootItems}
       </ContextMenu>
+      {rootMenu ? <HeldMenu {...rootMenu} onOpenChange={(open) => setRootMenu({ ...rootMenu, open })}>{rootItems}</HeldMenu> : null}
 
       <UploadQueue scope={scope} />
 

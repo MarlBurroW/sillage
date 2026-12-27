@@ -81,7 +81,7 @@ async function mount(page) {
     const wide = window.innerWidth >= 600
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client: new QueryClient() },
       React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null,
-        React.createElement('aside', { id: 'pane', className: 'flex h-dvh min-h-0 flex-col border border-line', style: { width: wide ? 420 : '100%' } },
+        React.createElement('aside', { id: 'pane', className: 'flex min-h-0 flex-col border border-line', style: { height: '100dvh', width: wide ? 420 : '100%' } },
           React.createElement(AgentsPane, { conversationId: 'fixture', agent: 'claude', agents, background, workflows: new Map(), selectedId: null }))))))
   })
   await page.locator('#pane').getByText('Câbler la page Retours').first().waitFor()

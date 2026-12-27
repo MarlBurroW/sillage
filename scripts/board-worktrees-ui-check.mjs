@@ -219,7 +219,7 @@ try {
   // Phone: the in-progress tab with its uncommitted tree, then the panel.
   const phone = await open({ width: 390, height: 844 }, true)
   await phone.page.goto(`${base}/p/${phone.project.id}/board`)
-  await phone.page.getByRole('button', { name: /^À faire/ }).click()
+  await phone.page.getByRole('tab', { name: /^À faire/ }).click()
   const phoneTree = phone.page.locator('[data-card-tile="6"] [data-card-worktree]')
   await phoneTree.waitFor()
   assert.equal(await phoneTree.getAttribute('data-card-worktree'), 'unmerged')

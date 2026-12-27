@@ -1,0 +1,234 @@
+/*
+ * What a finger meets: a pressed state wherever the mouse has a hover, interface text that is not
+ * a document to select, targets as large as a fingertip. Gestures live in lib/long-press.ts and
+ * lib/drag-sensors.ts.
+ */
+
+/*
+ * A finger does not hover: the browser leaves the colour on the last thing touched, and Tailwind
+ * drops the style there, so nothing at all answered a touch. The same style is now the pressed
+ * state: there while the finger is down, gone with it. Written by hand as `@variant hover`. What
+ * only reveals something on hover is no pressed state and stays under `(hover: hover)`.
+ */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+  @media (hover: none), (pointer: coarse) {
+    &:active {
+      @slot;
+    }
+  }
+}
+
+/* Dims while pressed, for a control whose hover colour is too quiet to be the answer to a finger. */
+@utility press {
+  @media (hover: none), (pointer: coarse) {
+    &:active {
+      opacity: 0.6;
+    }
+  }
+}
+
+/*
+ * A small drawing with a target of 44 px. Neighbours need as much room between them: overlapping
+ * areas give the tap to the last one drawn.
+ */
+@utility hit {
+  @media (pointer: coarse) {
+    &:not(.absolute, .fixed, .sticky) {
+      position: relative;
+    }
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      translate: -50% -50%;
+    }
+  }
+}
+
+@layer base {
+  @media (pointer: coarse) {
+    /*
+     * Holding a finger on a title or a button selected a word, with the loupe and its bubble: the
+     * mark of a web page. Only what is read, copied or typed is text here; the rest is interface.
+     * Utilities still win locally (`select-text`, `select-none`).
+     */
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    /* Safari inherits the value, so fields have to say it again or nothing can be typed in them. */
+    :is(input, textarea, select, [contenteditable]:not([contenteditable='false'])),
+    /* Set in a fixed width: paths, identifiers, versions, output. */
+    :is(.sg-reading, .sg-markdown, .sg-ansi, .cm-content, .sg-notice, [role='alert'], [data-selectable], pre, code, samp, .font-mono) {
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-touch-callout: default;
+    }
+    /* A control inside the text, or code inside a control. File and card references are words of their sentence. */
+    :is(.sg-reading, .sg-notice, [role='alert'], [data-selectable], .font-mono) :is(button, summary):not(.sg-file, .sg-card-ref),
+    :is(button, a, summary, label, [role='button'], [role='menuitem'], [role='tab'], [role='option']) :is(pre, code, .font-mono) {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    /* The system preview serves an external address or an image, not a place in the app. */
+    .sg-reading a:not([target='_blank']) {
+      -webkit-touch-callout: none;
+    }
+    /* iPadOS tears links and images off as a drag of its own, at about the moment of our long press. */
+    a,
+    img {
+      -webkit-user-drag: none;
+    }
+    /* No wait for a second tap that would zoom. Pinching stays possible, for those who need it. */
+    :is(button, a, summary, label, [role='button'], [role='tab'], [role='menuitem'], [role='option'], [role='switch']) {
+      touch-action: manipulation;
+    }
+  }
+
+  /*
+   * Controls without a hover style of their own dim under the finger. Left out: those whose sheet
+   * gives them a pressed background, and `data-press="none"` for what answers another way, such as
+   * a card that gives.
+   */
+  @media (hover: none), (pointer: coarse) {
+    :is(button, a[href], summary, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='option']):not([data-press='none']) {
+      transition: 0.2s ease-out;
+      transition-property: opacity, background-color, border-color, color;
+    }
+    :is(button, a[href], summary, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='option']):not([class*='hover:'], [data-press='none'], .list-line, .list-row, .nav-rail-item, .nav-view-cell, .nav-topic-action, .nav-topic-empty, .nav-heading-link, .sidebar-project-link, .sidebar-session-link, .sidebar-session-details, .sidebar-session-menu, .sidebar-add-session, .sidebar-archives > *, .sg-tool-heading, .sg-tool-group-heading, .sg-session-link, .sg-session-info, .git-commit-row):active {
+      opacity: 0.55;
+    }
+  }
+}
+
+/*
+ * Down at once, back gently: a control's own transitions play when the finger leaves. Unlayered, to
+ * outrank the transition utilities.
+ */
+@media (hover: none), (pointer: coarse) {
+  :is(button, a[href], summary, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='option'], [role='menuitem']):active {
+    transition-duration: 0s;
+  }
+  /* Rows of a list wait a moment, as in the system's own: each swipe would flash the row it starts on. */
+  :is(.list-line, .list-row, .tile, .sidebar-session, .sidebar-project-link, .nav-topic-toggle, .sg-tool-heading, .sg-tool-group-heading, [data-tree-entry], [data-card-tile], [role='treeitem'], .git-commit-row):active {
+    transition-duration: 0s;
+    transition-delay: 70ms;
+  }
+}
+
+/*
+ * No ring after a finger (lib/focus-ring.ts): the button that gets focus back from a closed layer
+ * would keep one. A field still shows it is being typed in.
+ */
+:root[data-touched] :focus-visible:not(input, textarea, select, [contenteditable]) {
+  outline: none;
+}
+
+/*
+ * Menus grow from what opened them and go back to it. Touch only: with a mouse a menu is there at
+ * once, as in the system's own.
+ */
+@media (pointer: coarse) {
+  .sg-menu {
+    transform-origin: var(--radix-popper-transform-origin);
+  }
+  .sg-menu[data-state='open'] {
+    animation: sg-menu-in 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  .sg-menu[data-state='closed'] {
+    animation: sg-menu-out 0.13s ease-in forwards;
+  }
+}
+@keyframes sg-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+@keyframes sg-menu-out {
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+/*
+ * iOS shows no scroll bar at rest: a menu longer than its room could end on a whole row and look
+ * complete. Its foot fades while more rows follow; without a scroll, the timeline is idle and
+ * nothing shows.
+ */
+@media (pointer: coarse) {
+  .sg-menu[role='menu']::after {
+    content: '';
+    position: sticky;
+    bottom: -0.25rem;
+    display: block;
+    height: 2.5rem;
+    margin: -2.5rem -0.25rem 0;
+    background: linear-gradient(to top, var(--sg-surface) 10%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    animation: sg-menu-more linear;
+    animation-timeline: scroll();
+  }
+}
+@keyframes sg-menu-more {
+  0%,
+  85% {
+    opacity: 1;
+  }
+}
+
+/* A card taken off the board, and put back flat. */
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  .sg-card-lifted {
+    animation: sg-card-lift 0.18s ease-out;
+    transition: rotate 0.18s ease-out, box-shadow 0.18s ease-out;
+  }
+  .sg-card-landing .sg-card-lifted {
+    rotate: 0deg;
+    box-shadow: none;
+  }
+}
+@keyframes sg-card-lift {
+  from {
+    rotate: 0deg;
+    box-shadow: none;
+  }
+}
+
+/* The name of a held icon (ui/Tooltip.tsx), over everything, and nothing to touch. */
+.sg-held-name {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 200;
+  max-width: min(22rem, calc(100vw - 1rem));
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--sg-line-strong);
+  border-radius: 0.625rem;
+  color: var(--sg-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.8;
+  transition: opacity 0.14s ease-in, scale 0.14s ease-in;
+}
+.sg-held-name[data-open] {
+  opacity: 1;
+  scale: 1;
+  transition: opacity 0.12s ease-out, scale 0.22s cubic-bezier(0.2, 1.2, 0.35, 1);
+}

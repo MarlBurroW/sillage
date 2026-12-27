@@ -8,11 +8,13 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { fingerOn } from './checks/touch.mjs'
 
 // The panel terminal end to end, against a real server, shells and MCP server: typing, renaming,
 // the directory a `cd` reaches, search, text size, theme colours, reconnecting without stray
 // characters, a bell in a hidden tab (tab marker and notification), sending a selection to the
-// composer, a localhost link opening Preview, the touch key bar on a phone, the size shared between
+// composer, a localhost link opening Preview, the touch key bar on a phone, a finger that scrolls,
+// flings and selects there, the size shared between
 // devices, and a server restart followed by a relaunch in the same tab. Text is read from the DOM
 // renderer (WebGL disabled); a last pass renders with WebGL (llvmpipe) for the screenshots.
 // Screenshots go to TERMINAL_SHOTS or a temporary directory.
@@ -298,6 +300,8 @@ try {
   const phoneContext = await newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
   const phone = await phoneContext.newPage()
   await phone.goto(`${base}/p/${project.id}/c/${conversation.id}`)
+  // Over the conversation, the panel waits to be asked for.
+  await phone.getByRole('button', { name: 'Ouvrir le panneau' }).tap()
   await phone.getByRole('button', { name: 'Terminaux', exact: true }).click()
   await phone.getByRole('button', { name: /^build/ }).click()
   await waitForScreen(phone, /marker-42/, 'phone shows the same terminal')
@@ -312,6 +316,58 @@ try {
   await typeLine(phone, 'echo after-interrupt-key')
   await waitForScreen(phone, /^after-interrupt-key$/m, 'interrupt key')
   await phone.screenshot({ path: join(shots, 'phone-keys.png') })
+
+  // A finger: the history follows it and glides on once it lifts, without opening the keyboard.
+  await typeLine(phone, 'seq 1 400')
+  await waitForScreen(phone, /^400$/m, 'a long output')
+  await phone.evaluate(() => document.activeElement.blur())
+  const finger = await fingerOn(phone)
+  const surface = await phone.locator('.sg-terminal').filter({ visible: true }).boundingBox()
+  const middle = surface.x + surface.width / 2
+  const lastNumber = async () => Number((await screen(phone)).match(/^\d+$/gm)?.at(-1))
+  await finger.down([middle, surface.y + 60])
+  await finger.move([middle, surface.y + 300])
+  await delay(100)
+  const dragged = await lastNumber()
+  assert.ok(dragged < 400 && dragged > 370, `the text follows the finger: ${dragged}`)
+  await finger.up()
+  await finger.fling([middle, surface.y + 60], [middle, surface.y + 300], { ms: 130 })
+  await delay(2000)
+  const flung = await lastNumber()
+  assert.ok(flung < dragged - (400 - dragged) - 5, `a flung one glides past the finger's own way: ${dragged} -> ${flung}`)
+  assert.equal(await phone.evaluate(() => document.activeElement.matches('.xterm-helper-textarea')), false, 'scrolling opens no keyboard')
+  await phone.getByRole('button', { name: 'Revenir à la fin' }).tap()
+  await waitForScreen(phone, /^400$/m, 'back to the end')
+  await phone.touchscreen.tap(middle, surface.y + 200)
+  assert.equal(await phone.evaluate(() => document.activeElement.matches('.xterm-helper-textarea')), true, 'a tap types')
+
+  // Held on a word: it is selected, with what to do with it, and nothing is pasted.
+  await phoneContext.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await phone.evaluate(() => navigator.clipboard.writeText('echo pasted-blindly'))
+  await typeLine(phone, 'clear; echo held /tmp/some/path.txt word')
+  await waitForScreen(phone, /^held \/tmp/m, 'a path on screen')
+  await finger.hold(phone.locator('.xterm-rows > div').filter({ visible: true, hasText: /^held/ }).locator('span').first())
+  const bar = phone.getByRole('toolbar', { name: 'Sélection' })
+  await bar.getByRole('button', { name: 'Copier' }).tap()
+  await delay(200)
+  assert.match(await phone.evaluate(() => navigator.clipboard.readText()), /^(held|\/tmp\/some\/path\.txt|word)$/)
+  await bar.waitFor({ state: 'detached' })
+  assert.doesNotMatch(await screen(phone), /pasted-blindly/)
+
+  // A full-screen program scrolls itself, by the wheel it understands.
+  await typeLine(phone, 'seq 1 500 | less')
+  await waitForScreen(phone, /^1$/m, 'less')
+  await finger.down([middle, surface.y + 300])
+  await finger.move([middle, surface.y + 100])
+  await delay(100)
+  await finger.up()
+  await delay(500)
+  const firstOf = Number((await screen(phone)).match(/^\d+$/m)?.[0])
+  assert.ok(firstOf > 4, `less scrolled to ${firstOf}`)
+  await phone.keyboard.press('q')
+  // What the restart below must find again.
+  await typeLine(phone, 'clear; echo hello-term; echo marker-$((40+2))')
+  await waitForScreen(phone, /^marker-42$/m, 'the screen as it was')
   await page.getByRole('button', { name: /^Adapter à cette fenêtre/ }).waitFor({ timeout: 5000 })
   await page.screenshot({ path: join(shots, 'desktop-after-phone.png') })
   await page.getByRole('button', { name: /^Adapter à cette fenêtre/ }).click()

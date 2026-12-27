@@ -78,7 +78,7 @@ async function mount(page) {
       const current = task(state.workflow, state.done)
       const background = state.done ? [] : [{ ...current, kind: current.kind }]
       const wide = window.innerWidth >= 600
-      return React.createElement('main', { className: 'flex h-dvh gap-3 p-3', style: { flexDirection: wide ? 'row' : 'column' } },
+      return React.createElement('main', { className: 'flex gap-3 p-3', style: { height: '100dvh', flexDirection: wide ? 'row' : 'column' } },
         React.createElement('div', { id: 'thread', className: 'min-w-0 flex-1' },
           React.createElement(WorkflowTasksContext.Provider, { value: new Map([['call-wf', current]]) },
             React.createElement(ChatThread, { rows: buildRows([item], null, false), conversationId: 'fixture', mayCollapseTools: false }))),

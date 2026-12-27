@@ -1,7 +1,8 @@
 import { Bookmark, BookmarkCheck, BookmarkPlus, FlaskConical, Settings2 } from 'lucide-react'
 import type { BenchmarkDto, BenchmarkPresetDto } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
-import { Menu, MenuItem, MenuLabel, MenuSeparator, cx } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Menu, MenuItem, MenuLabel, MenuSeparator, ScreenButton, cx } from '../ui'
 import { TooltipButton } from '../ui/Tooltip'
 import { presetSummary } from './PresetDialogs'
 
@@ -26,12 +27,15 @@ export function PresetsMenu({ presets, benchmarks, loaded, updateBlocked, onLoad
   onManage: () => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const recent = (benchmarks ?? []).slice(0, RECENT_BENCHMARKS)
   return (
     <Menu
       align="end"
       scrollable
-      trigger={
+      trigger={phone ? (
+        <ScreenButton label={t('benchmark.preset.menu')} data-presets-menu>{loaded ? <BookmarkCheck className="text-accent" /> : <Bookmark />}</ScreenButton>
+      ) : (
         <TooltipButton
           type="button"
           title={t('benchmark.preset.menuHint')}
@@ -45,7 +49,7 @@ export function PresetsMenu({ presets, benchmarks, loaded, updateBlocked, onLoad
           {loaded ? <BookmarkCheck size={15} className="text-accent" /> : <Bookmark size={15} />}
           <span className="max-sm:sr-only">{t('benchmark.preset.menu')}</span>
         </TooltipButton>
-      }
+      )}
     >
       <MenuLabel>{t('benchmark.preset.saved')}</MenuLabel>
       {presets?.length ? presets.map((preset) => (

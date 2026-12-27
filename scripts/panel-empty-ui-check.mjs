@@ -115,14 +115,25 @@ try {
       if (mode === 'expanded') await panel.getByRole('button', { name: 'Afficher par-dessus la conversation', exact: true }).click()
       if (mode === 'fullscreen') await panel.getByRole('button', { name: 'Afficher l’IDE en plein écran', exact: true }).click()
       for (const tab of ['Fichiers', 'Git', 'Historique', 'Terminaux', 'Actions', 'Agents et tâches de fond', 'MCP']) {
-        await rail.getByRole('button', { name: tab, exact: true }).click()
+        const slot = rail.getByRole('button', { name: tab, exact: true })
+        if (viewport.width === 1440 || await slot.count() > 0) await slot.click()
+        else {
+          await rail.getByRole('button', { name: 'Plus', exact: true }).click()
+          await page.getByRole('dialog').getByRole('button', { name: tab, exact: true }).click()
+          await page.locator('.sg-sheet').waitFor({ state: 'detached' })
+        }
+        // A phone never shows an editor with nothing in it: the tree is there instead.
+        if (viewport.width !== 1440 && tab === 'Fichiers') {
+          await panel.locator('[data-tree-path]:visible').first().waitFor()
+          continue
+        }
         const empty = panel.locator('[data-panel-empty]:visible')
         await empty.waitFor()
         await page.waitForTimeout(250)
         const geometry = await empty.evaluate((el) => {
           const box = el.getBoundingClientRect()
           const content = el.firstElementChild.getBoundingClientRect()
-          const pane = el.closest('[data-panel="workspace"]').querySelector('header').getBoundingClientRect()
+          const pane = [...el.closest('[data-panel="workspace"]').querySelectorAll('header')].find((node) => node.checkVisibility()).getBoundingClientRect()
           return {
             dx: content.x + content.width / 2 - (box.x + box.width / 2),
             dy: content.y + content.height / 2 - (box.y + box.height / 2),

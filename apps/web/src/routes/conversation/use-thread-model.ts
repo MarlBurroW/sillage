@@ -116,7 +116,8 @@ export function useConversationSignals({
     () => (config ? appliedPermissionLabel(config, stream.appliedConfig, t) : null),
     [config, stream.appliedConfig, t],
   )
-  const signals = useMemo(
+  // Shared while equal: a reply being written changes the lists they come from, not what they say.
+  const signals = useStructuralSharing(useMemo(
     () =>
       buildSignals({
         status: stream.status,
@@ -138,7 +139,7 @@ export function useConversationSignals({
       pendingPermission,
       now,
     ],
-  )
+  ))
 
   return { billingAccount, signals }
 }

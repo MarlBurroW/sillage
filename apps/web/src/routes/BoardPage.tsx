@@ -2,18 +2,12 @@ import { PageLoading, PageLoadError, PageNotFound } from '../components/PageLoad
 import {
   DndContext,
   DragOverlay,
-  KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
-  pointerWithin,
-  rectIntersection,
+  defaultDropAnimationSideEffects,
   useDroppable,
-  useSensor,
-  useSensors,
-  type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type DropAnimation,
 } from '@dnd-kit/core'
 import {
   SortableContext,
@@ -21,12 +15,14 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import { ArrowDownUp, Check, ChevronDown, ChevronRight, Folder, LayoutGrid, ListChecks, Minus, Play, Plus, Search, Settings2, Tag, X } from 'lucide-react'
-import { Suspense, useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { getEventCoordinates } from '@dnd-kit/utilities'
+import { ArrowDownUp, Check, ChevronDown, ChevronRight, Folder, LayoutGrid, ListChecks, Minus, PanelRight, Play, Plus, Search, Settings2, Tag, X } from 'lucide-react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { CARD_CLOSED_COLUMNS, CARD_COLUMNS, newConversationPath, type BoardLinkDto, type BoardOrder, type CardColumn, type CardDto } from '@sillage/protocol'
+import { CARD_CLOSED_COLUMNS, CARD_COLUMNS, newConversationPath, type BoardLinkDto, type CardColumn, type CardDto } from '@sillage/protocol'
 import { BoardLinkDialog } from '../components/board/BoardLinkDialog'
+import { collisionDetection, columnOf, isGitHubCard, layoutOf, matchesCard, matchesTags, tabColumn, targetColumn, type CardSource, type Layout } from '../components/board/board-layout'
 import { CardTagsDialog } from '../components/board/CardTagsDialog'
 import { useCardTags } from '../lib/card-tags'
 import { useTopics } from '../lib/topics'
@@ -34,48 +30,33 @@ import { TopicMark } from '../components/TopicMark'
 import { GitHubMark } from '../components/board/GitHubMark'
 import { NewCardDialog } from '../components/board/NewCardDialog'
 import { CardPanel } from '../components/board/CardPanel'
-import { MobileNavigationButton } from '../components/MobileNavigation'
+import { BoardScreen } from '../components/phone/BoardScreen'
 import { CardTile } from '../components/board/CardTile'
 import { CardLaunch } from '../components/board/CardLaunch'
 import { TooltipButton } from '../components/ui/Tooltip'
 import { COLUMN_DOTS, columnLabel } from '../components/board/columns'
-import { Button, IconButton, InfoHint, Menu, MenuCheckboxItem, MenuItem, MenuSeparator, cx } from '../components/ui'
+import { Button, ContextMenuItem, ContextMenuSeparator, IconButton, InfoHint, Menu, MenuCheckboxItem, MenuItem, MenuLabel, MenuSeparator, cx } from '../components/ui'
 import { CardRefContext } from '../lib/card-refs'
 import { useBoardOrder } from '../lib/user-settings'
 import { useBoardLink } from '../lib/board-link'
 import { useCards, useCreateCard, useReorderCards, type CardColumnOrder } from '../lib/cards'
+import { dragSurface, useDragSensors } from '../lib/drag-sensors'
+import { haptic } from '../lib/haptics'
 import { translateError, useTranslate } from '../lib/i18n'
-import { PANEL_TRANSITION_MS, usePanelPresence } from '../lib/panel'
+import { PANEL_LINGER_MS, usePanelPresence } from '../lib/panel'
+import { useOverlayHistory } from '../lib/overlay-history'
 import { useProjects } from '../lib/projects'
 import { useRememberProjectView } from '../lib/project-view'
-import { useMediaQuery } from '../lib/viewport'
+import { useScrollMemory } from '../lib/scroll-memory'
+import { useViewMemory } from '../lib/view-memory'
+import { keyboardIsOpen, useMediaQuery, usePhoneLayout } from '../lib/viewport'
+import { fieldAttributes } from '../lib/field-kind'
 import { ActionsLauncher } from '../components/actions/ActionsLauncher'
 import { PanelToggle } from '../components/panel/PanelToggle'
-
-/** Same breakpoint as the shell: beyond it, sidebar and columns fit side by side. */
-const WIDE = '(min-width: 768px)'
 
 const SidePanel = lazyWithReload(() =>
   import('../components/panel/SidePanel').then((m) => ({ default: m.SidePanel })),
 )
-
-/** Card ordering per column, the representation used during dragging. */
-type Layout = Map<CardColumn, string[]>
-
-/** Sort a column by the chosen order, with card number breaking ties. */
-const ORDERINGS: Record<BoardOrder, (a: CardDto, b: CardDto) => number> = {
-  manual: (a, b) => a.position - b.position,
-  recent: (a, b) => b.columnEnteredAt - a.columnEnteredAt || b.number - a.number,
-  oldest: (a, b) => a.columnEnteredAt - b.columnEnteredAt || a.number - b.number,
-}
-
-function layoutOf(cards: CardDto[], order: BoardOrder): Layout {
-  const grouped: Layout = new Map(CARD_COLUMNS.map((column) => [column, []]))
-  for (const card of [...cards].sort(ORDERINGS[order])) {
-    grouped.get(card.column)?.push(card.id)
-  }
-  return grouped
-}
 
 /**
  * A click on empty board space closes the card drawer. Cards switch the drawer instead;
@@ -85,44 +66,14 @@ function isEmptyBoardClick(target: EventTarget): boolean {
   return target instanceof Element && !target.closest('button, a, input, textarea, select, label, [data-card-tile], [role="menu"]')
 }
 
-function columnOf(layout: Layout, cardId: string): CardColumn | undefined {
-  for (const [column, ids] of layout) {
-    if (ids.includes(cardId)) return column
-  }
-  return undefined
-}
+/** How long a held card rests on a tab before that column opens under it. */
+const TAB_DWELL_MS = 500
 
-/**
- * What the pointer hovers over, falling back to rectangle overlap.
- *
- * `pointerWithin` is most accurate over a target but returns nothing between columns, making
- * dragging feel dead in gutters. The fallback retains a target in those gaps.
- */
-const collisionDetection: CollisionDetection = (args) => {
-  const under = pointerWithin(args)
-  return under.length > 0 ? under : rectIntersection(args)
-}
-
-/** Column targeted by a hover: either a card or the column background. */
-function targetColumn(layout: Layout, overId: string): CardColumn | undefined {
-  if (CARD_COLUMNS.includes(overId as CardColumn)) return overId as CardColumn
-  return columnOf(layout, overId)
-}
-
-/** Card origin for connected-board filtering. Detached cards are local. */
-type CardSource = 'all' | 'local' | 'github'
-const isGitHubCard = (card: CardDto) => card.external !== null && !card.external.detached
-
-/** Selected tags narrow the board to cards carrying any of them. */
-const matchesTags = (card: CardDto, tags: Set<string>) => tags.size === 0 || card.tags.some((tag) => tags.has(tag.id))
-
-function matchesCard(card: CardDto, query: string): boolean {
-  // `#18` finds card 18 and, on connected boards, issue 18: both numbers are cited.
-  if (query.startsWith('#')) {
-    const digits = query.slice(1)
-    return String(card.number).startsWith(digits) || (card.external !== null && String(card.external.number).startsWith(digits))
-  }
-  return `${card.number} ${card.title} ${card.description}`.toLocaleLowerCase().includes(query)
+/** A finger sees its card land where it goes; the mouse, which hides nothing, has it there at once. */
+const LANDING: DropAnimation = {
+  duration: 200,
+  easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+  sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: '0' } }, className: { dragOverlay: 'sg-card-landing' } }),
 }
 
 export function BoardPage() {
@@ -130,7 +81,9 @@ export function BoardPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const t = useTranslate()
-  const wide = useMediaQuery(WIDE)
+  const phone = usePhoneLayout()
+  const touch = useMediaQuery('(pointer: coarse)')
+  const still = useMediaQuery('(prefers-reduced-motion: reduce)')
   const panel = usePanelPresence()
 
   const { data: projects, isPending: projectsPending, refetch: reloadProjects } = useProjects()
@@ -142,18 +95,22 @@ export function BoardPage() {
 
   useRememberProjectView(projectId, 'board')
 
-  const [query, setQuery] = useState('')
+  // The column on a phone, the search and the filters stay with the board: a card's session and back,
+  // or the app closed in between, is the same review going on. Completed work shows at first, since
+  // hiding it conceals half the picture; the graveyard can be collapsed when it grows long.
+  const [view, setView] = useViewMemory(`board:${projectId ?? ''}`, {
+    query: '', source: 'all' as CardSource, tags: [] as readonly string[], column: 'todo' as CardColumn, closedShown: true as boolean,
+  })
+  const { query, source, column: visibleColumn, closedShown: showClosed } = view
+  const setVisibleColumn = (column: CardColumn) => setView({ column })
   const [creating, setCreating] = useState(false)
   const [linking, setLinking] = useState(false)
-  const [source, setSource] = useState<CardSource>('all')
-  const [tagFilter, setTagFilter] = useState<Set<string>>(() => new Set())
   const [managingTags, setManagingTags] = useState(false)
   const { data: tagCatalog } = useCardTags(projectId)
-  // The filter belongs to one board, and a tag deleted or merged meanwhile no longer filters.
-  useEffect(() => setTagFilter(new Set()), [projectId])
+  // A tag deleted or merged meanwhile no longer filters.
   const activeTags = useMemo(
-    () => new Set([...tagFilter].filter((id) => !tagCatalog || tagCatalog.tags.some((tag) => tag.id === id))),
-    [tagFilter, tagCatalog],
+    () => new Set(view.tags.filter((id) => !tagCatalog || tagCatalog.tags.some((tag) => tag.id === id))),
+    [view.tags, tagCatalog],
   )
   // One topic at a time, kept in the address: a topic's menu in the session list opens its cards here.
   const { data: topics } = useTopics(projectId)
@@ -174,19 +131,28 @@ export function BoardPage() {
   const matches = (card: CardDto) =>
     matchesCard(card, search) && (from === 'all' || (from === 'github') === isGitHubCard(card)) && matchesTags(card, activeTags) && matchesTopic(card)
   const filtering = Boolean(search) || from !== 'all' || activeTags.size > 0 || activeTopic !== null
-  const [visibleColumn, setVisibleColumn] = useState<CardColumn>('todo')
-  /**
-   * Visible initially: the board shows project progress, and hiding completed work conceals
-   * half the picture. Collapsing remains available when the graveyard grows long.
-   */
-  const [showClosed, setShowClosed] = useState(true)
   /**
    * Layout during dragging; null at rest.
    *
    * Dragging must be visible before release: without this state, cards remain invisible in the
    * target column until dropped, making the gesture blind.
    */
-  const [dragging, setDragging] = useState<{ id: string; layout: Layout } | null>(null)
+  const [dragging, setDragging] = useState<{ id: string; layout: Layout; from: CardColumn } | null>(null)
+  /** The order just dropped, until the cards carry it: the card would flash back where it came from. */
+  const [dropped, setDropped] = useState<Layout | null>(null)
+  useEffect(() => setDropped(null), [cards])
+  /** The tab a card is held over, and the point of the card the finger holds. */
+  const [overTab, setOverTab] = useState<CardColumn | null>(null)
+  const [heldAt, setHeldAt] = useState('center')
+  // Resting on a tab opens its column, as folders do under a dragged file.
+  useEffect(() => {
+    if (!overTab) return
+    const timer = setTimeout(() => {
+      haptic('select')
+      setView({ column: overTab })
+    }, TAB_DWELL_MS)
+    return () => clearTimeout(timer)
+  }, [overTab, setView])
   /**
    * Cards picked for a grouped launch. Modifier clicks pick on desktop; the selection mode lets
    * touch screens, which have no modifiers, pick with plain taps.
@@ -197,20 +163,14 @@ export function BoardPage() {
     setPicked(new Set())
     setSelecting(false)
   }, [projectId])
-  const sensors = useSensors(
-    // Movement threshold keeps a card click a click.
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    // Long press, otherwise dragging would steal column scrolling.
-    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  )
+  const sensors = useDragSensors({ keyboard: sortableKeyboardCoordinates })
 
   const byId = useMemo(
     () => new Map((cards ?? []).map((card) => [card.id, card])),
     [cards],
   )
   const settled = useMemo(() => layoutOf(cards ?? [], order), [cards, order])
-  const layout = dragging?.layout ?? settled
+  const layout = dragging?.layout ?? dropped ?? settled
 
   const project = projects?.find((entry) => entry.id === projectId)
   const held = dragging ? (byId.get(dragging.id) ?? null) : null
@@ -249,7 +209,7 @@ export function BoardPage() {
       setLingering(openCard)
       return
     }
-    const timer = setTimeout(() => setLingering(null), PANEL_TRANSITION_MS)
+    const timer = setTimeout(() => setLingering(null), PANEL_LINGER_MS)
     return () => clearTimeout(timer)
   }, [openCard])
 
@@ -259,9 +219,27 @@ export function BoardPage() {
     else next.set('carte', String(number))
     setParams(next, { replace: true })
   }
+  useOverlayHistory(openCard !== null, () => showCard(null))
 
   const onDragStart = (event: DragStartEvent) => {
-    setDragging({ id: String(event.active.id), layout: settled })
+    const id = String(event.active.id)
+    setDragging({ id, layout: settled, from: columnOf(settled, id) ?? visibleColumn })
+  }
+
+  /** Lets go of the card without moving it, from the column it was taken in. */
+  const cancelDrag = () => {
+    if (dragging) setVisibleColumn(dragging.from)
+    setDragging(null)
+    setOverTab(null)
+  }
+
+  /** Same end of the column as a card dropped on its background. */
+  const moveCard = (card: CardDto, column: CardColumn) => {
+    const manual = layoutOf(cards ?? [], 'manual')
+    reorder.mutate([
+      { column: card.column, ids: (manual.get(card.column) ?? []).filter((id) => id !== card.id) },
+      { column, ids: [...(manual.get(column) ?? []), card.id] },
+    ])
   }
 
   /**
@@ -272,6 +250,10 @@ export function BoardPage() {
    */
   const onDragOver = (event: DragOverEvent) => {
     const { active, over } = event
+    setOverTab((over && tabColumn(String(over.id))) ?? null)
+    const box = active.rect.current.initial
+    const finger = event.activatorEvent ? getEventCoordinates(event.activatorEvent) : null
+    if (box && finger) setHeldAt(`${finger.x - box.left}px ${finger.y - box.top}px`)
     if (!over || !dragging) return
 
     const cardId = String(active.id)
@@ -288,14 +270,16 @@ export function BoardPage() {
     const at = target.indexOf(String(over.id))
     target.splice(at === -1 ? target.length : at, 0, cardId)
     next.set(to, target)
-    setDragging({ id: cardId, layout: next })
+    setDragging({ ...dragging, layout: next })
   }
 
   const onDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
     const snapshot = dragging
+    // Out of the board, or on the tab of the column it never left.
+    if (!snapshot || !over || tabColumn(String(over.id)) === snapshot.from) return cancelDrag()
     setDragging(null)
-    if (!snapshot || !over) return
+    setOverTab(null)
 
     const cardId = String(active.id)
     const column = columnOf(snapshot.layout, cardId)
@@ -303,7 +287,7 @@ export function BoardPage() {
 
     const ids = snapshot.layout.get(column) ?? []
     const from = ids.indexOf(cardId)
-    const to = CARD_COLUMNS.includes(String(over.id) as CardColumn)
+    const to = CARD_COLUMNS.includes(String(over.id) as CardColumn) || tabColumn(String(over.id))
       ? ids.length - 1
       : ids.indexOf(String(over.id))
     // Arrival-sorted columns cannot be manually reordered: only moves between
@@ -321,7 +305,9 @@ export function BoardPage() {
         changed.push({ column: key, ids: after })
       }
     }
-    if (changed.length > 0) reorder.mutate(changed)
+    if (changed.length === 0) return
+    setDropped(new Map(snapshot.layout).set(column, ordered))
+    reorder.mutate(changed)
   }
 
   if (!projectId) return null
@@ -330,11 +316,128 @@ export function BoardPage() {
   // Before the cards: a missing project's board answers 404, which no retry will fix.
   if (!project) return <PageNotFound title={t('project.notFound')} />
   if (isPending) return <PageLoading label={t('board.loading')} />
-  if (isError && !cards) return <div role="alert" className="p-6"><p>{t('board.loadError')}</p><Button onClick={() => void refetch()}>{t('agent.install.retry')}</Button></div>
+  if (isError && !cards) return <PageLoadError retry={() => refetch()} />
+
+  const cardsOf = (column: CardColumn) => (layout.get(column) ?? [])
+    .map((id) => byId.get(id))
+    .filter((card): card is CardDto => card !== undefined && matches(card))
+  const searchFor = (value: string) => {
+    setView({ query: value })
+    if (!phone || !value.trim()) return
+    // One column at a time: the first with an answer comes to the reader.
+    const matching = (cards ?? []).filter((card) => matchesCard(card, value.trim().toLocaleLowerCase()))
+    if (!matching.some((card) => card.column === visibleColumn) && matching[0]) setVisibleColumn(matching[0].column)
+  }
+  /** What holding a card offers, where there is no pointer. */
+  const cardMenu = (card: CardDto, launch?: () => void) => (
+    <>
+      <ContextMenuItem icon={<PanelRight size={14} />} onSelect={() => showCard(card.number)}>{t('board.card.open')}</ContextMenuItem>
+      {/* Closed work is rarely restarted from the board; its page still offers it. */}
+      {launch && !CARD_CLOSED_COLUMNS.includes(card.column) ? <ContextMenuItem icon={<Play size={14} />} onSelect={launch}>{t('board.card.launch')}</ContextMenuItem> : null}
+      <ContextMenuItem icon={picked.has(card.id) ? <X size={14} /> : <ListChecks size={14} />} onSelect={() => togglePick(card)}>
+        {t(picked.has(card.id) ? 'board.card.unselect' : 'board.select.toggle')}
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      <MenuLabel>{t('board.card.moveTo')}</MenuLabel>
+      {CARD_COLUMNS.filter((column) => column !== card.column).map((column) => (
+        <ContextMenuItem key={column} icon={<span className="grid size-[14px] place-items-center"><span className={cx('size-2 rounded-full', COLUMN_DOTS[column])} /></span>} onSelect={() => moveCard(card, column)}>
+          {columnLabel(column)}
+        </ContextMenuItem>
+      ))}
+    </>
+  )
+  const dnd = {
+    sensors,
+    // Neither `closestCenter` nor `closestCorners`: columns are large targets and
+    // cards small ones; comparing centers makes columns win even when the pointer
+    // is directly over a card.
+    collisionDetection,
+    onDragStart,
+    onDragOver,
+    onDragEnd,
+    onDragCancel: cancelDrag,
+  }
+  const landing = touch && !still ? LANDING : null
+
+  /** Windows and panels over the board, whatever its form. */
+  const layers = (
+    <>
+      <CardTagsDialog projectId={projectId} canConfigure={project.isOwner} open={managingTags} onClose={() => setManagingTags(false)} />
+      {linkState ? (
+        <BoardLinkDialog projectId={projectId} project={project} state={linkState} canEdit={project.isOwner} open={linking} onClose={() => setLinking(false)} />
+      ) : null}
+      <NewCardDialog projectId={projectId} link={link} topicId={shownTopic?.id ?? null} column={phone ? visibleColumn : undefined} open={creating} onClose={() => setCreating(false)} onCreated={(card) => {
+        setCreating(false); setView({ query: '', column: card.column }); showCard(card.number)
+      }} />
+      {lingering ? (
+        <CardRefContext.Provider value={projectId}>
+        <CardPanel
+          key={lingering.id}
+          card={lingering}
+          projectId={projectId}
+          link={link}
+          open={openCard !== null}
+          onClose={() => showCard(null)}
+          onSelectCard={showCard}
+        />
+        </CardRefContext.Provider>
+      ) : null}
+
+      {panel.mounted ? (
+        <Suspense fallback={null}>
+          <SidePanel projectId={projectId} open={panel.open} />
+        </Suspense>
+      ) : null}
+    </>
+  )
+
+  if (phone) {
+    return (
+      <div className="relative h-full overflow-clip">
+        <BoardScreen
+          project={project}
+          link={link}
+          linkState={linkState}
+          // Three useful tabs are better than five: the exit columns come once they hold something,
+          // or while a card could go there.
+          columns={CARD_COLUMNS.map((column) => ({ column, cards: cardsOf(column) }))
+            .filter(({ column, cards: inside }) => inside.length > 0 || dragging || column === visibleColumn || !CARD_CLOSED_COLUMNS.includes(column))}
+          column={visibleColumn}
+          onColumn={setVisibleColumn}
+          counts={{
+            source: (value) => (cards ?? []).filter((card) => value === 'all' || (value === 'github') === isGitHubCard(card)).length,
+            topic: (value) => (cards ?? []).filter((card) => value === null || (value === 'none' ? card.topicId === null : card.topicId === value)).length,
+          }}
+          filters={{
+            query, search: searchFor, source: from, setSource: (value) => setView({ source: value }),
+            tags: activeTags, setTags: (ids) => setView({ tags: ids }), topic: activeTopic, setTopic: setTopicFilter, on: filtering,
+          }}
+          tags={tagCatalog?.tags ?? []}
+          topics={topics ?? []}
+          order={order}
+          setOrder={setOrder}
+          picking={{ on: picking, cards: pickedCards, has: (card) => picked.has(card.id), toggle: togglePick, start: () => setSelecting(true), stop: stopPicking }}
+          held={held}
+          landing={landing}
+          overTab={overTab}
+          heldAt={heldAt}
+          dnd={dnd}
+          menuOf={cardMenu}
+          moveFailed={reorder.isError}
+          onOpenCard={(card) => showCard(card.number)}
+          onCreate={() => setCreating(true)}
+          onLink={() => setLinking(true)}
+          onManageTags={() => setManagingTags(true)}
+          onRefresh={() => refetch()}
+        />
+        {layers}
+      </div>
+    )
+  }
 
   const open = CARD_COLUMNS.filter((column) => !CARD_CLOSED_COLUMNS.includes(column))
   const hasClosed = CARD_CLOSED_COLUMNS.some((column) => (layout.get(column) ?? []).length > 0)
-  const shown = wide ? [...open, ...(showClosed || filtering ? CARD_CLOSED_COLUMNS.filter((column) => column !== 'abandoned' || (layout.get(column)?.length ?? 0) > 0) : [])] : [visibleColumn]
+  const shown = [...open, ...(showClosed || filtering ? CARD_CLOSED_COLUMNS.filter((column) => column !== 'abandoned' || (layout.get(column)?.length ?? 0) > 0) : [])]
 
   return (
     // `h-full`, not `flex-1`: the shell container scrolls and therefore imposes
@@ -349,7 +452,6 @@ export function BoardPage() {
          */}
         <header className="flex shrink-0 items-start gap-3 border-b border-line py-4 pr-1 pl-5">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-            <MobileNavigationButton />
             <div className="min-w-0"><p className="truncate text-xs text-ink-faint">{project.name}</p><h1 className="text-xl font-semibold tracking-tight">{t('project.board.title')}</h1></div>
             <span className="rounded-full bg-surface-high px-1.5 py-0.5 text-[0.6875rem] text-ink-faint">
               {t('board.cardCount', { count: (cards ?? []).length })}
@@ -368,16 +470,16 @@ export function BoardPage() {
                 {link.lastError ? <span className="size-1.5 rounded-full bg-caution" aria-hidden /> : null}
               </Button>
             ) : linkState && project.isOwner ? (
-              <Button variant="ghost" size="sm" icon={<GitHubMark size={14} />} onClick={() => setLinking(true)}>
+              <Button variant="ghost" size="sm" icon={<GitHubMark size={14} />} aria-label={t('board.github.connect')} onClick={() => setLinking(true)}>
                 <span className="hidden lg:inline">{t('board.github.connect')}</span>
               </Button>
             ) : null}
-            {wide && hasClosed ? (
+            {hasClosed ? (
               <Button
                 variant="ghost"
                 size="sm"
                 icon={showClosed ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                onClick={() => setShowClosed((value) => !value)}
+                onClick={() => setView({ closedShown: !showClosed })}
               >
                 {t('board.closed')}
               </Button>
@@ -411,14 +513,7 @@ export function BoardPage() {
         <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-5 py-3">
           <div className="flex min-w-48 flex-1 items-center gap-2 rounded-lg border border-line bg-sunken px-3 sm:max-w-sm">
             <Search size={15} className="shrink-0 text-ink-faint" />
-            <input type="search" value={query} onChange={(event) => {
-              const value = event.target.value
-              setQuery(value)
-              if (!wide && value.trim()) {
-                const matching = (cards ?? []).filter((card) => matchesCard(card, value.trim().toLocaleLowerCase()))
-                if (!matching.some((card) => card.column === visibleColumn) && matching[0]) setVisibleColumn(matching[0].column)
-              }
-            }} aria-label={t('board.search')}
+            <input {...fieldAttributes('search')} type="search" value={query} onChange={(event) => searchFor(event.target.value)} aria-label={t('board.search')}
               placeholder={t('board.search')} className="min-h-10 min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-ink-faint" />
           </div>
           {link ? (
@@ -429,7 +524,7 @@ export function BoardPage() {
                   type="button"
                   role="radio"
                   aria-checked={source === value}
-                  onClick={() => setSource(value)}
+                  onClick={() => setView({ source: value })}
                   className={cx(
                     'flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors pointer-coarse:min-h-11',
                     source === value ? 'surface text-ink shadow-sm' : 'text-ink-faint hover:text-ink',
@@ -483,12 +578,7 @@ export function BoardPage() {
             }
           >
             {(tagCatalog?.tags ?? []).map((tag) => (
-              <MenuCheckboxItem key={tag.id} checked={activeTags.has(tag.id)} onCheckedChange={(checked) => setTagFilter((current) => {
-                const next = new Set(current)
-                if (checked) next.add(tag.id)
-                else next.delete(tag.id)
-                return next
-              })}>
+              <MenuCheckboxItem key={tag.id} checked={activeTags.has(tag.id)} onCheckedChange={(checked) => setView({ tags: [...[...activeTags].filter((id) => id !== tag.id), ...(checked ? [tag.id] : [])] })}>
                 <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
                 <span className="min-w-0 flex-1 truncate">{tag.name}</span>
                 <span className="text-xs text-ink-faint">{tag.cardCount}</span>
@@ -496,7 +586,7 @@ export function BoardPage() {
             ))}
             {(tagCatalog?.tags.length ?? 0) === 0 ? <p className="px-2.5 py-2 text-sm text-ink-faint">{t('board.tags.none')}</p> : null}
             <MenuSeparator />
-            {activeTags.size > 0 ? <MenuItem icon={<X size={14} />} onSelect={() => setTagFilter(new Set())}>{t('board.tags.clearFilter')}</MenuItem> : null}
+            {activeTags.size > 0 ? <MenuItem icon={<X size={14} />} onSelect={() => setView({ tags: [] })}>{t('board.tags.clearFilter')}</MenuItem> : null}
             <MenuItem icon={<Settings2 size={14} />} onSelect={() => setManagingTags(true)}>{t('board.tags.manage')}</MenuItem>
           </Menu>
           <Menu
@@ -528,46 +618,9 @@ export function BoardPage() {
           {reorder.isError ? <p role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.moveError')}</p> : null}
         </div>
         {filtering && !(cards ?? []).some(matches) ? <p role="status" className="px-5 pt-4 text-sm text-ink-faint">{t('board.noResults')}</p> : null}
-        {!wide ? (
-          <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-2 py-1.5">
-            {CARD_COLUMNS.map((column) => {
-              const count = (layout.get(column) ?? []).filter((id) => { const card = byId.get(id); return card && matches(card) }).length
-              // On touch screens, offer exit columns only when they contain something:
-              // three useful tabs are better than five.
-              if (count === 0 && CARD_CLOSED_COLUMNS.includes(column)) return null
-              return (
-                <button
-                  key={column}
-                  type="button"
-                  onClick={() => setVisibleColumn(column)}
-                  aria-pressed={column === visibleColumn}
-                  className={cx(
-                    'flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                    column === visibleColumn
-                      ? 'bg-accent-wash text-accent'
-                      : 'text-ink-faint hover:text-ink',
-                  )}
-                >
-                  {columnLabel(column)}
-                  <span className="text-[0.6875rem] opacity-70">{count}</span>
-                </button>
-              )
-            })}
-          </nav>
-        ) : null}
-
-        <DndContext
-          sensors={sensors}
-          // Neither `closestCenter` nor `closestCorners`: columns are large targets and
-          // cards small ones; comparing centers makes columns win even when the pointer
-          // is directly over a card.
-          collisionDetection={collisionDetection}
-          onDragStart={onDragStart}
-          onDragOver={onDragOver}
-          onDragEnd={onDragEnd}
-          onDragCancel={() => setDragging(null)}
-        >
+        <DndContext {...dnd}>
           <div
+            ref={dragSurface}
             className="flex min-h-0 flex-1 gap-4 overflow-x-auto p-3 md:p-5"
             // Clicking outside closes the drawer like leaving a window. The keyboard already
             // has Escape; on phones the drawer fills the screen.
@@ -579,9 +632,7 @@ export function BoardPage() {
               <BoardColumn
                 key={column}
                 column={column}
-                cards={(layout.get(column) ?? [])
-                  .map((id) => byId.get(id))
-                  .filter((card): card is CardDto => card !== undefined && matches(card))}
+                cards={cardsOf(column)}
                 filtered={filtering}
                 topicId={shownTopic?.id ?? null}
                 projectId={projectId}
@@ -590,6 +641,7 @@ export function BoardPage() {
                 showArrival={order !== 'manual'}
                 picked={picked}
                 picking={picking}
+                menuOf={touch ? cardMenu : undefined}
                 onOpenCard={(card, event) => {
                   if (picking || (event && (event.shiftKey || event.metaKey || event.ctrlKey))) togglePick(card)
                   else showCard(card.number)
@@ -602,8 +654,8 @@ export function BoardPage() {
            * The card follows the pointer rather than deforming in place: without an overlay,
            * dragging shows only a hole at the origin, not the held card.
            */}
-          <DragOverlay dropAnimation={null}>
-            {held ? <CardTile card={held} overlay /> : null}
+          <DragOverlay dropAnimation={landing}>
+            {held ? <CardTile card={held} overlay actions={!picking && !CARD_CLOSED_COLUMNS.includes(held.column)} showTopic={!shownTopic} showArrival={order !== 'manual'} /> : null}
           </DragOverlay>
         </DndContext>
 
@@ -628,32 +680,7 @@ export function BoardPage() {
         ) : null}
       </div>
 
-      <CardTagsDialog projectId={projectId} canConfigure={project.isOwner} open={managingTags} onClose={() => setManagingTags(false)} />
-      {linkState ? (
-        <BoardLinkDialog projectId={projectId} project={project} state={linkState} canEdit={project.isOwner} open={linking} onClose={() => setLinking(false)} />
-      ) : null}
-      <NewCardDialog projectId={projectId} link={link} topicId={shownTopic?.id ?? null} open={creating} onClose={() => setCreating(false)} onCreated={(card) => {
-        setCreating(false); setQuery(''); setVisibleColumn(card.column); showCard(card.number)
-      }} />
-      {lingering ? (
-        <CardRefContext.Provider value={projectId}>
-        <CardPanel
-          key={lingering.id}
-          card={lingering}
-          projectId={projectId}
-          link={link}
-          open={openCard !== null}
-          onClose={() => showCard(null)}
-          onSelectCard={showCard}
-        />
-        </CardRefContext.Provider>
-      ) : null}
-
-      {panel.mounted ? (
-        <Suspense fallback={null}>
-          <SidePanel projectId={projectId} open={panel.open} />
-        </Suspense>
-      ) : null}
+      {layers}
     </div>
   )
 }
@@ -670,6 +697,7 @@ function BoardColumn({
   showArrival,
   picked,
   picking,
+  menuOf,
 }: {
   column: CardColumn
   filtered: boolean
@@ -682,6 +710,8 @@ function BoardColumn({
   openNumber: number | null
   picked: Set<string>
   picking: boolean
+  /** Entries of a card's menu, on screens where it is held rather than clicked. */
+  menuOf: ((card: CardDto) => ReactNode) | undefined
   /** The click event, absent for cards just created, tells a modifier click (pick) from an open. */
   onOpenCard: (card: CardDto, event?: MouseEvent) => void
 }) {
@@ -692,6 +722,9 @@ function BoardColumn({
   // The column itself is a drop target: otherwise an empty column has no card
   // to hover over and cannot receive anything.
   const { setNodeRef, isOver } = useDroppable({ id: column, disabled: filtered })
+  const list = useRef<HTMLDivElement | null>(null)
+  const attach = useCallback((node: HTMLDivElement | null) => { list.current = node; setNodeRef(node) }, [setNodeRef])
+  useScrollMemory(list, `board:${projectId}:${column}`, 'always')
 
   const submit = () => {
     const value = title.trim()
@@ -717,11 +750,11 @@ function BoardColumn({
       </header>
 
       <div
-        ref={setNodeRef}
+        ref={attach}
         className={cx(
           // Minimum height even when empty: a two-pixel strip is not a target
           // that can be aimed at with a pointer.
-          'flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto rounded-md px-2 pb-2 transition-colors',
+          'scroll-y flex min-h-24 flex-1 flex-col gap-2 rounded-md px-2 pb-2 transition-colors',
           isOver && 'bg-accent-wash/40',
         )}
       >
@@ -735,8 +768,11 @@ function BoardColumn({
               aria-label={t('board.card.title')}
               placeholder={t('board.card.new.placeholder')}
               onChange={(event) => setTitle(event.target.value)}
+              enterKeyHint="done"
               onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey) {
+                // A title is one line: Return adds the card on touch too, where iOS reports Shift
+                // whenever its keyboard is about to write a capital.
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing && (!event.shiftKey || keyboardIsOpen())) {
                   event.preventDefault()
                   submit()
                 }
@@ -786,6 +822,7 @@ function BoardColumn({
               showArrival={showArrival}
               showTopic={topicId === null}
               picked={picked.has(card.id)}
+              menu={menuOf?.(card)}
               // Closed work is rarely restarted from the board; the card's drawer still offers it.
               actions={picking || CARD_CLOSED_COLUMNS.includes(column) ? undefined : (
                 <CardLaunch

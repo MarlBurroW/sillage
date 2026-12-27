@@ -40,7 +40,7 @@ For Claude Code, OpenCode (2.x), Antigravity and Copilot, a draft in the project
 
 ## Send, queue and steer
 
-Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. While the agent works you can keep writing:
+Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. With the on-screen keyboard of a phone or a tablet, <kbd>Enter</kbd> adds a line and the button sends; pull the thread down or tap beside a message to put the keyboard away. While the agent works you can keep writing:
 
 - **Queue**: click **After this turn** or press <kbd>Enter</kbd>. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under **Message queue**.
 - **Steer**: click **Now** to send a message during the current turn. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click **Steer now, without waiting for the turn to end**.
@@ -52,6 +52,8 @@ Claude Code, Codex, OpenCode and Grok Build accept instructions during a turn. G
 After a restart, a message whose delivery could not be confirmed shows **Delivery unconfirmed** (or **Delivery paused**). Use **Resume delivery** or **Resend message** to deliver it; resending may make the agent act twice on the same request.
 
 The same happens when the CLI stops answering. If it has not taken a message after 5 minutes, start included, Sillage stops it, says so in the thread and keeps the message in the queue; the next message starts a fresh CLI. A steer not acknowledged within 90 seconds stays in the queue the same way, and the turn goes on.
+
+Your message shows in the thread at once. If the server cannot be reached, it reads **Will leave as soon as Sillage answers** and leaves by itself when Sillage is back within ten minutes; past that, or when it is refused, it reads **Not sent**, with **Send again** and **Discard this message**. If you are elsewhere by then, a notification says so and opens the conversation. What you have not sent yet stays in the composer when you close Sillage, on this device.
 
 Press <kbd>↑</kbd> in an empty composer to recall your earlier messages, <kbd>↓</kbd> to go forward. Writing in an archived conversation unarchives it.
 
@@ -95,7 +97,7 @@ On a local desktop, click a PDF, Word, PowerPoint or Excel link to see **Open wi
 
 ## Keep your conversations tidy
 
-In a project's column, point at a conversation and click the `…` button (**Conversation actions**), or right-click it:
+In a project's column, point at a conversation and click the `…` button (**Conversation actions**), or right-click it. On a touch screen, hold a finger on it:
 
 - **Rename**, or double-click the title. A name you set is never replaced by the agent's suggestion.
 - **Add to favorites**, to find it under **Favorites** in Activity.

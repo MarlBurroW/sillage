@@ -95,40 +95,48 @@ try {
       const board = `${base}/p/${project.id}/board`
       await page.goto(`${board}?carte=1`)
       const section = page.getByRole('region', { name: 'Relations', exact: true })
-      await section.waitFor()
+      // On a phone the card has no empty section: a line at its end opens the form, in a sheet.
+      const phone = size === 'phone'
+      const add = page.getByRole('button', { name: 'Ajouter une relation', exact: true })
+      const form = phone ? page.getByRole('dialog', { name: 'Ajouter une relation' }) : section
+      const empty = () => phone ? section.waitFor({ state: 'detached' }) : section.getByText('Aucune relation pour le moment.', { exact: true }).waitFor()
+      // The phone writes the kind and the column of the other card on one line.
+      const kind = label => phone ? section.getByText(new RegExp(`^${label} · `)) : section.getByText(label, { exact: true })
+      await add.waitFor()
       // Create each relationship type from the ticket without editing its description.
       for (const [target, label] of [[2, 'Bloque'], [3, 'Est lié à'], [4, 'Est un doublon de'], [5, 'Contient la sous-carte'], [6, 'Remplace']]) {
-        await section.getByRole('button', { name: 'Ajouter une relation', exact: true }).click()
-        await section.getByRole('combobox', { name: 'Cette carte…' }).click()
+        await add.click()
+        await form.getByRole('combobox', { name: 'Cette carte…' }).click()
         await page.getByRole('option', { name: label, exact: true }).click()
-        await section.getByLabel('Chercher une carte', { exact: true }).fill(`#${target}`)
-        await section.getByRole('list', { name: 'Cartes correspondantes' }).getByRole('button', { name: new RegExp(`^#${target} `) }).click()
-        await section.getByRole('button', { name: 'Ajouter le lien', exact: true }).click()
-        await section.getByRole('button', { name: 'Ajouter une relation', exact: true }).waitFor()
-        await section.getByText(label, { exact: true }).waitFor()
+        await form.getByLabel('Chercher une carte', { exact: true }).fill(`#${target}`)
+        await form.getByRole('list', { name: 'Cartes correspondantes' }).getByRole('button', { name: new RegExp(`^#${target} `) }).click()
+        await form.getByRole('button', { name: 'Ajouter le lien', exact: true }).click()
+        if (phone) await form.waitFor({ state: 'detached' })
+        await add.waitFor()
+        await kind(label).waitFor()
       }
       await section.scrollIntoViewIfNeeded()
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
       await page.screenshot({ path: `/var/tmp/sillage-relations-${profile}-${size}.png` })
       await section.getByRole('button', { name: new RegExp(`#2 ${card(2).title}`) }).click()
       await page.waitForURL(/carte=2$/)
-      await section.getByText('Est bloqué par', { exact: true }).waitFor()
+      await kind('Est bloqué par').waitFor()
       // Delete from the inverse direction, then check the source card.
       await section.getByRole('button', { name: 'Retirer le lien avec #1', exact: true }).click()
-      await section.getByText('Aucune relation pour le moment.', { exact: true }).waitFor()
+      await empty()
       await page.goto(`${board}?carte=1`)
-      await section.getByText('Est lié à', { exact: true }).waitFor()
-      assert.equal(await section.getByText('Bloque', { exact: true }).count(), 0)
+      await kind('Est lié à').waitFor()
+      assert.equal(await kind('Bloque').count(), 0)
       for (const target of [3, 4, 5, 6]) {
         await section.getByRole('button', { name: `Retirer le lien avec #${target}`, exact: true }).click()
         await section.getByRole('button', { name: `Retirer le lien avec #${target}`, exact: true }).waitFor({ state: 'detached' })
       }
-      await section.getByText('Aucune relation pour le moment.', { exact: true }).waitFor()
+      await empty()
       // Title search also works, and cancel writes nothing.
-      await section.getByRole('button', { name: 'Ajouter une relation', exact: true }).click()
-      await section.getByLabel('Chercher une carte', { exact: true }).fill('offline')
-      await section.getByRole('list', { name: 'Cartes correspondantes' }).getByRole('button', { name: /Offline caching/ }).waitFor()
-      await section.getByRole('button', { name: 'Annuler', exact: true }).click()
+      await add.click()
+      await form.getByLabel('Chercher une carte', { exact: true }).fill('offline')
+      await form.getByRole('list', { name: 'Cartes correspondantes' }).getByRole('button', { name: /Offline caching/ }).waitFor()
+      await form.getByRole('button', { name: 'Annuler', exact: true }).click()
       assert.deepEqual(await (await context.request.get(`${base}/api/cards/${card(1).id}/relations`)).json(), [])
       assert.deepEqual(errors, [])
       await context.close()

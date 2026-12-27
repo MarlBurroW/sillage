@@ -6,6 +6,9 @@ import { sumLines, useCheckpointFileDiff } from '../../../lib/checkpoints'
 import { parseUnifiedDiff } from '../../../lib/diff'
 import { useTranslate } from '../../../lib/i18n'
 import { DiffHunks } from '../../DiffHunks'
+import { ChangedFileLine, DiffNote } from '../../phone/ChangedFile'
+import { DiffSheet } from '../../phone/DiffSheet'
+import { PanelPage, usePhonePanel } from '../../phone/PanelPage'
 import { Button, IconButton, cx } from '../../ui'
 import { CHANGE_KINDS, splitPath } from './change-kind'
 import { useGitPane } from './context'
@@ -33,10 +36,12 @@ export function TurnChangesView({
 }) {
   const t = useTranslate()
   const { added, removed } = sumLines(checkpoint)
+  const phone = usePhonePanel() !== null
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="surface sticky top-0 z-10 flex items-center gap-1.5 border-b border-line px-2.5 py-1.5">
+    <PanelPage title={t('checkpoint.view.title')} detail={label ? <span className="truncate" title={label}>{label}</span> : null}>
+    <div className="flex min-h-0 flex-1 flex-col phone:overflow-y-auto phone:overscroll-contain">
+      {phone ? null : <div className="surface sticky top-0 z-10 flex items-center gap-1.5 border-b border-line px-2.5 py-1.5">
         <span className="min-w-0 flex-1">
           <span className="block text-[0.6875rem] font-semibold tracking-wide text-ink-faint uppercase">
             {t('checkpoint.view.title')}
@@ -50,7 +55,7 @@ export function TurnChangesView({
         <IconButton label={t('checkpoint.view.close')} size="sm" onClick={onClose}>
           <X size={14} />
         </IconButton>
-      </div>
+      </div>}
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line/60 px-2.5 py-1.5 text-[0.6875rem] text-ink-faint">
         <span>
@@ -72,7 +77,9 @@ export function TurnChangesView({
         <p className="px-2.5 py-2 text-xs text-ink-faint">{t('checkpoint.view.empty')}</p>
       ) : null}
 
-      {checkpoint.files.map((file) => (
+      {checkpoint.files.map((file) => phone ? (
+        <PhoneFileRow key={`${file.path}\0${file.oldPath ?? ''}`} conversationId={conversationId} checkpointKey={checkpoint.key} file={file} />
+      ) : (
         <FileRow key={`${file.path}\0${file.oldPath ?? ''}`} conversationId={conversationId} checkpointKey={checkpoint.key} file={file} />
       ))}
 
@@ -87,6 +94,28 @@ export function TurnChangesView({
         </div>
       ) : null}
     </div>
+    </PanelPage>
+  )
+}
+
+/** On a phone, a row whose diff takes the screen. */
+function PhoneFileRow({ conversationId, checkpointKey, file }: { conversationId: string; checkpointKey: string; file: CheckpointFile }) {
+  const [open, setOpen] = useState(false)
+  return <>
+    <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" data-path={file.path} className="git-file px-3.5"><ChangedFileLine file={file} /></button>
+    {open ? <TurnDiffSheet conversationId={conversationId} checkpointKey={checkpointKey} file={file} onClose={() => setOpen(false)} /> : null}
+  </>
+}
+
+function TurnDiffSheet({ conversationId, checkpointKey, file, onClose }: { conversationId: string; checkpointKey: string; file: CheckpointFile; onClose: () => void }) {
+  const t = useTranslate()
+  const { openFile } = useGitPane()
+  const { data, error, isPending } = useCheckpointFileDiff(conversationId, checkpointKey, file.path, file.oldPath, true)
+  const parsed = useMemo(() => (data ? (parseUnifiedDiff(data.patch)[0] ?? null) : null), [data])
+  return (
+    <DiffSheet path={file.path} hunks={parsed?.hunks ?? []} onClose={onClose} citable
+      note={<DiffNote loading={isPending} error={error} empty={data !== undefined && !parsed?.hunks.length} binary={parsed?.status === 'binary'} truncated={data?.truncated} />}
+      footer={openFile && file.kind !== 'deleted' ? <Button variant="secondary" className="w-full" onClick={() => { onClose(); openFile(file.path) }}>{t('git.changes.open')}</Button> : undefined} />
   )
 }
 

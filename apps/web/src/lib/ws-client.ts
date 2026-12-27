@@ -10,6 +10,7 @@ import {
   type InAppNotification,
   type NotificationKind,
   type NotificationRecordRef,
+  type SessionDoing,
 } from '@sillage/protocol'
 import { decodeScope, encodeScope, type WorkspaceScope } from './workspace-scope'
 
@@ -50,6 +51,8 @@ export interface StatusUpdate {
 
 export interface StatusWatcher {
   onStatus(update: StatusUpdate): void
+  /** What a session is at changed: the call under way, or what it asked. */
+  onDoing(conversationId: string, doing: SessionDoing | null): void
   /**
    * Socket restored after a disconnect. Transitions during the outage were not pushed to anyone:
    * reload displayed data from its source.
@@ -70,6 +73,16 @@ const MAX_BACKOFF_MS = 15_000
  * statuses may be stale during this time, while a false positive only costs a reconnect.
  */
 const PROBE_TIMEOUT_MS = 3_000
+
+/**
+ * How long the socket may be missing, in front of someone, before the interface says so. Phones cut
+ * the sockets of an app in the background: each return would otherwise open on an error, over in
+ * the time it takes to read it.
+ */
+const REACHABLE_GRACE_MS = 2_500
+
+/** Away this long, a phone has most likely killed the socket without a word: replace it unasked. */
+const PRESUMED_DEAD_MS = 10_000
 
 /** After this delay, `resync` yields even without a socket: the server is unreachable. */
 const RESYNC_TIMEOUT_MS = 5_000
@@ -98,6 +111,10 @@ class WsClient {
   private readonly highlightListeners = new Set<(highlight: InterfaceHighlightMessage) => void>()
   private readonly chimeListeners = new Set<(kind: NotificationKind, conversationId: string | null) => void>()
   private readonly connectionListeners = new Set<(connected: boolean) => void>()
+  private readonly reachableListeners = new Set<() => void>()
+  private hasServer = true
+  private graceTimer: number | null = null
+  private hiddenAt: number | null = null
   /** This device's push subscription, sent to the server with visibility state. */
   private pushEndpoint: string | null = null
   /**
@@ -136,7 +153,9 @@ class WsClient {
     window.addEventListener('pageshow', wake)
     document.addEventListener('resume', wake)
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') wake()
+      if (document.visibilityState === 'visible') this.comeBack()
+      else this.hiddenAt = Date.now()
+      this.watchReachable()
       this.sendPresence()
     })
     window.addEventListener('pagehide', () => this.sendPresence(false))
@@ -212,6 +231,52 @@ class WsClient {
   onConnection(listener: (connected: boolean) => void): () => void {
     this.connectionListeners.add(listener)
     return () => this.connectionListeners.delete(listener)
+  }
+
+  /**
+   * Whether the server can be counted on, for the interface to say: a connection being replaced is
+   * nothing to report. `connected` is the socket itself, for what must happen as it opens.
+   */
+  get reachable(): boolean {
+    return this.hasServer
+  }
+
+  readonly onReachable = (listener: () => void): (() => void) => {
+    this.reachableListeners.add(listener)
+    return () => this.reachableListeners.delete(listener)
+  }
+
+  /** Something the person did could not leave: they are told now, not at the end of the grace. */
+  reportUnreachable(): void {
+    if (!this.isOpen) this.setReachable(false)
+  }
+
+  private setReachable(reachable: boolean): void {
+    if (reachable === this.hasServer) return
+    this.hasServer = reachable
+    for (const listener of this.reachableListeners) listener()
+  }
+
+  /** The grace counts only time spent in front of the page: nobody waits on a hidden one. */
+  private watchReachable(): void {
+    if (this.isOpen) this.setReachable(true)
+    if (this.isOpen || document.visibilityState !== 'visible') {
+      if (this.graceTimer !== null) clearTimeout(this.graceTimer)
+      this.graceTimer = null
+    } else if (this.hasServer) {
+      this.graceTimer ??= window.setTimeout(() => {
+        this.graceTimer = null
+        this.setReachable(false)
+      }, REACHABLE_GRACE_MS)
+    }
+  }
+
+  /** Back in front of someone. A computer keeps its sockets in the background; a phone does not. */
+  private comeBack(): void {
+    const away = this.hiddenAt === null ? 0 : Date.now() - this.hiddenAt
+    this.hiddenAt = null
+    if (!this.idle && this.isOpen && away > PRESUMED_DEAD_MS && window.matchMedia?.('(pointer: coarse)').matches) this.recycle()
+    else this.check()
   }
 
   /** No subscribers remain: there is no need to keep or reconnect the socket. */
@@ -354,6 +419,7 @@ class WsClient {
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const socket = new WebSocket(`${protocol}//${location.host}/api/ws`)
     this.socket = socket
+    this.watchReachable()
 
     socket.onopen = () => {
       this.reconnectAttempts = 0
@@ -460,6 +526,11 @@ class WsClient {
       for (const watcher of this.statusWatchers) watcher.onStatus(update)
     }
 
+    if (message.t === 'doing') {
+      for (const watcher of this.statusWatchers) watcher.onDoing(message.conversationId, message.doing)
+      return
+    }
+
     const listeners = this.listeners.get(message.conversationId)
     if (!listeners) return
 
@@ -491,6 +562,7 @@ class WsClient {
   }
 
   private broadcastConnection(connected: boolean): void {
+    this.watchReachable()
     for (const listener of this.connectionListeners) listener(connected)
     for (const listeners of this.listeners.values()) {
       for (const listener of listeners) listener.onConnectionChange(connected)

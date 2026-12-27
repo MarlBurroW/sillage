@@ -1,14 +1,15 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import type { ProjectDto } from '@sillage/protocol'
-import { GitBranch, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react'
+import { GitBranch, Plus, Search, SlidersHorizontal, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { activityTone, type ActivityCounts } from '../../lib/activity'
 import { useTranslate } from '../../lib/i18n'
 import type { RailProjects } from '../../lib/rail-projects'
 import { scoreMatch } from '../../lib/search'
-import { useMediaQuery } from '../../lib/viewport'
+import { useMediaQuery, usePhoneLayout } from '../../lib/viewport'
+import { fieldAttributes } from '../../lib/field-kind'
 import { ProjectMark } from '../ProjectMark'
 import { Button, IconButton, Segmented, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { RailToggle } from './RailToggle'
 import { countsLabel } from './shared'
 
@@ -34,14 +35,11 @@ interface ProjectsProps {
 export function ProjectsDialog({ open, onOpenChange, ...projects }: ProjectsProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
   const leave = (action: () => void) => { onOpenChange(false); action() }
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
-        <Dialog.Content aria-describedby={undefined} data-projects-dialog className="fixed top-[8dvh] left-1/2 z-50 flex max-h-[84dvh] w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-float">
-          <Projects {...projects} onOpenProject={(project) => leave(() => projects.onOpenProject(project))} onCreate={() => leave(projects.onCreate)} onSettings={(project) => leave(() => projects.onSettings(project))} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+      <Sheet.Content size="tall" width="42rem" dirty={false} data-projects-dialog className="max-h-[84dvh]">
+        <Projects {...projects} onOpenProject={(project) => leave(() => projects.onOpenProject(project))} onCreate={() => leave(projects.onCreate)} onSettings={(project) => leave(() => projects.onSettings(project))} />
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 
@@ -54,7 +52,9 @@ function Projects({ projects, rail, currentId, recent, countsOf, onOpenProject, 
   const [keptOnOpen] = useState<ReadonlySet<string>>(() => new Set(rail.kept.map((project) => project.id)))
   const list = useRef<HTMLUListElement>(null)
   const touch = useMediaQuery('(pointer: coarse)')
+  const phone = usePhoneLayout()
 
+  const keptLabel = t(phone ? 'phoneNav.projects.kept' : 'shell.rail.picker.kept')
   const needle = query.trim()
   const visited = (project: ProjectDto) => { const index = recent.indexOf(project.id); return index === -1 ? recent.length : index }
   // The rail's projects in its order, then the others, latest visited first.
@@ -63,18 +63,13 @@ function Projects({ projects, rail, currentId, recent, countsOf, onOpenProject, 
 
   return (
     <>
-      <div className="flex shrink-0 items-start gap-2 px-5 pt-4 pb-3 max-sm:px-4">
-        <div className="min-w-0 flex-1">
-          <Dialog.Title className="flex items-baseline gap-2 text-base font-semibold">{t('shell.projects.heading')}<span className="text-xs font-normal text-ink-faint tabular-nums">{projects.length}</span></Dialog.Title>
-          <p className="mt-0.5 text-xs text-ink-faint max-sm:hidden">{t('shell.projects.hint')}</p>
-        </div>
+      <Sheet.Header title={<>{t('shell.projects.heading')} <span className="text-xs font-normal text-ink-faint tabular-nums">{projects.length}</span></>} hint={t(phone ? 'phoneNav.projects.hint' : 'shell.projects.hint')}>
         <Button size="sm" icon={<Plus size={15} />} onClick={onCreate}>{t('projects.create.title')}</Button>
-        <Dialog.Close asChild><IconButton label={t('common.close')}><X size={16} /></IconButton></Dialog.Close>
-      </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 px-5 pb-3 max-sm:px-4">
+      </Sheet.Header>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-5 py-3 max-md:px-4">
         <div className="flex min-w-48 flex-1 items-center gap-2 rounded-md border border-line bg-sunken px-3 focus-within:border-accent">
           <Search size={15} className="shrink-0 text-ink-faint" />
-          <input autoFocus={!touch} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('shell.switcher.search')} aria-label={t('shell.switcher.search')}
+          <input {...fieldAttributes('search')} enterKeyHint="go" autoFocus={!touch} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('shell.switcher.search')} aria-label={t('shell.switcher.search')}
             className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none pointer-coarse:h-11 pointer-coarse:text-base"
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) return
@@ -85,11 +80,11 @@ function Projects({ projects, rail, currentId, recent, countsOf, onOpenProject, 
         </div>
         <Segmented label={t('shell.projects.filter')} value={filter} onChange={setFilter} options={[
           { value: 'all', label: t('shell.projects.filter.all'), text: t('shell.projects.filter.all') },
-          { value: 'kept', label: t('shell.rail.picker.kept'), text: t('shell.rail.picker.kept') },
+          { value: 'kept', label: keptLabel, text: keptLabel },
           { value: 'others', label: t('shell.projects.filter.others'), text: t('shell.projects.filter.others') },
         ]} />
       </div>
-      <ul ref={list} className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-line p-2" onKeyDown={(event) => {
+      <ul ref={list} className="sg-sheet-body border-t border-line p-2" onKeyDown={(event) => {
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
         const choices = Array.from(list.current?.querySelectorAll<HTMLButtonElement>('[data-project-choice]') ?? [])
         const index = choices.indexOf((event.target as HTMLElement).closest('li')?.querySelector('[data-project-choice]') as HTMLButtonElement)
@@ -127,7 +122,7 @@ function Projects({ projects, rail, currentId, recent, countsOf, onOpenProject, 
           )
         })}
         {shown.length === 0 && <li role="status" className="px-2 py-10 text-center text-sm text-ink-faint">
-          {t(projects.length === 0 ? 'shell.projects.empty' : !needle && filter === 'others' ? 'shell.projects.allKept' : 'shell.switcher.empty')}
+          {t(projects.length === 0 ? 'shell.projects.empty' : !needle && filter === 'others' ? (phone ? 'phoneNav.projects.allKept' : 'shell.projects.allKept') : 'shell.switcher.empty')}
         </li>}
       </ul>
     </>

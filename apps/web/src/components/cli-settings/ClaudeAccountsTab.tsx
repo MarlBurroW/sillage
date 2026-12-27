@@ -1,4 +1,3 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { Gauge, IdCard, KeyRound, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -16,8 +15,8 @@ import {
   Field,
   IconButton,
 } from '../ui'
-import { FormDialog, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
-import { GuidedLogin, HostSignInButton } from '../ClaudeGuidedLogin'
+import { FormDialog, GroupAction, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
+import { GuidedLogin, GuidedLoginDialog, HostSignInButton } from '../ClaudeGuidedLogin'
 import { ApiRequestError } from '../../lib/api'
 import { formatDateTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
@@ -69,7 +68,7 @@ export function ClaudeAccountsTab() {
         title={t('claudeAccounts.existing.title')}
         count={accounts.length}
         hint={<>{t('claudeAccounts.section.description')}<br /><br />{t('claudeAccounts.banner')}</>}
-        action={<Button size="sm" icon={<Plus size={15} />} onClick={() => setAdding(true)}>{t('claudeAccounts.create.open')}</Button>}
+        action={<GroupAction icon={<Plus size={15} />} label={t('claudeAccounts.create.open')} onClick={() => setAdding(true)} />}
       >
         {accounts.length === 0 ? (
           <li><EmptyState icon={<IdCard size={22} />} title={t('claudeAccounts.empty.title')} description={t('claudeAccounts.empty.description')} /></li>
@@ -79,7 +78,7 @@ export function ClaudeAccountsTab() {
       {adding ? (
         <AddAccountDialog onClose={() => setAdding(false)} onGuided={(started) => { setAdding(false); setLogin(started) }} />
       ) : null}
-      {login ? <GuidedLoginDialog initial={login} onClose={() => setLogin(null)} /> : null}
+      {login ? <GuidedLoginDialog title={t('claudeAccounts.guided.title')} login={login} onClose={() => setLogin(null)} /> : null}
     </div>
   )
 }
@@ -187,14 +186,13 @@ function useAddAccountForm({ onCreated, onGuided }: { onCreated: () => void; onG
         <div className="flex flex-col gap-2">
           <Field
             label={t('claudeAccounts.token.label')}
+            kind="token"
             hint={t('claudeAccounts.token.hint')}
             type="password"
             value={token}
             onChange={(event) => setToken(event.target.value)}
             // The browser password manager has nothing to save here.
             autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
             required
           />
           <p className="text-xs text-ink-faint">
@@ -236,21 +234,6 @@ function AddAccountDialog({ onClose, onGuided }: { onClose: () => void; onGuided
  * The guided sign-in of a new account. Only its own Cancel or Close ends it: Cancel also stops
  * the CLI, which a stray click outside would not.
  */
-function GuidedLoginDialog({ initial, onClose }: { initial: ClaudeLoginStatusDto; onClose: () => void }) {
-  const t = useTranslate()
-  return (
-    <Dialog.Root open onOpenChange={() => undefined}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content aria-describedby={undefined} className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[min(34rem,94vw)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg shadow-pop">
-          <Dialog.Title className="sr-only">{t('claudeAccounts.guided.title')}</Dialog.Title>
-          <GuidedLogin initial={initial} onClose={onClose} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  )
-}
-
 /** The add form as a card, for onboarding: the guided sign-in follows in place. */
 export function AddAccountCard({ onClose }: { onClose: () => void }) {
   const t = useTranslate()
@@ -370,13 +353,12 @@ function AccountRow({ account }: { account: ClaudeAccount }) {
         />
         <Field
           label={t('claudeAccounts.token.label')}
+          kind="token"
           hint={t('claudeAccounts.token.replaceHint')}
           type="password"
           value={token}
           onChange={(event) => setToken(event.target.value)}
           autoComplete="off"
-          autoCapitalize="none"
-          autoCorrect="off"
         />
         {errorOf(update.error) ? <Banner>{errorOf(update.error)}</Banner> : null}
       </FormDialog>

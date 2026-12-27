@@ -1,5 +1,5 @@
 ---
-source: 0c2a6109a791
+source: 7db4fdb4c291
 title: Comprendre la consommation de tokens et le coût
 nav: Consommation
 summary: Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.
@@ -55,7 +55,7 @@ Chaque ligne donne {{ui:consumption.col.input}}, {{ui:consumption.col.output}}, 
 
 ## Voir ce qu’une session a coûté
 
-Survole une session dans la colonne de navigation pour ouvrir ses détails, ou clique sur le bouton d’information de sa ligne (la seule façon sur un écran tactile, où il ouvre le même résumé, épinglé). Les détails montrent :
+Survole une session dans la colonne de navigation pour ouvrir ses détails. Sur un écran tactile, garde le doigt posé sur la session et choisis {{ui:shell.conversation.details}}. Les détails montrent :
 
 - **{{ui:shell.preview.cost}}** : le coût équivalent API aux prix publics. Survole le chiffre pour voir les tokens d’entrée, de sortie et en cache.
 - **{{ui:shell.preview.tools}}** : le nombre d’appels d’outils, avec combien ont échoué, et **{{ui:shell.preview.toolsUsed}}** classés en dessous.

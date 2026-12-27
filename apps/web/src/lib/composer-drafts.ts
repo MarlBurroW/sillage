@@ -2,6 +2,7 @@ import { uuidv4 } from './uuid'
 import type { AttachmentDto } from '@sillage/protocol'
 import type { CodeCitation } from './code-citations'
 import type { EntitySpan } from './composer-references'
+import { persistedMap } from './persisted-map'
 
 interface MessageAttempt {
   id: string
@@ -16,10 +17,10 @@ export function messageAttempt(previous: MessageAttempt | undefined, payload: un
 
 /**
  * Message drafts per conversation. The composer remounts by key on conversation changes; without
- * external memory, switching erased entered text and uploaded attachments without warning. Store
- * outside React to survive those unmounts. Deliberately not persisted: attachment IDs refer to
- * uploaded files the server eventually collects as orphans, so restored drafts after restart could
- * reference missing files and fail to send.
+ * external memory, switching erased entered text and uploaded attachments without warning. Kept on
+ * the device too (`persisted-map`): a phone closes an app left in the background, and a message
+ * typed with a thumb must be there days later. An uploaded file does not last as long on the
+ * server, which collects those no message took: `missingAttachments` finds them on return.
  */
 interface ComposerDraft {
   text: string
@@ -37,27 +38,17 @@ interface ComposerDraft {
 
 const EMPTY: ComposerDraft = { text: '', attachments: [], mentions: [], skills: [] }
 
-const drafts = new Map<string, ComposerDraft>()
+const isList = (value: unknown): value is unknown[] => Array.isArray(value)
 
-/** Listeners for `hasUnsentDrafts`, told only when the answer may have changed. */
-const listeners = new Set<() => void>()
-
-/**
- * Whether some conversation holds unsent text or attachments. Drafts live in memory only, so a
- * reload loses them: the update prompt warns before offering one.
- */
-export function hasUnsentDrafts(): boolean {
-  return drafts.size > 0
-}
-
-export function subscribeDrafts(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-function notify(before: boolean): void {
-  if (before !== hasUnsentDrafts()) for (const listener of listeners) listener()
-}
+const drafts = persistedMap<ComposerDraft>('drafts', {
+  maxEntries: 60,
+  maxAge: 90 * 24 * 60 * 60 * 1000,
+  validate: (stored) => {
+    const draft = stored as Partial<ComposerDraft> | null
+    if (typeof draft?.text !== 'string' || !isList(draft.attachments) || !isList(draft.mentions) || !isList(draft.skills)) return null
+    return draft as ComposerDraft
+  },
+})
 
 export function readDraft(key: string): ComposerDraft {
   return drafts.get(key) ?? EMPTY
@@ -66,11 +57,21 @@ export function readDraft(key: string): ComposerDraft {
 export function saveDraft(key: string, draft: ComposerDraft): void {
   // An empty draft is not a draft: retaining it grows the table with every visited conversation and
   // masks fork `initialText`.
-  const before = hasUnsentDrafts()
-  if (draft.text.length === 0 && draft.attachments.length === 0 && !draft.citations?.length) {
-    drafts.delete(key)
-  } else {
-    drafts.set(key, draft)
-  }
-  notify(before)
+  if (draft.text.length === 0 && draft.attachments.length === 0 && !draft.citations?.length) drafts.delete(key)
+  else drafts.set(key, draft)
+}
+
+/**
+ * Files of a draft found again after a restart that the server no longer has. Asked once, for a
+ * draft this run did not write; a server out of reach says nothing of them.
+ */
+export async function missingAttachments(key: string): Promise<string[]> {
+  const draft = drafts.get(key)
+  if (!draft?.attachments.length || !drafts.restored(key)) return []
+  const gone = await Promise.all(draft.attachments.map(({ id }) =>
+    // One byte is enough to know: the file itself may weigh megabytes.
+    fetch(`/api/attachments/${id}`, { credentials: 'same-origin', headers: { range: 'bytes=0-0' }, cache: 'no-store' })
+      .then((response) => { void response.body?.cancel(); return response.status === 404 ? id : null })
+      .catch(() => null)))
+  return gone.filter((id) => id !== null)
 }

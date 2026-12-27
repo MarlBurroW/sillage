@@ -155,13 +155,11 @@ function PathField({ value, onChange }: { value: string; onChange: (value: strin
   return (
     <Field
       label={t('skills.files.path')}
+      kind="code"
       hint={t('skills.files.path.hint')}
       error={value.length > 0 && !validPath(value) ? t('skills.files.path.invalid') : undefined}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      autoCapitalize="none"
-      autoCorrect="off"
-      spellCheck={false}
       className="font-mono"
     />
   )

@@ -1,0 +1,93 @@
+/*
+ * What scrolls, and how it says there is more. `scroll-y` is the one vertical scroller of a screen
+ * (components/ui/ScrollArea.tsx), `edge-fade` a row that scrolls sideways (lib/edge-fade.ts).
+ */
+@layer components {
+  /*
+   * `contain` keeps the end of a list from moving what surrounds it. Only for the scroller of a
+   * page: Chrome applies it even to a box with nothing to scroll, which then swallows the gesture.
+   */
+  .scroll-y {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    /* What its sticky tabs are painted on. */
+    --sticky-ground: var(--sg-canvas);
+  }
+
+  /* A finger needs no bar to pull: the platform shows its own while the list moves. */
+  @media (pointer: coarse) {
+    .scroll-y {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+  }
+
+  /* `--scroll-room` keeps a short tab under tabs already at the top (lib/scroll-memory.ts). */
+  .scroll-content {
+    min-height: calc(100% + var(--scroll-room, 0px));
+  }
+
+  /* The last row clears the home indicator; content still scrolls under it. */
+  .scroll-content::after {
+    content: '';
+    display: block;
+    /* What floats over the end of the list as well: a phone's bottom bar, its round button. */
+    height: calc(var(--sg-safe-bottom) + var(--screen-bottom, 0px) + var(--screen-float, 0px));
+  }
+
+  /*
+   * Only iOS knows this property, and only there does a list bounce, provided there is something
+   * to scroll: a pixel more than the box keeps short ones alive under the finger.
+   */
+  @supports (-webkit-touch-callout: none) {
+    .scroll-y > .scroll-content,
+    [data-thread-scroller] > * {
+      min-height: calc(100% + max(1px, var(--scroll-room, 0px)));
+    }
+  }
+
+  /*
+   * The bar of a page that has one of its own. On a phone, the height and the place of the menu
+   * button are the same everywhere: nothing moves from a page to the next, with a rule under the
+   * bar or tabs.
+   */
+  .page-bar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--header-height);
+    padding: 3px 8px;
+    border-bottom: 1px solid transparent;
+
+    @variant roomy {
+      border-bottom: 0;
+      gap: 12px;
+      padding: 12px 24px;
+    }
+  }
+
+  /*
+   * Tabs that stay in reach while their page scrolls: under the page's own bar when it has one
+   * (`--sticky-top`), out to the edges of the screen (`--page-x`, the page's side padding), on the
+   * colour the page is painted with.
+   */
+  .sticky-tabs {
+    position: sticky;
+    top: var(--sticky-top, 0px);
+    z-index: 10;
+    margin-inline: calc(-1 * var(--page-x, 0px));
+    padding-inline: min(4px, var(--page-x, 0px));
+    background: color-mix(in oklab, var(--sticky-ground, var(--sg-surface)) 88%, transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  .edge-fade {
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-before, 0px), #000 calc(100% - var(--fade-after, 0px)), transparent);
+  }
+}

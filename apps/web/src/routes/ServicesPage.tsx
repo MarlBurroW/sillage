@@ -1,13 +1,14 @@
 import { ProjectSelector } from '../components/ProjectSelector'
 import { conversationPath } from '@sillage/protocol'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpRight, Bot, Play, RefreshCw, RotateCw, Server, Square, SquareTerminal, Unplug, X } from 'lucide-react'
+import { ArrowUpRight, Bot, Check, ListFilter, Play, RefreshCw, RotateCw, Server, Square, SquareTerminal, Unplug, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { ServiceAppAction, ServiceAppDto, ServiceDto, ServicesDto } from '@sillage/protocol'
-import { SupervisionHeader } from '../components/supervision/SupervisionHeader'
+import { ServicesList } from '../components/phone/ServicesList'
+import { SupervisionPage } from '../components/supervision/SupervisionPage'
 import { PortBadge } from '../components/PortBadge'
-import { Badge, Banner, Button, EmptyState, IconButton, InfoHint, Tabs } from '../components/ui'
+import { Badge, Banner, Button, EmptyState, IconButton, InfoHint, Menu, MenuItem, ScreenButton, Tabs } from '../components/ui'
 import { BrowsersList } from '../components/browser/BrowsersList'
 import { useBrowsers } from '../lib/browsers'
 import { api } from '../lib/api'
@@ -16,11 +17,13 @@ import { formatBytes } from '../lib/format'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import { queryKeys } from '../lib/query-keys'
+import { usePhoneLayout } from '../lib/viewport'
 
 type Attributed = Pick<ServiceDto, 'projectId' | 'projectName' | 'conversationId' | 'conversationTitle' | 'origin'>
 
 export function ServicesPage() {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const client = useQueryClient()
   const { data: visibleProjects = [] } = useProjects()
   const [project, setProject] = useState('all')
@@ -41,6 +44,7 @@ export function ServicesPage() {
     onSuccess: () => { void client.invalidateQueries({ queryKey: queryKeys.services.root() }) },
   })
   const scannedAt = query.data?.scannedAt ?? Date.now()
+  const duration = useDuration(scannedAt)
   const services = query.data?.services ?? []
   const apps = query.data?.apps ?? []
   // Project filtering applies to every list, so build it from their union.
@@ -75,20 +79,26 @@ export function ServicesPage() {
   const busy = stop.isPending || control.isPending
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <SupervisionHeader current="services" count={query.data?.supported ? total : undefined}>
-        <InfoHint label={t('common.about', { name: t('services.title') })}>{t('services.description')}</InfoHint>
-        <div className="ml-auto">
-          <IconButton label={t('services.refresh')} disabled={query.isFetching} onClick={() => { void query.refetch() }}>
-            <RefreshCw size={17} />
-          </IconButton>
-        </div>
-      </SupervisionHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
-        <div className="mx-auto flex max-w-5xl flex-col gap-6">
-          <div className="flex sm:justify-end">
-            <ProjectSelector value={project} onChange={setProject} options={options} label={t('apiTokens.projects.label')} className="sm:w-56 sm:shrink-0" />
-          </div>
+    <SupervisionPage current="services" count={query.data?.supported ? total : undefined} onRefresh={() => query.refetch()}
+      info={{
+        label: t('common.about', { name: t('services.title') }),
+        text: phone ? <><span className="block">{t('services.description')}</span><span className="mt-2 block">{t('services.scope')}</span></> : t('services.description'),
+      }}
+      controls={phone ? (options.length > 2 ? (
+        <Menu trigger={<ScreenButton label={t('services.filter')} aria-pressed={project !== 'all'} className={project === 'all' ? undefined : 'text-accent'}><ListFilter /></ScreenButton>}>
+          {options.map((option) => <MenuItem key={option.value} icon={<Check size={16} className={option.value === project ? 'text-accent' : 'invisible'} />} onSelect={() => setProject(option.value)}>{option.label}</MenuItem>)}
+        </Menu>
+      ) : null) : (
+        <IconButton label={t('services.refresh')} disabled={query.isFetching} onClick={() => { void query.refetch() }}>
+          <RefreshCw size={17} />
+        </IconButton>
+      )}>
+        <div className="mx-auto flex max-w-5xl flex-col gap-6 phone:gap-3">
+          {phone ? null : (
+            <div className="flex sm:justify-end">
+              <ProjectSelector value={project} onChange={setProject} options={options} label={t('apiTokens.projects.label')} className="sm:w-56 sm:shrink-0" />
+            </div>
+          )}
           {query.error ? <Banner>{t('services.loadError')} {query.error.message}</Banner> : null}
           {stop.error ? <Banner>{stop.error.message}</Banner> : null}
           {stop.isSuccess ? <Banner tone="info">{t('services.stopRequested')}</Banner> : null}
@@ -100,7 +110,12 @@ export function ServicesPage() {
             {query.isPending ? <p role="status" className="text-sm text-ink-faint">{t('services.loading')}</p>
               : query.data && !query.data.supported ? <EmptyState icon={<Server size={22} />} title={t('services.unsupported')} />
                 : query.data && nothing ? <EmptyState icon={<Server size={22} />} title={t('services.empty')} description={t('services.emptyHint')} />
-                  : query.data ? (
+                  : query.data && phone ? (
+                    <ServicesList apps={filteredApps} launchers={launchers} loose={stray} detached={detached} duration={duration} appState={(state) => APP_STATES[state]} busy={busy}
+                      commandsOf={(launcher) => (byLauncher.get(launcher.pid) ?? []).filter((entry) => entry.kind === 'command')}
+                      helpersOf={(launcher) => (byLauncher.get(launcher.pid) ?? []).filter((entry) => entry.kind === 'helper')}
+                      onApp={(id, action) => control.mutate({ id, action })} onStop={(id) => stop.mutate(id)} />
+                  ) : query.data ? (
                     <>
                       <Section id="services-apps" title={t('services.apps.title')} description={t('services.apps.description')}>
                         {filteredApps.length ? (
@@ -138,13 +153,14 @@ export function ServicesPage() {
                   ) : null}
             </div>}
           </Tabs>
-          <details className="text-xs leading-relaxed text-ink-faint">
-            <summary className="w-fit cursor-pointer hover:text-ink">{t('services.scopeTitle')}</summary>
-            <p className="mt-2 max-w-2xl">{t('services.scope')}</p>
-          </details>
+          {phone ? null : (
+            <details className="text-xs leading-relaxed text-ink-faint">
+              <summary className="w-fit cursor-pointer hover:text-ink">{t('services.scopeTitle')}</summary>
+              <p className="mt-2 max-w-2xl">{t('services.scope')}</p>
+            </details>
+          )}
         </div>
-      </div>
-    </div>
+    </SupervisionPage>
   )
 }
 

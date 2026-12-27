@@ -5,7 +5,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import type { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import { AArrowDown, AArrowUp, Maximize2, MessageSquarePlus, Search } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import '@xterm/xterm/css/xterm.css'
 import { prefillComposer, useComposerAvailable } from '../../lib/composer-ref'
 import { SYSTEM_FONT, fonts, loadFont } from '../../lib/fonts'
@@ -16,9 +16,12 @@ import { TerminalConnection } from '../../lib/terminal-connection'
 import { isWebLink, loopbackTarget } from '../../lib/terminal-links'
 import { terminalFontSize, zoomTerminal } from '../../lib/terminal-prefs'
 import { subscribeTerminalTheme, terminalColors, terminalFontFamily, terminalTheme } from '../../lib/terminal-theme'
+import { usePhonePanel } from '../phone/PanelPage'
 import { IconButton, InfoHint, cx } from '../ui'
 import { TerminalKeys, controlCode } from './terminal/TerminalKeys'
 import { TerminalSearch } from './terminal/TerminalSearch'
+import { BackToEnd, HeldSelection } from './terminal/TouchOverlay'
+import { attachTerminalTouch, type TerminalTouch, type TouchOverlay } from './terminal/touch'
 
 /**
  * Terminal connected to its PTY through a dedicated socket (`lib/terminal-connection.ts`), which
@@ -26,7 +29,8 @@ import { TerminalSearch } from './terminal/TerminalSearch'
  * screen. Copy/paste determines web-shell usability. Ctrl+C must retain SIGINT, the only way to
  * interrupt commands; replacing it with copy would break shells. Copy on selection like PuTTY,
  * with explicit Ctrl+Shift+C; paste using Ctrl+V or right-click. LAN HTTP access lacks
- * navigator.clipboard, so every gesture needs a path independent of it.
+ * navigator.clipboard, so every gesture needs a path independent of it. Fingers have their own
+ * layer (`terminal/touch.ts`).
  */
 
 /** The server PTY follows view size, but not every pixel of a resize gesture. */
@@ -74,6 +78,11 @@ function fenced(text: string): string {
 
 type Status = 'connecting' | 'ready' | 'reconnecting' | 'exited' | 'closed'
 
+/** For the bar of a phone, which holds what the row under the terminal does elsewhere. */
+export interface TerminalViewHandle {
+  search: () => void
+}
+
 export function TerminalView({
   projectId,
   terminalId,
@@ -87,6 +96,7 @@ export function TerminalView({
   onSubmit,
   /** The process ended, or the snapshot says it had: the tab's state is stale. */
   onEnded,
+  ref,
 }: {
   projectId: string
   terminalId: string
@@ -95,8 +105,10 @@ export function TerminalView({
   onBell?: () => void
   onSubmit?: () => void
   onEnded?: () => void
+  ref?: Ref<TerminalViewHandle>
 }) {
   const t = useTranslate()
+  const phone = usePhonePanel() !== null
   const host = useRef<HTMLDivElement>(null)
   const pageVisible = usePageVisible()
   /**
@@ -112,10 +124,12 @@ export function TerminalView({
   const [message, setMessage] = useState<string | null>(null)
   const [hasSelection, setHasSelection] = useState(false)
   const [searching, setSearching] = useState(false)
+  useImperativeHandle(ref, () => ({ search: () => setSearching(true) }), [])
   const [mismatch, setMismatch] = useState(false)
   const [ctrl, setCtrl] = useState(false)
   const [pasting, setPasting] = useState(false)
   const [linkHint, setLinkHint] = useState<{ x: number; y: number; text: string } | null>(null)
+  const [overlay, setOverlay] = useState<TouchOverlay>({ held: null, away: false })
   const ctrlArmed = useRef(false)
   ctrlArmed.current = ctrl
 
@@ -131,6 +145,7 @@ export function TerminalView({
     terminal: Terminal
     connection: TerminalConnection
     search: SearchAddon
+    touch: TerminalTouch
     claim: () => void
     loadRenderer: () => void
     dropRenderer: () => void
@@ -407,14 +422,24 @@ export function TerminalView({
 
     /**
      * Right-click pastes like Windows terminals or PuTTY. Without navigator.clipboard, retain the
-     * browser menu instead of swallowing clicks without action.
+     * browser menu instead of swallowing clicks without action. Android sends the same event for a
+     * held finger, which must never type the clipboard into a shell: it selects (`touch.ts`).
      */
+    let pointer = 'mouse'
+    const onPointerDown = (event: PointerEvent) => { pointer = event.pointerType }
     const onContextMenu = (event: MouseEvent) => {
+      if (pointer === 'touch') {
+        event.preventDefault()
+        return
+      }
       if (!navigator.clipboard) return
       event.preventDefault()
       void navigator.clipboard.readText().then((text) => terminal.paste(text))
     }
+    parent.addEventListener('pointerdown', onPointerDown, true)
     parent.addEventListener('contextmenu', onContextMenu)
+
+    const touch = attachTerminalTouch(terminal, parent, setOverlay)
 
     const refit = () => {
       if (owner) claim()
@@ -499,7 +524,7 @@ export function TerminalView({
       webgl = null
     }
 
-    api.current = { terminal, connection, search, claim, loadRenderer, dropRenderer }
+    api.current = { terminal, connection, search, touch, claim, loadRenderer, dropRenderer }
 
     return () => {
       disposed = true
@@ -510,7 +535,9 @@ export function TerminalView({
       if (timer !== null) window.clearTimeout(timer)
       observer.disconnect()
       parent.removeEventListener('mouseup', onMouseUp)
+      parent.removeEventListener('pointerdown', onPointerDown, true)
       parent.removeEventListener('contextmenu', onContextMenu)
+      touch.dispose()
       terminal.textarea?.removeEventListener('focus', focused)
       for (const handler of queryHandlers) handler.dispose()
       typed.dispose()
@@ -567,6 +594,13 @@ export function TerminalView({
     const selection = api.current?.terminal.getSelection()
     if (selection?.trim()) prefillComposer(fenced(selection))
   }
+  /** Asked for by its button. The browser may refuse to read the clipboard: a field then takes the paste. */
+  const pasteClipboard = () => {
+    const current = api.current
+    current?.touch.dismiss()
+    if (!navigator.clipboard?.readText) return setPasting(true)
+    navigator.clipboard.readText().then((text) => current?.terminal.paste(text), () => setPasting(true))
+  }
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
@@ -584,7 +618,6 @@ export function TerminalView({
       ) : null}
 
       <div className="relative min-h-0 min-w-0 flex-1">
-        {/* sg-terminal restores text selection disabled by shell dragging; without it copying is impossible. */}
         <div ref={host} className="sg-terminal absolute inset-0 overflow-hidden bg-sunken p-1.5" />
         {searching && api.current ? (
           <TerminalSearch
@@ -603,8 +636,13 @@ export function TerminalView({
             {linkHint.text}
           </span>
         ) : null}
-        {mismatch && status !== 'closed' ? (
-          <div className="absolute right-3 bottom-2 z-10">
+        {overlay.held && api.current ? (
+          <HeldSelection held={overlay.held} touch={api.current.touch} onCopy={copyScreen} onPaste={pasteClipboard}
+            onSend={composer ? () => { sendSelection(); api.current?.touch.dismiss() } : undefined} />
+        ) : null}
+        <div className="pointer-events-none absolute right-3 bottom-2 z-10 flex flex-col items-end gap-2 *:pointer-events-auto">
+          {overlay.away && !overlay.held ? <BackToEnd onClick={() => api.current?.touch.toEnd()} /> : null}
+          {mismatch && status !== 'closed' ? (
             <IconButton
               label={t('terminal.fit')}
               size="sm"
@@ -613,8 +651,8 @@ export function TerminalView({
             >
               <Maximize2 size={13} />
             </IconButton>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
 
       {pasting ? (
@@ -636,7 +674,8 @@ export function TerminalView({
         onCopy={copyScreen}
       />
 
-      <div className="flex shrink-0 items-center gap-0.5 border-t border-line px-1 py-0.5">
+      {/* The keys and the tabs of the panel are enough bars for a phone: these are in its « ⋯ ». */}
+      {phone ? null : <div className="flex shrink-0 items-center gap-0.5 border-t border-line px-1 py-0.5">
         <InfoHint label={t('terminal.shortcuts.label')} size={13}>
           <ul className="flex flex-col gap-1 text-xs">
             {(['copy', 'paste', 'interrupt', 'search', 'zoom', 'links'] as const).map((item) => (
@@ -659,7 +698,7 @@ export function TerminalView({
         <IconButton label={t('terminal.zoom.in')} size="sm" onClick={() => zoomTerminal(1)}>
           <AArrowUp size={14} />
         </IconButton>
-      </div>
+      </div>}
     </div>
   )
 }

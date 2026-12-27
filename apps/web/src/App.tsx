@@ -1,82 +1,95 @@
 import { useTranslate } from './lib/i18n'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { lazyWithReload } from './lib/lazy-reload'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { AppRouter } from './components/AppRouter'
 import { AppShell } from './components/AppShell'
+import { lazyPage, PageRoutes, usePagesAtRest } from './components/LazyPage'
 import { PageNotFound } from './components/PageLoading'
+import { DiscussionsScreen } from './components/phone/DiscussionsScreen'
+import { PhoneList } from './components/phone/PhoneList'
+import { ProjectsScreen } from './components/phone/ProjectsScreen'
 import { dismissBootMark } from './lib/boot-mark'
+import { ServerUnreachable } from './components/ServerUnreachable'
 import { useInstance } from './lib/instance'
+import { openAccount } from './lib/persisted-map'
+import { queryKeys } from './lib/query-keys'
 import { useCurrentUser } from './lib/session'
+import { useAnswered } from './lib/use-answered'
 import { useDateFormat, useRecordInterfaceLanguage, useUserSettings } from './lib/user-settings'
 import { useProjects } from './lib/projects'
 import { ConversationPage } from './routes/ConversationPage'
 import { DraftConversationPage } from './routes/DraftConversationPage'
 import { HomePage } from './routes/HomePage'
 import { LoginPage } from './routes/LoginPage'
-import { LinkBrowserPage } from './routes/LinkBrowserPage'
 import { agentKindSchema, newConversationPath, USER_BROWSER_LINK_BROWSER_PATH, type AgentKind } from '@sillage/protocol'
-import { BoardPage } from './routes/BoardPage'
-import { ProjectPage } from './routes/ProjectPage'
 import { NewProjectPage } from './routes/NewProjectPage'
+import { LegacyCliSettingsRedirect, SettingsLayout, SettingsSectionLoading } from './routes/SettingsPage'
+
+/** Settings sections: only the layout and its section list stay in the main bundle. */
+const settingsPage: typeof lazyPage = (fetch, options) => lazyPage(fetch, { frame: SettingsSectionLoading, ...options })
+
+const BoardPage = lazyPage(() => import('./routes/BoardPage').then((module) => ({ default: module.BoardPage })), { ready: true })
+const ProjectPage = lazyPage(() => import('./routes/ProjectPage').then((module) => ({ default: module.ProjectPage })), { ready: true })
+// Beside the page, the panel shows them.
+const ProjectFilesScreen = lazyPage(() => import('./components/phone/ProjectFilesScreen').then((module) => ({ default: module.ProjectFilesScreen })))
+const LinkBrowserPage = lazyPage(() => import('./routes/LinkBrowserPage').then((module) => ({ default: module.LinkBrowserPage })))
 // Load on demand: explorer and script editor are used only here and the main bundle has no precache headroom.
-const AutomationPage = lazyWithReload(() => import('./routes/AutomationPage').then((module) => ({ default: module.AutomationPage })))
+const AutomationPage = lazyPage(() => import('./routes/AutomationPage').then((module) => ({ default: module.AutomationPage })))
 // The wall pulls its own styles and query tooling: keep them out of the main bundle, close to the precache limit.
-const ConsumptionPage = lazyWithReload(() => import('./routes/ConsumptionPage').then((module) => ({ default: module.ConsumptionPage })))
-const WallPage = lazyWithReload(() => import('./routes/WallPage').then((module) => ({ default: module.WallPage })))
+const ConsumptionPage = lazyPage(() => import('./routes/ConsumptionPage').then((module) => ({ default: module.ConsumptionPage })), { ready: true })
+const WallPage = lazyPage(() => import('./routes/WallPage').then((module) => ({ default: module.WallPage })), { ready: true })
 // Onboarding runs once per account: its code, including QR generation, does not belong in the main bundle.
 const OnboardingPage = lazyWithReload(() => import('./routes/OnboardingPage').then((module) => ({ default: module.OnboardingPage })))
 // The benchmark form carries the lineup editor and presets: only people creating a benchmark load them.
-const NewBenchmarkPage = lazyWithReload(() => import('./routes/NewBenchmarkPage').then((module) => ({ default: module.NewBenchmarkPage })))
+const NewBenchmarkPage = lazyPage(() => import('./routes/NewBenchmarkPage').then((module) => ({ default: module.NewBenchmarkPage })))
 // Same for a benchmark's page, with its tables, comparison and outputs viewer.
-const BenchmarkPage = lazyWithReload(() => import('./routes/BenchmarkPage').then((module) => ({ default: module.BenchmarkPage })))
+const BenchmarkPage = lazyPage(() => import('./routes/BenchmarkPage').then((module) => ({ default: module.BenchmarkPage })))
 // Rarely opened, and the main bundle sits at the PWA precache limit: kept out of it.
-const SkillEditorPage = lazyWithReload(() => import('./routes/SkillEditorPage').then((module) => ({ default: module.SkillEditorPage })))
-const DesignPage = lazyWithReload(() => import('./routes/DesignPage').then((module) => ({ default: module.DesignPage })))
+const SkillEditorPage = lazyPage(() => import('./routes/SkillEditorPage').then((module) => ({ default: module.SkillEditorPage })))
+const DesignPage = lazyPage(() => import('./routes/DesignPage').then((module) => ({ default: module.DesignPage })))
 // The main bundle sits near the 3 MiB precache cap: a page few people open loads on demand.
-const ReleaseNotesSection = lazyWithReload(() => import('./routes/ReleaseNotesSection').then((module) => ({ default: module.ReleaseNotesSection })))
+const ReleaseNotesSection = settingsPage(() => import('./routes/ReleaseNotesSection').then((module) => ({ default: module.ReleaseNotesSection })))
 // Screens opened now and then, off the main path of projects and conversations: the main bundle
 // must stay under the PWA precache limit, and every lazy chunk is precached all the same.
-const DiscussionFilesPage = lazyWithReload(() => import('./routes/DiscussionFilesPage').then((module) => ({ default: module.DiscussionFilesPage })))
-const PersonalMemoryPage = lazyWithReload(() => import('./routes/PersonalMemoryPage').then((module) => ({ default: module.PersonalMemoryPage })))
-const BenchmarksPage = lazyWithReload(() => import('./routes/BenchmarksPage').then((module) => ({ default: module.BenchmarksPage })))
-const ResourcesPage = lazyWithReload(() => import('./routes/ResourcesPage').then((module) => ({ default: module.ResourcesPage })))
-const ServicesPage = lazyWithReload(() => import('./routes/ServicesPage').then((module) => ({ default: module.ServicesPage })))
-const BrowserProfilePage = lazyWithReload(() => import('./routes/BrowserProfilePage').then((module) => ({ default: module.BrowserProfilePage })))
-const SchedulePage = lazyWithReload(() => import('./routes/SchedulePage').then((module) => ({ default: module.SchedulePage })))
-const DecisionsPage = lazyWithReload(() => import('./routes/DecisionsPage').then((module) => ({ default: module.DecisionsPage })))
-const NotificationsPage = lazyWithReload(() => import('./routes/NotificationsPage').then((module) => ({ default: module.NotificationsPage })))
-const NotificationPage = lazyWithReload(() => import('./routes/NotificationsPage').then((module) => ({ default: module.NotificationPage })))
-// Settings sections: only the layout and its section list stay in the main bundle. The agent
-// tools section stays eager because ProjectPage shows the same component.
-const AboutSection = lazyWithReload(() => import('./routes/AboutSection').then((module) => ({ default: module.AboutSection })))
-const AccountSection = lazyWithReload(() => import('./routes/AccountSection').then((module) => ({ default: module.AccountSection })))
-const StorageSettingsPage = lazyWithReload(() => import('./routes/StorageSettingsPage').then((module) => ({ default: module.StorageSettingsPage })))
-const ArchivingSettingsPage = lazyWithReload(() => import('./routes/ArchivingSettingsPage').then((module) => ({ default: module.ArchivingSettingsPage })))
-const RemoteAccessSettingsPage = lazyWithReload(() => import('./routes/RemoteAccessSettingsPage').then((module) => ({ default: module.RemoteAccessSettingsPage })))
-const GeneralSection = lazyWithReload(() => import('./routes/GeneralSection').then((module) => ({ default: module.GeneralSection })))
-const AppearanceSection = lazyWithReload(() => import('./routes/AppearanceSection').then((module) => ({ default: module.AppearanceSection })))
-const CliSettingsPage = lazyWithReload(() => import('./routes/CliSettingsPage').then((module) => ({ default: module.CliSettingsPage })))
-const VoiceSettingsPage = lazyWithReload(() => import('./routes/VoiceSettingsPage').then((module) => ({ default: module.VoiceSettingsPage })))
-const McpSettingsPage = lazyWithReload(() => import('./routes/McpSettingsPage').then((module) => ({ default: module.McpSettingsPage })))
-const InstructionsSettingsPage = lazyWithReload(() => import('./routes/InstructionsSettingsPage').then((module) => ({ default: module.InstructionsSettingsPage })))
-const SkillLibrarySettingsPage = lazyWithReload(() => import('./routes/SkillLibrarySettingsPage').then((module) => ({ default: module.SkillLibrarySettingsPage })))
-const NotificationsSection = lazyWithReload(() => import('./routes/NotificationsSection').then((module) => ({ default: module.NotificationsSection })))
-const ApiTokensSettingsPage = lazyWithReload(() => import('./routes/ApiTokensSettingsPage').then((module) => ({ default: module.ApiTokensSettingsPage })))
-const GitCredentialsSettingsPage = lazyWithReload(() => import('./routes/GitCredentialsSettingsPage').then((module) => ({ default: module.GitCredentialsSettingsPage })))
-const SecretsSettingsPage = lazyWithReload(() => import('./routes/SecretsSettingsPage').then((module) => ({ default: module.SecretsSettingsPage })))
-const FilesSettingsPage = lazyWithReload(() => import('./routes/FilesSettingsPage').then((module) => ({ default: module.FilesSettingsPage })))
-const SessionsSettingsPage = lazyWithReload(() => import('./routes/SessionsSettingsPage').then((module) => ({ default: module.SessionsSettingsPage })))
-const PreviewSettingsPage = lazyWithReload(() => import('./routes/PreviewSettingsPage').then((module) => ({ default: module.PreviewSettingsPage })))
-const UsageLimitsSettingsPage = lazyWithReload(() => import('./routes/UsageLimitsSettingsPage').then((module) => ({ default: module.UsageLimitsSettingsPage })))
-const UsersSettingsPage = lazyWithReload(() => import('./routes/UsersSettingsPage').then((module) => ({ default: module.UsersSettingsPage })))
-const NewsSettingsPage = lazyWithReload(() => import('./routes/NewsSettingsPage').then((module) => ({ default: module.NewsSettingsPage })))
-const SoundsSettingsPage = lazyWithReload(() => import('./routes/SoundsSettingsPage').then((module) => ({ default: module.SoundsSettingsPage })))
-const RadioSettingsPage = lazyWithReload(() => import('./routes/RadioSettingsPage').then((module) => ({ default: module.RadioSettingsPage })))
-const UserBrowserSettingsPage = lazyWithReload(() => import('./routes/UserBrowserSettingsPage').then((module) => ({ default: module.UserBrowserSettingsPage })))
-const FeaturesSettingsPage = lazyWithReload(() => import('./routes/FeaturesSettingsPage').then((module) => ({ default: module.FeaturesSettingsPage })))
-const BrowserProfilesSettingsPage = lazyWithReload(() => import('./routes/BrowserProfilesSettingsPage').then((module) => ({ default: module.BrowserProfilesSettingsPage })))
-import { AgentToolsSettingsPage } from './components/agent-tools/AgentTools'
-import { LegacyCliSettingsRedirect, SettingsLayout } from './routes/SettingsPage'
+const DiscussionFilesPage = lazyPage(() => import('./routes/DiscussionFilesPage').then((module) => ({ default: module.DiscussionFilesPage })))
+const PersonalMemoryPage = lazyPage(() => import('./routes/PersonalMemoryPage').then((module) => ({ default: module.PersonalMemoryPage })))
+const BenchmarksPage = lazyPage(() => import('./routes/BenchmarksPage').then((module) => ({ default: module.BenchmarksPage })), { ready: true })
+const ResourcesPage = lazyPage(() => import('./routes/ResourcesPage').then((module) => ({ default: module.ResourcesPage })), { ready: true })
+const ServicesPage = lazyPage(() => import('./routes/ServicesPage').then((module) => ({ default: module.ServicesPage })), { ready: true })
+const BrowserProfilePage = lazyPage(() => import('./routes/BrowserProfilePage').then((module) => ({ default: module.BrowserProfilePage })))
+const SchedulePage = lazyPage(() => import('./routes/SchedulePage').then((module) => ({ default: module.SchedulePage })), { ready: true })
+const DecisionsPage = lazyPage(() => import('./routes/DecisionsPage').then((module) => ({ default: module.DecisionsPage })), { ready: true })
+const NotificationsPage = lazyPage(() => import('./routes/NotificationsPage').then((module) => ({ default: module.NotificationsPage })), { ready: true })
+const NotificationPage = lazyPage(() => import('./routes/NotificationsPage').then((module) => ({ default: module.NotificationPage })), { ready: true })
+const AboutSection = settingsPage(() => import('./routes/AboutSection').then((module) => ({ default: module.AboutSection })), { ready: true })
+const AccountSection = settingsPage(() => import('./routes/AccountSection').then((module) => ({ default: module.AccountSection })), { ready: true })
+const StorageSettingsPage = settingsPage(() => import('./routes/StorageSettingsPage').then((module) => ({ default: module.StorageSettingsPage })))
+const ArchivingSettingsPage = settingsPage(() => import('./routes/ArchivingSettingsPage').then((module) => ({ default: module.ArchivingSettingsPage })))
+const RemoteAccessSettingsPage = settingsPage(() => import('./routes/RemoteAccessSettingsPage').then((module) => ({ default: module.RemoteAccessSettingsPage })))
+const GeneralSection = settingsPage(() => import('./routes/GeneralSection').then((module) => ({ default: module.GeneralSection })), { ready: true })
+const AppearanceSection = settingsPage(() => import('./routes/AppearanceSection').then((module) => ({ default: module.AppearanceSection })), { ready: true })
+const CliSettingsPage = settingsPage(() => import('./routes/CliSettingsPage').then((module) => ({ default: module.CliSettingsPage })), { ready: true })
+const VoiceSettingsPage = settingsPage(() => import('./routes/VoiceSettingsPage').then((module) => ({ default: module.VoiceSettingsPage })))
+const McpSettingsPage = settingsPage(() => import('./routes/McpSettingsPage').then((module) => ({ default: module.McpSettingsPage })))
+const InstructionsSettingsPage = settingsPage(() => import('./routes/InstructionsSettingsPage').then((module) => ({ default: module.InstructionsSettingsPage })))
+const SkillLibrarySettingsPage = settingsPage(() => import('./routes/SkillLibrarySettingsPage').then((module) => ({ default: module.SkillLibrarySettingsPage })))
+const NotificationsSection = settingsPage(() => import('./routes/NotificationsSection').then((module) => ({ default: module.NotificationsSection })), { ready: true })
+const ApiTokensSettingsPage = settingsPage(() => import('./routes/ApiTokensSettingsPage').then((module) => ({ default: module.ApiTokensSettingsPage })))
+const GitCredentialsSettingsPage = settingsPage(() => import('./routes/GitCredentialsSettingsPage').then((module) => ({ default: module.GitCredentialsSettingsPage })))
+const SecretsSettingsPage = settingsPage(() => import('./routes/SecretsSettingsPage').then((module) => ({ default: module.SecretsSettingsPage })))
+const FilesSettingsPage = settingsPage(() => import('./routes/FilesSettingsPage').then((module) => ({ default: module.FilesSettingsPage })))
+const SessionsSettingsPage = settingsPage(() => import('./routes/SessionsSettingsPage').then((module) => ({ default: module.SessionsSettingsPage })))
+const PreviewSettingsPage = settingsPage(() => import('./routes/PreviewSettingsPage').then((module) => ({ default: module.PreviewSettingsPage })))
+const UsageLimitsSettingsPage = settingsPage(() => import('./routes/UsageLimitsSettingsPage').then((module) => ({ default: module.UsageLimitsSettingsPage })))
+const UsersSettingsPage = settingsPage(() => import('./routes/UsersSettingsPage').then((module) => ({ default: module.UsersSettingsPage })))
+const NewsSettingsPage = settingsPage(() => import('./routes/NewsSettingsPage').then((module) => ({ default: module.NewsSettingsPage })))
+const SoundsSettingsPage = settingsPage(() => import('./routes/SoundsSettingsPage').then((module) => ({ default: module.SoundsSettingsPage })))
+const RadioSettingsPage = settingsPage(() => import('./routes/RadioSettingsPage').then((module) => ({ default: module.RadioSettingsPage })))
+const UserBrowserSettingsPage = settingsPage(() => import('./routes/UserBrowserSettingsPage').then((module) => ({ default: module.UserBrowserSettingsPage })))
+const FeaturesSettingsPage = settingsPage(() => import('./routes/FeaturesSettingsPage').then((module) => ({ default: module.FeaturesSettingsPage })))
+const BrowserProfilesSettingsPage = settingsPage(() => import('./routes/BrowserProfilesSettingsPage').then((module) => ({ default: module.BrowserProfilesSettingsPage })))
+const AgentToolsSettingsPage = settingsPage(() => import('./components/agent-tools/AgentTools').then((module) => ({ default: module.AgentToolsSettingsPage })))
 
 /** Where each CLI's accounts lived before it had a page of its own; a CLI added since never had one. */
 const LEGACY_ACCOUNT_PAGES: readonly (readonly [path: string, agent: AgentKind])[] = [
@@ -104,6 +117,29 @@ function NotFoundRoute() {
   return <PageNotFound title={t('notFound.page')} menu={false} />
 }
 
+/** To the sign-in page, which must lead back here: the address may come from a notification. */
+function SignInFirst() {
+  const { pathname, search, hash } = useLocation()
+  return <Navigate to="/login" replace state={{ from: pathname + search + hash }} />
+}
+
+function SignedIn() {
+  const { from } = (useLocation().state as { from?: string } | null) ?? {}
+  return <Navigate to={from ?? '/'} replace />
+}
+
+/** Home only picks where to go: the startup mark stays over it, until a page to look at. */
+function BootMarkOnArrival() {
+  const { pathname } = useLocation()
+  useEffect(() => { if (pathname !== '/') dismissBootMark() }, [pathname])
+  return null
+}
+
+function PagesAtRest() {
+  usePagesAtRest()
+  return null
+}
+
 /** Inside the boundary of a lazy first screen: takes the startup mark away once it is there. */
 function BootMarkEnd() {
   useEffect(dismissBootMark, [])
@@ -117,26 +153,44 @@ function BootMarkEnd() {
  */
 const FIRST_RUN_ROUTER = 'first-run'
 
+/** How long the startup mark covers a server that does not answer before the page says so. */
+const SILENT_SERVER_MS = 3_000
+
 export function App() {
-  const { data: user, isPending } = useCurrentUser()
+  const { data: user, isPending, isError, isFetching, refetch } = useCurrentUser()
   // Await with the session so screens read capabilities without an intermediate state.
   const { data: instance, isPending: instancePending } = useInstance()
   // Account settings determine whether onboarding is due: await them too to avoid briefly rendering
   // the app before opening it.
   const { data: settings, isPending: settingsPending } = useUserSettings(Boolean(user))
+  // What the device kept may predate the end of the onboarding: only the server can open it again.
+  const settingsAnswered = useAnswered(queryKeys.userSettings.root())
+  const onboardingUnsure = Boolean(settings?.onboarding.pending && !settingsAnswered)
   useRecordInterfaceLanguage(user ? settings : undefined)
   useDateFormat(user ? settings : undefined)
 
   // Nothing of our own while the session is checked: the startup mark of index.html covers this
   // wait, and holds back in browsers, where a spinner flashing by distracts more than nothing.
-  const booting = isPending || instancePending || Boolean(user && settingsPending)
+  const waiting = isPending || instancePending || Boolean(user && (settingsPending || onboardingUnsure))
+  const [silent, setSilent] = useState(false)
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setTimeout(() => setSilent(true), SILENT_SERVER_MS)
+    return () => { clearTimeout(timer); setSilent(false) }
+  }, [waiting])
+  // Neither signed in nor signed out: the server has not answered, and the device kept nothing.
+  const unreachable = user === undefined && (isError || silent)
+  const booting = waiting && !unreachable && !(silent && user !== undefined)
   // Onboarding is due: this account's own, or the first account of a database without one.
-  const welcome = Boolean(user ? settings?.onboarding.pending : instance?.needsSetup && instance.capabilities.passwordAuth)
+  const welcome = Boolean(user ? settings?.onboarding.pending && !onboardingUnsure : instance?.needsSetup && instance.capabilities.passwordAuth)
   useEffect(() => {
     // The onboarding is a chunk of its own: the mark stays until it has loaded (BootMarkEnd).
-    if (!booting && !welcome) dismissBootMark()
-  }, [booting, welcome])
+    if (!booting && (unreachable || !user) && !welcome) dismissBootMark()
+  }, [booting, welcome, unreachable, user])
   if (booting) return null
+  if (unreachable) return <ServerUnreachable trying={isFetching} retry={() => void refetch()} />
+  // Before anything reads a draft or a place kept on the device: they are this account's.
+  if (user) openAccount(user.id)
 
   const onboarding = (
     <Suspense fallback={null}>
@@ -162,7 +216,7 @@ export function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path={USER_BROWSER_LINK_BROWSER_PATH} element={<LinkBrowserPage />} />
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<SignInFirst />} />
         </Routes>
       </BrowserRouter>
     )
@@ -183,15 +237,22 @@ export function App() {
   }
 
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<Navigate to="/" replace />} />
+    // Another account signed in from another tab: nothing of the previous one may stay mounted.
+    <AppRouter key={user.id}>
+      <BootMarkOnArrival />
+      <PagesAtRest />
+      <PageRoutes>
+        <Route path="/login" element={<SignedIn />} />
         <Route path="/bienvenue" element={<OnboardingExit />} />
         {/* Outside the shell: the Desktop app opens it in the user's own browser, signed in or not. */}
         <Route path={USER_BROWSER_LINK_BROWSER_PATH} element={<LinkBrowserPage />} />
         <Route element={<AppShell />}>
           <Route path="/" element={<HomePage />} />
-          <Route path="/discussions" element={<Navigate to={newConversationPath(null)} replace />} />
+          {/* The lists of a phone: they stand beside the page on a larger screen, which goes on from there. */}
+          <Route path="/projects" element={<PhoneList><ProjectsScreen /></PhoneList>} />
+          <Route path="/p/:projectId/sessions" element={<PhoneList><ProjectsScreen /></PhoneList>} />
+          <Route path="/p/:projectId/files" element={<PhoneList><ProjectFilesScreen /></PhoneList>} />
+          <Route path="/discussions" element={<PhoneList otherwise={newConversationPath(null)}><DiscussionsScreen /></PhoneList>} />
           <Route path="/discussions/new" element={<DraftConversationPage key="personal" />} />
           <Route path="/discussions/files" element={<Suspense fallback={null}><DiscussionFilesPage /></Suspense>} />
           <Route path="/discussions/memory" element={<Suspense fallback={null}><PersonalMemoryPage /></Suspense>} />
@@ -265,7 +326,7 @@ export function App() {
           {/* Inside the shell: an unknown address says so instead of silently landing on home. */}
           <Route path="*" element={<NotFoundRoute />} />
         </Route>
-      </Routes>
-    </BrowserRouter>
+      </PageRoutes>
+    </AppRouter>
   )
 }

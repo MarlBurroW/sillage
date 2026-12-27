@@ -104,10 +104,20 @@ try {
         return route.fulfill({ json: { agent: 'claude', plan: u.plan, limitsAvailable: true, windows: u.windows, credits: null, fetchedAt: now - 40e3 } })
       })
       await page.goto(`${base}/p/${project.id}/c/new?agent=claude`)
+      // A phone says it in the middle of its page, and a press opens the cards.
+      if (viewport.name === 'phone') {
+        const glance = page.locator('[data-account-glance]')
+        await glance.getByText('7 jours 45 %').waitFor()
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
+        await page.waitForTimeout(300)
+        await page.screenshot({ path: join(shots, `account-${mode}-glance.png`) })
+        assert.equal(await glance.getByText('Plus de marge sur Perso').count(), mode === 'accounts' ? 1 : 0, 'a freer account is named')
+        await glance.tap()
+      }
       await page.getByText('7 jours').first().waitFor()
       await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
       await page.waitForTimeout(400)
-      const group = page.getByText('Compte', { exact: true }).locator('..')
+      const group = viewport.name === 'phone' ? page.locator('[data-draft-sheet=account]') : page.getByText('Compte', { exact: true }).locator('..')
       await group.screenshot({ path: join(shots, `account-${mode}-${viewport.name}.png`) })
       if (mode === 'single') {
         assert.equal(await page.getByRole('radiogroup', { name: 'Compte' }).count(), 0, 'nothing to choose')
@@ -135,7 +145,13 @@ try {
         assert.equal(await page.getByRole('radio', { name: /^Perso/ }).getByText('Plus de marge').count(), 1)
         await page.mouse.move(0, 0)
         await page.getByRole('radio', { name: /^Perso/ }).click()
+        if (viewport.name === 'phone') {
+          // Choosing closes the sheet, and the page says the account it now is.
+          await page.locator('[data-draft-sheet=account]').waitFor({ state: 'detached' })
+          await page.locator('[data-account-glance]').getByText('7 jours 31 %').waitFor()
+        }
         assert.equal(await page.getByText('Plus de marge').count(), 0, 'no hint once a roomy account is selected')
+        if (viewport.name === 'phone') await page.locator('[data-account-glance]').tap()
         await page.getByRole('radio', { name: /Connexion du CLI/ }).click()
       }
       if (mode === 'accounts' && viewport.name === 'desktop') {

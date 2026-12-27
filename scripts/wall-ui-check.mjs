@@ -183,7 +183,11 @@ try {
   await page.getByRole('menuitem', { name: 'Indicateurs' }).click()
   const bandSettings = page.getByRole('dialog', { name: 'Indicateurs d’Activité' })
   const onSwitches = bandSettings.getByRole('switch', { checked: true })
-  while (await onSwitches.count()) await onSwitches.first().click()
+  for (let left = await onSwitches.count(); left > 0; left--) {
+    await onSwitches.first().click()
+    // A switch answers a moment after its press: asked too soon, the next one may be this one again.
+    while (await onSwitches.count() >= left) await delay(20)
+  }
   await page.locator('[data-wall-indicators]').waitFor({ state: 'detached' })
   await bandSettings.getByRole('button', { name: 'Rétablir les défauts' }).click()
   await page.locator('[data-wall-indicators]').waitFor({ state: 'attached' })
@@ -416,15 +420,17 @@ try {
   await unmovedWall(page, () => page.keyboard.press('Escape'))
   await noFront()
   await page.setViewportSize({ width: 1480, height: 920 })
-  // Loaded on a session, the page has its wall behind the window from the start, however late the list comes.
+  // Loaded on a session, the page has its wall behind the window, however late the list comes: the
+  // window may open first, from what the device kept, and the live wall says nothing until it knows.
   const { promise, resolve: listSessions } = Promise.withResolvers()
   held = promise
   await page.goto(`${base}/wall?tile=${awaiting[0].id}`)
   await page.locator('.wall-page').waitFor()
   await delay(300)
+  assert.equal(await page.locator('.wall-page').getByText('Tout est calme').count(), 0, 'nothing is said to be quiet before the server answers')
   listSessions()
   await front(awaiting[0]).waitFor()
-  assert.equal(await page.locator('article.wall-tile').count(), awaiting.length + running.length, 'the wall is there with the window')
+  await expectTiles(awaiting.length + running.length)
   // A link to a session that is gone leaves the wall alone.
   await page.goto(`${base}/wall?show=unread&tile=00000000-0000-4000-8000-000000000000`)
   await expectSearch('?show=unread')
@@ -583,40 +589,29 @@ try {
   mobile.on('pageerror', (error) => errors.push(`phone: ${error.message}`))
   await mobile.route('**/api/conversations', async (route) => route.request().method() === 'GET' ? route.fulfill({ json: fixtures }) : route.continue())
   await mobile.goto(`${base}/wall`)
+  // A phone starts with the list; the wall is behind its grid button.
+  await mobile.locator('[data-activity-wall]').tap()
   await mobile.locator('article.wall-tile').first().waitFor()
   const columns = await mobile.locator('.wall-grid').evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').length)
   assert.equal(columns, 1)
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scrolling on phones')
   await mobile.screenshot({ path: join(shots, 'wall-phone.png') })
-  // A tile opens its session over the whole screen, with the way back in the menu's corner. It turns into it there too.
-  const full = mobile.locator('.wall-session-frame')
+  // A session fills a phone's screen: its tile opens it as a page of its own, with the way back to the wall as it was left.
   for (const { id } of [busy, awaiting[0]]) {
-    // Once before: a file that a message names becomes a link, taller on a phone, when the server has told that it is there.
-    await mobile.locator(`article.wall-tile[data-conversation-id="${id}"] a.wall-tile-title`).tap()
-    await full.locator('[data-composer-input]').waitFor()
-    await mobile.waitForLoadState('networkidle')
-    await full.getByRole('button', { name: 'Revenir à l’activité' }).tap()
-    await full.waitFor({ state: 'detached' })
-    await unnoticedTurn(mobile, () => mobile.locator(`article.wall-tile[data-conversation-id="${id}"] a.wall-tile-title`).tap())
-    await full.locator('[data-composer-input]').waitFor()
-    await mobile.locator('.wall-session-picture:empty').waitFor({ state: 'attached' })
-    assert.equal(await full.evaluate((node) => node.getBoundingClientRect().width === innerWidth), true)
+    const tile = mobile.locator(`article.wall-tile[data-conversation-id="${id}"]`)
+    await tile.locator('a.wall-tile-title').tap()
+    await mobile.waitForURL((url) => url.pathname.endsWith(`/${id}`))
+    await mobile.locator('[data-composer-input]').waitFor()
+    assert.equal(await mobile.locator('.wall-session-frame').count(), 0)
     await mobile.screenshot({ path: join(shots, 'wall-phone-session.png') })
-    await unnoticedTurn(mobile, () => full.getByRole('button', { name: 'Revenir à l’activité' }).tap())
-    await full.waitFor({ state: 'detached' })
+    await mobile.locator('[data-back]').tap()
+    await mobile.waitForURL('**/wall')
+    await tile.locator('a.wall-tile-title').waitFor()
+    assert.ok(await tile.evaluate((node) => { const box = node.getBoundingClientRect(); return box.bottom > 0 && box.top < innerHeight }), 'back on the tile it left')
   }
-  // A drawer covers the wall: rows open their conversation, headings lead to the wall.
-  await mobile.locator('[data-navigation-trigger]').first().click()
-  const drawer = mobile.locator('[data-nav-column="activity"]')
-  await drawer.waitFor()
-  const phoneRow = drawer.locator(`[data-activity-section="awaiting"] [data-sidebar-session="${awaiting[0].id}"] a.sidebar-session-link`)
-  assert.match(await phoneRow.getAttribute('href'), /\/c\/|\/discussions\//)
-  await drawer.getByRole('link', { name: 'Voir les sessions côte à côte' }).waitFor()
-  await mobile.screenshot({ path: join(shots, 'wall-phone-drawer.png') })
-  await drawer.locator('[data-activity-section="running"] .nav-heading-link').click()
-  await mobile.waitForFunction(() => location.pathname === '/wall' && location.search === '?show=running')
-  await mobile.locator('article.wall-tile').first().waitFor()
-  await mobile.waitForFunction(() => document.querySelector('aside')?.inert === true)
+  // The bar under the wall says where one is, and what waits.
+  assert.equal(await mobile.locator('[data-tab=activity]').getAttribute('aria-current'), 'page')
+  assert.equal(Number(await mobile.locator('[data-tab=activity] .phone-tab-count').textContent()), awaiting.length)
 
   assert.deepEqual(errors, [])
   console.log(`Wall check passed. Screenshots in ${shots}`)

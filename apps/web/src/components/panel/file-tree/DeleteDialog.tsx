@@ -35,7 +35,7 @@ export function DeleteDialog({
         onClose()
       }}
     >
-      <ul className="max-h-40 overflow-y-auto font-mono text-xs break-all text-ink">
+      <ul className="font-mono pointer-fine:max-h-40 pointer-fine:overflow-y-auto text-xs break-all text-ink">
         {pending?.map(([path]) => <li key={path}>{path}</li>)}
       </ul>
       <p>

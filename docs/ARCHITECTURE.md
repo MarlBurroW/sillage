@@ -275,6 +275,15 @@ Desktop app sets it to `data/` in Electron's user-data folder and keeps `config.
 | `process-origins/`, `fatal-reports/`, `storage-compaction*.json`, `claude-model-catalog.json` | Which session started each process agents left running, heap reports, a planned compaction, the Claude model catalog | Outlive the daemon |
 | `app/`, `node/`, `logs/` | Releases and their `current` link, private Node, macOS log file | Written by `install.sh`; the built-in updater (`update/executor.ts`) also adds releases to `app/` and swaps `current` |
 
+A browser keeps a little too, per account, so that a phone opens on its last screen and loses
+nothing typed: the lists, settings and threads the web app last read, in IndexedDB
+(`apps/web/src/lib/local-store.ts`, whose `KEPT` lists every query and what to correct in it), and
+drafts, unsent messages, reading positions and list filters in localStorage (`persistedMap`). None
+of it is a source: the app rereads everything as soon as the server answers, and a build whose
+protocol or fold differs starts from nothing. What is decided once from it, such as a redirect, a
+window that opens or the words "nothing going on", waits for that answer (`useAnswered`). Signing
+out erases both, an ended session the first.
+
 Outside it: the configuration file (`$SILLAGE_CONFIG`, else `$XDG_CONFIG_HOME/sillage/config.toml`,
 optional), the CLIs' homes with the host's own sign-ins (`~/.claude`, `~/.codex`…), and skill source
 clones under `$XDG_CACHE_HOME/sillage/<hash>/skill-sources`, rebuilt from their sources. `<hash>`

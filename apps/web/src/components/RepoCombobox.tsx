@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import type { GitRepoDto } from '@sillage/protocol'
 import { useGitRepos } from '../lib/git-credentials'
 import { useTranslate } from '../lib/i18n'
+import { fieldAttributes } from '../lib/field-kind'
 import { cx } from './ui'
 
 /**
@@ -83,6 +84,7 @@ export function RepoCombobox({
         >
           <GitBranch size={15} className="shrink-0 text-ink-faint" />
           <input
+            {...fieldAttributes('code')}
             id={id}
             role="combobox"
             aria-expanded={open && listing}
@@ -97,9 +99,6 @@ export function RepoCombobox({
             onBlur={() => setOpen(false)}
             onKeyDown={onKeyDown}
             placeholder={t('clone.repo.placeholder')}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
             required
             className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint"
           />

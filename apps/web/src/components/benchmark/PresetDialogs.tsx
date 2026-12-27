@@ -1,5 +1,4 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { Pencil, Trash2, X } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { MAX_BENCHMARK_PRESET_NAME_CHARS, MAX_BENCHMARK_VARIANTS, type AgentKind, type BenchmarkPresetBody, type BenchmarkPresetDto } from '@sillage/protocol'
 import { comparisonsFromDrafts, presetBody, presetNamed, rowsFromPreset } from '../../lib/benchmark-lineup'
@@ -9,6 +8,7 @@ import { useTranslate } from '../../lib/i18n'
 import { AgentIcon } from '../AgentIcon'
 import { RenameInput } from '../nav/shared'
 import { Banner, Button, ConfirmDialog, Field, IconButton, Switch } from '../ui'
+import * as Sheet from '../ui/Sheet'
 
 /** "4 variants · 1 run each", the line that tells presets apart. */
 export function presetSummary(t: ReturnType<typeof useTranslate>, variants: number, repetitions: number): string {
@@ -138,75 +138,62 @@ export function ManagePresetsDialog({ open, onOpenChange, presets, onLoad }: {
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content
-          aria-describedby="benchmark-presets-description"
-          className="surface fixed inset-0 top-[var(--sg-window-bar,0px)] z-50 flex min-h-0 flex-col overflow-clip border-line shadow-pop sm:inset-x-[max(1.25rem,calc((100vw-44rem)/2))] sm:inset-y-[10dvh] sm:rounded-lg sm:border"
-          data-presets-manage
+    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+      <Sheet.Content size="full" width="44rem" dirty={false} className="h-[80dvh]" data-presets-manage>
+        <Sheet.Header title={t('benchmark.preset.manage.title')} hint={t('benchmark.preset.manage.description')} />
+        <Sheet.Body className="px-4 py-3 sm:px-5">
+          {error ? <div className="mb-3"><Banner>{error.message}</Banner></div> : null}
+          {!presets?.length ? (
+            <p className="py-12 text-center text-sm text-ink-faint">{t('benchmark.preset.none')}</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {presets.map((preset) => {
+                const agents = [...new Set(preset.variants.map((variant) => variant.config?.agent ?? variant.agent).filter((agent): agent is AgentKind => agent !== null))]
+                const broken = preset.variants.filter((variant) => variant.problem).length
+                return (
+                  <li key={preset.id} className="flex flex-wrap items-center gap-2 py-3" data-preset={preset.name}>
+                    <div className="min-w-0 flex-1">
+                      {renaming === preset.id ? (
+                        <RenameInput
+                          value={preset.name}
+                          onCommit={(next) => rename(preset, next)}
+                          onCancel={() => setRenaming(null)}
+                          className="w-full rounded-md border border-accent bg-sunken px-2 py-1 text-sm text-ink outline-none"
+                        />
+                      ) : (
+                        <p className="truncate text-sm font-medium" onDoubleClick={() => setRenaming(preset.id)}>{preset.name}</p>
+                      )}
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-faint">
+                        <span className="inline-flex items-center gap-1">{agents.map((agent) => <AgentIcon key={agent} agent={agent} size={12} />)}</span>
+                        <span>{presetSummary(t, preset.variants.length, preset.repetitions)}</span>
+                        {preset.comparisons.length ? <span>· {t(preset.comparisons.length === 1 ? 'benchmark.preset.comparisons.one' : 'benchmark.preset.comparisons', { count: preset.comparisons.length })}</span> : null}
+                        {preset.prompt ? <span>· {t('benchmark.preset.manage.withPrompt')}</span> : null}
+                        {preset.checkScript ? <span>· {t('benchmark.preset.manage.withCheck')}</span> : null}
+                        {preset.lastUsedAt ? <span>· {t('benchmark.preset.manage.lastUsed', { date: relativeDate(preset.lastUsedAt) })}</span> : null}
+                        {broken ? <span className="text-critical">· {t(broken === 1 ? 'benchmark.preset.manage.broken.one' : 'benchmark.preset.manage.broken', { count: broken })}</span> : null}
+                      </p>
+                    </div>
+                    <IconButton size="sm" label={t('benchmark.preset.manage.rename', { name: preset.name })} onClick={() => setRenaming(preset.id)}><Pencil size={15} /></IconButton>
+                    <IconButton size="sm" label={t('benchmark.preset.manage.delete', { name: preset.name })} onClick={() => setDeleting(preset)}><Trash2 size={15} /></IconButton>
+                    <Button size="sm" variant="secondary" onClick={() => { onLoad(preset); onOpenChange(false) }}>{t('benchmark.preset.manage.load')}</Button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </Sheet.Body>
+        <ConfirmDialog
+          open={deleting !== null}
+          onOpenChange={(next) => { if (!next) setDeleting(null) }}
+          title={t('benchmark.preset.manage.deleteTitle', { name: deleting?.name ?? '' })}
+          confirmLabel={t('shell.delete')}
+          tone="critical"
+          busy={remove.isPending}
+          onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
         >
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-            <div className="min-w-0">
-              <Dialog.Title className="text-base font-semibold">{t('benchmark.preset.manage.title')}</Dialog.Title>
-              <Dialog.Description id="benchmark-presets-description" className="mt-1 text-sm text-ink-faint">{t('benchmark.preset.manage.description')}</Dialog.Description>
-            </div>
-            <Dialog.Close asChild><IconButton label={t('common.close')}><X size={19} /></IconButton></Dialog.Close>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-5">
-            {error ? <div className="mb-3"><Banner>{error.message}</Banner></div> : null}
-            {!presets?.length ? (
-              <p className="py-12 text-center text-sm text-ink-faint">{t('benchmark.preset.none')}</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {presets.map((preset) => {
-                  const agents = [...new Set(preset.variants.map((variant) => variant.config?.agent ?? variant.agent).filter((agent): agent is AgentKind => agent !== null))]
-                  const broken = preset.variants.filter((variant) => variant.problem).length
-                  return (
-                    <li key={preset.id} className="flex flex-wrap items-center gap-2 py-3" data-preset={preset.name}>
-                      <div className="min-w-0 flex-1">
-                        {renaming === preset.id ? (
-                          <RenameInput
-                            value={preset.name}
-                            onCommit={(next) => rename(preset, next)}
-                            onCancel={() => setRenaming(null)}
-                            className="w-full rounded-md border border-accent bg-sunken px-2 py-1 text-sm text-ink outline-none"
-                          />
-                        ) : (
-                          <p className="truncate text-sm font-medium" onDoubleClick={() => setRenaming(preset.id)}>{preset.name}</p>
-                        )}
-                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-faint">
-                          <span className="inline-flex items-center gap-1">{agents.map((agent) => <AgentIcon key={agent} agent={agent} size={12} />)}</span>
-                          <span>{presetSummary(t, preset.variants.length, preset.repetitions)}</span>
-                          {preset.comparisons.length ? <span>· {t(preset.comparisons.length === 1 ? 'benchmark.preset.comparisons.one' : 'benchmark.preset.comparisons', { count: preset.comparisons.length })}</span> : null}
-                          {preset.prompt ? <span>· {t('benchmark.preset.manage.withPrompt')}</span> : null}
-                          {preset.checkScript ? <span>· {t('benchmark.preset.manage.withCheck')}</span> : null}
-                          {preset.lastUsedAt ? <span>· {t('benchmark.preset.manage.lastUsed', { date: relativeDate(preset.lastUsedAt) })}</span> : null}
-                          {broken ? <span className="text-critical">· {t(broken === 1 ? 'benchmark.preset.manage.broken.one' : 'benchmark.preset.manage.broken', { count: broken })}</span> : null}
-                        </p>
-                      </div>
-                      <IconButton size="sm" label={t('benchmark.preset.manage.rename', { name: preset.name })} onClick={() => setRenaming(preset.id)}><Pencil size={15} /></IconButton>
-                      <IconButton size="sm" label={t('benchmark.preset.manage.delete', { name: preset.name })} onClick={() => setDeleting(preset)}><Trash2 size={15} /></IconButton>
-                      <Button size="sm" variant="secondary" onClick={() => { onLoad(preset); onOpenChange(false) }}>{t('benchmark.preset.manage.load')}</Button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </div>
-          <ConfirmDialog
-            open={deleting !== null}
-            onOpenChange={(next) => { if (!next) setDeleting(null) }}
-            title={t('benchmark.preset.manage.deleteTitle', { name: deleting?.name ?? '' })}
-            confirmLabel={t('shell.delete')}
-            tone="critical"
-            busy={remove.isPending}
-            onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
-          >
-            <p>{t('benchmark.preset.manage.deleteBody')}</p>
-          </ConfirmDialog>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          <p>{t('benchmark.preset.manage.deleteBody')}</p>
+        </ConfirmDialog>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }

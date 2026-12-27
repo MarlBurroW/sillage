@@ -4,13 +4,19 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, FolderOpen, FolderTree, Trash2 } from 'lucide-react'
 import { setPanelTree, usePanelTree } from '../lib/panel'
 import { useTranslate } from '../lib/i18n'
+import { usePhoneLayout } from '../lib/viewport'
 import { useDeletePersonalWorkspace, usePersonalWorkspaces } from '../lib/discussions'
 import { personalWorkspaceScope } from '../lib/workspace-scope'
-import { MobileNavigationButton } from '../components/MobileNavigation'
+import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
+import { DiscussionFilesScreen } from '../components/phone/DiscussionFilesScreen'
 import { FilesPane } from '../components/panel/FilesPane'
 import { Banner, Button, ConfirmDialog, IconButton } from '../components/ui'
 
 export function DiscussionFilesPage() {
+  return usePhoneLayout() ? <DiscussionFilesScreen /> : <Beside />
+}
+
+function Beside() {
   const t = useTranslate()
   const { data, error } = usePersonalWorkspaces()
   const remove = useDeletePersonalWorkspace()
@@ -20,7 +26,7 @@ export function DiscussionFilesPage() {
   const workspace = data?.find(entry => entry.id === selected)
   return <div className="flex h-full min-h-0 min-w-0 flex-col">
     <header className="flex shrink-0 items-center gap-3 border-b border-line p-3">
-      <MobileNavigationButton />
+      <NavColumnUnfoldButton />
       {workspace ? <IconButton label={t('discussions.files.back')} onClick={() => setSelected(null)}><ArrowLeft size={18} /></IconButton> : null}
       <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">{workspace?.name ?? t('discussions.files')}</h1>
       {workspace ? <IconButton label={t(treeOpen ? 'panel.tree.hide' : 'panel.tree.show')} onClick={() => setPanelTree(!treeOpen)}><FolderTree size={18} /></IconButton> : null}

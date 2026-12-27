@@ -51,7 +51,7 @@ Good to know:
 
 ## See what a session cost
 
-Hover a session in the navigation column to open its details, or click the information button on its row (the only way on a touch screen, where it opens the same summary, pinned). The details show:
+Hover a session in the navigation column to open its details. On a touch screen, hold a finger on the session and choose **Details**. The details show:
 
 - ****Cost****: the API-equivalent cost at public list prices. Hover the figure for the input, output and cached tokens.
 - ****Tools****: the number of tool calls, with how many failed, and ****Most used tools**** ranked below.

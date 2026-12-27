@@ -11,8 +11,8 @@ import type { ChatRow } from './tool-rows'
 /** Enough to cover several turns at opening without mounting the entire thread. */
 export const INITIAL_WINDOW_ROWS = 120
 
-/** Load-earlier step, roughly the same size as the initial window. */
-export const WINDOW_STEP_ROWS = 120
+/** Load-earlier step: several screens, yet little enough to mount within a glide. */
+export const WINDOW_STEP_ROWS = 60
 
 /** Margin above a newly revealed row so it is not flush against the thread's top edge with nothing above. */
 const REVEAL_MARGIN_ROWS = 20

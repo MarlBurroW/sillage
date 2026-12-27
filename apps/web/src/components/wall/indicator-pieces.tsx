@@ -60,6 +60,11 @@ function quotaDetail(subject: QuotaSubject, windows: Measured[], { t, now }: Pie
   return lines.join('\n')
 }
 
+const NO_FIGURE = '—'
+
+/** Whether a piece has something to tell: a narrow band has no room for the ones still waiting for their figure. */
+export const hasFigure = (piece: StatusPiece<IndicatorPlace>) => piece.value !== NO_FIGURE
+
 /** A quota without figures: still a place to read it, saying why it is empty. */
 function emptyQuota(subject: QuotaSubject, t: PieceContext['t']): StatusPiece<IndicatorPlace> {
   const label = subjectLabel(subject)
@@ -74,12 +79,12 @@ function emptyQuota(subject: QuotaSubject, t: PieceContext['t']): StatusPiece<In
       <span className="flex items-center gap-1.5" data-wall-quota={`${subject.agent}:${subject.account ?? ''}`}>
         <AgentIcon agent={subject.agent} size={12} />
         <span className="text-ink-soft">{label}</span>
-        <span className="tabular-nums">—</span>
+        <span className="tabular-nums">{NO_FIGURE}</span>
       </span>
     ),
     name: subjectName(subject),
     title: subjectTitle(subject, t),
-    value: '—',
+    value: NO_FIGURE,
     detail: reason,
     opens: { kind: 'usage', agent: subject.agent, account: subject.account, label: subject.label },
   }

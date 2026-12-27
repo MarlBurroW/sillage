@@ -1,6 +1,9 @@
 import { ChevronRight } from 'lucide-react'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { cx } from '../../ui'
+
+/** A section on a page of its own: always open, without the heading its page already has. */
+export const AloneSection = createContext(false)
 
 /**
  * Collapsible Git section. Stack the changes/branches/stashes/commits that desktop Git clients
@@ -24,6 +27,7 @@ export function Section({
   actions?: ReactNode
   children: ReactNode
 }) {
+  if (useContext(AloneSection)) return <section aria-label={title}>{children}</section>
   return (
     <section className="shrink-0">
       <div className="git-section-heading surface sticky top-0 z-10 flex items-center gap-1 border-b border-line py-0.5 pr-1 pl-1.5">
@@ -69,9 +73,11 @@ function readStates(): Record<string, boolean> {
  * than repository-specific behavior.
  */
 export function useSectionOpen(name: string, fallback: boolean): [boolean, () => void] {
+  const alone = useContext(AloneSection)
   const [open, setOpen] = useState(() => readStates()[name] ?? fallback)
 
   useEffect(() => {
+    if (alone) return
     const states = readStates()
     if (states[name] === open) return
     states[name] = open
@@ -80,8 +86,8 @@ export function useSectionOpen(name: string, fallback: boolean): [boolean, () =>
     } catch {
       /* Full storage must not prevent collapsing for the current visit. */
     }
-  }, [name, open])
+  }, [alone, name, open])
 
   const toggle = useCallback(() => setOpen((value) => !value), [])
-  return [open, toggle]
+  return [open || alone, toggle]
 }

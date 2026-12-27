@@ -91,8 +91,21 @@ try {
   // The header's button comes first: each column's + bears the same name.
   const newTicket = page.getByRole('button', { name: 'Nouvelle carte', exact: true }).first()
   await newTicket.waitFor()
-  for (const width of [320, 390, 1440]) {
+  // On a phone the button floats over the end of the column, and « ⋯ » ends the bar.
+  for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 900 })
+    await page.locator('.phone-pager').waitFor()
+    const places = await newTicket.evaluate((button) => {
+      const box = (node) => { const { right, bottom, top, height } = node.getBoundingClientRect(); return { right: innerWidth - right, bottom: innerHeight - bottom, middle: top + height / 2 } }
+      return { create: box(button), more: box(document.querySelector('[data-tour="panel"]')), back: box(document.querySelector('[data-back]')) }
+    })
+    assert.ok(places.more.right >= 0 && places.more.right <= 8 && Math.abs(places.more.middle - places.back.middle) < 1
+      && places.create.right > 0 && places.create.right <= 24 && places.create.bottom > 0 && places.create.bottom <= 40,
+      `Board controls at ${width}px: ${JSON.stringify(places)}`)
+  }
+  for (const width of [1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.locator('.phone-pager').waitFor({ state: 'detached' })
     const offsets = await newTicket.evaluate((button) => {
       const header = button.closest('header')
       const panel = header.querySelector('[data-tour="panel"]').getBoundingClientRect()
@@ -180,8 +193,8 @@ try {
     node.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: transfer }))
   })
   await files.getByRole('link', { name: /retry.txt/ }).waitFor()
-  page.once('dialog', (dialog) => dialog.accept())
   await files.getByRole('button', { name: 'Retirer retry.txt', exact: true }).click()
+  await page.getByRole('dialog', { name: /retry\.txt/ }).getByRole('button', { name: 'Retirer', exact: true }).click()
   await files.getByRole('link', { name: /retry.txt/ }).waitFor({ state: 'hidden' })
   await ticket.getByRole('button', { name: 'Activité 0', exact: true }).click()
   await ticket.getByRole('textbox', { name: 'Ajouter une note', exact: true }).fill('Les documents de référence sont joints au ticket.')
@@ -223,16 +236,22 @@ try {
     assert.equal(await mobileTicket.evaluate((node) => node.scrollWidth <= node.clientWidth), true)
     if (width === 390) await page.screenshot({ animations: 'disabled', path: join(shots, 'ticket-mobile.png') })
   }
-  await page.getByRole('button', { name: 'Fermer', exact: true }).click()
+  // On a phone the card is a page: it has the way back of a page.
+  await page.getByRole('dialog', { name: `Carte #${number}`, exact: true }).locator('[data-back]').click()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForTimeout(300)
   await page.screenshot({ animations: 'disabled', path: join(shots, 'board-mobile.png') })
-  await search.fill('#2')
-  await page.locator(`[data-card-open="${card.id}"]`).waitFor()
-  assert.equal(await page.getByRole('region', { name: 'En cours', exact: true }).isVisible(), true, 'Mobile search switches to the matching column')
-  await search.fill('')
+  // Search opens in the bar, in place of the title.
+  await page.getByRole('button', { name: 'Chercher une carte', exact: true }).click()
+  const phoneSearch = page.locator('.bar-search input')
+  await phoneSearch.fill('#2')
+  await page.locator(`.phone-pager > :not([inert]) [data-card-open="${card.id}"]`).waitFor()
+  assert.equal(await page.getByRole('tab', { name: /^En cours/ }).getAttribute('aria-selected'), 'true', 'Mobile search switches to the matching column')
+  await phoneSearch.fill('')
   await page.getByRole('button', { name: 'Nouvelle carte', exact: true }).first().click()
   await dialog.getByRole('textbox', { name: 'Titre', exact: true }).fill('Vérification mobile')
+  // It slides up from the bottom of the screen: measured once there.
+  await page.waitForTimeout(400)
   const createBox = await dialog.getByRole('button', { name: 'Créer la carte', exact: true }).boundingBox()
   assert.ok(createBox.y + createBox.height <= 844, 'The mobile creation action remains visible')
   await page.screenshot({ animations: 'disabled', path: join(shots, 'create-mobile.png') })

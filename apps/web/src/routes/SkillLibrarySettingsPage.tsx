@@ -8,6 +8,8 @@ import { SkillUpdates } from '../components/skills/SkillUpdates'
 import { SkillRows } from '../components/skills/SkillList'
 import { SkillSourcesSection } from '../components/skills/SkillSourcesSection'
 import { Banner, EmptyState, Field, Tabs } from '../components/ui'
+import { SearchField } from '../components/phone/SearchField'
+import { usePhoneLayout } from '../lib/viewport'
 import { useTranslate } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
 import { useSkillLibrary } from '../lib/skill-library'
@@ -23,10 +25,11 @@ export function SkillLibrarySettingsPage() {
   const isAdmin = me?.isAdmin === true
   const { data, isLoading, error } = useSkillLibrary(null)
   const skills = data?.skills ?? []
+  const phone = usePhoneLayout()
   const [params, setParams] = useSearchParams()
   const requested = params.get('tab')
   const tab: Tab = TABS.find((value) => value === requested) ?? 'installed'
-  const setTab = (value: Tab) => setParams((previous) => { const next = new URLSearchParams(previous); next.set('tab', value); return next })
+  const setTab = (value: Tab) => setParams((previous) => { const next = new URLSearchParams(previous); next.set('tab', value); return next }, { replace: phone })
   const [filter, setFilter] = useState('')
   const needle = filter.trim().toLocaleLowerCase()
   const filtered = skills.filter((skill) => `${skill.name} ${skill.description}`.toLocaleLowerCase().includes(needle))
@@ -39,7 +42,8 @@ export function SkillLibrarySettingsPage() {
     <Tabs label={t('skills.section.title')} tabs={TABS.map((value) => ({ value, label: t(`skills.tabs.${value}`) }))}
       value={tab} onChange={setTab}>
       {tab === 'installed' ? <div className="flex flex-col gap-4">
-        <Field label={t('skills.installed.filter')} icon={<Search size={15} />} value={filter} onChange={(event) => setFilter(event.target.value)} />
+        {phone ? skills.length > 0 ? <SearchField label={t('skills.installed.filter')} value={filter} onChange={setFilter} /> : null
+          : <Field label={t('skills.installed.filter')} kind="search" icon={<Search size={15} />} value={filter} onChange={(event) => setFilter(event.target.value)} />}
         {isLoading ? <SkillLoading label={t('skills.loading.library')} rows={3} /> : error ? <Banner>{error.message}</Banner>
           : skills.length === 0 ? <EmptyState icon={<BookOpen size={22} />} title={t('skills.empty.title')} description={t('skills.empty.description')} />
           : filtered.length === 0 ? <p className="py-8 text-center text-sm text-ink-faint">{t('skills.search.empty')}</p>

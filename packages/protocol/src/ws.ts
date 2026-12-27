@@ -3,6 +3,7 @@ import { conversationStatusSchema, type ConversationMetrics } from './api.js'
 import type { AgentConfig } from './agent-config.js'
 import type { SillageEvent } from './events.js'
 import type { InAppNotification, NotificationKind, NotificationRecordRef } from './notifications.js'
+import type { ToolPresentation } from './tools.js'
 import type { InterfaceLandmark } from './welcome.js'
 
 /**
@@ -83,6 +84,14 @@ export const clientMessageSchema = z.discriminatedUnion('t', [
 ])
 export type ClientMessage = z.infer<typeof clientMessageSchema>
 
+/**
+ * What a running session is at, in what a list needs to say it: the call under way, with only the
+ * arguments that name it, or what it asked for.
+ */
+export type SessionDoing =
+  | { kind: 'tool'; name: string; title?: string; presentation?: ToolPresentation; input: Record<string, string | number>; since: number }
+  | { kind: 'asks'; what: 'permission' | 'question' | 'plan' | 'form'; /** What a permission is for. */ toolName?: string; since: number }
+
 export type ServerMessage =
   | {
       t: 'event'
@@ -151,6 +160,12 @@ export type ServerMessage =
        */
       metrics: ConversationMetrics
     }
+  /**
+   * What a session is at, pushed like `status` to whoever can read it, a moment after it changes.
+   * Null between two calls and once the turn is over. Apart from `status`: it changes far more
+   * often, and carries nothing read from the database.
+   */
+  | { t: 'doing'; conversationId: string; doing: SessionDoing | null }
   /**
    * The CLI suggested a conversation title. Push rather than rediscover by refresh: titles
    * arrive after turn completion, so invalidation triggered by that same signal would race

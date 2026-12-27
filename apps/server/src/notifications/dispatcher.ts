@@ -45,6 +45,7 @@ import {
 } from './store.js'
 import { Refusal } from '../errors.js'
 import { subsystemLogger, type Logger } from '../logging/logger.js'
+import { waitingCount } from './waiting.js'
 
 /** System notifications show at most two buttons where they show any (Chrome's `Notification.maxActions`). */
 const PUSH_ACTIONS = 2
@@ -153,15 +154,18 @@ export class Notifications {
     // A push stays plain text: the service worker has no session to fetch a file with. A message
     // whose producer pointed at the Notifications space opens on itself there, now that it has an ID.
     // A repeat carries its row's tag, so a device replaces what it shows instead of stacking copies.
+    // Each one also brings the icon's number up to date, whatever it announces.
+    const badge = waitingCount(this.db, userId)
     const push: PushPayload = kept
       ? {
           ...notification.push,
+          badge,
           tag: kept.tag,
           ...(notification.push.url === NOTIFICATIONS_PATH ? { url: notificationPath(kept.id) } : {}),
           notificationId: kept.id,
           ...(actions.length ? { actions: pushActions(actions) } : {}),
         }
-      : notification.push
+      : { ...notification.push, badge }
     await this.push.notify(userId, push, { except: presence.visibleEndpoints(userId) })
   }
 

@@ -445,7 +445,7 @@ try {
   assert.equal(await (await signatureSwitch(view)).getAttribute('aria-checked'), 'true')
   await member.close()
 
-  // 5. A phone: OpenCode's five tabs fit the width and its update button stays within reach.
+  // 5. A phone: OpenCode's five tabs scroll in a row of chips and its update button stays within reach.
   const phone = await stack.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const phoneAsked = await answerCliRoutes(phone)
   const small = current = await phone.newPage()
@@ -457,18 +457,19 @@ try {
     const width = await small.evaluate(() => innerWidth)
     const overflow = await small.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     assert.ok(overflow <= 0, `the page scrolls sideways by ${overflow}px at ${width}px`)
-    // Every tab on the screen, each label inside its own tab: tabs are as wide as their labels,
-    // then share what is left (Tabs.tsx).
+    // Each label inside its own chip, on one line, and the chosen one whole on the screen: the
+    // row scrolls sideways for the others, which the one cut by the edge says (Tabs.tsx).
     const tabs = await small.getByRole('tablist', { name: 'OpenCode', exact: true }).getByRole('tab').evaluateAll((nodes) => nodes.map((tab) => {
       const range = document.createRange()
       range.selectNodeContents(tab)
       const box = tab.getBoundingClientRect()
       const text = range.getBoundingClientRect()
-      return { label: tab.textContent, left: box.left, right: box.right, textLeft: text.left, textRight: text.right }
+      return { label: tab.textContent, selected: tab.getAttribute('aria-selected') === 'true', top: box.top, left: box.left, right: box.right, textLeft: text.left, textRight: text.right }
     }))
     assert.equal(tabs.length, 5)
     for (const tab of tabs) {
-      assert.ok(tab.left >= 0 && tab.right <= width, `tab ${tab.label} leaves the ${width}px screen: ${JSON.stringify(tab)}`)
+      assert.equal(tab.top, tabs[0].top, `${tab.label} is on a line of its own at ${width}px`)
+      if (tab.selected) assert.ok(tab.left >= 0 && tab.right <= width, `tab ${tab.label} leaves the ${width}px screen: ${JSON.stringify(tab)}`)
       assert.ok(tab.textLeft >= tab.left && tab.textRight <= tab.right, `${tab.label} spills out of its tab at ${width}px: ${JSON.stringify(tab)}`)
     }
   }

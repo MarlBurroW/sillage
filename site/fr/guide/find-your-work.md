@@ -59,7 +59,7 @@ Dans la colonne d'un projet :
 3. Les sessions archivées sont au bas de la colonne sous « Archivées », repliées. Ouvre ce pli pour les lire, et utilise **Désarchiver** sur une ligne pour en ramener une.
 4. **Rafraîchir la liste** recharge la liste depuis le menu `…` de la colonne.
 
-Survole une ligne pour voir un aperçu des détails de la session, ou ouvre son menu `…` pour renommer, mettre en favori, classer dans un topic ou archiver (vois les [conversations](conversations.md)).
+Survole une ligne pour voir un aperçu des détails de la session, ou ouvre son menu `…` pour renommer, mettre en favori, classer dans un topic ou archiver (vois les [conversations](conversations.md)). Sur un écran tactile, garde le doigt posé sur la ligne pour ouvrir ce menu ; sa première entrée, **Détails**, montre l’aperçu.
 
 ### Choisir ce que chaque ligne montre
 

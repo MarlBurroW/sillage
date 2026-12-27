@@ -138,8 +138,10 @@ try {
         assert.ok(await image.evaluate((node) => node.naturalWidth > 0), `${tag}: capture shown`)
       }
       if (phone) {
+        // It slides in from below.
+        await dialog.evaluate((node) => Promise.allSettled(node.getAnimations().map((animation) => animation.finished)))
         const box = await dialog.boundingBox()
-        assert.deepEqual([box.x, box.y, box.width, box.height], [0, 0, 390, 844], 'full screen on a phone')
+        assert.ok(box.x === 0 && box.width === 390 && box.y < 20 && Math.abs(box.y + box.height - 844) < 1, `a sheet of the full height on a phone: ${JSON.stringify(box)}`)
         assert.equal(await dialog.getByRole('button', { name: 'Précédent' }).isVisible(), false)
       } else {
         // Layout B: the capture on the left of the copy.
@@ -226,7 +228,8 @@ try {
 
       // Settings › Release notes: replay the installed line, switch the window back on.
       await page.goto(`${origin}/settings/notes-de-version`)
-      await page.getByRole('heading', { name: 'Notes de version', level: 2 }).waitFor()
+      // The section's name is the title of the page itself on a phone.
+      await page.getByRole('heading', { name: 'Notes de version', level: phone ? 1 : 2 }).waitFor()
       const toggle = page.getByRole('switch', { name: 'Montrer les nouveautés après une mise à jour' })
       assert.equal(await toggle.getAttribute('aria-checked'), 'false')
       await toggle.click()

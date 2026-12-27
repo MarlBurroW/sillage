@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   Bot,
   Check,
   Code2,
@@ -37,14 +36,17 @@ import {
   type WebhookVerification,
 } from '@sillage/protocol'
 import { AGENT_LABELS, AgentIcon } from '../components/AgentIcon'
-import { MobileNavigationButton } from '../components/MobileNavigation'
+import { BackLink } from '../components/BackLink'
+import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
+import { PageLoading } from '../components/PageLoading'
+import { BarRow, PhoneScreen } from '../components/phone/PhoneScreen'
 import { useAgentSettings } from '../components/chat/agent-settings'
 import { ConditionsEditor } from '../components/automation/ConditionsEditor'
 import { ScriptEditor } from '../components/automation/ScriptEditor'
 import { AutomationJournal, TestBench, type BenchCall } from '../components/automation/TestBench'
 import { GroupField } from '../components/schedule/GroupField'
 import { DecisionSettingsField, decisionSettingsValid } from '../components/decisions/DecisionSettingsField'
-import { Badge, Banner, Button, Card, CardBody, CardHeader, ConfirmDialog, EmptyState, Field, IconButton, Select, cx } from '../components/ui'
+import { Badge, Banner, Button, Card, CardBody, CardHeader, ConfirmDialog, EmptyState, Field, IconButton, InfoHint, ScreenButton, ScreenHeader, Select, TabStrip, cx } from '../components/ui'
 import { automationSamples } from '../lib/automation-samples'
 import { startingConfig } from '../lib/card-launch'
 import {
@@ -63,10 +65,12 @@ import {
 import { useCopy } from '../lib/clipboard'
 import { formatDateTime } from '../lib/dates'
 import { useTranslate, type MessageKey } from '../lib/i18n'
+import { usePhoneBack, useWaitingElsewhere } from '../lib/phone-nav'
 import { useProjects } from '../lib/projects'
 import { useAutomationPaths, useSchedules, useUpdateSchedule } from '../lib/schedules'
 import { ScheduleTaskPage } from './SchedulePage'
 import { useUserSettings } from '../lib/user-settings'
+import { usePhoneLayout } from '../lib/viewport'
 import { NotificationMuteToggle } from '../components/notifications/NotificationMuteToggle'
 
 const CONFIG_SECTIONS = ['connection', 'trigger', 'prompt', 'agent', 'guards'] as const
@@ -144,7 +148,9 @@ export function AutomationPage() {
   const { data: schedules, isPending } = useSchedules()
   const task = schedules?.find((entry) => entry.id === taskId)
 
-  if (isPending) return <p className="p-6 text-sm text-ink-faint">{t('schedule.loading')}</p>
+  const phone = usePhoneLayout()
+  if (isPending) return phone ? <PageLoading /> : <p className="p-6 text-sm text-ink-faint">{t('schedule.loading')}</p>
+  if (!task && phone) return <PhoneScreen title={t('schedule.title')}><EmptyState alone icon={<Webhook />} title={t('automation.notFound')} /></PhoneScreen>
   if (!task) {
     return (
       <div className="p-6">
@@ -162,6 +168,9 @@ export function AutomationPage() {
 
 function AutomationEditor({ task, webhook }: { task: ScheduledTaskDto; webhook: WebhookAutomationDto }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  const back = usePhoneBack()
+  const waiting = useWaitingElsewhere()
   const paths = useAutomationPaths()
   const [params, setParams] = useSearchParams()
   const view = VIEWS.find((value) => value === params.get('view')) ?? 'configuration'
@@ -329,27 +338,43 @@ function AutomationEditor({ task, webhook }: { task: ScheduledTaskDto; webhook: 
   const decisionsValid = decisionSettingsValid(session)
   const invalidSection = !promptValid ? 'prompt' : !decisionsValid ? 'guards' : null
 
+  // The top of a phone's list is its bar's to give (`--screen-top`), and its end clears the home indicator.
+  const padding = phone ? 'px-4 pb-4' : 'p-4 md:p-5'
+  const content = phone ? 'scroll-content pt-3' : undefined
   const panel = (value: ConfigSection, children: ReactNode) => (
     <section aria-label={t(SECTION_LABELS[value])} hidden={section !== value}
-      className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-5', section !== value && 'hidden')}>
-      <div className="mx-auto flex max-w-3xl flex-col gap-4">{children}</div>
+      className={cx('scroll-y min-h-0 flex-1', padding, section !== value && 'hidden')}>
+      <div className={content}><div className="mx-auto flex max-w-3xl flex-col gap-4">{children}</div></div>
     </section>
   )
 
+  const about = [project?.name ?? (task.projectId === null ? t('schedule.personal.one') : null), webhook.template ? t(TEMPLATE_LABELS[webhook.template].title) : null].filter(Boolean).join(' · ')
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className={'flex shrink-0 items-center gap-2 border-b border-line px-3 py-3 sm:gap-3 md:px-6'}>
-        <MobileNavigationButton />
-        <Link to={paths.list} className="grid size-9 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-surface-high hover:text-ink" aria-label={t('automation.back')} title={t('automation.back')}>
-          <ArrowLeft size={17} />
-        </Link>
+    <div className={phone ? 'screen' : 'flex h-full min-h-0 flex-col'} data-screen={phone ? '' : undefined}>
+      {phone ? (
+        <ScreenHeader title={<NameField task={task} />} detail={<span className="truncate">{about}</span>} back={back} waiting={waiting}
+          actions={<>
+            <ScreenButton label={t(task.enabled ? 'schedule.action.pause' : 'schedule.action.resume')} disabled={updateTask.isPending} onClick={() => updateTask.mutate({ id: task.id, enabled: !task.enabled })}>{task.enabled ? <Pause /> : <Play />}</ScreenButton>
+            <NotificationMuteToggle taskId={task.id} ownerId={task.userId} />
+          </>}>
+          <BarRow>
+            <TabStrip look="segments" label={t('automation.navigation.views')} value={view} items={VIEWS.map((value) => ({ value, label: t(`automation.navigation.${value}`), to: { search: sectionSearch(value) } }))} />
+          </BarRow>
+          {view === 'configuration' ? (
+            <BarRow>
+              <TabStrip look="chips" label={t('automation.navigation.sections')} value={section} items={CONFIG_SECTIONS.map((value) => ({ value, label: t(SECTION_LABELS[value]), to: { search: sectionSearch('configuration', value) } }))} />
+            </BarRow>
+          ) : null}
+        </ScreenHeader>
+      ) : <>
+      <header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-3 sm:gap-3 md:px-6">
+        <NavColumnUnfoldButton />
+        <BackLink to={paths.list} label={t('automation.back')} />
         <Webhook size={19} className="hidden shrink-0 text-ink-faint sm:block" />
         <div className="min-w-0 flex-1">
           <NameField task={task} />
-          <p className="truncate text-xs text-ink-faint">
-            {project?.name ?? (task.projectId === null ? t('schedule.personal.one') : null)}
-            {webhook.template ? ` · ${t(TEMPLATE_LABELS[webhook.template].title)}` : ''}
-          </p>
+          <p className="truncate text-xs text-ink-faint">{about}</p>
         </div>
         <span className="hidden sm:contents">
           <Badge tone={task.enabled ? 'positive' : 'neutral'}>{t(task.enabled ? 'automation.state.active' : 'automation.state.paused')}</Badge>
@@ -368,29 +393,20 @@ function AutomationEditor({ task, webhook }: { task: ScheduledTaskDto; webhook: 
         <NotificationMuteToggle taskId={task.id} ownerId={task.userId} />
       </header>
 
-      <nav aria-label={t('automation.navigation.views')} className="grid shrink-0 grid-cols-3 border-b border-line px-3 md:px-6">
-        {VIEWS.map((value) => (
-          <Link key={value} to={{ search: sectionSearch(value) }} aria-current={view === value ? 'page' : undefined}
-            className={cx('flex min-h-11 items-center justify-center border-b-2 px-1 text-sm font-medium', view === value ? 'border-accent text-accent' : 'border-transparent text-ink-faint hover:text-ink')}>
-            {t(`automation.navigation.${value}`)}
-          </Link>
-        ))}
-      </nav>
+      <TabStrip label={t('automation.navigation.views')} value={view} fill="even" className="shrink-0 border-b border-line px-3 md:px-6"
+        items={VIEWS.map((value) => ({ value, label: t(`automation.navigation.${value}`), to: { search: sectionSearch(value) } }))} />
+      </>}
       {webhook.trippedAt ? (
-        <div className="shrink-0 px-4 py-2"><Banner tone="caution">{t('automation.tripped', { max: webhook.maxRunsPerHour, date: formatDateTime(webhook.trippedAt) })}</Banner></div>
+        <div className={cx('shrink-0 px-4 py-2', phone && 'pt-[calc(var(--screen-top)+8px)] [&~*]:[--screen-top:0px]')}><Banner tone="caution">{t('automation.tripped', { max: webhook.maxRunsPerHour, date: formatDateTime(webhook.trippedAt) })}</Banner></div>
       ) : null}
       <div className={cx('mx-auto flex min-h-0 w-full max-w-7xl flex-1', view === 'history' && 'hidden')}>
         <div className={cx('flex min-h-0 min-w-0 flex-1 flex-col', view !== 'configuration' && 'hidden')}>
-          <nav aria-label={t('automation.navigation.sections')} className="grid shrink-0 grid-cols-3 border-b border-line px-3 sm:grid-cols-5">
-            {CONFIG_SECTIONS.map((value) => (
-              <Link key={value} to={{ search: sectionSearch('configuration', value) }} aria-current={section === value ? 'page' : undefined}
-                className={cx('flex min-h-11 items-center justify-center border-b-2 px-1 text-xs font-medium', section === value ? 'border-accent text-accent' : 'border-transparent text-ink-faint hover:text-ink')}>
-                {t(SECTION_LABELS[value])}
-              </Link>
-            ))}
-          </nav>
+          {phone ? null : (
+            <TabStrip label={t('automation.navigation.sections')} value={section} fill="even" dense className="shrink-0 border-b border-line px-3"
+              items={CONFIG_SECTIONS.map((value) => ({ value, label: t(SECTION_LABELS[value]), to: { search: sectionSearch('configuration', value) } }))} />
+          )}
           {panel('connection', <>
-            <p className="text-sm text-ink-faint">{t('automation.step.connectHint')}</p>
+            {phone ? null : <p className="text-sm text-ink-faint">{t('automation.step.connectHint')}</p>}
             <AddressCard task={task} webhook={webhook} settings={settings} onChange={patch} />
           </>)}
           {panel('trigger', <div ref={triggerRef} className="flex flex-col gap-4">
@@ -421,8 +437,8 @@ function AutomationEditor({ task, webhook }: { task: ScheduledTaskDto; webhook: 
           </>)}
         </div>
         {/* The same bench stays mounted across dedicated and side-by-side views. */}
-        <aside aria-label={t('automation.navigation.test')} className={cx('min-h-0 min-w-0 overflow-y-auto overscroll-contain p-4 md:p-5', view === 'configuration' ? 'hidden xl:block xl:w-1/2 xl:border-l xl:border-line' : 'mx-auto w-full max-w-3xl')}>
-          <TestBench
+        <aside aria-label={t('automation.navigation.test')} className={cx('scroll-y min-h-0 min-w-0', padding, view === 'configuration' ? 'hidden xl:block xl:w-1/2 xl:border-l xl:border-line' : 'mx-auto w-full max-w-3xl')}>
+          <div className={content}><TestBench
             taskId={task.id}
             template={webhook.template}
             deliveries={list}
@@ -438,12 +454,12 @@ function AutomationEditor({ task, webhook }: { task: ScheduledTaskDto; webhook: 
             hasScript={settings.script.trim() !== ''}
             onFilter={filterOn}
             onInsert={insert}
-          />
+          /></div>
         </aside>
       </div>
       <section aria-label={t('automation.navigation.history')} hidden={view !== 'history'}
-        className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-5', view !== 'history' && 'hidden')}>
-        <div className="mx-auto max-w-5xl">
+        className={cx('scroll-y min-h-0 flex-1', padding, view !== 'history' && 'hidden')}>
+        <div className={cx('mx-auto max-w-5xl', content)}>
           <AutomationJournal taskId={task.id} projectId={task.projectId} deliveries={list} loading={deliveries.isPending}
             onTry={(id) => { loadDelivery(id); navigate('test') }} />
         </div>
@@ -479,6 +495,9 @@ function NameField({ task }: { task: ScheduledTaskDto }) {
     if (next && next !== task.name) update.mutate({ id: task.id, name: next })
     else setValue(task.name)
   }
+  // The phone's bar is a heading already.
+  const Heading = usePhoneLayout() ? 'span' : 'h1'
+
   if (editing) {
     return (
       <input
@@ -497,7 +516,7 @@ function NameField({ task }: { task: ScheduledTaskDto }) {
     )
   }
   return (
-    <h1 className="min-w-0 text-base font-semibold">
+    <Heading className="block min-w-0 text-base font-semibold">
       <button
         type="button"
         onClick={() => { setValue(task.name); setEditing(true) }}
@@ -507,7 +526,7 @@ function NameField({ task }: { task: ScheduledTaskDto }) {
         <span className="truncate">{task.name}</span>
         <Pencil size={13} aria-hidden className="shrink-0 text-ink-faint opacity-0 group-hover/name:opacity-100 group-focus-visible/name:opacity-100 pointer-coarse:opacity-100" />
       </button>
-    </h1>
+    </Heading>
   )
 }
 
@@ -604,6 +623,7 @@ function AddressCard({
   onChange: (change: Partial<WebhookSettings>) => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const url = absoluteHookUrl(webhook.url)
   const urlCopy = useCopy()
   const secretCopy = useCopy()
@@ -623,7 +643,10 @@ function AddressCard({
     <Card>
       <CardBody className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-ink-soft">{t('automation.address.url')}</span>
+          <span className="flex items-center gap-1 text-sm font-medium text-ink-soft">
+            {t('automation.address.url')}
+            {phone ? <InfoHint label={t('automation.address.url')}>{t('automation.step.connectHint')} {t('automation.address.githubHelp')}</InfoHint> : null}
+          </span>
           <div className="flex items-center gap-1 rounded-md border border-line bg-sunken py-1 pr-1 pl-3">
             <code className="min-w-0 flex-1 truncate font-mono text-xs text-ink" title={url}>{url}</code>
             <IconButton size="sm" label={t(urlCopy.state === 'copied' ? 'common.copied' : 'automation.address.copy')} onClick={() => urlCopy.copy(url)}>
@@ -647,15 +670,15 @@ function AddressCard({
           <div className="grid gap-3 sm:grid-cols-2">
             <Field
               label={t('automation.verification.header')}
+              kind="code"
               value={verification.header}
-              spellCheck={false}
               onChange={(change) => onChange({ verification: { ...verification, header: change.target.value.toLowerCase() } })}
             />
             {verification.kind === 'hmac' ? (
               <Field
                 label={t('automation.verification.prefix')}
+                kind="code"
                 value={verification.prefix}
-                spellCheck={false}
                 onChange={(change) => onChange({ verification: { ...verification, prefix: change.target.value } })}
               />
             ) : null}
@@ -680,7 +703,7 @@ function AddressCard({
           </div>
         ) : null}
 
-        <p className="text-xs text-ink-faint">{t('automation.address.githubHelp')}</p>
+        {phone ? null : <p className="text-xs text-ink-faint">{t('automation.address.githubHelp')}</p>}
         <div>
           <Button size="sm" variant="ghost" icon={<RefreshCw size={14} />} onClick={() => setConfirming(true)}>
             {t('automation.address.rotate')}
@@ -765,26 +788,26 @@ function GuardsCard({ settings, onChange }: { settings: WebhookSettings; onChang
       <CardBody className="flex flex-col gap-4">
         <Field
           label={t('automation.guards.subject')}
+          kind="code"
           hint={t('automation.guards.subjectHint')}
           value={settings.subjectPath}
           placeholder="payload.issue.number"
-          spellCheck={false}
           onChange={(change) => onChange({ subjectPath: change.target.value })}
         />
         <Field
           label={t('automation.guards.marker')}
+          kind="code"
           hint={t('automation.guards.markerHint')}
           value={settings.markerPaths}
           placeholder="payload.comment.body"
-          spellCheck={false}
           onChange={(change) => onChange({ markerPaths: change.target.value })}
         />
         <Field
           label={t('automation.guards.delivery')}
+          kind="code"
           hint={t('automation.guards.deliveryHint')}
           value={settings.deliveryHeader}
           placeholder="x-github-delivery"
-          spellCheck={false}
           onChange={(change) => onChange({ deliveryHeader: change.target.value.toLowerCase() })}
         />
         <Field

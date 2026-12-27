@@ -5,22 +5,22 @@ export async function checkThreadHistory(page, base, id, other) {
   const route = `/p/audit/c/${id}`
   const oldRows = page.locator('.sg-conversation-width [data-seq]')
   const initial = await oldRows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-seq')))
-  const earlier = page.getByRole('button', { name: 'Load earlier activity', exact: true })
   let requested = false
   const watch = (request) => { if (request.url().includes(`/conversations/${id}/thread?before=`)) requested = true }
   page.on('request', watch)
-  for (let n = 0; n < 4 && !requested; n++) {
-    await earlier.click()
+  // Going up is enough: the button only shows to someone faster than the server.
+  for (let n = 0; n < 20 && !requested; n++) {
+    await page.evaluate(() => document.querySelector('.sg-conversation-content').parentElement.scrollBy({ top: -1200 }))
     await page.waitForTimeout(200)
   }
-  assert.ok(requested, 'History button must fetch an older page')
+  assert.ok(requested, 'Going up must fetch an older page')
   await page.waitForFunction((known) => [...document.querySelectorAll('.sg-conversation-width [data-seq]')].some((node) => !known.includes(node.getAttribute('data-seq'))), initial)
   const target = await oldRows.evaluateAll((nodes, known) => nodes.map((node) => node.getAttribute('data-seq')).find((seq) => !known.includes(seq)), initial)
   page.off('request', watch)
 
   // Start from a fresh JS context: cached history cannot accidentally satisfy the deep link.
   await page.goto(`${base}${route}?seq=${target}`)
-  await page.locator('.sg-conversation-width.opacity-100').waitFor({ timeout: 60000 })
+  await page.locator('[data-thread-scroller] .sg-conversation-width:not(.opacity-0)').waitFor({ timeout: 60000 })
   const anchor = page.locator(`[data-seq="${target}"]`).first()
   await anchor.waitFor()
   assert.ok((await anchor.boundingBox()).y < 250, 'An old search anchor must be positioned near the top')
@@ -35,9 +35,9 @@ export async function checkThreadHistory(page, base, id, other) {
   await page.evaluate(() => document.querySelector('.sg-conversation-width').parentElement.scrollBy({ top: 20 }))
   await page.waitForTimeout(400)
   await navigate(`/p/audit/c/${other}`)
-  await page.locator('.sg-conversation-width.opacity-100').waitFor()
+  await page.locator('[data-thread-scroller] .sg-conversation-width:not(.opacity-0)').waitFor()
   await navigate(route)
-  await page.locator('.sg-conversation-width.opacity-100').waitFor({ timeout: 60000 })
+  await page.locator('[data-thread-scroller] .sg-conversation-width:not(.opacity-0)').waitFor({ timeout: 60000 })
   const restored = page.locator(`[data-seq="${target}"]`).first()
   await restored.waitFor()
   assert.ok((await restored.boundingBox()).y < 400, 'Reading position must survive paged reopening')

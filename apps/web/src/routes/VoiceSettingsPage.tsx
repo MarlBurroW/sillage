@@ -14,7 +14,7 @@ import {
   type VoiceProviderId,
   type VoiceSettings,
 } from '@sillage/protocol'
-import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { GroupAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { FeatureSwitch } from '../components/features/FeatureSwitch'
 import { Banner, Button, ConfirmDialog, cx, EmptyState, IconButton, Switch, Tabs } from '../components/ui'
 import type { ConnectDialogProps } from '../components/voice/ConnectDialog'
@@ -90,9 +90,9 @@ export function VoiceSettingsPage() {
           {isAdmin ? (
             <Tabs<Section>
               label={t('settings.section.voice')}
-              pinned={false}
+              pinned="phone"
               value={section}
-              onChange={(next) => setParams({ section: next }, { replace: true })}
+              onChange={(next) => setParams(next === 'mode' ? {} : { section: next }, { replace: true })}
               tabs={SECTIONS.map((value) => ({ value, label: t(`voice.tab.${value}`) }))}
             >
               {section === 'providers' ? <Providers voice={voice} onConnect={open} /> : mode}
@@ -162,7 +162,7 @@ function Providers({ voice, onConnect }: { voice: VoiceSettings; onConnect: (opt
         <SettingsGroup
           title={t('voice.servers.title')}
           hint={t('voice.servers.hint')}
-          action={<Button size="sm" variant="ghost" icon={<Plus size={15} />} onClick={() => onConnect({ needs: [], jobs: VOICE_JOBS, provider: 'custom' })}>{t('voice.servers.add')}</Button>}
+          action={<GroupAction variant="ghost" icon={<Plus size={15} />} label={t('voice.servers.add')} onClick={() => onConnect({ needs: [], jobs: VOICE_JOBS, provider: 'custom' })} />}
         >
           {servers.map(({ job, server }) => <ServerRow key={job} job={job} server={server} onChange={() => onConnect({ needs: [job], provider: 'custom' })} />)}
         </SettingsGroup>

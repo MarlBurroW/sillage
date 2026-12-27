@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { ConversationDto } from '@sillage/protocol'
 import type { ChatStream } from '../../lib/use-chat-stream'
-import { applyFollow, followAfterScroll, movedUpFrom } from '../../lib/use-thread-layout'
 import { readThreadScroll, saveThreadScroll } from '../../lib/thread-scroll'
-import { STICKY_THRESHOLD_PX, scrollToBottom, type ThreadPlacement } from './use-thread-placement'
+import { useThreadEvent, type ThreadScroll } from '../../lib/use-thread-scroll'
+import type { ThreadPlacement } from './use-thread-placement'
+
+/** Room left above the message a search result opens on. */
+const RESULT_OFFSET_PX = 12
 
 /**
- * Where the thread opens and how it follows its bottom afterwards: a search result, the saved
- * reading position or the end; then reader gestures, live output and the mobile keyboard.
+ * Where the thread opens: a search result, the saved reading position or the end. What happens
+ * next is `ThreadScroll`'s business; this only remembers where the reader is.
  */
 export function useThreadPositioning({
   scroller,
@@ -17,7 +20,6 @@ export function useThreadPositioning({
   stream,
   placement,
   growWindowTo,
-  syncVisibleTurns,
   setFlashed,
   fromEnd,
 }: {
@@ -27,68 +29,23 @@ export function useThreadPositioning({
   stream: ChatStream
   placement: ThreadPlacement
   growWindowTo: (seq: number) => boolean
-  syncVisibleTurns: () => void
   setFlashed: (id: string | null) => void
   /** Opens at its end even when left elsewhere, as what it was opened from shows it. */
   fromEnd: boolean
-}): { onScroll: () => void } {
-  const { stuckToBottom, setStuckToBottom, lastTop, placed, setPlaced } = placement
-  const visibilityFrame = useRef<number | null>(null)
+}): void {
+  const { thread, placed, setPlaced } = placement
 
   /** Message targeted by a search result, once the thread loads. */
   const [searchParams] = useSearchParams()
   const anchorSeq = Number(searchParams.get('seq'))
   const hasAnchor = Number.isInteger(anchorSeq) && anchorSeq > 0
   const anchored = useRef<number | null>(null)
+  useLayoutEffect(() => { anchored.current = null }, [conversationId])
 
-  /**
-   * Remember the reading position to reopen where the user left off.
-   *
-   * Use the topmost displayed message: elements follow document order, so the last whose top
-   * passed above the edge is the current message. None above means the reader precedes the
-   * first message, which then suffices.
-   */
-  const rememberScroll = useCallback(
-    (node: HTMLElement) => {
-      if (!conversationId) return
-
-      const top = node.scrollTop
-      if (node.scrollHeight - top - node.clientHeight < STICKY_THRESHOLD_PX) {
-        saveThreadScroll(conversationId, { atBottom: true, seq: 0, offset: 0 })
-        return
-      }
-
-      let anchor: HTMLElement | null = null
-      for (const element of node.querySelectorAll<HTMLElement>('[data-seq]')) {
-        if (anchor && element.offsetTop > top) break
-        anchor = element
-      }
-      if (!anchor) return
-
-      const seq = Number(anchor.dataset.seq)
-      if (!Number.isInteger(seq)) return
-      saveThreadScroll(conversationId, { atBottom: false, seq, offset: anchor.offsetTop - top })
-    },
-    [conversationId],
-  )
-
-  const onScroll = useCallback(() => {
-    const node = scroller.current
-    // While the thread builds, heights change with each folded batch and snapping
-    // is reapplied. Resulting scroll events say nothing about reader intent;
-    // treating them as intentional detached the thread from its bottom
-    // before it even appeared.
-    if (!node || !placed) return
-
-    applyFollow(followAfterScroll(node, lastTop, STICKY_THRESHOLD_PX), stuckToBottom, setStuckToBottom)
-
-    if (visibilityFrame.current !== null) return
-    visibilityFrame.current = requestAnimationFrame(() => {
-      visibilityFrame.current = null
-      syncVisibleTurns()
-      rememberScroll(node)
-    })
-  }, [syncVisibleTurns, rememberScroll, placed, scroller, lastTop, stuckToBottom, setStuckToBottom])
+  // Not only at rest: the page may be left, or suspended by the phone, mid-gesture.
+  const remember = () => { if (conversationId) rememberPlace(conversationId, thread) }
+  useThreadEvent(thread, 'move', remember)
+  useThreadEvent(thread, 'rest', remember)
 
   /**
    * Open at a specific message when arriving from search.
@@ -107,15 +64,16 @@ export function useThreadPositioning({
     // No more pages can supply this target; do not hide the thread forever if it is absent.
     anchored.current = anchorSeq
 
-    const element = node.querySelector<HTMLElement>(`[data-seq="${anchorSeq}"]`)
-    if (!element) return
-
-    node.scrollTo({ top: element.offsetTop - 12 })
+    const element = node.querySelector(`[data-seq="${anchorSeq}"]`)
+    if (!placed) {
+      thread.open(node, element && { element, offset: RESULT_OFFSET_PX })
+      setPlaced(true)
+    } else if (element) thread.toElement(element, { smooth: false })
     const target = stream.state.items.find(
       (item) => item.kind === 'message' && item.seq === anchorSeq,
     )
-    if (target) setFlashed(target.id)
-  }, [anchorSeq, hasAnchor, stream.loading, stream.state.items, conversation, growWindowTo, scroller, setFlashed])
+    if (element && target) setFlashed(target.id)
+  }, [anchorSeq, hasAnchor, placed, stream.loading, stream.state.items, conversation, growWindowTo, scroller, setFlashed, setPlaced, thread])
 
   /**
    * Position the thread on opening, then reveal it.
@@ -129,75 +87,44 @@ export function useThreadPositioning({
     // If folding finishes first, this effect has no node to measure and would not
     // rerun when the thread mounts.
     if (placed || stream.loading || !conversationId || !conversation || !node) return
-
-    /**
-     * Set the opening position, with `null` meaning bottom, then reveal.
-     *
-     * Derive bottom-following from the result rather than intent: an old position can end up at
-     * the bottom of a barely grown thread; marking it detached would show a bottom arrow while
-     * already there.
-     */
-    const settle = (top: number | null) => {
-      if (top === null) scrollToBottom(node)
-      else node.scrollTop = top
-      // `onScroll` does not track position before placement: without this assignment,
-      // the first reading gesture would be compared with another conversation's
-      // position and fail to detach the thread.
-      lastTop.current = node.scrollTop
-      setStuckToBottom(node.scrollHeight - node.scrollTop - node.clientHeight < STICKY_THRESHOLD_PX)
-      setPlaced(true)
-    }
-
-    // Search takes precedence: opening from a result must show that result, not a
-    // previous reading position. The effect above positioned it; only derive
-    // bottom-following and reveal it now.
-    if (hasAnchor) {
-      if (anchored.current === anchorSeq) settle(node.scrollTop)
-      return
-    }
+    // Search takes precedence: opening from a result must show that result, not a previous
+    // reading position. The effect above opens it.
+    if (hasAnchor) return
 
     const saved = readThreadScroll(conversationId)
-    if (fromEnd || saved.atBottom) {
-      settle(null)
-      return
-    }
-
+    const atEnd = fromEnd || saved.atBottom
     // The remembered message may precede the window: bring it in, then resume
     // positioning on the next render while still hidden.
-    if (growWindowTo(saved.seq)) return
+    if (!atEnd && growWindowTo(saved.seq)) return
 
-    const element = node.querySelector<HTMLElement>(`[data-seq="${saved.seq}"]`)
     // No longer in the thread: compacted, forked or deleted. Bottom remains the right default.
-    settle(element ? element.offsetTop - saved.offset : null)
-  }, [placed, stream.loading, conversationId, conversation, hasAnchor, anchorSeq, fromEnd, growWindowTo, scroller, lastTop, setStuckToBottom, setPlaced])
+    const element = atEnd ? null : node.querySelector(`[data-seq="${saved.seq}"]`)
+    thread.open(node, element && { element, offset: saved.offset })
+    setPlaced(true)
+  }, [placed, stream.loading, conversationId, conversation, hasAnchor, fromEnd, growWindowTo, scroller, thread, setPlaced])
+}
 
-  // Scroll before paint; otherwise every delta causes a visible jump.
-  //
-  // Do nothing before placement: this effect follows positioning in the same batch
-  // with stale `stuckToBottom`, which would send the freshly restored reading
-  // position back to the bottom.
-  useLayoutEffect(() => {
-    if (!placed || !stuckToBottom) return
-    const node = scroller.current
-    // The reader may have moved since the last scroll event, which then detaches the thread.
-    if (!node || movedUpFrom(node, lastTop.current)) return
-    scrollToBottom(node)
-    lastTop.current = node.scrollTop
-  }, [stream.state.items, stream.state.lastSeq, stuckToBottom, placed, scroller, lastTop])
+/**
+ * Remember the reading position to reopen where the user left off: the message being read, from
+ * the row on the top edge back to the one it answers. Rows above every message count from the first.
+ */
+function rememberPlace(conversationId: string, thread: ThreadScroll): void {
+  if (!awayFromEnd(thread)) {
+    saveThreadScroll(conversationId, { atBottom: true, seq: 0, offset: 0 })
+    return
+  }
+  const read = messageInView(thread)
+  if (read) saveThreadScroll(conversationId, { atBottom: false, seq: read.seq, offset: thread.offsetOf(read.element) })
+}
 
-  // Opening the keyboard shrinks the thread viewport: without realignment, the latest
-  // message is hidden just when the user replies.
-  useEffect(() => {
-    const viewport = window.visualViewport
-    if (!viewport) return
+const awayFromEnd = (thread: ThreadScroll) => !thread.view.following && thread.view.away && thread.rowInView() !== null
 
-    const stick = () => {
-      const node = scroller.current
-      if (stuckToBottom && node) scrollToBottom(node)
-    }
-    viewport.addEventListener('resize', stick)
-    return () => viewport.removeEventListener('resize', stick)
-  }, [stuckToBottom, scroller])
-
-  return { onScroll }
+/** The message being read above the end of the thread, or null at the end, which is a place of its own. */
+export function messageInView(thread: ThreadScroll): { element: Element; seq: number } | null {
+  const row = awayFromEnd(thread) ? thread.rowInView()?.element : null
+  let element: Element | null = row ?? null
+  while (element && !element.hasAttribute('data-seq')) element = element.previousElementSibling
+  element ??= row?.parentElement?.querySelector(':scope > [data-seq]') ?? null
+  const seq = Number(element?.getAttribute('data-seq'))
+  return element && Number.isInteger(seq) ? { element, seq } : null
 }

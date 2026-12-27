@@ -9,6 +9,8 @@ import { useReviewGuides } from '../../lib/review-guides'
 import { useGitAction, useGitStatus, useRefreshGit } from '../../lib/git'
 import { useTranslate } from '../../lib/i18n'
 import { clearCheckpoint, clearReviewGuide, usePanelCheckpoint, usePanelReviewGuide } from '../../lib/panel'
+import { GitScreen } from '../phone/GitScreen'
+import { PanelPage, usePhonePanel } from '../phone/PanelPage'
 import { RestoreCheckpointDialog } from '../chat/RestoreCheckpointDialog'
 import { Banner, Button, EmptyState, IconButton } from '../ui'
 import { BranchesSection } from './git/BranchesSection'
@@ -66,6 +68,8 @@ export function GitPane({
   }, [notice])
 
   const repo = status.data?.repo ?? null
+  const phone = usePhonePanel() !== null
+  const feedback = notice ? <Notice notice={notice} onDismiss={() => setNotice(null)} /> : null
 
   // Before the repository's own state: a guide reads frozen trees, even once its worktree is gone.
   if (guide && conversation) {
@@ -78,7 +82,15 @@ export function GitPane({
     )
   }
 
-  return (
+  if (phone && repo && !checkpoint) {
+    return (
+      <GitContext.Provider value={{ scope, notify: setNotice, openFile: onOpenFile }}>
+        <GitScreen key={scope} repo={repo} notice={feedback} refresh={() => { refresh(); return status.refetch() }} />
+      </GitContext.Provider>
+    )
+  }
+
+  const pane = (
     <GitContext.Provider value={{ scope, notify: setNotice, openFile: onOpenFile }}>
       {/* Container queries show authors and dates only if panel rows, rather than windows, have space. */}
       <div className="git-workspace @container flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pb-safe">
@@ -118,14 +130,12 @@ export function GitPane({
 
         {repo && !checkpoint ? (
           <>
-            <RepoHeader repo={repo} refreshing={status.isFetching} onRefresh={refresh} />
-            {notice ? <Notice notice={notice} onDismiss={() => setNotice(null)} /> : null}
+            {/* While a touch keyboard is open, the commit message or the search has all the room there is. */}
+            <div className="keyboard-fold keyboard-fold-only shrink-0"><div><RepoHeader repo={repo} refreshing={status.isFetching} onRefresh={refresh} /></div></div>
+            {feedback}
             <OperationBanner repo={repo} />
-            <div
-              className="flex shrink-0 gap-1 border-b border-line p-2 @min-[60rem]:hidden"
-              role="group"
-              aria-label={t('git.graph.views')}
-            >
+            <div className="keyboard-fold keyboard-fold-only shrink-0 @min-[60rem]:hidden"><div>
+            <div className="flex gap-1 border-b border-line p-2" role="group" aria-label={t('git.graph.views')}>
               <Button
                 size="sm"
                 variant={view === 'graph' ? 'primary' : 'ghost'}
@@ -144,8 +154,10 @@ export function GitPane({
                 {repo.staged.length + repo.unstaged.length + repo.conflicted.length || ''}
               </Button>
             </div>
+            </div></div>
             <div className="flex min-h-0 flex-1">
               <div
+                data-lowers-keyboard
                 className={`git-work-sidebar ${view === 'work' ? 'flex' : 'hidden'} min-h-0 w-full shrink-0 flex-col overflow-auto @min-[60rem]:flex @min-[60rem]:w-[17rem] @min-[60rem]:border-r @min-[60rem]:border-line`}
               >
                 <ChangesSection repo={repo} />
@@ -163,6 +175,8 @@ export function GitPane({
       </div>
     </GitContext.Provider>
   )
+  // A turn's changes name their own page.
+  return repo ? pane : <PanelPage title={t('panel.tab.git')}>{pane}</PanelPage>
 }
 
 /** Action outcome with available remedies. */

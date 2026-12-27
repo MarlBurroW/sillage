@@ -1,7 +1,6 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import {
   CircleCheck, CircleDashed, CirclePause, CircleX, Clock, ExternalLink, GitMerge, GitPullRequest,
-  GitPullRequestClosed, History, Pause, Play, Settings2, Square, X,
+  GitPullRequestClosed, History, Pause, Play, Settings2, Square,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -11,7 +10,8 @@ import {
 import { formatDateTime, formatMoment } from '../../lib/dates'
 import { translate, useTranslate } from '../../lib/i18n'
 import { useChangePullRequestWatch, usePullRequestProject, useWatchPullRequest, watching } from '../../lib/pull-requests'
-import { Badge, Banner, Button, ConfirmDialog, Field, IconButton, Select, cx } from '../ui'
+import { Badge, Banner, Button, ConfirmDialog, Field, Select, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { GitHubAccessHint } from './PullRequestSettings'
 
 export function watchStatus(watch: Watch) {
@@ -140,31 +140,23 @@ export function WatchDialog({ watches, initial, session, onClose }: {
   const [selected, setSelected] = useState(initial ?? 'new')
   const watch = watches.find((entry) => entry.id === selected)
   const projectId = session?.projectId ?? watch?.projectId
-  return <Dialog.Root open onOpenChange={(open) => { if (!open) onClose() }}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-      <Dialog.Content aria-describedby={undefined}
-        className="surface fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-[min(30rem,95vw)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg border border-line shadow-pop">
-        <header className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-3">
-          <GitPullRequest size={16} className="shrink-0 text-accent" />
-          <Dialog.Title className="flex-1 text-[0.9375rem] font-semibold tracking-tight">{t('pr.title')}</Dialog.Title>
-          <Dialog.Close asChild><IconButton label={t('common.close')} size="sm"><X size={17} /></IconButton></Dialog.Close>
-        </header>
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain p-4 text-sm [&>*]:shrink-0">
-          {session && watches.length ? <Select placeholder={t('pr.watches')} value={selected} onChange={setSelected} options={[
-            ...watches.map((entry) => ({ value: entry.id, label: `#${entry.number} · ${watchStatus(entry)}`, icon: <WatchIcon watch={entry} /> })),
-            { value: 'new', label: t('pr.watch') },
-          ]} /> : null}
-          {watch ? <WatchDetails watch={watch} showSession={!session} />
-            : session ? <StartWatch session={session} onStarted={setSelected} /> : null}
-        </div>
-        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 text-xs text-ink-soft">
-          {projectId ? <Link className="inline-flex items-center gap-1 hover:underline" onClick={onClose} to={`/p/${projectId}?section=pullRequests`}>
-            <Settings2 size={14} />{t('pr.project')}
-          </Link> : null}
-          {session ? <Link className="hover:underline" to="/automations?tab=pulls">{t('pr.list')}</Link> : null}
-        </footer>
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>
+  return <Sheet.Root open onOpenChange={(open) => { if (!open) onClose() }}>
+    <Sheet.Content width="30rem">
+      <Sheet.Header title={t('pr.title')} icon={<GitPullRequest size={16} />} />
+      <Sheet.Body className="flex flex-col gap-3 text-sm [&>*]:shrink-0">
+        {session && watches.length ? <Select placeholder={t('pr.watches')} value={selected} onChange={setSelected} options={[
+          ...watches.map((entry) => ({ value: entry.id, label: `#${entry.number} · ${watchStatus(entry)}`, icon: <WatchIcon watch={entry} /> })),
+          { value: 'new', label: t('pr.watch') },
+        ]} /> : null}
+        {watch ? <WatchDetails watch={watch} showSession={!session} />
+          : session ? <StartWatch session={session} onStarted={setSelected} /> : null}
+      </Sheet.Body>
+      <Sheet.Footer className="flex-wrap justify-between gap-3 text-xs text-ink-soft">
+        {projectId ? <Link className="inline-flex items-center gap-1 hover:underline" onClick={onClose} to={`/p/${projectId}?section=pullRequests`}>
+          <Settings2 size={14} />{t('pr.project')}
+        </Link> : null}
+        {session ? <Link className="hover:underline" to="/automations?tab=pulls">{t('pr.list')}</Link> : null}
+      </Sheet.Footer>
+    </Sheet.Content>
+  </Sheet.Root>
 }

@@ -6,6 +6,7 @@ import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { useSecrets } from '../../lib/secrets'
 import { useCurrentUser } from '../../lib/session'
+import { fieldAttributes } from '../../lib/field-kind'
 import { Banner, Button, Field, IconButton, InfoHint, Select, cx, inputClass } from '../ui'
 
 /**
@@ -195,12 +196,11 @@ export function TransportFields({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label={t('mcp.name.label')}
+          kind="code"
           hint={t('mcp.name.hint')}
           value={form.name}
           onChange={(event) => onChange({ ...form, name: event.target.value })}
           pattern="[a-zA-Z0-9_-]+"
-          autoCapitalize="none"
-          autoCorrect="off"
           autoFocus={autoFocus}
           required
         />
@@ -221,10 +221,9 @@ export function TransportFields({
         <>
           <Field
             label={t('mcp.command.label')}
+            kind="code"
             value={form.command}
             onChange={(event) => onChange({ ...form, command: event.target.value })}
-            autoCapitalize="none"
-            autoCorrect="off"
             required
           />
           <RowList
@@ -251,8 +250,6 @@ export function TransportFields({
             type="url"
             value={form.url}
             onChange={(event) => onChange({ ...form, url: event.target.value })}
-            autoCapitalize="none"
-            autoCorrect="off"
             required
           />
           <BearerFields form={form} onChange={onChange} />
@@ -333,12 +330,11 @@ function BearerFields({ form, onChange }: { form: McpFormState; onChange: (form:
             <div className="flex flex-col gap-1.5">
               <Field
                 label={t('mcp.auth.token')}
+                kind="token"
                 type={referenced ? 'text' : 'password'}
                 value={form.token}
                 onChange={(event) => onChange({ ...form, token: event.target.value })}
                 autoComplete="off"
-                autoCapitalize="none"
-                autoCorrect="off"
                 required
               />
               <p className="text-xs text-ink-faint">
@@ -375,28 +371,25 @@ function OAuthFields({ form, onChange }: { form: McpFormState; onChange: (form: 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label={t('mcp.oauth.clientId')}
+              kind="code"
               value={form.oauthClientId}
               onChange={(event) => onChange({ ...form, oauthClientId: event.target.value })}
-              autoCapitalize="none"
-              autoCorrect="off"
             />
             <Field
               label={t('mcp.oauth.scope')}
+              kind="code"
               value={form.oauthScope}
               onChange={(event) => onChange({ ...form, oauthScope: event.target.value })}
-              autoCapitalize="none"
-              autoCorrect="off"
             />
           </div>
           {form.oauthClientId.trim() ? (
             <Field
               label={t('mcp.oauth.clientSecret')}
+              kind="token"
               hint={t('mcp.oauth.clientSecret.hint')}
               value={form.oauthClientSecret}
               onChange={(event) => onChange({ ...form, oauthClientSecret: event.target.value })}
               autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
             />
           ) : null}
         </>
@@ -445,22 +438,20 @@ function RowList({
         <div key={row.id} className="flex items-center gap-2">
           {keyPlaceholder === undefined ? null : (
             <input
+              {...fieldAttributes('code')}
               value={row.key}
               onChange={(event) => patch(row.id, { key: event.target.value })}
               placeholder={keyPlaceholder}
               aria-label={keyPlaceholder}
-              autoCapitalize="none"
-              autoCorrect="off"
               className={cx(ROW_INPUT, 'flex-1')}
             />
           )}
           <input
+            {...fieldAttributes('code')}
             value={row.value}
             onChange={(event) => patch(row.id, { value: event.target.value })}
             placeholder={valuePlaceholder}
             aria-label={valuePlaceholder}
-            autoCapitalize="none"
-            autoCorrect="off"
             className={cx(ROW_INPUT, 'flex-[2]')}
           />
           <IconButton

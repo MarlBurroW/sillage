@@ -343,7 +343,8 @@ try {
   assert.ok((await context.request.delete(base + '/api/conversations/' + target)).ok())
   await page.reload()
   await page.getByText('Session indisponible', { exact: true }).first().waitFor()
-  assert.equal(await links.count(), 0)
+  // The list this device kept still has it, until the server's answers.
+  await links.first().waitFor({ state: 'detached' })
   assert.equal(await page.locator('.sg-reading [data-session-reference="' + archived + '"]').count(), 1)
 
   await context.close()

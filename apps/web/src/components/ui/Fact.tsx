@@ -8,7 +8,7 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
   return (
     <div className="flex min-w-0 gap-2">
       <dt className="shrink-0 text-ink-faint">{label}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
+      <dd data-selectable className="min-w-0 break-words">{children}</dd>
     </div>
   )
 }

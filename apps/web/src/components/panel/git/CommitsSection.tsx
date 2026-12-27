@@ -21,11 +21,15 @@ import { useNow } from '../../../lib/now'
 import { parseUnifiedDiff } from '../../../lib/diff'
 import { useGitAction } from '../../../lib/git'
 import { useTranslate } from '../../../lib/i18n'
+import { useOverlayHistory } from '../../../lib/overlay-history'
+import { usePhoneLayout } from '../../../lib/viewport'
 import { Banner, ChoiceList, ConfirmDialog, IconButton, Menu, MenuItem, MenuSeparator, cx } from '../../ui'
+import { CommitPage } from '../../phone/CommitPage'
 import { FileDiff } from '../diff-parts'
 import { failureNotice, useGitPane } from './context'
 import { GraphRail } from './GraphRail'
 import { graphColor, layoutGitGraph, type GraphRow } from '../../../lib/git-graph'
+import { fieldAttributes } from '../../../lib/field-kind'
 
 /**
  * Branch commits newest first with references and actions: branch here, revert, or reset. Includes
@@ -54,6 +58,9 @@ export function CommitsSection({ repo }: { repo: GitRepoStatusDto }) {
 
   const graph = useMemo(() => layoutGitGraph(data?.commits ?? []), [data])
   const selectedCommit = data?.commits?.find((commit) => commit.hash === selected)
+  // On a phone the commit covers the list: Back returns to it.
+  const phone = usePhoneLayout()
+  useOverlayHistory(phone && selectedCommit !== undefined, () => setSelected(null))
   const query = search.trim().toLocaleLowerCase()
   const matches = (commit: CommitDto) =>
     !query ||
@@ -61,6 +68,27 @@ export function CommitsSection({ repo }: { repo: GitRepoStatusDto }) {
       value.toLocaleLowerCase().includes(query),
     )
   const matchCount = data?.commits?.filter(matches).length ?? 0
+  const actionsOf = (commit: CommitDto): CommitActions => ({
+    onCopy: () => {
+      void copyText(commit.hash)
+      notify({ tone: 'info', text: t('git.commits.copied') })
+    },
+    onBranch: () => setBranching(commit),
+    onRevert: () =>
+      revert.mutate(
+        { hash: commit.hash },
+        {
+          onSuccess: (result) =>
+            notify(
+              result.conflicts
+                ? { tone: 'critical', text: t('git.notice.conflicts') }
+                : { tone: 'positive', text: t('git.commits.reverted', { hash: commit.shortHash }) },
+            ),
+          onError,
+        },
+      ),
+    onReset: () => setResetting(commit),
+  })
 
   return (
     <section className="git-history flex min-h-0 min-w-0 flex-1 flex-col" aria-label={t('git.graph.title')}>
@@ -70,7 +98,7 @@ export function CommitsSection({ repo }: { repo: GitRepoStatusDto }) {
           <strong>{t('git.graph.history')}</strong>
           <span>{data?.commits?.length ?? 0}</span>
         </div>
-        <div className="git-scope-select">
+        <div className="git-scope-select cramped:hidden!">
           <GitBranch size={14} aria-hidden="true" />
           <select
             aria-label={t('git.graph.scope')}
@@ -89,6 +117,7 @@ export function CommitsSection({ repo }: { repo: GitRepoStatusDto }) {
         <label className="git-search">
           <Search size={15} aria-hidden="true" />
           <input
+            {...fieldAttributes('search')}
             type="search"
             aria-label={t('git.graph.search')}
             placeholder={t('git.graph.search')}
@@ -102,10 +131,10 @@ export function CommitsSection({ repo }: { repo: GitRepoStatusDto }) {
         </span>
       </div>
       {query ? (
-        <p className="border-b border-line px-3 py-2 text-xs text-ink-faint">{t('git.graph.searchHint')}</p>
+        <p className="border-b border-line px-3 py-2 text-xs text-ink-faint cramped:hidden">{t('git.graph.searchHint')}</p>
       ) : null}
       <div className="git-history-body">
-        <div className="git-history-list min-h-32 flex-1 overflow-auto" data-git-scroll>
+        <div className="git-history-list min-h-32 flex-1 overflow-auto phone:min-h-0" data-git-scroll data-lowers-keyboard>
           <div style={{ minWidth: graph.width * 18 + 230 }}>
             {isPending ? (
               <p className="flex items-center gap-1.5 px-2.5 py-2 text-xs text-ink-faint">
@@ -135,29 +164,7 @@ export function CommitsSection({ repo }: { repo: GitRepoStatusDto }) {
                 onSelect={() => setSelected((value) => (value === commit.hash ? null : commit.hash))}
                 isHead={commit.hash === repo.head?.hash}
                 busy={busy}
-                onCopy={() => {
-                  void copyText(commit.hash)
-                  notify({ tone: 'info', text: t('git.commits.copied') })
-                }}
-                onBranch={() => setBranching(commit)}
-                onRevert={() =>
-                  revert.mutate(
-                    { hash: commit.hash },
-                    {
-                      onSuccess: (result) =>
-                        notify(
-                          result.conflicts
-                            ? { tone: 'critical', text: t('git.notice.conflicts') }
-                            : {
-                                tone: 'positive',
-                                text: t('git.commits.reverted', { hash: commit.shortHash }),
-                              },
-                        ),
-                      onError,
-                    },
-                  )
-                }
-                onReset={() => setResetting(commit)}
+                actions={actionsOf(commit)}
               />
             ))}
 
@@ -176,7 +183,13 @@ export function CommitsSection({ repo }: { repo: GitRepoStatusDto }) {
         {data?.hasMore && limit >= 2000 ? (
           <p className="p-2 text-xs text-ink-faint">{t('git.graph.limit')}</p>
         ) : null}
-        {selectedCommit ? (
+        {selectedCommit && phone ? (
+          <div className="git-inspector" data-git-inspector data-cover>
+            <CommitPage commit={selectedCommit} scope={scope} onBack={() => setSelected(null)} onCopy={actionsOf(selectedCommit).onCopy}
+              menu={<CommitMenuItems actions={actionsOf(selectedCommit)} isHead={selectedCommit.hash === repo.head?.hash} />}
+              refs={selectedCommit.refs.map((ref) => <Ref key={ref} name={ref} color={graphColor(graph.rows[data!.commits!.indexOf(selectedCommit)]!.color)} />)} />
+          </div>
+        ) : selectedCommit ? (
           <div className="git-inspector" data-git-inspector>
             <div className="git-inspector-kicker">
               <span>
@@ -208,10 +221,7 @@ export function CommitsSection({ repo }: { repo: GitRepoStatusDto }) {
               <button
                 type="button"
                 className="git-copy-hash"
-                onClick={() => {
-                  void copyText(selectedCommit.hash)
-                  notify({ tone: 'info', text: t('git.commits.copied') })
-                }}
+                onClick={actionsOf(selectedCommit).onCopy}
                 title={t('git.commits.copyHash')}
               >
                 <code>{selectedCommit.shortHash}</code>
@@ -284,10 +294,7 @@ function Commit({
   onSelect,
   isHead,
   busy,
-  onCopy,
-  onBranch,
-  onRevert,
-  onReset,
+  actions,
 }: {
   commit: CommitDto
   row: GraphRow
@@ -297,10 +304,7 @@ function Commit({
   onSelect: () => void
   isHead: boolean
   busy: boolean
-  onCopy: () => void
-  onBranch: () => void
-  onRevert: () => void
-  onReset: () => void
+  actions: CommitActions
 }) {
   const t = useTranslate()
   return (
@@ -344,12 +348,12 @@ function Commit({
       >
         <span className="git-commit-subject flex w-full min-w-0 items-center gap-1.5">
           {isHead ? (
-            <span className="shrink-0 rounded-sm bg-accent-wash px-1 text-[10px] font-semibold text-accent">
+            <span className="shrink-0 rounded-sm bg-accent-wash px-1 text-3xs font-semibold text-accent">
               HEAD
             </span>
           ) : null}
           {commit.parents.length > 1 ? <GitMerge size={13} className="shrink-0 text-ink-faint" /> : null}
-          <span className="truncate text-[0.8125rem] text-ink">{commit.subject}</span>
+          <span className="truncate text-[0.8125rem] text-ink phone:type-15">{commit.subject}</span>
         </span>
         <span className="git-commit-meta flex w-full min-w-0 items-center gap-2 overflow-hidden text-ink-faint">
           {commit.refs.map((ref) => (
@@ -372,22 +376,38 @@ function Commit({
             </IconButton>
           }
         >
-          <MenuItem icon={<Copy size={14} />} onSelect={onCopy}>
-            {t('git.commits.copyHash')}
-          </MenuItem>
-          <MenuItem icon={<GitBranchPlus size={14} />} onSelect={onBranch}>
-            {t('git.commits.branchHere')}
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem icon={<Undo2 size={14} />} onSelect={onRevert}>
-            {t('git.commits.revert')}
-          </MenuItem>
-          <MenuItem icon={<RotateCcw size={14} />} tone="critical" disabled={isHead} onSelect={onReset}>
-            {t('git.commits.reset')}
-          </MenuItem>
+          <CommitMenuItems actions={actions} isHead={isHead} />
         </Menu>
       </div>
     </div>
+  )
+}
+
+interface CommitActions {
+  onCopy: () => void
+  onBranch: () => void
+  onRevert: () => void
+  onReset: () => void
+}
+
+function CommitMenuItems({ actions, isHead }: { actions: CommitActions; isHead: boolean }) {
+  const t = useTranslate()
+  return (
+    <>
+      <MenuItem icon={<Copy size={14} />} onSelect={actions.onCopy}>
+        {t('git.commits.copyHash')}
+      </MenuItem>
+      <MenuItem icon={<GitBranchPlus size={14} />} onSelect={actions.onBranch}>
+        {t('git.commits.branchHere')}
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem icon={<Undo2 size={14} />} onSelect={actions.onRevert}>
+        {t('git.commits.revert')}
+      </MenuItem>
+      <MenuItem icon={<RotateCcw size={14} />} tone="critical" disabled={isHead} onSelect={actions.onReset}>
+        {t('git.commits.reset')}
+      </MenuItem>
+    </>
   )
 }
 
@@ -550,6 +570,7 @@ function BranchDialog({
     >
       <p className="truncate font-mono text-xs text-ink-faint">{commit?.subject}</p>
       <input
+        {...fieldAttributes('code')}
         autoFocus
         value={name}
         onChange={(event) => setName(event.target.value)}

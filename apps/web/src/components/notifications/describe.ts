@@ -1,6 +1,5 @@
 import { ArrowUpRight, Bell, BellRing, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, GitPullRequest, Globe, Hourglass, KeyRound, MemoryStick, MessageSquareText, RotateCcw, ShieldQuestion, Zap, type LucideIcon } from 'lucide-react'
 import { NOTIFICATIONS_PATH, cliSettingsPath, conversationPath, notificationPath, schedulePath, terminalPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
-import type { NavigateFunction } from 'react-router-dom'
 import { formatBytes } from '../../lib/format'
 import { browserError, browserProfilePath } from '../../lib/browsers'
 import { openDecision } from '../../lib/decisions'
@@ -267,7 +266,7 @@ export function noticeOrigin(notice: Extract<InAppNotification, { kind: 'notice'
   return { kind: 'task', to: NOTIFICATIONS_PATH }
 }
 
-export function openNotificationTarget(target: NotificationTarget, navigate: NavigateFunction): void {
+export function openNotificationTarget(target: NotificationTarget, navigate: (to: string) => unknown): void {
   if ('decisionId' in target) openDecision(target.decisionId)
   else navigate(target.to)
 }

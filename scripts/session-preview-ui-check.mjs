@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { fingerOn } from './checks/touch.mjs'
 
 // Session details popover on the demo data: hover on desktop, pinned on a phone, in both themes.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -84,7 +85,7 @@ try {
     await page.getByRole('textbox', { name: "Nom d'utilisateur", exact: true }).fill('alex')
     await page.getByRole('textbox', { name: 'Mot de passe', exact: true }).fill('sillage-demo')
     await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
-    await page.waitForURL(/\/p\/[^/]+\/c\/[^/]+$/)
+    await page.waitForURL(/\/p\/[^/]+\/(c\/[^/]+|sessions)$/)
     // The account's saved theme wins over local storage once signed in.
     await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
     return page
@@ -113,16 +114,15 @@ try {
   }
 
   const phone = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 'dark')
-  await phone.locator('[data-navigation-trigger]').click()
-  const drawer = phone.locator('.sidebar-layout:visible')
-  const heroId = phone.url().split('/c/')[1]
-  await drawer.locator(`[data-session-details="${heroId}"]`).tap()
-  const pinned = phone.locator('.session-preview-popover')
+  // On a phone a held row gives the same details, in a sheet.
+  await (await fingerOn(phone)).hold(phone.locator('[data-phone-session]').filter({ hasText: 'Add offline caching for forecasts' }))
+  await phone.getByRole('menuitem', { name: 'Détails', exact: false }).tap()
+  const pinned = phone.locator('[data-session-details-sheet]')
   await pinned.waitFor()
   await pinned.locator('.session-preview-tiles').waitFor()
   await delay(300)
   const box = await pinned.boundingBox()
-  assert.ok(box && box.x >= 0 && box.x + box.width <= 390 + 1, `popover fits the phone: ${JSON.stringify(box)}`)
+  assert.ok(box && box.x >= 0 && box.x + box.width <= 390 + 1, `details fit the phone: ${JSON.stringify(box)}`)
   await phone.screenshot({ path: join(shots, 'phone-dark.png') })
   await phone.context().close()
 

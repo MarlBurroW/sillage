@@ -1,12 +1,14 @@
 import { EffortSlider } from './EffortSlider'
 import { TooltipButton } from '../ui/Tooltip'
-import * as Dialog from '@radix-ui/react-dialog'
 import * as Popover from '@radix-ui/react-popover'
 import { ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslate } from '../../lib/i18n'
-import { useMediaQuery } from '../../lib/viewport'
+import { useOverlayHistory } from '../../lib/overlay-history'
+import { keyboardIsOpen, useMediaQuery, usePhoneLayout } from '../../lib/viewport'
 import { cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { toolButtonClass } from './composer-buttons'
 import { RefreshButton, SettingOptions, SettingsHeading, SettingsPanel } from './SettingsPanel'
 
@@ -156,6 +158,7 @@ export function ComposerQuickSettings(props: ComposerSettingsProps) {
   const effort = groups.find((group) => group.key === 'effort')
   const extras = narrow ? [] : pinnedExtras(groups, pinned)
   const { statusLabels, caution } = useStatus(props)
+  const phone = usePhoneLayout()
   if (!model) return null
 
   const modelValue = valueLabel(model, t)
@@ -169,7 +172,7 @@ export function ComposerQuickSettings(props: ComposerSettingsProps) {
     <TooltipButton type="button" disabled={disabled}
       aria-label={narrow && statusLabels.length > 0 ? [label, ...statusLabels].join(' · ') : label}
       title={narrow ? [label, ...statusLabels].join(' · ') : label}
-      className={cx(chipClass(narrow), 'min-w-0 font-medium text-ink', narrow ? 'flex-initial' : 'shrink-0 max-w-80')}
+      className={phone ? 'composer-chip' : cx(chipClass(narrow), 'min-w-0 font-medium text-ink', narrow ? 'flex-initial' : 'shrink-0 max-w-80')}
     >
       {narrow ? null : <span className="shrink-0 text-accent">{model.icon}</span>}
       <span className="min-w-0 truncate text-left">
@@ -243,7 +246,7 @@ export function ComposerSettingsButton(props: ComposerSettingsProps) {
   )
 }
 
-function valueLabel(group: SettingGroup, t: ReturnType<typeof useTranslate>): string {
+export function valueLabel(group: SettingGroup, t: ReturnType<typeof useTranslate>): string {
   return group.options.find((option) => option.value === group.value)?.label || group.value || t('composer.select.default')
 }
 
@@ -311,10 +314,11 @@ function ToggleIcon({ group, disabled }: { group: SettingGroup; disabled: boolea
 }
 
 /** Same contents anchored on desktop or shown in a touch sheet. */
-export function SettingsSurface({ label, trigger, children, inputRef, disabled, quick = false, spacious = false, side = 'top', initialFocus, onCloseAutoFocus: restoreFocus }: {
+export function SettingsSurface({ label, trigger, children, inputRef, disabled, quick = false, spacious = false, side = 'top', initialFocus }: {
   label: string
   trigger: ReactNode
-  children: (close: (resumeTyping?: boolean) => void) => ReactNode
+  /** `then` runs once the surface is gone, within the same press: the only time a phone raises its keyboard. */
+  children: (close: (resumeTyping?: boolean, then?: () => void) => void) => ReactNode
   inputRef: RefObject<HTMLTextAreaElement | null>
   disabled: boolean
   quick?: boolean
@@ -326,26 +330,44 @@ export function SettingsSurface({ label, trigger, children, inputRef, disabled, 
    * sheet, where focusing a field would raise the keyboard unasked.
    */
   initialFocus?: (content: HTMLElement, sheet: boolean) => HTMLElement | null
-  onCloseAutoFocus?: (event: Event) => void
 }) {
   const [open, setOpen] = useState(false)
-  const sheet = useMediaQuery('(max-width: 34rem), (pointer: coarse)')
+  // A tablet has room for the anchored panel: only a phone gets the sheet.
+  const sheet = usePhoneLayout()
+  const touch = useMediaQuery('(pointer: coarse)') || sheet
   const content = useRef<HTMLDivElement>(null)
   const wasTyping = useRef(false)
+  const keyboardWasUp = useRef(false)
   const resumeTyping = useRef(false)
+  /** Focus already went where it belongs: Radix must not take it to the trigger afterwards. */
+  const settled = useRef(false)
 
   useEffect(() => { if (disabled) setOpen(false) }, [disabled])
 
-  const changeOpen = (next: boolean) => {
-    if (next) resumeTyping.current = false
-    setOpen(next)
-  }
-  const close = (resume = false) => {
+  const close = (resume = false, then?: () => void) => {
     resumeTyping.current = resume && wasTyping.current
-    setOpen(false)
+    // The sheet took the keyboard away from whoever was writing: closing it, any way but
+    // Back, gives it back. Now rather than from Radix's own callback, which comes after the press.
+    const typeOn = keyboardWasUp.current && wasTyping.current && !then && window.event?.type !== 'popstate'
+    settled.current = typeOn || then !== undefined
+    if (!settled.current) return setOpen(false)
+    // The sheet holds focus for as long as it is there.
+    flushSync(() => setOpen(false))
+    if (then) then()
+    else inputRef.current?.focus({ preventScroll: true })
   }
+  const changeOpen = (next: boolean) => {
+    if (!next) return close()
+    settled.current = false
+    resumeTyping.current = false
+    setOpen(true)
+  }
+  useOverlayHistory(open && !sheet && !spacious, () => setOpen(false), { mark: false })
   const triggerEvents = {
-    onPointerDown: () => { wasTyping.current = document.activeElement === inputRef.current },
+    onPointerDown: () => {
+      wasTyping.current = document.activeElement === inputRef.current
+      keyboardWasUp.current = keyboardIsOpen()
+    },
     onKeyDown: () => { wasTyping.current = false },
   }
   const onOpenAutoFocus = (event: Event) => {
@@ -354,15 +376,14 @@ export function SettingsSurface({ label, trigger, children, inputRef, disabled, 
     const target = quick
       ? content.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]:not(:disabled), [role="radio"][tabindex="0"]')
       : null
-    const chosen = content.current && initialFocus ? initialFocus(content.current, sheet) : null
+    const chosen = content.current && initialFocus ? initialFocus(content.current, touch) : null
     const focus = chosen ?? target ?? content.current?.querySelector<HTMLElement>('[data-settings-heading]')
     focus?.focus({ preventScroll: true })
     // Reveal the current choice in long lists, scrolling only that list rather than the page.
     if (target) target.scrollIntoView({ block: 'nearest' })
   }
   const onCloseAutoFocus = (event: Event) => {
-    restoreFocus?.(event)
-    if (event.defaultPrevented) return
+    if (settled.current) return event.preventDefault()
     // Radix returns focus to the trigger on phones and keyboard interaction.
     if (!sheet && resumeTyping.current && inputRef.current) {
       event.preventDefault()
@@ -371,34 +392,23 @@ export function SettingsSurface({ label, trigger, children, inputRef, disabled, 
   }
 
   return sheet || spacious ? (
-    <Dialog.Root open={open} onOpenChange={changeOpen}>
-      <Dialog.Trigger asChild {...triggerEvents}>{trigger}</Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content ref={content} aria-describedby={undefined} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}
-          className={cx('surface fixed z-50 flex flex-col overflow-hidden border-line shadow-pop',
-            spacious && !sheet
-              ? 'left-1/2 top-1/2 w-[min(860px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl border'
-              : 'inset-x-0 rounded-t-xl border-t')}
-          style={{
-            bottom: spacious && !sheet ? 'auto' : 'max(0px, calc(100dvh - var(--sg-app-height, 100dvh) - var(--sg-viewport-top, 0px)))',
-            height: spacious ? 'min(78dvh, 680px)' : undefined,
-            maxHeight: 'min(85dvh, calc(var(--sg-app-height, 100dvh) - 1rem))',
-          }}
-        >
-          {sheet ? <div aria-hidden className="mx-auto mt-2 h-1 w-8 shrink-0 rounded-full bg-line-strong" /> : null}
-          <Dialog.Title className="sr-only">{label}</Dialog.Title>
-          {children(close)}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Sheet.Root open={open} onOpenChange={changeOpen}>
+      <Sheet.Trigger asChild {...triggerEvents}>{trigger}</Sheet.Trigger>
+      <Sheet.Content ref={content} aria-describedby={undefined} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}
+        // Each choice applies at once: nothing is lost by closing.
+        dirty={false} size={spacious ? 'tall' : 'auto'} width={spacious ? '53.75rem' : '28rem'} className={spacious ? 'h-[min(78dvh,680px)]' : undefined}
+      >
+        <Sheet.Title className="sr-only">{label}</Sheet.Title>
+        {children(close)}
+      </Sheet.Content>
+    </Sheet.Root>
   ) : (
     <Popover.Root open={open} onOpenChange={changeOpen}>
       <Popover.Trigger asChild {...triggerEvents}>{trigger}</Popover.Trigger>
       <Popover.Portal>
         <Popover.Content ref={content} side={side} align={quick ? 'start' : 'end'} sideOffset={8} collisionPadding={12}
           aria-label={label} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}
-          className={cx('surface z-50 flex flex-col overflow-hidden rounded-xl border border-line shadow-pop outline-none', quick ? 'w-[min(23rem,var(--radix-popover-content-available-width))]' : 'w-[min(28rem,var(--radix-popover-content-available-width))]')}
+          className={cx('sg-pop surface z-50 flex flex-col overflow-hidden rounded-xl border border-line shadow-pop outline-none', quick ? 'w-[min(23rem,var(--radix-popover-content-available-width))]' : 'w-[min(28rem,var(--radix-popover-content-available-width))]')}
           style={{ maxHeight: 'var(--radix-popover-content-available-height)' }}
         >
           {children(close)}

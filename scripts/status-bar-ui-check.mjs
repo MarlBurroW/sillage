@@ -60,6 +60,7 @@ async function mount(page) {
       const [open, setOpen] = React.useState(false)
       const [running, setRunning] = React.useState(false)
       window.setRunning = setRunning
+      window.configure = () => setOpen(true)
       // Fixed once, so the reset only moves with the page's clock.
       window.__resetAt ??= Date.now() + 80 * 60_000
       const data = {
@@ -77,19 +78,17 @@ async function mount(page) {
         worktree: { name: 'feat/x', branch: 'feat/x', state: 'unmerged', ahead: 3, pullRequest: { number: 27 }, conversations: [] },
         files: 7, tools: { calls: 84, errors: 2 }, previews: [{ port: 5173, title: 'Démo' }],
       }
-      return React.createElement(Composer, {
+      return React.createElement(React.Fragment, null, React.createElement(Composer, {
         config, draftKey: 'status-bar-check', status: running ? 'running' : 'idle', disabled: false, projectId: 'demo',
         commands: [], skills: [], mcpInventory: [], appliedConfig: null,
         context: { usedTokens: 58_000, maxTokens: 200_000, ratio: 0.29 },
         onConfigChange: () => {}, onSend: async () => {}, onInterrupt: () => {},
-        footer: React.createElement(React.Fragment, null,
-          React.createElement(StatusBar, { items, data, onConfigure: () => setOpen(true), onOpen: (place) => { window.opened = place } }),
-          React.createElement(StatusBarSettings, { open, onOpenChange: setOpen, agent: 'claude' })),
-      })
+        footer: React.createElement(StatusBar, { items, data, onConfigure: () => setOpen(true), onOpen: (place) => { window.opened = place } }),
+      }), React.createElement(StatusBarSettings, { open, onOpenChange: setOpen, agent: 'claude' }))
     }
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client }, React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null, React.createElement(Harness)))))
   })
-  await page.locator('[data-status-bar]').first().waitFor()
+  await page.locator('[data-composer-input]').waitFor()
 }
 
 try {
@@ -145,27 +144,35 @@ try {
     const field = page.getByPlaceholder('Écris ton message…', { exact: true })
     await field.waitFor()
 
-    // Default line: CLI state, busiest quota, tokens; agents hide while nothing runs.
-    const text = async () => (await bar.innerText()).replace(/\s+/g, ' ').trim()
-    assert.match(await text(), /5 h/)
-    assert.match(await text(), /1\.2 M tok|1,2 M tok/)
-    assert.doesNotMatch(await text(), /sous-agent/)
-    if (name !== 'phone') assert.match(await text(), /Session au repos/)
-
-    // The Add menu shares the field's frame. The status line stays below it.
-    const row = bar.locator(':scope > :not([aria-hidden])').first()
-    const addBox = await insert.boundingBox()
-    assert.ok((await row.boundingBox()).y >= addBox.y + addBox.height)
-    assert.ok((await row.boundingBox()).height <= 45, `${name}: the line wrapped`)
-
-    // A running turn brings agents and background tasks, and they go when it ends.
-    await page.evaluate(() => window.setRunning(true))
-    await row.getByText(name === 'phone' ? '3' : '2 sous-agents · 1 tâche', { exact: true }).waitFor()
-    await page.screenshot({ path: join(shots, `${name}-running.png`) })
-    await page.evaluate(() => window.setRunning(false))
-
+    // A phone has no line under its field: the « Session » sheet lists the same pieces
+    // (conversation-phone-ui-check.mjs), and leads to the same settings.
+    const lined = name !== 'phone'
+    if (!lined) assert.equal(await page.locator('[data-status-bar]:visible').count(), 0)
     const dialog = page.getByRole('dialog', { name: 'Barre d’état' })
-    if (!touch) {
+    const row = bar.locator(':scope > :not([aria-hidden])').first()
+
+    if (lined) {
+      // Default line: CLI state, busiest quota, tokens; agents hide while nothing runs.
+      const text = async () => (await bar.innerText()).replace(/\s+/g, ' ').trim()
+      assert.match(await text(), /5 h/)
+      assert.match(await text(), /1\.2 M tok|1,2 M tok/)
+      assert.doesNotMatch(await text(), /sous-agent/)
+      assert.match(await text(), /Session au repos/)
+
+      // The Add menu shares the field's frame. The status line stays below it.
+      const addBox = await insert.boundingBox()
+      assert.ok((await row.boundingBox()).y >= addBox.y + addBox.height)
+      assert.ok((await row.boundingBox()).height <= 45, `${name}: the line wrapped`)
+
+      // A running turn brings agents and background tasks, and they go when it ends.
+      await page.evaluate(() => window.setRunning(true))
+      await row.getByText('2 sous-agents · 1 tâche', { exact: true }).waitFor()
+      await page.screenshot({ path: join(shots, `${name}-running.png`) })
+      await page.evaluate(() => window.setRunning(false))
+    }
+
+    if (!lined) await page.evaluate(() => window.configure())
+    else if (!touch) {
       // Hover gives the detail, a click leads where the figure comes from.
       const quota = bar.getByRole('button', { name: /5 h/ })
       await quota.hover()
@@ -218,27 +225,32 @@ try {
     await page.screenshot({ path: join(shots, `${name}-settings.png`) })
     await dialog.getByRole('button', { name: 'Terminé' }).click()
     await dialog.waitFor({ state: 'hidden' })
-    await row.getByText('Contexte', { exact: false }).or(row.locator('svg')).first().waitFor()
+    if (lined) await row.getByText('Contexte', { exact: false }).or(row.locator('svg')).first().waitFor()
 
     // Everything on: still one line, the rest behind "+N".
     account.statusBar = everything.map((key) => ({ key, on: true }))
+    // The closed sheet takes its entry out of the history a moment later, which would abort the reload.
+    await delay(300)
     await page.reload()
     await mount(page)
     const crowded = page.locator('[data-status-bar]').first()
-    const more = crowded.getByText(/^\+\d+$/)
-    await more.waitFor()
-    assert.ok((await crowded.locator(':scope > :not([aria-hidden])').first().boundingBox()).height <= 45, `${name}: the crowded line wrapped`)
-    if (!touch) {
-      await crowded.getByRole('button', { name: /de plus$/ }).click()
-      await page.getByRole('dialog', { name: 'Infos de la session' }).or(page.locator('[role="dialog"][aria-label="Infos de la session"]')).first().waitFor()
-      await page.screenshot({ path: join(shots, `${name}-more.png`) })
-      await page.keyboard.press('Escape')
-    } else {
-      await page.screenshot({ path: join(shots, `${name}-crowded.png`) })
+    if (lined) {
+      const more = crowded.getByText(/^\+\d+$/)
+      await more.waitFor()
+      assert.ok((await crowded.locator(':scope > :not([aria-hidden])').first().boundingBox()).height <= 45, `${name}: the crowded line wrapped`)
+      if (!touch) {
+        await crowded.getByRole('button', { name: /de plus$/ }).click()
+        await page.getByRole('dialog', { name: 'Infos de la session' }).or(page.locator('[role="dialog"][aria-label="Infos de la session"]')).first().waitFor()
+        await page.screenshot({ path: join(shots, `${name}-more.png`) })
+        await page.keyboard.press('Escape')
+      } else {
+        await page.screenshot({ path: join(shots, `${name}-crowded.png`) })
+      }
     }
 
     // Restoring the defaults sends null, so the default line can still evolve.
-    if (touch) {
+    if (!lined) await page.evaluate(() => window.configure())
+    else if (touch) {
       await crowded.getByRole('button', { name: 'Infos de la session' }).click()
       await page.getByRole('button', { name: 'Personnaliser la barre' }).click()
     } else {

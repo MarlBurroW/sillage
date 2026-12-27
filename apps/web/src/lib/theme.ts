@@ -20,6 +20,18 @@ export const THEME_LABELS: Record<Theme, MessageKey> = {
 const STORAGE_KEY = 'sillage.theme'
 const listeners = new Set<() => void>()
 
+const swatch = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+
+/** A computed colour as sRGB hex: the strips are drawn by the system, which may not read `oklch`. */
+export function hexOf(color: string): string {
+  if (!swatch) return color
+  swatch.clearRect(0, 0, 1, 1)
+  swatch.fillStyle = color
+  swatch.fillRect(0, 0, 1, 1)
+  const [red, green, blue, alpha] = swatch.getImageData(0, 0, 1, 1).data
+  return alpha === 255 ? `#${[red, green, blue].map((channel) => channel!.toString(16).padStart(2, '0')).join('')}` : color
+}
+
 /**
  * Copy the resolved canvas color into `theme-color`. Installed iOS apps use it for status-bar and
  * home-indicator strips outside the viewport. A hardcoded value retained the default dark blue and
@@ -34,9 +46,15 @@ export function watchThemeColor(): void {
   let meta: HTMLMetaElement = initial
 
   const sync = () => {
-    const canvas = getComputedStyle(document.documentElement).getPropertyValue('--sg-canvas').trim()
+    const canvas = hexOf(getComputedStyle(document.documentElement).backgroundColor)
     // Appearance sliders emit bursts of mutations: replace the tag only when the color actually changes.
     if (!canvas || canvas === meta.content) return
+    // For the next start, whose first frames come before this code (index.html).
+    try {
+      localStorage.setItem(`sillage.canvas.${currentTheme()}`, canvas)
+    } catch {
+      // Refused storage: the default colour does for those frames.
+    }
 
     const next = document.createElement('meta')
     next.name = 'theme-color'

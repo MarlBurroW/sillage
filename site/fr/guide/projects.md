@@ -43,7 +43,7 @@ Colle l’adresse du dépôt, ou choisis-en un dans ton compte GitHub quand un a
 
 ## Garder des projets dans le rail
 
-Le rail montre les projets que tu y gardes. **Ajouter au rail** liste les autres sous **Autres projets** : ouvre-en un, ou garde-le dans le rail. **Gérer les projets** liste tous les projets que tu peux ouvrir, les tiens et les partagés. Pour sortir un projet du rail, fais un clic droit sur sa marque, ou passe par le menu `…` de sa colonne, et choisis **Retirer du rail**. Fais glisser les marques pour les réordonner. Cela ne change que ton rail, jamais le projet.
+Le rail montre les projets que tu y gardes. **Ajouter au rail** liste les autres sous **Autres projets** : ouvre-en un, ou garde-le dans le rail. **Gérer les projets** liste tous les projets que tu peux ouvrir, les tiens et les partagés. Pour sortir un projet du rail, fais un clic droit sur sa marque (sur un écran tactile, garde le doigt posé dessus), ou passe par le menu `…` de sa colonne, et choisis **Retirer du rail**. Fais glisser les marques pour les réordonner. Cela ne change que ton rail, jamais le projet.
 
 ## Réglages du projet
 

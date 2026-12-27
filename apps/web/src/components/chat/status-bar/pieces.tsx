@@ -38,6 +38,8 @@ export interface StatusPiece<P = StatusPlace> {
 export interface PieceContext {
   /** Phones: bars fold into rings and labels shorten, to keep one line. */
   compact: boolean
+  /** Written to from an on-screen keyboard, whose Return key only adds lines. */
+  touch?: boolean
   t: (key: MessageKey, params?: MessageParams) => string
   locale: Locale
   /**
@@ -129,7 +131,7 @@ function quotaPiece(window: UsageWindow & { utilization: number }, item: StatusI
 /** The pieces an item shows for this session at this moment; none when it has nothing to say. */
 export function statusPieces(item: StatusItem, data: StatusData, context: PieceContext): StatusPiece[] {
   if (!item.on) return []
-  const { compact, t, locale } = context
+  const { compact, touch, t, locale } = context
 
   switch (item.key) {
     case 'cli': {
@@ -327,7 +329,7 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
     }
     case 'shortcuts': {
       // Keys have no meaning on touch screens.
-      if (compact) return []
+      if (compact || touch) return []
       const text = t(data.turnStartedAt === null ? 'composer.status.shortcut' : 'composer.status.queueShortcut')
       return [{ id: 'shortcuts', node: <span>{text}</span>, name: t('statusBar.item.shortcuts.name'), value: '', detail: text, end: true }]
     }

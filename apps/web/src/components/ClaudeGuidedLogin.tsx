@@ -1,8 +1,8 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { ExternalLink, IdCard, KeyRound, LogIn } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ClaudeLoginStatusDto } from '@sillage/protocol'
 import { Banner, Button, Card, CardBody, CardHeader, Field } from './ui'
+import * as Sheet from './ui/Sheet'
 import { ApiRequestError } from '../lib/api'
 import { useTranslate } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
@@ -49,6 +49,55 @@ function LoginFailure({ status }: { status: ClaudeLoginStatusDto }) {
  */
 export function GuidedLogin({ initial, onClose }: { initial: ClaudeLoginStatusDto; onClose: () => void }) {
   const t = useTranslate()
+  const host = initial.kind === 'host'
+  return (
+    <Card>
+      <CardHeader
+        title={t(host ? 'claudeAccounts.hostLogin.title' : 'claudeAccounts.guided.title')}
+        icon={host ? <KeyRound size={16} /> : <IdCard size={16} />}
+      />
+      <CardBody className="flex flex-col gap-4">
+        <LoginSteps initial={initial} onClose={onClose} />
+      </CardBody>
+    </Card>
+  )
+}
+
+/**
+ * The same in a window. Only its buttons close it: the code is fetched in another app or tab, and a
+ * stray tap on the way back must not throw the sign-in away.
+ */
+export function GuidedLoginDialog({ title, login, failure = null, onClose }: {
+  title: string
+  /** Null while the server starts the CLI. */
+  login: ClaudeLoginStatusDto | null
+  /** Why it did not start. */
+  failure?: string | null
+  onClose: () => void
+}) {
+  const t = useTranslate()
+  const { data: polled } = useClaudeLoginStatus(login?.loginId ?? null)
+  const cancel = useCancelClaudeLogin()
+  const close = () => {
+    if (login && (polled ?? login).state !== 'done') cancel.mutate(login.loginId)
+    onClose()
+  }
+  return (
+    <Sheet.Root open onOpenChange={(next) => { if (!next) close() }}>
+      <Sheet.Content width="34rem" sticky={login !== null} dirty={false}>
+        <Sheet.Header title={title} />
+        <Sheet.Body className="flex flex-col gap-4">
+          {login ? <LoginSteps initial={login} onClose={onClose} />
+            : failure ? <Banner>{failure}</Banner>
+              : <p className="text-sm text-ink-faint">{t('claudeAccounts.guided.starting')}</p>}
+        </Sheet.Body>
+      </Sheet.Content>
+    </Sheet.Root>
+  )
+}
+
+function LoginSteps({ initial, onClose }: { initial: ClaudeLoginStatusDto; onClose: () => void }) {
+  const t = useTranslate()
   const { data: polled } = useClaudeLoginStatus(initial.loginId)
   const submit = useSubmitClaudeLoginCode(initial.loginId)
   const cancel = useCancelClaudeLogin()
@@ -67,73 +116,65 @@ export function GuidedLogin({ initial, onClose }: { initial: ClaudeLoginStatusDt
     onClose()
   }
 
+  if (status.state === 'done') {
+    return (
+      <>
+        <Banner tone="positive">
+          {host ? t('claudeAccounts.hostLogin.done') : t('claudeAccounts.guided.done', { label: status.account?.label ?? '' })}
+        </Banner>
+        <div>
+          <Button type="button" onClick={onClose}>
+            {t('common.close')}
+          </Button>
+        </div>
+      </>
+    )
+  }
   return (
-    <Card>
-      <CardHeader
-        title={t(host ? 'claudeAccounts.hostLogin.title' : 'claudeAccounts.guided.title')}
-        icon={host ? <KeyRound size={16} /> : <IdCard size={16} />}
+    <form onSubmit={send} className="flex flex-col gap-4">
+      <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm text-ink-soft">
+        <li>
+          {t(host ? 'claudeAccounts.hostLogin.step.open' : 'claudeAccounts.guided.step.open')}{' '}
+          {status.authUrl ? (
+            <a
+              href={status.authUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"
+            >
+              {t('claudeAccounts.guided.openLink')}
+              <ExternalLink size={14} />
+            </a>
+          ) : (
+            <span className="text-ink-faint">{t('claudeAccounts.guided.starting')}</span>
+          )}
+        </li>
+        <li>{t('claudeAccounts.guided.step.authorize')}</li>
+        <li>{t('claudeAccounts.guided.step.paste')}</li>
+      </ol>
+      <Field
+        label={t('claudeAccounts.guided.code.label')}
+        kind="token"
+        hint={t('claudeAccounts.guided.code.hint')}
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+        autoComplete="off"
+        disabled={status.state === 'starting' || status.state === 'checking'}
+        required
       />
-      <CardBody className="flex flex-col gap-4">
-        {status.state === 'done' ? (
-          <>
-            <Banner tone="positive">
-              {host ? t('claudeAccounts.hostLogin.done') : t('claudeAccounts.guided.done', { label: status.account?.label ?? '' })}
-            </Banner>
-            <div>
-              <Button type="button" onClick={onClose}>
-                {t('common.close')}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <form onSubmit={send} className="flex flex-col gap-4">
-            <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm text-ink-soft">
-              <li>
-                {t(host ? 'claudeAccounts.hostLogin.step.open' : 'claudeAccounts.guided.step.open')}{' '}
-                {status.authUrl ? (
-                  <a
-                    href={status.authUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"
-                  >
-                    {t('claudeAccounts.guided.openLink')}
-                    <ExternalLink size={14} />
-                  </a>
-                ) : (
-                  <span className="text-ink-faint">{t('claudeAccounts.guided.starting')}</span>
-                )}
-              </li>
-              <li>{t('claudeAccounts.guided.step.authorize')}</li>
-              <li>{t('claudeAccounts.guided.step.paste')}</li>
-            </ol>
-            <Field
-              label={t('claudeAccounts.guided.code.label')}
-              hint={t('claudeAccounts.guided.code.hint')}
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              disabled={status.state === 'starting' || status.state === 'checking'}
-              required
-            />
-            <LoginFailure status={status} />
-            {errorOf(submit.error) ? <Banner>{errorOf(submit.error)}</Banner> : null}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" disabled={submit.isPending || status.state === 'checking' || status.state === 'starting'}>
-                {submit.isPending || status.state === 'checking'
-                  ? t('claudeAccounts.guided.checking')
-                  : t('claudeAccounts.guided.submit')}
-              </Button>
-              <Button type="button" variant="ghost" onClick={close}>
-                {t('common.cancel')}
-              </Button>
-            </div>
-          </form>
-        )}
-      </CardBody>
-    </Card>
+      <LoginFailure status={status} />
+      {errorOf(submit.error) ? <Banner>{errorOf(submit.error)}</Banner> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={submit.isPending || status.state === 'checking' || status.state === 'starting'}>
+          {submit.isPending || status.state === 'checking'
+            ? t('claudeAccounts.guided.checking')
+            : t('claudeAccounts.guided.submit')}
+        </Button>
+        <Button type="button" variant="ghost" onClick={close}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </form>
   )
 }
 
@@ -179,33 +220,14 @@ export function HostSignInButton({ size = 'sm', variant = 'secondary', startNow 
       <Button type="button" size={size} variant={variant} icon={<LogIn size={15} />} onClick={begin} disabled={start.isPending}>
         {t('claudeAccounts.hostLogin.open')}
       </Button>
-      <Dialog.Root open={open} onOpenChange={(next) => { if (!next && !login) close() }}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-          <Dialog.Content aria-describedby={undefined} className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[min(34rem,94vw)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg shadow-pop">
-            <Dialog.Title className="sr-only">{t('claudeAccounts.hostLogin.title')}</Dialog.Title>
-            {login ? (
-              <GuidedLogin initial={login} onClose={close} />
-            ) : (
-              <Card>
-                <CardHeader title={t('claudeAccounts.hostLogin.title')} icon={<KeyRound size={16} />} />
-                <CardBody className="flex flex-col gap-4">
-                  {start.isError ? (
-                    <Banner>{errorOf(start.error) ?? t('claudeAccounts.hostLogin.failedToStart')}</Banner>
-                  ) : (
-                    <p className="text-sm text-ink-faint">{t('claudeAccounts.guided.starting')}</p>
-                  )}
-                  <div>
-                    <Button type="button" variant="ghost" onClick={close}>
-                      {t('common.close')}
-                    </Button>
-                  </div>
-                </CardBody>
-              </Card>
-            )}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      {open ? (
+        <GuidedLoginDialog
+          title={t('claudeAccounts.hostLogin.title')}
+          login={login}
+          failure={start.isError ? errorOf(start.error) ?? t('claudeAccounts.hostLogin.failedToStart') : null}
+          onClose={close}
+        />
+      ) : null}
     </>
   )
 }

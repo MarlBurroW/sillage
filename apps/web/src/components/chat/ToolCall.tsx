@@ -32,9 +32,13 @@ import { languageFromPath } from '../../lib/highlight'
 import { useTranslate } from '../../lib/i18n'
 import { showBrowser, showSubAgent } from '../../lib/panel'
 import { useEventBody, useToolOutput } from '../../lib/tool-output'
+import { ThreadScrollContext, useFollowing } from '../../lib/use-thread-scroll'
+import { usePhoneLayout } from '../../lib/viewport'
+import { WELL } from '../tools/parts'
 import { readableView } from '../tools/registry'
+import { ToolCounts } from '../tools/ToolCounts'
 import { WorkflowStrip } from './WorkflowStrip'
-import { cx } from '../ui'
+import { ClampedBlock, cx } from '../ui'
 import { HighlightedCode } from './HighlightedCode'
 import { ScheduleApprovalStrip } from './ScheduleApprovalStrip'
 import { ActionProposalStrip } from './ActionProposalStrip'
@@ -203,11 +207,8 @@ export const ToolCall = memo(function ToolCall({
         {qualifiers.map((qualifier) => (
           <span key={qualifier.text} className="sg-tool-qualifier" title={qualifier.hint}>{qualifier.text}</span>
         ))}
-        {counts ? <span className="sg-tool-counts" role="img" aria-label={countLabel} title={countLabel}>
-          <span className="text-positive">+{counts.added}</span>
-          {edits?.scope !== 'written' ? <span className="text-critical">−{counts.removed}</span> : null}
-        </span> : null}
-        <span className={cx('shrink-0', tool.status === 'failed' && 'sg-tool-failure')} role="img" aria-label={statusLabel}>
+        {counts ? <ToolCounts added={counts.added} removed={edits?.scope === 'written' ? null : counts.removed} label={countLabel} /> : null}
+        <span className={cx('sg-tool-state shrink-0', tool.status === 'failed' && 'sg-tool-failure')} role="img" aria-label={statusLabel}>
           <ToolStatusIcon status={tool.status} />
           {tool.status === 'failed' ? <span>{statusLabel}</span> : null}
         </span>
@@ -263,6 +264,22 @@ export const ToolCall = memo(function ToolCall({
   )
 })
 
+/** What a folded sequence changed in all, or null when a change of it cannot be counted: a partial total would lie. */
+function sequenceCounts(tools: ToolItem[]): { added: number; removed: number } | null {
+  const sum = { added: 0, removed: 0 }
+  let edited = false
+  for (const tool of tools) {
+    if (tool.status === 'failed' || tool.status === 'interrupted') continue
+    const edits = toolEdits(tool)
+    if (!edits) continue
+    if (!edits.counts) return null
+    edited = true
+    sum.added += edits.counts.added
+    sum.removed += edits.counts.removed
+  }
+  return edited ? sum : null
+}
+
 /** Mount only while expanded, so closing releases large query data and aborts pending requests. */
 function ToolDetail({ tool, conversationId, raw, setRaw }: {
   tool: ToolItem; conversationId: string; raw: boolean; setRaw: (raw: boolean) => void
@@ -278,17 +295,25 @@ function ToolDetail({ tool, conversationId, raw, setRaw }: {
   const input = toolWebInput({ ...tool, input: storedInput, output })
   const ready = inputReady && outputReady
   const readable = ready ? readableView({ ...tool, input, output }) : null
+  const phone = usePhoneLayout()
   return <div className="sg-tool-detail flex flex-col gap-2 border-t border-line px-2.5 py-2">
-    <span className="break-all text-xs text-ink-faint">{t('toolStyle.rawName', { name: tool.name })}</span>
+    {phone ? null : <span className="break-all text-xs text-ink-faint">{t('toolStyle.rawName', { name: tool.name })}</span>}
     {inputBody.error ? <p className="text-xs sg-notice sg-notice-critical sg-notice-message" role="alert">{inputBody.error.message || t('journal.content.error')}</p> : null}
     {!inputReady && !inputBody.error ? <p className="text-xs text-ink-faint">{t('journal.content.loading')}</p> : null}
-    {readable ? <ViewSwitch raw={raw} onChange={setRaw} /> : null}
+    {readable && !phone ? <ViewSwitch raw={raw} onChange={setRaw} /> : null}
     {readable && !raw ? readable : <>
       {inputReady ? <Payload label={t('toolcall.payload.input')} {...asPayload(input)} /> : null}
       {tool.status !== 'running' ? <OutputSlot ready={outputReady} error={outputBody.error ?? legacy.error} output={output} language={languageOfInput(input)} /> : null}
     </>}
     {/* Storage retention kept only the beginning: say so, or the cut reads as the tool's own output. */}
     {tool.outputLightened ? <p className="text-xs text-ink-faint">{t('toolcall.lightened', { size: formatBytes(tool.outputLightened) })}</p> : null}
+    {/* On a phone what the call did comes first, and how the CLI wrote it waits under it. */}
+    {phone ? <div className="-my-2 flex min-h-11 items-center gap-3 type-13 text-ink-faint">
+      <span className="min-w-0 flex-1 truncate font-mono">{tool.name}</span>
+      {readable ? <button type="button" aria-pressed={raw} onClick={() => setRaw(!raw)} className="min-h-11 shrink-0 px-2 text-ink-soft">
+        {t(raw ? 'toolcall.view.readable' : 'toolcall.view.raw')}
+      </button> : null}
+    </div> : null}
   </div>
 }
 
@@ -338,14 +363,11 @@ function Payload({
         {label}
       </span>
       {content ? (
-        <HighlightedCode
-          code={content}
-          language={language}
-          wrap
-          className="max-h-80 overflow-auto rounded-md border border-line bg-sunken p-2 font-mono text-xs"
-        />
+        <ClampedBlock max="20rem" title={label} className={WELL}>
+          <HighlightedCode code={content} language={language} wrap className="overflow-visible!" />
+        </ClampedBlock>
       ) : (
-        <p className="rounded-md border border-line bg-sunken p-2 font-mono text-xs text-ink-faint">
+        <p className={cx(WELL, 'text-ink-faint')}>
           {t('toolcall.payload.empty')}
         </p>
       )}
@@ -393,7 +415,9 @@ export const ToolCallGroup = memo(function ToolCallGroup({
   const look = callLook(style)
   const calm = quiet || sober
   const eligible = complete && tools.length >= 2
+  // One already complete as it appears, such as in earlier activity being loaded, changes nothing by being folded.
   const [collapsed, setCollapsed] = useState(eligible && mayCollapse)
+  const following = useFollowing(useContext(ThreadScrollContext), eligible && !collapsed)
   const [manual, setManual] = useState(false)
   const [pinnedIntent, setPinnedIntent] = useState(false)
   const [opened, setOpened] = useState<Set<string>>(() => new Set())
@@ -422,8 +446,8 @@ export const ToolCallGroup = memo(function ToolCallGroup({
   useLayoutEffect(() => {
     const fresh = eligible && !settled.current
     settled.current = eligible
-    if (eligible && mayCollapse && (fresh || offscreen) && !manual && !pinnedIntent && opened.size === 0) setCollapsed(true)
-  }, [eligible, mayCollapse, offscreen, manual, pinnedIntent, opened.size])
+    if (eligible && mayCollapse && following && (fresh || offscreen) && !manual && !pinnedIntent && opened.size === 0) setCollapsed(true)
+  }, [eligible, mayCollapse, following, offscreen, manual, pinnedIntent, opened.size])
   const [quietExpanded, setQuietExpanded] = useState(false)
   const folded = calm ? !reveal && !quietExpanded : eligible && collapsed
   const header = calm || folded || manual
@@ -434,6 +458,8 @@ export const ToolCallGroup = memo(function ToolCallGroup({
   const total = tools.reduce((sum, tool) => sum + (tool.durationMs ?? 0), 0)
   const sillage = tools.filter((tool) => toolOrigin(tool.name, tool.presentation).kind === 'sillage').length
   const external = tools.filter((tool) => toolOrigin(tool.name, tool.presentation).kind === 'mcp').length
+  const phone = usePhoneLayout()
+  const counts = useMemo(() => phone && header && !sober ? sequenceCounts(tools) : null, [phone, header, sober, tools])
   const servers = [...new Set(tools.map((tool) => toolOrigin(tool.name, tool.presentation)).filter((origin) => origin.kind === 'mcp').map((origin) => origin.server))].join(', ')
 
   // Minimal says how much was done and what kind of work, nothing to decode. Failures stay in the
@@ -460,6 +486,7 @@ export const ToolCallGroup = memo(function ToolCallGroup({
       {external && !quiet ? <span className="sg-origin-badge" title={servers} aria-label={`${t('toolStyle.origin.mcp', { count: external })}: ${servers}`}><span className="sg-mcp-mark">MCP</span>{external}</span> : null}
       {failed > 0 ? <span className="shrink-0 text-xs text-critical">{t(failed > 1 ? 'toolcall.group.failed.other' : 'toolcall.group.failed.one', { count: failed })}</span> : null}
       {interrupted > 0 ? <span className="shrink-0 text-xs text-ink-faint" title={t('toolStyle.interrupted', { count: interrupted })}><CircleSlash size={13} />{interrupted}</span> : null}
+      {counts ? <ToolCounts {...counts} label={t('tool.edit.counts', counts)} /> : null}
       {total > 0 && !quiet ? <span className="sg-tool-duration text-[0.6875rem] text-ink-faint">{formatDuration(total)}</span> : null}
     </button> : null}
     {!folded ? <div className="sg-tool-list">

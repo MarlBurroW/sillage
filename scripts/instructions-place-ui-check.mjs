@@ -9,7 +9,8 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
-import { pinConversationTools } from './checks/toolbar.mjs'
+import { t } from './checks/harness.mjs'
+import { pinConversationTools, toolbarAction } from './checks/toolbar.mjs'
 
 // Where instructions live: toolbar icon and label, layer cards in the dialog and the project page, mode change.
 // Personal instructions: their card in the dialog, in the settings and in a personal discussion.
@@ -86,22 +87,23 @@ try {
     await page.getByRole('textbox', { name: "Nom d'utilisateur", exact: true }).fill('alex')
     await page.getByRole('textbox', { name: 'Mot de passe', exact: true }).fill('sillage-demo')
     await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
-    await page.waitForURL(/\/(p\/[^/]+\/c|discussions)\/[^/]+$/)
-    // The previous pass ended in a personal discussion, which the app reopens: back to the project's.
-    if (landing && !page.url().includes('/p/')) await page.goto(landing)
+    const phone = viewport.name === 'phone'
+    // A phone opens on the sessions of the project, a computer in the last one.
+    await page.waitForURL(phone ? /\/sessions$/ : /\/(p\/[^/]+\/c|discussions)\/[^/]+$/)
+    if (landing) await page.goto(landing)
     const conversationUrl = page.url()
     landing ??= conversationUrl
     const projectId = new URL(conversationUrl).pathname.split('/')[2]
     const before = await (await context.request.get(`${base}/api/projects/${projectId}/instructions`)).json()
-    // The place is named by the pinned button; in « More » it is a plain row. Pinned alone, it fits
-    // the phone's header too.
+    // The place is named by the pinned button; in « More » it is a plain row.
     await pinConversationTools(context.request, ['instructions'], { base })
     await page.reload()
 
-    // The toolbar names the place before any click, and no longer mentions a SILLAGE.md file.
-    const button = page.getByRole('button', { name: /^Consignes · / })
+    // The toolbar names the place before any click, and no longer mentions a SILLAGE.md file. On a phone
+    // it is a tile of the « Session » sheet, which has a word for it.
+    const button = phone ? await toolbarAction(page, t('conversation.instructions')) : page.getByRole('button', { name: /^Consignes · / })
     await button.waitFor()
-    assert.equal(await button.getAttribute('aria-label'), before.mode === 'sillage' ? 'Consignes · Enregistrées dans Sillage' : `Consignes · ${before.repoFiles[0]?.path ?? 'AGENTS.md'}, dans le dépôt`)
+    if (!phone) assert.equal(await button.getAttribute('aria-label'), before.mode === 'sillage' ? 'Consignes · Enregistrées dans Sillage' : `Consignes · ${before.repoFiles[0]?.path ?? 'AGENTS.md'}, dans le dépôt`)
     if (viewport.name === 'wide') {
       await button.hover()
       await page.getByRole('tooltip').first().waitFor()
@@ -109,6 +111,7 @@ try {
       await page.screenshot({ path: join(shots, 'wide-toolbar.png'), clip: { x: box.x - 260, y: 0, width: 520, height: box.y + box.height + 60 } })
     }
     await button.click()
+    if (phone) await page.locator('[data-session-sheet]').waitFor({ state: 'detached' })
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: /Ce projet/, pressed: true }).waitFor()
     assert.equal(await dialog.getByText('SILLAGE.md').count(), 0)
@@ -185,7 +188,10 @@ try {
       SELECT ?, NULL, ?, agent, 'Discussion du contrôle', 'idle', config, ?, ? FROM conversations WHERE agent = 'claude' LIMIT 1`).run(discussion, userId, Date.now(), Date.now())
     db.close()
     await page.goto(`${base}/discussions/${discussion}`)
-    await page.getByRole('button', { name: 'Mémoire et consignes', exact: true }).click()
+    if (phone) await (await toolbarAction(page, t('conversation.instructions'))).click()
+    else await page.getByRole('button', { name: 'Mémoire et consignes', exact: true }).click()
+    // The sheet leaves as the window it opens comes.
+    if (phone) await page.locator('[data-session-sheet]').waitFor({ state: 'detached' })
     const context2 = page.getByRole('dialog')
     for (const label of ['Tous les projets', 'Pour toi', 'Mémoire personnelle']) await context2.getByRole('button', { name: new RegExp(`^${label}`) }).waitFor()
     await context2.getByRole('button', { name: /^Pour toi/ }).click()

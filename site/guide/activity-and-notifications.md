@@ -108,4 +108,5 @@ no push: it keeps toasts and the sounds above.
    **Subscribed devices** lists every device, and **Remove this device** drops one.
 
 Nothing is sent while the conversation is open in front of you. The device where Sillage is open
-shows a toast instead of a push.
+shows a toast instead of a push. Tapping a notification opens its page in the Sillage already
+running, and the number on the installed app's icon counts everything that waits for you.

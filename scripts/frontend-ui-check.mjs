@@ -228,29 +228,35 @@ try {
   assert.ok((await column.boundingBox()).width >= 360, 'The mobile board must use its available width')
   await page.evaluate(() => { document.body.tabIndex = -1; document.body.focus() })
   await page.keyboard.press('Tab')
-  assert.equal(await page.evaluate(() => document.activeElement.hasAttribute('data-navigation-trigger')), true)
+  assert.equal(await page.evaluate(() => document.activeElement.matches('[data-back]')), true, 'The way back comes first')
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => document.activeElement?.closest('[role="dialog"]')?.getAttribute('aria-label') === 'Navigation')
+  await page.locator('[data-phone-sessions]').waitFor()
+  // Beyond the list, the bar and what it opens: a sheet that keeps the focus, then gives it back.
+  const moreTab = page.locator('[data-tab=more]')
+  await moreTab.focus()
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.activeElement?.closest('[role="dialog"]') !== null)
   await page.keyboard.press('Shift+Tab')
-  assert.equal(await page.evaluate(() => document.activeElement.closest('[role="dialog"]')?.getAttribute('aria-label')), 'Navigation')
-  // This narrow desktop browser keeps keyboard tooltips; Escape dismisses help first.
-  await page.getByRole('tooltip').waitFor()
+  assert.ok(await page.evaluate(() => document.activeElement.closest('[role="dialog"]') !== null))
   await page.keyboard.press('Escape')
-  await page.getByRole('tooltip').waitFor({ state: 'hidden' })
-  await page.keyboard.press('Escape')
-  await page.waitForFunction(() => document.activeElement?.hasAttribute('data-navigation-trigger'))
-  console.log('OK : largeur du board, navigation invisible inerte, focus contenu et restitué.')
+  // This narrow desktop browser keeps keyboard tooltips; Escape may have dismissed help first.
+  if (await page.locator('[data-more-sheet]:not([data-leaving] *)').count()) await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.activeElement?.matches('[data-tab=more]'))
+  await page.goto(board)
+  await column.waitFor()
+  console.log('OK : largeur du board, retour à la liste, focus contenu et restitué.')
 
   const firstCard = cards.find((entry) => entry.number === 1)
   const opener = page.locator(`[data-card-open="${firstCard.id}"]`)
   await opener.click()
   const mobileCard = page.getByRole('dialog', { name: 'Carte #1', exact: true })
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Fermer')
+  await page.waitForFunction(() => document.activeElement?.matches('[data-card-screen]'))
+  await page.keyboard.press('Tab')
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press(i === 0 ? 'Shift+Tab' : 'Tab')
     assert.equal(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]')?.getAttribute('aria-label')), 'Carte #1')
   }
-  await mobileCard.getByRole('button', { name: 'Fermer', exact: true }).focus()
+  await mobileCard.locator('[data-back]').focus()
   await page.getByRole('tooltip').waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('tooltip').waitFor({ state: 'hidden' })
@@ -265,9 +271,10 @@ try {
   await mobileCard.getByRole('button', { name: /^Changer la colonne/ }).click()
   await page.getByRole('menuitem', { name: 'À vérifier', exact: true }).click()
   await mobileCard.getByRole('button', { name: 'Changer la colonne : À vérifier', exact: true }).waitFor()
-  await mobileCard.getByRole('button', { name: 'Fermer', exact: true }).click()
-  await page.waitForFunction(() => document.activeElement?.hasAttribute('data-navigation-trigger'))
-  await page.getByRole('button', { name: 'Ouvrir le panneau', exact: true }).click()
+  await mobileCard.locator('[data-back]').click()
+  await page.waitForFunction(() => document.activeElement?.matches('[data-back]'))
+  await page.getByRole('button', { name: 'Options du board', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Fichiers', exact: true }).click()
   const workspace = page.getByRole('dialog', { name: 'Panneau du workspace', exact: true })
   await workspace.waitFor()
   const showTree = workspace.getByRole('button', { name: "Afficher l'arborescence", exact: true })
@@ -289,15 +296,18 @@ try {
   assert.equal(await code.evaluate((node) => node === window.uiEditorNode), true)
   await page.setViewportSize({ width: 390, height: 844 })
   assert.equal(await code.evaluate((node) => node === window.uiEditorNode), true, 'Resizing must retain the editor DOM')
-  await workspace.getByRole('button', { name: 'Fermer le panneau', exact: true }).focus()
+  await workspace.locator('[data-back]:visible').focus()
   // Keyboard: first Escape closes button help before the panel.
   await page.getByRole('tooltip').waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('tooltip').waitFor({ state: 'hidden' })
   await page.keyboard.press('Escape')
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Ouvrir le panneau')
+  // What opened it went with its sheet: the page's bar takes the focus.
+  await page.waitForFunction(() => document.activeElement?.matches('[data-back]') && !document.activeElement.closest('[data-panel="workspace"]'))
   console.log('OK : focus des panneaux, menu superposé, raccourcis de l’éditeur et redimensionnement sans remontage.')
 
+  // The panel, closed, gives back the step it took in the history: a page opened meanwhile would be given up.
+  await page.waitForTimeout(300)
   await checkEditor({ page, context, base, project })
   await checkIde({ page, context, base, project })
   await checkMedia({ page, context, base, project })
@@ -327,9 +337,15 @@ try {
   await page.waitForFunction(() => Math.round(document.querySelector('[data-panel="workspace"]').getBoundingClientRect().width) === innerWidth)
   await panel.getByRole('button', { name: 'Fermer le panneau', exact: true }).click()
   await panel.waitFor({ state: 'hidden' })
-  await page.getByRole('button', { name: /^Modèle(?: et effort)? :/ }).click()
-  await page.getByRole('dialog', { name: 'Réglages de la conversation', exact: true }).waitFor()
+  // On a phone the settings are behind the « ⋯ » of the session's line, a window over its sheet.
+  await page.locator('[data-session-line] [data-toolbar-more]').click()
+  await page.locator('[data-session-model]').click()
+  const settings = page.getByRole('dialog', { name: 'Réglages de la conversation', exact: true })
+  await settings.waitFor()
   await page.keyboard.press('Escape')
+  await settings.waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  await page.locator('[data-session-sheet]').waitFor({ state: 'detached' })
   assert.equal(await page.getByRole('button', { name: 'Ajouter au message', exact: true }).evaluate((node) => {
     const before = getComputedStyle(node, '::before')
     return node.getBoundingClientRect().height - (parseFloat(before.top) || 0) - (parseFloat(before.bottom) || 0) >= 44
@@ -465,8 +481,11 @@ try {
     await page.setViewportSize({ width, height: 844 })
     await page.evaluate(() => document.querySelector('main > div > div').scrollTop = 0)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Draft overflow at ${width}px`)
-    const box = await page.getByRole('button', { name: 'Envoyer le message', exact: true }).boundingBox()
-    assert.ok(box.y + box.height <= 844, `Send button below viewport at ${width}px`)
+    // Across the phone limit the page draws another layout: the button is judged once it stands in it.
+    await page.waitForFunction(() => {
+      const send = document.querySelector('button[aria-label="Envoyer le message"]')?.getBoundingClientRect()
+      return send !== undefined && send.height > 0 && send.bottom <= innerHeight
+    }, undefined, { timeout: 5_000 }).catch(() => assert.fail(`Send button below viewport at ${width}px`))
   }
   console.log('OK : choix de l’agent au clavier, brouillon conservé, quotas visibles et envoi accessible.')
 

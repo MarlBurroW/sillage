@@ -80,10 +80,6 @@ export function McpControl({
     onSelectedChange(global.filter((server) => next.has(server.id)).map((server) => server.id))
   }
 
-  // strictMcp overrides activation: only declared servers are allowed, excluding Sillage with the
-  // others. Keep its state visible but inert during isolation.
-  const sillageActive = sillage === true && strict !== true
-
   const items = (
     <>
       {sillage === null ? null : (
@@ -214,11 +210,10 @@ export function McpControl({
   )
 
   // Icon/count badge rather than named selector: inventory is glanceable and needs less space than
-  // per-turn settings. Count Sillage before CLI response too: it provides tools, and omitting it
-  // would claim None despite project memory on startup.
-  const configured = selected.length + (sillageActive ? 1 : 0)
+  // per-turn settings.
+  const configured = configuredServers({ selected, sillage, strict })
   const summary = mcpSummary(configured, inventory.length)
-  const count = inventory.length > 0 ? inventory.length : configured
+  const count = mcpCount({ selected, sillage, strict, inventory })
 
   if (presentation === 'panel') return <div>{items}</div>
 
@@ -245,6 +240,20 @@ export function McpControl({
       {items}
     </Menu>
   )
+}
+
+/**
+ * Count Sillage before CLI response too: it provides tools, and omitting it would claim None despite
+ * project memory on startup. strictMcp overrides activation: only declared servers are allowed,
+ * excluding Sillage with the others.
+ */
+function configuredServers({ selected, sillage, strict }: Pick<McpControlProps, 'selected' | 'sillage' | 'strict'>): number {
+  return selected.length + (sillage === true && strict !== true ? 1 : 0)
+}
+
+/** The figure beside the control: what the session loaded, or what it will load. */
+export function mcpCount({ inventory, ...configured }: Pick<McpControlProps, 'selected' | 'sillage' | 'strict' | 'inventory'>): number {
+  return inventory.length > 0 ? inventory.length : configuredServers(configured)
 }
 
 /** Menu choices as ordinary controls within the panel. */

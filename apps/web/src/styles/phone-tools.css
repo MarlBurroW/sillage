@@ -1,0 +1,406 @@
+/*
+ * The board, a card's page, the tool panel and Git on a phone: what they need beside the shared parts
+ * of phone.css. Only phones render the components behind these classes (`usePhoneLayout`).
+ */
+@layer components {
+  /* Search takes the row of the bar it opens in (components/phone/BarSearch.tsx). */
+  .bar-search {
+    position: absolute;
+    top: var(--sg-safe-top);
+    right: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding-inline: 12px 4px;
+    animation: bar-search-in 180ms var(--sg-ease-sheet);
+  }
+  .screen-bar:has(> .bar-search) > .screen-bar-row {
+    visibility: hidden;
+  }
+  .bar-search-field {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 38px;
+    padding-inline: 12px;
+    border-radius: 12px;
+    background: var(--sg-surface-high);
+  }
+  .bar-search-field input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  /* The columns of the board side by side, one to a screen (components/phone/BoardScreen.tsx). */
+  .phone-pager {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .phone-pager > * {
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  .phone-card {
+    position: relative;
+    border: 0.5px solid var(--sg-line);
+    border-radius: 14px;
+    background: var(--sg-gradient-surface);
+    background-color: var(--sg-surface);
+    transition: scale 200ms var(--sg-ease-sheet), border-color 160ms ease-out, opacity 160ms ease-out;
+  }
+  /* The whole card gives under the finger, rather than its text dimming. */
+  .phone-card:has(> [data-card-open]:active) {
+    scale: 0.98;
+  }
+  .phone-card[data-held] {
+    scale: 1.015;
+    box-shadow: var(--sg-shadow-md);
+  }
+  .phone-card-picked {
+    border-color: var(--sg-accent);
+    background-color: color-mix(in oklch, var(--sg-accent-wash) 60%, var(--sg-surface));
+    background-image: none;
+  }
+  /* A box to check, or its round face where whole things are chosen. */
+  .phone-check {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    box-shadow: inset 0 0 0 1.5px var(--sg-line-strong);
+    color: var(--sg-accent-ink);
+  }
+  .phone-check-on {
+    background: var(--sg-accent);
+    box-shadow: none;
+  }
+
+  /*
+   * The tool panel: its tabs along the bottom edge, where the thumb is. The strip takes the room of
+   * the home indicator, so that nothing above it has to.
+   */
+  .panel-panes {
+    --sg-safe-bottom: 0px;
+    outline: none;
+  }
+  /* One place of the panel over another, as pages go over each other. A tab just takes its turn. */
+  .panel-panes[data-move='forward'] .screen {
+    animation: panel-place 280ms var(--sg-ease-sheet);
+  }
+  .panel-panes[data-move='back'] .screen {
+    --from: -1.5rem;
+    animation: panel-place 240ms var(--sg-ease-sheet);
+  }
+  /* A page over one of these comes in by itself. */
+  .panel-panes[data-move] .screen .screen {
+    animation: none;
+  }
+  .panel-strip {
+    display: flex;
+    flex-shrink: 0;
+    padding-bottom: var(--sg-safe-bottom);
+    border-top: 0.5px solid var(--sg-line);
+    background: var(--sg-surface);
+  }
+  .panel-strip-tab {
+    display: grid;
+    flex: 1 1 0;
+    place-items: center;
+    min-width: 44px;
+    height: 48px;
+    color: var(--sg-ink-faint);
+  }
+  .panel-strip-tab > span {
+    position: relative;
+  }
+  .panel-strip-tab svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.8;
+  }
+  .panel-strip-tab[data-active] {
+    color: var(--sg-accent);
+  }
+  .panel-strip-tab:focus-visible {
+    outline-offset: -4px;
+  }
+  .panel-strip-count {
+    top: -7px;
+    left: 12px;
+    background: var(--sg-accent);
+    color: var(--sg-accent-ink);
+  }
+
+  /* Git (components/phone/GitScreen.tsx). What the remote has to give or to take, in the bar. */
+  .git-chip {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 44px;
+    height: 44px;
+    padding-inline: 10px;
+    color: var(--sg-ink);
+    transition: opacity 160ms ease-out;
+  }
+  .git-chip::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 6px 0;
+    border-radius: 9999px;
+    background: var(--sg-surface-high);
+  }
+  .git-chip + .git-chip {
+    margin-left: 6px;
+  }
+  .git-chip:disabled {
+    opacity: 0.6;
+  }
+  .git-chip > svg {
+    width: 15px;
+    height: 15px;
+  }
+  .git-heading-action {
+    position: relative;
+    margin: -4px -14px -4px 0;
+    min-height: 44px;
+    padding-inline: 14px;
+    color: var(--sg-accent);
+    font-size: calc(14 * var(--sg-type));
+    font-weight: 500;
+  }
+  /* One changed file: its box, a target as wide as its margin, then its name up to the edge. */
+  .git-file {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 52px;
+    gap: 12px;
+    text-align: left;
+  }
+  .git-file[data-held],
+  .git-file:has(> .git-file-open:active),
+  button.git-file:active {
+    background: var(--sg-surface-high);
+  }
+  .git-file + .git-file::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 46px;
+    height: 0.5px;
+    background: var(--sg-line-strong);
+  }
+  button.git-file + button.git-file::before {
+    left: 14px;
+  }
+  .git-file-check {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-right: -12px;
+    padding: 0 12px 0 14px;
+  }
+  .git-file-open {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    align-self: stretch;
+    gap: 8px;
+    min-width: 0;
+    padding: 6px 14px 6px 0;
+    text-align: left;
+  }
+  .git-file .phone-check {
+    transition: background-color 120ms ease-out;
+  }
+  .git-dock {
+    position: absolute;
+    z-index: 6;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 10px 12px;
+    border-top: 0.5px solid var(--sg-line);
+  }
+  .git-message {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    /* Held sideways, the keyboard leaves room for a line or two. */
+    max-height: clamp(44px, calc(var(--sg-app-height, 100dvh) * 0.3), 40dvh);
+    padding: 11px 16px;
+    border: 0.5px solid var(--sg-line-strong);
+    border-radius: 22px;
+    background: var(--sg-gradient-surface);
+    background-color: var(--sg-surface);
+    color: var(--sg-ink);
+    line-height: 1.35;
+    outline: none;
+    resize: none;
+    field-sizing: content;
+  }
+  .git-message::placeholder {
+    color: var(--sg-ink-faint);
+  }
+  .git-notice {
+    position: absolute;
+    z-index: 7;
+    right: 4px;
+    bottom: var(--screen-float, 0px);
+    left: 4px;
+  }
+  .git-notice > div > div {
+    border-radius: 14px;
+    background-color: var(--sg-surface);
+    box-shadow: var(--sg-shadow-dock);
+  }
+  /* Its close button at the far end, as on any banner of a phone, level with the text. */
+  .git-notice > div > div,
+  .git-notice [data-selectable] > span {
+    /* Over the banner's own utilities. */
+    align-items: center !important;
+  }
+  .git-notice .sg-notice-icon {
+    margin-top: 0 !important;
+  }
+  .git-notice [data-selectable] {
+    flex: 1;
+  }
+
+  /* What a screen lets one do, pinned above its bottom edge while the list passes under it. */
+  .phone-dock {
+    position: absolute;
+    z-index: 6;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 24px 12px calc(max(var(--sg-safe-bottom), 6px) + 6px);
+    background: linear-gradient(to top, var(--sg-canvas) 55%, transparent);
+    pointer-events: none;
+  }
+  .phone-dock > * {
+    pointer-events: auto;
+  }
+  .phone-primary,
+  .phone-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 48px;
+    padding-inline: 18px;
+    border-radius: 9999px;
+    font-size: calc(16 * var(--sg-type));
+    font-weight: 600;
+    white-space: nowrap;
+    transition: scale 200ms var(--sg-ease-sheet), opacity 160ms ease-out;
+  }
+  /* Side by side they are as wide as each other, until a small screen or a large text leaves the longer one short. */
+  .phone-dock > :is(.phone-primary, .phone-secondary) {
+    min-width: min-content;
+    padding-inline: 12px;
+    font-size: min(calc(16 * var(--sg-type)), 4.6vw);
+  }
+  .phone-primary {
+    background: var(--sg-gradient-accent);
+    background-color: var(--sg-accent);
+    color: var(--sg-accent-ink);
+  }
+  .phone-secondary {
+    background: var(--sg-surface-high);
+    color: var(--sg-ink);
+  }
+  /* A field at the end of a line of its own, which grows with what is typed. */
+  .phone-note-field {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    min-height: 44px;
+    padding: 4px;
+    border-radius: 22px;
+    background: var(--sg-surface-high);
+  }
+  .phone-note-field textarea {
+    flex: 1;
+    min-width: 0;
+    max-height: 40dvh;
+    padding: 6px 12px;
+    background: transparent;
+    color: var(--sg-ink);
+    line-height: 1.4;
+    outline: none;
+    resize: none;
+    field-sizing: content;
+  }
+  .phone-note-field textarea::placeholder {
+    color: var(--sg-ink-faint);
+  }
+  .phone-note-send {
+    position: relative;
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--sg-gradient-accent);
+    background-color: var(--sg-accent);
+    color: var(--sg-accent-ink);
+  }
+  .phone-note-send::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  .phone-note {
+    padding-block: 4px 12px;
+  }
+  .phone-note + .phone-note {
+    border-top: 0.5px solid var(--sg-line-strong);
+  }
+  :is(.phone-primary, .phone-secondary):active {
+    scale: 0.97;
+  }
+  :is(.phone-primary, .phone-secondary):disabled {
+    opacity: 0.45;
+  }
+}
+
+@keyframes bar-search-in {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+@keyframes panel-place {
+  from {
+    opacity: 0;
+    translate: var(--from, 2.5rem) 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.bar-search, .panel-panes[data-move] .screen) { animation: none; }
+  :is(.phone-card:has(> [data-card-open]:active), .phone-card[data-held], .phone-primary:active, .phone-secondary:active) { scale: none; }
+}

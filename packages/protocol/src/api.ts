@@ -1182,7 +1182,7 @@ export interface PushPayload {
   /** `usageLimit` only: when the limit lifts and when the session resumes, for a body composed in the device language. */
   resetsAt?: number | null
   resumeAt?: number | null
-  /** Pending decisions, for the installed app icon badge. */
+  /** Everything that waits for the account, for the installed app's icon; set as the push leaves. */
   badge?: number
   /** `serverMemory` and `sessionMemory`: the limit reached, for a body composed in the device language. */
   limitMb?: number

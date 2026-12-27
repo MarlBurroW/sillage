@@ -99,7 +99,7 @@ export function ElicitationPrompt({
       pending={pending}
       canAnswer={canDecide}
       outcome={item.status === 'pending' ? null : { label: STATUS_LABEL[item.status], positive: item.status === 'accept' }}
-      error={error}
+      error={pending ? error : null}
     >
       <form onSubmit={submit}>
         <p className="mt-2.5 text-sm break-words whitespace-pre-wrap text-ink">{item.message}</p>

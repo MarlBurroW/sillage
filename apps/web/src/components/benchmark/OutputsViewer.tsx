@@ -1,4 +1,3 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { useQuery } from '@tanstack/react-query'
 import {
   ChevronDown, ChevronLeft, ChevronRight, Columns3, Download, ExternalLink, Eye, FileText, GalleryHorizontal, Maximize2,
@@ -23,6 +22,7 @@ import { Markdown } from '../chat/Markdown'
 import { FollowUpBadge, followUpEntries } from './FollowUps'
 import { RatingInput } from './RatingInput'
 import { IconButton, Menu, MenuCheckboxItem, MenuItem, MenuLabel, MenuSeparator, Segmented, Select, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 
 /** What people compare first: what renders, then what plays, then what reads. */
 const KIND_ORDER: Record<BenchmarkDeliverableKind, number> = { page: 0, image: 1, video: 2, audio: 3, pdf: 4, text: 5, other: 6 }
@@ -317,29 +317,24 @@ export function OutputsViewer({
         <p className="text-xs text-ink-faint">{t('benchmark.outputs.noFiles')}</p>
       ) : null}
 
-      <Dialog.Root open={!!expandedColumn} onOpenChange={(open) => { if (!open) setExpanded(null) }}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-          <Dialog.Content
-            aria-describedby={undefined}
-            className="surface fixed inset-0 top-[var(--sg-window-bar,0px)] z-50 flex min-h-0 flex-col gap-2 p-2 sm:p-3"
-            data-output-expanded
-            onKeyDown={(event) => {
-              if ((event.target as HTMLElement).closest('input, textarea, [role="radiogroup"]')) return
-              const by = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-              if (by && expanded) { event.preventDefault(); setExpanded(step(expanded, by)) }
-            }}
-          >
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <Dialog.Title className="sr-only">{t('benchmark.outputs.expanded')}</Dialog.Title>
-              <div className="min-w-0 flex-1">{switcher(expandedColumn?.variant.id, setExpanded)}</div>
-              {viewportControl}
-              <Dialog.Close asChild><IconButton label={t('common.close')}><X size={18} /></IconButton></Dialog.Close>
-            </div>
-            {expandedColumn ? card(expandedColumn, true) : null}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Sheet.Root open={!!expandedColumn} onOpenChange={(open) => { if (!open) setExpanded(null) }}>
+        <Sheet.Content size="full" data-output-expanded
+          className="top-[var(--sg-window-bar,0px)] m-0 h-auto max-h-none w-auto gap-2 rounded-none border-0 p-2 sm:p-3"
+          onKeyDown={(event) => {
+            if ((event.target as HTMLElement).closest('input, textarea, [role="radiogroup"]')) return
+            const by = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+            if (by && expanded) { event.preventDefault(); setExpanded(step(expanded, by)) }
+          }}
+        >
+          <div className="flex shrink-0 flex-wrap items-center gap-2" data-sheet-handle>
+            <Sheet.Title className="sr-only">{t('benchmark.outputs.expanded')}</Sheet.Title>
+            <div className="min-w-0 flex-1">{switcher(expandedColumn?.variant.id, setExpanded)}</div>
+            {viewportControl}
+            <Sheet.Close asChild><IconButton label={t('common.close')}><X size={18} /></IconButton></Sheet.Close>
+          </div>
+          {expandedColumn ? card(expandedColumn, true) : null}
+        </Sheet.Content>
+      </Sheet.Root>
     </div>
   )
 }

@@ -47,7 +47,6 @@ export function RadioSettingsPage() {
           label={t('radio.settings.url')}
           error={valid ? undefined : t('radio.settings.url.invalid')}
           type="url"
-          inputMode="url"
           placeholder="https://www.youtube.com/watch?v=…"
           maxLength={MAX_RADIO_URL_CHARS}
           value={url}

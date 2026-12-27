@@ -29,7 +29,7 @@ export function LoadError({ retry, layout = 'inline' }: { retry: () => unknown; 
     void Promise.resolve(retry()).catch(() => undefined).finally(() => setBusy(false))
   }
   if (layout === 'page') {
-    return <div role="alert"><EmptyState icon={<CloudOff size={22} />} title={t('common.loadError')}
+    return <div role="alert"><EmptyState alone icon={<CloudOff size={22} />} title={t('common.loadError')}
       action={<Button variant="secondary" icon={<RotateCw size={15} />} busy={busy} onClick={onRetry}>{t('editor.retry')}</Button>} /></div>
   }
   return <div role="alert" className="flex items-center gap-2 py-1.5 pl-3 pr-1.5 text-xs text-ink-faint">

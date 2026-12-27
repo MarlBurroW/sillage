@@ -1,32 +1,25 @@
 import { recordPerformance } from './performance-diagnostics'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import type { AgentConfig, ConversationStatus, SillageEvent } from '@sillage/protocol'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import type { AgentConfig, ConversationDto, ConversationStatus, SillageEvent } from '@sillage/protocol'
 import { applyEvent, emptyChatState, isAwaitingUser, type ChatState } from './chat-fold'
 import { fetchJournal, type JournalPage } from './conversations'
 import { wsClient } from './ws-client'
 import { translate } from './i18n'
 import { ApiRequestError } from './api'
 import { fetchThreadPage, joinThreadPage } from './thread-pages'
-import { retainedBytes, JOURNAL_CACHE_BYTES, JOURNAL_CACHE_IDLE_MS } from './cache-budget'
+import { copyState, keepThread, threadSnapshotKey, type ThreadSnapshot } from './cache-budget'
+import { keptThread } from './local-store'
+import { currentAccount } from './persisted-map'
+import { liveSeq, liveStatus } from './conversation-status'
 import { atNextBeat, leaveBeat } from './thread-beat'
 import { queryKeys } from './query-keys'
-
-interface JournalSnapshot {
-  state: ChatState
-  cursor: number
-  before: number
-  hasMore: boolean
-  bytes: number
-}
-
-const SNAPSHOT_KEY = 'chat-journal-snapshot-v1'
 
 /**
  * Threads followed live in this tab, by each view that shows them. Another view of one of them
  * starts from where it stands: a session opened from its card has nothing to fetch nor wait for.
  */
-type FollowedThread = Omit<JournalSnapshot, 'bytes'>
+type FollowedThread = Omit<ThreadSnapshot, 'bytes'>
 const followers = new Map<string, Set<() => FollowedThread | null>>()
 
 function followedThread(conversationId: string | undefined): FollowedThread | null {
@@ -37,14 +30,31 @@ function followedThread(conversationId: string | undefined): FollowedThread | nu
   return null
 }
 
-/** The fold edits its input object and loop counters; cached cursors must keep their matching state. */
-function snapshotState(state: ChatState): ChatState {
-  return { ...state, loopFires: new Map(state.loopFires) }
+/** Beyond this many missed events, the server sends the rows they changed rather than each of them. */
+const FAR_BEHIND = 500
+/** The device answers in a few milliseconds; past this, the server is asked without it. */
+const DEVICE_READ_MS = 150
+const RETRY_MS = 2_000
+const MAX_RETRY_MS = 30_000
+
+/** What a conversation opens on, before anything is asked: another view of it, or how it was left. */
+interface Opening {
+  id: string | undefined
+  thread: FollowedThread | null
+  /** Followed live by another view: nothing is missing from it. */
+  shared: boolean
+}
+
+function openingOf(client: QueryClient, id: string | undefined): Opening {
+  const shared = followedThread(id)
+  const kept = id && !shared ? client.getQueryData<ThreadSnapshot>(threadSnapshotKey(id)) : undefined
+  return { id, thread: shared ?? kept ?? null, shared: shared !== null }
 }
 
 export interface ChatStream {
   state: ChatState
   status: ConversationStatus
+  /** The server can be counted on: false once a lost connection lasts (`WsClient.reachable`). */
   connected: boolean
   /** A CLI process is still running for this conversation. Null while unknown. */
   warm: boolean | null
@@ -58,6 +68,13 @@ export interface ChatStream {
    * a prepared projection can reveal recent turns without folding the whole journal.
    */
   loading: boolean
+  /**
+   * The server confirmed what is shown. False over a thread kept from an earlier visit until it has
+   * caught up: a turn or a question it left open may be long over, so neither may be acted upon.
+   */
+  confirmed: boolean
+  /** Opened on what this page already held: shown at once, with nothing to fade in. */
+  instant: boolean
   error: string | null
   hasMore: boolean
   loadingOlder: boolean
@@ -68,43 +85,56 @@ export function useChatStream(
   conversationId: string | undefined,
   initialStatus: ConversationStatus,
 ): ChatStream {
-  const [joined] = useState(() => followedThread(conversationId))
-  const [state, setState] = useState<ChatState>(() => joined?.state ?? emptyChatState())
-  const [status, setStatus] = useState<ConversationStatus>(initialStatus)
-  const [connected, setConnected] = useState(() => wsClient.connected)
+  const queryClient = useQueryClient()
+  const [opening, setOpening] = useState(() => openingOf(queryClient, conversationId))
+  const [state, setState] = useState<ChatState>(() => opening.thread?.state ?? emptyChatState())
+  const [status, setStatus] = useState<ConversationStatus>(() => (conversationId && liveStatus(conversationId)) || initialStatus)
   const [warm, setWarm] = useState<boolean | null>(null)
   const [appliedConfig, setAppliedConfig] = useState<AgentConfig | null>(null)
-  const [loading, setLoading] = useState(joined === null)
+  const [loading, setLoading] = useState(opening.thread === null)
+  const [confirmed, setConfirmed] = useState(opening.shared)
   const [error, setError] = useState<string | null>(null)
-  const [hasMore, setHasMore] = useState(joined?.hasMore ?? false)
+  const [hasMore, setHasMore] = useState(opening.thread?.hasMore ?? false)
   const [loadingOlder, setLoadingOlder] = useState(false)
+  const connected = useSyncExternalStore(wsClient.onReachable, () => wsClient.reachable)
   const older = useRef<() => Promise<void>>(async () => {})
   const loadOlder = useCallback(() => older.current(), [])
-  const queryClient = useQueryClient()
+
+  // The page is not remounted between conversations. Changed during rendering, not in an effect: no
+  // frame may show one conversation's thread under another's title, and the kept thread is there
+  // from the first one.
+  if (opening.id !== conversationId) {
+    const next = openingOf(queryClient, conversationId)
+    setOpening(next)
+    setState(next.thread?.state ?? emptyChatState())
+    setStatus((conversationId && liveStatus(conversationId)) || initialStatus)
+    setWarm(null)
+    setAppliedConfig(null)
+    setLoading(next.thread === null)
+    setConfirmed(next.shared)
+    setError(null)
+    setHasMore(next.thread?.hasMore ?? false)
+    setLoadingOlder(false)
+  }
 
   useEffect(() => {
     setStatus(initialStatus)
   }, [initialStatus])
 
-  useEffect(() => {
-    setConnected(wsClient.connected)
-    return wsClient.onConnection(setConnected)
-  }, [])
-
-  useEffect(() => {
-    if (!conversationId) return
-    const id = conversationId
+  // Before paint, and before the page's own layout effects: placing the thread at a remembered
+  // message may ask at once for the pages that hold it.
+  useLayoutEffect(() => {
+    if (!opening.id) return
+    const id = opening.id
 
     const controller = new AbortController()
     const { signal } = controller
-    // The projection is language-neutral; logout clears this tab-local cache.
-    const snapshotKey = [SNAPSHOT_KEY, conversationId]
-    queryClient.setQueryDefaults([SNAPSHOT_KEY], { gcTime: JOURNAL_CACHE_IDLE_MS })
+    // Read again: events may have arrived while this render was prepared.
     const shared = followedThread(id)
-    const snapshot = shared ?? queryClient.getQueryData<JournalSnapshot>(snapshotKey)
+    const snapshot = shared ?? opening.thread
     // Keep replay state local to this subscription: a late callback from the old
     // conversation must never edit the new conversation's cursor or pending events.
-    let currentState = snapshot ? snapshotState(snapshot.state) : emptyChatState()
+    let currentState = snapshot ? copyState(snapshot.state) : emptyChatState()
     let pending: JournalPage = []
     let replay: Promise<void> | null = null
     let subscription: { active: boolean; stop: () => void } | null = null
@@ -114,14 +144,15 @@ export function useChatStream(
     let before = snapshot?.before ?? Number.MAX_SAFE_INTEGER
     let more = snapshot?.hasMore ?? false
     let initialized = !!snapshot
-    setHasMore(more)
-    setLoadingOlder(false)
+    /** The cursor of what is kept for the next visit. */
+    let keptCursor = shared ? -1 : cursor
+    let failures = 0
+    let retry: ReturnType<typeof setTimeout> | undefined
     recordPerformance('thread-open', { cached: Number(!!snapshot) })
-    setState(currentState)
-    setLoading(!shared)
-    setError(null)
-    setWarm(null)
-    setAppliedConfig(null)
+    if (shared) {
+      setState(currentState)
+      setConfirmed(true)
+    }
 
     const apply = (entries: JournalPage, readThrough: number) => {
       if (signal.aborted) return
@@ -132,6 +163,14 @@ export function useChatStream(
       }
       cursor = Math.max(cursor, readThrough)
       setState(currentState)
+    }
+
+    const reader = currentAccount()
+    /** Leaves the thread as it stands for its next opening. Nothing of a session that ended, nor for the next account. */
+    const keep = () => {
+      if (!initialized || cursor === keptCursor || currentAccount() !== reader || queryClient.getQueryData(queryKeys.auth.me()) === null) return null
+      keptCursor = cursor
+      return keepThread(queryClient, id, { state: currentState, cursor, before, hasMore: more })
     }
 
     const flush = () => {
@@ -148,9 +187,33 @@ export function useChatStream(
       subscription = null
     }
 
-    const loadFromRest = (history: boolean | 'refresh' = false): Promise<void> => {
+    /** Catches up from the cursor: event by event, or by changed rows after a long absence. */
+    const catchUp = async () => {
+      const listed = queryClient.getQueryData<ConversationDto[]>(queryKeys.conversations.visible())?.find((entry) => entry.id === id)
+      if (Math.max(liveSeq(id), listed?.lastSeq ?? 0) - cursor > FAR_BEHIND) {
+        try {
+          const page = await fetchThreadPage(id, signal, 0, cursor)
+          if (signal.aborted) return
+          currentState = joinThreadPage(currentState, page)
+          cursor = page.cursor
+          if (page.reset) {
+            before = page.before
+            more = page.hasMore
+            setHasMore(more)
+          }
+          setState(currentState)
+          return
+        } catch (err) {
+          if (signal.aborted || !(err instanceof ApiRequestError) || ![404, 503].includes(err.status)) throw err
+        }
+      }
+      await fetchJournal(id, cursor, apply, signal)
+    }
+
+    const loadFromRest = (history = false): Promise<void> => {
       if (signal.aborted) return Promise.resolve()
       if (replay) return replay
+      clearTimeout(retry)
 
       // Live events with larger seqs would hide missing historical entries behind
       // the idempotence guard. Stop this subscription during REST; the journal keeps
@@ -158,57 +221,53 @@ export function useChatStream(
       stopSubscription()
       flush()
       const started = performance.now()
+      let again = false
       replay = (async () => {
         try {
           if (history || !initialized) {
             try {
-              const page = await fetchThreadPage(id, signal, history === 'refresh' ? 0 : history ? before : undefined, history ? cursor : undefined)
+              const page = await fetchThreadPage(id, signal, history ? before : undefined, history ? cursor : undefined)
               if (signal.aborted) return
               currentState = history ? joinThreadPage(currentState, page) : page.state
               cursor = page.cursor
-              if (history !== 'refresh' || page.reset) {
-                before = page.before
-                more = page.hasMore
-              }
+              before = page.before
+              more = page.hasMore
               setHasMore(more)
               setState(currentState)
               initialized = true
             } catch (err) {
               if (signal.aborted || history || (err instanceof ApiRequestError && ![404, 503].includes(err.status))) throw err
               // Older servers and unavailable disposable projections retain the journal path.
-              await fetchJournal(conversationId, cursor, apply, signal)
+              await fetchJournal(id, cursor, apply, signal)
               initialized = true
             }
           } else {
-            await fetchJournal(conversationId, cursor, apply, signal)
+            await catchUp()
           }
           if (signal.aborted) return
 
           // Active reading state is independent of this evictable return-to-thread cache.
-          const bytes = retainedBytes(currentState, JOURNAL_CACHE_BYTES)
-          if (bytes <= JOURNAL_CACHE_BYTES) queryClient.setQueryData<JournalSnapshot>(snapshotKey, {
-            state: snapshotState(currentState), cursor, before, hasMore: more, bytes,
-          })
-          else queryClient.removeQueries({ queryKey: snapshotKey, exact: true })
-          const snapshots = queryClient.getQueryCache().findAll({ queryKey: [SNAPSHOT_KEY] })
-            .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
-          let retained = 0
-          for (const old of snapshots) {
-            retained += (old.state.data as JournalSnapshot).bytes
-            if (retained > JOURNAL_CACHE_BYTES) queryClient.removeQueries({ queryKey: old.queryKey, exact: true })
-          }
-          recordPerformance(history ? 'thread-history' : 'thread-ready', { ms: performance.now() - started, items: currentState.items.length, cursor, bytes, cacheBytes: Math.min(retained, JOURNAL_CACHE_BYTES), cacheEntries: queryClient.getQueryCache().findAll({ queryKey: [SNAPSHOT_KEY] }).length })
+          keptCursor = -1
+          const kept = keep()
+          recordPerformance(history ? 'thread-history' : 'thread-ready', { ms: performance.now() - started, items: currentState.items.length, cursor, bytes: kept?.bytes ?? 0, cacheBytes: kept?.retained ?? 0 })
+          failures = 0
           setError(null)
           setLoading(false)
+          setConfirmed(true)
         } catch (err) {
           if (signal.aborted) return
           recordPerformance('thread-error', { ms: performance.now() - started })
-          setError(err instanceof Error ? err.message : translate('journal.content.error'))
+          const unreachable = !(err instanceof ApiRequestError)
+          again = unreachable || err.status >= 500
+          failures += 1
+          // A server out of reach is said once, by the page: a thread already here only stays as it is.
+          if (history || !initialized || !unreachable) setError(unreachable ? translate(history || initialized ? 'journal.content.error' : 'journal.unreachable') : err.message)
           setLoading(false)
         } finally {
           replay = null
           if (!signal.aborted) setLoadingOlder(false)
           if (!signal.aborted) subscribeLive()
+          if (!signal.aborted && again) retry = setTimeout(() => void loadFromRest(), Math.min(RETRY_MS * 2 ** (failures - 1), MAX_RETRY_MS))
         }
       })()
       return replay
@@ -217,6 +276,7 @@ export function useChatStream(
     function subscribeLive() {
       const live = { active: true, stop: () => {} }
       subscription = live
+      let subscribing = true
       let hasConnected = false
       wsClient.setCursor(id, cursor)
       live.stop = wsClient.subscribe(id, cursor, {
@@ -252,7 +312,7 @@ export function useChatStream(
         onTitle: () => {
           if (!live.active || signal.aborted) return
           // The title belongs to the conversation row, not the log: reread both sidebar and header.
-          void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.detail(conversationId) })
+          void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.detail(id) })
           void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
         },
         onCatchupNeeded: () => {
@@ -260,48 +320,89 @@ export function useChatStream(
         },
         onConnectionChange: (isConnected) => {
           if (!live.active || signal.aborted) return
-          // The first subscription already follows REST; reconnects need a new catch-up.
-          if (isConnected && hasConnected) void loadFromRest()
+          // The first subscription already follows REST; reconnects need a new catch-up, and so does
+          // a connection found after a load that failed for want of one.
+          if (isConnected && (hasConnected || (failures > 0 && !subscribing))) void loadFromRest()
           if (isConnected) hasConnected = true
         },
       })
+      subscribing = false
     }
 
     older.current = () => {
       if (!more || signal.aborted) return Promise.resolve()
       setLoadingOlder(true)
-      return loadFromRest(true)
+      // Not the catch-up in progress, which brings no older page.
+      return replay ? replay.then(() => { if (!signal.aborted) setLoadingOlder(true); return loadFromRest(true) }) : loadFromRest(true)
     }
 
     /** What another view can start from: nothing while events are missing, or may be. */
     const read = () => {
-      if (!subscription?.active || replay || !wsClient.connected) return null
-      let thread = snapshotState(currentState)
+      if (!subscription?.active || replay || failures > 0 || !wsClient.connected) return null
+      let thread = copyState(currentState)
       for (const { seq, ts, event } of pending) thread = applyEvent(thread, seq, ts, event)
       return { state: thread, cursor: pending.at(-1)?.seq ?? cursor, before, hasMore: more }
     }
     const views = followers.get(id) ?? new Set()
     followers.set(id, views.add(read))
 
+    const fromDevice = async () => {
+      const kept = await Promise.race([keptThread(id), new Promise<null>((resolve) => setTimeout(() => resolve(null), DEVICE_READ_MS))])
+      if (signal.aborted) return
+      if (kept) {
+        currentState = copyState(kept.state)
+        ;({ cursor, before, hasMore: more } = kept)
+        keptCursor = cursor
+        initialized = true
+        setHasMore(more)
+        setState(currentState)
+        setLoading(false)
+      }
+      await loadFromRest()
+    }
+
+    // A page about to be suspended may never run again: what it followed is kept now.
+    const leave = () => {
+      if (document.visibilityState !== 'hidden') return
+      flush()
+      keep()
+    }
+    document.addEventListener('visibilitychange', leave)
+
     if (shared) subscribeLive()
-    else void loadFromRest()
+    else if (snapshot) void loadFromRest()
+    else void fromDevice()
     return () => {
+      document.removeEventListener('visibilitychange', leave)
+      clearTimeout(retry)
       views.delete(read)
       if (views.size === 0) followers.delete(id)
       controller.abort()
       stopSubscription()
       leaveBeat(flush)
+      for (const { seq, ts, event } of pending) {
+        currentState = applyEvent(currentState, seq, ts, event)
+        cursor = seq
+      }
       pending = []
+      // After the next screen is drawn: weighing a long thread takes a few milliseconds.
+      setTimeout(keep)
     }
-  }, [conversationId, queryClient])
+  }, [opening, queryClient])
+
+  // A turn the kept thread left running is believed only when the lists say so too.
+  const believed = confirmed || status === 'running' || status === 'awaiting_input'
+  const shown = useMemo(() => believed || !state.turnRunning ? state : { ...state, turnRunning: false }, [believed, state])
 
   return {
-    state,
-    status: reconcileStatus(status, state),
+    state: shown,
+    status: confirmed ? reconcileStatus(status, state) : status,
     connected,
     warm,
     appliedConfig,
     loading,
+    confirmed,
+    instant: opening.thread !== null,
     error, hasMore, loadingOlder, loadOlder,
   }
 }

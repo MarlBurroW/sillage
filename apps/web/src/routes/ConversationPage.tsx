@@ -1,17 +1,16 @@
-import { isNotFound, PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
+import { ConversationLoading, isNotFound, PageLoadError, PageNotFound } from '../components/PageLoading'
 import { conversationPath, newConversationPath, type ConversationDto } from '@sillage/protocol'
 import { useConcentration } from '../lib/concentration'
 import { ThreadLoading } from '../components/ThreadLoading'
-import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { AGENT_LABELS } from '../components/AgentIcon'
-import { ApiRequestError } from '../lib/api'
+import { ApiRequestError, outOfReach } from '../lib/api'
 import { refreshFileLinks } from '../lib/file-links'
 import { Composer } from '../components/chat/Composer'
 import { AgentDefaultOfferBar } from '../components/chat/AgentDefaultControls'
 import { ConversationStatusBar } from '../components/chat/status-bar/ConversationStatusBar'
-import { ConversationMinimap } from '../components/chat/ConversationMinimap'
 import { ConversationWorktreeBar } from '../components/chat/ConversationWorktreeBar'
 import { ThreadSearch } from '../components/chat/ThreadSearch'
 import { SideQuestionPanel } from '../components/chat/SideQuestionPanel'
@@ -38,8 +37,10 @@ import { describeActivity } from '../lib/chat-fold'
 import { useRunningToolLabel } from '../lib/tool-style'
 import { messageHistory } from '../lib/turns'
 import { SignalRow } from '../components/chat/Signals'
+import { useWithOutbox } from '../lib/outbox'
 import { useChatStream } from '../lib/use-chat-stream'
 import { uuidv4 } from '../lib/uuid'
+import { wsClient } from '../lib/ws-client'
 import { useVoiceTarget } from '../lib/voice/target'
 import { useWorktrees } from '../lib/worktrees'
 import { useStatusBar } from '../lib/status-bar'
@@ -52,19 +53,34 @@ import { ConversationDialogs } from './conversation/ConversationDialogs'
 import { ConversationHeader } from './conversation/ConversationHeader'
 import { ConversationSidePanel } from './conversation/ConversationSidePanel'
 import { ConversationThreadContent } from './conversation/ConversationThreadContent'
+import { ThreadMinimap } from './conversation/ThreadMinimap'
 import { ThreadScrollControls } from './conversation/ThreadScrollControls'
+import { TurnsPicker } from './conversation/TurnsPicker'
 import { useConversationActions } from './conversation/use-conversation-actions'
 import { useConversationDialogs } from './conversation/use-conversation-dialogs'
 import { useConversationSignals, useThreadModel } from './conversation/use-thread-model'
 import { PlainThreadProvider } from '../lib/plain-thread'
-import { scrollToBottom, useThreadPlacement } from './conversation/use-thread-placement'
-import { useThreadPositioning } from './conversation/use-thread-positioning'
+import { useThreadPlacement } from './conversation/use-thread-placement'
+import { messageInView, useThreadPositioning } from './conversation/use-thread-positioning'
 import { useThreadWindow } from './conversation/use-thread-window'
+import { useReadingBars } from './conversation/use-reading-bars'
 import { useTurnNavigation } from './conversation/use-turn-navigation'
 import { queryKeys } from '../lib/query-keys'
 import { hasChanges } from '../lib/checkpoints'
+import { ThreadScrollContext } from '../lib/use-thread-scroll'
+import { usePhoneLayout } from '../lib/viewport'
+import { ConversationBar } from '../components/phone/ConversationBar'
+import { RenameSession } from '../components/phone/RenameSession'
+import { SessionLine } from '../components/phone/SessionLine'
+import { SessionSheet } from '../components/phone/SessionSheet'
+import { clearBars, ThreadDock } from './conversation/ThreadDock'
 
 const VoiceMode = lazyWithReload(() => import('../components/voice/VoiceMode'))
+
+function showCard(): void {
+  setPanelTab('card')
+  setPanelOpen(true)
+}
 
 /** The conversation shown in a window over another page, whose address is not the conversation's. */
 interface ConversationForeground {
@@ -90,12 +106,20 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   const draft = (useLocation().state as { draft?: string } | null)?.draft ?? ''
   const queryClient = useQueryClient()
   const { data: user } = useCurrentUser()
-  const { data: conversation, isPending: conversationPending, error: conversationError, refetch: reloadConversation } = useConversation(conversationId, foreground?.conversation)
+  // Already loaded for the sidebar: the row draws the page at once while the conversation's own
+  // read is on the way, and tells a fork's origin without an extra request.
+  const { data: allConversations } = useAllConversations()
+  const listed = foreground?.conversation ?? allConversations?.find((entry) => entry.id === conversationId)
+  const { data: read, isPending: conversationPending, isPlaceholderData, error: conversationError, refetch: reloadConversation } = useConversation(conversationId, listed)
+  // Out of the server's reach, the row still shows what this device holds of the conversation.
+  const conversation = read ?? (isNotFound(conversationError) ? undefined : listed)
+  const fromList = isPlaceholderData || !read
   // In a window there is no address to follow, only the place the conversation had a moment ago.
   const inForeground = foreground !== undefined
   const lastPlace = useRef<string | null>(null)
   useEffect(() => {
-    if (!conversation) return
+    // A row read on the device may predate a move: only the server's answer changes the address.
+    if (!conversation || (fromList && !inForeground)) return
     const place = conversationPath(conversation)
     const from = inForeground ? lastPlace.current ?? place : location.pathname
     lastPlace.current = place
@@ -112,8 +136,8 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     ]) {
       void queryClient.invalidateQueries({ queryKey })
     }
-  }, [inForeground, conversation, location.pathname, location.search, location.hash, navigate, queryClient])
-  const stream = useChatStream(conversationId, conversation?.status ?? 'idle')
+  }, [inForeground, conversation, fromList, location.pathname, location.search, location.hash, navigate, queryClient])
+  const stream = useWithOutbox(conversationId, useChatStream(conversationId, conversation?.status ?? 'idle'))
   // ↑ in the composer: the user's own messages, sent or still queued. Rebuilt with each streamed
   // row, shared while equal: a new list would redraw the memoized composer at every beat.
   const history = useStructuralSharing(useMemo(() => messageHistory(stream.state.items, stream.state.queued), [stream.state.items, stream.state.queued]))
@@ -132,13 +156,10 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   const mentionable = useMentionableAgents(conversation?.agent ?? 'claude', Boolean(conversation))
   const capabilities = useAgentCapabilities(conversation?.agent)
   const { data: worktrees } = useWorktrees(conversation?.projectId)
-  // Already loaded for the sidebar: fork origin is available without an extra
-  // request.
-  const { data: allConversations } = useAllConversations()
 
   const scroller = useRef<HTMLDivElement>(null)
-  const placement = useThreadPlacement(scroller, conversationId)
-  const { placed, stuckToBottom, setStuckToBottom, slowReplay } = placement
+  const placement = useThreadPlacement(conversationId)
+  const { thread, placed, slowReplay } = placement
   const onPlaced = foreground?.placed
   useEffect(() => { if (placed) onPlaced?.() }, [placed, onPlaced])
 
@@ -157,20 +178,19 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     conversation, config, catalog, stream, runningSubAgents, background, loops, now,
   })
   const dialogs = useConversationDialogs()
-  const { findOpen, setFindOpen, setSideQuestionOpen } = dialogs
+  const { findOpen, setFindOpen, turnsOpen, setTurnsOpen, setSideQuestionOpen } = dialogs
   // A side question belongs to one session: the next one opens without the panel.
   useEffect(() => setSideQuestionOpen(false), [conversationId, setSideQuestionOpen])
-  const actions = useConversationActions({ conversationId, projectId: conversation?.projectId, flushConfig })
+  const actions = useConversationActions({ conversationId, projectId: conversation?.projectId, stream, flushConfig })
   const voice = useVoiceTarget(conversationId)
 
-  const { view, scrollAnchor, reveal, showEarlier, growWindowTo } = useThreadWindow({
-    conversationId, rows, findOpen, stream, scroller,
+  const { view, reveal, loadEarlier, growWindowTo } = useThreadWindow({ conversationId, rows, findOpen, turnsOpen, stream, thread })
+  const earlierOnServer = stream.hasMore && !stream.error
+  const { turnAnchors, flashed, setFlashed, jumpToTurn, currentTurn, step } = useTurnNavigation({
+    thread, turns, view, reveal, loadEarlier, hasMore: earlierOnServer,
   })
-  const { turnAnchors, visibleTurns, flashed, setFlashed, syncVisibleTurns, jumpToTurn, step } = useTurnNavigation({
-    scroller, turns, view, reveal, scrollAnchor, items: stream.state.items, lastSeq: stream.state.lastSeq,
-  })
-  const { onScroll } = useThreadPositioning({
-    scroller, conversationId, conversation, stream, placement, growWindowTo, syncVisibleTurns, setFlashed, fromEnd: inForeground,
+  useThreadPositioning({
+    scroller, conversationId, conversation, stream, placement, growWindowTo, setFlashed, fromEnd: inForeground,
   })
 
   const runningTool = useRunningToolLabel()
@@ -188,6 +208,25 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // onto the conversation, and aiming for a 40-pixel-high field is difficult
   // with either touch or a mouse.
   const drop = useFileDrop(conversation !== undefined && conversation.userId === user?.id)
+
+  /** The message being read as the search closes, and its place on the screen. */
+  const found = useRef<{ element: Element; top: number } | null>(null)
+  const closeSearch = () => {
+    const read = messageInView(thread)
+    // The search had every row mounted: those above the message found leave, not that one.
+    if (read) growWindowTo(read.seq)
+    found.current = read && { element: read.element, top: read.element.getBoundingClientRect().top }
+    setFindOpen(false)
+  }
+  // The header and the composer come back: the lines being read stay where they were between them.
+  useLayoutEffect(() => {
+    const read = found.current
+    found.current = null
+    const box = scroller.current
+    if (findOpen || !box || !read?.element.isConnected) return
+    clearBars(box)
+    thread.toScreen(read.element, read.top)
+  }, [findOpen, scroller, thread])
 
   /**
    * Thread search takes over the browser's search shortcut.
@@ -262,9 +301,29 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   const openUsage = useCallback(() => setUsageOpen(true), [setUsageOpen])
   const openDetails = useCallback(() => setMetaOpen(true), [setMetaOpen])
   const changeCard = useCallback(() => setCardLinkOpen(true), [setCardLinkOpen])
-  const interrupt = useCallback(() => {
-    if (conversationId) void interruptConversation(conversationId)
+  const interrupt = useCallback(async () => {
+    if (!conversationId) return
+    try {
+      await interruptConversation(conversationId)
+    } catch (error) {
+      // The turn goes on, and only the state of the connection says why.
+      if (outOfReach(error)) {
+        wsClient.reportUnreachable()
+        wsClient.check()
+      }
+      throw error
+    }
   }, [conversationId])
+  // What was just sent must be seen, wherever the thread was being read.
+  const { send: sendMessage, steer: steerMessage } = actions
+  const send = useCallback<typeof sendMessage>((...message) => {
+    thread.toEnd()
+    return sendMessage(...message)
+  }, [thread, sendMessage])
+  const steer = useCallback<typeof steerMessage>((...message) => {
+    thread.toEnd()
+    return steerMessage(...message)
+  }, [thread, steerMessage])
   const statusStream = useStatusStream(stream)
   const signalRow = useMemo(() => signals.length > 0
     ? <SignalRow signals={signals} onSelect={showAgentList} />
@@ -282,14 +341,25 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     />
   ) : null, [conversation, statusStream, config, runningSubAgents, background, statusBar.items, openUsage, openDetails])
 
+  // On a phone the header and the toolbar are other components, over the same thread and composer.
+  const phone = usePhoneLayout()
+  const rename = useCallback(() => dialogs.setRenameOpen(true), [dialogs])
+  useReadingBars(thread, scroller, conversationId, !phone || concentration || findOpen || voice !== null || dialogs.sideQuestionOpen
+    || signals.some((signal) => signal.kind !== 'queued' && (signal.family === 'awaiting' || signal.family === 'broken')))
+  /** Project sessions a discussion led to. */
+  const linked = useMemo(
+    () => conversation && !conversation.projectId ? allConversations?.filter((entry) => entry.handoffFromId === conversation.id && entry.projectId) ?? [] : [],
+    [conversation, allConversations],
+  )
+
   // Prepared continuations must show their context before the first message.
-  const emptyThread = !stream.loading && stream.state.items.length === 0
+  const emptyThread = stream.confirmed && stream.state.items.length === 0
   const handoff = useHandoff(conversationId, (dialogs.metaOpen || emptyThread) && Boolean(conversation?.handoffFromId))
 
   // `config` is null exactly when the conversation is, but the type system does not
   // know it: include it in the guard instead of forcing it later.
   if (!conversationId) return null
-  if (conversationPending) return <PageLoading label={t('conversation.loading')} />
+  if (conversationPending) return <ConversationLoading />
   if (!conversation && isNotFound(conversationError)) {
     return <PageNotFound title={t('conversation.notFound')} back={{ to: newConversationPath(projectId ?? null), label: t('draft.title') }} />
   }
@@ -298,10 +368,6 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
 
   const isOwner = conversation.userId === user?.id
   const cardShown = panel.open && panelTab === 'card' && Boolean(conversation.card)
-  const showCard = () => {
-    setPanelTab('card')
-    setPanelOpen(true)
-  }
   // Steering requires an open turn and a capable CLI: offering it elsewhere would
   // advertise an action the server rejects.
   const canSteer =
@@ -324,19 +390,24 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // The installed release decides: OpenCode 1.x has no side questions, so none is offered.
   const canAskAside = isOwner && capabilities.sideQuestion && features('sideQuestion')
   const turnOpen = stream.status === 'running' || stream.status === 'awaiting_input'
+  /** What the toolbar's buttons need, wherever they stand. */
+  const tools = {
+    conversation, isOwner, canCompact, compactBusy, canMove, canAskAside, idle: stream.status === 'idle',
+    cardShown, showCard, compact: actions.compact, dialogs, windowed: inForeground,
+  }
 
   // Spoken words join the current turn when the CLI can take them. A turn that ended meanwhile
   // is not an error: they start the next one.
   const speak = async (text: string, clientMessageId: string) => {
     if (canSteer) {
       try {
-        return await actions.steer(text, [], [], [], clientMessageId, true)
+        return await actions.steerNow(text, clientMessageId, true)
       } catch (err) {
         if (!(err instanceof ApiRequestError) || err.code !== 'steer_unavailable') throw err
         clientMessageId = uuidv4()
       }
     }
-    await actions.send(text, [], [], [], clientMessageId, true)
+    await actions.sendNow(text, clientMessageId, true)
   }
 
   // `relative` anchors the back-to-bottom button; height excludes the shell's mobile
@@ -358,8 +429,10 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
           // the sidebar.
           // `h-full`: height comes from the root layer, which already follows the visual
           // viewport. Local calculation would duplicate shell knowledge.
-          '@container/thread relative flex h-full min-w-0 flex-1 flex-col pb-safe',
+          '@container/thread keyboard-glide relative flex h-full min-w-0 flex-1 flex-col', phone ? 'screen' : 'pb-safe',
         )}
+        data-screen={phone ? '' : undefined}
+        data-finding={findOpen ? '' : undefined}
         {...drop.handlers}
       >
         {/*
@@ -393,6 +466,28 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
           dialogs={dialogs}
         />
 
+        {phone ? <>
+          <ConversationBar conversation={conversation} project={project} signals={signals} concentration={concentration} onRename={rename} onClose={foreground?.close} />
+          <SessionSheet
+            {...tools}
+            key={conversation.id}
+            project={project}
+            canClean={project?.isOwner ?? false}
+            signals={signals}
+            stream={statusStream}
+            config={config}
+            onConfigChange={updateConfig}
+            appliedConfig={stream.appliedConfig}
+            mcpInventory={stream.state.mcp}
+            commands={stream.state.commands}
+            skills={stream.state.skills}
+            runningSubAgents={runningSubAgents}
+            background={background}
+            linked={linked}
+            plain={plain || novice}
+          />
+          <RenameSession conversation={conversation} open={dialogs.renameOpen} onOpenChange={dialogs.setRenameOpen} />
+        </> : <>
         <ConversationHeader
           conversationId={conversationId}
           conversation={conversation}
@@ -415,11 +510,12 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
           dialogs={dialogs}
           onClose={foreground?.close}
         />
-        {!concentration && !conversation.projectId && allConversations?.some(entry => entry.handoffFromId === conversation.id && entry.projectId) ? <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-xs text-ink-soft">
+        {!concentration && linked.length > 0 ? <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-xs text-ink-soft">
           <span>{t('discussions.project.linked')}</span>
-          {allConversations.filter(entry => entry.handoffFromId === conversation.id && entry.projectId).map(entry => <Link key={entry.id} to={conversationPath(entry)} className="text-accent hover:underline">{entry.title}</Link>)}
+          {linked.map(entry => <Link key={entry.id} to={conversationPath(entry)} className="text-accent hover:underline">{entry.title}</Link>)}
         </div> : null}
         {!concentration ? <ConversationWorktreeBar key={conversation.id} conversation={conversation} canClean={project?.isOwner ?? false} /> : null}
+        </>}
 
         <ConversationDialogs
           conversationId={conversationId}
@@ -442,11 +538,14 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
 
         <ThreadSearch
           scroller={scroller}
+          thread={thread}
           open={findOpen}
-          onClose={() => setFindOpen(false)}
+          onClose={closeSearch}
           revision={stream.state.lastSeq + stream.state.items.length}
           loading={(stream.hasMore && !stream.error) || stream.loadingOlder}
         />
+
+        {turnsOpen ? <TurnsPicker turns={turns} currentTurn={currentTurn} onPick={jumpToTurn} onClose={() => setTurnsOpen(false)} /> : null}
 
         {/*
          * Positioning context for the waiting indicator: inside the thread, it would align with
@@ -461,8 +560,9 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
 
           <div
             ref={scroller}
-            onScroll={onScroll}
-            className="fade-bottom relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            data-thread-scroller
+            data-lowers-keyboard
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
           >
             {/*
              * Only the side ruler needs gutters, and only where visible. Keep them symmetrical
@@ -474,6 +574,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
              * unavailable outside layout. Fade in, disappear immediately: on conversation
              * switches, the disappearing thread is the previous one.
              */}
+            <ThreadScrollContext.Provider value={thread}>
             <ConversationThreadContent
               conversationId={conversationId}
               conversation={conversation}
@@ -483,11 +584,10 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
               emptyThread={emptyThread}
               handoff={handoff}
               // Starting an empty handoff is one intent for the lifetime of this conversation.
-              onStartContinuation={() => actions.send(t('conversation.continuation.prompt'), [], [], [], conversation.id)}
+              onStartContinuation={() => actions.sendNow(t('conversation.continuation.prompt'), conversation.id)}
               view={view}
-              showEarlier={showEarlier}
+              showEarlier={loadEarlier}
               workflowTasks={workflowTasks}
-              mayCollapseTools={!placed || stuckToBottom}
               revealTools={findOpen}
               isOwner={isOwner}
               canSteer={canSteer}
@@ -499,7 +599,11 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
               activity={activity}
               concentration={concentration}
             />
+            </ThreadScrollContext.Provider>
           </div>
+
+          {/* Says the thread goes on under the composer. Beside it: a mask on what scrolls is redrawn at every frame. */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-canvas to-transparent phone:hidden" />
 
           {/*
            * Place within the thread area, not the whole column: centering on the column moved
@@ -507,15 +611,17 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
            * beside an empty thread reveals the construction hidden by masking.
            */}
           {placed && !concentration ? (
-            <ConversationMinimap
+            <ThreadMinimap
+              thread={thread}
               turns={turns}
-              visibleIds={visibleTurns}
+              turnAnchors={turnAnchors}
               agentLabel={AGENT_LABELS[conversation.agent]}
               onJump={jumpToTurn}
             />
           ) : null}
         </div>
 
+        <ThreadDock scroller={scroller}>
         {voice && isOwner ? (
           <Suspense fallback={null}>
             <VoiceMode
@@ -524,7 +630,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
               projectId={conversation.projectId}
               title={conversation.title}
               state={stream.state}
-              loaded={!stream.loading}
+              loaded={stream.confirmed}
               running={turnOpen}
               activity={activity}
               send={speak}
@@ -535,19 +641,19 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
 
         {/*
          * Scroll controls sit immediately above the variable-height composer: `bottom-full`
-         * anchors them without a fixed offset. Useful only while detached from the bottom, so
-         * hide them upon returning.
+         * anchors them without a fixed offset.
          */}
-        <div className="relative shrink-0">
-          {placed && !stuckToBottom ? (
+        <div className="relative shrink-0 phone:in-data-finding:hidden">
+          {placed ? (
             <ThreadScrollControls
-              onBottom={() => {
-                const node = scroller.current
-                if (node) scrollToBottom(node)
-                setStuckToBottom(true)
-              }}
+              // Beside the composer, which has the bare identifier for key.
+              key={`controls:${conversationId}`}
+              thread={thread}
+              lastSeq={stream.state.lastSeq}
               turnCount={turns.length}
+              earlier={view.hidden > 0 || earlierOnServer}
               onStep={step}
+              searching={findOpen}
               concentration={concentration}
             />
           ) : null}
@@ -570,6 +676,11 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             </div>
           ) : null}
 
+          {/* Gone while one types, when the field needs its room and says the model by itself. */}
+          {phone && !concentration ? (
+            <div className="keyboard-fold keyboard-fold-only mx-auto sg-conversation-width"><div><SessionLine {...tools} project={project} signals={signals} stream={statusStream} /></div></div>
+          ) : null}
+
           <Composer
             key={conversationId}
             initialText={draft}
@@ -579,11 +690,12 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             disabled={!isOwner}
             context={contextInBar ? null : stream.state.context}
             plain={plain || novice}
-            onSteer={canSteer ? actions.steer : undefined}
-            onSend={actions.send}
+            onSteer={canSteer ? steer : undefined}
+            onSend={send}
             agents={mentionable}
             onCommand={actions.runCommand}
             onInterrupt={interrupt}
+            turnStartedAt={stream.state.turnStartedAt}
             onConfigChange={updateConfig}
             configError={configError?.message}
             onConfigRetry={retryConfig}
@@ -594,10 +706,12 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             projectId={conversation.projectId}
             worktreeId={conversation.worktreeId}
             history={history}
-            signalRow={signalRow}
-            footer={footer}
+            // The session line says it on a phone, but for concentration mode, which has none.
+            signalRow={phone && !concentration ? null : signalRow}
+            footer={phone ? null : footer}
           />
         </div>
+        </ThreadDock>
       </div>
 
       <ConversationSidePanel

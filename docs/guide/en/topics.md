@@ -29,7 +29,8 @@ which files that session under the new topic.
 
 - Drag the session onto a topic heading or among its sessions. To take it out of every topic, drag
   it among the sessions without a topic at the top; when there are none, a {{ui:shell.topics.none}}
-  zone appears there while you drag. Dragging is off while the list is filtered.
+  zone appears there while you drag. On a touch screen, hold the session first, then move.
+  Dragging is off while the list is filtered.
 - Or open the session's menu and choose {{ui:shell.topics.moveTo}}, then the topic.
 - Or, when you start a session, pick the {{ui:draft.topic}}. A session started from a card begins in
   the card's topic.

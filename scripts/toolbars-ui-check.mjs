@@ -61,7 +61,7 @@ try {
   assert.equal(await button(t('export.title')).count(), 0)
   await page.screenshot({ path: join(shots, 'conversation-default.png') })
   await openMenu(more)
-  assert.deepEqual((await entries()).slice(0, 3), ['details', 'usage', 'instructions'])
+  assert.deepEqual((await entries()).slice(0, 3), ['turns', 'details', 'usage'])
   await page.screenshot({ path: join(shots, 'conversation-more.png') })
   await menu.getByRole('menuitem', { name: t('conversation.meta.details') }).click()
   const details = page.getByRole('dialog', { name: t('conversation.meta.details') })
@@ -166,15 +166,20 @@ try {
   await page.screenshot({ path: join(shots, 'rail-appearance.png') })
   await page.keyboard.press('Escape')
 
-  // A phone: the row has a line of its own, and what does not fit waits in « More ».
+  // A phone: the session's line above the field, and what does not fit waits in its sheet.
   const phone = await stack.newContext({ viewport: { width: 360, height: 760 }, hasTouch: true, isMobile: true })
   const small = await phone.newPage()
   await small.route('**/api/agents/*/models*', (route) => route.fulfill({ json: { models: [], modes: [], account: null, fetchedAt: Date.now() } }))
   await small.goto(`/p/${project.id}/c/${hero.id}`)
-  const row = small.locator('[data-conversation-toolbar]')
+  const row = small.locator('[data-session-line]')
   await row.locator('[data-toolbar-more]').waitFor()
   const overflow = await row.evaluate((node) => node.scrollWidth - node.clientWidth)
   assert.ok(overflow <= 1, `the row does not scroll (${overflow}px)`)
+  const [inLine, held] = [await row.locator('[data-tool]').count(), (await row.locator('[data-toolbar-more]').getAttribute('data-more-holds')).split(' ')]
+  assert.ok(inLine >= 1, 'A pinned button stays in view, whatever the width')
+  assert.ok(held.length > 0)
+  await row.locator('[data-toolbar-more]').tap()
+  for (const key of held) await small.locator(`[data-session-sheet] [data-tool="${key}"]`).waitFor()
   await small.screenshot({ path: join(shots, 'phone-conversation.png') })
 
   assert.deepEqual(stack.errors, [])

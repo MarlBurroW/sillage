@@ -93,7 +93,7 @@ export function AttachmentTray({
         ))}
 
         {uploading > 0 ? (
-          <span className="flex items-center gap-1.5 rounded-md border border-line bg-surface-high px-2 py-2 text-xs text-ink-faint">
+          <span data-holds-page className="flex items-center gap-1.5 rounded-md border border-line bg-surface-high px-2 py-2 text-xs text-ink-faint">
             <Loader size={13} className="animate-spin" />
             {t('composer.attachments.uploading', { count: uploading })}
           </span>

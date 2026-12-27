@@ -322,7 +322,11 @@ try {
         await page.screenshot({ path: join(shots, `panel-${name}-${theme}.png`) })
         // The demo link window lists the active link and makes another.
         // The panel's own button; the thread card has one too.
-        await page.locator('[data-preview-frame]').locator('xpath=ancestor::*[.//button[@aria-label="Lien de démo"]][1]').getByRole('button', { name: 'Lien de démo' }).click()
+        if (name === 'phone') {
+          // Behind « ⋯ » of the page the panel is there.
+          await page.locator('[data-panel="workspace"] [data-screen-header]').filter({ visible: true }).last().getByRole('button', { name: 'Plus', exact: true }).click()
+          await page.getByRole('menuitem', { name: 'Lien de démo' }).click()
+        } else await page.locator('[data-preview-frame]').locator('xpath=ancestor::*[.//button[@aria-label="Lien de démo"]][1]').getByRole('button', { name: 'Lien de démo' }).click()
         const dialog = page.locator('[data-preview-share-dialog]')
         await dialog.getByText(demo.url).waitFor()
         if (name === 'desktop' && theme === 'light') {
@@ -332,7 +336,11 @@ try {
         await page.screenshot({ path: join(shots, `share-${name}-${theme}.png`) })
         await page.keyboard.press('Escape')
 
+        // The closed window takes its history entry back a moment later on a phone, which would stop the load.
+        if (name === 'phone') await page.waitForTimeout(300)
         await page.goto(`${base}/services`)
+        // A service is a line there, whose sheet has the ports and their previews.
+        if (name === 'phone') await page.locator('.list-line', { hasText: `:${vitePort}` }).first().click()
         await page.getByRole('button', { name: `Aperçu du port ${vitePort}` }).first().waitFor()
         await page.screenshot({ path: join(shots, `services-${name}-${theme}.png`) })
         await page.goto(`${base}/settings/apercus`)

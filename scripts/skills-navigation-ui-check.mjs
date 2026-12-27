@@ -94,6 +94,9 @@ try {
       requests.push(`${method} ${url.pathname}`)
       if (url.pathname === '/api/auth/me') return send({ id: 'admin', isAdmin: admin })
       if (url.pathname === '/api/system/instance') return send({ profile, capabilities: { passwordAuth: profile === 'server', sharedProjects: profile === 'server' } })
+      // The menu button of the page's bar shows a dot when the app or a CLI has an update.
+      if (url.pathname === '/api/system/version') return send({ updateAvailable: false })
+      if (url.pathname === '/api/agents') return send([])
       if (url.pathname === '/api/projects') return send([{ id: 'project-a', name: 'Projet test', isOwner: true, archivedAt: null }])
       if (url.pathname === '/api/skill-library') return send({ enabled: true, skills: installed })
       if (url.pathname === '/api/skill-library/local') {

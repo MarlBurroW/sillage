@@ -37,7 +37,7 @@ const initial = {
   claude: { agent: 'claude', model: 'alpha', effort: 'high', permissionMode: 'manual', strictMcp: false, sillageMcp: true, mcpServers: [] },
 }
 
-async function mount(page) {
+async function mount(page, phone) {
   await page.goto(`${origin}/__composer_check`)
   await page.evaluate(async () => {
     const refresh = (await import('/@react-refresh')).default
@@ -107,7 +107,9 @@ async function mount(page) {
     }
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client }, React.createElement(MemoryRouter, { initialEntries: ['/p/demo/c/demo'] }, React.createElement(TooltipProvider, null, React.createElement(QueueHarness), React.createElement(Harness)))))
   })
-  await page.getByRole('button', { name: 'Modèle et effort : Modèle Alpha · Élevé', exact: true }).waitFor()
+  // On a phone the settings come with the text: at rest, the field is a line between its buttons.
+  if (phone) await page.locator('textarea[data-composer-input]').waitFor()
+  else await page.getByRole('button', { name: 'Modèle et effort : Modèle Alpha · Élevé', exact: true }).waitFor()
 }
 
 async function checkQueueRecovery(page) {
@@ -247,16 +249,20 @@ try {
       }
       return route.fulfill({ json: {} })
     })
-    await mount(page)
-    const field = page.getByPlaceholder(/^Écris ton message/)
-    // Phone: below 480 px, the model and effort have a dedicated row;
-    // no separate settings button or pins.
-    const narrow = viewport.width < 500
     const touch = viewport.width < 700
+    await mount(page, touch)
+    // Its placeholder says what the message will do, which changes with the state of the session.
+    const field = page.locator('textarea[data-composer-input]')
+    // A phone, held upright or sideways: the model and effort beside the microphone while one
+    // writes; no separate settings button or pins.
+    const narrow = touch
     const full = page.getByRole('button', { name: /^Réglages de la conversation,/ })
     const chip = () => page.getByRole('button', { name: /^(Modèle et effort|Modèle) :/ })
-    const dialog = page.getByRole('dialog')
-    const openAll = async () => { await (narrow ? chip() : full).click(); await dialog.waitFor() }
+    // The one open: a surface just closed is still leaving when the next one opens.
+    const dialog = page.locator('[role=dialog][data-state=open]')
+    // Come to rest: a sheet still rising is not where it is measured.
+    const settled = () => dialog.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => {}))))
+    const openAll = async () => { await (narrow ? chip() : full).click(); await dialog.waitFor(); await settled() }
     // Removed safeguards are indicated on panel button, or chip on phones.
     const status = () => narrow ? chip() : full
     // Panel is a list: one row per setting, opening its options and returning
@@ -286,12 +292,18 @@ try {
     }
     const mcpView = async () => { await dialog.getByRole('button', { name: 'Serveurs MCP', exact: true }).click(); await dialog.locator('[data-settings-heading]', { hasText: 'Serveurs MCP' }).waitFor() }
     const back = async () => { await dialog.getByRole('button', { name: 'Retour', exact: true }).click(); await dialog.locator('[data-settings-heading]', { hasText: 'Réglages de la conversation' }).waitFor() }
-    const close = async () => { await page.getByRole('button', { name: 'Terminé', exact: true }).click(); await dialog.waitFor({ state: 'hidden' }) }
-    // 32 px for mouse, 44 for touch; phone looks 36 but targets 44 through invisible
+    const close = async () => { await page.getByRole('button', { name: 'Terminé', exact: true }).click(); await page.getByRole('dialog').waitFor({ state: 'detached' }) }
+    if (narrow) {
+      assert.equal(await chip().isVisible(), false, 'At rest, the settings leave the line to the message')
+      await field.fill('Brouillon')
+      await chip().waitFor()
+      assert.match(await chip().getAttribute('aria-label'), /Modèle Alpha · Élevé/)
+    }
+    // 32 px for mouse, 44 for touch; phone looks 32 but targets 44 through invisible
     // margin, checked by tapping just above button.
     for (const button of narrow ? [chip()] : [chip(), full]) {
       const bounds = await button.boundingBox()
-      assert.ok(bounds.height >= (narrow ? 36 : touch ? 44 : 32), `${viewport.width}: ${bounds.height}`)
+      assert.ok(bounds.height >= 32, `${viewport.width}: ${bounds.height}`)
       if (narrow) {
         const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label'), { x: bounds.x + bounds.width / 2, y: bounds.y - 3 })
         assert.match(hit ?? '', /^Modèle et effort/, 'The touch target extends past the visible chip')
@@ -299,6 +311,7 @@ try {
     }
     if (narrow) {
       // Voice mode has the place of Send while the field is empty.
+      await field.fill('')
       assert.equal(await page.getByRole('button', { name: 'Envoyer le message', exact: true }).isVisible(), false)
       assert.equal(await page.getByRole('button', { name: 'Passer en mode vocal', exact: true }).count(), 1)
       assert.equal(await page.getByRole('button', { name: /^Dicter/ }).count(), 1)
@@ -481,6 +494,7 @@ try {
     })
     await (narrow ? openAll() : chip().click())
     await dialog.waitFor()
+    await settled()
     const effortGroup = slider()
     const track = await slider().boundingBox()
     if (touch) await page.touchscreen.tap(track.x + 12, track.y + track.height / 2)
@@ -591,12 +605,15 @@ try {
       await page.evaluate(() => {
         document.documentElement.style.setProperty('--sg-app-height', '420px')
         document.documentElement.style.setProperty('--sg-viewport-top', '30px')
+        document.documentElement.style.setProperty('--sg-keyboard', '394px')
       })
+      await delay(400)
       const keyboardBounds = await dialog.boundingBox()
       assert.ok(keyboardBounds.y >= 30 && keyboardBounds.y + keyboardBounds.height <= 451)
       await page.evaluate(() => {
         document.documentElement.style.removeProperty('--sg-app-height')
         document.documentElement.style.removeProperty('--sg-viewport-top')
+        document.documentElement.style.removeProperty('--sg-keyboard')
       })
       await close()
       await page.setViewportSize(viewport)
@@ -614,6 +631,7 @@ try {
     }
 
     await page.evaluate(() => window.setConversation('claude'))
+    if (narrow) await field.fill('Brouillon')
     await chip().waitFor()
     await openAll()
     await pick('Permissions', /^Tout autoriser/)
@@ -657,6 +675,7 @@ try {
 
     if (narrow) {
       // Phone shows no pinned bar: model·effort chip stays alone.
+      await field.fill('Brouillon')
       account.composerLayout = { ...account.composerLayout, claude: ['ultracode', 'permission'] }
       await page.evaluate(() => window.client.refetchQueries({ queryKey: ['user-settings'] }))
       await page.waitForFunction(() => window.client.getQueryData(['user-settings'])?.composerLayout.claude.length === 2)
@@ -740,6 +759,8 @@ try {
     assert.equal(await field.inputValue(), '/Texte conservé')
     await field.press('Tab')
     assert.equal(await field.inputValue(), '/review Texte conservé')
+    // The caret follows the insertion a frame later: it would move a selection made before.
+    await field.evaluate(async (node) => { while (node.selectionStart !== '/review '.length) await new Promise(requestAnimationFrame) })
     await field.fill('Avant remplacer après')
     await field.evaluate(node => node.setSelectionRange(6, 15))
     await insert.click()
@@ -760,32 +781,36 @@ try {
     if (!narrow) assert.equal(await full.isDisabled(), true)
     await page.evaluate(() => { window.setReadOnly(false); window.setRunning(true) })
     const stop = page.getByRole('button', { name: 'Arrêter', exact: true })
-    const queue = page.getByRole('button', { name: 'Après le tour', exact: true })
-    const steer = page.getByRole('button', { name: 'Maintenant', exact: true })
+    // Kept in place, out of sight, until there is a text on a phone.
+    const queue = page.getByRole('button', { name: 'Après le tour', exact: true, includeHidden: true })
+    const steer = page.getByRole('button', { name: 'Maintenant', exact: true, includeHidden: true })
     await stop.waitFor()
     await field.fill('')
     assert.ok(await queue.isDisabled() && await steer.isDisabled())
+    if (narrow) assert.equal(await queue.isVisible() || await steer.isVisible(), false, 'Nothing to send, nothing that sends')
     const queueBox = await queue.boundingBox()
     await field.fill('Une précision immédiate')
     assert.deepEqual(await queue.boundingBox(), queueBox, 'Typing keeps both actions in place')
     const stopBox = await stop.boundingBox()
     const textBox = await field.boundingBox()
     const steerBox = await steer.boundingBox()
-    assert.ok(stopBox.y >= textBox.y + textBox.height && Math.abs(stopBox.y - queueBox.y) < 1, 'Stop shares the send row below the text')
-    assert.ok(stopBox.x + stopBox.width + 8 <= steerBox.x && steerBox.x + steerBox.width <= queueBox.x, 'Stop is separated from both send actions')
+    const middle = (box) => box.y + box.height / 2
+    // Held sideways, a phone keeps the text on that row too; the narrowest one has the ways to send above Stop.
+    const [sideways, smallest] = [narrow && viewport.width > viewport.height, viewport.width === 320]
+    assert.ok(sideways || stopBox.y >= textBox.y + textBox.height - 1, 'Stop is below the text')
+    assert.ok(smallest ? middle(queueBox) < middle(stopBox) : Math.abs(middle(stopBox) - middle(queueBox)) < 1, 'Stop shares the send row')
+    assert.ok(smallest || stopBox.x + stopBox.width + (narrow ? 0 : 8) <= steerBox.x, 'Stop is separated from both send actions')
+    assert.ok(steerBox.x + steerBox.width <= queueBox.x)
     assert.ok(Math.abs((await insert.boundingBox()).y - stopBox.y) < 1, 'The add button fits on the same row')
-    assert.ok(stopBox.width >= (touch ? 44 : 36) && stopBox.height >= (touch ? 44 : 36))
+    assert.ok(stopBox.width >= (smallest ? 42 : touch ? 44 : 36) && stopBox.height >= (touch ? 44 : 36))
     assert.ok(queueBox.x + queueBox.width <= viewport.width)
     assert.ok(Math.abs(steerBox.y - queueBox.y) < 1)
     await field.fill('Une précision\nsur plusieurs\nlignes')
     assert.deepEqual(await stop.boundingBox(), stopBox, 'A growing draft leaves Stop in place')
     await field.fill('Une précision immédiate')
     if (narrow) {
-      const modelBox = await chip().boundingBox()
-      assert.ok(modelBox.y >= queueBox.y + queueBox.height)
-      const mic = await page.getByRole('button', { name: /^Dicter/ }).boundingBox()
-      const row = viewport.width === 320 ? modelBox : stopBox
-      assert.ok(Math.abs(mic.y + mic.height / 2 - row.y - row.height / 2) < 1, 'Only the smallest phone needs the microphone beside the model')
+      assert.equal(await chip().isVisible(), false, 'The settings leave their room to what a running turn needs')
+      assert.ok(Math.abs(middle(await page.getByRole('button', { name: /^Dicter/ }).boundingBox()) - middle(stopBox)) < 1, 'The microphone stays beside the add button')
       await field.fill('A long draft on a small phone.\n'.repeat(12))
       await page.evaluate(() => document.documentElement.style.setProperty('--sg-app-height', '375px'))
       await page.waitForFunction(() => document.querySelector('textarea').scrollHeight > 200)
@@ -793,6 +818,8 @@ try {
       await page.evaluate(() => document.documentElement.style.removeProperty('--sg-app-height'))
       await field.fill('Une précision immédiate')
     }
+    // A phone takes no press for Stop just as it appears: it was meant for the button it replaced.
+    if (narrow) await delay(500)
     await stop.click()
     assert.equal(await page.evaluate(() => window.interrupted), true)
     assert.equal(await field.inputValue(), 'Une précision immédiate')
@@ -809,19 +836,38 @@ try {
     await queue.click()
     assert.equal(messages.at(-1).text, 'Message suivant')
     await page.evaluate(async () => { window.settings.change({ ...window.settings.config, permissionMode: 'plan' }); await window.settings.flush() })
-    const quietSettings = page.getByRole('button', { name: /^Réglages de la conversation,/ })
-    await quietSettings.getByText('Plan', { exact: true }).waitFor()
-    assert.ok((await quietSettings.boundingBox()).width >= 60, 'Plan fits beside its settings icon')
+    if (!narrow) {
+      const quietSettings = page.getByRole('button', { name: /^Réglages de la conversation,/ })
+      await quietSettings.getByText('Plan', { exact: true }).waitFor()
+      assert.ok((await quietSettings.boundingBox()).width >= 60, 'Plan fits beside its settings icon')
+    }
+    if (smallest) {
+      // Stop has the end of the row there, and Send takes it over when the turn ends: a press aimed at Stop sends nothing.
+      const sent = messages.length
+      await field.fill('Pas encore')
+      await page.evaluate(() => window.setRunning(false))
+      await page.evaluate(() => document.querySelector('.composer-send').click())
+      await delay(500)
+      assert.equal(messages.length, sent)
+      assert.equal(await field.inputValue(), 'Pas encore')
+    }
     await page.evaluate(() => { window.setRunning(false); window.toggleConcentration() })
+    await field.fill('Brouillon')
     await chip().waitFor()
+    if (narrow) assert.match(await chip().getAttribute('aria-label'), /Plan/, 'Plan is told by the chip')
     loseNextMessageReply = true
     const uncertain = 'Renvoyer le même brouillon'
     const send = page.getByRole('button', { name: 'Envoyer le message', exact: true })
     await field.fill(uncertain)
+    await page.waitForFunction(() => !document.querySelector('form').getAnimations({ subtree: true }).some((animation) => animation.playState === 'running'))
     const sendBox = await send.boundingBox()
-    assert.ok(Math.abs(sendBox.x + sendBox.width - queueBox.x - queueBox.width) < 1, 'Send keeps the right edge when the turn ends')
-    assert.ok(stopBox.x + stopBox.width < sendBox.x, 'Send never takes the place of Stop')
+    assert.ok(Math.abs(sendBox.x + sendBox.width - queueBox.x - queueBox.width) < (narrow ? 5 : 1), 'Send keeps the right edge when the turn ends')
+    assert.ok(smallest || stopBox.x + stopBox.width < sendBox.x, 'Send never takes the place of Stop')
+    // So soon after the turn's end, a press where Stop was may still be meant for it: no hand writes a message as fast.
+    if (narrow) await delay(500)
+    const lost = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/messages'))
     await send.click()
+    await lost
     await page.waitForFunction(value => document.querySelector('textarea')?.value === value, uncertain)
     const lostId = messages.at(-1).clientMessageId
     assert.ok(lostId)

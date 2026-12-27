@@ -135,6 +135,28 @@ test('un socket qui arrive reçoit le statut des sessions vivantes qu’il peut 
   assert.equal(other.some((m) => m.t === 'status'), false)
 })
 
+test('what a session is at reaches whoever may read it, and a tab that opens in the middle', async (t) => {
+  const { events, connect } = await hub(t, ['c1'])
+  const doing = { kind: 'tool' as const, name: 'Bash', input: { command: 'pnpm test' }, since: 1 }
+  const heard = (messages: ServerMessage[]) => messages.flatMap((m) => m.t === 'doing' ? [m.doing] : [])
+  const owner = await connect('owner')
+  const other = await connect('other')
+
+  events.doing({ conversationId: 'c1', doing })
+  await settle()
+  assert.deepEqual(heard(owner), [doing])
+  assert.deepEqual(heard(other), [])
+
+  const late = await connect('owner')
+  await settle()
+  assert.deepEqual(heard(late), [doing])
+
+  events.doing({ conversationId: 'c1', doing: null })
+  await settle()
+  assert.deepEqual(heard(owner), [doing, null])
+  assert.deepEqual(heard(await connect('owner')), [])
+})
+
 test('une montée en WebSocket refusée avant le hub voit sa connexion fermée par le serveur', async (t) => {
   const { ctx } = await database(t)
   const app = Fastify()

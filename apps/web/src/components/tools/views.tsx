@@ -1,18 +1,21 @@
 import { Circle, CircleCheck, CircleDot } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { readAdvisorOutcome, type ADVISOR_TOOL, type CanonicalToolName } from '@sillage/protocol'
 import type { ToolItem } from '../../lib/chat-fold'
-import { parseUnifiedDiff } from '../../lib/diff'
+import { excerptHunk, parseUnifiedDiff } from '../../lib/diff'
+import { patchFiles } from '../../lib/edit-files'
 import { toolEdits } from '../../lib/tool-edits'
 import { languageFromPath } from '../../lib/highlight'
 import { formatCount } from '../../lib/format'
 import { translate, type MessageKey } from '../../lib/i18n'
 import { toolQualifiers } from '../../lib/tool-presentation'
+import { usePhoneLayout } from '../../lib/viewport'
 import { DiffHunks } from '../DiffHunks'
 import { Markdown } from '../chat/Markdown'
 import { ImageGallery } from '../chat/ImageViewer'
 import { cx } from '../ui'
-import { Code, Empty, Plain, Section } from './parts'
+import { EditDiff } from './EditDiff'
+import { Code, Empty, Frame, Plain, Section } from './parts'
 import { fields, flag, imageBlocks, list, outputLines, outputText, scalar, stripLineNumbers, text } from './payload'
 
 /**
@@ -95,7 +98,7 @@ const read: ToolView = (tool) => {
   const stripped = content === null ? null : stripLineNumbers(content)
 
   return (
-    <Section label={translate('tool.read.content')} hint={hint}>
+    <Section label={translate('tool.read.content')} hint={hint} said={hint === path}>
       {content === null ? (
         <Empty>{translate('tool.read.loading')}</Empty>
       ) : stripped === null ? (
@@ -136,46 +139,55 @@ const write: ToolView = (tool) => {
   if (path === null || content === null) return null
 
   return (
-    <Section label={translate('tool.write.label')} hint={path}>
+    <Section label={translate('tool.write.label')} hint={path} said>
       <Code content={content} language={languageFromPath(path)} />
     </Section>
   )
 }
 
 /**
- * Edits in both CLI forms. Claude Code supplies old/new excerpts without previous file state, shown
- * side by side rather than fabricating a full diff with invented line numbers. Codex provides real
- * per-file unified diffs rendered normally.
+ * Edits in both CLI forms, as lines taken away and put in. Claude Code supplies old/new excerpts
+ * without the file around them: they are compared with each other, and the lines carry no number
+ * rather than invented ones. Codex provides real per-file unified diffs rendered normally.
  */
 const edit: ToolView = (tool) => {
   const presentation = toolEdits(tool)
   if (presentation?.changes?.length) return <CodexChanges changes={presentation.changes} />
-  if (presentation?.patch) return <Section label={translate('tool.change.modified')} hint={presentation.paths.join(' · ')}>
-    <Code content={presentation.patch} language="diff" />
-  </Section>
+  if (presentation?.patch) return <PatchChanges patch={presentation.patch} paths={presentation.paths} />
 
-  const path = text(tool.input, 'file_path')
+  const path = text(tool.input, 'file_path') ?? text(tool.input, 'path')
   const before = fields(tool.input)?.old_string
   const after = fields(tool.input)?.new_string
   if (path === null || typeof before !== 'string' || typeof after !== 'string') return null
 
-  const language = languageFromPath(path)
-
   return (
-    <>
-      <Section
-        label={translate('tool.edit.replaced')}
-        hint={[path, flag(tool.input, 'replace_all') ? translate('tool.edit.allOccurrences') : null]
-          .filter(Boolean)
-          .join(' · ')}
-      >
-        <Code content={before} language={language} />
-      </Section>
-      <Section label={translate('tool.edit.by')}>
-        <Code content={after} language={language} />
-      </Section>
-    </>
+    <Section
+      label={translate('tool.change.modified')}
+      hint={[path, flag(tool.input, 'replace_all') ? translate('tool.edit.allOccurrences') : null]
+        .filter(Boolean)
+        .join(' · ')}
+      said={!flag(tool.input, 'replace_all')}
+    >
+      <ExcerptDiff path={path} before={before} after={after} />
+    </Section>
   )
+}
+
+function ExcerptDiff({ path, before, after }: { path: string; before: string; after: string }) {
+  const hunks = useMemo(() => [excerptHunk(before, after)], [before, after])
+  return <EditDiff path={path} hunks={hunks} />
+}
+
+/** A patch as it was sent, or on a phone file by file, each opening whole in its sheet. */
+function PatchChanges({ patch, paths }: { patch: string; paths: string[] }) {
+  const phone = usePhoneLayout()
+  const files = useMemo(() => phone ? patchFiles(patch, paths[0] ?? null).filter((file) => file.hunks.length > 0) : [], [phone, patch, paths])
+  if (!files.length) return <Section label={translate('tool.change.modified')} hint={paths.join(' · ')}>
+    <Code content={patch} language="diff" />
+  </Section>
+  return files.map((file, index) => <Section key={`${file.path}-${index}`} label={translate(CHANGE_LABELS[file.kind] ?? 'tool.change.modified')} hint={file.path} said={files.length === 1}>
+    <EditDiff path={file.path} hunks={file.hunks} />
+  </Section>)
 }
 
 /** Codex change kind in its native vocabulary. */
@@ -186,6 +198,7 @@ const CHANGE_LABELS: Record<string, MessageKey> = {
 }
 
 function CodexChanges({ changes }: { changes: unknown[] }) {
+  const phone = usePhoneLayout()
   return (
     <>
       {changes.map((change, index) => {
@@ -195,12 +208,12 @@ function CodexChanges({ changes }: { changes: unknown[] }) {
         const label = translate(CHANGE_LABELS[kind] ?? 'tool.change.modified')
 
         return (
-          <Section key={`${path}-${index}`} label={label} hint={path}>
+          <Section key={`${path}-${index}`} label={label} hint={path} said={changes.length === 1}>
             {/*
              * Updates contain unified diffs missing only file headers; additions/deletions contain
              * raw contents with nothing to compare.
              */}
-            {kind === 'update' ? (
+            {kind === 'update' ? phone ? <CodexDiff path={path} diff={diff} /> : (
               <div className="overflow-hidden rounded-md border border-line bg-sunken">
                 {parseUnifiedDiff(`diff --git a/${path} b/${path}\n${diff}`).map((file) => (
                   <DiffHunks key={file.path} hunks={file.hunks} path={path} />
@@ -214,6 +227,11 @@ function CodexChanges({ changes }: { changes: unknown[] }) {
       })}
     </>
   )
+}
+
+function CodexDiff({ path, diff }: { path: string; diff: string }) {
+  const hunks = useMemo(() => patchFiles(diff, path).flatMap((file) => file.hunks), [path, diff])
+  return <EditDiff path={path} hunks={hunks} />
 }
 
 /** Searches returning one result per output line. */
@@ -317,9 +335,9 @@ const subAgent: ToolView = (tool) => {
       </Section>
       {report === null ? null : (
         <Section label={translate('tool.subagent.report')}>
-          <div className="max-h-80 overflow-auto rounded-md border border-line bg-sunken px-2 py-1.5">
+          <Frame className="px-2 py-1.5">
             <Markdown text={report} />
-          </div>
+          </Frame>
         </Section>
       )}
     </>
@@ -353,9 +371,9 @@ const webFetch: ToolView = (tool) => {
       )}
       {answer === null ? null : (
         <Section label={translate('tool.webfetch.answer')}>
-          <div className="max-h-80 overflow-auto rounded-md border border-line bg-sunken px-2 py-1.5">
+          <Frame className="px-2 py-1.5">
             <Markdown text={answer} />
-          </div>
+          </Frame>
         </Section>
       )}
     </>
@@ -368,9 +386,9 @@ const plan: ToolView = (tool) => {
 
   return (
     <Section label={translate('tool.plan.label')}>
-      <div className="max-h-80 overflow-auto rounded-md border border-line bg-sunken px-2 py-1.5">
+      <Frame className="px-2 py-1.5">
         <Markdown text={content} />
-      </div>
+      </Frame>
     </Section>
   )
 }
@@ -393,7 +411,7 @@ const advisor: ToolView = (tool) => {
     ['tool.advisor.usage.cacheWrite', usage.cacheCreationTokens],
   ] : []
   const answer = outcome === null ? <Empty>{translate('tool.advisor.pending')}</Empty>
-    : outcome.text ? <div className="max-h-80 overflow-auto rounded-md border border-line bg-sunken px-2 py-1.5"><Markdown text={outcome.text} /></div>
+    : outcome.text ? <Frame className="px-2 py-1.5"><Markdown text={outcome.text} /></Frame>
     : <Empty>{outcome.status === 'unavailable'
       ? outcome.errorCode ? translate('tool.advisor.unavailable', { code: outcome.errorCode }) : translate('tool.advisor.unavailableUnknown')
       : translate(outcome.status === 'refused' ? 'tool.advisor.refusedText' : 'tool.advisor.redacted')}</Empty>

@@ -23,6 +23,7 @@ let appearance = { theme: 'dark', syntax: 'sillage', values: {} }
 const errors = []
 
 async function mount(page) {
+  shown = page
   await page.goto(origin + '/__tools_check')
   await page.evaluate(async () => {
     const refresh = (await import('/@react-refresh')).default
@@ -43,7 +44,7 @@ async function mount(page) {
     const { ToolStyleControls } = await import('/src/components/ToolStyleControls.tsx')
     const { ChatThread } = await import('/src/components/chat/ChatThread.tsx')
     const { useAppearanceSync } = await import('/src/lib/appearance-sync.ts')
-    const { followAfterScroll, useThreadLayout } = await import('/src/lib/use-thread-layout.ts')
+    const { ThreadScrollContext, useThreadScroll } = await import('/src/lib/use-thread-scroll.ts')
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const { buildRows } = await import('/src/lib/tool-rows.ts')
     const { toolOrigin, toolLabel } = await import('/src/lib/tool-presentation.ts')
@@ -109,22 +110,18 @@ async function mount(page) {
     function Screen() {
       useAppearanceSync()
       const [items, setItems] = React.useState(window.makeItems('running'))
-      const [following, setFollowing] = React.useState(true)
       const [reveal, setReveal] = React.useState(false)
       window.setReveal = setReveal
       const scroller = React.useRef(null)
-      const lastTop = React.useRef(0)
-      window.threadLastTop = lastTop
-      useThreadLayout(scroller, following, lastTop)
+      const thread = useThreadScroll(48)
+      React.useLayoutEffect(() => { thread.open(scroller.current, null); return () => thread.close() }, [thread])
       window.setItems = setItems
-      window.follow = () => { setFollowing(true); scroller.current.scrollTop=scroller.current.scrollHeight }
+      window.follow = () => thread.toEnd({ smooth: false })
       const rows = buildRows(items,null,true)
-      return React.createElement('main',{className:'mx-auto flex h-dvh max-w-4xl flex-col p-3'},
+      return React.createElement('main',{className:'mx-auto flex max-w-4xl flex-col p-3',style:{height:'100dvh'}},
         React.createElement('details',{id:'settings'},React.createElement('summary',null,'Apparence'),React.createElement(ToolStyleControls)),
-        React.createElement('div',{id:'thread',ref:scroller,className:'min-h-0 flex-1 overflow-y-auto',onScroll:()=>{
-          const follow=followAfterScroll(scroller.current,lastTop,48)
-          if(follow!==null)setFollowing(follow)
-        }},React.createElement('div',{className:'flex flex-col gap-3 p-3'},React.createElement(ChatThread,{rows,conversationId:'fixture',mayCollapseTools:following,revealTools:reveal}))))
+        React.createElement('div',{id:'thread',ref:scroller,className:'min-h-0 flex-1 overflow-y-auto'},
+          React.createElement(ThreadScrollContext.Provider,{value:thread},React.createElement('div',{className:'flex flex-col gap-3 p-3'},React.createElement(ChatThread,{rows,conversationId:'fixture',revealTools:reveal})))))
     }
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider,{client:new QueryClient({defaultOptions:{queries:{retry:false}}})},React.createElement(MemoryRouter,null,React.createElement(TooltipProvider,null,React.createElement(Screen)))))
   })
@@ -132,7 +129,7 @@ async function mount(page) {
   // Mounting commits the rows before ResizeObserver performs the initial follow-to-bottom.
   await page.waitForFunction(() => {
     const node = document.getElementById('thread')
-    return node && node.scrollHeight - node.clientHeight - node.scrollTop < 2 && window.threadLastTop.current === node.scrollTop
+    return node && node.scrollHeight - node.clientHeight - node.scrollTop < 2
   })
 }
 async function context(width) {
@@ -146,7 +143,12 @@ async function context(width) {
   })
   return {context,page}
 }
-async function settle() { await delay(120) }
+/** The page last mounted: on a busy machine a pause alone may end before it has drawn anything. */
+let shown
+async function settle() {
+  await delay(120)
+  await shown?.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+}
 try {
   for(let i=0;i<150;i++){if(await fetch(origin).then(r=>r.ok).catch(()=>false))break;await delay(100)}
   browser=await chromium.launch({chromiumSandbox:true})
@@ -273,7 +275,10 @@ try {
     assert.match(await page.locator('#thread [data-tool-id="codex-edit"] .sg-tool-detail').innerText(), /before/)
     await page.locator('#thread [data-tool-id="codex-edit"] .sg-tool-heading').click()
     await page.locator('#thread [data-tool-id="opencode-patch"] .sg-tool-heading').click()
-    assert.match(await page.locator('#thread [data-tool-id="opencode-patch"] .sg-tool-detail').innerText(), /Begin Patch/)
+    // As it was sent on a large screen; on a phone, file by file, as the lines it changes.
+    const patch=await page.locator('#thread [data-tool-id="opencode-patch"] .sg-tool-detail').innerText()
+    if (width<700) { assert.match(patch,/^-old\n\+new\n\+extra/); assert.doesNotMatch(patch,/Begin Patch/) }
+    else assert.match(patch,/Begin Patch/)
     await page.locator('#thread [data-tool-id="opencode-patch"] .sg-tool-heading').click()
     await delay(650)
     assert.equal(appearance.toolStyle,'classic','Preference sent to account')
@@ -292,7 +297,9 @@ try {
     assert.equal(await page.locator('#thread .sg-tool').count(),0,'No call row while folded')
     assert.match(await sequence.innerText(),/^19 actions\s*Contexte du projet · Explorer et lire$/)
     const oneLine=await sequence.evaluate(e=>e.getBoundingClientRect().height)
-    assert.ok(oneLine<=32,`One quiet line (${oneLine}px)`)
+    // Under a finger the line takes a press over 44 px, and no more room than it is drawn on.
+    const room=await sequence.evaluate(e=>{const style=getComputedStyle(e);return e.getBoundingClientRect().height+parseFloat(style.marginTop)+parseFloat(style.marginBottom)})
+    assert.ok(room<=32,`One quiet line (${room}px)`)
     const grow=(id,name,status)=>page.evaluate(([id,name,status])=>window.setItems(items=>[...items.map(item=>item.status==='running'?{...item,status:'done',durationMs:80}:item),{kind:'tool',id,name,ts:0,input:{command:'pnpm test'},output:null,outputBytes:null,status,durationMs:null,parentToolCallId:null}]),[id,name,status])
     await grow('more-1','Bash','running');await settle()
     await grow('more-2','Edit','running');await settle()
@@ -348,7 +355,8 @@ try {
     const later=[{kind:'message',id:'later-text',role:'assistant',ts:0,seq:200,blocks:[{type:'text',text:'Suite du travail. '.repeat(400)}],streamingText:'',streamingThinking:'',parentToolCallId:null}]
     await page.evaluate((later)=>window.setItems([...window.makeItems('text'),...later]),later);await settle()
     assert.equal(await page.locator('#thread [data-folded="true"]').count(),1,'Group folds once off screen')
-    assert.ok(await page.locator('#thread').evaluate(n=>n.scrollHeight-n.clientHeight-n.scrollTop<2),'Remain at bottom')
+    // The thread glides along with its end rather than jumping there.
+    assert.ok(await page.waitForFunction(()=>{const n=document.querySelector('#thread');return n.scrollHeight-n.clientHeight-n.scrollTop<2},null,{timeout:3000}).then(()=>true,()=>false),'Remain at bottom')
     await page.locator('#thread').evaluate(node=>node.querySelector('.sg-tool-group-heading').scrollIntoView())
     await page.locator('#thread .sg-tool-group-heading').click()
     await page.evaluate((later)=>window.setItems([...window.makeItems('text'),...later,{kind:'notice',id:'later',text:'Suite'}]),later);await settle()

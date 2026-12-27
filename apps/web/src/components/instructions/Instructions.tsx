@@ -1,7 +1,6 @@
 import { conversationPath } from '@sillage/protocol'
 import { ProjectMemory } from './ProjectMemory'
-import * as Dialog from '@radix-ui/react-dialog'
-import { Eye, FileText, Pencil, X } from 'lucide-react'
+import { Eye, FileText, Pencil } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -34,7 +33,8 @@ import { Markdown } from '../chat/Markdown'
 import { HowItWorks, INSTRUCTIONS_HELP } from './HowItWorks'
 import { InstructionsSummary } from './InstructionsPlace'
 import { LAYER_ICONS, LayerCard, LayerCards, MEMORY_ICON, linesLabel, type InstructionsLayer } from './layers'
-import { Banner, Button, ConfirmDialog, IconButton, Select, cx } from '../ui'
+import { Banner, Button, ConfirmDialog, Select, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 
 /**
  * Instructions editor with Markdown, preview, and Save. Drafts follow server versions until edited
@@ -48,6 +48,8 @@ export function MarkdownEditor({
   saving,
   error,
   footer,
+  kept,
+  onDraft,
   onSave,
 }: {
   value: string
@@ -57,10 +59,18 @@ export function MarkdownEditor({
   saving: boolean
   error: unknown
   footer?: ReactNode
+  /** What was being written when this editor was last closed, for one that leaves the page with its window. */
+  kept?: string
+  /** Every change of the draft, null once there is none: `kept` comes from it. */
+  onDraft?: (draft: string | null) => void
   onSave: (content: string) => void
 }) {
   const t = useTranslate()
-  const [draft, setDraft] = useState<string | null>(null)
+  const [draft, setDraft] = useState<string | null>(kept ?? null)
+  const change = (next: string | null) => {
+    setDraft(next)
+    onDraft?.(next === value ? null : next)
+  }
   const [preview, setPreview] = useState(!canEdit)
   const text = draft ?? value
   const dirty = draft !== null && draft !== value
@@ -107,8 +117,9 @@ export function MarkdownEditor({
           maxLength={maxLength}
           placeholder={placeholder}
           spellCheck={false}
-          onChange={(event) => setDraft(event.target.value)}
-          className="min-h-60 w-full resize-y rounded-md border border-line bg-sunken px-3 py-2 font-mono text-[0.8125rem] leading-relaxed text-ink outline-none placeholder:font-sans placeholder:text-ink-faint hover:border-line-strong focus:border-accent"
+          onChange={(event) => change(event.target.value)}
+          data-dirty={dirty}
+          className="min-h-60 w-full resize-y phone:resize-none phone:field-sizing-content rounded-md border border-line bg-sunken px-3 py-2 font-mono text-[0.8125rem] leading-relaxed text-ink outline-none placeholder:font-sans placeholder:text-ink-faint hover:border-line-strong focus:border-accent"
         />
       )}
 
@@ -121,7 +132,7 @@ export function MarkdownEditor({
               {t(saving ? 'instructions.saving' : 'instructions.save')}
             </Button>
             {dirty ? (
-              <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>
+              <Button size="sm" variant="ghost" disabled={saving} onClick={() => change(null)}>
                 {t('dialog.cancel')}
               </Button>
             ) : null}
@@ -340,38 +351,17 @@ export function InstructionsDialog({
   const [tab, setTab] = useState<InstructionsLayer>('project')
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content
-          className={cx(
-            'surface fixed top-1/2 left-1/2 z-50 w-[min(48rem,94vw)] -translate-x-1/2 -translate-y-1/2',
-            'flex max-h-[90dvh] flex-col gap-3 overflow-y-auto rounded-lg border border-line p-4 shadow-pop',
-          )}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <Dialog.Title className="text-[0.9375rem] font-semibold tracking-tight">
-                {t(projectId ? 'instructions.dialog.title' : 'discussions.context')}
-              </Dialog.Title>
-              <Dialog.Description className="mt-1 text-sm text-ink-faint">
-                {t(projectId ? 'instructions.dialog.description' : 'discussions.memory.description')}
-              </Dialog.Description>
-            </div>
-            <Dialog.Close asChild>
-              <IconButton label={t('instructions.dialog.close')} size="sm">
-                <X size={16} />
-              </IconButton>
-            </Dialog.Close>
-          </div>
-
+    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+      <Sheet.Content width="48rem" size="full">
+        <Sheet.Header title={t(projectId ? 'instructions.dialog.title' : 'discussions.context')}
+          hint={<>{t(projectId ? 'instructions.dialog.description' : 'discussions.memory.description')}<br /><br />{t('instructions.dialog.timing')}</>} />
+        <Sheet.Body className="flex flex-col gap-3">
           {projectId ? <InstructionsSummary projectId={projectId} selected={tab} onSelect={setTab} /> : <DiscussionLayers selected={tab} onSelect={setTab} />}
 
           {tab === 'project' ? projectId ? <ProjectInstructions projectId={projectId} /> : <ProjectMemory projectId={null} /> : tab === 'personal' ? <PersonalInstructions /> : <GlobalInstructions />}
-          <p className="text-xs text-ink-faint">{t('instructions.dialog.timing')}</p>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </Sheet.Body>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 

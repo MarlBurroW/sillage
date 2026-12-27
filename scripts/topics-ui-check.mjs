@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { fingerOn } from './checks/touch.mjs'
 
 // Topics in the session list, the draft page and the board: Server and Desktop, desktop and phone.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -117,28 +118,34 @@ try {
       const errors = []
       page.on('pageerror', error => errors.push(error.message))
       const tag = `${profile}-${size}`
+      // On a phone the list is a page: the one above the session, where it stays marked.
       await page.goto(`${base}/p/${project.id}/c/${open.id}`)
-      if (phone) await page.locator('[data-navigation-trigger]').click()
-      const column = page.locator('.nav-column:visible')
+      if (phone) await page.locator('[data-back]').first().tap()
+      const column = page.locator(phone ? '[data-project-sessions]' : '.nav-column:visible')
+      const rowOf = (within, id) => within.locator(phone ? `[data-phone-session="${id}"]` : `[data-sidebar-session="${id}"]`)
       const section = column.getByRole('region', { name: 'Migration', exact: true })
-      await section.locator(`[data-sidebar-session="${sibling.id}"]`).waitFor()
+      await rowOf(section, sibling.id).waitFor()
       // Headings in small capitals: never the bold ink of an unread session.
-      const heading = section.locator('.nav-topic-toggle')
-      assert.equal(await heading.evaluate(node => getComputedStyle(node).textTransform), 'uppercase')
+      const heading = section.locator(phone ? '.phone-topic' : '.nav-topic-toggle')
+      if (!phone) assert.equal(await heading.evaluate(node => getComputedStyle(node).textTransform), 'uppercase')
       await page.screenshot({ path: join(shots, `list-${tag}.png`) })
 
-      // Folding keeps the open session in sight and is remembered for this account only.
+      // Folding keeps the open session in sight, which on a phone is a page of its own, and is
+      // remembered for this account only.
       await heading.click()
-      await section.locator(`[data-sidebar-session="${sibling.id}"]`).waitFor({ state: 'detached' })
-      await section.locator(`[data-sidebar-session="${open.id}"]`).waitFor()
+      await rowOf(section, sibling.id).waitFor({ state: 'detached' })
+      if (!phone) await rowOf(section, open.id).waitFor()
       await expectSettled(async () => (await api('GET', '/api/me/settings')).collapsedTopics.includes(migration.id))
       await heading.click()
-      await section.locator(`[data-sidebar-session="${sibling.id}"]`).waitFor()
+      await rowOf(section, sibling.id).waitFor()
 
       // A row's menu files it under another topic.
-      const row = column.locator(`[data-sidebar-session="${other.id}"]`)
-      if (!phone) await row.hover()
-      await row.locator('.sidebar-session-menu').click()
+      const row = rowOf(column, other.id)
+      if (phone) await (await fingerOn(page)).hold(row)
+      else {
+        await row.hover()
+        await row.locator('.sidebar-session-menu').click()
+      }
       // A submenu on wide screens; on a phone the choices follow in the menu itself.
       if (!phone) await page.getByRole('menuitem', { name: /Déplacer vers/ }).click()
       // Into the submenu first, as a hand would: a jump straight to the item leaves the trigger's grace area.
@@ -147,8 +154,9 @@ try {
       if (!phone) await choice.hover()
       await page.screenshot({ path: join(shots, `move-menu-${tag}.png`) })
       await choice.click()
-      await column.getByRole('region', { name: 'Astreinte', exact: true }).locator(`[data-sidebar-session="${other.id}"]`).waitFor()
-      assert.equal((await listSessions()).find(s => s.id === other.id).topicId, oncall.id)
+      await rowOf(column.getByRole('region', { name: 'Astreinte', exact: true }), other.id).waitFor()
+      // The list moves the row at once, ahead of the server.
+      await expectSettled(async () => (await listSessions()).find(s => s.id === other.id).topicId === oncall.id)
 
       // Dragging a row onto a heading files it there (desktop: touch long-presses the same way).
       if (!phone) {
@@ -165,7 +173,10 @@ try {
       }
 
       // A new topic is named in place.
-      await column.getByRole('button', { name: 'Nouveau topic', exact: true }).click()
+      if (phone) {
+        await column.getByRole('button', { name: 'Actions du projet Nimbus', exact: true }).tap()
+        await page.getByRole('menuitem', { name: 'Nouveau topic', exact: true }).tap()
+      } else await column.getByRole('button', { name: 'Nouveau topic', exact: true }).click()
       await column.locator('.nav-topic-input').fill(`Neuf ${tag}`)
       await column.locator('.nav-topic-input').press('Enter')
       await column.getByRole('region', { name: `Neuf ${tag}`, exact: true }).waitFor()
@@ -173,14 +184,22 @@ try {
 
       // The topic's "new session" opens a draft already filed under it.
       await page.goto(`${base}/p/${project.id}/c/new?topic=${oncall.id}`)
-      await page.getByRole('combobox', { name: 'Topic' }).getByText('Astreinte').waitFor()
+      await (phone ? page.locator('[data-draft-chip="topic"]') : page.getByRole('combobox', { name: 'Topic' })).getByText('Astreinte').waitFor()
       await page.screenshot({ path: join(shots, `draft-${tag}.png`) })
 
       // The board filters on one topic, and a card names its own beside its column.
       await page.goto(`${base}/p/${project.id}/board`)
       if (!phone) await page.locator(`[data-card-tile="${card.number}"] .topic-label`).getByText('Astreinte').waitFor()
-      await page.getByRole('button', { name: 'Filtrer par topic' }).click()
-      await page.getByRole('menuitem', { name: /^Astreinte/ }).click()
+      if (phone) {
+        await page.getByRole('button', { name: 'Options du board' }).tap()
+        await page.getByRole('dialog').getByRole('button', { name: /^Topic/ }).tap()
+        await page.getByRole('dialog').getByRole('button', { name: /^Astreinte/ }).tap()
+        await page.keyboard.press('Escape')
+        await page.locator('[data-board-filters]').getByRole('button', { name: 'Retirer le filtre : Astreinte' }).waitFor()
+      } else {
+        await page.getByRole('button', { name: 'Filtrer par topic' }).click()
+        await page.getByRole('menuitem', { name: /^Astreinte/ }).click()
+      }
       await expectSettled(async () => new URL(page.url()).searchParams.get('topic') === oncall.id)
       // The phone shows one column, To do, where the only Astreinte card sits too.
       await page.waitForFunction(() => document.querySelectorAll('[data-card-tile]').length === 1, null, { timeout: 5000 })

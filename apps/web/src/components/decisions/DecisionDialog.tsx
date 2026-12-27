@@ -1,12 +1,12 @@
-import * as Dialog from '@radix-ui/react-dialog'
-import { ArrowUpRight, Check, X } from 'lucide-react'
+import { ArrowUpRight, Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { conversationPath, type DecisionDto } from '@sillage/protocol'
 import { openDecision, useAnswerDecision, useDecision, useOpenDecision } from '../../lib/decisions'
 import { useTranslate } from '../../lib/i18n'
 import { Markdown } from '../chat/Markdown'
-import { Badge, Banner, Button, IconButton, cx } from '../ui'
+import { Badge, Banner, Button, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { DecisionSourceLine, decisionDue } from './DecisionSource'
 import { decisionContext, decisionOption, decisionQuestion } from './decision-text'
 
@@ -20,29 +20,16 @@ export function DecisionDialog() {
   const { data: decision, isError } = useDecision(id)
 
   return (
-    <Dialog.Root open={id !== null} onOpenChange={(next) => { if (!next) openDecision(null) }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/35 backdrop-blur-sm" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="surface fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-2xl border border-line shadow-pop sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[min(620px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
-        >
-          <header className="flex items-start gap-3 border-b border-line px-5 py-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-accent">
-                {t(!decision || decision.status === 'pending' ? 'decision.dialog.kicker' : `decision.status.${decision.status}`)}
-              </p>
-              <Dialog.Title className="mt-1 text-lg leading-snug font-semibold text-ink">
-                {decision ? decisionQuestion(decision, t) : isError ? t('decision.dialog.missing') : '…'}
-              </Dialog.Title>
-              {decision ? <DecisionSourceLine decision={decision} className="mt-1.5" /> : null}
-            </div>
-            <IconButton label={t('common.close')} onClick={() => openDecision(null)}><X size={18} /></IconButton>
-          </header>
-          {decision ? <DecisionBody key={decision.id} decision={decision} /> : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Sheet.Root open={id !== null} onOpenChange={(next) => { if (!next) openDecision(null) }}>
+      <Sheet.Content width="38.75rem">
+        <Sheet.Header
+          title={t(!decision || decision.status === 'pending' ? 'decision.dialog.kicker' : `decision.status.${decision.status}`)}
+          detail={decision ? <DecisionSourceLine decision={decision} /> : null}
+        />
+        {decision ? <DecisionBody key={decision.id} decision={decision} />
+          : <Sheet.Body className="text-sm text-ink-soft">{isError ? t('decision.dialog.missing') : '…'}</Sheet.Body>}
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 
@@ -64,8 +51,10 @@ function DecisionBody({ decision }: { decision: DecisionDto }) {
   }
 
   return (
-    <form className="flex min-h-0 flex-col" onSubmit={(event) => { event.preventDefault(); submit() }}>
-      <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-5 sm:p-6">
+    <form className="flex min-h-0 flex-auto flex-col" onSubmit={(event) => { event.preventDefault(); submit() }}>
+      <Sheet.Body className="flex flex-col gap-5 sm:p-6">
+        {/* Whole, whatever its length: this is what is asked. */}
+        <h3 className="text-lg leading-snug font-semibold text-ink">{decisionQuestion(decision, t)}</h3>
         {context ? (
           <div className="min-w-0 rounded-xl border border-line bg-sunken/50 px-4 py-3 text-sm leading-relaxed break-words text-ink-soft">
             <Markdown text={context} />
@@ -120,9 +109,9 @@ function DecisionBody({ decision }: { decision: DecisionDto }) {
         ) : (
           <DecisionOutcome decision={decision} />
         )}
-      </div>
+      </Sheet.Body>
 
-      <footer className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-4">
+      <Sheet.Footer className="flex-wrap">
         <Link
           to={worktree ? `/p/${decision.projectId}#worktrees` : conversationPath({ projectId: decision.projectId, id: decision.conversationId })}
           onClick={() => openDecision(null)}
@@ -138,7 +127,7 @@ function DecisionBody({ decision }: { decision: DecisionDto }) {
             {t(answer.isPending ? 'decision.dialog.sending' : 'decision.dialog.send')}
           </Button>
         ) : null}
-      </footer>
+      </Sheet.Footer>
     </form>
   )
 }

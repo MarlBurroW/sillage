@@ -2,7 +2,8 @@ import { ClipboardCheck } from 'lucide-react'
 import type { PlanItem } from '../../lib/chat-fold'
 import { decidePlan } from '../../lib/conversations'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
-import { Button } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Button, ClampedBlock } from '../ui'
 import { Markdown } from './Markdown'
 import { RequestActions, RequestCard, RequestFold, useRequestAnswer } from './RequestCard'
 
@@ -47,7 +48,9 @@ export function PlanReview({
       })
     : [{ id: null, label: t('plan.review.approve'), hint: undefined }]
 
-  const plan = <div className="sg-request-well max-h-96 overflow-y-auto p-2.5"><Markdown text={item.plan} /></div>
+  const phone = usePhoneLayout()
+  // On a phone the plan is read where it is, as long as it is, and its answers follow the reader.
+  const plan = phone && pending ? <Markdown text={item.plan} /> : <ClampedBlock max="24rem" title={t('plan.review.title')} decisive={pending} className="sg-request-well p-2.5"><Markdown text={item.plan} /></ClampedBlock>
 
   return (
     <RequestCard
@@ -56,12 +59,12 @@ export function PlanReview({
       pending={pending}
       canAnswer={canDecide}
       outcome={item.status === 'pending' ? null : { label: STATUS_LABEL[item.status], positive: item.status === 'approved' }}
-      error={error}
+      error={pending ? error : null}
     >
-      {pending ? <div className="mt-2.5">{plan}</div> : <div className="mt-1"><RequestFold label={t('plan.review.read')}>{plan}</RequestFold></div>}
+      {pending ? <div className="mt-2.5 min-w-0 phone:mt-3">{plan}</div> : <div className="mt-1"><RequestFold label={t('plan.review.read')}>{plan}</RequestFold></div>}
 
       {pending && canDecide ? (
-        <RequestActions>
+        <RequestActions long pinned>
           {followUps.map((option, index) => (
             <Button key={option.id ?? 'approve'} size="sm" variant={index === 0 ? 'primary' : 'secondary'} title={option.hint}
               {...button(option.id ?? 'approve')} onClick={() => void answer(option.id ?? 'approve', () => decidePlan(conversationId, item.id, 'approved', option.id))}>

@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { fakeClaude } from './checks/fake-claude.mjs'
 
 // Real components/API and real Claude CLI in a temporary database: this task really
 // fires at the minute. Allow two very short quota turns. Screenshots go to
@@ -48,15 +49,17 @@ async function ready(url, child) {
 }
 
 // Pre-turn check end to end: script trial in form, script-skipped firing, firing with
-// script output (real Claude CLI, one short turn), approval of an agent-proposed
+// script output (one turn of a stand-in for the Claude CLI), approval of an agent-proposed
 // script, and phone rendering.
 try {
   const apiPort = await freePort()
   const webPort = await freePort()
   const config = join(data, 'config.toml')
-  await writeFile(config, '[agents.codex]\nenabled = false\n[agents.opencode]\nenabled = false\n')
+  const cli = await fakeClaude(data)
+  await writeFile(config, cli.config)
   const env = {
     ...process.env,
+    ...cli.env,
     SILLAGE_PORT: String(apiPort),
     SILLAGE_HOST: '127.0.0.1',
     SILLAGE_CONFIG: config,
@@ -216,6 +219,9 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
 
   // --- Form on a phone ----------------------------------------------------------
+  // A task there is a line, whose page has the actions.
+  await card.getByRole('link').click()
+  await page.waitForURL(new RegExp(`/schedules/${task.id}$`))
   await card.getByRole('button', { name: 'Plus', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Modifier', exact: true }).click()
   const mobileForm = page.getByRole('dialog')

@@ -272,6 +272,8 @@ try {
     // A wall tile shows the screenshot small and the mockup's frame alone, whose page is only loaded in
     // the conversation. Both grow with their message, and shrink back with it.
     await tab.goto(`${base}/wall?view=preset-recent`)
+    // A phone starts with the list; the wall is behind its grid button.
+    if (phone) await tab.locator('[data-activity-wall]').tap()
     const tile = tab.locator(`article.wall-tile[data-conversation-id="${thread.delivery}"]`)
     await tile.locator('[data-mockup-card]').waitFor()
     await tab.waitForFunction((id) => document.querySelector(`article[data-conversation-id="${id}"] img`)?.naturalWidth === 1200, thread.delivery)
@@ -280,15 +282,23 @@ try {
     const folded = () => tile.locator('[data-mockup-stage], [data-mockup-footer]').evaluateAll((nodes) => nodes.map((node) => node.offsetHeight))
     assert.deepEqual(await folded(), [0, 0])
     assert.equal(await tab.locator('.wall-grid iframe').count(), 0)
-    await unnoticedTurn(tab, () => press(tile.locator('a.wall-tile-title')))
-    const front = tab.locator('.wall-session-content')
+    // Over the wall, or on a phone as a page of its own, whose screen it fills.
+    const title = tile.locator('a.wall-tile-title')
+    await (phone ? title.tap() : unnoticedTurn(tab, () => title.click()))
+    if (phone) await tab.waitForURL((url) => url.pathname.endsWith(`/${thread.delivery}`))
+    const front = tab.locator(phone ? '.app-main' : '.wall-session-content')
     await (await (await front.locator('iframe').elementHandle()).contentFrame()).waitForSelector('#b')
-    await tab.waitForFunction(() => !document.querySelector('.wall-session-picture').firstChild && document.querySelector('.wall-session-content [data-mockup-stage]').clientHeight !== 132)
+    if (!phone) await tab.waitForFunction(() => !document.querySelector('.wall-session-picture').firstChild && document.querySelector('.wall-session-content [data-mockup-stage]').clientHeight !== 132)
     assert.ok(await front.locator('img').evaluate((node) => node.offsetHeight > 140))
     await front.getByRole('button', { name: 'Je prends celle-ci', exact: true }).waitFor()
-    assert.deepEqual(await folded(), [0, 0])
-    await unnoticedTurn(tab, () => phone ? front.getByRole('button', { name: 'Revenir à l’activité' }).tap() : tab.keyboard.press('Escape'))
-    await tab.locator('.wall-session-frame').waitFor({ state: 'detached' })
+    if (phone) {
+      await tab.locator('[data-back]').tap()
+      await tile.locator('[data-mockup-card]').waitFor()
+    } else {
+      assert.deepEqual(await folded(), [0, 0])
+      await unnoticedTurn(tab, () => tab.keyboard.press('Escape'))
+      await tab.locator('.wall-session-frame').waitFor({ state: 'detached' })
+    }
     assert.deepEqual(await folded(), [0, 0])
     assert.deepEqual(errors, [])
     console.log(`Thread mockups: ${width}px OK`)

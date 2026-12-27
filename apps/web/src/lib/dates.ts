@@ -21,8 +21,13 @@ export function setDateFormat(timeZone: string | null, wanted: Clock | null): vo
   textsChanged()
 }
 
+let device = { zone: '', readAt: -Infinity }
+
+/** Read again every minute: asking costs more than writing a date, and a device travels. */
 export function deviceTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone
+  const now = performance.now()
+  if (now - device.readAt > 60_000) device = { zone: Intl.DateTimeFormat().resolvedOptions().timeZone, readAt: now }
+  return device.zone
 }
 
 /** Where « 9:00 » is 9:00 for this account. */
@@ -88,6 +93,17 @@ export function formatDayTime(at: Instant, timeZone?: string): string {
 export function formatShortDate(at: number): string {
   const year = (ts: number) => new Date(ts + zoneOffset(ts, homeTimeZone())).getUTCFullYear()
   return write(at, { day: 'numeric', month: 'short', ...(year(at) === year(Date.now()) ? {} : { year: 'numeric' }) })
+}
+
+/**
+ * When, at the end of a row: the time today, then « yesterday », the day of the week, the date. What
+ * a mail or message list writes there, short enough to leave the row to its title.
+ */
+export function formatListDate(at: number): string {
+  const days = zoneDay(Date.now(), homeTimeZone()) - zoneDay(at, homeTimeZone())
+  if (days <= 0) return formatTime(at)
+  if (days === 1) return new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(-1, 'day')
+  return days < 7 ? write(at, { weekday: 'short' }) : formatShortDate(at)
 }
 
 /** Value of a `datetime-local` field for an instant, and back: these fields know no zone. */

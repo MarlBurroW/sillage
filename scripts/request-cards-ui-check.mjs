@@ -140,6 +140,8 @@ const measure = (card) => {
   // Everything under the header starts on the card's edge: wells, fields, options, actions.
   const body = [...card.querySelectorAll('.sg-request-well, fieldset, input:not([type=checkbox]), select, dl, .sg-request-actions, details')]
     .filter((node) => node.checkVisibility() && !node.closest('label')?.querySelector('input[type=checkbox]'))
+    // The bar that keeps a plan's answers in reach is as wide as the card: what is in it is aligned below.
+    .filter((node) => getComputedStyle(node).position !== 'sticky')
   const strays = body.filter((node) => {
     const field = node.matches('input, select') ? (node.closest('.tap-target') ?? node) : node
     return field.getBoundingClientRect().left < inner.left - 0.5 || field.getBoundingClientRect().right > inner.right + 0.5
@@ -151,7 +153,7 @@ const measure = (card) => {
       icon: [round(icon.left - inner.left), round(icon.width)],
       title: [round(title.getBoundingClientRect().left - inner.left), titleStyle.fontSize, titleStyle.fontWeight, titleStyle.lineHeight],
     },
-    awaiting: card.dataset.awaiting !== undefined, border: style.borderTopWidth, layers: style.backgroundImage.split('gradient(').length - 1,
+    awaiting: card.dataset.awaiting !== undefined, long: actions?.dataset.long !== undefined, border: style.borderTopWidth, layers: style.backgroundImage.split('gradient(').length - 1, glow: style.backgroundImage.includes('radial-gradient('),
     edge: starts.length ? round(Math.min(...starts) - inner.left) : 0, strays, buttons,
     inner: round(inner.right - inner.left), left: inner.left, right: inner.right,
     badge: [...header.querySelectorAll('.rounded-full')].map((node) => ({ text: node.innerText, positive: node.classList.contains('text-positive'), right: round(inner.right - node.getBoundingClientRect().right) }))[0] ?? null,
@@ -226,24 +228,28 @@ try {
   for (const theme of ['dark', 'light']) {
     for (const [view, options] of Object.entries(VIEWS)) {
       const { context, show } = await open({ theme, ...options })
-      let frame
+      const frames = {}
+      const phone = view === 'phone'
       for (const fixture of fixtures) {
         const name = `${fixture.card.key} ${fixture.state} (${view}, ${theme})`
         const card = await show(fixture)
         const seen = await card.evaluate(measure)
         const { x, y, width, height } = await card.boundingBox()
         await card.page().screenshot({ path: join(shots, `${fixture.card.key}-${fixture.state}-${view}-${theme}.png`), clip: { x: Math.max(0, x - 12), y: Math.max(0, y - 12), width: Math.min(width + 24, options.viewport.width), height: height + 36 } })
-        // One box and one header for all.
-        frame ??= seen.frame
+        const pending = fixture.state === 'pending'
+        // One box and one header for all. On a phone, where a question fills the screen, its title
+        // is larger than what is left of it once answered.
+        const frame = frames[phone && pending] ??= seen.frame
         assert.deepEqual(seen.frame, frame, `${name}: frame`)
         assert.equal(seen.overflow, false, `${name}: page overflow`)
         assert.deepEqual(seen.strays, [], `${name}: content outside the card's edges`)
         assert.equal(seen.edge, 0, `${name}: content starts on the card's edge`)
         assert.deepEqual(seen.paragraphs, [], `${name}: long explanations belong behind the info icon`)
         // The rim says an answer is expected, and nothing else.
-        assert.equal(seen.awaiting, fixture.state === 'pending', `${name}: rim`)
-        assert.equal(seen.layers, fixture.state === 'pending' ? 3 : 1, `${name}: rim, glow and surface`)
-        if (fixture.state !== 'pending') {
+        assert.equal(seen.awaiting, pending, `${name}: rim`)
+        if (phone) assert.equal(seen.glow, pending, `${name}: a line for a rim, and a light in its corner`)
+        else assert.equal(seen.layers, pending ? 3 : 1, `${name}: rim, glow and surface`)
+        if (!pending) {
           assert.equal(seen.buttons.length, 0, `${name}: no answer left to give`)
           assert.equal(seen.badge?.positive, fixture.state === 'answer', `${name}: badge ${JSON.stringify(seen.badge)}`)
           assert.equal(seen.badge.right, 0, `${name}: badge on the right edge`)
@@ -251,22 +257,29 @@ try {
           continue
         }
         assert.equal(seen.badge, null, name)
-        assert.deepEqual(seen.buttons.map((button) => button.primary), seen.buttons.map((_, index) => index === 0), `${name}: one main answer, first`)
-        assert.equal(seen.buttons.at(-1).label, fixture.card.exit, `${name}: way out last`)
+        // Under a thumb the way out is on the left and the main answer beside it, or the main answer
+        // is alone on the first line when it is a sentence. Elsewhere the main one first, the way out last.
+        const long = seen.long && phone
+        const [main, exit] = !phone ? [0, seen.buttons.length - 1] : long ? [0, 1] : [1, 0]
+        assert.deepEqual(seen.buttons.map((button) => button.primary), seen.buttons.map((_, index) => index === main), `${name}: one main answer, in its place`)
+        assert.equal(seen.buttons[exit].label, fixture.card.exit, `${name}: way out in its place`)
         // Phones shorten "for the session": the count holds everywhere, the wording on wide screens.
         if (fixture.card.answers) {
           assert.equal(seen.buttons.length, fixture.card.answers.length, `${name}: ${seen.buttons.map((button) => button.label)}`)
           if (view === 'desktop') assert.deepEqual(seen.buttons.map((button) => button.label), fixture.card.answers, name)
         }
         assert.deepEqual(seen.buttons.map((button) => button.danger), seen.buttons.map((button) => button.label === 'Refuser'), `${name}: refusing is the only red`)
-        assert.ok(seen.buttons.every((button) => button.height === (view === 'phone' ? 44 : 36)), `${name}: button heights`)
+        assert.ok(seen.buttons.every((button) => phone ? button.height >= 48 : button.height === 36), `${name}: button heights`)
         // Narrow cards: each line of answers spans the card, so none is left alone in a corner.
         const lines = Object.values(Object.groupBy(seen.buttons, (button) => button.top))
-        if (view === 'phone') {
+        if (phone) {
           for (const line of lines) {
             assert.ok(Math.abs(line[0].left - seen.left) < 1 && Math.abs(line.at(-1).right - seen.right) < 1, `${name}: ${line.map((button) => button.label)} fill the line`)
           }
-          if (!fixture.card.key.startsWith('plan')) assert.equal(lines.length, 1, `${name}: answers on one line, got ${lines.map((line) => line.map((button) => button.label)).join(' / ')}`)
+          // Two answers face each other; what goes further than yes or no is never in their line.
+          const count = seen.buttons.length
+          const expected = long ? count === 2 ? [1, 1] : [1, 2] : [2, ...Array(count - 2).fill(1)]
+          assert.deepEqual(lines.map((line) => line.length), expected, `${name}: got ${lines.map((line) => line.map((button) => button.label)).join(' / ')}`)
         } else assert.equal(lines.length, 1, `${name}: answers on one line`)
       }
       await context.close()
@@ -305,8 +318,18 @@ try {
   // The rim turns once on arrival, and not at all when motion is to be reduced.
   for (const [reducedMotion, expected] of [['no-preference', 1], ['reduce', 0]]) {
     const { context, page } = await open({ ...VIEWS.desktop, reducedMotion })
+    // Noted as it starts: a loaded machine can have the turn over before the page answers a question.
+    await page.addInitScript(() => {
+      window.__turns = []
+      addEventListener('animationstart', ({ target, animationName, pseudoElement }) => {
+        if (pseudoElement || !target.matches('.sg-request')) return
+        window.__turns.push(target.getAnimations().find((animation) => animation.animationName === animationName).effect.getTiming().iterations)
+      }, true)
+    })
     await page.goto(`${base}/p/${project.id}/c/${find('permission').id}`)
-    const turns = await page.locator('.sg-request').evaluate((node) => node.getAnimations().map((animation) => animation.effect.getTiming().iterations))
+    await page.locator('.sg-request').waitFor()
+    await page.waitForTimeout(300)
+    const turns = await page.evaluate(() => window.__turns)
     assert.deepEqual(turns, Array(expected).fill(1), reducedMotion)
     await context.close()
   }

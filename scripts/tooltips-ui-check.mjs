@@ -81,6 +81,8 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(`${base}/p/${project.id}/c/${hero.id}`)
+  // The loading column has the same button, which leaves with it from under a pointer at rest.
+  await page.locator('[data-sidebar-session]').first().waitFor()
   const trigger = page.getByRole('button', { name: 'Replier la liste', exact: true })
   await trigger.waitFor()
   await trigger.hover()
@@ -134,15 +136,14 @@ try {
   await mobile.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
   await mobile.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
   const phone = await mobile.newPage()
-  await phone.goto(`${base}/p/${project.id}/c/${hero.id}`)
-  // The label gains « · Mise à jour disponible » once an update notice loads.
-  await phone.getByRole('button', { name: /^Ouvrir la navigation/ }).tap()
-  await phone.getByRole('button', { name: 'Fermer la navigation', exact: true }).waitFor()
+  await phone.goto(`${base}/p/${project.id}/sessions`)
+  // The bar has icons alone: a tap acts and shows no name, a finger that rests reads it.
+  await phone.locator('[data-tab=more]').tap()
+  await phone.locator('[data-more-sheet]').waitFor()
   assert.equal(await phone.getByRole('tooltip').count(), 0)
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  await phone.getByRole('button', { name: 'Fermer la navigation', exact: true }).tap()
-  await phone.getByRole('button', { name: 'Fermer la navigation', exact: true }).waitFor({ state: 'hidden' })
-  // Wait for sliding to finish even when the panel is already aria-hidden.
+  await phone.keyboard.press('Escape')
+  await phone.locator('[data-more-sheet]').waitFor({ state: 'detached' })
   await delay(300)
   await phone.screenshot({ path: '/tmp/sillage-tooltips-mobile.png' })
   await mobile.close()

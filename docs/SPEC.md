@@ -1198,9 +1198,6 @@ when it no longer belongs there, a tile shown in part is not scrolled to, and no
 comes and goes has a line of its own above them: a section says beside its tabs how many
 are out of view.
 
-In a phone drawer Activity is only a list to pick from: it stays selected while
-the sessions it opens change the route, until another rail entry is chosen.
-
 The rail keeps the projects its account added, in the account's order; an account
 that chose none sees its most recent ones. Its last project entry, a "+" shaped like
 an empty mark, stays in reach while the kept projects scroll above it. It opens a
@@ -1232,7 +1229,7 @@ positions avoids gaps/ties eventually caused by individual moves.
 Pressing the current rail entry folds its column; the rail stays, so no view
 reserves room for a restore button. The fold persists across sessions
 (`localStorage`) through a small store (`lib/sidebar.ts`) rather than React state:
-the shell and the drawer render the navigation from separate branches.
+a page whose column is folded offers it back from its own header.
 
 **Handle-adjustable width**, right edge, desktop only. The handle sizes the column:
 desired width is pointer x minus the column's left edge, the rail being fixed. Value
@@ -1241,10 +1238,6 @@ drag emits an event per frame, and rerendering conversation list each time would
 make the handle sluggish. `localStorage` writes only on release. Left/right arrows
 do the same in 16 px steps, otherwise resizing would be mouse-only. Bounds:
 200 px, below which titles cannot fit, and 480 px.
-
-Mobile drawer keeps base width (`--sidebar-width`); handle changes only
-`--sidebar-desktop-width`: keyboard-selected widths may exceed a phone, and
-an overlay drawer has nothing to adjust anyway.
 
 **Double-click names to rename**, alongside menu entry. Current name is preselected:
 usually replacing an entire CLI-proposed title, while an end-of-line cursor forced
@@ -1255,17 +1248,49 @@ what one renames is harmless.
 one line; lists spanning projects (Activity) add the project under the title, since
 the list no longer says where a row lives.
 
-Mobile: no persistent navigation. Compact header with conversation name and a button
-opening a fullscreen drawer that carries the rail and the column side by side. Over a
-page without a column, the drawer shows the last list and marks its entry. Thread metadata (model, worktree, provenance, usage) collapses
-behind chevron: four squeezed chips are unreadable at 390 px and consulted only
-occasionally.
+**A phone has pages where a wider screen has columns** (`components/phone/`,
+`usePhoneLayout`). A bar at the bottom holds the roots: projects, Activity,
+Notifications, the pinned entries that fit, and « More » for the rest of the rail, the
+settings and the account; the round button beside it starts a conversation, or
+whatever else one creates once held. What the column lists is a page with an address
+(`/projects`, `/p/:projectId/sessions`, `/p/:projectId/files`, `/discussions`), which a
+screen with a rail sends on to the page it stands beside. The bar shows on the roots
+alone and leaves with the keyboard: `--screen-bottom` is the room it takes, zero
+elsewhere.
+
+**Two levels at most** (`lib/phone-nav.ts`, `lib/back-target.ts`). A root is the first
+entry of the history, a page opened from it the second, and going from one page to
+another replaces it: the chevron, Android's button and the iOS edge swipe all lead to
+the list, at the row that was opened. An address opened cold, or by a notification,
+gets its list laid under it first. iOS plays its own animation for the edge swipe, and
+Safari skips entries added without a touch: hence a list laid by replacing.
+
+**A page pushed by a tap slides** (`lib/page-transition.ts`), through a View Transition.
+Nothing slides between roots, after a swipe the browser animated itself, with reduced
+motion, or when the page takes more than 100 ms to be ready: a late slide is worse than
+none.
+
+Thread metadata (model, worktree, provenance, usage) collapses behind chevron: four
+squeezed chips are unreadable at 390 px and consulted only occasionally.
 
 **Application is a fixed layer sized to visual viewport**, shifted upward by
 `visualViewport.offsetTop`; document itself never scrolls (`overflow: hidden` on
 `html`/`body`). Keyboard opening compresses/pushes everything upward rather than
-covering input: `100dvh` remains full-screen height, and only `visualViewport`
-follows keyboard. Each view therefore owns its scrolling.
+covering input. Each view therefore owns its scrolling. `lib/viewport.ts` measures the
+keyboard for the whole app, in browsers that shorten the page (`interactive-widget=resizes-content`)
+and in those where only `visualViewport` follows it, `100dvh` staying the full-screen height.
+
+**The layer moves with the keyboard.** Older iPhones only tell the new height once their
+keyboard has finished rising, so the height it had last time is used from the tap on, then
+corrected if it differs. Layer goes there in 250 ms along a curve close to iOS's, and rows
+nobody uses while typing (`keyboard-fold`: toolbar, worktree, model, status line) fold in the
+same movement, on a phone or wherever less than 480 px remain, so that a long draft still leaves
+about 160 px of thread. Root attributes and variables are written when the keyboard opens, closes
+or changes height, never per frame: each write restyles the page.
+
+**Return writes, the button sends, on an on-screen keyboard.** With a computer's keyboard Enter
+sends. What decides is the keyboard being open, not the kind of device: a phone with a
+keyboard case sends with Enter. Pulling the thread down, or tapping beside its content, lowers it.
 
 **Device notches use variables** (`--sg-safe-top`, `--sg-safe-bottom`) fed by `env()`,
 not direct calls. Two reasons from real defects: fixed-height bars must *add* notch
@@ -1286,8 +1311,8 @@ mid-screen.
 
 **Layer height is imposed only while keyboard is open.** It previously always
 used `visualViewport.height`; installed PWAs report shorter visual viewport without
-keyboard, leaving blank strip below input. Below 120 px difference, remove measure
-and use `100dvh`; beyond it, keyboard shrinks the layer as before.
+keyboard, leaving blank strip below input. A keyboard is a field being typed in *and*
+120 px lost against the height at rest: a pinch zoom or an unfolded browser bar is not one.
 
 **No zoom on field focus.** iOS zooms input text below 16 px and never zooms back,
 leaving shifted pages and unwanted horizontal scrolling. Two protections because
@@ -1295,17 +1320,74 @@ neither suffices: viewport `maximum-scale=1`, plus 16 px fields on coarse pointe
 Rule lives **outside all CSS layers**: Tailwind utilities set text sizes, overriding
 rules placed in `@layer base`.
 
-**Turn navigation.** Two arrows right of thread jump between user messages;
-reached message gets a fading ring. Target derives from **scroll position**, not
-visible turns: after jumping, previous turn stays visible because its region extends
-to next message; starting from first visible always returned to same place.
-Side ruler (section 12.2bis) appears only above 40rem and requires targeting a
-two-pixel line, useless by touch. Each control reserves its gutter, otherwise
-covering line endings.
+**One window, two shapes.** Every dialog goes through `ui/Sheet.tsx` (Radix Dialog under its own
+part names; ESLint refuses the package elsewhere): a sheet from the bottom on the phone layout, a
+window in the middle everywhere else. It stands on the keyboard, clear of the clock and the home
+indicator, with its actions always in sight; the finger pulls it down, unless its content has
+something left to scroll that way. Opening raises no keyboard on touch, except for a window that
+is one field to fill (`initialFocus="field"`). A tap outside lowers the keyboard first, then asks
+before losing what was typed: the window finds that out by itself, and a form whose fields are
+kept or applied at once says `dirty={false}`. The browser's own confirm box is gone from the app
+(`lib/ask.ts`).
+
+**A layer leaves as a picture.** Half the windows are dropped by their parent the moment they
+close, with nothing left to animate. `lib/overlay-exit.ts` copies the layer as it goes, and the copy
+plays the exit, inert and marked `data-leaving`: focus and the page behind are back at once.
+`styles/overlays.css` holds every motion, on `translate`, `scale` and opacity alone.
+
+**Back closes the layer on top, and only it** (`lib/overlay-history.ts`). On touch, a layer opened
+by a tap adds one entry to the history, at the same address; Android's button and the iOS edge
+swipe leave that entry. Closing any other way takes it back, and a page opened from inside a
+layer takes its place. React Router never hears of those entries. What the browser would skip
+(a layer that opened by itself) or what closes at the least touch (a menu) adds none: the page left
+is restored. With a mouse, Back stays for pages.
+
+**Layers of the page follow the finger too** (`lib/use-sheet-drag.ts`): the tool panel and a card's
+details, to the right. On the phone layout the panel covers its conversation, so it goes with it and
+is never open at launch, whatever a computer's saved layout says.
+
+**The focus ring answers keys, not fingers** (`lib/focus-ring.ts`). A layer closed while one was
+typing in it gives focus back to its button, which browsers then ring as for a keyboard.
+`data-touched` on the root hides it until a key moves the focus.
+
+**Notifications sit above every layer and are outside none**: touching one closes no window, and
+opening its page asks the window in the way first. On a phone they come one at a time under the
+page's bar, whose buttons stay in reach, and fold into a line after six seconds.
+
+**One owner moves a thread.** `lib/use-thread-scroll.ts` is the only code that writes the
+`scrollTop` of a conversation or of a sub-agent's thread. It holds one intent, going along with
+the end or keeping the line being read in place, and answers every change of the content or of
+the box from it: live text, older turns, late highlighting, the composer, the keyboard. Nothing
+moves under a finger or during its glide (`lib/scroll-phase.ts`): up to iOS 26 a write stops a
+fling dead, so rows added above wait in a negative margin and become scroll once the gesture is
+over. The thread follows its end again only at the very end, or once the reader stops near it on
+the way down, never under a finger that merely comes close. A field of the thread's own, in a
+question's card, stays in view: the keyboard pushes the lines up no further than its top edge, and
+live text below waits for the answer. Other code asks (`toEnd`, `toElement`, `moveBy`), never writes.
+
+**Earlier turns come by themselves**, three screens before the reader reaches the first one
+loaded. The button above the thread remains for a slow server, an error, a keyboard or a screen
+reader.
+
+**Long content inside a page is cut on touch** (`ui/ClampedBlock.tsx`): a finger landing in a box
+of its own would stop the page. A mouse keeps the box. In a request someone is about to approve,
+« Show all » is framed: nobody should miss that part of a command is hidden.
+
+**Live text keeps its DOM** (`lib/live-html.ts`): what differs is patched, so a selection, the
+focus and a tap on a link survive in the paragraphs already written.
+
+**Turn navigation.** From 40rem of thread, two arrows in its right margin jump between user
+messages; reached message gets a fading ring. Target derives from **scroll position**, not
+visible turns: after jumping, previous turn stays visible because its region extends to next
+message; starting from first visible always returned to same place. Past the first turn loaded,
+the arrow fetches the one before. Side ruler (section 12.2bis) appears only above 40rem too, and
+requires targeting a two-pixel line, useless by touch. A narrower thread has no margin to spare:
+it shows one button, back to the bottom, to a reader on the way down or when something new
+arrived, and lists its turns from the header's menu.
 
 **Translation transitions target `translate`, not `transform`.** Tailwind v4
 translation utilities use distinct CSS `translate`; transitions on `transform`
-do nothing, making drawers jump edge to edge. Verified by tracing positions frame
+do nothing, making side layers jump edge to edge. Verified by tracing positions frame
 by frame, not reading classes.
 
 ### 12.3 Composer structure
@@ -1900,7 +1982,7 @@ Cannot coexist with thread in 390 px phones: becomes fullscreen from conversatio
 Follows open **conversation's** working directory including worktree, not project
 root: that is where agent writes.
 
-**Sliding open/close**, like navigation drawer: touch translation overlays thread;
+**Sliding open/close**: touch translation overlays thread;
 desktop closes margin where it occupies a column. Panel stays mounted until offscreen,
 then disappears: live terminals/tree requests should not remain behind closed panel.
 Entry starts only on render after mount because elements born in place cannot transition.
@@ -2529,8 +2611,8 @@ decision, scheduled task, or a `system` name such as `storage-disk`):
   shows the unread dot with the count in its tooltip (`/api/notifications/inbox`:
   unread, unresolved, not muted). Each message opens in full at
   `/notifications/<id>`, which reads it; beside the column, entering the space opens
-  the newest unread one, while a phone's page shows the list, since its drawer would
-  cover a message opened behind it. Questions are still kept, for their toasts and
+  the newest unread one, while on a phone the space is the list itself, and each
+  message a page over it. Questions are still kept, for their toasts and
   buttons; a session's thread and the decisions page hold what was answered. Kept 90
   days, purged nightly.
 

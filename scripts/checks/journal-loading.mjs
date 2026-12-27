@@ -86,7 +86,7 @@ export async function checkJournalLoading(page) {
       // after a merged delta also excludes later fragments within that same page.
       handlers.set('cached', ({ after }) => after === 0
         ? response([delta(1, 'Hello')], 10)
-        : after === 10 ? response([delta(11, '!'), delta(12, '?')], 20) : response([], after))
+        : after === 12 ? response([], 20) : response([], after))
       render('cached')
       await loaded('cached')
       active('cached').listener.onEvent(11, 11, delta(11, '!').event)
@@ -97,6 +97,7 @@ export async function checkJournalLoading(page) {
       render('cached')
       await loaded('cached')
       check(text() === 'Hello!?', 'Live events mutated the cached snapshot or replayed twice')
+      check(requests.some((entry) => entry.id === 'cached' && entry.after === 12), 'The way back did not start from what was last followed')
       check(active('cached').after === 20, 'Subscription resumed from the last rendered seq instead of the read cursor')
       active('cached').listener.onEvent(15, 15, delta(15, 'duplicate').event)
       active('cached').listener.onEvent(21, 21, delta(21, '.').event)

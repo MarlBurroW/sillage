@@ -35,7 +35,7 @@ export function FeaturesSettingsPage() {
       <SettingsHeader title={t('features.title')} description={t('features.description')} hint={t('features.hint')} />
       {update.error instanceof ApiRequestError ? <Banner tone="critical">{update.error.message}</Banner> : null}
       <ProfileRow />
-      <Tabs label={t('features.title')} value={group} onChange={setGroup} pinned={false}
+      <Tabs label={t('features.title')} value={group} onChange={setGroup} pinned="phone"
         tabs={FEATURE_GROUPS.map((value) => ({ value, label: t(`features.group.${value}`) }))}>
         <SettingsGroup>
           {ids.map((id) => {

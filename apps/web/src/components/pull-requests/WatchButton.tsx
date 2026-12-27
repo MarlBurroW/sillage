@@ -20,6 +20,19 @@ export function GitWatchButton({ scope }: { scope: WorkspaceScope }) {
   return <WatchButton conversation={session} pull={tree?.pullRequest} compact />
 }
 
+/** The pull request a session follows, or the open one of its branch it could; null where there is neither. */
+export function useSessionWatch(conversation: ConversationDto, pull?: WorktreePullRequest | null) {
+  const t = useTranslate()
+  const watches = useSessionPullRequests(conversation)
+  const suggested = pull?.state === 'draft' || pull?.state === 'open' ? pull.url : undefined
+  const watch = watches?.find((row) => row.url === suggested?.toLowerCase() && watching(row)) ?? watches?.find(watching)
+  if (!conversation.projectId || !watches) return null
+  const label = watch ? [t('pr.title'), `#${watch.number}`, watchStatus(watch),
+    watch.checks !== 'none' && watch.checks !== 'unknown' ? t(`worktrees.pr.checks.${watch.checks}`) : null,
+    watch.issue ? t(`pr.issue.${watch.issue}`) : null].filter(Boolean).join(' · ') : t('pr.watch')
+  return { watches, watch, suggested, label, session: { conversationId: conversation.id, projectId: conversation.projectId, suggested } }
+}
+
 /** Without a worktree the thread shows a row only for an ongoing watch. */
 export function WatchButton({ conversation, pull, compact, standalone }: {
   conversation: ConversationDto
@@ -28,14 +41,10 @@ export function WatchButton({ conversation, pull, compact, standalone }: {
   standalone?: boolean
 }) {
   const t = useTranslate()
-  const watches = useSessionPullRequests(conversation)
   const [open, setOpen] = useState(false)
-  const suggested = pull?.state === 'draft' || pull?.state === 'open' ? pull.url : undefined
-  const watch = watches?.find((row) => row.url === suggested?.toLowerCase() && watching(row)) ?? watches?.find(watching)
-  if (!conversation.projectId || !watches || (!open && !watch && (!compact && !suggested || conversation.archivedAt !== null))) return null
-  const label = watch ? [t('pr.title'), `#${watch.number}`, watchStatus(watch),
-    watch.checks !== 'none' && watch.checks !== 'unknown' ? t(`worktrees.pr.checks.${watch.checks}`) : null,
-    watch.issue ? t(`pr.issue.${watch.issue}`) : null].filter(Boolean).join(' · ') : t('pr.watch')
+  const found = useSessionWatch(conversation, pull)
+  if (!found || (!open && !found.watch && (!compact && !found.suggested || conversation.archivedAt !== null))) return null
+  const { watches, watch, label, session } = found
   const button = compact ? (
     <IconButton size="sm" label={label} onClick={() => setOpen(true)}><WatchIcon watch={watch} /></IconButton>
   ) : (
@@ -48,8 +57,7 @@ export function WatchButton({ conversation, pull, compact, standalone }: {
     </TooltipButton>
   )
   return <>
-    {standalone ? <section aria-label={t('pr.title')} className="flex min-h-9 shrink-0 items-center border-b border-line bg-sunken/40 px-3">{button}</section> : button}
-    {open ? <WatchDialog watches={watches} initial={watch?.id} onClose={() => setOpen(false)}
-      session={{ conversationId: conversation.id, projectId: conversation.projectId, suggested }} /> : null}
+    {standalone ? <section aria-label={t('pr.title')} className="keyboard-fold shrink-0 border-b border-line bg-sunken/40 cramped:border-b-0 sideways:border-b-0"><div className="flex min-h-9 items-center px-3">{button}</div></section> : button}
+    {open ? <WatchDialog watches={watches} initial={watch?.id} onClose={() => setOpen(false)} session={session} /> : null}
   </>
 }

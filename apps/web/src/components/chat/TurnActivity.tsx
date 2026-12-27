@@ -9,9 +9,9 @@ import { TypingIndicator } from './TypingIndicator'
 export function TurnActivity({ label }: { label: string }) {
   const variant = typingIndicator.use()
   return (
-    <div className="flex items-center gap-2 py-1 text-xs text-ink-faint" aria-live="polite">
+    <div className="flex items-center gap-2 py-1 text-xs text-ink-faint phone:gap-2.5 phone:type-15 phone:text-ink-soft" aria-live="polite">
       <TypingIndicator variant={variant} />
-      <span className="font-medium">{label}</span>
+      <span className="font-medium phone:font-normal">{label}</span>
     </div>
   )
 }

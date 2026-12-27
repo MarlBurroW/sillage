@@ -6,6 +6,7 @@ import {
   GaugeCircle,
   Info,
   ListChecks,
+  ListTree,
   MessageCircleQuestion,
   Search,
   Share2,
@@ -89,6 +90,7 @@ export function ConversationCommands({
     ...(conversation.card && features('board')
       ? [{ key: 'card-show', label: t('conversation.card.show', { number: conversation.card.number }), icon: <SquareKanban size={15} />, run: showCard }]
       : []),
+    { key: 'turns', label: t('toolbar.tool.turns'), icon: <ListTree size={15} />, run: () => dialogs.setTurnsOpen(true) },
     { key: 'details', label: t('conversation.meta.details'), icon: <Info size={15} />, run: () => dialogs.setMetaOpen(true) },
     { key: 'usage', label: t('conversation.usage.title'), icon: <GaugeCircle size={15} />, run: () => dialogs.setUsageOpen(true) },
     { key: 'instructions', label: t(conversation.projectId ? 'search.session.instructions' : 'discussions.context'), icon: <FileText size={15} />, run: () => dialogs.setInstructionsOpen(true) },

@@ -58,7 +58,7 @@ Les exécutions planifiées, celles des benchmarks et les tâches lancées par l
 
 ## Recharger une page ouverte
 
-Sur Server, après une mise à jour, une page laissée ouverte fait encore tourner la version précédente. Une carte affiche **Sillage a été mis à jour** avec **Recharger** ; **Plus tard** la replie en pastille. Si tu as un message non envoyé, la carte prévient qu’il serait perdu au rechargement.
+Sur Server, après une mise à jour, une page laissée ouverte fait encore tourner la version précédente. Une carte affiche **Sillage a été mis à jour** avec **Recharger** ; **Plus tard** la replie en pastille. Un message non envoyé survit au rechargement. Sur un téléphone ou une tablette, la page passe toute seule à la nouvelle version quand Sillage est à l’arrière-plan et que rien n’est en cours ; la carte ne s’affiche que si ce moment ne vient pas.
 
 ## Lire ce qu’apporte une version
 

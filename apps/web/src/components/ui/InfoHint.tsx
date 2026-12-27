@@ -28,7 +28,7 @@ export function Hint({ label, content, children }: { label: string; content: Rea
 export function InfoHint({ label, children, size = 14 }: { label: string; children: ReactNode; size?: number }) {
   return (
     <Hint label={label} content={children}>
-      <button type="button" aria-label={label} className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-ink-faint hover:text-ink focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-9">
+      <button type="button" aria-label={label} data-info="" className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-ink-faint hover:text-ink focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-9">
         <Info size={size} />
       </button>
     </Hint>

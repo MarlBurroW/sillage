@@ -66,11 +66,10 @@ function ProviderField({ field, value, onChange }: {
 
   const numeric = field.type === 'number' || field.type === 'integer'
   return <>
-    <Field label={label} hint={hint} required={field.required} placeholder={field.placeholder ?? undefined}
+    <Field label={label} kind="code" hint={hint} required={field.required} placeholder={field.placeholder ?? undefined}
       value={typeof value === 'string' || typeof value === 'number' ? String(value) : ''}
       onChange={(event) => onChange(event.target.value)}
-      inputMode={numeric ? 'decimal' : undefined} list={field.options.length > 0 ? id : undefined}
-      autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+      inputMode={numeric ? 'decimal' : undefined} list={field.options.length > 0 ? id : undefined} />
     {field.options.length > 0 ? <datalist id={id}>{field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</datalist> : null}
   </>
 }

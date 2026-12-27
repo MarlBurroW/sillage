@@ -1,6 +1,4 @@
 import { conversationPath } from '@sillage/protocol'
-import * as Dialog from '@radix-ui/react-dialog'
-import { X } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -11,7 +9,8 @@ import {
 import { AGENT_LABELS } from '../AgentIcon'
 import { handoffConversation } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
-import { Banner, Button, ChoiceList, IconButton, Select, cx } from '../ui'
+import { Banner, Button, ChoiceList, Select } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { AccountChoice } from './AccountChoice'
 import { ModelChoice, useAgentChoice } from './agent-choice'
 import { queryKeys } from '../../lib/query-keys'
@@ -73,26 +72,13 @@ export function HandoffDialog({
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Dialog.Content
-          className={cx(
-            'surface fixed top-1/2 left-1/2 z-50 max-h-[85dvh] w-[min(28rem,92vw)] -translate-x-1/2 -translate-y-1/2',
-            'flex flex-col gap-3 overflow-y-auto rounded-lg border border-line p-4 shadow-pop',
-          )}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <Dialog.Title className="text-[0.9375rem] font-semibold tracking-tight">
-              {t('conversation.handoff.title')}
-            </Dialog.Title>
-            <Dialog.Close asChild>
-              <IconButton label={t('common.close')}><X size={18} /></IconButton>
-            </Dialog.Close>
-          </div>
-          <Dialog.Description className="text-sm text-ink-soft">
+    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+      <Sheet.Content width="28rem" busy={busy}>
+        <Sheet.Header title={t('conversation.handoff.title')} busy={busy} />
+        <Sheet.Body className="flex flex-col gap-3">
+          <Sheet.Description className="text-sm text-ink-soft">
             {t('conversation.handoff.description', { agent: AGENT_LABELS[source.agent] })}
-          </Dialog.Description>
+          </Sheet.Description>
 
           <ChoiceList
             label={t('conversation.handoff.agent')}
@@ -116,16 +102,16 @@ export function HandoffDialog({
 
           {error ? <Banner tone="critical">{error}</Banner> : null}
 
-          <div className="mt-1 flex justify-end gap-2">
-            <Dialog.Close asChild>
-              <Button variant="ghost">{t('dialog.cancel')}</Button>
-            </Dialog.Close>
-            <Button variant="primary" disabled={busy || blocked !== null} onClick={() => void confirm()}>
-              {busy ? t('conversation.handoff.running') : t('conversation.handoff.action', { agent: AGENT_LABELS[agent] })}
-            </Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </Sheet.Body>
+        <Sheet.Footer>
+          <Sheet.Close asChild>
+            <Button variant="ghost">{t('dialog.cancel')}</Button>
+          </Sheet.Close>
+          <Button variant="primary" disabled={busy || blocked !== null} onClick={() => void confirm()}>
+            {busy ? t('conversation.handoff.running') : t('conversation.handoff.action', { agent: AGENT_LABELS[agent] })}
+          </Button>
+        </Sheet.Footer>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }

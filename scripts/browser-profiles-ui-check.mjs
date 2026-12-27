@@ -222,7 +222,7 @@ try {
       await page.locator('[data-browser-suggestions]').waitFor({ state: 'detached' })
 
       // Followed sites: follow this one, whose first check finds its session cookie.
-      await page.getByRole('radio', { name: /sites suivis|followed sites/i }).click()
+      await page.getByRole(mobile ? 'tab' : 'radio', { name: /sites suivis|followed sites/i }).click()
       await page.locator('[data-browser-sites]').waitFor()
       if (mobile) {
         await page.locator('[data-browser-site-add]').click()
@@ -242,12 +242,12 @@ try {
       await page.keyboard.press('Escape')
 
       // Back in the browser, the followed site is a bookmark under the toolbar.
-      await page.getByRole('radio', { name: /^navigateur$|^browser$/i }).click()
+      await page.getByRole(mobile ? 'tab' : 'radio', { name: /^navigateur$|^browser$/i }).click()
       await page.locator('[data-browser-bookmark]').first().waitFor({ timeout: 15000 })
       await page.locator('[data-browser-view] img').waitFor({ timeout: 30000 })
       await delay(600)
       await page.screenshot({ path: join(shots, `${name}-bookmarks.png`) })
-      await page.getByRole('radio', { name: /sites suivis|followed sites/i }).click()
+      await page.getByRole(mobile ? 'tab' : 'radio', { name: /sites suivis|followed sites/i }).click()
       await page.locator('[data-browser-sites]').waitFor()
 
       // The site signs the profile out: the check says so, and the owner is told in the app.
@@ -278,6 +278,9 @@ try {
       await page.locator('[data-browser-profile-history-count]').filter({ hasText: /\d/ }).waitFor()
       await page.screenshot({ path: join(shots, `${name}-edit-profile.png`) })
       await page.keyboard.press('Escape')
+      // On a phone, closing it gives back the step it took in the history: a page opened meanwhile would be given up.
+      await page.getByRole('dialog').waitFor({ state: 'detached' })
+      await delay(300)
 
       // Services lists the profile's browser.
       await page.goto(`${base}/services`)

@@ -13,6 +13,10 @@ export async function checkAppearance(context, origin, width, profile, shots) {
     await navigation.getByRole('link', { name, exact: true }).click()
     await navigation.getByRole('link', { name, exact: true }).and(page.locator('[aria-current=page]')).waitFor()
   }
+  // The chevron of a phone's bar, the link above the section elsewhere.
+  const back = () => width < 768
+    ? page.locator('[data-back]').click()
+    : page.locator('main').getByRole('link', { name: 'Réglages', exact: true }).click()
   const region = (name) => page.getByRole('region', { name, exact: true })
   const save = async (action, check) => {
     const response = page.waitForResponse((r) => r.url().endsWith('/api/me/settings') && r.request().method() === 'PATCH' && check(r.request().postDataJSON()?.appearance))
@@ -68,10 +72,13 @@ export async function checkAppearance(context, origin, width, profile, shots) {
   await save(() => page.getByRole('button', { name: 'Clair', exact: true }).click(), (a) => a?.theme === 'light')
   await go('Lecture')
   assert.equal(Number(await size.inputValue()), nextSize)
-  await page.goBack()
-  await region('Interface').waitFor()
-  await page.goForward()
-  await region('Lecture').waitFor()
+  // On a phone one goes back from the page, not from one of its parts to the one before.
+  if (width >= 768) {
+    await page.goBack()
+    await region('Interface').waitFor()
+    await page.goForward()
+    await region('Lecture').waitFor()
+  }
   await page.reload()
   await size.waitFor()
   assert.equal(Number(await size.inputValue()), nextSize)
@@ -90,11 +97,11 @@ export async function checkAppearance(context, origin, width, profile, shots) {
   }
   // The settings index must remain usable on a phone, and its long menu must not move the content on desktop.
   if (width < 1024) {
-    await page.locator('main').getByRole('link', { name: 'Réglages', exact: true }).click()
+    await back()
     const menu = page.getByRole('navigation', { name: 'Réglages', exact: true })
     await menu.getByRole('link', { name: /À propos/ }).click()
     await page.getByRole('heading', { name: 'À propos', exact: true }).waitFor()
-    await page.locator('main').getByRole('link', { name: 'Réglages', exact: true }).click()
+    await back()
     await menu.getByRole('link', { name: /Apparence/ }).click()
     await region('Interface').waitFor()
   } else {

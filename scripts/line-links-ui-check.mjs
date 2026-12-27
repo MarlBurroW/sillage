@@ -52,7 +52,7 @@ async function mount(page) {
     const { MemoryRouter } = await import(routerModule)
     const { Markdown } = await import('/src/components/chat/Markdown.tsx')
     const { FileLinkContext } = await import('/src/lib/file-links.ts')
-    const { EditorPane } = await import('/src/components/panel/EditorPane.tsx')
+    const { ActiveFile, EditorPane } = await import('/src/components/panel/EditorPane.tsx')
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const client = new QueryClient()
     client.setQueryData(['auth', 'me'], { id: 'test-user' })
@@ -63,7 +63,7 @@ async function mount(page) {
           React.createElement(TooltipProvider, null,
             React.createElement(FileLinkContext.Provider, { value: 'test-session' },
               box({ padding: '12px' }, React.createElement(Markdown, { text })),
-              box({ height: '520px', display: 'flex', flexDirection: 'column' }, React.createElement(EditorPane, { scope: 'test-session' })))))))
+              box({ height: '520px', display: 'flex', flexDirection: 'column' }, React.createElement(EditorPane, { scope: 'test-session', file: React.createElement(ActiveFile, { scope: 'test-session' }) })))))))
   }, text)
 }
 
