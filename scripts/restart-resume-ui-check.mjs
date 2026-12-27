@@ -94,7 +94,7 @@ try {
   await shot('offered-thread')
   await page.locator('[data-restart-resume="offered"]').getByRole('button', { name: t('restartResume.resume') }).click()
   await until('the session resumed from its thread', () => answered(first.id, 3))
-  assert.equal(await page.locator('[data-restart-resume="offered"]').count(), 0)
+  await until('the offer to leave the thread', async () => (await page.locator('[data-restart-resume="offered"]').count()) === 0)
 
   // The other one from Activity, whose wall shows it too.
   await page.goto('/wall')
@@ -120,7 +120,8 @@ try {
   const overflow = await hand.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   assert.ok(overflow <= 0, `wider than the phone by ${overflow}px`)
   await shot('dialog-phone', hand)
-  // The link's target lies over these words: that is what the finger meets.
+  // The link's target lies over these words: that is what the finger meets, once the sheet is up.
+  await sheet.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).filter((one) => one.effect?.getTiming().iterations !== Infinity).map((one) => one.finished.catch(() => {}))))
   await reason.tap({ force: true })
   await hand.waitForURL((url) => url.pathname.endsWith(second.id))
   await sheet.waitFor({ state: 'detached' })

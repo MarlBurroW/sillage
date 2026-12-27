@@ -114,7 +114,8 @@ try {
         assert.equal(await glance.getByText('Plus de marge sur Perso').count(), mode === 'accounts' ? 1 : 0, 'a freer account is named')
         await glance.tap()
       }
-      await page.getByText('7 jours').first().waitFor()
+      // On a Monday the column's task says « dans 7 jours » too, in words kept hidden.
+      await page.getByText(/^7 jours/).filter({ visible: true }).first().waitFor()
       await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
       await page.waitForTimeout(400)
       const group = viewport.name === 'phone' ? page.locator('[data-draft-sheet=account]') : page.getByText('Compte', { exact: true }).locator('..')
