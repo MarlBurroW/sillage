@@ -35,6 +35,12 @@ Symbolic links inside the working folder open normally; one that leads outside i
 
 The folder name under the panel title opens a switcher. {{ui:panel.folder.session}} (or {{ui:panel.folder.project}} from a project view) is the default. It also lists {{ui:panel.folder.attached}} (see [projects](projects.md#folders-beyond-the-repository)) and {{ui:panel.folder.recent}}, and {{ui:panel.folder.open}} browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off {{ui:files.outside.title}} in {{ui:settings.title}} › {{ui:settings.section.files}}, only the project's folders remain: {{ui:panel.folder.open}} and {{ui:panel.folder.recent}} disappear.
 
+### Find a file on your computer
+
+In the Desktop app, right-click a file in the tree or open {{ui:editor.tabs.actions}} for the active tab. Choose {{ui:native.revealExplorer}} on Windows or {{ui:openWith.revealFinder}} on macOS to select it. On Linux, {{ui:native.parent}} opens its folder. A binary file without a preview offers the same action and a download. Save any edits first if you need them in another app.
+
+For a folder, the action opens it directly. The folder menu at the top of {{ui:panel.tab.files}} follows the folder on display. The project settings, linked folders, worktree list and terminal tab menu each open their own location. Search results and Git changes can also show the file on disk. A Git snapshot may differ from that file.
+
 ## Edit a file
 
 Click a file to open it in a tab of the editor. {{ui:editor.tabs.open}} lists the open tabs; {{ui:editor.tabs.closeOthers}} and {{ui:editor.tabs.closeAll}} tidy them.

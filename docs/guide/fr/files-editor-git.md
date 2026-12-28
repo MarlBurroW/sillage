@@ -1,5 +1,5 @@
 ---
-source: edddba3cee70
+source: 05b71798fc22
 title: Parcourir les fichiers, éditer le code et relire les changements Git
 nav: Fichiers, éditeur et Git
 summary: Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.
@@ -35,6 +35,12 @@ Les liens symboliques qui restent dans le dossier de travail s’ouvrent normale
 ### Changer de dossier
 
 Le nom du dossier sous le titre du panneau ouvre un sélecteur. {{ui:panel.folder.session}} (ou {{ui:panel.folder.project}} depuis une vue de projet) est le choix par défaut. Il liste aussi les {{ui:panel.folder.attached}} (vois [projets](projects.md#dossiers-hors-du-depot)) et {{ui:panel.folder.recent}}, et {{ui:panel.folder.open}} parcourt l’hôte. Cela change ce que Fichiers affiche, pas le dossier de travail de l’agent. Quand un admin désactive {{ui:files.outside.title}} dans {{ui:settings.title}} › {{ui:settings.section.files}}, seuls les dossiers du projet restent : {{ui:panel.folder.open}} et {{ui:panel.folder.recent}} disparaissent.
+
+### Retrouver un fichier sur ton ordinateur
+
+Dans l’application Desktop, fais un clic droit sur un fichier dans l’arborescence ou ouvre {{ui:editor.tabs.actions}} pour l’onglet actif. Choisis {{ui:native.revealExplorer}} sous Windows ou {{ui:openWith.revealFinder}} sous macOS pour le sélectionner. Sous Linux, {{ui:native.parent}} ouvre son dossier. Un binaire sans aperçu propose la même action et le téléchargement. Enregistre tes modifications pour les retrouver dans une autre application.
+
+Pour un dossier, l’action l’ouvre directement. Le menu en haut de {{ui:panel.tab.files}} suit le dossier affiché. Les réglages du projet, les dossiers liés, la liste des worktrees et le menu de l’onglet du terminal ouvrent chacun leur propre emplacement. Depuis une recherche ou les changements Git, tu peux aussi retrouver le fichier sur disque. Son contenu peut différer de la version affichée par Git.
 
 ## Éditer un fichier
 

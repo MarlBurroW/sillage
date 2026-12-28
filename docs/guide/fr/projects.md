@@ -1,5 +1,5 @@
 ---
-source: f779e981a152
+source: 7bfa60a38432
 title: Créer et gérer des projets
 nav: Projets
 summary: Un projet est un dossier de travail avec ses conversations, son board, ses fichiers et ses réglages ; crée-le depuis un dossier, un clone ou un exemple, puis partage-le, lie d’autres dossiers ou supprime-le.
@@ -22,6 +22,8 @@ Un projet relie un dossier de l’hôte à tout ce que Sillage garde autour : co
    - {{ui:projects.create.mode.clone}} récupère un dépôt distant, puis crée le projet dessus.
    - {{ui:projects.create.mode.sample}} écrit un petit dépôt avec des tests qui échouent exprès, pour essayer un agent sans risque.
 3. Remplis le formulaire, puis clique sur le bouton en bas ({{ui:projects.create.submit}} pour un dossier). Sillage ouvre une nouvelle conversation dans le projet ; après un clonage, {{ui:clone.done.open}} t’y emmène.
+
+Dans l’application Desktop, {{ui:pathField.browse}} ouvre le sélecteur de dossiers du système. Choisis le dossier parent pour un nouveau projet ou un clonage, et le dossier du projet lui-même pour un projet existant. Tu peux aussi saisir le chemin. Si tu annules, le champ garde sa valeur. Dans un navigateur, y compris à distance sur Desktop, tu parcours les dossiers de la machine hôte avec Sillage.
 
 ### Nouveau dossier
 

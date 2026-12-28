@@ -36,6 +36,7 @@ export const CHECKS = {
   'test:line-links-ui': { tier: 'local' },
   'test:windows-file-links-ui': { tier: 'local' },
   'test:outputs-files-ui': { tier: 'local' },
+  'test:desktop-files-ui': { tier: 'local' },
   'test:local-images-ui': { tier: 'local' },
   'test:api-mcp-ui': { tier: 'local' },
   'test:api-projects-ui': { tier: 'local' },

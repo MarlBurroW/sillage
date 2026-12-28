@@ -10,7 +10,8 @@ import {
   Home,
   Lock,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { desktopFiles } from '../lib/native-open'
+import { useEffect, useRef, useState } from 'react'
 import { ApiRequestError } from '../lib/api'
 import { breadcrumbSegments, readDirectory, useCreateDirectory, useDirectoryListing } from '../lib/fs'
 import { useTranslate } from '../lib/i18n'
@@ -26,7 +27,32 @@ interface DirectoryPickerProps {
   onConfirm: (path: string) => void
 }
 
-export function DirectoryPicker({
+export function DirectoryPicker(props: DirectoryPickerProps) {
+  const files = desktopFiles()
+  if (!files) return <BrowserPicker {...props} />
+  return props.open ? <SystemPicker {...props} choose={files.chooseDirectory} /> : null
+}
+
+function SystemPicker(props: DirectoryPickerProps & { choose: (initial: string) => Promise<string | null> }) {
+  const { initialPath, onConfirm, onOpenChange, choose } = props
+  const [fallback, setFallback] = useState(false)
+  const pending = useRef<Promise<string | null> | null>(null)
+  useEffect(() => {
+    if (fallback) return
+    // React may replay effects and parents can render again while the native dialog is open.
+    let live = true
+    pending.current ??= choose(initialPath)
+    void pending.current.then(path => {
+      if (!live) return
+      if (path) onConfirm(path)
+      onOpenChange(false)
+    }, () => { if (live) setFallback(true) })
+    return () => { live = false }
+  }, [choose, initialPath, onConfirm, onOpenChange, fallback])
+  return fallback ? <BrowserPicker {...props} /> : null
+}
+
+function BrowserPicker({
   open,
   onOpenChange,
   initialPath,

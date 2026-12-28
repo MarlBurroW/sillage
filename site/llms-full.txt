@@ -1143,7 +1143,9 @@ Each conversation has an outputs folder outside every repository, where its agen
 
 A file path the agent cites becomes a link: click it to open the file in the panel, where you can read, copy, edit or download it. When the path carries a line (`src/app.ts:42`) or a range (`src/app.ts:42-60`), the editor opens there with those lines selected. Hover such a link to preview those lines without opening the panel; on a phone, a tap shows the preview and its button opens the editor. A range written alone on its own line shows those lines in the thread, as they stood at the end of the turn; **Changed since** means the file has changed since, and **Current version** means the turn had no capture (a folder outside Git), so the lines come from the file as it is now. Paths in the project, its folders and the outputs folder always open. Files elsewhere on the machine open too, unless an admin turned off **Files outside projects** in **Settings** › **Files**; the agent knows that setting and tells you about it when a file cannot open.
 
-On a local desktop, click a PDF, Word, PowerPoint or Excel link to see **Open with**. Press Enter to open it in **Sillage (side panel)** or choose an application. On macOS, the default app comes first in the list of applications and you can also choose **Show in Finder**. Windows offers **Default application** and **Show in folder**. Linux offers **Default application** when a graphical session and `xdg-open` are available. When you connect remotely, the link opens directly in the panel.
+On a local desktop, click a PDF, Word, PowerPoint or Excel link to see **Open with**. Press Enter to open it in **Sillage (side panel)** or choose an application. On macOS, the default app comes first in the list of applications and you can also choose **Show in Finder**. Windows offers **Default application** and **Show in File Explorer**. Linux offers **Default application** when a graphical session and `xdg-open` are available. When you connect remotely, the link opens directly in the panel.
+
+In the Desktop app, a link to a Stream Deck plugin or a ZIP archive shows the actual file name. Choose **Open with default application** to hand it to the application associated with that format, or [find the file on disk](files-editor-git.md#find-a-file-on-your-computer). A link to an executable such as an `.exe` shows its location without running it. A folder link opens the folder.
 
 ### Keep your conversations tidy
 
@@ -1693,6 +1695,8 @@ A project ties a folder on the host to everything Sillage keeps around it: conve
    - **Sample project** writes a small repository with tests that fail on purpose, to try an agent without risk.
 3. Fill in the form, then click the button at its foot (**Create project** for a folder). Sillage opens a new conversation in the project; after a clone, **Open the project** takes you there.
 
+In the Desktop app, **Browse** opens your system’s folder picker. Select the parent for a new project or clone, or the project folder itself for an existing project. You can also type a path. Cancelling leaves the field unchanged. A browser, including one connected to Desktop remotely, browses folders on the host through Sillage.
+
 #### New folder
 
 Give the **Name**. The **Folder name** follows it until you edit it, and goes inside the **Projects folder**, which Sillage remembers for the next project. The first time, it proposes `projects` in your home folder, and creates that folder if it does not exist yet. **Folder to create** shows the final path.
@@ -1806,6 +1810,12 @@ Symbolic links inside the working folder open normally; one that leads outside i
 #### Switch folder
 
 The folder name under the panel title opens a switcher. **Session folder** (or **Project folder** from a project view) is the default. It also lists **Project folders** (see [projects](projects.md#folders-beyond-the-repository)) and **Recently opened**, and **Open a folder…** browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off **Files outside projects** in **Settings** › **Files**, only the project's folders remain: **Open a folder…** and **Recently opened** disappear.
+
+#### Find a file on your computer
+
+In the Desktop app, right-click a file in the tree or open **Tab actions** for the active tab. Choose **Show in File Explorer** on Windows or **Show in Finder** on macOS to select it. On Linux, **Open containing folder** opens its folder. A binary file without a preview offers the same action and a download. Save any edits first if you need them in another app.
+
+For a folder, the action opens it directly. The folder menu at the top of **Files** follows the folder on display. The project settings, linked folders, worktree list and terminal tab menu each open their own location. Search results and Git changes can also show the file on disk. A Git snapshot may differ from that file.
 
 ### Edit a file
 

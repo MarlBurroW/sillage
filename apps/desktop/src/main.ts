@@ -1,3 +1,4 @@
+import { setupNativeFiles } from './native-files'
 import { setupWindowChrome, windowChromeOptions } from './window-chrome'
 import { setupDiagnostics } from './diagnostics'
 import type { DiagnosticLog } from './diagnostic-log'
@@ -130,6 +131,7 @@ if (!app.requestSingleInstanceLock()) {
 
 async function boot(): Promise<void> {
   setupWindowChrome(isAppUrl, windowThemes)
+  setupNativeFiles(isAppUrl)
   ipcMain.on(REMOTE_ACCESS_CHANNELS.changed, (event, enabled: unknown) => {
     if (isAppUrl(event.senderFrame?.url ?? '')) keepAwake(enabled === true)
   })

@@ -1,3 +1,4 @@
+import { ShowOnDiskButton } from '../../NativeFiles'
 import { Check, ChevronRight, Loader, Minus, Plus, Undo2, FileCode } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { GitArea, GitChangeDto, GitRepoStatusDto } from '@sillage/protocol'
@@ -217,7 +218,7 @@ function ChangeRow({
   actions: ReactNode
 }) {
   const t = useTranslate()
-  const { openFile } = useGitPane()
+  const { openFile, scope } = useGitPane()
   const [open, setOpen] = useState(false)
   const kind = CHANGE_KINDS[change.kind]
   const { dir, name } = splitPath(change.path)
@@ -260,6 +261,7 @@ function ChangeRow({
           ) : null}
         </button>
         <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/change:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+          {change.kind !== 'deleted' ? <ShowOnDiskButton path={change.path} scope={scope} /> : null}
           {openFile && change.kind !== 'deleted' ? (
             <IconButton label={t('git.changes.open')} size="sm" onClick={() => openFile(change.path)}>
               <FileCode size={14} />

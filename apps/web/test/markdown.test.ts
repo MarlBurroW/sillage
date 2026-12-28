@@ -139,3 +139,14 @@ test('HTML files written as images are mockups in agent messages, consecutive on
     assert.ok(parseMarkdown(other, { mockups: true }).segments.every((segment) => segment.kind === 'html'), other)
   }
 })
+
+test('a Stream Deck installer at the workspace root is a file candidate despite the long suffix', () => {
+  const name = 'Luma.streamDeckPlugin'
+  assert.deepEqual([...parseMarkdown(`[Install](${name})`).candidates], [name])
+})
+
+test('Desktop checks explicit folder links without probing words in code spans', () => {
+  const links = '[Build](dist) [Other](./tmp) `state` [Local](</Users/Zoé/Fichiers & photos>)'
+  assert.deepEqual([...parseMarkdown(links, { folderLinks: true }).candidates], ['dist', 'tmp', '/Users/Zoé/Fichiers & photos'])
+  assert.deepEqual([...parseMarkdown('[Build](dist)').candidates], [])
+})

@@ -20,6 +20,8 @@ Un projet relie un dossier de l’hôte à tout ce que Sillage garde autour : co
    - **Projet d’essai** écrit un petit dépôt avec des tests qui échouent exprès, pour essayer un agent sans risque.
 3. Remplis le formulaire, puis clique sur le bouton en bas (**Créer le projet** pour un dossier). Sillage ouvre une nouvelle conversation dans le projet ; après un clonage, **Ouvrir le projet** t’y emmène.
 
+Dans l’application Desktop, **Parcourir** ouvre le sélecteur de dossiers du système. Choisis le dossier parent pour un nouveau projet ou un clonage, et le dossier du projet lui-même pour un projet existant. Tu peux aussi saisir le chemin. Si tu annules, le champ garde sa valeur. Dans un navigateur, y compris à distance sur Desktop, tu parcours les dossiers de la machine hôte avec Sillage.
+
 ### Nouveau dossier
 
 Donne le **Nom**. Le **Nom du dossier** le suit tant que tu ne le modifies pas, et se place dans le **Dossier des projets**, que Sillage retient pour le projet suivant. La première fois, il propose `projects` dans ton dossier personnel, et crée ce dossier s’il n’existe pas encore. **Dossier qui sera créé** montre le chemin final.

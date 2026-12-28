@@ -1,3 +1,4 @@
+import { ShowOnDiskButton } from '../../NativeFiles'
 import { ChevronRight, Loader, Undo2, X, FileCode } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { CheckpointFile } from '@sillage/protocol'
@@ -164,6 +165,7 @@ function FileRow({
         </button>
         {openFile && file.kind !== 'deleted' ? (
           <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/change:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+            <ShowOnDiskButton path={file.path} scope={conversationId} />
             <IconButton label={t('git.changes.open')} size="sm" onClick={() => openFile(file.path)}>
               <FileCode size={14} />
             </IconButton>

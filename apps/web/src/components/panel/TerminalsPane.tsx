@@ -1,6 +1,8 @@
+import { ShowOnDiskItem } from '../NativeFiles'
+import { desktopFiles, revealLabel, showOnDisk } from '../../lib/native-open'
 import { PanelEmptyState } from './PanelEmptyState'
 import { TooltipButton } from '../ui/Tooltip'
-import { AArrowDown, AArrowUp, Bell, Copy, Ellipsis, Loader, Pencil, Plus, Search, SquareTerminal as TerminalIcon, X } from 'lucide-react'
+import { AArrowDown, AArrowUp, Bell, Copy, FolderOpen, Ellipsis, Loader, Pencil, Plus, Search, SquareTerminal as TerminalIcon, X } from 'lucide-react'
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
 import { restrictToHorizontalAxis } from '@dnd-kit/modifiers'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
@@ -202,6 +204,7 @@ export function TerminalsPane({
           <MenuItem icon={<AArrowUp size={14} />} onSelect={(event) => { event.preventDefault(); zoomTerminal(1) }}>{t('terminal.zoom.in')}</MenuItem>
           <MenuSeparator />
           <MenuItem opensField icon={<Pencil size={14} />} onSelect={() => setEditing(activeTerminal.id)}>{t('shell.rename')}</MenuItem>
+          <ShowOnDiskItem path={activeTerminal.currentCwd ?? activeTerminal.cwd} />
           <MenuItem icon={<Copy size={14} />} onSelect={() => void copyText(activeTerminal.currentCwd ?? activeTerminal.cwd)}>{t('filetree.entry.copyPath')}</MenuItem>
           <MenuItem icon={<X size={14} />} tone="critical" onSelect={() => close.mutate(activeTerminal.id)}>{t('common.close')}</MenuItem>
         </Menu>
@@ -372,6 +375,7 @@ function TerminalTab({
       </div>
     }>
       <ContextMenuItem icon={<Pencil size={14} />} onSelect={onEdit}>{t('shell.rename')}</ContextMenuItem>
+      {desktopFiles() ? <ContextMenuItem icon={<FolderOpen size={14} />} onSelect={() => showOnDisk(path)}>{t(revealLabel(true))}</ContextMenuItem> : null}
       <ContextMenuItem icon={<Copy size={14} />} onSelect={() => void copyText(path)}>{t('filetree.entry.copyPath')}</ContextMenuItem>
       <ContextMenuItem icon={<X size={14} />} tone="critical" onSelect={onClose}>{t('common.close')}</ContextMenuItem>
     </ContextMenu>

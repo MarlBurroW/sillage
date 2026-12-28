@@ -34,6 +34,12 @@ Les liens symboliques qui restent dans le dossier de travail s’ouvrent normale
 
 Le nom du dossier sous le titre du panneau ouvre un sélecteur. **Dossier de la session** (ou **Dossier du projet** depuis une vue de projet) est le choix par défaut. Il liste aussi les **Dossiers du projet** (vois [projets](projects.md#dossiers-hors-du-depot)) et **Ouverts récemment**, et **Ouvrir un dossier…** parcourt l’hôte. Cela change ce que Fichiers affiche, pas le dossier de travail de l’agent. Quand un admin désactive **Fichiers hors des projets** dans **Réglages** › **Fichiers**, seuls les dossiers du projet restent : **Ouvrir un dossier…** et **Ouverts récemment** disparaissent.
 
+### Retrouver un fichier sur ton ordinateur
+
+Dans l’application Desktop, fais un clic droit sur un fichier dans l’arborescence ou ouvre **Actions des onglets** pour l’onglet actif. Choisis **Afficher dans l’Explorateur** sous Windows ou **Afficher dans le Finder** sous macOS pour le sélectionner. Sous Linux, **Ouvrir le dossier parent** ouvre son dossier. Un binaire sans aperçu propose la même action et le téléchargement. Enregistre tes modifications pour les retrouver dans une autre application.
+
+Pour un dossier, l’action l’ouvre directement. Le menu en haut de **Fichiers** suit le dossier affiché. Les réglages du projet, les dossiers liés, la liste des worktrees et le menu de l’onglet du terminal ouvrent chacun leur propre emplacement. Depuis une recherche ou les changements Git, tu peux aussi retrouver le fichier sur disque. Son contenu peut différer de la version affichée par Git.
+
 ## Éditer un fichier
 
 Clique sur un fichier pour l’ouvrir dans un onglet de l’éditeur. **Fichiers ouverts** liste les onglets ouverts ; **Fermer les autres** et **Fermer tout** font le ménage.

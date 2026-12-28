@@ -109,3 +109,38 @@ require('node:fs').writeFileSync(__dirname + '/args', JSON.stringify(process.arg
   await writeFile(launcher, `#!${process.execPath}\nprocess.exit(1)\n`)
   assert.equal((await open()).json().error.code, 'native_open_failed')
 })
+
+test('Desktop resolves files, folders and aliases without granting an HTTP launch or a remote lookup', async (t) => {
+  const fixture = await localImages()
+  t.after(fixture.close)
+  const { app, root } = fixture
+  const base = '/api/conversations/session/files'
+  const headers = { host: '127.0.0.1:4317' }
+  const proxy = { 'x-forwarded-host': 'remote.example' }
+  const target = (path: string, extra = {}) => app.inject({
+    method: 'GET', url: base + '/native-target', query: { path }, headers: { ...headers, ...extra }, remoteAddress: '127.0.0.1',
+  })
+  const folder = join(root, 'plugin démo')
+  const name = 'Luma.streamDeckPlugin'
+  const path = join(folder, name)
+  await mkdir(folder)
+  await writeFile(path, Buffer.from([80, 75, 0]))
+  const links = (desktop: boolean, extra = {}) => app.inject({
+    method: 'POST', url: base + '/exist', payload: { paths: [path, folder], desktop },
+    headers: { ...headers, ...extra }, remoteAddress: '127.0.0.1',
+  })
+  assert.deepEqual((await links(true)).json(), { files: [path], directories: [folder], aliases: [[path, 'plugin démo/' + name]] })
+  assert.deepEqual((await links(false)).json(), { files: [path] })
+  assert.deepEqual((await links(true, proxy)).json(), { files: [path] })
+  assert.equal((await target(path, proxy)).statusCode, 403)
+  assert.equal((await target(path, { 'x-test-user': 'stranger' })).statusCode, 401)
+  assert.equal((await target('../linked/.preview/image.txt')).statusCode, 400)
+  assert.equal((await target('missing')).statusCode, 404)
+  assert.equal((await target('plugin démo/' + name)).json().path, path)
+  assert.equal((await target(folder)).json().path, folder)
+  assert.equal((await target('.')).json().path, root)
+  const launch = await app.inject({
+    method: 'POST', url: base + '/open-native', payload: { path }, headers, remoteAddress: '127.0.0.1',
+  })
+  assert.equal(launch.statusCode, 415)
+})

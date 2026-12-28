@@ -1,5 +1,5 @@
 ---
-source: 4f2b1d4388c3
+source: 4bd496b3657d
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -95,7 +95,9 @@ Chaque conversation a un dossier de sorties en dehors de tout dépôt, où l'age
 
 Un chemin de fichier cité par l'agent devient un lien : clique dessus pour ouvrir le fichier dans le panneau, où tu peux le lire, le copier, le modifier ou le télécharger. Quand le chemin porte une ligne (`src/app.ts:42`) ou une plage (`src/app.ts:42-60`), l'éditeur s'ouvre à cet endroit avec ces lignes sélectionnées. Survole un tel lien pour voir ces lignes sans ouvrir le panneau ; au téléphone, un appui affiche l'aperçu et son bouton ouvre l'éditeur. Une plage écrite seule sur sa ligne affiche ces lignes dans le fil, telles qu'à la fin du tour ; {{ui:code.excerpt.modified}} signale que le fichier a changé depuis, et {{ui:code.excerpt.live}} que le tour n'avait pas de capture (dossier hors Git) : les lignes viennent alors du fichier tel qu'il est maintenant. Les chemins du projet, de ses dossiers et du dossier de sorties s'ouvrent toujours. Les fichiers ailleurs sur la machine s'ouvrent aussi, sauf si un admin a désactivé {{ui:files.outside.title}} dans {{ui:settings.title}} › {{ui:settings.section.files}} ; l'agent connaît ce réglage et te le signale quand un fichier ne peut pas s'ouvrir.
 
-En local, clique sur un lien vers un PDF ou un document Word, PowerPoint ou Excel pour afficher {{ui:openWith.label}}. Appuie sur Entrée pour l’ouvrir dans {{ui:openWith.sillage}} ou choisis une application. Sur macOS, l’application par défaut arrive en tête de liste et tu peux aussi choisir {{ui:openWith.revealFinder}}. Windows propose {{ui:openWith.systemDefault}} et {{ui:openWith.reveal}}. Sous Linux, {{ui:openWith.systemDefault}} est disponible avec une session graphique et `xdg-open`. À distance, le lien ouvre directement le panneau.
+En local, clique sur un lien vers un PDF ou un document Word, PowerPoint ou Excel pour afficher {{ui:openWith.label}}. Appuie sur Entrée pour l’ouvrir dans {{ui:openWith.sillage}} ou choisis une application. Sur macOS, l’application par défaut arrive en tête de liste et tu peux aussi choisir {{ui:openWith.revealFinder}}. Windows propose {{ui:openWith.systemDefault}} et {{ui:native.revealExplorer}}. Sous Linux, {{ui:openWith.systemDefault}} est disponible avec une session graphique et `xdg-open`. À distance, le lien ouvre directement le panneau.
+
+Dans l’application Desktop, un lien vers un plugin Stream Deck ou une archive ZIP affiche le vrai nom du fichier. Choisis {{ui:native.open}} pour le confier à l’application associée à ce format ou [retrouve le fichier sur disque](files-editor-git.md#retrouver-un-fichier-sur-ton-ordinateur). Un lien vers un exécutable comme un `.exe` montre son emplacement sans le lancer. Un lien vers un dossier ouvre ce dossier.
 
 ## Garder ses conversations en ordre
 

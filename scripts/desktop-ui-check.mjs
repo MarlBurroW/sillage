@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -192,6 +192,68 @@ try {
     return response.json()
   }, workspace)
   assert.ok(project.id, `projet non créé : ${JSON.stringify(project)}`)
+  // Exercise the real sandboxed preload, scoped server lookup and main-process policy.
+  // Stop at the OS boundary: never launch an installer on a CI worker.
+  const plugin = 'Essai & Démo.streamDeckPlugin'
+  await writeFile(join(workspace, plugin), Buffer.from([80, 75, 0]))
+  await writeFile(join(workspace, 'run.exe'), 'test')
+  if (process.platform !== 'win32') {
+    await symlink(plugin, join(workspace, 'archive.zip'))
+    await writeFile(join(workspace, 'executable.zip'), 'test', { mode: 0o755 })
+  }
+  await app.evaluate(({ shell, dialog }, dir) => {
+    const calls = []
+    const { openPath, showItemInFolder } = shell
+    const { showOpenDialog, showMessageBox } = dialog
+    shell.openPath = async path => { calls.push(['open', path]); return '' }
+    shell.showItemInFolder = path => { calls.push(['show', path]) }
+    dialog.showOpenDialog = async (_window, options) => {
+      calls.push(['pick', options.defaultPath])
+      return { canceled: false, filePaths: [dir] }
+    }
+    dialog.showMessageBox = async () => { calls.push(['error']) }
+    globalThis.finishFileCheck = () => {
+      Object.assign(shell, { openPath, showItemInFolder })
+      Object.assign(dialog, { showOpenDialog, showMessageBox })
+      return calls
+    }
+  }, workspace)
+  const vanished = 'removed.zip'
+  await writeFile(join(workspace, vanished), 'test')
+  const known = await page.evaluate(async ({ id, vanished }) => {
+    const response = await fetch(`/api/projects/${id}/files/exist`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ desktop: true, paths: [vanished] }),
+    })
+    return response.json()
+  }, { id: project.id, vanished })
+  assert.deepEqual(known.files, [vanished])
+  await rm(join(workspace, vanished))
+  const results = await page.evaluate(async ({ id, plugin, workspace, vanished }) => {
+    const files = window.sillageDesktop.files
+    const base = `/api/projects/${id}`
+    return [
+      await files.chooseDirectory(workspace),
+      await files.perform({ action: 'open', base, path: plugin }),
+      await files.perform({ action: 'reveal', base, path: plugin }),
+      await files.perform({ action: 'open', base, path: 'run.exe' }),
+      await files.perform({ action: 'open', base, path: vanished }),
+      await files.perform({ action: 'open', base, path: 'archive.zip' }),
+      await files.perform({ action: 'open', base, path: 'executable.zip' }),
+      await files.perform({ action: 'open', base: '/api/invalid', path: plugin }),
+      await files.perform({ action: 'folder', path: workspace }),
+      await files.perform({ action: 'folder', path: workspace + '/run.exe' }),
+    ]
+  }, { id: project.id, plugin, workspace, vanished })
+  const fileCalls = await app.evaluate(() => globalThis.finishFileCheck())
+  const real = await realpath(workspace)
+  assert.deepEqual(results, [workspace, true, true, false, false, false, false, false, true, false])
+  assert.deepEqual(fileCalls, [
+    ['pick', workspace], ['open', join(real, plugin)],
+    process.platform === 'linux' ? ['open', real] : ['show', join(real, plugin)],
+    ['open', real], ['error'],
+  ])
+
   const input = process.platform === 'win32' ? 'Write-Output ("sillage-" + (40 + 2))\r' : 'echo sillage-$((40 + 2))\r'
   const terminal = await page.evaluate(
     async ({ projectId, input }) => {

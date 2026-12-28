@@ -139,7 +139,7 @@ export function FilesPane({ scope, title, folder, mark, onQuickOpen }: {
          * min-w-0 prevents flex content sizing from forcing editor width onto the panel instead of
          * scrolling internally.
          */}
-        <div className={cx('min-h-0 min-w-0 flex-1', treeOpen && '@max-[35rem]:invisible')}>
+        <div data-files-editor className={cx('min-h-0 min-w-0 flex-1', treeOpen && '@max-[35rem]:invisible')}>
           <EditorPane scope={scope} file={file} />
         </div>
       </div>

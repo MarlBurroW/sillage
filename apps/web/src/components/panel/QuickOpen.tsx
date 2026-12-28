@@ -1,5 +1,6 @@
+import { desktopFiles, revealLabel, showOnDisk } from '../../lib/native-open'
 import { focusEditorFile } from '../../lib/editor-focus'
-import { Loader, Search, X } from 'lucide-react'
+import { FolderSearch, Loader, Search, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useEditorDraftPaths } from '../../lib/editor-documents'
 import { useEditorTabs } from '../../lib/editor-tabs'
@@ -48,6 +49,7 @@ export function QuickOpen({ scope, workspaceLabel, open, onOpenChange, onSelect 
     ? settled === trimmed ? (result.data?.entries ?? []).filter((entry) => !entry.isDirectory).map((entry) => entry.path) : []
     : recent.filter((path) => path.toLowerCase().includes(trimmed.toLowerCase()))
   const index = Math.min(active, Math.max(entries.length - 1, 0))
+  const highlighted = entries[index]
   const pending = searching && (settled !== trimmed || result.isPending)
 
   useEffect(() => {
@@ -101,6 +103,8 @@ export function QuickOpen({ scope, workspaceLabel, open, onOpenChange, onSelect 
       {pending ? <p role="status" className="flex items-center gap-2 px-4 pb-3 text-sm text-ink-faint"><Loader size={14} className="animate-spin" />{t('editor.quickOpen.loading')}</p>
         : searching && result.isError ? <div role="alert" className="px-4 pb-3 text-sm sg-notice sg-notice-critical sg-notice-message">{t('editor.quickOpen.error')} <Button size="sm" variant="ghost" onClick={() => void result.refetch()}>{t('editor.retry')}</Button></div>
         : entries.length === 0 ? <p role="status" className="px-4 pb-3 text-sm text-ink-faint">{t(searching ? 'editor.quickOpen.empty' : 'editor.quickOpen.start')}</p> : null}
+      {desktopFiles() && highlighted ? <Button variant="ghost" size="sm" className="mx-2 self-start" icon={<FolderSearch size={14} />}
+        onClick={() => showOnDisk(highlighted, scope)}>{t(revealLabel())}</Button> : null}
       {/* The keys are for a keyboard; what the list leaves out is for everyone. */}
       <p className={cx('sg-sheet-end border-t border-line px-4 py-2 text-xs text-ink-faint', !(searching && result.data?.truncated) && 'pointer-coarse:hidden')}>{t(searching && result.data?.truncated ? 'editor.quickOpen.truncated' : 'editor.quickOpen.keys')}</p>
     </Sheet.Content>

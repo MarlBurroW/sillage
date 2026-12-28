@@ -1,5 +1,7 @@
 import type { CurrentUser } from '@sillage/protocol'
 import { useQueryClient } from '@tanstack/react-query'
+import { hasDraft } from './editor-documents'
+import { citedFile } from './file-links'
 import { requestReveal, type RevealTarget } from './editor-reveal'
 import { openTab, restoreTabs } from './editor-tabs'
 import { selectExplorerFolder } from './explorer-folders'
@@ -12,43 +14,54 @@ import { queryKeys } from './query-keys'
 export function useOpenPanelFile() {
   const client = useQueryClient()
   return (scope: WorkspaceScope, path: string, target?: RevealTarget | null) => {
+    const local = citedFile(scope, path).path
     const user = client.getQueryData<CurrentUser | null>(queryKeys.auth.me())
+    if (path !== local && !hasDraft(scope, path, user?.id)) path = local
     const { kind } = decodeScope(scope)
     if (user && (kind === 'project' || kind === 'conversation')) selectExplorerFolder(client, user.id, scope, null)
     // The panel may be closed or showing another folder when the link is clicked.
-    restoreTabs(scope)
+    restoreTabs(scope, user?.id)
     // Before the tab opens: the editor consumes the target once its file has loaded.
     if (target) requestReveal(scope, path, target)
     openTab(scope, path)
     setPanelTab('files')
     setPanelOpen(true)
-    const panel = document.querySelector<HTMLElement>('[data-panel="workspace"]')
-    // A phone shows one of the two whatever its width, on its side too.
-    if (window.matchMedia(PHONE_LAYOUT).matches || (panel && panel.clientWidth < 560)) setPanelTree(false, false)
+    if (window.matchMedia(PHONE_LAYOUT).matches) setPanelTree(false, false)
+    else revealEditor(scope)
   }
 }
 
-/** Palettes may close before the panel or its network-loaded file has appeared. */
+/** A palette also transfers keyboard focus to the file when its dialog closes. */
 export function focusEditorFile(scope: WorkspaceScope, path: string): void {
-  const focus = () => {
+  revealEditor(scope, path)
+}
+
+/** The panel may mount after the click. Only the files frame knows how much space the rail left. */
+function revealEditor(scope: WorkspaceScope, focusPath?: string): void {
+  const reveal = () => {
     const panel = document.querySelector<HTMLElement>('[data-panel="workspace"]')
-    if (panel?.dataset.filesScope !== scope) return false
+    if (panel?.dataset.filesScope !== scope || panel.inert) return false
+    if (window.matchMedia(PHONE_LAYOUT).matches) setPanelTree(false, false)
+    else {
+      const editor = panel.querySelector<HTMLElement>('[data-files-editor]')
+      if (!editor?.clientWidth) return false
+      if (getComputedStyle(editor).visibility === 'hidden') setPanelTree(false, false)
+    }
+    if (!focusPath) return true
     const file = Array.from(panel.querySelectorAll<HTMLElement>('[data-editor-file]'))
-      .find((node) => node.dataset.editorFile === path)
+      .find((node) => node.dataset.editorFile === focusPath)
     if (!file) return false
-    // The tree overlays narrow panels even on desktop; keyboard selection must expose the file.
-    if (panel.clientWidth < 560 || window.matchMedia(PHONE_LAYOUT).matches) setPanelTree(false, false)
     const target = file.querySelector<HTMLElement>('.cm-content') ?? file
     target.focus({ preventScroll: true })
     return document.activeElement === target
   }
-  if (focus()) return
+  if (reveal()) return
   const observer = new MutationObserver(() => {
-    if (!focus()) return
+    if (!reveal()) return
     observer.disconnect()
     clearTimeout(timer)
   })
   const timer = setTimeout(() => observer.disconnect(), 3000)
   // Visibility changes when the overlaid tree closes, after the editor's DOM already exists.
-  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'inert'] })
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'inert', 'data-files-scope'] })
 }

@@ -1,7 +1,7 @@
 import MarkdownIt from 'markdown-it'
 import { sessionReference, sessionReferenceRanges } from '@sillage/protocol'
 import type Token from 'markdown-it/lib/token.mjs'
-import { VIEWABLE_IMAGE_TYPES, cardReferenceRanges, isMockupPath } from '@sillage/protocol'
+import { desktopFileAction, VIEWABLE_IMAGE_TYPES, cardReferenceRanges, isMockupPath } from '@sillage/protocol'
 import { highlightRanges } from './composer-highlights'
 import { rawFileUrl } from './files-io'
 import type { WorkspaceScope } from './workspace-scope'
@@ -83,13 +83,13 @@ md.core.ruler.push('sg_task_lists', (state) => {
  * the editor.
  */
 const PATH_CANDIDATE = /^(?!-)(?!\w+:\/\/)[\w./@+-]{1,300}$/
-const PATH_CANDIDATE_WITH_SPACES = /^(?!-)(?!\w+:\/\/)(?! )[\w./@+ -]{1,300}(?<! )$/
+const PATH_CANDIDATE_WITH_SPACES = /^(?!-)(?!\w+:\/\/)(?! )[\p{L}\p{N}\p{M}_./@+ &()'-]{1,300}(?<! )$/u
 /** Location written after a path: `:42`, `:42:5` (grep, compilers) or the range `:42-60`. */
 const LINE_SUFFIX = /:(\d+)(?:-(\d+)|:(\d+))?$/
 /** GitHub's anchor form in link targets: `#L42` or `#L42-L60`. */
 const LINE_ANCHOR = /#L(\d+)(?:-L?(\d+))?$/
 const WINDOWS_ABSOLUTE = /^\/?[a-z]:[/\\](?![/\\])/i
-const WINDOWS_PATH_BODY = /^[\p{L}\p{N}\p{M}_ ./@+()'-]{1,300}$/u
+const WINDOWS_PATH_BODY = /^[\p{L}\p{N}\p{M}_ ./@+&()'-]{1,300}$/u
 
 /**
  * Line location written after a path, normalized to `42`, `42-60` or `42:5`, or null. The editor
@@ -111,7 +111,7 @@ export function lineSpec(content: string): string | null {
  * in link targets, where `%20` marks them deliberately; in a code span they mostly separate words
  * (`see foo.ts`), and each false candidate would cost a server lookup.
  */
-function pathCandidate(content: string, spaces = false): string | null {
+function pathCandidate(content: string, spaces = false, bareName = false): string | null {
   // Strip the written `./` prefix: the workspace expects a path relative to its root.
   let path = content.replace(LINE_SUFFIX, '').replace(/^\.\//, '')
   // Agents also write URL-shaped drive paths (/D:/...), which Windows cannot resolve as-is.
@@ -122,7 +122,7 @@ function pathCandidate(content: string, spaces = false): string | null {
   // A path with no separator or extension is a word: `useState`, `null`, `main`. This excludes
   // `Makefile` and `LICENSE` unless written with their directory; otherwise every backticked word
   // in a sentence would reach the server.
-  if (!path.includes('/') && !/\.\w{1,10}$/.test(path)) return null
+  if (!bareName && !path.includes('/') && !/\.\w{1,10}$/.test(path) && !desktopFileAction(path)) return null
   // A `.` or `..` segment leaves the workspace or identifies nothing within it.
   if (/(^|\/)\.\.?($|\/)/.test(path)) return null
   return path
@@ -144,7 +144,7 @@ const LOCAL_FILE_URL = /^file:(?:\/\/(?:localhost)?)?(?=\/)/i
  * to the neighboring screenshot rather than the workspace root. This matches GitHub and the
  * authoring agent's convention.
  */
-function pathTarget(target: string | null, base?: string): string | null {
+function pathTarget(target: string | null, base?: string, bareName = false): string | null {
   if (!target) return null
   // The line anchor goes before the scheme test: a bare `#L42` stays an in-page anchor.
   let decoded = decodeTarget(target).replace(/(.)#L\d+(?:-L?\d+)?$/, '$1')
@@ -154,7 +154,7 @@ function pathTarget(target: string | null, base?: string): string | null {
     if (joined === null) return null
     decoded = joined
   }
-  return pathCandidate(decoded, true)
+  return pathCandidate(decoded, true, bareName)
 }
 
 /** Link target as written on disk: no `file:` prefix nor percent-encoding. */
@@ -259,7 +259,7 @@ function markFilePaths(md: MarkdownIt): void {
 
         if (child.type === 'link_open') {
           const href = child.attrGet('href')
-          const path = pathTarget(href, env.base)
+          const path = pathTarget(href, env.base, env.folderLinks)
           // As for images: an unusable `file:` target renders as text rather than as a link.
           const dropped = !path && !!href && FILE_URL.test(href)
           if (!path && !dropped) continue
@@ -524,7 +524,9 @@ interface MarkdownEnv {
   origin?: string
   /** Potential paths encountered, to submit to the server. */
   candidates?: Set<string>
-  /** Paths the server confirmed as files. */
+  /** A link to a top-level folder like [Build](dist) may be a bare name. Code spans still require a path. */
+  folderLinks?: boolean
+  /** Paths the server confirmed as files or local Desktop folders. */
   knownFiles?: Set<string>
   /**
    * Scope of these paths, used to build image read URLs. Absent outside conversations: disk images

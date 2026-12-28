@@ -137,6 +137,10 @@ export interface DesktopStartupColors {
 
 /** The preload exposes this narrow API as window.sillageDesktop. */
 export interface DesktopBridge {
+  files?: {
+    chooseDirectory(initialPath: string): Promise<string | null>
+    perform(request: import('./desktop-files.js').DesktopFileRequest): Promise<boolean>
+  }
   window?: {
     platform: 'darwin' | 'win32' | 'linux'
     /** Opens the application menu, at this point of the page (CSS pixels) or else at the pointer. */

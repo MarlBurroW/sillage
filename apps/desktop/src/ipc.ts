@@ -8,6 +8,8 @@ export const UPDATE_CHANNELS = {
   changed: 'sillage:updates:changed',
 } as const
 
+export const FILE_CHANNELS = { choose: 'sillage:files:choose', perform: 'sillage:files:perform' } as const
+
 export const WINDOW_CHANNELS = {
   menu: 'sillage:window:menu',
   colors: 'sillage:window:colors',

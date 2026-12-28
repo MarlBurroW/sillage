@@ -2,7 +2,7 @@ import { isUtf8 } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { constants, createReadStream } from 'node:fs'
 import { open, readFile, realpath, stat, writeFile } from 'node:fs/promises'
-import { basename, extname, isAbsolute, resolve } from 'node:path'
+import { basename, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import {
   MAX_EDITABLE_BYTES,
@@ -18,6 +18,7 @@ import {
   isNativeOpenPath,
   mockupQuerySchema,
   nativeOpenBodySchema,
+  type CheckedPathsDto,
   type FileContentDto,
   type NativeAppsDto,
 } from '@sillage/protocol'
@@ -141,13 +142,13 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
         throw new DomainError(
           'too_large',
           'File is {sizeKb} KB, above the {maxKb} KB limit, and will not be opened.',
-          { status: 413, params: { sizeKb: Math.round(info.size / 1024), maxKb: Math.round(MAX_EDITABLE_BYTES / 1024) } },
+          { status: 413, params: { sizeBytes: info.size, sizeKb: Math.round(info.size / 1024), maxKb: Math.round(MAX_EDITABLE_BYTES / 1024) } },
         )
       }
 
       const buffer = await readFile(absolute)
       if (buffer.subarray(0, SNIFF_BYTES).includes(0)) {
-        throw new DomainError('binary', 'Binary file, not editable as text.', { status: 415 })
+        throw new DomainError('binary', 'Binary file, not editable as text.', { status: 415, params: { sizeBytes: info.size } })
       }
 
       return {
@@ -177,28 +178,52 @@ export function registerFileRoutes(app: FastifyInstance, ctx: AppContext): void 
       return { fingerprint: info?.isFile() ? fingerprint(info.size, info.mtimeMs, absolute!) : null }
     })
 
+    const citedPath = (id: string, userId: string, path: string) => VIEWABLE_IMAGE_TYPES[extensionOf(path)]
+      ? readImage(id, userId, path)
+      : locate(id, userId, path, 'read')
+
     /** Filters candidate paths to files this scope opens (see `locate`). Conversations use this to make only working links clickable. Path-like syntax proves nothing: `text/plain`, `@sillage/protocol` and `fs/promises` all resemble paths, and broken links are worse than text. Uses `POST` for reads because lists fit poorly in URLs and form the client cache key. */
-    app.post(`${base}/files/exist`, async (request) => {
+    app.post(`${base}/files/exist`, async (request): Promise<CheckedPathsDto> => {
       const user = requireUser(request)
       const { id } = request.params as { id: string }
-      const { paths } = filesExistBodySchema.parse(request.body)
+      const { paths, desktop } = filesExistBodySchema.parse(request.body)
+      const details = desktop && isLocalRequest(request.raw.socket.remoteAddress, request.headers)
+      const root = details ? workspaceOf(id, user.id) : null
+      const directories: string[] = []
+      const aliases: [string, string][] = []
 
       const checked = await Promise.all(
         paths.map(async (path) => {
           let absolute
           try {
-            absolute = VIEWABLE_IMAGE_TYPES[extensionOf(path)]
-              ? await readImage(id, user.id, path)
-              : await locate(id, user.id, path, 'read')
+            absolute = await citedPath(id, user.id, path)
           } catch {
             return null
           }
           const info = await stat(absolute).catch(() => null)
+          if (root && info?.isDirectory()) directories.push(path)
+          if (root && info?.isFile()) {
+            // Use the tree's spelling for a citation inside this workspace. Other drives,
+            // attached folders and conversation outputs must keep their absolute paths.
+            const local = relative(root, absolute).split(sep).join('/')
+            if (local && local !== path && !local.startsWith('..') && !isAbsolute(local)) aliases.push([path, local])
+          }
           return info?.isFile() ? path : null
         }),
       )
 
-      return { files: checked.filter((path): path is string => path !== null) }
+      return { files: checked.filter((path): path is string => path !== null), ...(details ? { directories, aliases } : {}) }
+    })
+
+    // Read-only resolution for the trusted Electron main process. No new HTTP launch capability.
+    app.get(`${base}/files/native-target`, async (request) => {
+      const user = requireUser(request)
+      if (!isLocalRequest(request.raw.socket.remoteAddress, request.headers)) {
+        throw forbidden('not_local', 'Desktop applications only open from a browser on the machine running Sillage.')
+      }
+      const { id } = request.params as { id: string }
+      const { path } = parseQuery(filePathQuerySchema, request)
+      return { path: await citedPath(id, user.id, path) }
     })
 
     // Check the file handed to the OS, too. A link ending in .pdf can point to another file type.
