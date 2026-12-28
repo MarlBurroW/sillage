@@ -1,5 +1,5 @@
 ---
-source: 4bd496b3657d
+source: 854b2679a17f
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -92,6 +92,10 @@ Les images du fil s'ouvrent dans une visionneuse avec zoom, rotation, {{ui:image
 ### Les fichiers que l'agent produit pour toi
 
 Chaque conversation a un dossier de sorties en dehors de tout dépôt, où l'agent range ce qu'il produit pour toi et qui n'a pas sa place dans le projet : captures, rendus, exports, fichiers générés, rapports. Il vit aussi longtemps que la conversation. Une maquette HTML que l'agent y crée peut s'afficher en direct dans sa réponse : vois [les maquettes dans le fil](previews.md#voir-une-maquette-dans-le-fil).
+
+Quand l’agent affiche une image locale dans sa réponse, tu peux comparer les versions même s’il réutilise le même nom de fichier. Ouvre l’une ou l’autre des images pour revoir cette version, même après avoir rouvert la conversation. Un lien vers le fichier ouvre toujours la version actuelle.
+
+À la fin de chaque message de l’agent, Sillage conserve une copie des images du dossier de sorties, du dossier de travail et des worktrees liés (jusqu’à 20 Mio par image et 40 Mio au total par message). Sans copie, notamment pour les anciennes réponses et les fichiers situés ailleurs, le fil charge le fichier actuel s’il est disponible.
 
 Un chemin de fichier cité par l'agent devient un lien : clique dessus pour ouvrir le fichier dans le panneau, où tu peux le lire, le copier, le modifier ou le télécharger. Quand le chemin porte une ligne (`src/app.ts:42`) ou une plage (`src/app.ts:42-60`), l'éditeur s'ouvre à cet endroit avec ces lignes sélectionnées. Survole un tel lien pour voir ces lignes sans ouvrir le panneau ; au téléphone, un appui affiche l'aperçu et son bouton ouvre l'éditeur. Une plage écrite seule sur sa ligne affiche ces lignes dans le fil, telles qu'à la fin du tour ; {{ui:code.excerpt.modified}} signale que le fichier a changé depuis, et {{ui:code.excerpt.live}} que le tour n'avait pas de capture (dossier hors Git) : les lignes viennent alors du fichier tel qu'il est maintenant. Les chemins du projet, de ses dossiers et du dossier de sorties s'ouvrent toujours. Les fichiers ailleurs sur la machine s'ouvrent aussi, sauf si un admin a désactivé {{ui:files.outside.title}} dans {{ui:settings.title}} › {{ui:settings.section.files}} ; l'agent connaît ce réglage et te le signale quand un fichier ne peut pas s'ouvrir.
 

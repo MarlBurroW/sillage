@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type RefObject } from 'react'
 import type { MockupInsideMessage, MockupLeftMessage, MockupSizeMessage, MockupState, MockupThemeMessage } from '@sillage/protocol'
+import type { ImageVersion } from './files-io'
 import { GlanceContext } from './glance'
 
 /**
@@ -7,8 +8,8 @@ import { GlanceContext } from './glance'
  * `components/chat/MockupCard.tsx` presents them.
  */
 
-/** Message a mockup belongs to, whose copy of the file it shows. Null where HTML files stay links. */
-export const MockupMessageContext = createContext<{ id: string; writing: boolean } | null>(null)
+/** Agent message whose images and mockups get their own copies. Elsewhere HTML stays a link. */
+export const AgentMessageContext = createContext<ImageVersion | null>(null)
 
 export type Scheme = MockupThemeMessage['scheme']
 

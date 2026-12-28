@@ -7,6 +7,7 @@ import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { t } from './checks/harness.mjs'
 
 // Real Markdown, editor, file routes and SQLite: a file the agent made in the conversation's outputs
 // folder and a file outside every project open from their thread links, and the admin setting
@@ -201,6 +202,50 @@ try {
     else await slidesLink.click()
     await page.locator(`[data-editor-file="${slides}"]`).waitFor()
     assert.equal(await menu.count(), 0)
+
+    // A tall image must fit the file pane until opened, then zoom independently of the page.
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1200
+      canvas.height = 2400
+      canvas.getContext('2d').fillRect(0, 0, canvas.width, canvas.height)
+      return canvas.toDataURL().split(',')[1]
+    })
+    await writeFile(join(fixture.root, 'catalog.png'), Buffer.from(png, 'base64'))
+    await writeFile(join(fixture.root, 'catalog.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1200"/>')
+    for (const path of ['catalog.png', 'catalog.svg']) {
+      await page.evaluate(async (file) => (await import('/src/lib/editor-tabs.ts')).openTab('session', file, { preview: true }), path)
+      const pane = page.locator(`[data-editor-file="${path}"]`)
+      await pane.locator('img').first().evaluate((img) => img.decode())
+      const open = pane.getByRole('button', { name: t('image.open', { name: path }) })
+      assert.equal(await open.count(), 1)
+      const preview = await open.locator('img').boundingBox()
+      const bounds = await pane.boundingBox()
+      assert.ok(preview.width <= bounds.width && preview.height <= bounds.height)
+      assert.ok(Math.abs(preview.width / preview.height - (path.endsWith('.png') ? 0.5 : 2)) < 0.02)
+      if (width < 700) await open.tap()
+      else if (path.endsWith('.png')) await open.click()
+      else await open.press('Enter')
+      const dialog = page.getByRole('dialog', { name: path })
+      const stage = dialog.locator('[data-image-stage]')
+      const image = stage.locator('img')
+      await image.evaluate((img) => img.decode())
+      await stage.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
+      const initial = await image.boundingBox()
+      if (width < 700) {
+        await stage.tap()
+        await stage.tap()
+      } else {
+        await stage.hover()
+        await page.mouse.wheel(0, -100)
+      }
+      await page.waitForFunction((before) => document.querySelector('[data-image-stage] img').getBoundingClientRect().width > before * 1.05, initial.width)
+      if (width < 700) await dialog.getByRole('button', { name: t('image.close') }).tap()
+      else await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      await open.locator('img').waitFor()
+      assert.ok(await open.evaluate((el) => document.activeElement === el))
+    }
 
     // Setting off: the outside path stays text, the outputs file still opens.
     writeAppSettings(fixture.db, { outsideFiles: false })

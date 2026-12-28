@@ -38,6 +38,7 @@ export const CHECKS = {
   'test:outputs-files-ui': { tier: 'local' },
   'test:desktop-files-ui': { tier: 'local' },
   'test:local-images-ui': { tier: 'local' },
+  'test:message-images-ui': { tier: 'local' },
   'test:api-mcp-ui': { tier: 'local' },
   'test:api-projects-ui': { tier: 'local' },
   'test:agent-tools-ui': { tier: 'local' },

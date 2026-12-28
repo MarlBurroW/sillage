@@ -1,5 +1,5 @@
 ---
-source: 05b71798fc22
+source: f66ea04662b0
 title: Parcourir les fichiers, éditer le code et relire les changements Git
 nav: Fichiers, éditeur et Git
 summary: Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.
@@ -49,6 +49,7 @@ Clique sur un fichier pour l’ouvrir dans un onglet de l’éditeur. {{ui:edito
 - **Enregistre** avec {{ui:editor.save}} ou <kbd>Ctrl</kbd> + <kbd>S</kbd>. Un point sur l’onglet marque les changements non enregistrés.
 - **Cherche et remplace** avec {{ui:editor.find}} ; {{ui:editor.wrap}} replie les longues lignes ; la position en bas ouvre {{ui:editor.goToLine}}.
 - Les fichiers Markdown et SVG basculent entre {{ui:editor.view.preview}} et {{ui:editor.view.source}}. Les images, PDF, sons, vidéos et modèles 3D s’ouvrent dans une visionneuse.
+- Pour agrandir une image, y compris un SVG, clique ou appuie sur son aperçu. Zoome avec la molette ou en écartant deux doigts, puis fais glisser l’image pour te déplacer. Sur ordinateur, **1:1** affiche la taille réelle.
 - Un fichier qui n’est pas du texte UTF-8 s’ouvre en lecture seule, pour que ses caractères ne soient pas altérés.
 
 ### Il suit l’agent

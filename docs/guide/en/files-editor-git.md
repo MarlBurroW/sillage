@@ -48,6 +48,7 @@ Click a file to open it in a tab of the editor. {{ui:editor.tabs.open}} lists th
 - **Save** with {{ui:editor.save}} or <kbd>Ctrl</kbd> + <kbd>S</kbd>. A dot on the tab marks unsaved changes.
 - **Find and replace** with {{ui:editor.find}}; {{ui:editor.wrap}} wraps long lines; the position at the bottom opens {{ui:editor.goToLine}}.
 - Markdown and SVG files toggle between {{ui:editor.view.preview}} and {{ui:editor.view.source}}. Images, PDFs, audio, video and 3D models open in a viewer.
+- Click or tap an image preview, including an SVG, to open it full screen. Zoom with the mouse wheel or by spreading two fingers, then drag to pan. On a computer, **1:1** shows the image at actual size.
 - A file that is not UTF-8 text opens read-only so its characters are not altered.
 
 ### It follows the agent

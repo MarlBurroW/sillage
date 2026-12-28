@@ -1514,6 +1514,11 @@ export const OPENABLE_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'obj', 'fbx', '
 
 export const filePathQuerySchema = z.object({ path: z.string().min(1).max(1024) })
 
+/** A message selects its own copy of an inline image. Panel reads stay live. */
+export const rawFileQuerySchema = filePathQuerySchema.extend({
+  message: z.string().max(1024).optional(),
+})
+
 /** HTML mockup shown by a message: `message` selects the copy taken with it. */
 export const mockupQuerySchema = filePathQuerySchema.extend({
   message: z.string().max(256).optional(),

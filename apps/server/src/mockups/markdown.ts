@@ -1,10 +1,25 @@
-import { isMockupPath } from '@sillage/protocol'
+import MarkdownIt from 'markdown-it'
+import { isMockupPath, isViewableImage, pathTarget } from '@sillage/protocol'
 
-/**
- * Markdown images naming an HTML file, which the thread shows live. Found with a pattern rather
- * than a Markdown parser, so an example inside a code block matches too: freezing a file nobody
- * displays is harmless, and an export naming that example instead of quoting it nearly so.
- */
+const markdown = new MarkdownIt({ html: false })
+const validateLink = markdown.validateLink
+markdown.validateLink = url => /^file:/i.test(url.trim()) || validateLink(url)
+
+/** Use real Markdown tokens: reference links count, examples in code must never cause a copy. */
+export function messageFileTargets(text: string): string[] {
+  if (!text.includes('![')) return []
+  const found = new Set<string>()
+  for (const token of markdown.parse(text, {})) {
+    for (const child of token.children ?? []) {
+      if (child.type !== 'image') continue
+      const path = pathTarget(child.attrGet('src'))
+      if (path && (isMockupPath(path) || isViewableImage(path))) found.add(path)
+    }
+  }
+  return [...found]
+}
+
+// Export redaction replaces the original markup, including examples inside code blocks.
 const IMAGE = /!\[([^\]\n]*)\]\(\s*(?:<([^>\n]+)>|([^)\s]+))[^)\n]*\)/g
 /** A remote page is not a mockup: the thread leaves it as it is. */
 const REMOTE = /^(?:[a-z][a-z\d+.-]+:|\/\/)/i
@@ -18,15 +33,6 @@ function mockupPath(target: string): string | null {
     // Not percent-encoded: the target as written.
   }
   return isMockupPath(path) && !REMOTE.test(path) ? path : null
-}
-
-export function mockupTargets(text: string): string[] {
-  const found = new Set<string>()
-  for (const [, , bracketed, bare] of text.matchAll(IMAGE)) {
-    const path = mockupPath(bracketed ?? bare ?? '')
-    if (path) found.add(path)
-  }
-  return [...found]
 }
 
 export function replaceMockups(text: string, replacement: (label: string) => string): string {

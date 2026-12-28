@@ -1,10 +1,12 @@
 import { readFile, stat } from 'node:fs/promises'
 import { eq, and, sql } from 'drizzle-orm'
 import { attachments, events, type Db } from '@sillage/db'
-import { EXPORT_MAX_BYTES } from '@sillage/protocol'
+import { EXPORT_MAX_BYTES, isViewableImage, pathTarget } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
 import { badRequest } from '../errors.js'
 import { conversationWorkspace } from '../workspace.js'
+import { conversationOutputsRoot } from '../conversations/outputs.js'
+import { MessageFileStore } from '../mockups/store.js'
 import { workspaceImagePath } from '../workspace-images.js'
 import type { ExportImage } from './source.js'
 
@@ -18,7 +20,7 @@ function rasterType(buffer: Buffer): string | null {
   return null
 }
 
-export async function freezeImage(db: Db, log: EventLog, conversationId: string, userId: string, image: ExportImage, outputsRoot: string): Promise<string> {
+export async function freezeImage(db: Db, log: EventLog, conversationId: string, userId: string, image: ExportImage, dataDir: string): Promise<string> {
   if (image.data) return image.data
   if (!image.available) throw badRequest('export_image_missing', 'Image unavailable.')
   let source = image.source, buffer: Buffer
@@ -48,7 +50,11 @@ export async function freezeImage(db: Db, log: EventLog, conversationId: string,
         source = url.searchParams.get('path') ?? ''
       }
       try {
-        file = await workspaceImagePath(db, conversationWorkspace(db, conversationId, userId), conversationId, userId, decodeURI(source), outputsRoot)
+        // Export the iteration the reader selected, including after the original was overwritten.
+        const path = pathTarget(source)
+        const frozen = image.messageId && path && isViewableImage(path)
+          ? new MessageFileStore(db, dataDir).frozen(conversationId, userId, image.messageId, path) : null
+        file = frozen ?? await workspaceImagePath(db, conversationWorkspace(db, conversationId, userId), conversationId, userId, decodeURI(source), conversationOutputsRoot(dataDir))
       } catch { throw badRequest('export_image_missing', 'Image unavailable.') }
     }
     const info = file && await stat(file).catch(() => null)

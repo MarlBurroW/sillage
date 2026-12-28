@@ -74,7 +74,7 @@ export interface ConversationRoots {
    * uploads. Absent in tests that never touch it.
    */
   outputs?: string
-  /** HTML mockups copied with their messages (`mockups/store.ts`), one folder per conversation too. */
+  /** Images and HTML mockups copied with their messages (`mockups/store.ts`), one folder per conversation too. */
   mockups?: string
   /** What agents' browsers saved (`browser/manager.ts`), likewise. */
   browserOutput?: string

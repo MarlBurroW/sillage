@@ -81,7 +81,11 @@ The periodic cleanup removes expired, revoked and orphaned files.
   what agents write to disk and compare an unsaved draft with the disk version.
   Images that agents read or produce open in a viewer with zoom, rotation, copy and
   download. Markdown images also resolve in worktrees linked after the conversation
-  started. Each conversation has an outputs folder outside every repository
+  started. The journal keeps a copy of local Markdown images when an agent finishes
+  a message, so replacing a file preserves earlier iterations in the thread and exports.
+  The outputs folder, cwd and linked worktrees qualify, up to 20 MiB per image and
+  40 MiB per completion. Other images use the live file with a distinct URL per message.
+  Each conversation has an outputs folder outside every repository
   (`conversation-outputs/<id>` in the data directory, `$SILLAGE_OUTPUT_DIR` for its
   agent): screenshots, exports and generated files the agent makes for the user go
   there instead of into the project, and stay as long as the conversation. File paths
