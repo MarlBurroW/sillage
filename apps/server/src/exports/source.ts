@@ -9,7 +9,7 @@ import { badRequest } from '../errors.js'
 import { replaceMockups } from '../mockups/markdown.js'
 import { exportText } from './labels.js'
 
-export interface ExportImage { id: string; label: string; source: string; available: boolean; data?: string }
+export interface ExportImage { id: string; label: string; source: string; messageId?: string; available: boolean; data?: string }
 export interface ExportEntry {
   id: string
   kind: ExportItemDto['kind'] | 'gap'
@@ -100,8 +100,8 @@ function toEntry(item: ChatItem, locale: 'en' | 'fr', added: AddedAgents): Expor
   const text = (value: string, kind: ExportField['kind']) => {
     if (value.trim()) fields.push({ id: id + '.' + fields.length, kind, text: value, entryId: id })
   }
-  const image = (source: string, label: string) => {
-    images.push({ id: id + '.image.' + images.length, source, label,
+  const image = (source: string, label: string, messageId?: string) => {
+    images.push({ id: id + '.image.' + images.length, source, label, messageId,
       available: !/^(?:https?:|\/\/|blob:)/i.test(source) && !/\.svg(?:[?#]|$)/i.test(source) })
   }
   if (item.kind === 'message') {
@@ -112,7 +112,7 @@ function toEntry(item: ChatItem, locale: 'en' | 'fr', added: AddedAgents): Expor
         const shown = replaceMockups(messageText(block.text, item.role, added), (label) => `*${exportText(locale)('export.page.mockup')}${label ? ` · ${label}` : ''}*`)
         text(shown, 'message')
         for (const token of markdown.parse(shown, {})) for (const child of token.children ?? []) {
-          if (child.type === 'image') image(child.attrGet('src') ?? '', child.content)
+          if (child.type === 'image') image(child.attrGet('src') ?? '', child.content, item.role === 'assistant' ? item.id : undefined)
         }
       }
       if (block.type === 'image') image(block.url, '')

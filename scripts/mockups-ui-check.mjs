@@ -12,7 +12,7 @@ import { chromium } from 'playwright'
 import { conversations, openDatabase, projects, users } from '../packages/db/src/index.ts'
 import { conversationOutputsRoot, ensureConversationOutputsDir } from '../apps/server/src/conversations/outputs.ts'
 import { EventLog } from '../apps/server/src/events/event-log.ts'
-import { MockupStore } from '../apps/server/src/mockups/store.ts'
+import { MessageFileStore } from '../apps/server/src/mockups/store.ts'
 import { unnoticedTurn } from './wall-turn.mjs'
 
 // HTML mockups in the thread, on the demo database with the real server, journal and frames: the
@@ -85,7 +85,7 @@ async function seedThreads(dataDir) {
   for (const [name, html] of Object.entries(PAGES)) await writeFile(join(outputs, `${name}.html`), html)
   await writeFile(join(outputs, 'gone.html'), PAGES.plain)
   const log = new EventLog(db)
-  const mockups = new MockupStore(db, dataDir)
+  const mockups = new MessageFileStore(db, dataDir)
   log.subscribeAll((entry) => mockups.observe(entry))
   let count = 0
   const say = (role, text, thread = id) => log.append(thread, { type: 'message.completed', messageId: `m${++count}`, role, blocks: [{ type: 'text', text }], parentToolCallId: null })

@@ -898,7 +898,7 @@ POST   .../entries                          { parent, name, kind } -> creates a 
 POST   .../entries/move                     { from, to } -> renames or moves
 DELETE .../entries                          { path }
 GET    .../file?path=                       file text content with disk fingerprint
-GET    .../file/raw                         raw content: images, PDF, audio/video (Range), 3D models
+GET    .../file/raw                         raw content: images, PDF, audio/video (Range), 3D models. Optional message selects a conversation image snapshot, falling back to the live file.
 PUT    .../file                             { path, content, fingerprint } -> 409 if disk changed
 GET    .../commits?limit=                   latest branch commits with references
 GET    .../commits/:hash/diff               what a commit changed

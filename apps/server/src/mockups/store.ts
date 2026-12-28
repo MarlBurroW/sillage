@@ -1,86 +1,105 @@
 import { createHash } from 'node:crypto'
 import { constants, copyFileSync, existsSync, mkdirSync, realpathSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { conversations, type Db } from '@sillage/db'
-import { MAX_MOCKUP_BYTES, type JournalEntry } from '@sillage/protocol'
+import { isMockupPath, MAX_ATTACHMENT_BYTES, MAX_MOCKUP_BYTES, type JournalEntry } from '@sillage/protocol'
 import { isUnder } from '../agents/paths.js'
+import { canReadConversation } from '../conversations/access.js'
 import { conversationOutputsDir, conversationOutputsRoot, outputsConversation } from '../conversations/outputs.js'
-import { resolveConversationCwd } from '../workspace.js'
-import { mockupTargets } from './markdown.js'
+import { conversationWorkspace, resolveConversationCwd, resolveInside } from '../workspace.js'
+import { linkedWorktreePaths } from '../worktrees/linked.js'
+import { messageFileTargets } from './markdown.js'
 
-/**
- * The version of each HTML mockup a message showed. Agents iterate by editing the same file, and
- * a thread reading it live would silently change the options discussed above. Checkpoints do not
- * help: they cover the repository, at the end of a turn, and mockups live in the outputs folder.
- * So each file is copied as its message completes, before the agent's next edit.
- */
+/** Keep the original directory and HTML keys: existing mockups and their cleanup still work. */
 export function mockupsRoot(dataDir: string): string {
   return join(dataDir, 'conversation-mockups')
 }
 
-export class MockupStore {
+/** A lexical path inside the folder is not enough: a symlink can lead outside it. */
+function inside(folder: string, path: string): { real: string; size: number } | null {
+  try {
+    const real = realpathSync(resolveInside(folder, path))
+    if (!isUnder(realpathSync(folder), real)) return null
+    const info = statSync(real)
+    return info.isFile() ? { real, size: info.size } : null
+  } catch {
+    return null
+  }
+}
+
+/** Images and HTML mockups as each message showed them, even if the agent edits the same file. */
+export class MessageFileStore {
   constructor(private readonly db: Db, private readonly dataDir: string) {}
 
-  /**
-   * Copies what a completed message shows. Synchronous on purpose: the agent may edit the file as
-   * soon as its message is out.
-   */
+  /** Synchronous on purpose: the agent may edit the file as soon as its message is out. */
   observe({ conversationId, event }: JournalEntry): void {
     if (event.type !== 'message.completed' || event.role !== 'assistant') return
-    const paths = event.blocks.flatMap((block) => block.type === 'text' && block.text.includes('.htm') ? mockupTargets(block.text) : [])
-    if (paths.length === 0) return
-    // A listener of the journal: nothing here may make an append fail.
     try {
-      this.freezeAll(conversationId, event.messageId, paths)
-    } catch {
-      // Conversation or folder gone since: nothing to keep.
-    }
-  }
-
-  private freezeAll(conversationId: string, messageId: string, paths: string[]): void {
-    const conversation = this.db.select().from(conversations).where(eq(conversations.id, conversationId)).get()
-    if (!conversation) return
-    const cwd = resolveConversationCwd(this.db, conversation)
-    const folders = [conversationOutputsDir(conversationOutputsRoot(this.dataDir), conversationId), cwd]
-    for (const path of paths) this.freeze(conversationId, messageId, resolve(cwd, path), folders)
-  }
-
-  /**
-   * Only files of the conversation's own folders: a copy is served to every reader of the
-   * conversation, so anything else keeps going through the checks made when it is displayed.
-   */
-  private freeze(conversationId: string, messageId: string, path: string, folders: string[]): void {
-    try {
-      const real = realpathSync(path)
-      // A workspace may contain the data directory: another conversation's files are still its own.
+      const text = event.blocks.filter(block => block.type === 'text').map(block => block.text).join('\n\n')
+      const paths = messageFileTargets(text)
+      if (!paths.length) return
+      const conversation = this.db.select().from(conversations).where(eq(conversations.id, conversationId)).get()
+      if (!conversation) return
+      const cwd = resolveConversationCwd(this.db, conversation)
       const outputs = conversationOutputsRoot(this.dataDir)
-      const source = outputsConversation(outputs, path) ?? (existsSync(outputs) ? outputsConversation(realpathSync(outputs), real) : null)
-      if (source !== null && source !== conversationId) return
-      if (!folders.some((folder) => existsSync(folder) && isUnder(realpathSync(folder), real))) return
-      const info = statSync(real)
-      if (!info.isFile() || info.size > MAX_MOCKUP_BYTES) return
-      mkdirSync(join(mockupsRoot(this.dataDir), conversationId), { recursive: true })
-      // A message may complete in several events: the first copy is the one its reader saw.
-      copyFileSync(real, this.copyPath(conversationId, messageId, path), constants.COPYFILE_EXCL)
+      const own = conversationOutputsDir(outputs, conversationId)
+      const realOutputs = existsSync(outputs) ? realpathSync(outputs) : outputs
+      let linked: string[] | undefined
+      // Bound synchronous image I/O on the journal thread. Excess files still get distinct live URLs.
+      let remaining = 2 * MAX_ATTACHMENT_BYTES
+      for (const path of paths) {
+        const html = isMockupPath(path)
+        const absolute = resolve(cwd, path)
+        const source = outputsConversation(outputs, absolute)
+        if (source && source !== conversationId) continue
+        let file = source ? inside(own, absolute) : inside(cwd, path)
+        if (!file && !source && !html && conversation.projectId) {
+          // As in workspaceImagePath, never guess between worktrees with the same relative file.
+          linked ??= linkedWorktreePaths(this.db, conversationId, conversation.projectId)
+          const matches = linked.map(root => inside(root, path)).filter(match => match !== null)
+          if (matches.length === 1) file = matches[0]!
+        }
+        if (!file) continue
+        const { real, size } = file
+        const owner = outputsConversation(realOutputs, real)
+        if (owner && owner !== conversationId) continue
+        try {
+          if (size > (html ? MAX_MOCKUP_BYTES : Math.min(MAX_ATTACHMENT_BYTES, remaining))) continue
+          mkdirSync(join(mockupsRoot(this.dataDir), conversationId), { recursive: true })
+          // Multiple completions can extend one message. Preserve the first copy of each file.
+          copyFileSync(real, this.copyPath(conversationId, event.messageId, html ? absolute : path),
+            constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE)
+          if (!html) remaining -= size
+        } catch {
+          // Missing, already copied or out of space: the route can still serve the current file.
+        }
+      }
     } catch {
-      // Missing file or copy already taken: the route then serves the current file, or says so.
+      // A listener must never make the journal append fail.
     }
   }
 
-  /** The copy taken with a message, or null when it has none. `path` is absolute. */
-  frozen(conversationId: string, messageId: string, path: string): string | null {
-    const file = this.copyPath(conversationId, messageId, path)
+  /** A fork may cite the original conversation's outputs, but only its readers can use its copies. */
+  frozen(conversationId: string, userId: string, messageId: string | undefined, path: string): string | null {
+    const cwd = conversationWorkspace(this.db, conversationId, userId)
+    if (!messageId) return null
+    const absolute = resolve(cwd, path)
+    const source = outputsConversation(conversationOutputsRoot(this.dataDir), absolute)
+    const owner = source ?? conversationId
     try {
+      if (owner !== conversationId && !canReadConversation(this.db, owner, userId)) return null
+      const file = this.copyPath(owner, messageId, isMockupPath(path) ? absolute : path)
       return statSync(file).isFile() ? file : null
     } catch {
       return null
     }
   }
 
-  /** Hashed name: message ids come from CLIs and paths from agents, neither is a safe file name. */
+  /** Neither CLI ids nor paths are safe file names. Relative image keys survive a change of cwd. */
   private copyPath(conversationId: string, messageId: string, path: string): string {
-    const name = createHash('sha256').update(messageId).update('\0').update(resolve(path)).digest('hex').slice(0, 40)
-    return join(mockupsRoot(this.dataDir), conversationId, `${name}.html`)
+    const key = isAbsolute(path) ? resolve(path) : path
+    const name = createHash('sha256').update(messageId).update('\0').update(key).digest('hex').slice(0, 40)
+    return join(mockupsRoot(this.dataDir), conversationId, name + (isMockupPath(path) ? '.html' : '.image'))
   }
 }

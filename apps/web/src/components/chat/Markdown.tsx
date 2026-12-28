@@ -15,7 +15,7 @@ import { useSessionReferencePortals } from './SessionReferencePortals'
 import { useSessionReferences } from '../../lib/session-references'
 import { MarkdownTable } from './MarkdownTable'
 import { MockupCard } from './MockupCard'
-import { MockupMessageContext } from '../../lib/mockups'
+import { AgentMessageContext } from '../../lib/mockups'
 import { desktopFiles, nativeApps, showOnDisk } from '../../lib/native-open'
 import { OpenWithMenu, type OpenWithRequest } from './OpenWithMenu'
 
@@ -44,12 +44,13 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
   const origin = window.location.origin
   const folderLinks = !!conversationId && !!desktopFiles()
   // Only an agent's message shows mockups: elsewhere an HTML file stays a link.
-  const mockups = useContext(MockupMessageContext) !== null && conversationId !== null
+  const imageVersion = useContext(AgentMessageContext) ?? undefined
+  const mockups = !!imageVersion && conversationId !== null
 
   // First pass collects cited paths without file links; its HTML displays while awaiting the server.
   const found = useMemo(
-    () => parseMarkdown(text, { scope: conversationId ?? undefined, base, cards, sessionIds, projectId: projectId ?? null, anyProject, origin, resources, mockups, folderLinks }),
-    [text, conversationId, base, cards, sessionIds, projectId, anyProject, origin, resources, mockups, folderLinks],
+    () => parseMarkdown(text, { scope: conversationId ?? undefined, base, cards, sessionIds, projectId: projectId ?? null, anyProject, origin, resources, mockups, imageVersion, folderLinks }),
+    [text, conversationId, base, cards, sessionIds, projectId, anyProject, origin, resources, mockups, imageVersion, folderLinks],
   )
   const known = useKnownFiles(found.candidates)
 
@@ -61,10 +62,10 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
   const segments = useMemo(
     () =>
       linkable
-        ? parseMarkdown(text, { knownFiles: known, scope: conversationId ?? undefined, base, cards, sessionIds, projectId: projectId ?? null, origin, resources, mockups, folderLinks })
+        ? parseMarkdown(text, { knownFiles: known, scope: conversationId ?? undefined, base, cards, sessionIds, projectId: projectId ?? null, origin, resources, mockups, imageVersion, folderLinks })
             .segments
         : found.segments,
-    [linkable, text, known, conversationId, base, cards, found.segments, sessionIds, projectId, origin, resources, mockups, folderLinks],
+    [linkable, text, known, conversationId, base, cards, found.segments, sessionIds, projectId, origin, resources, mockups, imageVersion, folderLinks],
   )
 
   const sessionRefs = useSessionReferencePortals({ root, segments, sessions, loading: loadingSessions })
@@ -127,7 +128,13 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
   return (
     // Listen on the whole container, not per segment: card references can occur inside separately
     // rendered table cells.
-    <div ref={root} className="sg-reading flex flex-col gap-3" {...combineHandlers(cardRefs.handlers, fileRefs.handlers)}>
+    <div ref={root} className="sg-reading flex flex-col gap-3" {...combineHandlers(cardRefs.handlers, fileRefs.handlers)}
+      onErrorCapture={({ target }) => {
+        // Match an unconfirmed file link: leave only the alt text if neither copy nor live file exists.
+        if (imageVersion && target instanceof HTMLImageElement) {
+          target.closest('button.sg-file-image[data-sg-path]')?.replaceWith(target.alt)
+        }
+      }}>
       {viewer && <ImageViewer images={viewer.images} initialIndex={viewer.index} onClose={() => setViewer(null)} />}
       {openWith && <OpenWithMenu request={openWith} onClose={() => setOpenWith(null)}
         onOpenInPanel={() => openPanelFile(openWith.scope, openWith.path, null)} />}

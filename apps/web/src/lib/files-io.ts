@@ -39,8 +39,12 @@ export function writeFile(
   })
 }
 
-export function rawFileUrl(scope: WorkspaceScope, path: string): string {
-  return `${workspaceApiBase(scope)}/file/raw?path=${encodeURIComponent(path)}`
+/** A draft and the finished message can have identical Markdown but different bytes on disk. */
+export interface ImageVersion { id: string; writing: boolean }
+
+export function rawFileUrl(scope: WorkspaceScope, path: string, message?: ImageVersion): string {
+  const version = message ? `&${message.writing ? 'draft' : 'message'}=${encodeURIComponent(message.id)}` : ''
+  return `${workspaceApiBase(scope)}/file/raw?path=${encodeURIComponent(path)}${version}`
 }
 
 /** Stream directly to the browser, including files too large for the editor. */

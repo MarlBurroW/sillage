@@ -9,7 +9,7 @@ import { formatBytes } from '../../lib/format'
 import { renderableBlocks, type MessageItem } from '../../lib/chat-fold'
 import type { MessageResources } from '../../lib/markdown'
 import { MessageMenuContext, useHeldMessage, type HeldMessage } from '../../lib/message-menu'
-import { MockupMessageContext } from '../../lib/mockups'
+import { AgentMessageContext } from '../../lib/mockups'
 import { isOutgoing } from '../../lib/outbox'
 import { formatDateTime, formatMoment } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
@@ -150,8 +150,9 @@ export const MessageBubble = memo(function MessageBubble({
     .join('\n\n')
   // What left with a user message beyond its text, tinted like the composer showed it.
   const resources = useMemo(() => messageResources(message.blocks), [message.blocks])
-  // Mockups it shows read the copy taken as it completed.
-  const mockupMessage = useMemo(() => ({ id: message.id, writing: !text }), [message.id, text])
+  // Images and HTML mockups switch from the live file to the copy taken on completion.
+  const writing = !text
+  const agentMessage = useMemo(() => ({ id: message.id, writing }), [message.id, writing])
   const images = blocks.filter((block) => block.type === 'image')
   const files = blocks.filter((block) => block.type === 'file')
 
@@ -251,9 +252,9 @@ export const MessageBubble = memo(function MessageBubble({
            * content serves as the target.
            */}
           <div {...held} className="sg-bubble min-w-0 rounded-lg">
-            <MockupMessageContext.Provider value={mockupMessage}>
+            <AgentMessageContext.Provider value={agentMessage}>
               <Markdown text={shown} />
-            </MockupMessageContext.Provider>
+            </AgentMessageContext.Provider>
           </div>
           {phone ? <PhoneMessageActions held={heldMessage} actions={actions} copyLabel={t('message.copy.agent')} />
             : <MessageFooter ts={message.ts} text={shown} label={t('message.copy.agent')} align="start" summarized={heldMessage.summarized} />}
