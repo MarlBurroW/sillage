@@ -6,13 +6,9 @@ import { agentLabel } from '../../lib/agent-identities'
 import { toggleConcentration, useConcentration } from '../../lib/concentration'
 import { useFeatures } from '../../lib/features'
 import { useTranslate } from '../../lib/i18n'
-import { CardRefContext } from '../../lib/card-refs'
-import type { OutgoingItem } from '../../lib/outbox'
 import { setPanelOpen, setPanelTab, usePanelOpen } from '../../lib/panel'
 import { usePhoneBack, useWaitingElsewhere } from '../../lib/phone-nav'
-import { THREAD_COLUMN } from '../../routes/conversation/ConversationThreadContent'
 import { AgentIcon } from '../AgentIcon'
-import { ChatThread } from '../chat/ChatThread'
 import { tourAnchor } from '../tour/anchors'
 import { Menu, MenuItem, Screen, ScreenButton, ScreenHeader, cx, useFinePointer } from '../ui'
 
@@ -30,7 +26,7 @@ export function DraftScreen({ title, place, note, projectId, agent, leaving, not
   projectId: string | undefined
   agent: AgentKind
   /** The first message, sent: the page is already that of its conversation. */
-  leaving: OutgoingItem | null
+  leaving: ReactNode
   /** Why the message cannot leave, or the agent may not answer it. */
   notice?: ReactNode
   /** What is left of the account's plan. */
@@ -84,14 +80,7 @@ export function DraftScreen({ title, place, note, projectId, agent, leaving, not
             </Menu>}
           </>}
         />
-        {leaving ? (
-          // A message longer than the screen shows its end, as the conversation opens on it.
-          <div className="draft-thread" ref={(node) => { if (node) node.scrollTop = node.scrollHeight }}>
-            <CardRefContext.Provider value={projectId ?? null}>
-              <div className={THREAD_COLUMN}><ChatThread rows={[{ kind: 'item', key: leaving.id, item: leaving }]} conversationId="" /></div>
-            </CardRefContext.Provider>
-          </div>
-        ) : (
+        {leaving ?? (
           <div className="draft-page">
             <div className="draft-mark">
               <span role="img" aria-label={agentLabel(agent)} key={agent}><AgentIcon agent={agent} size={52} /></span>

@@ -63,6 +63,9 @@ import { TopicSelect } from '../components/TopicSelect'
 import { ActionsLauncher } from '../components/actions/ActionsLauncher'
 import { PanelToggle } from '../components/panel/PanelToggle'
 import { DraftChips } from '../components/phone/DraftChips'
+import { CardRefContext } from '../lib/card-refs'
+import { THREAD_COLUMN } from './conversation/ConversationThreadContent'
+import { ChatThread } from '../components/chat/ChatThread'
 import { DraftScreen } from '../components/phone/DraftScreen'
 import { keepThread } from '../lib/cache-budget'
 import { lowerKeyboard, usePhoneLayout } from '../lib/viewport'
@@ -305,7 +308,7 @@ export function DraftConversationPage() {
   const draftKey = openedWith ? `new:${projectId ?? ''}:card:${openedWith.id}` : `new:${projectId ?? ''}`
   const voice = useVoiceTarget(draftKey)
   const queryClient = useQueryClient()
-  /** The first message while its conversation is being created: a phone shows it at once, where the conversation will have it. */
+  /** The first message while its conversation is being created: shown where the conversation will have it. */
   const [leaving, setLeaving] = useState<ReturnType<typeof outgoingRow> | null>(null)
 
   const send = async (
@@ -322,9 +325,9 @@ export function DraftConversationPage() {
     // server refuses disabled CLIs too; this only spares the round trip.
     if (selectedAvailability === undefined) throw new Error(t('agent.availability.pending'))
     const message = { id: clientMessageId, text, attachments, mentions, skills }
-    if (phone && !voice) {
+    if (!voice) {
       setLeaving(outgoingRow(message))
-      lowerKeyboard()
+      if (phone) lowerKeyboard()
     }
     const created = await createConversation.mutateAsync({
       agent,
@@ -433,6 +436,15 @@ export function DraftConversationPage() {
     </Suspense>
   ) : null
 
+  // A message longer than the screen shows its end, as the conversation opens on it.
+  const firstMessage = leaving ? (
+    <div className={phone ? 'draft-thread' : '@container/thread min-h-0 flex-1 overflow-y-auto'} ref={(node) => { if (node) node.scrollTop = node.scrollHeight }}>
+      <CardRefContext.Provider value={projectId ?? null}>
+        <div className={THREAD_COLUMN}><ChatThread rows={[{ kind: 'item', key: leaving.id, item: leaving }]} conversationId="" /></div>
+      </CardRefContext.Provider>
+    </div>
+  ) : null
+
   if (phone) {
     const title = t(projectId ? 'draft.title' : 'discussions.new')
     return (
@@ -442,7 +454,7 @@ export function DraftConversationPage() {
         note={simple ? t('draft.subtitle.simple') : undefined}
         projectId={projectId}
         agent={agent}
-        leaving={leaving}
+        leaving={firstMessage}
         notice={blocked ? <Banner>{blocked}</Banner> : selectedWarning}
         usage={simple || !usable ? null : <AccountGlance config={effective} onChange={setConfig} enabled={usable} />}
         voice={voiceMode}
@@ -549,7 +561,9 @@ export function DraftConversationPage() {
         {projectId ? <PanelToggle page className="-mr-1" /> : null}
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {firstMessage}
+      {/* Keep the composer mounted so a refusal restores the draft and its attachments. */}
+      <div hidden={leaving !== null} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex sg-conversation-width flex-col gap-4 px-4 py-6 md:py-10">
           <div className="mb-2 flex flex-col gap-1">
             <h1 className="text-xl font-semibold tracking-tight">{t(projectId ? 'draft.title' : 'discussions.new')}</h1>

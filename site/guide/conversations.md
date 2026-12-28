@@ -43,7 +43,7 @@ For Claude Code, OpenCode (2.x), Antigravity, Copilot and the [added agents](add
 Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. With the on-screen keyboard of a phone or a tablet, <kbd>Enter</kbd> adds a line and the button sends; pull the thread down or tap beside a message to put the keyboard away. While the agent works you can keep writing:
 
 - **Queue**: click **After this turn** or press <kbd>Enter</kbd>. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under **Message queue**.
-- **Steer**: click **Now** to send a message during the current turn. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click **Steer now, without waiting for the turn to end**.
+- **Steer**: click **Now** to send a message during the current turn. Your message appears in the thread right away, above the agent’s activity. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click **Steer now, without waiting for the turn to end**.
 - **Take back or remove**: on a queued message, **Edit: take it back into the composer** puts it back in the composer, and **Remove this message from the queue** drops it.
 - **Interrupt**: click **Stop** (the square to the left of the send controls below the message field). Your draft stays in the field.
 
@@ -53,7 +53,9 @@ After a restart, a message whose delivery could not be confirmed shows **Deliver
 
 The same happens when the CLI stops answering. If it has not taken a message after 5 minutes, start included, Sillage stops it, says so in the thread and keeps the message in the queue; the next message starts a fresh CLI. A steer not acknowledged within 90 seconds stays in the queue the same way, and the turn goes on.
 
-Your message shows in the thread at once. If the server cannot be reached, it reads **Will leave as soon as Sillage answers** and leaves by itself when Sillage is back within ten minutes; past that, or when it is refused, it reads **Not sent**, with **Send again** and **Discard this message**. If you are elsewhere by then, a notification says so and opens the conversation. What you have not sent yet stays in the composer when you close Sillage, on this device.
+Your message appears right away, even while Sillage creates the conversation or loads its history. If sending takes a moment, **Sending…** appears below the message. If creation fails, your first message and its attachments return to the composer.
+
+In an existing conversation, if the server cannot be reached, it reads **Will leave as soon as Sillage answers** and leaves by itself when Sillage is back within ten minutes; past that, or when it is refused, it reads **Not sent**, with **Send again** and **Discard this message**. If you are elsewhere by then, a notification says so and opens the conversation. What you have not sent yet stays in the composer when you close Sillage, on this device.
 
 Press <kbd>↑</kbd> in an empty composer to recall your earlier messages, <kbd>↓</kbd> to go forward. Writing in an archived conversation unarchives it.
 

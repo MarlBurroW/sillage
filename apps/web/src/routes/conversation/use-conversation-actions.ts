@@ -29,11 +29,13 @@ export function useConversationActions({
   conversationId,
   projectId,
   stream,
+  knownSeq,
   flushConfig,
 }: {
   conversationId: string | undefined
   projectId: string | null | undefined
   stream: ChatStream
+  knownSeq: number
   flushConfig: () => Promise<unknown>
 }) {
   const t = useTranslate()
@@ -125,24 +127,27 @@ export function useConversationActions({
   }, [conversationId, flushConfig, queryClient])
 
   /** What was on screen when a message was written, read by callbacks the composer keeps. */
-  const written = useRef(stream)
-  written.current = stream
+  const written = useRef({ stream, knownSeq })
+  written.current = { stream, knownSeq }
   /**
    * From the composer: the message is in the thread before anything is asked of the network, and
    * the field is free again. What becomes of it is told on the message itself (`lib/outbox`).
    */
   const write = useCallback((kind: OutgoingMessage['kind'], ...[text, , mentions, skills, id, , attachments = []]: Parameters<Submit>) => {
     if (!conversationId || projectId === undefined) return
-    const { state, status } = written.current
-    const busy = kind === 'steer' || state.turnRunning || status === 'running' || status === 'awaiting_input'
+    // Even before history loads, an earlier message with the same words cannot be this one.
+    const { stream: { state, status }, knownSeq: after } = written.current
+    // A steer belongs to this turn even while the CLI is acknowledging it. Only a regular
+    // send waits for the next turn, including one behind another message still on its way.
+    const queued = kind === 'send' && (state.turnRunning || status === 'running' || status === 'awaiting_input'
+      || outgoing(conversationId).some((row) => row.state !== 'failed'))
     // Desktop diagnostics split a slow send between settings and delivery: Windows reports of
     // seconds after Enter could not be located without it.
     const started = performance.now()
     let configMs = 0
     post(conversationId, {
-      id, kind, text, attachments, mentions, skills, after: state.lastSeq,
-      // Behind another still on its way, the server will queue it too.
-      place: busy || outgoing(conversationId).some((row) => row.state !== 'failed') ? 'queue' : 'thread',
+      id, kind, text, attachments, mentions, skills, after,
+      place: queued ? 'queue' : 'thread',
     }, {
       before: () => flushConfig().finally(() => { configMs = performance.now() - started }),
       sent: () => {

@@ -43,7 +43,7 @@ Pour Claude Code, OpenCode (2.x), Antigravity, Copilot et les [agents ajoutés](
 Appuie sur <kbd>Entrée</kbd> pour envoyer, <kbd>Maj</kbd> <kbd>Entrée</kbd> pour un retour à la ligne. Avec le clavier à l'écran d'un téléphone ou d'une tablette, <kbd>Entrée</kbd> ajoute une ligne et c'est le bouton qui envoie ; tire le fil vers le bas ou touche à côté d'un message pour ranger le clavier. Pendant que l'agent travaille, tu peux continuer à écrire :
 
 - **Mettre en file** : clique sur **Après le tour** ou appuie sur <kbd>Entrée</kbd>. Le message est gardé sur le serveur avec ses pièces jointes et livré à la fin du tour, même après un redémarrage. Il apparaît sous **File d’envoi**.
-- **Infléchir** : clique sur **Maintenant** pour envoyer ton message pendant le tour en cours. Quand ce bouton est disponible, tu peux aussi utiliser <kbd>⌘</kbd> <kbd>Entrée</kbd> sur Mac ou <kbd>Ctrl</kbd> <kbd>Entrée</kbd> ailleurs. Pour un message déjà en file, clique sur **Infléchir maintenant, sans attendre la fin du tour**.
+- **Infléchir** : clique sur **Maintenant** pour envoyer ton message pendant le tour en cours. Ta consigne apparaît tout de suite dans le fil, au-dessus de l’activité de l’agent. Quand ce bouton est disponible, tu peux aussi utiliser <kbd>⌘</kbd> <kbd>Entrée</kbd> sur Mac ou <kbd>Ctrl</kbd> <kbd>Entrée</kbd> ailleurs. Pour un message déjà en file, clique sur **Infléchir maintenant, sans attendre la fin du tour**.
 - **Reprendre ou retirer** : sur un message en file, **Modifier : le reprendre dans le composeur** le remet dans le composeur, et **Retirer ce message de la file** l'enlève.
 - **Interrompre** : sous le champ de saisie, clique sur **Arrêter** (le carré à gauche des boutons d’envoi). Tu gardes ton brouillon.
 
@@ -53,7 +53,9 @@ Après un redémarrage, un message dont la livraison n'a pas pu être confirmée
 
 Il en va de même quand le CLI ne répond plus. S'il n'a pas pris un message au bout de 5 minutes, démarrage compris, Sillage l'arrête, le signale dans le fil et garde le message dans la file ; le message suivant démarre un nouveau CLI. Un message envoyé en cours de tour sans accusé de réception sous 90 secondes reste lui aussi dans la file, et le tour continue.
 
-Ton message s'affiche tout de suite dans le fil. Si le serveur est injoignable, il porte **Partira dès que Sillage répondra** et part tout seul si Sillage revient dans les dix minutes ; au-delà, ou s'il est refusé, il porte **Non envoyé**, avec **Renvoyer** et **Abandonner ce message**. Si tu es ailleurs à ce moment-là, une notification te prévient et ouvre la conversation. Ce que tu n'as pas encore envoyé reste dans le composeur quand tu fermes Sillage, sur cet appareil.
+Ton message s'affiche tout de suite, même pendant la création de la conversation ou le chargement de son historique. Si l'envoi prend un peu de temps, **Envoi…** apparaît sous le message. Si la création échoue, tu retrouves ton premier message et ses pièces jointes dans le composeur.
+
+Dans une conversation existante, si le serveur est injoignable, ton message porte **Partira dès que Sillage répondra** et part tout seul si Sillage revient dans les dix minutes ; au-delà, ou s'il est refusé, il porte **Non envoyé**, avec **Renvoyer** et **Abandonner ce message**. Si tu es ailleurs à ce moment-là, une notification te prévient et ouvre la conversation. Ce que tu n'as pas encore envoyé reste dans le composeur quand tu fermes Sillage, sur cet appareil.
 
 Appuie sur <kbd>↑</kbd> dans un composeur vide pour rappeler tes messages précédents, <kbd>↓</kbd> pour avancer. Écrire dans une conversation archivée la désarchive.
 
