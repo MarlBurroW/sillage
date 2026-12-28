@@ -230,7 +230,7 @@ session lightened by the Settings › Storage rule (`storage/retention.ts`) lose
   adoption.
 - **Channels.** After the commit, `append` emits on the conversation's channel (the WebSocket hub)
   and on the cross-conversation one (`subscribeAll`: webhooks, usage-limit and restart resumes, the quota board,
-  mockups, worktree status).
+  message image and mockup copies, worktree status).
 - **Imports stay off the cross-conversation channel.** A Claude transcript import or resync and an
   adopted native session's history (`sessions/history-import.ts`, batches bounded by `IMPORT_BATCH`)
   go through `appendBatch`. Open tabs see them live. Cross-conversation listeners react to the
@@ -274,7 +274,7 @@ Desktop app sets it to `data/` in Electron's user-data folder and keeps `config.
 | `secret.key` | Key for what the database stores encrypted: secrets, git tokens, account credentials, MCP sign-ins (`secrets/cipher.ts`) | Beside the database, not in it, so a copy of the database alone does not reveal what it encrypts |
 | `attachments/` | Uploads, by year and month | Files never go into SQLite |
 | `journal-media/` | Journal images, once per content hash | Base64 images in tool results once made up half of a measured journal |
-| `conversation-outputs/`, `conversation-mockups/`, `conversation-exports/` | Files agents make for the user, the version of each HTML mockup a message showed, exports | |
+| `conversation-outputs/`, `conversation-mockups/`, `conversation-exports/` | Files agents make for the user, the version of each local image or HTML mockup a message showed, exports | |
 | `discussions/`, `worktrees/` | Working folders of personal discussions, benchmark runs and personal automations; git worktrees Sillage creates | Sessions outside projects still need a working directory |
 | `agents/` | npm prefix of the CLIs Sillage installs, and Antigravity's unpacked archives (`agents/antigravity/<version>`) | Survives container replacement on Docker's data volume |
 | `acp-agents/` | Agents installed from the ACP registry, one folder per installation, the empty folders their checks open sessions in, and the last registry read | A new version installs beside the one running sessions use |

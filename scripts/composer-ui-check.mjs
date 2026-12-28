@@ -5,6 +5,7 @@ import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { DEFAULT_CLI_OPTIONS } from '../packages/protocol/src/cli-settings.ts'
 
 // Real composer and save queue; mocked API, no CLI launched.
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url))
@@ -185,7 +186,7 @@ try {
     page.on('pageerror', (error) => errors.push(error.message))
     const stored = structuredClone(initial)
     // Account settings, including pinned bar: protocol default initially.
-    const account = { agentDefaults: {}, collapsedProjects: [], projectsDir: null, appearance: null, notifications: {}, composerLayout: { claude: ['model', 'effort'], codex: ['model', 'effort'], opencode: [], grok: [] }, voice: { language: null } }
+    const account = { agentDefaults: {}, cliOptions: DEFAULT_CLI_OPTIONS, collapsedProjects: [], projectsDir: null, appearance: null, notifications: {}, composerLayout: { claude: ['model', 'effort'], codex: ['model', 'effort'], opencode: [], grok: [] }, voice: { language: null } }
     const layouts = []
     const patches = []
     const messages = []

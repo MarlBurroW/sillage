@@ -43,7 +43,7 @@ For Claude Code, OpenCode (2.x), Antigravity, Copilot and the [added agents](add
 Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. With the on-screen keyboard of a phone or a tablet, <kbd>Enter</kbd> adds a line and the button sends; pull the thread down or tap beside a message to put the keyboard away. While the agent works you can keep writing:
 
 - **Queue**: click **After this turn** or press <kbd>Enter</kbd>. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under **Message queue**.
-- **Steer**: click **Now** to send a message during the current turn. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click **Steer now, without waiting for the turn to end**.
+- **Steer**: click **Now** to send a message during the current turn. Your message appears in the thread right away, above the agent’s activity. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click **Steer now, without waiting for the turn to end**.
 - **Take back or remove**: on a queued message, **Edit: take it back into the composer** puts it back in the composer, and **Remove this message from the queue** drops it.
 - **Interrupt**: click **Stop** (the square to the left of the send controls below the message field). Your draft stays in the field.
 
@@ -53,7 +53,9 @@ After a restart, a message whose delivery could not be confirmed shows **Deliver
 
 The same happens when the CLI stops answering. If it has not taken a message after 5 minutes, start included, Sillage stops it, says so in the thread and keeps the message in the queue; the next message starts a fresh CLI. A steer not acknowledged within 90 seconds stays in the queue the same way, and the turn goes on.
 
-Your message shows in the thread at once. If the server cannot be reached, it reads **Will leave as soon as Sillage answers** and leaves by itself when Sillage is back within ten minutes; past that, or when it is refused, it reads **Not sent**, with **Send again** and **Discard this message**. If you are elsewhere by then, a notification says so and opens the conversation. What you have not sent yet stays in the composer when you close Sillage, on this device.
+Your message appears right away, even while Sillage creates the conversation or loads its history. If sending takes a moment, **Sending…** appears below the message. If creation fails, your first message and its attachments return to the composer.
+
+In an existing conversation, if the server cannot be reached, it reads **Will leave as soon as Sillage answers** and leaves by itself when Sillage is back within ten minutes; past that, or when it is refused, it reads **Not sent**, with **Send again** and **Discard this message**. If you are elsewhere by then, a notification says so and opens the conversation. What you have not sent yet stays in the composer when you close Sillage, on this device.
 
 Press <kbd>↑</kbd> in an empty composer to recall your earlier messages, <kbd>↓</kbd> to go forward. Writing in an archived conversation unarchives it.
 
@@ -91,9 +93,15 @@ Images in the thread open in a viewer with zoom, rotation, **Copy image** and **
 
 Each conversation has an outputs folder outside every repository, where its agent puts what it makes for you that does not belong in the project: screenshots, renders, exports, generated files, reports. It lasts as long as the conversation. An HTML mockup the agent makes there can show live in its answer: see [mockups in the thread](previews.md#see-a-mockup-in-the-thread).
 
+When the agent shows a local image in a reply, you can compare versions even if it reuses the same filename. Open either image to see that version again, including after reopening the conversation. A file link still opens the current file.
+
+Sillage keeps copies from the outputs folder, the working directory and linked worktrees as the agent finishes each message (up to 20 MiB per image and 40 MiB in total per message). Where no copy exists, including for older replies and files elsewhere, the thread loads the current file if available.
+
 A file path the agent cites becomes a link: click it to open the file in the panel, where you can read, copy, edit or download it. When the path carries a line (`src/app.ts:42`) or a range (`src/app.ts:42-60`), the editor opens there with those lines selected. Hover such a link to preview those lines without opening the panel; on a phone, a tap shows the preview and its button opens the editor. A range written alone on its own line shows those lines in the thread, as they stood at the end of the turn; **Changed since** means the file has changed since, and **Current version** means the turn had no capture (a folder outside Git), so the lines come from the file as it is now. Paths in the project, its folders and the outputs folder always open. Files elsewhere on the machine open too, unless an admin turned off **Files outside projects** in **Settings** › **Files**; the agent knows that setting and tells you about it when a file cannot open.
 
-On a local desktop, click a PDF, Word, PowerPoint or Excel link to see **Open with**. Press Enter to open it in **Sillage (side panel)** or choose an application. On macOS, the default app comes first in the list of applications and you can also choose **Show in Finder**. Windows offers **Default application** and **Show in folder**. Linux offers **Default application** when a graphical session and `xdg-open` are available. When you connect remotely, the link opens directly in the panel.
+On a local desktop, click a PDF, Word, PowerPoint or Excel link to see **Open with**. Press Enter to open it in **Sillage (side panel)** or choose an application. On macOS, the default app comes first in the list of applications and you can also choose **Show in Finder**. Windows offers **Default application** and **Show in File Explorer**. Linux offers **Default application** when a graphical session and `xdg-open` are available. When you connect remotely, the link opens directly in the panel.
+
+In the Desktop app, a link to a Stream Deck plugin or a ZIP archive shows the actual file name. Choose **Open with default application** to hand it to the application associated with that format, or [find the file on disk](files-editor-git.md#find-a-file-on-your-computer). A link to an executable such as an `.exe` shows its location without running it. A folder link opens the folder.
 
 ## Keep your conversations tidy
 

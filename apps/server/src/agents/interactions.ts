@@ -35,6 +35,8 @@ export interface PermissionDetails {
   displayName?: string | null
   /** Why the CLI asks, when it says (`PermissionItem.reason`). */
   reason?: string | null
+  /** « Never ask » would have accepted it (`permission.requested`). */
+  neverAskOffer?: true
 }
 
 /** MCP elicitation information shown to users. */
@@ -118,6 +120,7 @@ export class PendingInteractions {
       description: details.description ?? null,
       displayName: details.displayName ?? null,
       ...(details.reason ? { reason: details.reason } : {}),
+      ...(details.neverAskOffer ? { neverAskOffer: true as const } : {}),
       suggestions: details.suggestions ?? PERMISSION_SUGGESTIONS,
       ...(details.exact ? { exact: true } : {}),
     })

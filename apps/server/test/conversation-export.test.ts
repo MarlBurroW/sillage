@@ -9,6 +9,7 @@ import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { acpAgents, conversations, conversationShares, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import { DEFAULT_CODEX_CONFIG, builtinAgentSchema, defaultConfigFor, exportOptionsSchema, formatSessionMessage, sillageEventSchema, type ExportDraftDto, type ExportField, type ExportOptions } from '@sillage/protocol'
+import { MessageFileStore } from '../src/mockups/store.js'
 import { EventLog } from '../src/events/event-log.js'
 import { ConversationExports } from '../src/exports/service.js'
 import { scanFields, maskFields } from '../src/exports/redaction.js'
@@ -257,6 +258,19 @@ test('selected images are frozen, require review, and cannot escape the workspac
   assert.ok(!html.includes('Changed after review'))
   assert.ok(!html.includes('escape.png'))
   assert.ok(!html.includes('attacker.example'))
+})
+
+test('exporting an agent image selects the message version even after another iteration', async t => {
+  const f = await fixture(t)
+  const store = new MessageFileStore(f.db, f.dir)
+  f.log.subscribeAll(entry => store.observe(entry))
+  const file = join(f.workspace, 'HA Deck.png')
+  await writeFile(file, Buffer.from(png, 'base64'))
+  f.message('one', 'assistant', '![Logo](<HA Deck.png>)')
+  await writeFile(file, 'overwritten')
+  const draft = await f.ready()
+  const image = f.service.items(draft.id, 'owner', 0, '').items[0]!.images[0]!
+  assert.equal(await f.service.image(draft.id, 'owner', image.id), 'data:image/png;base64,' + png)
 })
 
 test('a mockup leaves its name in an export: no path to review, no image to pick', async t => {

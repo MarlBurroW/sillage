@@ -22,6 +22,8 @@ A project ties a folder on the host to everything Sillage keeps around it: conve
    - {{ui:projects.create.mode.sample}} writes a small repository with tests that fail on purpose, to try an agent without risk.
 3. Fill in the form, then click the button at its foot ({{ui:projects.create.submit}} for a folder). Sillage opens a new conversation in the project; after a clone, {{ui:clone.done.open}} takes you there.
 
+In the Desktop app, {{ui:pathField.browse}} opens your system’s folder picker. Select the parent for a new project or clone, or the project folder itself for an existing project. You can also type a path. Cancelling leaves the field unchanged. A browser, including one connected to Desktop remotely, browses folders on the host through Sillage.
+
 ### New folder
 
 Give the {{ui:projects.create.name}}. The {{ui:projects.create.directory}} follows it until you edit it, and goes inside the {{ui:projects.create.parentDir}}, which Sillage remembers for the next project. The first time, it proposes `projects` in your home folder, and creates that folder if it does not exist yet. {{ui:projects.create.preview.label}} shows the final path.

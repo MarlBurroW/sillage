@@ -7,6 +7,7 @@ import { app } from 'electron'
  */
 const MESSAGES = {
   en: {
+    fileUnavailable: 'Could not open this location. Check that it still exists and is accessible.',
     diagnostics: 'Export Sillage diagnostics…',
     diagnosticsFailed: 'The diagnostic report could not be saved.',
     startFailed: 'Sillage could not start',
@@ -24,6 +25,7 @@ const MESSAGES = {
     quit: 'Quit',
   },
   fr: {
+    fileUnavailable: 'Impossible d’ouvrir cet emplacement. Vérifie qu’il existe encore et qu’il est accessible.',
     diagnostics: "Exporter le diagnostic Sillage…",
     diagnosticsFailed: "Le rapport de diagnostic n’a pas pu être enregistré.",
     startFailed: "Sillage n'a pas pu démarrer",

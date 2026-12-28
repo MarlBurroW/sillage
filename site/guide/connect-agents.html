@@ -190,11 +190,12 @@
 <p>When the host sign-in of Claude Code, Codex, Grok Build or Copilot expires, turns fail and the failed turn shows a sign-in button for administrators; other accounts are told to ask an administrator. The same button sits in the CLI's <span class="ui-path"><span class="ui">Accounts</span></span> tab. Use it as described above: idle conversations pick up the new sign-in at their next turn.</p>
 <p>For Claude, the <span class="ui-path"><span class="ui">Host CLI sign-in</span></span> row also shows the estimated expiry date, and warns before it: the date can be an estimate, and the sign-in may stop working up to three days earlier. Older CLI versions, API keys and environment tokens report no date. Administrators also get a notification as the date nears; its <span class="ui-path"><span class="ui">Sign in again</span></span> button opens the tab and starts the sign-in.</p>
 <h2 id="stop-claude-code-asking-in-allow-everything" data-alternate="empecher-claude-code-de-demander-en-tout-autoriser">Stop Claude Code asking in &quot;Allow everything&quot;<a class="anchor" href="#stop-claude-code-asking-in-allow-everything" aria-label="Link to this section">#</a></h2>
-<p>Even in <span class="ui-path"><span class="ui">Allow everything</span></span>, Claude Code asks before a removal it cannot verify: an <code>rm</code> on a variable that may be empty, an <code>rm ./*</code> after a <code>cd</code>, or a command it cannot read with certainty. The session waits until someone answers. To have Sillage accept these requests for you:</p>
-<ol>
-<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Claude Code</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">General</span></span>.</li>
-<li>Under <span class="ui-path"><span class="ui">Permissions</span></span>, turn on <span class="ui-path"><span class="ui">Never ask</span></span>.</li>
-</ol>
+<p>Even in <span class="ui-path"><span class="ui">Allow everything</span></span>, Claude Code asks before a removal it cannot verify: an <code>rm</code> on a variable that may be empty, an <code>rm ./*</code> after a <code>cd</code>, or a command it cannot read with certainty. The session waits until someone answers. To have Sillage accept these requests for you, press <span class="ui-path"><span class="ui ui-long">Allow and don’t ask again, in my “Allow everything” sessions</span></span> on such a request: it allows this one, turns the switch on for all your sessions in <span class="ui-path"><span class="ui">Allow everything</span></span>, and a message lets you undo it.</p>
+<p>You can also turn it on or off at any time:</p>
+<ul>
+<li>In the message field's settings, open <span class="ui-path"><span class="ui">Permissions</span></span>: with <span class="ui-path"><span class="ui">Allow everything</span></span> chosen, <span class="ui-path"><span class="ui">Never ask</span></span> is under the list.</li>
+<li>Or open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Claude Code</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">General</span></span> and find it under <span class="ui-path"><span class="ui">Permissions</span></span>. It is the same switch.</li>
+</ul>
 <blockquote>
 <p>This check is the last safety net against an <code>rm -rf $VAR/*</code> whose variable is empty, which would delete from the root of the disk. With the switch on, nothing stops that command.</p>
 </blockquote>

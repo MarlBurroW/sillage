@@ -311,6 +311,18 @@ export function claudeSettings(ctx: SettingsContext<ClaudeConfig>): SettingsMode
       // The only panel setting Claude Code cannot change live: entering or leaving allow-all
       // requires restart.
       notice: pendingNotice(ctx, (claude) => claude.permissionMode, permissionList),
+      // Someone still asked in full access looks here first, so the option that ends it is here too.
+      companion: {
+        value: 'bypassPermissions',
+        label: t('cliSettings.neverAsk.title'),
+        name: t('cliSettings.neverAsk.everywhere'),
+        detail: t('cliSettings.neverAsk.scope'),
+        hint: t('cliSettings.neverAsk.hint'),
+        checked: ctx.neverAsk.checked,
+        disabled: ctx.neverAsk.disabled,
+        error: ctx.neverAsk.error,
+        onChange: ctx.neverAsk.change,
+      },
     }),
     setting({
       key: 'budget',

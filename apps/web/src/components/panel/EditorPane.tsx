@@ -1,9 +1,13 @@
+import { formatBytes } from '../../lib/format'
+import { ShowOnDiskItem } from '../NativeFiles'
+import { desktopFiles, openOnDisk, revealLabel, showOnDisk } from '../../lib/native-open'
 import { PanelEmptyState } from './PanelEmptyState'
 import { Tooltip, TooltipButton } from '../ui/Tooltip'
-import { Check, Code2, Download, Ellipsis, Eye, FileDiff, FolderTree, Loader, MessageSquareQuote, MoreHorizontal, RotateCcw, Save, Search, WrapText, X } from 'lucide-react'
+import { AppWindow, FileBox, FolderSearch, Check, Code2, Download, Ellipsis, Eye, FileDiff, FolderTree, Loader, MessageSquareQuote, MoreHorizontal, RotateCcw, Save, Search, WrapText, X } from 'lucide-react'
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { lazyWithReload } from '../../lib/lazy-reload'
 import {
+  desktopFileAction,
   OPENABLE_MODEL_EXTENSIONS,
   VIEWABLE_DOCUMENT_TYPES,
   VIEWABLE_IMAGE_TYPES,
@@ -31,6 +35,7 @@ import { downloadFile, rawFileUrl } from '../../lib/files-io'
 import { useTranslate } from '../../lib/i18n'
 import { editorWrap, isMarkdownPath, isSvgPath, markdownView, svgView } from '../../lib/editor-preferences'
 import { wsClient } from '../../lib/ws-client'
+import { ImageGallery } from '../chat/ImageViewer'
 import { Markdown } from '../chat/Markdown'
 import { FileLinkContext } from '../../lib/file-links'
 import { setPanelTree } from '../../lib/panel'
@@ -61,7 +66,7 @@ export function EditorPane(props: EditorPaneProps) {
 
 function UserEditorPane({ userId, scope, file, onQuickOpen }: EditorPaneProps & { userId: string }) {
   const { paths, active, preview } = useEditorTabs(scope)
-  useEffect(() => restoreTabs(scope), [scope])
+  useEffect(() => restoreTabs(scope, userId), [scope, userId])
   const drafts = useEditorDraftPaths(userId, scope)
   const closedDrafts = drafts.filter((path) => !paths.includes(path))
   const t = useTranslate()
@@ -80,6 +85,7 @@ function UserEditorPane({ userId, scope, file, onQuickOpen }: EditorPaneProps & 
 
   const download = active ? { label: t(drafts.includes(active) ? 'editor.download.saved' : 'editor.download', { path: active }), run: () => downloadFile(scope, active) } : null
   const tabItems = <>
+    {active ? <ShowOnDiskItem path={active} scope={scope} /> : null}
     <MenuLabel>{t('editor.tabs.open')}</MenuLabel>
     <div className="max-h-60 max-w-[min(28rem,85vw)] overflow-auto">
       {paths.map((path) => <MenuItem key={path} icon={active === path ? <Check size={14} /> : undefined}
@@ -284,6 +290,34 @@ export function ActiveFile({ scope }: { scope: string }) {
   return user && active ? <FileView key={`${user.id}:${active}`} scope={scope} userId={user.id} path={active} /> : null
 }
 
+function ExternalFile({ scope, path, error }: { scope: string; path: string; error: { code?: string; sizeBytes?: number } }) {
+  const t = useTranslate()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const open = async () => {
+    setBusy(true)
+    setFailed(!await openOnDisk(scope, path))
+    setBusy(false)
+  }
+  return <div data-editor-file={path} tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 outline-none">
+    <PanelEmptyState>
+      <FileBox size={28} aria-hidden className="text-ink-faint" />
+      <div className="max-w-full">
+        <p className="break-all text-sm font-medium">{path.split(/[\\/]/).at(-1)}</p>
+        <p className="mt-1 text-xs text-ink-soft">{t(error.code === 'too_large' ? 'native.large' : 'native.unavailable')}
+          {error.sizeBytes !== undefined ? ` · ${formatBytes(error.sizeBytes)}` : null}
+        </p>
+      </div>
+      <div className="flex flex-wrap justify-center gap-2">
+        {desktopFileAction(path) === 'open' ? <Button size="sm" disabled={busy} icon={<AppWindow size={15} className="roomy:size-4" />} onClick={() => void open()}>{t('native.open')}</Button> : null}
+        <Button size="sm" variant="secondary" icon={<FolderSearch size={15} className="roomy:size-4" />} onClick={() => showOnDisk(path, scope)}>{t(revealLabel())}</Button>
+        <Button size="sm" variant="ghost" icon={<Download size={15} className="roomy:size-4" />} onClick={() => downloadFile(scope, path)}>{t('filetree.entry.download')}</Button>
+      </div>
+      {failed ? <Banner>{t('native.failed')}</Banner> : null}
+    </PanelEmptyState>
+  </div>
+}
+
 function FileView({ userId, scope, path }: { userId: string; scope: string; path: string }) {
   const inPhonePanel = usePhonePanel() !== null
   const editor = useRef<CodeEditorHandle>(null)
@@ -365,7 +399,7 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
 
   if (isImage) {
     return <div data-editor-file={path} tabIndex={-1} className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4 outline-none">
-      <img src={rawFileUrl(scope, path)} alt={path} className="max-h-full max-w-full object-contain" />
+      <FileImage src={rawFileUrl(scope, path)} path={path} />
     </div>
   }
   if (isDocument) return <iframe data-editor-file={path} src={rawFileUrl(scope, path)} title={path} className="min-h-0 min-w-0 flex-1 border-0 bg-canvas" />
@@ -379,10 +413,13 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
   }
 
   if (!file) {
+    if (desktopFiles() && !isSvg && (error?.code === 'binary' || error?.code === 'too_large')) {
+      return <ExternalFile path={path} scope={scope} error={error} />
+    }
     return error ? <div data-editor-file={path} tabIndex={-1} className="min-h-0 flex-1 overflow-auto p-3 outline-none">
       <Banner>{error.message}</Banner>
       {/* Too large to edit, an SVG still displays as an image. */}
-      {isSvg ? <img src={rawFileUrl(scope, path)} alt={path} className="mt-3 max-h-full max-w-full object-contain" /> : null}
+      {isSvg ? <div className="mt-3 h-full"><FileImage src={rawFileUrl(scope, path)} path={path} /></div> : null}
       <Button size="sm" variant="ghost" className="mt-2" disabled={loading} onClick={() => void load()}>{t('editor.retry')}</Button>
     </div> : <div className="flex min-h-0 flex-1 items-center justify-center text-ink-faint">
       <Loader size={20} className="animate-spin" aria-label={t('editor.loading')} />
@@ -489,6 +526,11 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
   )
 }
 
+function FileImage({ src, path }: { src: string; path: string }) {
+  return <ImageGallery images={[{ src, alt: path }]} buttonClassName="flex h-full min-w-0 items-center justify-center"
+    className="max-h-full max-w-full object-contain" />
+}
+
 /**
  * The draft rendered as an image, so the preview follows edits before they are saved. An `img`
  * never runs the scripts an SVG may carry.
@@ -501,6 +543,6 @@ function SvgPreview({ content, label }: { content: string; label: string }) {
     return () => URL.revokeObjectURL(next)
   }, [content])
   return <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
-    {url ? <img src={url} alt={label} className="max-h-full max-w-full object-contain" /> : null}
+    {url ? <FileImage src={url} path={label} /> : null}
   </div>
 }

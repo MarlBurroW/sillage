@@ -90,6 +90,12 @@ from the one Claude keeps when used alone.
 
 ## What differs from Sillage Server
 
+- **Local files.** The app window uses the system directory picker and can show files in
+  Explorer, Finder or their parent folder on Linux. Only this window has the Electron
+  file bridge. For workspace paths the main process asks the signed-in local server
+  for a read-only resolution through `GET <scope>/files/native-target`. The bridge
+  checks the requested and resolved formats before opening an external document.
+  A remote browser keeps the host directory picker in the web interface.
 - **No sign-in.** The app opens your session when it starts. Its server listens on
   `127.0.0.1` and serves only the app's window: no other page on the machine, opened
   in your browser or served by another program, can use your session.

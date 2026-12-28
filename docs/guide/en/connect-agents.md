@@ -96,10 +96,12 @@ For Claude, the {{ui:claudeAccounts.host.title}} row also shows the estimated ex
 
 ## Stop Claude Code asking in "Allow everything"
 
-Even in {{ui:composer.permission.bypass}}, Claude Code asks before a removal it cannot verify: an `rm` on a variable that may be empty, an `rm ./*` after a `cd`, or a command it cannot read with certainty. The session waits until someone answers. To have Sillage accept these requests for you:
+Even in {{ui:composer.permission.bypass}}, Claude Code asks before a removal it cannot verify: an `rm` on a variable that may be empty, an `rm ./*` after a `cd`, or a command it cannot read with certainty. The session waits until someone answers. To have Sillage accept these requests for you, press {{ui:permission.neverAsk.action}} on such a request: it allows this one, turns the switch on for all your sessions in {{ui:composer.permission.bypass}}, and a message lets you undo it.
 
-1. Open {{ui:settings.title > "Claude Code" > cliSettings.tab.general}}.
-2. Under {{ui:cliSettings.permissions.title}}, turn on {{ui:cliSettings.neverAsk.title}}.
+You can also turn it on or off at any time:
+
+- In the message field's settings, open {{ui:composer.setting.permission}}: with {{ui:composer.permission.bypass}} chosen, {{ui:cliSettings.neverAsk.title}} is under the list.
+- Or open {{ui:settings.title > "Claude Code" > cliSettings.tab.general}} and find it under {{ui:cliSettings.permissions.title}}. It is the same switch.
 
 > This check is the last safety net against an `rm -rf $VAR/*` whose variable is empty, which would delete from the root of the disk. With the switch on, nothing stops that command.
 

@@ -233,7 +233,7 @@ test('sending in a personal discussion invalidates the list keyed the way the qu
     const actions = render(client, () => {
       // No project: the query the conversation page's worktree board reads keys itself this way.
       useConversations(projectId ?? undefined)
-      return useConversationActions({ conversationId: 'c1', projectId, stream, flushConfig: async () => undefined })
+      return useConversationActions({ conversationId: 'c1', projectId, stream, knownSeq: 0, flushConfig: async () => undefined })
     })
     await actions.send('hello', [], [], [], 'm1')
     // The outbox delivers behind: the composer does not wait for it.

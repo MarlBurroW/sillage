@@ -90,7 +90,7 @@ import { BackgroundJobs } from './lifecycle/background-jobs.js'
 import { LifecycleRegistry, stopStep, type Lifecycle } from './lifecycle/registry.js'
 import { takeHeapReport, watchHeap } from './instance/heap.js'
 import { conversationOutputsRoot, migrateLegacyOutputsRoot } from './conversations/outputs.js'
-import { MockupStore, mockupsRoot } from './mockups/store.js'
+import { MessageFileStore, mockupsRoot } from './mockups/store.js'
 import { createSkillLibrary, type SkillLibraryServices } from './skill-library/create.js'
 
 /**
@@ -150,7 +150,7 @@ export interface Services {
   /** Dev-server previews on their own loopback listener: null on Desktop, which opens ports directly. */
   previews: PreviewService | null
   attachments: AttachmentStore
-  mockups: MockupStore
+  mockups: MessageFileStore
   terminals: TerminalManager
   actions: ActionRunner
   webhooks: WebhookService
@@ -323,7 +323,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   // none and opens the servers' ports directly.
   const previews = instanceCapabilities(INSTANCE_PROFILE).previewProxy ? new PreviewService(db, config) : null
   new SessionDoings(log, events)
-  const mockups = new MockupStore(db, config.paths.data)
+  const mockups = new MessageFileStore(db, config.paths.data)
   log.subscribeAll((entry) => mockups.observe(entry))
   // A terminal's bell while nobody watches it.
   const terminalLog = child('terminals')

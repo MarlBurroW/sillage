@@ -1514,6 +1514,11 @@ export const OPENABLE_MODEL_EXTENSIONS = new Set(['glb', 'gltf', 'obj', 'fbx', '
 
 export const filePathQuerySchema = z.object({ path: z.string().min(1).max(1024) })
 
+/** A message selects its own copy of an inline image. Panel reads stay live. */
+export const rawFileQuerySchema = filePathQuerySchema.extend({
+  message: z.string().max(1024).optional(),
+})
+
 /** HTML mockup shown by a message: `message` selects the copy taken with it. */
 export const mockupQuerySchema = filePathQuerySchema.extend({
   message: z.string().max(256).optional(),
@@ -1528,8 +1533,17 @@ export const mockupQuerySchema = filePathQuerySchema.extend({
  * `MAX_RESULTS` for the same reason.
  */
 export const filesExistBodySchema = z.object({
+  /** Also resolve folder links and editor tab names for the local Desktop window. */
+  desktop: z.boolean().optional(),
   paths: z.array(z.string().min(1).max(1024)).max(50),
 })
+
+export interface CheckedPathsDto {
+  files: string[]
+  directories?: string[]
+  /** Pairs of the cited name and its editor path, relative to this workspace. */
+  aliases?: [string, string][]
+}
 
 /**
  * Office documents and PDFs the user may rather read in a desktop application than in the panel:

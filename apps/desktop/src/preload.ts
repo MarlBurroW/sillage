@@ -1,11 +1,15 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { DesktopBridge, DesktopUpdateState } from '@sillage/protocol'
-import { DIAGNOSTIC_CHANNELS, REMOTE_ACCESS_CHANNELS, UPDATE_CHANNELS, WINDOW_CHANNELS } from './ipc'
+import { FILE_CHANNELS, DIAGNOSTIC_CHANNELS, REMOTE_ACCESS_CHANNELS, UPDATE_CHANNELS, WINDOW_CHANNELS } from './ipc'
 
 /**
- * Expose update actions without giving the sandboxed renderer access to Node or IPC.
+ * Expose native actions without giving the sandboxed renderer access to Node or IPC.
  */
 const bridge: DesktopBridge = {
+  files: {
+    chooseDirectory: (initialPath) => ipcRenderer.invoke(FILE_CHANNELS.choose, initialPath) as Promise<string | null>,
+    perform: (request) => ipcRenderer.invoke(FILE_CHANNELS.perform, request) as Promise<boolean>,
+  },
   window: {
     platform: process.platform as 'darwin' | 'win32' | 'linux',
     menu: (at) => ipcRenderer.invoke(WINDOW_CHANNELS.menu, at) as Promise<void>,

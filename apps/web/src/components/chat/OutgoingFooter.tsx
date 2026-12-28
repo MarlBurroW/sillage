@@ -13,17 +13,16 @@ export function OutgoingFooter({ id, align = 'end' }: { id: string; align?: 'sta
   const t = useTranslate()
   const found = useOutgoing(id)
   const reachable = useReachable()
-  if (!found) return null
-  const { conversationId, message } = found
-  const { state, error } = message
 
   // A request without an answer takes a minute to fail, where the lost connection is known at once.
-  if (state === 'sent' || (state === 'sending' && reachable)) {
+  // The first message has no outbox entry until creation gives it a conversation ID.
+  if (!found || found.message.state === 'sent' || (found.message.state === 'sending' && reachable)) {
     return <p role="status" className={cx('sg-message-footer sg-outgoing-late flex min-h-6 items-center px-1.5 text-[0.6875rem] text-ink-faint', align === 'end' && 'justify-end')}>
       {t('outbox.sending')}
     </p>
   }
 
+  const { conversationId, message: { state, error } } = found
   const failed = state === 'failed'
   return <div role={failed ? 'alert' : 'status'} className={cx('flex max-w-full flex-wrap items-center gap-1 px-1.5 text-xs', align === 'end' && 'justify-end', failed ? 'text-critical' : 'text-ink-soft')}>
     {failed ? <CircleAlert size={14} aria-hidden="true" className="shrink-0" /> : <CloudOff size={14} aria-hidden="true" className="shrink-0" />}

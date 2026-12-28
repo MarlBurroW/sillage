@@ -1,3 +1,4 @@
+import { ShowOnDiskButton } from './NativeFiles'
 import { Folder, FolderPlus, Folders, Unlink2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslate } from '../lib/i18n'
@@ -60,6 +61,7 @@ function FolderLinks({ paths, initialPath, onAdd, onRemove, error, loading, busy
           {paths.map(path => <li key={path} className="flex min-h-11 items-center gap-2 py-1">
             <Folder size={15} className="shrink-0 text-ink-faint" />
             <span className="min-w-0 flex-1 break-all font-mono text-xs text-ink">{path}</span>
+            <ShowOnDiskButton path={path} />
             {onRemove ? <IconButton type="button" size="sm" disabled={busy} label={t('project.folders.unlink', { path })} onClick={() => onRemove(path)}>
               <Unlink2 size={15} />
             </IconButton> : null}

@@ -20,6 +20,8 @@ A project ties a folder on the host to everything Sillage keeps around it: conve
    - **Sample project** writes a small repository with tests that fail on purpose, to try an agent without risk.
 3. Fill in the form, then click the button at its foot (**Create project** for a folder). Sillage opens a new conversation in the project; after a clone, **Open the project** takes you there.
 
+In the Desktop app, **Browse** opens your system’s folder picker. Select the parent for a new project or clone, or the project folder itself for an existing project. You can also type a path. Cancelling leaves the field unchanged. A browser, including one connected to Desktop remotely, browses folders on the host through Sillage.
+
 ### New folder
 
 Give the **Name**. The **Folder name** follows it until you edit it, and goes inside the **Projects folder**, which Sillage remembers for the next project. The first time, it proposes `projects` in your home folder, and creates that folder if it does not exist yet. **Folder to create** shows the final path.

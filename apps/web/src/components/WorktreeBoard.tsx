@@ -1,3 +1,4 @@
+import { ShowOnDiskButton } from './NativeFiles'
 import { conversationPath, worktreeDisplayState } from '@sillage/protocol'
 import { BrushCleaning, FileCheck, FileX, GitPullRequest, TriangleAlert } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -140,6 +141,7 @@ function WorktreeRow({ projectId, tree, base, byId, canClean }: { projectId: str
             {tree.name}
           </button>
         </Hint>
+        <ShowOnDiskButton path={tree.path} disabled={tree.state === 'missing'} />
         <PullLink tree={tree} />
       </span>
       {/* Phone: the three facts share one line under the branch. */}

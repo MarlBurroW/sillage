@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./chat-state": "./src/chat-state.ts",
+    "./desktop-files": "./src/desktop-files.ts",
     "./frame-policy": "./src/frame-policy.ts"
   },
   "scripts": {

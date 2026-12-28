@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
-import { api } from './api'
-import { workspaceApiBase, type WorkspaceScope } from './workspace-scope'
+import { checkPaths } from './files-io'
+import type { WorkspaceScope } from './workspace-scope'
 
 /**
  * Thread-cited paths known to identify workspace files. Messages render individually with their
@@ -14,8 +14,10 @@ import { workspaceApiBase, type WorkspaceScope } from './workspace-scope'
 const BATCH_LIMIT = 50
 
 interface Resolution {
-  /** Paths confirmed as files. */
+  /** Clickable paths, including directories in Desktop. */
   readonly files: Set<string>
+  readonly directories: Set<string>
+  readonly aliases: Map<string, string>
   /** Previously submitted paths, confirmed or not, to avoid repeat queries. */
   readonly asked: Set<string>
 }
@@ -29,9 +31,14 @@ const EMPTY: Set<string> = new Set()
 function resolutionOf(scope: WorkspaceScope): Resolution {
   const current = byScope.get(scope)
   if (current) return current
-  const created: Resolution = { files: new Set(), asked: new Set() }
+  const created: Resolution = { files: new Set(), directories: new Set(), aliases: new Map(), asked: new Set() }
   byScope.set(scope, created)
   return created
+}
+
+export function citedFile(scope: WorkspaceScope, path: string) {
+  const links = byScope.get(scope)
+  return { path: links?.aliases.get(path) ?? path, directory: links?.directories.has(path) ?? false }
 }
 
 function emit(): void {
@@ -54,14 +61,13 @@ async function flush(scope: WorkspaceScope): Promise<void> {
   const paths = [...queued].slice(0, BATCH_LIMIT)
   for (const path of paths) resolution.asked.add(path)
 
-  const answer = await api
-    .post<{ files: string[] }>(`${workspaceApiBase(scope)}/files/exist`, { paths })
+  const answer = await checkPaths(scope, paths)
     // A missing link is not an error to report: the path remains text as before. Keep paths marked
     // requested or each render would repeat the failed query.
     .catch(() => null)
   if (!answer) return
 
-  if (answer.files.length > 0) {
+  if (answer.files.length > 0 || answer.directories?.length) {
     // Reread after awaiting rather than using the pre-request snapshot: `flush` clears the queue on
     // entry, so batches can overlap for one conversation. Reusing the snapshot would permanently
     // lose files added by the first batch because they are already marked requested.
@@ -69,7 +75,9 @@ async function flush(scope: WorkspaceScope): Promise<void> {
     // Use a new set rather than mutating: `useSyncExternalStore` compares identity and an in-place
     // addition would trigger no render.
     byScope.set(scope, {
-      files: new Set([...current.files, ...answer.files]),
+      files: new Set([...current.files, ...answer.files, ...(answer.directories ?? [])]),
+      directories: new Set([...current.directories, ...(answer.directories ?? [])]),
+      aliases: new Map([...current.aliases, ...(answer.aliases ?? [])]),
       asked: current.asked,
     })
     emit()

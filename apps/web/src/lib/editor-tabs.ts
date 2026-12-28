@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { api } from './api'
-import { workspaceApiBase } from './workspace-scope'
+import { checkPaths } from './files-io'
+import { hasDraft } from './editor-documents'
 
 /**
  * Open editor tabs per conversation. Outside React because the explorer opens tabs displayed by the
@@ -59,7 +59,7 @@ function commit(conversationId: string, tabs: Tabs): void {
  * Reopens a conversation's tabs after a reload, once per page, then drops those whose file no
  * longer exists. Called by the editor when it shows a conversation.
  */
-export function restoreTabs(conversationId: string): void {
+export function restoreTabs(conversationId: string, userId?: string): void {
   if (byConversation.has(conversationId)) return
   const saved = stored().find(([id]) => id === conversationId)?.[1]
   if (!saved || !Array.isArray(saved.paths) || saved.paths.length === 0) return
@@ -69,11 +69,23 @@ export function restoreTabs(conversationId: string): void {
     preview: typeof saved.preview === 'string' ? saved.preview : null,
   })
   const paths = saved.paths.slice(0, 50)
-  void api
-    .post<{ files: string[] }>(`${workspaceApiBase(conversationId)}/files/exist`, { paths })
-    .then(({ files }) => {
+  void checkPaths(conversationId, paths)
+    .then(({ files, aliases }) => {
       const present = new Set(files)
       for (const path of paths) if (!present.has(path)) closeTab(conversationId, path)
+      // Older versions saved both spellings. Keep an unsaved draft under its original
+      // name, and never replace tabs the user has since closed or opened.
+      const current = byConversation.get(conversationId)
+      if (!current || !aliases?.length) return
+      const names = new Map(aliases.filter(([from]) => !hasDraft(conversationId, from, userId)))
+      const local = (path: string) => names.get(path) ?? path
+      const normalized = current.paths.map(local)
+      const unique = [...new Set(normalized)]
+      commit(conversationId, {
+        paths: unique,
+        active: current.active && local(current.active),
+        preview: unique.length === normalized.length && current.preview ? local(current.preview) : null,
+      })
     })
     // Unreachable server: the tabs stay, and a missing file says so when shown.
     .catch(() => undefined)

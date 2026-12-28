@@ -677,10 +677,12 @@ For Claude, the **Host CLI sign-in** row also shows the estimated expiry date, a
 
 ### Stop Claude Code asking in "Allow everything"
 
-Even in **Allow everything**, Claude Code asks before a removal it cannot verify: an `rm` on a variable that may be empty, an `rm ./*` after a `cd`, or a command it cannot read with certainty. The session waits until someone answers. To have Sillage accept these requests for you:
+Even in **Allow everything**, Claude Code asks before a removal it cannot verify: an `rm` on a variable that may be empty, an `rm ./*` after a `cd`, or a command it cannot read with certainty. The session waits until someone answers. To have Sillage accept these requests for you, press **Allow and don’t ask again, in my “Allow everything” sessions** on such a request: it allows this one, turns the switch on for all your sessions in **Allow everything**, and a message lets you undo it.
 
-1. Open **Settings › Claude Code › General**.
-2. Under **Permissions**, turn on **Never ask**.
+You can also turn it on or off at any time:
+
+- In the message field's settings, open **Permissions**: with **Allow everything** chosen, **Never ask** is under the list.
+- Or open **Settings › Claude Code › General** and find it under **Permissions**. It is the same switch.
 
 > This check is the last safety net against an `rm -rf $VAR/*` whose variable is empty, which would delete from the root of the disk. With the switch on, nothing stops that command.
 
@@ -1093,7 +1095,7 @@ For Claude Code, OpenCode (2.x), Antigravity, Copilot and the [added agents](add
 Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line. With the on-screen keyboard of a phone or a tablet, <kbd>Enter</kbd> adds a line and the button sends; pull the thread down or tap beside a message to put the keyboard away. While the agent works you can keep writing:
 
 - **Queue**: click **After this turn** or press <kbd>Enter</kbd>. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under **Message queue**.
-- **Steer**: click **Now** to send a message during the current turn. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click **Steer now, without waiting for the turn to end**.
+- **Steer**: click **Now** to send a message during the current turn. Your message appears in the thread right away, above the agent’s activity. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click **Steer now, without waiting for the turn to end**.
 - **Take back or remove**: on a queued message, **Edit: take it back into the composer** puts it back in the composer, and **Remove this message from the queue** drops it.
 - **Interrupt**: click **Stop** (the square to the left of the send controls below the message field). Your draft stays in the field.
 
@@ -1103,7 +1105,9 @@ After a restart, a message whose delivery could not be confirmed shows **Deliver
 
 The same happens when the CLI stops answering. If it has not taken a message after 5 minutes, start included, Sillage stops it, says so in the thread and keeps the message in the queue; the next message starts a fresh CLI. A steer not acknowledged within 90 seconds stays in the queue the same way, and the turn goes on.
 
-Your message shows in the thread at once. If the server cannot be reached, it reads **Will leave as soon as Sillage answers** and leaves by itself when Sillage is back within ten minutes; past that, or when it is refused, it reads **Not sent**, with **Send again** and **Discard this message**. If you are elsewhere by then, a notification says so and opens the conversation. What you have not sent yet stays in the composer when you close Sillage, on this device.
+Your message appears right away, even while Sillage creates the conversation or loads its history. If sending takes a moment, **Sending…** appears below the message. If creation fails, your first message and its attachments return to the composer.
+
+In an existing conversation, if the server cannot be reached, it reads **Will leave as soon as Sillage answers** and leaves by itself when Sillage is back within ten minutes; past that, or when it is refused, it reads **Not sent**, with **Send again** and **Discard this message**. If you are elsewhere by then, a notification says so and opens the conversation. What you have not sent yet stays in the composer when you close Sillage, on this device.
 
 Press <kbd>↑</kbd> in an empty composer to recall your earlier messages, <kbd>↓</kbd> to go forward. Writing in an archived conversation unarchives it.
 
@@ -1141,9 +1145,15 @@ Images in the thread open in a viewer with zoom, rotation, **Copy image** and **
 
 Each conversation has an outputs folder outside every repository, where its agent puts what it makes for you that does not belong in the project: screenshots, renders, exports, generated files, reports. It lasts as long as the conversation. An HTML mockup the agent makes there can show live in its answer: see [mockups in the thread](previews.md#see-a-mockup-in-the-thread).
 
+When the agent shows a local image in a reply, you can compare versions even if it reuses the same filename. Open either image to see that version again, including after reopening the conversation. A file link still opens the current file.
+
+Sillage keeps copies from the outputs folder, the working directory and linked worktrees as the agent finishes each message (up to 20 MiB per image and 40 MiB in total per message). Where no copy exists, including for older replies and files elsewhere, the thread loads the current file if available.
+
 A file path the agent cites becomes a link: click it to open the file in the panel, where you can read, copy, edit or download it. When the path carries a line (`src/app.ts:42`) or a range (`src/app.ts:42-60`), the editor opens there with those lines selected. Hover such a link to preview those lines without opening the panel; on a phone, a tap shows the preview and its button opens the editor. A range written alone on its own line shows those lines in the thread, as they stood at the end of the turn; **Changed since** means the file has changed since, and **Current version** means the turn had no capture (a folder outside Git), so the lines come from the file as it is now. Paths in the project, its folders and the outputs folder always open. Files elsewhere on the machine open too, unless an admin turned off **Files outside projects** in **Settings** › **Files**; the agent knows that setting and tells you about it when a file cannot open.
 
-On a local desktop, click a PDF, Word, PowerPoint or Excel link to see **Open with**. Press Enter to open it in **Sillage (side panel)** or choose an application. On macOS, the default app comes first in the list of applications and you can also choose **Show in Finder**. Windows offers **Default application** and **Show in folder**. Linux offers **Default application** when a graphical session and `xdg-open` are available. When you connect remotely, the link opens directly in the panel.
+On a local desktop, click a PDF, Word, PowerPoint or Excel link to see **Open with**. Press Enter to open it in **Sillage (side panel)** or choose an application. On macOS, the default app comes first in the list of applications and you can also choose **Show in Finder**. Windows offers **Default application** and **Show in File Explorer**. Linux offers **Default application** when a graphical session and `xdg-open` are available. When you connect remotely, the link opens directly in the panel.
+
+In the Desktop app, a link to a Stream Deck plugin or a ZIP archive shows the actual file name. Choose **Open with default application** to hand it to the application associated with that format, or [find the file on disk](files-editor-git.md#find-a-file-on-your-computer). A link to an executable such as an `.exe` shows its location without running it. A folder link opens the folder.
 
 ### Keep your conversations tidy
 
@@ -1700,6 +1710,8 @@ A project ties a folder on the host to everything Sillage keeps around it: conve
    - **Sample project** writes a small repository with tests that fail on purpose, to try an agent without risk.
 3. Fill in the form, then click the button at its foot (**Create project** for a folder). Sillage opens a new conversation in the project; after a clone, **Open the project** takes you there.
 
+In the Desktop app, **Browse** opens your system’s folder picker. Select the parent for a new project or clone, or the project folder itself for an existing project. You can also type a path. Cancelling leaves the field unchanged. A browser, including one connected to Desktop remotely, browses folders on the host through Sillage.
+
 #### New folder
 
 Give the **Name**. The **Folder name** follows it until you edit it, and goes inside the **Projects folder**, which Sillage remembers for the next project. The first time, it proposes `projects` in your home folder, and creates that folder if it does not exist yet. **Folder to create** shows the final path.
@@ -1814,6 +1826,12 @@ Symbolic links inside the working folder open normally; one that leads outside i
 
 The folder name under the panel title opens a switcher. **Session folder** (or **Project folder** from a project view) is the default. It also lists **Project folders** (see [projects](projects.md#folders-beyond-the-repository)) and **Recently opened**, and **Open a folder…** browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off **Files outside projects** in **Settings** › **Files**, only the project's folders remain: **Open a folder…** and **Recently opened** disappear.
 
+#### Find a file on your computer
+
+In the Desktop app, right-click a file in the tree or open **Tab actions** for the active tab. Choose **Show in File Explorer** on Windows or **Show in Finder** on macOS to select it. On Linux, **Open containing folder** opens its folder. A binary file without a preview offers the same action and a download. Save any edits first if you need them in another app.
+
+For a folder, the action opens it directly. The folder menu at the top of **Files** follows the folder on display. The project settings, linked folders, worktree list and terminal tab menu each open their own location. Search results and Git changes can also show the file on disk. A Git snapshot may differ from that file.
+
 ### Edit a file
 
 Click a file to open it in a tab of the editor. **Open files** lists the open tabs; **Close others** and **Close all** tidy them.
@@ -1821,6 +1839,7 @@ Click a file to open it in a tab of the editor. **Open files** lists the open ta
 - **Save** with **Save** or <kbd>Ctrl</kbd> + <kbd>S</kbd>. A dot on the tab marks unsaved changes.
 - **Find and replace** with **Find in file**; **Wrap long lines** wraps long lines; the position at the bottom opens **Go to line**.
 - Markdown and SVG files toggle between **Preview** and **Source**. Images, PDFs, audio, video and 3D models open in a viewer.
+- Click or tap an image preview, including an SVG, to open it full screen. Zoom with the mouse wheel or by spreading two fingers, then drag to pan. On a computer, **1:1** shows the image at actual size.
 - A file that is not UTF-8 text opens read-only so its characters are not altered.
 
 #### It follows the agent

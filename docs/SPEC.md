@@ -674,7 +674,10 @@ daemon's log keeps neither input nor reason. It applies only while the mode is
 `bypassPermissions` as chosen, as stored (a change waiting for the turn's end counts)
 and as the CLI reports it (the agent may enter plan mode by itself). Questions, plan
 reviews, `ask` rules, hooks answering `ask`, and requests the CLI marks as needing a
-person still show.
+person still show. While the option is off, a request it would have accepted carries
+`neverAskOffer`: its card says why it asks and offers to turn the option on for the
+whole account, then allows that call. The composer's permission list shows the same
+switch under `bypassPermissions`.
 
 Fast mode, probed on CLI 2.1.263: `initializationResult()` reports `off` with
 `sdk_opt_in_required`; `applyFlagSettings({ fastMode: true })` switches `on`
@@ -898,7 +901,7 @@ POST   .../entries                          { parent, name, kind } -> creates a 
 POST   .../entries/move                     { from, to } -> renames or moves
 DELETE .../entries                          { path }
 GET    .../file?path=                       file text content with disk fingerprint
-GET    .../file/raw                         raw content: images, PDF, audio/video (Range), 3D models
+GET    .../file/raw                         raw content: images, PDF, audio/video (Range), 3D models. Optional message selects a conversation image snapshot, falling back to the live file.
 PUT    .../file                             { path, content, fingerprint } -> 409 if disk changed
 GET    .../commits?limit=                   latest branch commits with references
 GET    .../commits/:hash/diff               what a commit changed

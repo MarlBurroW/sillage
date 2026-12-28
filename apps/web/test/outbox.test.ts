@@ -80,6 +80,17 @@ function show(id: string, state: ChatState): string[] {
   return shown
 }
 
+test('a draft hands its first message to the thread without sending a second request', () => {
+  const first = message('First', { after: 0 })
+  const preview = outbox.outgoingRow(first)
+  outbox.posted('created', first)
+  const rows = outbox.outgoing('created')
+  assert.deepEqual(outbox.withOutbox(thread(), rows, new Map()).items, [preview])
+  assert.deepEqual(show('created', thread(said(first.id, first.text))), ['First'])
+  assert.deepEqual(outbox.outgoing('created'), [])
+  assert.deepEqual(asked, [])
+})
+
 test('a message is in the thread before the server answers, and stays one message as it lands', async () => {
   const sent = message('Hello')
   outbox.post('c1', sent)
@@ -177,7 +188,7 @@ test('a message that will not leave is announced where its author is, not while 
 
 test('a steer whose turn ended goes again as the next message', async () => {
   answers = [{ status: 409, code: 'steer_unavailable' }]
-  const steer = message('Rather this', { kind: 'steer', place: 'queue' })
+  const steer = message('Rather this', { kind: 'steer', place: 'thread' })
   outbox.post('c1', steer)
   await settled()
   outbox.resend('c1', steer.id)
@@ -188,11 +199,22 @@ test('a steer whose turn ended goes again as the next message', async () => {
 
 test('a steer is known by its words: its CLI announces it under another ID', async () => {
   const before = thread(said('old', 'stop'), said('older', 'x'))
-  outbox.post('c1', message('stop', { kind: 'steer', place: 'queue', after: before.lastSeq }))
-  assert.deepEqual(show('c1', before), ['stop', 'x', '(stop)'], 'the same words said earlier are another message')
+  outbox.post('c1', message('stop', { kind: 'steer', place: 'thread', after: before.lastSeq }))
+  assert.deepEqual(show('c1', before), ['stop', 'x', 'stop'], 'the same words said earlier are another message')
   await settled()
   const after = applyEvent({ ...before }, 3, 3, said('from-cli', 'stop'))
   assert.deepEqual(show('c1', after), ['stop', 'x', 'stop'])
+  assert.deepEqual(outbox.outgoing('c1'), [])
+})
+
+test('a steer appears even if the same words are queued, and a timeout returns it to the queue once', async () => {
+  const queued = { type: 'message.queued', queueId: 'earlier', text: 'stop', attachmentCount: 0 } as const
+  const steer = message('stop', { kind: 'steer', after: 1 })
+  answers = [{ status: 409, code: 'steer_timeout' }]
+  outbox.post('c1', steer)
+  assert.deepEqual(show('c1', thread(queued)), ['stop', '(stop)'])
+  await settled()
+  assert.deepEqual(show('c1', thread(queued, { ...queued, queueId: steer.id, recovery: 'uncertain', recoveryToken: '00000000-0000-4000-8000-000000000000' })), ['(stop)', '(stop)'])
   assert.deepEqual(outbox.outgoing('c1'), [])
 })
 

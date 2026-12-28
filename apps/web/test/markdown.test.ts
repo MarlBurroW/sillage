@@ -113,6 +113,16 @@ test('a confirmed image is served through the workspace read route', () => {
   assert.match(out, /<button type="button" class="sg-file-image" data-sg-path="docs\/shot\.png"><img src="\/api\/projects\/p1\/file\/raw\?path=docs%2Fshot\.png" alt="shot"><\/button>/)
 })
 
+test('each message gets a stable image URL independent of the live file cache', () => {
+  const text = '![Logo](file:///out/HA%20Deck.png) ![Site](https://example.com/icon.png)'
+  const render = (id: string, writing = false) => html(text, { scope: 'c', imageVersion: { id, writing } })
+  assert.match(render('a & b'), /file\/raw\?path=%2Fout%2FHA%20Deck.png&amp;message=a%20%26%20b/)
+  assert.match(render('a'), /src="https:\/\/example.com\/icon.png"/)
+  assert.notEqual(render('a'), render('b'))
+  assert.notEqual(render('a', true), render('a'))
+  assert.equal(render('a'), html(text, { scope: 'c', imageVersion: { id: 'a', writing: false }, knownFiles: new Set(['/out/HA Deck.png']) }))
+})
+
 test('card references link only to known cards and never inside code or links', () => {
   const out = html('fixes card:12 and card:99, `card:12`, [card:12](https://x.test)', { cards: new Set([12]) })
   assert.equal(out.match(/data-sg-card="12"/g)?.length, 1)
@@ -138,4 +148,15 @@ test('HTML files written as images are mockups in agent messages, consecutive on
   for (const other of ['See ![A](/out/a.html) here', '![A](https://example.com/a.html)', '- ![A](/out/a.html)', '![A](/out/a.png)', '`![A](/out/a.html)`']) {
     assert.ok(parseMarkdown(other, { mockups: true }).segments.every((segment) => segment.kind === 'html'), other)
   }
+})
+
+test('a Stream Deck installer at the workspace root is a file candidate despite the long suffix', () => {
+  const name = 'Luma.streamDeckPlugin'
+  assert.deepEqual([...parseMarkdown(`[Install](${name})`).candidates], [name])
+})
+
+test('Desktop checks explicit folder links without probing words in code spans', () => {
+  const links = '[Build](dist) [Other](./tmp) `state` [Local](</Users/Zoé/Fichiers & photos>)'
+  assert.deepEqual([...parseMarkdown(links, { folderLinks: true }).candidates], ['dist', 'tmp', '/Users/Zoé/Fichiers & photos'])
+  assert.deepEqual([...parseMarkdown('[Build](dist)').candidates], [])
 })

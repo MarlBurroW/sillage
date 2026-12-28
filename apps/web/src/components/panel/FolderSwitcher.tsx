@@ -1,5 +1,6 @@
+import { ShowOnDiskItem } from '../NativeFiles'
 import type { ExplorerFolderDto, ProjectFolderDto } from '@sillage/protocol'
-import { Check, ChevronDown, Folder, FolderOpen, LoaderCircle } from 'lucide-react'
+import { Check, ChevronDown, Folder, FolderSearch, LoaderCircle } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { useAppSettings } from '../../lib/app-settings'
 import { useExplorerFolderHistory, useOpenExplorerFolder, useSelectExplorerFolder } from '../../lib/explorer-folders'
@@ -51,8 +52,9 @@ export function FolderSwitcher({ scope, projectId, selected, rootPath: fallbackP
         <span className="truncate">{name}</span><ChevronDown size={12} className="shrink-0" />
       </button>
     }>
+      <ShowOnDiskItem path={currentPath} />
       {outsideFiles ? <>
-        <MenuItem icon={<FolderOpen size={15} />} onSelect={() => setPicking(true)}>{t('panel.folder.open')}</MenuItem>
+        <MenuItem icon={<FolderSearch size={15} />} onSelect={() => setPicking(true)}>{t('panel.folder.open')}</MenuItem>
         <MenuSeparator />
       </> : null}
       <MenuItem icon={selected ? <Folder size={15} /> : <Check size={15} />} onSelect={() => showFolder(null)}>

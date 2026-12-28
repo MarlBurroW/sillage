@@ -14,8 +14,8 @@ import type { AppContext } from '../src/http/context.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerFileRoutes } from '../src/http/routes/files.js'
 import { mockupPage } from '../src/mockups/page.js'
-import { mockupTargets } from '../src/mockups/markdown.js'
-import { MockupStore, mockupsRoot } from '../src/mockups/store.js'
+import { messageFileTargets } from '../src/mockups/markdown.js'
+import { MessageFileStore, mockupsRoot } from '../src/mockups/store.js'
 
 /** One private and one shared project of `owner`, a conversation in each, and the journal freezing what messages show. */
 async function harness(t: TestContext) {
@@ -39,7 +39,7 @@ async function harness(t: TestContext) {
     return file
   }
   const log = new EventLog(db)
-  const store = new MockupStore(db, data)
+  const store = new MessageFileStore(db, data)
   log.subscribeAll((entry) => store.observe(entry))
   const say = (conversationId: string, messageId: string, text: string, role: 'assistant' | 'user' = 'assistant') =>
     log.append(conversationId, { type: 'message.completed', messageId, role, blocks: [{ type: 'text', text }], parentToolCallId: null })
@@ -52,12 +52,38 @@ async function harness(t: TestContext) {
   t.after(() => app.close())
   const show = (path: string, message?: string, { user = 'owner', conversation = 'private-session', scheme = 'light' } = {}) =>
     app.inject({ url: `/api/conversations/${conversation}/mockup?${new URLSearchParams({ path, scheme, ...(message ? { message } : {}) })}`, headers: { 'x-user': user } })
-  return { dir, data, workspace, db, root, write, say, show }
+  const image = (path: string, message: string, user: string, conversation: string) =>
+    app.inject({ url: `/api/conversations/${conversation}/file/raw?${new URLSearchParams({ path, message })}`, headers: { 'x-user': user } })
+  return { dir, data, workspace, db, root, write, say, show, image }
 }
 
-test('HTML image targets of a message are found, whatever their form', () => {
-  assert.deepEqual(mockupTargets('![A](</out/my button.html>)\n![B](/out/b.htm) ![C](</out/%C3%A9.html> "title") ![shot](</out/a.png>) [link](/out/d.html) ![far](https://example.com/e.html) ![A](</out/my button.html>)'),
-    ['/out/my button.html', '/out/b.htm', '/out/é.html'])
+test('only local images and mockups displayed by Markdown are copied', () => {
+  assert.deepEqual(messageFileTargets('![A](</out/my button.html>)\n![B](/out/b.htm) ![C](</out/%C3%A9.html> "title") ![shot](</out/a.png>) [link](/out/d.html) ![far](https://example.com/e.html) ![A](</out/my button.html>)'),
+    ['/out/my button.html', '/out/b.htm', '/out/é.html', '/out/a.png'])
+})
+
+test('Markdown paths match the renderer for file URLs, references and escaped spaces', () => {
+  assert.deepEqual(messageFileTargets([
+    '![A](file:///tmp/HA%20Deck.PNG) ![B][ref] ![C](https://example.com/remote.png)',
+    '', '[ref]: <./img/a (1).webp>', '', '`![not displayed](example.png)`', '', '~~~', '![code](code.svg)', '~~~',
+  ].join('\n')), ['/tmp/HA Deck.PNG', 'img/a (1).webp'])
+})
+
+test('only readers of the source conversation can see its image copies in a fork', async (t) => {
+  const h = await harness(t)
+  const secret = await h.write('private-session', 'secret.png', 'first')
+  h.say('private-session', 'm1', `![S](<${secret}>)`)
+  h.db.update(projects).set({ workspacePath: h.dir }).where(eq(projects.id, 'shared')).run()
+  h.say('shared-session', 'm1', `![S](<${secret}>)`)
+  await unlink(secret)
+  assert.equal((await h.image(secret, 'm1', 'member', 'private-session')).statusCode, 404)
+  assert.equal((await h.image(secret, 'm1', 'member', 'shared-session')).statusCode, 404)
+  assert.equal((await h.image(secret, 'm1', 'owner', 'shared-session')).body, 'first')
+  const outside = join(h.dir, 'elsewhere.png')
+  await writeFile(outside, 'outside')
+  await symlink(outside, join(h.workspace, 'linked.png'))
+  h.say('private-session', 'm2', '![L](linked.png)')
+  assert.equal((await h.image('linked.png', 'm2', 'owner', 'private-session')).statusCode, 404)
 })
 
 test('a message keeps the mockup it showed, edited or deleted since', async (t) => {

@@ -1,3 +1,4 @@
+import { ShowOnDiskButton } from '../../NativeFiles'
 import { Loader } from 'lucide-react'
 import { requestReveal } from '../../../lib/editor-reveal'
 import { fileIconUrl } from '../../../lib/file-icons'
@@ -38,8 +39,9 @@ export function ContentResults({ scope, query, actions }: { scope: string; query
           <li key={file.path} className="pb-1">
             <div className="flex min-w-0 items-center gap-1.5 px-2 pt-1 text-[0.75rem] phone:px-3.5 phone:pt-3 phone:type-14" title={file.path}>
               <img src={fileIconUrl(file.path.slice(slash + 1), false)} alt="" aria-hidden className="size-4 shrink-0" />
-              <span className="shrink-0 text-ink-soft">{file.path.slice(slash + 1)}</span>
+              <span className="min-w-0 truncate text-ink-soft">{file.path.slice(slash + 1)}</span>
               <span className="min-w-0 truncate text-ink-faint">{slash > 0 ? file.path.slice(0, slash) : ''}</span>
+              <ShowOnDiskButton path={file.path} scope={scope} />
             </div>
             <ul>
               {file.matches.map((match) => (

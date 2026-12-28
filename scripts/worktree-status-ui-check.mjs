@@ -1,3 +1,4 @@
+import { t } from './checks/harness.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -543,6 +544,13 @@ try {
   await phone.page.screenshot({ path: join(shots, 'conversation-dirty-phone.png') })
   assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
+  // Stop polling before switching servers. A pending status request from either old
+  // window can otherwise return an empty body to the pull request fixture.
+  for (const context of browser.contexts()) {
+    await context.unrouteAll({ behavior: 'wait' })
+    await context.close()
+  }
+
   // Desktop web/API share origin: WebSocket would reject Vite.
   const desktopWeb = join(data, 'desktop-web')
   const build = run([join(webDir, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', desktopWeb], webDir, { ...env, NODE_ENV: 'production' })
@@ -564,7 +572,13 @@ try {
   })
   const deskBase = `http://127.0.0.1:${handshake.port}`
   const deskContext = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'fr-FR', serviceWorkers: 'block' })
-  await deskContext.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
+  await deskContext.addInitScript(() => {
+    localStorage.setItem('sillage.locale', 'fr')
+    window.sillageDesktop = {
+      files: { perform: async request => { window.locationRequest = request; return true } },
+      updates: { state: async () => ({ status: 'idle' }), subscribe: () => () => {} },
+    }
+  })
   await deskContext.addCookies([{ name: 'sillage_session', value: handshake.session, url: deskBase }])
   await withPullRequest(deskContext)
   const deskPage = await deskContext.newPage()
@@ -572,6 +586,11 @@ try {
   await worktreeBar(deskPage).getByText('Non commité', { exact: true }).waitFor()
   await deskPage.locator('[data-nav-column]').getByRole('link', { name: /^Worktrees/ }).click()
   await checkBoardPullRequest(deskPage.locator('#worktrees').locator('..'))
+  const desktopRow = deskPage.locator('[data-worktree-row="feat/offline-cache"]')
+  await desktopRow.getByRole('button', { name: t('native.folder'), exact: true }).click()
+  assert.deepEqual(await deskPage.evaluate(() => window.locationRequest), {
+    action: 'folder', path: desktop.status.worktrees.find(tree => tree.name === 'feat/offline-cache').path,
+  })
   await deskPage.locator('[data-sidebar-session]').filter({ has: deskPage.getByText('Add offline caching for forecasts', { exact: true }) }).locator('[data-session-details]').click()
   await checkPullRequest(deskPage.locator('.session-preview-popover'))
   await deskPage.keyboard.press('Escape')

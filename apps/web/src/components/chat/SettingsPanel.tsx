@@ -14,8 +14,8 @@ import { DRAG_GRIP, useDragSensors } from '../../lib/drag-sensors'
 import { useTranslate } from '../../lib/i18n'
 import { matchesModelQuery } from '../../lib/model-search'
 import { fieldAttributes } from '../../lib/field-kind'
-import { cx } from '../ui'
-import { MODEL_EFFORT_KEYS, pinnedExtras, type SettingGroup } from './ComposerSettings'
+import { cx, InfoHint, Switch } from '../ui'
+import { MODEL_EFFORT_KEYS, pinnedExtras, type SettingCompanion, type SettingGroup } from './ComposerSettings'
 
 interface SettingsPanelProps {
   groups: SettingGroup[]
@@ -508,6 +508,24 @@ export function SettingOptions({ group, onPick, disabled = false, compact = fals
       </div>
       {options.length === 0 ? <p className="px-3 py-4 text-sm text-ink-faint">{t(searching ? 'composer.settings.noMatch' : 'composer.settings.empty')}</p> : null}
       {compact && selected?.hint ? <p id={`${id}-hint`} className="mt-2 text-xs text-ink-faint">{selected.hint}</p> : null}
+      {group.companion && group.companion.value === group.value ? <CompanionSwitch companion={group.companion} disabled={disabled} /> : null}
     </>
+  )
+}
+
+/** See `SettingGroup.companion`. */
+function CompanionSwitch({ companion, disabled }: { companion: SettingCompanion; disabled: boolean }) {
+  return (
+    <div data-setting-companion className="mt-2 border-t border-line pt-2 pl-3">
+      <div className="flex min-h-11 items-center gap-1">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-ink">{companion.label}</span>
+          <span className="block text-xs text-ink-faint">{companion.detail}</span>
+        </span>
+        <InfoHint label={companion.label}>{companion.hint}</InfoHint>
+        <Switch label={companion.name} checked={companion.checked} disabled={disabled || companion.disabled} onCheckedChange={companion.onChange} />
+      </div>
+      {companion.error ? <p role="alert" className="mt-1 text-xs sg-notice sg-notice-critical sg-notice-message">{companion.error}</p> : null}
+    </div>
   )
 }

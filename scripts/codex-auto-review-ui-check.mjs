@@ -6,6 +6,7 @@ import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { DEFAULT_CLI_OPTIONS } from '../packages/protocol/src/cli-settings.ts'
 
 // Codex automatic review (cards 236 and 273), no daemon and no CLI: the composer's Reviewer
 // setting saves `approvalsReviewer` and shows in the summary, and a denial in the real thread
@@ -150,7 +151,7 @@ try {
       const path = new URL(request.url()).pathname
       if (request.method() === 'POST' && path.endsWith('/allow')) { allows.push(path); return route.fulfill({ status: 202, json: { accepted: true } }) }
       if (path.endsWith('/models')) return route.fulfill({ json: { models, modes: [{ mode: 'default', label: 'Standard' }, { mode: 'plan', label: 'Plan' }], account: null, fetchedAt: Date.now() } })
-      if (path === '/api/me/settings') return route.fulfill({ json: { agentDefaults: {}, agentDefaultsOffered: [], collapsedProjects: [], projectsDir: null, appearance: null, notifications: {}, composerLayout: { codex: ['model', 'effort'] }, voice: { language: null } } })
+      if (path === '/api/me/settings') return route.fulfill({ json: { agentDefaults: {}, cliOptions: DEFAULT_CLI_OPTIONS, agentDefaultsOffered: [], collapsedProjects: [], projectsDir: null, appearance: null, notifications: {}, composerLayout: { codex: ['model', 'effort'] }, voice: { language: null } } })
       if (path === '/api/settings') return route.fulfill({ json: { voice: { providers: {}, listening: null, speaking: null, cleanup: null } } })
       if (path === '/api/conversations') return route.fulfill({ json: [] })
       if (path === '/api/mcp/servers') return route.fulfill({ json: { servers: [], sillageServer: true, connections: {} } })

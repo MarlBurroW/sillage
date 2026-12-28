@@ -5,7 +5,7 @@ import { describePicked, useElementPicker } from '../../lib/element-picker'
 import { GlanceContext } from '../../lib/glance'
 import { useTranslate } from '../../lib/i18n'
 import type { MockupRef } from '../../lib/markdown'
-import { MockupMessageContext, mockupUrl, useMockupFrame, useNearScreen, type MockupInfo, type Scheme } from '../../lib/mockups'
+import { AgentMessageContext, mockupUrl, useMockupFrame, useNearScreen, type MockupInfo, type Scheme } from '../../lib/mockups'
 import { useTheme } from '../../lib/theme'
 import { Button, IconButton, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
@@ -31,7 +31,7 @@ export function MockupCard({ conversationId, items, onOpen }: {
   onOpen: (path: string) => void
 }) {
   const t = useTranslate()
-  const message = useContext(MockupMessageContext)
+  const message = useContext(AgentMessageContext)
   const glance = useContext(GlanceContext)
   const composer = useComposerAvailable()
   // Glanced at, it may be beside the composer of another conversation.

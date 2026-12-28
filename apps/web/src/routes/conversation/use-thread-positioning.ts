@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { ConversationDto } from '@sillage/protocol'
 import type { ChatStream } from '../../lib/use-chat-stream'
@@ -32,7 +32,7 @@ export function useThreadPositioning({
   setFlashed: (id: string | null) => void
   /** Opens at its end even when left elsewhere, as what it was opened from shows it. */
   fromEnd: boolean
-}): void {
+}): () => void {
   const { thread, placed, setPlaced } = placement
 
   /** Message targeted by a search result, once the thread loads. */
@@ -102,6 +102,17 @@ export function useThreadPositioning({
     thread.open(node, element && { element, offset: saved.offset })
     setPlaced(true)
   }, [placed, stream.loading, conversationId, conversation, hasAnchor, fromEnd, growWindowTo, scroller, thread, setPlaced])
+
+  // Sending overrides a pending jump to a search result or saved position. The composer can
+  // already post while the first page is in flight, before toEnd has a scroller to move.
+  return useCallback(() => {
+    if (hasAnchor) anchored.current = anchorSeq
+    if (placed) thread.toEnd()
+    else if (scroller.current) {
+      thread.open(scroller.current, null)
+      setPlaced(true)
+    }
+  }, [anchorSeq, hasAnchor, placed, scroller, setPlaced, thread])
 }
 
 /**

@@ -9,6 +9,8 @@ import {
   FilePlus2,
   FileSymlink,
   FolderPlus,
+  FolderOpen,
+  FolderSearch,
   Pencil,
   RefreshCw,
   Scissors,
@@ -22,6 +24,7 @@ import type { TreeEntryDto } from '@sillage/protocol'
 import { referenceInComposer } from '../../../lib/composer-ref'
 import { parentOf } from '../../../lib/entries'
 import { downloadArchive, downloadFile } from '../../../lib/files-io'
+import { desktopFiles, revealLabel, showOnDisk } from '../../../lib/native-open'
 import { translate } from '../../../lib/i18n'
 import {
   clearSelection,
@@ -53,6 +56,16 @@ interface EntryAction {
   hint?: string
   tone?: 'critical'
   run: () => void
+}
+
+function nativeLocation(scope: string, path: string, folder: boolean): EntryAction[] {
+  return desktopFiles() ? [{
+    key: 'show-on-disk',
+    group: 'path',
+    icon: folder ? <FolderOpen size={14} /> : <FolderSearch size={14} />,
+    label: translate(revealLabel(folder)),
+    run: () => showOnDisk(path, scope),
+  }] : []
 }
 
 /**
@@ -172,6 +185,7 @@ function entryActions(entry: TreeEntryDto, actions: Actions, view: TreeView): En
           },
         ]
       : []),
+    ...(entry.symlink === 'outside' ? [] : nativeLocation(scope, entry.path, entry.isDirectory)),
     {
       key: 'copy-path',
       group: 'path',
@@ -305,6 +319,7 @@ export function RootMenuItems({
 }) {
   const { scope } = actions
   const list: EntryAction[] = [
+    ...nativeLocation(scope, '.', true),
     {
       key: 'new-file',
       group: 'create',

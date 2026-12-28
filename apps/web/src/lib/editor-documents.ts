@@ -12,7 +12,7 @@ interface Document {
   conflict: boolean
   /** Version found on disk during a conflict, which the draft can be compared with. */
   disk: FileContentDto | null
-  error: { kind: 'read' | 'write'; message: string } | null
+  error: { kind: 'read' | 'write'; code?: string; sizeBytes?: number; message: string } | null
   persisted: Persistence
   /** Bumped when a reread replaces the text, which the editor then applies in place. */
   revision: number
@@ -149,7 +149,13 @@ async function load(key: string, scope: string, path: string, discard: boolean) 
       update(key, { conflict: changed, disk: changed ? file : null })
     }
   } catch (error) {
-    update(key, { error: { kind: 'read', message: error instanceof Error ? error.message : translate('editor.error.read') } })
+    const size = error instanceof ApiRequestError ? error.params.sizeBytes : undefined
+    update(key, { error: {
+      kind: 'read',
+      ...(error instanceof ApiRequestError ? { code: error.code } : {}),
+      ...(typeof size === 'number' ? { sizeBytes: size } : {}),
+      message: error instanceof Error ? error.message : translate('editor.error.read'),
+    } })
   } finally { update(key, { loading: false }) }
   if (changedWhileBusy.delete(key)) await refresh(key, scope, path)
 }
@@ -267,7 +273,12 @@ export function moveDocuments(scope: string, from: string, to: string): void {
 }
 
 /** Whether an unsaved draft belongs to this path: its tab must remain. */
-export function hasDraft(scope: string, path: string): boolean {
+export function hasDraft(scope: string, path: string, userId?: string): boolean {
+  // A thread link may reopen a tab before the panel has recovered stored drafts.
+  if (userId) {
+    const document = read(keyOf(userId, scope, path))
+    return dirty(document) || document.saving
+  }
   return documentsWithin(scope, path).some((entry) => {
     const document = read(entry.key)
     return entry.path === path && (dirty(document) || document.saving)

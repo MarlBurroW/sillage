@@ -54,7 +54,12 @@ export interface SaidNotice {
   text: string
 }
 
-type ToastNotice = InAppNotification | ActionRunNotice | CardLaunchNotice | AppUpdatedNotice | UnsentNotice | SaidNotice
+/** « Never ask » was just turned on from a request: it reaches every session, so it says so and can be undone. */
+export interface NeverAskNotice {
+  kind: 'neverAsk'
+}
+
+type ToastNotice = NeverAskNotice | InAppNotification | ActionRunNotice | CardLaunchNotice | AppUpdatedNotice | UnsentNotice | SaidNotice
 
 interface Toast {
   id: string
@@ -84,6 +89,7 @@ function keyOf(notification: ToastNotice, record?: NotificationRecordRef): strin
   if (notification.kind === 'actionRun') return `action:${notification.actionId}`
   if (notification.kind === 'cardLaunch') return `launch:${notification.id}`
   if (notification.kind === 'appUpdated') return `updated:${notification.range.to}`
+  if (notification.kind === 'neverAsk') return 'never-ask'
   if (notification.kind === 'unsent') return unsentKey(notification.conversationId)
   if (notification.kind === 'said') return `said:${notification.about}`
   if (notification.kind === 'decision') return `decision:${notification.decisionId}`

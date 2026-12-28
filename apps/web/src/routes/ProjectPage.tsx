@@ -1,3 +1,4 @@
+import { ShowOnDiskButton } from '../components/NativeFiles'
 import { PageLoading, PageLoadError, PageNotFound } from '../components/PageLoading'
 import {
   BookOpen,
@@ -172,7 +173,7 @@ function ProjectWorkspace({ project, hasConversations }: { project: ProjectDto; 
           </ProjectSettings>
         </> : <Card><CardBody className="flex flex-col gap-3 text-sm text-ink-faint">
           <p>{t('project.shared.readonly', { name: project.ownerName })}</p>
-          {phone ? <PathLine path={project.workspacePath} /> : <p className="break-all font-mono">{project.workspacePath}</p>}
+          {phone ? <PathLine path={project.workspacePath} /> : <p className="flex items-center gap-1 break-all font-mono">{project.workspacePath}<ShowOnDiskButton path={project.workspacePath} /></p>}
           <ProjectFolderSettings projectId={project.id} workspacePath={project.workspacePath} isOwner={false} />
         </CardBody></Card> : null}
         {key === 'agents' ? <>
@@ -256,6 +257,7 @@ function PathLine({ path, children }: { path: string; children?: ReactNode }) {
   return (
     <div className="flex min-h-11 items-center gap-1 rounded-xl bg-sunken py-2 pr-1 pl-3">
       <code className="type-13 min-w-0 flex-1 font-mono break-all text-ink">{path}</code>
+      <ShowOnDiskButton path={path} />
       <CopyButton bare text={path} label={t('filetree.entry.copyPath')} />
       {children}
     </div>
@@ -526,6 +528,7 @@ function ProjectSettings({
     ) : (
       <PathField
         label={t('project.settings.workspacePath')}
+        existingFolder={initialPath}
         value={workspacePath}
         onChange={setWorkspacePath}
         hint={t('project.settings.workspacePath.hint')}

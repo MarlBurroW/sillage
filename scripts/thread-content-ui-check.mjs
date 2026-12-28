@@ -8,8 +8,8 @@ import { startStack, t } from './checks/harness.mjs'
 /**
  * What a phone's thread holds, and the draft it starts from: the actions of a message behind a held
  * finger, an edit as the lines it changed, a plan whose answers follow its reader, a search that
- * starts where one reads, and the first message, which never leaves the screen between the draft and
- * its conversation. On a real conversation page, with no CLI: the journal is written by hand, and the
+ * starts where one reads. On both screen sizes, messages appear before the network answers, even
+ * between a draft and its conversation. With no CLI: the journal is written by hand, and the
  * conversation the draft creates is one of the seeded ones.
  *
  * CONTENT_CASE='messages,plan' plays those cases alone.
@@ -301,13 +301,95 @@ try {
     assert.match(await page.locator('[data-draft-chip=agent]').innerText(), /Codex/)
   })
 
+  // A steer joins the current turn. Only an ordinary send during that turn belongs below it.
+  for (const phone of [false, true]) await run(phone ? 'live-send-phone' : 'live-send', { phone }, async ({ page, show }) => {
+    const { id } = threads.Turns
+    const emit = await show(threads.Turns)
+    const thread = page.locator(THREAD)
+    const input = page.locator('textarea[data-composer-input]')
+    for (const [action, text] of [['send', 'Start the check'], ['steer', 'Include the offline case'], ['queue', 'Do this next']]) {
+      const url = `**/api/conversations/${id}/${action === 'steer' ? 'steer' : 'messages'}`
+      const release = Promise.withResolvers()
+      await page.route(url, async (route) => {
+        await release.promise
+        await route.fulfill({ status: 202, json: { accepted: true } })
+      }, { times: 1 })
+      const request = page.waitForRequest(url)
+      await input.fill(text)
+      const key = action === 'steer' ? 'composer.steer.aria' : action === 'queue' ? 'composer.send.queue' : 'composer.send.aria'
+      const button = page.getByRole('button', { name: t(key), exact: true }).last()
+      try {
+        if (phone) await button.tap()
+        else await button.click()
+        const { clientMessageId } = (await request).postDataJSON()
+        const row = thread.getByText(text, { exact: true })
+        await row.waitFor()
+        assert.equal(await input.inputValue(), '')
+        assert.equal(await row.evaluate((node) => !!node.closest('.sg-user-bubble')), action !== 'queue', action)
+        await page.waitForFunction((text) => {
+          const box = document.querySelector('[data-thread-scroller]')
+          return box.innerText.includes(text) && box.scrollHeight - box.clientHeight - box.scrollTop < 3
+        }, text, { timeout: 3000 })
+        // Claude emits the steer under its own ID, before the HTTP response.
+        if (action === 'queue') emit({ type: 'message.queued', queueId: clientMessageId, text, attachmentCount: 0 })
+        else emit(said(action === 'steer' ? randomUUID() : clientMessageId, 'user', text))
+        if (action === 'send') emit({ type: 'turn.started' })
+        await thread.locator('.sg-outgoing-late').waitFor({ state: 'detached' })
+        assert.equal(await row.count(), 1)
+      } finally {
+        release.resolve()
+      }
+    }
+  })
+
+  // The composer is ready before the history. Sending takes precedence over a saved search target.
+  for (const phone of [false, true]) await run(phone ? 'send-during-load-phone' : 'send-during-load', { phone }, async ({ page, context }) => {
+    const { path, id } = threads.Turns
+    const history = Promise.withResolvers()
+    await context.route(`**/api/conversations/${id}/thread?*`, async (route) => {
+      await history.promise
+      await route.continue()
+    })
+    await context.route(`**/api/conversations/${id}/messages`, (route) => route.fulfill({ status: 202, json: { ok: true } }))
+    const field = page.locator('.app-main textarea').last()
+    // A repeat of the last question must not be mistaken for its earlier copy.
+    const repeated = `Turn ${TURNS}: how does it behave offline?`
+    const copies = page.locator('.sg-user-bubble').filter({ hasText: repeated })
+    const bubble = copies.last()
+    try {
+      await page.goto(`${path}?seq=1`)
+      await field.fill(repeated)
+      if (phone) await page.locator('[type=submit]').first().tap()
+      else await field.press('Enter')
+      await bubble.waitFor()
+      await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.sg-conversation-content')).opacity) === 1, null, { timeout: 3000 })
+    } finally {
+      history.resolve()
+    }
+    await page.getByText(`The needle of turn ${TURNS}.`, { exact: false }).first().waitFor()
+    await delay(500)
+    assert.equal(await copies.count(), 2)
+    assert.ok(await bubble.evaluate((node) => {
+      const rect = node.getBoundingClientRect()
+      const box = node.closest('[data-thread-scroller]').getBoundingClientRect()
+      return rect.top >= box.top && rect.bottom <= box.bottom
+    }), 'still in view after history loads')
+  })
+
   // The first message, from the frame it is sent on, is never off the screen nor out of its place.
-  await run('first-message', {}, async ({ page, context }) => {
+  for (const phone of [true, false]) await run(phone ? 'first-message' : 'first-message-desktop', { phone }, async ({ page, context }) => {
     const { project, id } = threads.Created
     const list = await (await context.request.get(`/api/projects/${project}/conversations`)).json()
     const created = list.find((conversation) => conversation.id === id)
+    const refusal = Promise.withResolvers()
+    const attempts = []
     await context.route(/\/api\/projects\/[^/]+\/conversations$|\/api\/conversations$/, async (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
+      attempts.push(route.request().postDataJSON().firstMessage)
+      if (!phone && attempts.length === 1) {
+        await refusal.promise
+        return route.fulfill({ status: 400, json: { error: { code: 'unknown', message: 'Creation refused' } } })
+      }
       await delay(500)
       return route.fulfill({ status: 201, json: created })
     })
@@ -318,7 +400,26 @@ try {
     const field = page.locator('textarea').first()
     await field.waitFor({ timeout: 120_000 })
     await delay(500)
-    await field.fill('Add an offline badge')
+    const text = 'Add an offline badge'
+    await field.fill(text)
+    if (!phone) {
+      const file = 'offline.txt'
+      const attached = page.locator('.sg-composer-frame').getByText(file).first()
+      await page.locator('.app-main input[type=file]').first().setInputFiles({ name: file, mimeType: 'text/plain', buffer: Buffer.from('Offline') })
+      await attached.waitFor()
+      await field.press('Enter')
+      try {
+        await page.locator('.sg-user-bubble').getByText(text).waitFor({ timeout: 3000 })
+        await page.locator('.sg-user-bubble').getByText(file).waitFor()
+        await page.getByRole('status').filter({ hasText: t('outbox.sending') }).waitFor({ timeout: 3000 })
+      } finally {
+        refusal.resolve()
+      }
+      await page.locator('form [role=alert]').first().waitFor()
+      await attached.waitFor()
+      assert.equal(await field.inputValue(), text)
+      assert.equal(await page.locator('.sg-user-bubble').count(), 0)
+    }
     await page.evaluate(() => {
       const frames = window.frames_ = []
       const step = () => {
@@ -331,19 +432,26 @@ try {
       }
       requestAnimationFrame(step)
     })
-    await page.locator('[type=submit]').first().tap()
+    if (phone) await page.locator('[type=submit]').first().tap()
+    else await field.press('Enter')
     await page.waitForURL(`**/c/${id}`)
     await delay(1200)
+    assert.equal(attempts.length, phone ? 1 : 2)
+    if (!phone) {
+      assert.equal(attempts[0].attachmentIds.length, 1)
+      assert.deepEqual(attempts[1], attempts[0], 'a retry keeps its message ID and attachments')
+    }
     const frames = await page.evaluate(() => window.frames_)
     const first = frames.findIndex((frame) => frame.top !== null)
     const shown = frames.slice(first)
+    assert.ok(first >= 0, 'the first message appeared')
     assert.ok(shown[0].path.endsWith('/new'), 'shown before its conversation exists')
     assert.ok(shown.every((frame) => frame.top !== null), 'on every frame since')
     const settled = shown.findIndex((frame) => frame.opacity > 0.99)
     assert.ok(shown.slice(settled).every((frame) => frame.opacity > 0.99), 'it does not fade again')
     const last = shown.at(-1)
     assert.ok(shown.slice(settled).every((frame) => Math.abs(frame.top - last.top) <= 2), `at one height: ${[...new Set(shown.slice(settled).map((frame) => Math.round(frame.top)))]}`)
-    assert.ok(shown.every((frame) => frame.dock === last.dock), `over a message field that stays: ${[...new Set(shown.map((frame) => frame.dock))]}`)
+    if (phone) assert.ok(shown.every((frame) => frame.dock === last.dock), `over a message field that stays: ${[...new Set(shown.map((frame) => frame.dock))]}`)
   })
 
   assert.deepEqual(stack.errors, [])

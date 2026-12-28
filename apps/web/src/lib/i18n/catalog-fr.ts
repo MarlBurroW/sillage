@@ -1691,6 +1691,8 @@ export const fr: Catalog = {
   'cliSettings.neverAsk.hint':
     'Même en « Tout autoriser », Claude Code demande avant une suppression qu’il ne peut pas vérifier. Activé, Sillage accepte à ta place et le note dans la conversation. Le risque : ce contrôle est le dernier filet contre un « rm -rf $VAR/* » dont la variable est vide, qui effacerait depuis la racine du disque. Les questions, les plans, et tes propres règles « ask » et hooks t’attendent toujours. S’applique tout de suite, à tes sessions seulement.',
   'cliSettings.neverAsk.label': 'Ne jamais demander en « Tout autoriser »',
+  'cliSettings.neverAsk.scope': 'Dans toutes tes sessions en « Tout autoriser »',
+  'cliSettings.neverAsk.everywhere': 'Ne jamais demander, dans toutes tes sessions en « Tout autoriser »',
   'cliSettings.git.title': 'Git',
   'cliSettings.attribution.title': 'Signature des commits',
   'cliSettings.attribution.hint':
@@ -4226,6 +4228,15 @@ export const fr: Catalog = {
   'panel.fullscreen.exit': "Quitter le plein écran",
   'editor.tabs.open': "Fichiers ouverts",
   'editor.download': 'Télécharger {path}',
+  'native.folderFinder': 'Ouvrir dans le Finder',
+  'native.folderExplorer': 'Ouvrir dans l’Explorateur',
+  'native.revealExplorer': 'Afficher dans l’Explorateur',
+  'native.folder': 'Ouvrir dans le gestionnaire de fichiers',
+  'native.parent': 'Ouvrir le dossier parent',
+  'native.open': 'Ouvrir avec l’application par défaut',
+  'native.large': 'Ce fichier est trop volumineux pour l’éditeur',
+  'native.unavailable': 'Aucun aperçu disponible',
+  'native.failed': 'Impossible d’ouvrir ce fichier. Vérifie l’application par défaut ou ouvre le dossier parent.',
   'openWith.label': 'Ouvrir avec',
   'openWith.sillage': 'Sillage (panneau latéral)',
   'openWith.default': '{name} (par défaut)',
@@ -5282,6 +5293,11 @@ export const fr: Catalog = {
   'permission.denyAlways': 'Toujours refuser',
   'permission.agentKeeps': "L'agent garde lui-même un choix durable, peut-être pour tous les projets, et Sillage ne peut pas l'annuler.",
   'permission.unsaid': "L'agent n'a rien dit de plus sur cet appel.",
+  'permission.neverAsk.why': 'Claude Code demande encore pour certaines commandes, même en « Tout autoriser ».',
+  'permission.neverAsk.action': 'Autoriser et ne plus demander, partout en « Tout autoriser »',
+  'permission.neverAsk.done': '« Ne jamais demander » est activé',
+  'permission.neverAsk.done.detail': 'Vaut pour toutes tes sessions Claude Code en « Tout autoriser ».',
+  'permission.neverAsk.undo': 'Annuler',
 
   // Terminal view
   'terminal.view.connectionFailed': 'Connexion au terminal impossible.',

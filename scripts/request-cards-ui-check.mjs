@@ -62,6 +62,8 @@ const qwenAnswers = (scope) => ['Autoriser', `Always Allow in project: ${scope}`
 const LONG_SCOPE = `rsync -a --delete --exclude node_modules --exclude ${'dossier/'.repeat(12)}cache *`
 const APPROVAL = [['allow_once', 'approve_once', 'Approve once'], ['reject_once', 'reject', 'Reject']]
 
+const NEVER_ASK = 'Autoriser et ne plus demander, partout en « Tout autoriser »'
+
 /** `exit` is the way out each card offers last; seven refuse, a question is left unanswered, a plan goes on. */
 const CARDS = [
   // A request whose CLI cannot keep an approval for the session (Claude on a file edit) offers none.
@@ -125,6 +127,11 @@ const CARDS = [
     request: { type: 'permission.requested', toolName: 'Bash', input: { command: 'pnpm test' }, suggestions: [{ id: 'allow-once', label: 'Allow once', scope: 'once', behavior: 'allow' }, { id: 'allow-session', label: 'Allow for session', scope: 'session', behavior: 'allow' }, { id: 'deny', label: 'Deny', scope: 'once', behavior: 'deny' }], title: null, description: null, displayName: null } },
   { key: 'permission-always', exit: 'Refuser', answers: ['Autoriser pour la session', 'Refuser'],
     request: { type: 'permission.requested', toolName: 'Edit', input: { file_path: 'src/app.ts' }, suggestions: [{ id: 'allow_always', label: 'Always allow', scope: 'session', behavior: 'allow' }, { id: 'reject_once', label: 'Reject', scope: 'once', behavior: 'deny' }], title: null, description: null, displayName: null } },
+  // Claude Code still asking in full access: the card says so, and its lasting answer names how far it goes.
+  { key: 'permission-never-ask', exit: 'Refuser', answers: ['Autoriser', NEVER_ASK, 'Refuser'],
+    request: { type: 'permission.requested', toolName: 'Bash', input: { command: 'rm -f $B/*.log' }, suggestions: [{ id: 'allow-once', label: 'Allow', scope: 'once', behavior: 'allow' }, { id: 'deny', label: 'Deny', scope: 'once', behavior: 'deny' }], title: null, description: 'Vider les journaux', displayName: null, reason: 'Dangerous rm operation on possibly-empty variable path: $B/*.log', neverAskOffer: true },
+    answer: { type: 'permission.resolved', decision: 'allowed', scope: 'once', decidedBy: null },
+    refusal: { type: 'permission.resolved', decision: 'denied', scope: 'once', decidedBy: null } },
   // An added agent says what it is about its own way (docs/ACP-AGENTS.md): all its arguments, a change, or nothing.
   { key: 'permission-arguments', exit: 'Refuser', answers: ['Autoriser', 'Refuser'],
     request: own({ toolName: 'Bash', input: '{\n  "command": "pnpm",\n  "args": [\n    "run",\n    "clean"\n  ]\n}' }, ...APPROVAL) },
@@ -385,6 +392,87 @@ try {
     await context.close()
   }
   console.log('the choices of an added agent: sent as they read, and said to be its own')
+
+  // Turned on from the card: the setting first, then the answer, a word on how far it goes and the way
+  // back. The composer's permission list holds the same switch, under full access only.
+  for (const state of ['pending', 'answer']) db.prepare("UPDATE conversations SET config = json_set(config, '$.permissionMode', 'bypassPermissions') WHERE id = ?").run(find('permission-never-ask', state).id)
+  for (const [view, options] of Object.entries(VIEWS)) {
+    const { context, page, show } = await open({ ...options, viewport: { ...options.viewport, height: 900 } })
+    const press = (button) => (view === 'phone' ? button.tap() : button.click())
+    const stored = async () => (await (await context.request.get(`${base}/api/me/settings`)).json()).cliOptions.claude.neverAskInBypass
+    const sent = []
+    page.on('request', (request) => { if (/\/permissions\/|\/me\/settings$/.test(request.url()) && request.method() !== 'GET') sent.push(request.postDataJSON()) })
+    const WHY = 'Claude Code demande encore pour certaines commandes, même en « Tout autoriser ».'
+    await (await show(find('permission'))).waitFor()
+    assert.equal(await page.getByText(WHY).count(), 0, 'an ordinary request says nothing of full access')
+
+    // Refused by the server, nothing is allowed.
+    await page.route('**/api/me/settings', (route) => route.request().method() === 'PATCH' ? route.fulfill({ status: 500, json: { error: { code: 'x', message: 'Panne' } } }) : route.fallback())
+    let card = await show(find('permission-never-ask'))
+    await card.getByText(WHY, { exact: true }).waitFor()
+    sent.length = 0
+    await press(card.getByRole('button', { name: NEVER_ASK, exact: true }))
+    await card.getByRole('alert').waitFor()
+    assert.deepEqual(sent, [{ cliOptions: { claude: { neverAskInBypass: true } } }], `${view}: no answer without the setting`)
+    await card.getByRole('button', { name: NEVER_ASK, exact: true }).waitFor()
+    await page.unroute('**/api/me/settings')
+
+    sent.length = 0
+    await press(card.getByRole('button', { name: NEVER_ASK, exact: true }))
+    const toast = page.locator('[data-toast]')
+    await toast.getByText('Vaut pour toutes tes sessions Claude Code en « Tout autoriser ».').waitFor()
+    // No runner holds this request: the answer left all the same, and the offer is gone.
+    await card.getByRole('alert').waitFor()
+    assert.deepEqual(sent, [{ cliOptions: { claude: { neverAskInBypass: true } } }, { decision: 'allowed', scope: 'once' }], view)
+    assert.equal(await card.getByRole('button', { name: NEVER_ASK, exact: true }).count(), 0)
+    assert.equal(await stored(), true)
+    await toast.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)))
+    await page.screenshot({ path: join(shots, `never-ask-toast-${view}.png`) })
+    await press(toast.getByRole('button', { name: 'Annuler', exact: true }))
+    await toast.waitFor({ state: 'detached' })
+    assert.equal(await stored(), false, `${view}: undone`)
+    await card.getByRole('button', { name: NEVER_ASK, exact: true }).waitFor()
+
+    const openPermissions = async () => {
+      if (view === 'phone') {
+        // The field shows its settings once there is something to write, and no turn is open.
+        await page.locator('textarea:visible').last().fill('Bonjour')
+        await press(page.locator('.composer-chip').first())
+      }
+      else await press(page.getByRole('button', { name: /^Réglages de l.agent|^Réglages/ }).last())
+      await press(page.locator('[data-setting-row="permission"]'))
+    }
+    await show(find('permission-never-ask', 'answer'))
+    await openPermissions()
+    const row = page.locator('[data-setting-companion]')
+    await row.getByText('Dans toutes tes sessions en « Tout autoriser »', { exact: true }).waitFor()
+    const toggle = row.getByRole('switch', { name: 'Ne jamais demander, dans toutes tes sessions en « Tout autoriser »', exact: true })
+    assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+    const info = row.getByRole('button', { name: 'Ne jamais demander', exact: true })
+    await (view === 'phone' ? info.tap() : info.hover())
+    await page.getByText(/dernier filet contre/).first().waitFor()
+    await page.screenshot({ path: join(shots, `never-ask-hint-${view}.png`) })
+    if (view === 'phone') await info.tap()
+    else await page.mouse.move(0, 0)
+    const saved = page.waitForResponse((response) => response.url().endsWith('/api/me/settings') && response.request().method() === 'PATCH')
+    await press(toggle)
+    await saved
+    await row.locator('[role="switch"][aria-checked="true"]:enabled').waitFor()
+    assert.equal(await stored(), true)
+    await page.screenshot({ path: join(shots, `never-ask-composer-${view}.png`) })
+    // Turned on already, the card of an earlier request only takes an answer.
+    card = await show(find('permission-never-ask'))
+    await card.getByRole('button', { name: 'Autoriser', exact: true }).waitFor()
+    assert.equal(await card.getByRole('button', { name: NEVER_ASK, exact: true }).count(), 0)
+    await context.request.patch(`${base}/api/me/settings`, { data: { cliOptions: { claude: { neverAskInBypass: false } } } })
+    // Another level: no switch.
+    await show(find('permission', 'answer'))
+    await openPermissions()
+    await page.getByRole('radio', { name: /^Tout autoriser/ }).waitFor()
+    assert.equal(await row.count(), 0, `${view}: only under full access`)
+    await context.close()
+  }
+  console.log('never ask: offered on the card and in the composer, for every session, undone at once')
 
   // High contrast keeps its promise: no gradient, no shadow, no motion.
   {

@@ -1,11 +1,16 @@
-import type { FileContentDto } from '@sillage/protocol'
+import type { CheckedPathsDto, FileContentDto } from '@sillage/protocol'
 import { api } from './api'
+import { desktopFiles } from './native-open'
 import { workspaceApiBase, type WorkspaceScope } from './workspace-scope'
 
 /**
  * Read and write workspace files. Deliberately outside react-query: tab content edits in place, and
  * background cache replacement would overwrite user input. Tabs decide when to reread.
  */
+
+export function checkPaths(scope: WorkspaceScope, paths: string[]): Promise<CheckedPathsDto> {
+  return api.post(`${workspaceApiBase(scope)}/files/exist`, { paths, ...(desktopFiles() ? { desktop: true } : {}) })
+}
 
 export function readFile(scope: WorkspaceScope, path: string): Promise<FileContentDto> {
   return api.get<FileContentDto>(
@@ -34,8 +39,12 @@ export function writeFile(
   })
 }
 
-export function rawFileUrl(scope: WorkspaceScope, path: string): string {
-  return `${workspaceApiBase(scope)}/file/raw?path=${encodeURIComponent(path)}`
+/** A draft and the finished message can have identical Markdown but different bytes on disk. */
+export interface ImageVersion { id: string; writing: boolean }
+
+export function rawFileUrl(scope: WorkspaceScope, path: string, message?: ImageVersion): string {
+  const version = message ? `&${message.writing ? 'draft' : 'message'}=${encodeURIComponent(message.id)}` : ''
+  return `${workspaceApiBase(scope)}/file/raw?path=${encodeURIComponent(path)}${version}`
 }
 
 /** Stream directly to the browser, including files too large for the editor. */

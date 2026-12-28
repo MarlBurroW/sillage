@@ -11,11 +11,11 @@ import { cx } from '../ui/cx'
 
 export interface ViewerImage { src: string; alt: string; width?: number; height?: number }
 
-export function ImageGallery({ images, maxHeight = 320, className = 'max-h-80 rounded-md border border-line object-contain' }: { images: ViewerImage[]; maxHeight?: number; className?: string }) {
+export function ImageGallery({ images, buttonClassName, maxHeight = 320, className = 'max-h-80 rounded-md border border-line object-contain' }: { images: ViewerImage[]; buttonClassName?: string; maxHeight?: number; className?: string }) {
   const t = useTranslate()
   const [selected, setSelected] = useState<number | null>(null)
   return <>
-    {images.map((image, index) => <button key={index} type="button" className="max-w-full cursor-zoom-in" aria-label={t('image.open', { name: image.alt })} onClick={(event) => { event.currentTarget.focus(); setSelected(index) }}>
+    {images.map((image, index) => <button key={index} type="button" className={cx('max-w-full cursor-zoom-in', buttonClassName)} aria-label={t('image.open', { name: image.alt })} onClick={(event) => { event.currentTarget.focus(); setSelected(index) }}>
       <ImagePreview key={image.src} image={image} className={className} maxHeight={maxHeight} />
     </button>)}
     {selected !== null && <ImageViewer images={images} initialIndex={selected} onClose={() => setSelected(null)} />}

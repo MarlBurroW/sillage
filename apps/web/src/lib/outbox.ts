@@ -225,7 +225,8 @@ export function landed(state: ChatState, rows: OutgoingMessage[]): Map<string, s
     const words = row.text.trim()
     const copy = state.items.find((item) => item.kind === 'message' && item.role === 'user' && !item.parentToolCallId
       && item.seq > row.after && free(item.id) && textOf(item as MessageItem).trim() === words)?.id
-      ?? state.queued.find((entry) => free(entry.queueId) && entry.text.trim() === words && entry.attachmentCount === row.attachments.length)?.queueId
+      // An earlier queued copy is not the steer. A timed-out steer returns with its own ID.
+      ?? state.queued.find((entry) => row.kind === 'send' && free(entry.queueId) && entry.text.trim() === words && entry.attachmentCount === row.attachments.length)?.queueId
     if (!copy) continue
     taken.add(copy)
     found.set(row.id, copy)

@@ -16,6 +16,7 @@ import { CardLaunchToast } from './board/CardLaunchToast'
 import { AppUpdatedToast } from './whats-new/AppUpdatedToast'
 import { describeNotification, openNotificationTarget } from './notifications/describe'
 import { NotificationActionButtons } from './notifications/NotificationActionButtons'
+import { NeverAskToast } from './chat/NeverAskToast'
 import { UnsentToast } from './chat/UnsentToast'
 import { attachmentUrl } from './notifications/NotificationContent'
 import { leaveWith, SaidToast, ToastFrame, ToastPlaceContext } from './ToastFrame'
@@ -95,6 +96,8 @@ function Tray({ phone = false, passing = false, toasts, children }: { phone?: bo
             <UnsentToast key={toast.id} id={toast.id} notice={toast.notification} />
           ) : toast.notification.kind === 'said' ? (
             <SaidToast key={`${toast.id} ${toast.at}`} text={toast.notification.text} />
+          ) : toast.notification.kind === 'neverAsk' ? (
+            <NeverAskToast key={toast.id} id={toast.id} />
           ) : (
             <ToastCard key={toast.id} id={toast.id} notification={toast.notification} record={toast.record} />
           ),

@@ -1,3 +1,4 @@
+import { ShowOnDiskButton } from './NativeFiles'
 import { FolderSearch } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslate } from '../lib/i18n'
@@ -14,6 +15,7 @@ interface PathFieldProps {
   placeholder?: string
   /** The server requires paths: without this, empty fields return validation messages naming API fields. */
   required?: boolean
+  existingFolder?: string
 }
 
 /** Path entry by text for fast typists or explorer for others. Both edit the same value with equal status. */
@@ -25,6 +27,7 @@ export function PathField({
   error,
   placeholder,
   required,
+  existingFolder,
 }: PathFieldProps) {
   const t = useTranslate()
   const id = useId()
@@ -58,6 +61,7 @@ export function PathField({
           />
         </div>
 
+        {existingFolder && value === existingFolder ? <ShowOnDiskButton path={existingFolder} /> : null}
         <button
           type="button"
           onClick={() => setPickerOpen(true)}

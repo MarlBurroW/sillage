@@ -1,5 +1,5 @@
 ---
-source: 4f2b1d4388c3
+source: 38ef37140ccd
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -45,7 +45,7 @@ Pour Claude Code, OpenCode (2.x), Antigravity, Copilot et les [agents ajoutés](
 Appuie sur <kbd>Entrée</kbd> pour envoyer, <kbd>Maj</kbd> <kbd>Entrée</kbd> pour un retour à la ligne. Avec le clavier à l'écran d'un téléphone ou d'une tablette, <kbd>Entrée</kbd> ajoute une ligne et c'est le bouton qui envoie ; tire le fil vers le bas ou touche à côté d'un message pour ranger le clavier. Pendant que l'agent travaille, tu peux continuer à écrire :
 
 - **Mettre en file** : clique sur {{ui:composer.send.queue}} ou appuie sur <kbd>Entrée</kbd>. Le message est gardé sur le serveur avec ses pièces jointes et livré à la fin du tour, même après un redémarrage. Il apparaît sous {{ui:queued.title}}.
-- **Infléchir** : clique sur {{ui:composer.steer.aria}} pour envoyer ton message pendant le tour en cours. Quand ce bouton est disponible, tu peux aussi utiliser <kbd>⌘</kbd> <kbd>Entrée</kbd> sur Mac ou <kbd>Ctrl</kbd> <kbd>Entrée</kbd> ailleurs. Pour un message déjà en file, clique sur {{ui:queued.steer}}.
+- **Infléchir** : clique sur {{ui:composer.steer.aria}} pour envoyer ton message pendant le tour en cours. Ta consigne apparaît tout de suite dans le fil, au-dessus de l’activité de l’agent. Quand ce bouton est disponible, tu peux aussi utiliser <kbd>⌘</kbd> <kbd>Entrée</kbd> sur Mac ou <kbd>Ctrl</kbd> <kbd>Entrée</kbd> ailleurs. Pour un message déjà en file, clique sur {{ui:queued.steer}}.
 - **Reprendre ou retirer** : sur un message en file, {{ui:queued.edit}} le remet dans le composeur, et {{ui:queued.remove}} l'enlève.
 - **Interrompre** : sous le champ de saisie, clique sur {{ui:composer.stop}} (le carré à gauche des boutons d’envoi). Tu gardes ton brouillon.
 
@@ -55,7 +55,9 @@ Après un redémarrage, un message dont la livraison n'a pas pu être confirmée
 
 Il en va de même quand le CLI ne répond plus. S'il n'a pas pris un message au bout de 5 minutes, démarrage compris, Sillage l'arrête, le signale dans le fil et garde le message dans la file ; le message suivant démarre un nouveau CLI. Un message envoyé en cours de tour sans accusé de réception sous 90 secondes reste lui aussi dans la file, et le tour continue.
 
-Ton message s'affiche tout de suite dans le fil. Si le serveur est injoignable, il porte {{ui:outbox.waiting}} et part tout seul si Sillage revient dans les dix minutes ; au-delà, ou s'il est refusé, il porte {{ui:outbox.failed}}, avec {{ui:outbox.resend}} et {{ui:outbox.discard}}. Si tu es ailleurs à ce moment-là, une notification te prévient et ouvre la conversation. Ce que tu n'as pas encore envoyé reste dans le composeur quand tu fermes Sillage, sur cet appareil.
+Ton message s'affiche tout de suite, même pendant la création de la conversation ou le chargement de son historique. Si l'envoi prend un peu de temps, {{ui:outbox.sending}} apparaît sous le message. Si la création échoue, tu retrouves ton premier message et ses pièces jointes dans le composeur.
+
+Dans une conversation existante, si le serveur est injoignable, ton message porte {{ui:outbox.waiting}} et part tout seul si Sillage revient dans les dix minutes ; au-delà, ou s'il est refusé, il porte {{ui:outbox.failed}}, avec {{ui:outbox.resend}} et {{ui:outbox.discard}}. Si tu es ailleurs à ce moment-là, une notification te prévient et ouvre la conversation. Ce que tu n'as pas encore envoyé reste dans le composeur quand tu fermes Sillage, sur cet appareil.
 
 Appuie sur <kbd>↑</kbd> dans un composeur vide pour rappeler tes messages précédents, <kbd>↓</kbd> pour avancer. Écrire dans une conversation archivée la désarchive.
 
@@ -93,9 +95,15 @@ Les images du fil s'ouvrent dans une visionneuse avec zoom, rotation, {{ui:image
 
 Chaque conversation a un dossier de sorties en dehors de tout dépôt, où l'agent range ce qu'il produit pour toi et qui n'a pas sa place dans le projet : captures, rendus, exports, fichiers générés, rapports. Il vit aussi longtemps que la conversation. Une maquette HTML que l'agent y crée peut s'afficher en direct dans sa réponse : vois [les maquettes dans le fil](previews.md#voir-une-maquette-dans-le-fil).
 
+Quand l’agent affiche une image locale dans sa réponse, tu peux comparer les versions même s’il réutilise le même nom de fichier. Ouvre l’une ou l’autre des images pour revoir cette version, même après avoir rouvert la conversation. Un lien vers le fichier ouvre toujours la version actuelle.
+
+À la fin de chaque message de l’agent, Sillage conserve une copie des images du dossier de sorties, du dossier de travail et des worktrees liés (jusqu’à 20 Mio par image et 40 Mio au total par message). Sans copie, notamment pour les anciennes réponses et les fichiers situés ailleurs, le fil charge le fichier actuel s’il est disponible.
+
 Un chemin de fichier cité par l'agent devient un lien : clique dessus pour ouvrir le fichier dans le panneau, où tu peux le lire, le copier, le modifier ou le télécharger. Quand le chemin porte une ligne (`src/app.ts:42`) ou une plage (`src/app.ts:42-60`), l'éditeur s'ouvre à cet endroit avec ces lignes sélectionnées. Survole un tel lien pour voir ces lignes sans ouvrir le panneau ; au téléphone, un appui affiche l'aperçu et son bouton ouvre l'éditeur. Une plage écrite seule sur sa ligne affiche ces lignes dans le fil, telles qu'à la fin du tour ; {{ui:code.excerpt.modified}} signale que le fichier a changé depuis, et {{ui:code.excerpt.live}} que le tour n'avait pas de capture (dossier hors Git) : les lignes viennent alors du fichier tel qu'il est maintenant. Les chemins du projet, de ses dossiers et du dossier de sorties s'ouvrent toujours. Les fichiers ailleurs sur la machine s'ouvrent aussi, sauf si un admin a désactivé {{ui:files.outside.title}} dans {{ui:settings.title}} › {{ui:settings.section.files}} ; l'agent connaît ce réglage et te le signale quand un fichier ne peut pas s'ouvrir.
 
-En local, clique sur un lien vers un PDF ou un document Word, PowerPoint ou Excel pour afficher {{ui:openWith.label}}. Appuie sur Entrée pour l’ouvrir dans {{ui:openWith.sillage}} ou choisis une application. Sur macOS, l’application par défaut arrive en tête de liste et tu peux aussi choisir {{ui:openWith.revealFinder}}. Windows propose {{ui:openWith.systemDefault}} et {{ui:openWith.reveal}}. Sous Linux, {{ui:openWith.systemDefault}} est disponible avec une session graphique et `xdg-open`. À distance, le lien ouvre directement le panneau.
+En local, clique sur un lien vers un PDF ou un document Word, PowerPoint ou Excel pour afficher {{ui:openWith.label}}. Appuie sur Entrée pour l’ouvrir dans {{ui:openWith.sillage}} ou choisis une application. Sur macOS, l’application par défaut arrive en tête de liste et tu peux aussi choisir {{ui:openWith.revealFinder}}. Windows propose {{ui:openWith.systemDefault}} et {{ui:native.revealExplorer}}. Sous Linux, {{ui:openWith.systemDefault}} est disponible avec une session graphique et `xdg-open`. À distance, le lien ouvre directement le panneau.
+
+Dans l’application Desktop, un lien vers un plugin Stream Deck ou une archive ZIP affiche le vrai nom du fichier. Choisis {{ui:native.open}} pour le confier à l’application associée à ce format ou [retrouve le fichier sur disque](files-editor-git.md#retrouver-un-fichier-sur-ton-ordinateur). Un lien vers un exécutable comme un `.exe` montre son emplacement sans le lancer. Un lien vers un dossier ouvre ce dossier.
 
 ## Garder ses conversations en ordre
 

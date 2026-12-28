@@ -1,7 +1,8 @@
 import type { ProjectDto } from '@sillage/protocol'
-import { CalendarClock, Palette, Pencil, SlidersHorizontal, SquareKanban } from 'lucide-react'
+import { CalendarClock, FolderOpen, Palette, Pencil, SlidersHorizontal, SquareKanban } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslate } from '../../lib/i18n'
+import { desktopFiles, revealLabel, showOnDisk } from '../../lib/native-open'
 import { PROJECT_COLORS } from '../../lib/project-colors'
 import { useUpdateProject } from '../../lib/projects'
 import { ContextMenuItem, ContextMenuSeparator, ContextMenuSwatch, MenuItem, MenuLabel, MenuSeparator, MenuSwatch, MenuSwatchRow } from '../ui'
@@ -34,6 +35,9 @@ export function ProjectMenuItems({
       <Item icon={<CalendarClock size={14} />} onSelect={() => navigate(`/p/${project.id}/schedules`)}>
         {t('schedule.title')}
       </Item>
+      {desktopFiles() ? <Item icon={<FolderOpen size={14} />} onSelect={() => showOnDisk(project.workspacePath)}>
+        {t(revealLabel(true))}
+      </Item> : null}
       <Item icon={<SlidersHorizontal size={14} />} onSelect={() => navigate(`/p/${project.id}`)}>
         {t('shell.project.settings')}
       </Item>

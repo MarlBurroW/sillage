@@ -5,6 +5,7 @@ import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { DEFAULT_CLI_OPTIONS } from '../packages/protocol/src/cli-settings.ts'
 
 // Lines picked in a diff land as citations above the real composer, take a comment and leave as one
 // message with their quote; mocked API, no CLI launched.
@@ -141,7 +142,7 @@ try {
       const id = path.split('/')[3]
       if (path.endsWith('/models')) return route.fulfill({ json: { models, modes: [], account: null, fetchedAt: Date.now() } })
       if (path === '/api/agents/claude/sandbox') return route.fulfill({ json: { state: 'available', reason: null, checkedAt: Date.now() } })
-      if (path === '/api/me/settings') return route.fulfill({ json: { voice: { language: null } } })
+      if (path === '/api/me/settings') return route.fulfill({ json: { cliOptions: DEFAULT_CLI_OPTIONS, voice: { language: null } } })
       // An instance where nobody listens or speaks yet.
       if (path === '/api/settings') return route.fulfill({ json: { voice: { providers: { elevenlabs: null, mistral: null, google: null }, listening: null, speaking: null, cleanup: null } } })
       if (path === '/api/conversations') return route.fulfill({ json: [] })

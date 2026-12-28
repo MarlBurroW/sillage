@@ -148,7 +148,8 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // and relying on it marked a short visit to a long thread as read only through
   // the first page, leaving it unread. The thread takes over once it advances
   // past the row, since it progresses during a turn.
-  useTrackRead(conversationId, Math.max(conversation?.lastSeq ?? 0, stream.state.lastSeq))
+  const knownSeq = Math.max(conversation?.lastSeq ?? 0, stream.state.lastSeq)
+  useTrackRead(conversationId, knownSeq)
   // The catalog carries account type, determining whether a monetary amount is meaningful.
   // Like all hooks, keep this before the first early return. Probing starts the CLI
   // server-side, so only probe the conversation's agent.
@@ -182,7 +183,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   const { findOpen, setFindOpen, turnsOpen, setTurnsOpen, setSideQuestionOpen } = dialogs
   // A side question belongs to one session: the next one opens without the panel.
   useEffect(() => setSideQuestionOpen(false), [conversationId, setSideQuestionOpen])
-  const actions = useConversationActions({ conversationId, projectId: conversation?.projectId, stream, flushConfig })
+  const actions = useConversationActions({ conversationId, projectId: conversation?.projectId, stream, knownSeq, flushConfig })
   const voice = useVoiceTarget(conversationId)
 
   const { view, reveal, loadEarlier, growWindowTo } = useThreadWindow({ conversationId, rows, findOpen, turnsOpen, stream, thread })
@@ -190,7 +191,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   const { turnAnchors, flashed, setFlashed, jumpToTurn, currentTurn, step } = useTurnNavigation({
     thread, turns, view, reveal, loadEarlier, hasMore: earlierOnServer,
   })
-  useThreadPositioning({
+  const showSentMessage = useThreadPositioning({
     scroller, conversationId, conversation, stream, placement, growWindowTo, setFlashed, fromEnd: inForeground,
   })
 
@@ -318,13 +319,13 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // What was just sent must be seen, wherever the thread was being read.
   const { send: sendMessage, steer: steerMessage } = actions
   const send = useCallback<typeof sendMessage>((...message) => {
-    thread.toEnd()
+    showSentMessage()
     return sendMessage(...message)
-  }, [thread, sendMessage])
+  }, [showSentMessage, sendMessage])
   const steer = useCallback<typeof steerMessage>((...message) => {
-    thread.toEnd()
+    showSentMessage()
     return steerMessage(...message)
-  }, [thread, steerMessage])
+  }, [showSentMessage, steerMessage])
   const statusStream = useStatusStream(stream)
   const signalRow = useMemo(() => signals.length > 0
     ? <SignalRow signals={signals} onSelect={showAgentList} />
