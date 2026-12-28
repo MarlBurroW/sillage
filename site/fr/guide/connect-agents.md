@@ -97,7 +97,7 @@ Pour Claude, la ligne **Connexion du CLI hôte** montre aussi la date d’expira
 
 ## Empêcher Claude Code de demander en « Tout autoriser »
 
-Même en **Tout autoriser**, Claude Code demande avant une suppression qu’il ne peut pas vérifier : un `rm` sur une variable peut-être vide, un `rm ./*` après un `cd`, ou une commande qu’il ne sait pas lire avec certitude. La session attend alors que quelqu’un réponde. Pour que Sillage accepte ces demandes à ta place, clique sur **Autoriser et ne plus demander, dans mes sessions en « Tout autoriser »** sur l’une d’elles : elle est autorisée, l’interrupteur s’active pour toutes tes sessions en **Tout autoriser**, et un message te permet d’annuler.
+Même en **Tout autoriser**, Claude Code demande avant une suppression qu’il ne peut pas vérifier : un `rm` sur une variable peut-être vide, un `rm ./*` après un `cd`, ou une commande qu’il ne sait pas lire avec certitude. La session attend alors que quelqu’un réponde. Pour que Sillage accepte ces demandes à ta place, clique sur **Autoriser et ne plus demander, partout en « Tout autoriser »** sur l’une d’elles : elle est autorisée, l’interrupteur s’active pour toutes tes sessions en **Tout autoriser**, et un message te permet d’annuler.
 
 Tu peux aussi l’activer ou le désactiver à tout moment :
 

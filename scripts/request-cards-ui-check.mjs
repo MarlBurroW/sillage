@@ -62,7 +62,7 @@ const qwenAnswers = (scope) => ['Autoriser', `Always Allow in project: ${scope}`
 const LONG_SCOPE = `rsync -a --delete --exclude node_modules --exclude ${'dossier/'.repeat(12)}cache *`
 const APPROVAL = [['allow_once', 'approve_once', 'Approve once'], ['reject_once', 'reject', 'Reject']]
 
-const NEVER_ASK = 'Autoriser et ne plus demander, dans mes sessions en « Tout autoriser »'
+const NEVER_ASK = 'Autoriser et ne plus demander, partout en « Tout autoriser »'
 
 /** `exit` is the way out each card offers last; seven refuse, a question is left unanswered, a plan goes on. */
 const CARDS = [

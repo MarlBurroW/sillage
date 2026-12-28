@@ -5263,7 +5263,7 @@ export const fr: Catalog = {
   'permission.agentKeeps': "L'agent garde lui-même un choix durable, peut-être pour tous les projets, et Sillage ne peut pas l'annuler.",
   'permission.unsaid': "L'agent n'a rien dit de plus sur cet appel.",
   'permission.neverAsk.why': 'Claude Code demande encore pour certaines commandes, même en « Tout autoriser ».',
-  'permission.neverAsk.action': 'Autoriser et ne plus demander, dans mes sessions en « Tout autoriser »',
+  'permission.neverAsk.action': 'Autoriser et ne plus demander, partout en « Tout autoriser »',
   'permission.neverAsk.done': '« Ne jamais demander » est activé',
   'permission.neverAsk.done.detail': 'Vaut pour toutes tes sessions Claude Code en « Tout autoriser ».',
   'permission.neverAsk.undo': 'Annuler',
