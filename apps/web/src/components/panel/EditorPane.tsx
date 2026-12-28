@@ -35,6 +35,7 @@ import { downloadFile, rawFileUrl } from '../../lib/files-io'
 import { useTranslate } from '../../lib/i18n'
 import { editorWrap, isMarkdownPath, isSvgPath, markdownView, svgView } from '../../lib/editor-preferences'
 import { wsClient } from '../../lib/ws-client'
+import { ImageGallery } from '../chat/ImageViewer'
 import { Markdown } from '../chat/Markdown'
 import { FileLinkContext } from '../../lib/file-links'
 import { setPanelTree } from '../../lib/panel'
@@ -398,7 +399,7 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
 
   if (isImage) {
     return <div data-editor-file={path} tabIndex={-1} className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4 outline-none">
-      <img src={rawFileUrl(scope, path)} alt={path} className="max-h-full max-w-full object-contain" />
+      <FileImage src={rawFileUrl(scope, path)} path={path} />
     </div>
   }
   if (isDocument) return <iframe data-editor-file={path} src={rawFileUrl(scope, path)} title={path} className="min-h-0 min-w-0 flex-1 border-0 bg-canvas" />
@@ -418,7 +419,7 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
     return error ? <div data-editor-file={path} tabIndex={-1} className="min-h-0 flex-1 overflow-auto p-3 outline-none">
       <Banner>{error.message}</Banner>
       {/* Too large to edit, an SVG still displays as an image. */}
-      {isSvg ? <img src={rawFileUrl(scope, path)} alt={path} className="mt-3 max-h-full max-w-full object-contain" /> : null}
+      {isSvg ? <div className="mt-3 h-full"><FileImage src={rawFileUrl(scope, path)} path={path} /></div> : null}
       <Button size="sm" variant="ghost" className="mt-2" disabled={loading} onClick={() => void load()}>{t('editor.retry')}</Button>
     </div> : <div className="flex min-h-0 flex-1 items-center justify-center text-ink-faint">
       <Loader size={20} className="animate-spin" aria-label={t('editor.loading')} />
@@ -525,6 +526,11 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
   )
 }
 
+function FileImage({ src, path }: { src: string; path: string }) {
+  return <ImageGallery images={[{ src, alt: path }]} buttonClassName="flex h-full min-w-0 items-center justify-center"
+    className="max-h-full max-w-full object-contain" />
+}
+
 /**
  * The draft rendered as an image, so the preview follows edits before they are saved. An `img`
  * never runs the scripts an SVG may carry.
@@ -537,6 +543,6 @@ function SvgPreview({ content, label }: { content: string; label: string }) {
     return () => URL.revokeObjectURL(next)
   }, [content])
   return <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
-    {url ? <img src={url} alt={label} className="max-h-full max-w-full object-contain" /> : null}
+    {url ? <FileImage src={url} path={label} /> : null}
   </div>
 }

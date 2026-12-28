@@ -47,6 +47,7 @@ Clique sur un fichier pour l’ouvrir dans un onglet de l’éditeur. **Fichiers
 - **Enregistre** avec **Enregistrer** ou <kbd>Ctrl</kbd> + <kbd>S</kbd>. Un point sur l’onglet marque les changements non enregistrés.
 - **Cherche et remplace** avec **Rechercher dans le fichier** ; **Retour à la ligne automatique** replie les longues lignes ; la position en bas ouvre **Aller à la ligne**.
 - Les fichiers Markdown et SVG basculent entre **Rendu** et **Source**. Les images, PDF, sons, vidéos et modèles 3D s’ouvrent dans une visionneuse.
+- Pour agrandir une image, y compris un SVG, clique ou appuie sur son aperçu. Zoome avec la molette ou en écartant deux doigts, puis fais glisser l’image pour te déplacer. Sur ordinateur, **1:1** affiche la taille réelle.
 - Un fichier qui n’est pas du texte UTF-8 s’ouvre en lecture seule, pour que ses caractères ne soient pas altérés.
 
 ### Il suit l’agent
