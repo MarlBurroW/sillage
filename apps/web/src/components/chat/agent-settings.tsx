@@ -1,6 +1,6 @@
 import { useCliSignInLabel } from '../../lib/account-name'
 import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { builtinRow, configAccount, isAcpConfig, type AcpOption, type AgentConfig, type AgentConfigOf, type BuiltinAgent, type McpServerStatus } from '@sillage/protocol'
+import { builtinRow, configAccount, DEFAULT_CLI_OPTIONS, isAcpConfig, type AcpOption, type AgentConfig, type AgentConfigOf, type BuiltinAgent, type McpServerStatus } from '@sillage/protocol'
 import { agentLabel } from '../../lib/agent-identities'
 import { useAgentModels, useRefreshAgentModels } from '../../lib/agents'
 import { useClaudeSandboxSupport, useRefreshClaudeSandboxSupport } from '../../lib/claude-sandbox'
@@ -9,6 +9,7 @@ import { serversForProject, useMcpServers } from '../../lib/mcp'
 import { useCurrentUser } from '../../lib/session'
 import { useSkillLibrary } from '../../lib/skill-library'
 import { useTranslate } from '../../lib/i18n'
+import { useUpdateCliOptions, useUserSettings } from '../../lib/user-settings'
 import type { SettingChoice, SettingGroup, SummarySegment } from './ComposerSettings'
 import { McpControl, type McpControlProps } from './McpControl'
 import { acpSettings } from './cli-settings/acp'
@@ -187,6 +188,19 @@ export function useAgentSettings({
     [sandboxData, sandboxPending, sandboxFetching, recheckSandbox, recheckingSandbox],
   )
 
+  const { data: userSettings } = useUserSettings()
+  const { mutate: updateCliOptions, isPending: savingCliOptions, error: cliOptionsError } = useUpdateCliOptions()
+  const neverAsked = userSettings?.cliOptions.claude.neverAskInBypass
+  const neverAsk = useMemo(
+    () => ({
+      checked: neverAsked ?? DEFAULT_CLI_OPTIONS.claude.neverAskInBypass,
+      disabled: neverAsked === undefined || savingCliOptions,
+      error: cliOptionsError?.message ?? null,
+      change: (neverAskInBypass: boolean) => updateCliOptions({ claude: { neverAskInBypass } }),
+    }),
+    [neverAsked, savingCliOptions, cliOptionsError, updateCliOptions],
+  )
+
   // Built once per change of what it reads, not on every composer render.
   const model = useMemo(() => {
     const resolvedModel = resolveModel(config, catalog)
@@ -206,8 +220,9 @@ export function useAgentSettings({
       catalogRefresh,
       isAdmin,
       bashSandbox,
+      neverAsk,
     })
-  }, [config, appliedConfig, change, t, catalog, agentOptions, accountOptions, libraryAvailable, catalogRefresh, isAdmin, bashSandbox])
+  }, [config, appliedConfig, change, t, catalog, agentOptions, accountOptions, libraryAvailable, catalogRefresh, isAdmin, bashSandbox, neverAsk])
 
   const strictMcp = model?.strictMcp ?? null
   const mcp = useMemo(

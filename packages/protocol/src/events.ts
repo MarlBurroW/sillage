@@ -526,6 +526,11 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
      * does not lift (Claude's dangerous `rm`) reads as a mystery in bypass mode without it.
      */
     reason: z.string().nullable().optional(),
+    /**
+     * Asked although the session allows everything, and `ClaudeOptions.neverAskInBypass` would have
+     * accepted it: the card says so and offers to turn the option on, where its lack is felt.
+     */
+    neverAskOffer: z.literal(true).optional(),
   }),
   z.object({
     type: z.literal('permission.resolved'),

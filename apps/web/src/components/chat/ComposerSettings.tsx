@@ -66,6 +66,24 @@ export interface SettingGroup {
    * Sillage cannot vouch for, so nobody should have to look for it.
    */
   fixed?: boolean
+  /**
+   * An account option that only matters under one of the values, switched under the list while that
+   * value is chosen. Its detail says how far it reaches: the list itself is about one session.
+   */
+  companion?: SettingCompanion
+}
+
+export interface SettingCompanion {
+  value: string
+  label: string
+  /** Accessible name, which says the scope the row shows beside the switch. */
+  name: string
+  detail: string
+  hint: string
+  checked: boolean
+  disabled: boolean
+  error: string | null
+  onChange: (checked: boolean) => void
 }
 
 /**
@@ -84,6 +102,7 @@ export function setting<V extends string>(group: {
   active?: V
   refresh?: { run: () => void; busy: boolean }
   fixed?: boolean
+  companion?: SettingCompanion & { value: V }
 }): SettingGroup {
   return {
     ...group,

@@ -519,13 +519,13 @@ export class ClaudeRunner implements AgentRunner {
   }
 
   /**
-   * Whether the owner chose never to be asked in `bypassPermissions` and this session is really in
-   * it: as chosen here, as the CLI reports, and as stored, since leaving the mode mid-turn waits for
-   * a restart. Requests the person set up (an `ask` rule, a hook) or that only a person may answer
-   * still show, as the SDK requires of automatic approvals.
+   * Whether « Never ask » covers this request, turned on or not: the session is really in
+   * `bypassPermissions`, as chosen here, as the CLI reports, and as stored, since leaving the mode
+   * mid-turn waits for a restart. Requests the person set up (an `ask` rule, a hook) or that only a
+   * person may answer still show, as the SDK requires of automatic approvals.
    */
-  private acceptsWithoutAsking(options: Parameters<CanUseTool>[2] & UndeclaredAskFields): boolean {
-    if (this.ctx.autoPermission || !this.ctx.neverAskInBypass?.()) return false
+  private neverAskCovers(options: Parameters<CanUseTool>[2] & UndeclaredAskFields): boolean {
+    if (this.ctx.autoPermission || !this.ctx.neverAskInBypass) return false
     if (this.config.permissionMode !== 'bypassPermissions' || this.nativeMode !== 'bypassPermissions') return false
     const stored = this.ctx.storedConfig?.()
     if (stored && (stored.agent !== 'claude' || stored.permissionMode !== 'bypassPermissions')) return false
@@ -540,7 +540,8 @@ export class ClaudeRunner implements AgentRunner {
   ): Promise<PermissionResult> {
     // Its own escalation text, which the SDK says may carry terminal colours.
     const reason = options.decisionReason ? screenText(options.decisionReason).trim() || null : null
-    const accepted = this.acceptsWithoutAsking(options)
+    const covered = this.neverAskCovers(options)
+    const accepted = covered && this.ctx.neverAskInBypass?.() === true
     // Omit tool arguments, and the reason, which quotes them: diagnostic logs must not copy
     // commands potentially containing secrets.
     if (this.config.permissionMode === 'bypassPermissions') {
@@ -578,6 +579,7 @@ export class ClaudeRunner implements AgentRunner {
           description: options.description ?? null,
           displayName: options.displayName ?? null,
           reason,
+          ...(covered ? { neverAskOffer: true as const } : {}),
           suggestions,
         },
         (decision) => {

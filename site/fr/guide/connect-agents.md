@@ -97,10 +97,12 @@ Pour Claude, la ligne **Connexion du CLI hôte** montre aussi la date d’expira
 
 ## Empêcher Claude Code de demander en « Tout autoriser »
 
-Même en **Tout autoriser**, Claude Code demande avant une suppression qu’il ne peut pas vérifier : un `rm` sur une variable peut-être vide, un `rm ./*` après un `cd`, ou une commande qu’il ne sait pas lire avec certitude. La session attend alors que quelqu’un réponde. Pour que Sillage accepte ces demandes à ta place :
+Même en **Tout autoriser**, Claude Code demande avant une suppression qu’il ne peut pas vérifier : un `rm` sur une variable peut-être vide, un `rm ./*` après un `cd`, ou une commande qu’il ne sait pas lire avec certitude. La session attend alors que quelqu’un réponde. Pour que Sillage accepte ces demandes à ta place, clique sur **Autoriser et ne plus demander, dans mes sessions en « Tout autoriser »** sur l’une d’elles : elle est autorisée, l’interrupteur s’active pour toutes tes sessions en **Tout autoriser**, et un message te permet d’annuler.
 
-1. Ouvre **Réglages › Claude Code › Général**.
-2. Sous **Autorisations**, active **Ne jamais demander**.
+Tu peux aussi l’activer ou le désactiver à tout moment :
+
+- Dans les réglages du champ de message, ouvre **Permissions** : quand **Tout autoriser** est choisi, **Ne jamais demander** se trouve sous la liste.
+- Ou ouvre **Réglages › Claude Code › Général**, sous **Autorisations**. C’est le même interrupteur.
 
 > Ce contrôle est le dernier filet contre un `rm -rf $VAR/*` dont la variable est vide, qui effacerait depuis la racine du disque. Interrupteur activé, plus rien n’arrête cette commande.
 

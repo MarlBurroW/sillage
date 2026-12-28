@@ -48,6 +48,23 @@ test('off, the default, a request in bypass is shown', (t) => {
   session(t, { neverAskInBypass: undefined }).shown()
 })
 
+test('a request offers the setting only where it would have accepted it', (t) => {
+  const offers = (s: ReturnType<typeof session>, options?: object) => {
+    s.shown(options)
+    const asked = s.events.findLast((event) => event.type === 'permission.requested')
+    return asked?.type === 'permission.requested' ? asked.neverAskOffer : null
+  }
+  const s = session(t, { on: false })
+  assert.equal(offers(s), true)
+  assert.equal(offers(s, { ...RM, matchedAskRule: { source: 'userSettings', toolName: 'Bash', ruleContent: 'rm:*' } }), undefined)
+  assert.equal(offers(s, { decisionReasonType: 'hook' }), undefined)
+  assert.equal(offers(s, { ...RM, requiresUserInteraction: true }), undefined)
+  s.status('plan')
+  assert.equal(offers(s), undefined)
+  assert.equal(offers(session(t, { on: false, mode: 'manual' })), undefined)
+  assert.equal(offers(session(t, { neverAskInBypass: undefined })), undefined)
+})
+
 test('on, a request in bypass is accepted for that call only, with a line giving the reason', async (t) => {
   const s = session(t)
   assert.deepEqual(await s.ask({ ...RM, suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] }), { behavior: 'allow' })

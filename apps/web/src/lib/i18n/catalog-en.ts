@@ -1701,6 +1701,8 @@ export const en = {
   'cliSettings.neverAsk.hint':
     'Even in “Allow everything”, Claude Code asks before a removal it cannot verify. Turned on, Sillage accepts for you and notes it in the conversation. The risk: this check is the last safety net against an “rm -rf $VAR/*” whose variable is empty, which would delete from the root of the disk. Questions, plans, and your own “ask” rules and hooks still wait for you. Applies at once, to your sessions only.',
   'cliSettings.neverAsk.label': 'Never ask in “Allow everything”',
+  'cliSettings.neverAsk.scope': 'In all your “Allow everything” sessions',
+  'cliSettings.neverAsk.everywhere': 'Never ask, in all your “Allow everything” sessions',
   'cliSettings.git.title': 'Git',
   'cliSettings.attribution.title': 'Commit signature',
   'cliSettings.attribution.hint':
@@ -5270,6 +5272,11 @@ export const en = {
   'permission.denyAlways': 'Always deny',
   'permission.agentKeeps': 'The agent keeps a lasting choice itself, maybe for every project, and Sillage cannot take it back.',
   'permission.unsaid': 'The agent did not say anything more about this call.',
+  'permission.neverAsk.why': 'Claude Code still asks for some commands, even in “Allow everything”.',
+  'permission.neverAsk.action': 'Allow and don’t ask again, in my “Allow everything” sessions',
+  'permission.neverAsk.done': '“Never ask” is on',
+  'permission.neverAsk.done.detail': 'Applies to all your Claude Code sessions in “Allow everything”.',
+  'permission.neverAsk.undo': 'Undo',
 
   // Terminal view
   'terminal.view.connectionFailed': 'Could not connect to the terminal.',

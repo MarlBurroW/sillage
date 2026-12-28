@@ -7,11 +7,16 @@ import { proposedFiles } from '../../lib/edit-files'
 import { useTranslate } from '../../lib/i18n'
 import { ownChoices } from '../../lib/permission-choices'
 import { permissionQuestion } from '../../lib/permission-question'
+import { pushToast } from '../../lib/toasts'
+import { useUpdateCliOptions, useUserSettings } from '../../lib/user-settings'
 import { usePhoneLayout } from '../../lib/viewport'
 import { EditDiff } from '../tools/EditDiff'
 import { Button, ClampedBlock } from '../ui'
 import { HighlightedCode } from './HighlightedCode'
 import { NarrowLabel, RequestActions, RequestCard, useRequestAnswer } from './RequestCard'
+
+/** Longer than a passing message: it holds the only way back that needs no search. */
+const NEVER_ASK_TOAST_MS = 15_000
 
 export function PermissionPrompt({
   conversationId,
@@ -32,6 +37,20 @@ export function PermissionPrompt({
   // On a phone the card asks in one short sentence, and shows what would be written.
   const phone = usePhoneLayout()
   const question = phone && pending ? permissionQuestion(permission) : null
+  // In full access, a request looks like a bug: say it is Claude Code's, and offer to end them.
+  const unexpected = pending && permission.neverAskOffer === true
+  const settings = useUserSettings(unexpected && canDecide).data
+  const update = useUpdateCliOptions()
+  // The setting moves before the answer is in: the pressed button stays until then.
+  const offersNeverAsk = unexpected && (settings?.cliOptions.claude.neverAskInBypass === false || button('never').busy)
+  const neverAsk = async () => {
+    // The option first: refused, the request must stay open rather than be allowed for less than was asked.
+    await update.mutateAsync({ claude: { neverAskInBypass: true } })
+    pushToast({ kind: 'neverAsk' }, { ttlMs: NEVER_ASK_TOAST_MS })
+    await decidePermission(conversationId, permission.id, 'allowed', 'once')
+  }
+  const said = question ? question.said : permission.description ? [permission.description] : []
+  const detail = unexpected ? [...said, t('permission.neverAsk.why')] : said
   const files = useMemo(() => phone ? proposedFiles(permission.toolName, permission.input) : [], [phone, permission])
 
   const STATUS_LABEL: Record<Exclude<PermissionItem['status'], 'pending'>, string> = {
@@ -45,7 +64,7 @@ export function PermissionPrompt({
       icon={ShieldQuestion}
       // CLI titles explain action and reason; fallback reconstructs a phrase from the tool name alone.
       title={question ? t(question.key, question.vars) : permission.title ?? t(pending ? 'permission.title.pending' : 'permission.title.past', { tool: permission.toolName })}
-      detail={question ? question.said.length > 0 ? question.said.map((line) => <span key={line}>{line}</span>) : null : permission.description}
+      detail={detail.length > 0 ? detail.map((line) => <span key={line}>{line}</span>) : null}
       // Why it asks despite the session's mode, in the CLI's words: a safety check that bypass mode
       // does not lift otherwise looks like a bug. An added agent gives none, but may keep the answer.
       info={permission.reason ?? (choices?.some(({ scope }) => scope === 'always') ? t('permission.agentKeeps') : null)}
@@ -82,6 +101,11 @@ export function PermissionPrompt({
           {offered.session ? (
             <Button size="sm" variant={offered.once ? 'secondary' : 'primary'} aria-label={t('permission.allowSession')} {...button('session')} onClick={() => void answer('session', () => decidePermission(conversationId, permission.id, 'allowed', 'session'))}>
               <NarrowLabel wide={t('permission.allowSession')} narrow={t('permission.allowSession.narrow')} />
+            </Button>
+          ) : null}
+          {offersNeverAsk ? (
+            <Button size="wrap" variant="secondary" {...button('never')} onClick={() => void answer('never', neverAsk)}>
+              <span className="min-w-0 wrap-anywhere whitespace-normal">{t('permission.neverAsk.action')}</span>
             </Button>
           ) : null}
           <Button size="sm" variant="danger" {...button('deny')} onClick={() => void answer('deny', () => decidePermission(conversationId, permission.id, 'denied', 'once'))}>
