@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { DEFAULT_CLI_OPTIONS } from '../packages/protocol/src/cli-settings.ts'
 
 // The status line under the real composer, with its settings dialog; mocked API, no CLI launched.
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url))
@@ -113,7 +114,7 @@ try {
     page.on('pageerror', (error) => errors.push(error.message))
     if (process.env.STATUS_BAR_DEBUG) page.on('console', (message) => console.log('console', message.type(), message.text().slice(0, 300)))
     if (process.env.STATUS_BAR_DEBUG) page.on('pageerror', (error) => console.log('pageerror', error.message.slice(0, 500)))
-    const account = { agentDefaults: {}, collapsedProjects: [], hiddenAgents: [], appearance: null, notifications: {}, composerLayout: { claude: [] }, statusBar: null, voice: { language: null } }
+    const account = { agentDefaults: {}, cliOptions: DEFAULT_CLI_OPTIONS, collapsedProjects: [], hiddenAgents: [], appearance: null, notifications: {}, composerLayout: { claude: [] }, statusBar: null, voice: { language: null } }
     const saved = []
     // Desktop drives the page's clock to see the line keep its own time.
     if (!touch) await page.clock.install()
