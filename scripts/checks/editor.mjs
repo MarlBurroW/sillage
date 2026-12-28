@@ -74,7 +74,7 @@ export async function checkEditor({ page, context, base, project }) {
   assert.equal(writes, 1, 'A pending save cannot be sent twice after remounting')
   release()
   await save.waitFor()
-  await page.waitForFunction(() => ![...document.querySelectorAll('[data-panel="workspace"] button')].find((node) => node.textContent === 'Enregistrer')?.disabled)
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-panel="workspace"] button')].find((node) => node.textContent === 'Enregistrer')?.matches(':not(:disabled, [aria-disabled=true])'))
   await page.unroute(endpoint)
   assert.equal((await read()).content, draftA)
   await waitText('"uiCheck": "b"')

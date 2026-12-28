@@ -115,13 +115,16 @@ export function SignalRow({
   )
 }
 
-/** Same vocabulary reduced to one dot where space is limited. */
+/**
+ * Same vocabulary reduced to one dot where space is limited. Still on larger screens: in a column that
+ * is always there, one dot that beats keeps the whole page drawing.
+ */
 export function SignalDot({ signal }: { signal: Signal }) {
   return (
     <span
       aria-label={signal.label}
       title={signal.detail || signal.label}
-      className={cx('size-1.5 rounded-full', SIGNAL_DOT[signal.family], pulses(signal) && 'animate-pulse')}
+      className={cx('size-1.5 rounded-full', SIGNAL_DOT[signal.family], pulses(signal) && 'phone:animate-pulse')}
     />
   )
 }

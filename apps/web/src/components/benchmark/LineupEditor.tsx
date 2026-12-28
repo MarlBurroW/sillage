@@ -19,6 +19,7 @@ import { availabilityOf, startRefusal } from '../../lib/agents'
 import { useDragSensors } from '../../lib/drag-sensors'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { Button, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui'
+import { STOOD_DOWN } from '../ui/stand-down'
 import { AddModelsDialog } from './AddModelsDialog'
 import { BrokenVariantRow, VariantRow, type LockedVariant } from './VariantRow'
 
@@ -140,14 +141,14 @@ export function LineupEditor({
     onRowsChange(next)
     setAnnouncement(t('benchmark.lineup.drag.dropped', { name: nameOf(key), position: to + 1, count: rows.length }))
     requestAnimationFrame(() => {
-      if (focused?.isConnected && !focused.matches(':disabled')) {
+      if (focused?.isConnected && !focused.matches(STOOD_DOWN)) {
         if (document.activeElement !== focused) focused.focus()
         return
       }
-      // At an end of the list the control that moved the row is now disabled and refuses focus:
-      // the other move control takes it, else the row's own button, never the page body.
+      // At an end of the list the control that moved the row has nothing left to do: the other
+      // move control takes the focus, else the row's own button, never the page body.
       const row = document.querySelector(`[data-lineup-row="${CSS.escape(key)}"]`)
-      ;(row?.querySelector<HTMLElement>('[data-lineup-move]:not(:disabled)') ?? row?.querySelector<HTMLElement>('button[aria-controls]'))?.focus()
+      ;(row?.querySelector<HTMLElement>(`[data-lineup-move]:not(${STOOD_DOWN})`) ?? row?.querySelector<HTMLElement>('button[aria-controls]'))?.focus()
     })
   }
   const onDragEnd = (event: DragEndEvent) => {

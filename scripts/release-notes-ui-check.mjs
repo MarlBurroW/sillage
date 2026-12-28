@@ -109,7 +109,7 @@ try {
     // Reached from the settings list, next to About.
     await page.goto(`${origin}/settings`)
     await page.getByRole('navigation', { name: 'Réglages', exact: true }).getByRole('link', { name: /Notes de version/ }).click()
-    await page.getByRole('heading', { name: 'Notes de version', level: phone ? 1 : 2 }).waitFor()
+    await page.getByRole('heading', { name: 'Notes de version', level: 1 }).waitFor()
     assert.match(page.url(), /\/settings\/notes-de-version$/)
 
     // Behind by two versions: both are open and marked, so is the installed one; older ones fold.
@@ -136,7 +136,7 @@ try {
 
     // The update itself stays on About, and About leads back to the notes.
     await page.getByRole('button', { name: 'Aller à la mise à jour' }).click()
-    await page.getByRole('heading', { name: 'À propos', level: phone ? 1 : 2 }).waitFor()
+    await page.getByRole('heading', { name: 'À propos', level: 1 }).waitFor()
     await page.getByRole('heading', { name: 'Nouveautés de la version 0.44.0' }).waitFor()
     if (!phone) {
       const menu = page.getByRole('navigation', { name: 'Réglages', exact: true })
@@ -145,12 +145,12 @@ try {
     }
     await page.screenshot({ path: `/var/tmp/sillage-release-notes-about-${width}.png`, fullPage: true })
     await page.getByRole('button', { name: 'Notes de version' }).click()
-    await page.getByRole('heading', { name: 'Notes de version', level: phone ? 1 : 2 }).waitFor()
+    await page.getByRole('heading', { name: 'Notes de version', level: 1 }).waitFor()
 
     // Up to date: no update card, the installed version first and open.
     await stub(context, 'v0.44.0')
     await page.reload()
-    await page.getByRole('heading', { name: 'Notes de version', level: phone ? 1 : 2 }).waitFor()
+    await page.getByRole('heading', { name: 'Notes de version', level: 1 }).waitFor()
     await row(page, 'v0.44.0').getByText('Installée', { exact: true }).waitFor()
     assert.equal(await page.getByRole('heading', { name: /est disponible/ }).count(), 0)
     assert.equal(await toggle(page, 'v0.44.0').getAttribute('aria-expanded'), 'true')
@@ -165,13 +165,13 @@ try {
       // The palette finds the page among settings.
       await stub(context, 'v0.44.0')
       await page.goto(`${origin}/settings/a-propos`)
-      await page.getByRole('heading', { name: 'À propos', level: phone ? 1 : 2 }).waitFor()
+      await page.getByRole('heading', { name: 'À propos', level: 1 }).waitFor()
       await page.keyboard.press('Control+k')
       const palette = page.getByRole('dialog', { name: 'Rechercher', exact: true })
       await palette.waitFor()
       await page.keyboard.type('notes de version')
       await palette.getByRole('option', { name: /Notes de version/ }).first().click()
-      await page.getByRole('heading', { name: 'Notes de version', level: phone ? 1 : 2 }).waitFor()
+      await page.getByRole('heading', { name: 'Notes de version', level: 1 }).waitFor()
     }
 
     assert.deepEqual(errors, [])

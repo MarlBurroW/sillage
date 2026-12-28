@@ -159,8 +159,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
   while an agent works; the feed is off until you enable it.
 - **Full-text search** across every conversation in every project.
 - **Keyboard shortcuts.** Cmd/Ctrl+Shift+O starts a conversation, Alt+↑ and Alt+↓ step
-  through the sessions, Cmd/Ctrl+. opens or closes the panel, Cmd/Ctrl+B folds the
-  column and `/` puts the cursor in the composer. `?` lists them, as does "Keyboard
+  through the sessions, Cmd/Ctrl+J goes to the next one that waits for you, Cmd/Ctrl+.
+  opens or closes the panel, Cmd/Ctrl+B folds the column and `/` puts the cursor in the
+  composer. F6 goes from the rail to the column, the page and the panel; Tab stops once
+  per list and the arrows move inside it. `?` lists them all, as does "Keyboard
   shortcuts" in the palette. Terminals and the editor keep these keys.
 - **Knowing a session needs you.** The tab title counts what waits on you and the
   favicon carries a dot. **Settings › Sounds** adds optional sounds for a finished turn,

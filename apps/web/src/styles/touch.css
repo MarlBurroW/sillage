@@ -105,7 +105,7 @@
       transition: 0.2s ease-out;
       transition-property: opacity, background-color, border-color, color;
     }
-    :is(button, a[href], summary, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='option']):not([class*='hover:'], [data-press='none'], .list-line, .list-row, .nav-rail-item, .nav-view-cell, .nav-topic-action, .nav-topic-empty, .nav-heading-link, .sidebar-project-link, .sidebar-session-link, .sidebar-session-details, .sidebar-session-menu, .sidebar-add-session, .sidebar-archives > *, .sg-tool-heading, .sg-tool-group-heading, .sg-session-link, .sg-session-info, .git-commit-row):active {
+    :is(button, a[href], summary, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='option']):not([class*='hover:'], [class*='desk-'], [data-press='none'], .list-line, .list-row, .nav-rail-item, .nav-view-cell, .nav-topic-action, .nav-topic-empty, .nav-heading-link, .sidebar-project-link, .sidebar-session-link, .sidebar-session-details, .sidebar-session-menu, .sidebar-add-session, .sidebar-archives > *, .sg-tool-heading, .sg-tool-group-heading, .sg-session-link, .sg-session-info, .git-commit-row):active {
       opacity: 0.55;
     }
   }

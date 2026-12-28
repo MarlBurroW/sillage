@@ -489,7 +489,8 @@ try {
   await desktopBulk.getByRole('button', { name: 'Nettoyer 2 arbres', exact: true }).click()
   await desktopBulk.getByText('2 arbres nettoyés.', { exact: true }).waitFor()
   await page.screenshot({ path: join(shots, 'bulk-cleanup-done.png') })
-  await desktopBulk.getByRole('button', { name: 'Fermer', exact: true }).click()
+  // The cross of the window says the same: the action is the one at its foot.
+  await desktopBulk.getByRole('button', { name: 'Fermer', exact: true }).last().click()
   await desktopBulk.waitFor({ state: 'hidden' })
   assert.ok(!existsSync(bulkA) && existsSync(bulkB), 'Seul l’arbre coché est retiré')
   assert.ok(existsSync(fresh), 'Un arbre vierge reste hors du nettoyage groupé')

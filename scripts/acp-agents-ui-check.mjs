@@ -464,7 +464,7 @@ try {
     assert.equal(await remove.isDisabled(), true)
     await shot('remove-held')
     await sent('post', `/api${new URL(talk.url()).pathname.replace('discussions', 'conversations')}/interrupt`, undefined, request)
-    await page.waitForFunction((name) => ![...document.querySelectorAll('[role=dialog] button')].find((node) => node.textContent === name).disabled, t('acp.remove.action'))
+    await page.waitForFunction((name) => ![...document.querySelectorAll('[role=dialog] button')].find((node) => node.textContent === name).matches(':disabled, [aria-disabled=true]'), t('acp.remove.action'))
     assert.equal(await dialog.getByRole('alert').count(), 0, 'nothing holds it any more')
     await button('common.cancel', dialog).click()
     await talk.close()

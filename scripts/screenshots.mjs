@@ -153,7 +153,7 @@ function buildShots(t) {
         // The link button stays disabled until the preview frame has loaded.
         const publish = dialog.getByRole('button', { name: 'Create public link' })
         await publish.waitFor({ timeout: 20000 })
-        await page.waitForFunction((button) => !button.disabled, await publish.elementHandle(), { timeout: 20000 })
+        await page.waitForFunction((button) => !button.matches(':disabled, [aria-disabled=true]'), await publish.elementHandle(), { timeout: 20000 })
         await page.evaluate(() => document.activeElement?.blur())
       },
       // Closing the dialog deletes its draft; the server allows two per account,

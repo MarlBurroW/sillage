@@ -120,7 +120,10 @@ try {
   await page.getByLabel('Nom').fill('Guidé')
   await page.getByRole('button', { name: 'Lancer la connexion' }).click()
   await page.getByText("Ouvrir la page d'autorisation").or(page.getByRole('alert')).first().waitFor({ timeout: 40000 })
+  // Refused before it started, the sign-in left the form open: a name was typed there, so it asks.
+  const refused = await page.getByLabel('Nom').count() > 0
   await page.getByRole('button', { name: 'Annuler' }).click()
+  if (refused) await page.getByRole('alertdialog', { name: 'Abandonner ta saisie ?' }).getByRole('button', { name: 'Abandonner', exact: true }).click()
   await page.getByRole('button', { name: 'Ajouter un compte' }).first().waitFor()
 
   // Rename without touching the token.
@@ -145,8 +148,8 @@ try {
   const settings = await (await context.request.get(`${base}/api/me/settings`)).json()
   assert.equal(settings.agentDefaults.claude.account, listed.accounts[0].id)
   await page.reload()
-  await page.getByRole('combobox', { name: 'Compte' }).waitFor()
-  assert.equal(await page.getByRole('combobox', { name: 'Compte' }).textContent(), 'Travail')
+  // Its name comes with the list of accounts, after the setting that chose it.
+  await page.getByRole('combobox', { name: 'Compte' }).filter({ hasText: /^Travail$/ }).waitFor()
 
   // A deleted account remains selected: the selector says so rather than going blank.
   const removed = await context.request.delete(`${base}/api/claude-accounts/${listed.accounts[0].id}`)

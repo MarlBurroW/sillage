@@ -79,3 +79,27 @@ export function trackScrollPhase(
     stop: () => { clearTimeout(quiet); controller.abort() },
   }
 }
+
+/** When each scroller last moved. Read by what opens over a control, too late to have listened to it. */
+const moved = new WeakMap<EventTarget, number>()
+if (typeof window !== 'undefined') {
+  window.addEventListener('scroll', ({ target }) => { if (target) moved.set(target, performance.now()) }, { capture: true, passive: true })
+}
+
+/**
+ * Runs `then` once nothing that carries `node` scrolls any more: at once when all is still. What
+ * hangs over a control closes when that control moves, so on a list that still glides it would show
+ * for an instant and be lost. Returns the way to give up.
+ */
+export function whenStill(node: Node, then: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const look = () => {
+    let last = -Infinity
+    for (let around: Node | null = node; around; around = around.parentNode) last = Math.max(last, moved.get(around) ?? -Infinity)
+    const left = last + QUIET_MS - performance.now()
+    if (left > 0) timer = setTimeout(look, left)
+    else then()
+  }
+  look()
+  return () => clearTimeout(timer)
+}

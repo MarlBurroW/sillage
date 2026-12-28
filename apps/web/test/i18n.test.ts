@@ -121,6 +121,8 @@ const FAMILIES: readonly Family[] = [
   { keys: 'agentTools.group.*', file: `${WEB}components/agent-tools/AgentTools.tsx`, source: '`agentTools.group.${group}`', reason: 'tool group headings' },
   { keys: 'claudeAccounts.host.*', file: `${WEB}components/cli-settings/ClaudeAccountsTab.tsx`, source: '`claudeAccounts.host.${state}`', reason: 'host sign-in state and expiry', values: { in: ['packages/protocol/src/claude-accounts.ts'] } },
   { keys: 'claudeAccounts.loginError.*', file: `${WEB}components/ClaudeGuidedLogin.tsx`, source: '`claudeAccounts.loginError.${status.errorCode}`', reason: 'the sign-in failure code the server reports' },
+  { keys: 'design.part.*', file: `${WEB}components/DeskKit.tsx`, source: '`design.part.${value}`', reason: 'the tabs of the page of parts', values: { in: [`${WEB}components/DeskKit.tsx`] } },
+  { keys: 'desk.save.*', file: `${WEB}components/ui/FormFoot.tsx`, source: '`desk.save.${state}`', reason: 'where a save stands', values: { in: [`${WEB}components/ui/FormFoot.tsx`] } },
   { keys: 'export.bench.blocked.*', file: `${SERVER}benchmarks/share-page.ts`, source: '`export.bench.blocked.${item.reason}`', reason: 'why a production cannot be shared' },
   { keys: 'export.bench.status.*', file: `${SERVER}benchmarks/share-page.ts`, source: '`export.bench.status.${run.status', reason: 'how a run ended' },
   { keys: 'export.field.*', file: `${WEB}components/chat/export/PrivacyReview.tsx`, source: "'export.field.' + field.kind", reason: 'the field a privacy finding sits in' },

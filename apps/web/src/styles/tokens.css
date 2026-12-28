@@ -15,25 +15,91 @@
 
   /* Accent tint applied to user bubbles; see `.sg-user-bubble`. */
   --sg-message-contrast: 0.45;
+
+  /*
+   * Thread reading controls from settings (`appearance.ts`): 16 px on a line of 24. Outside the
+   * theme blocks because both themes read alike; `--sg-read-ink` recomputes itself from
+   * theme-dependent tokens.
+   */
+  --sg-read-size: 1;
+  --sg-read-leading: 1.5;
+  --sg-read-softness: 0;
+
+  /*
+   * The second ink of each state, for its words and its thin icons; dots, rims and large icons keep
+   * the state's own colour. The same colour wherever that one reads well enough, which leaves the
+   * light theme, further down.
+   */
+  --sg-accent-text: var(--sg-accent);
+  --sg-positive-text: var(--sg-positive);
+  --sg-caution-text: var(--sg-caution);
+  --sg-critical-text: var(--sg-critical);
+  --sg-branch-text: var(--sg-branch);
+
+  /*
+   * The two heights of control: in bars, forms and windows; in columns, strips, panels and rows. In
+   * rem, for whoever reads larger. The values for a phone's layout come first, larger screens follow.
+   */
+  --sg-control: 2.75rem;
+  --sg-control-low: 2.75rem;
+
+  /*
+   * Movement. Colours answer the pointer in `touch`; what appears takes `in` and leaves in `out`;
+   * what goes from a place to another takes `move`, on `--sg-ease`. No other time, no other curve.
+   */
+  --sg-t-touch: 150ms;
+  --sg-t-in: 160ms;
+  --sg-t-out: 110ms;
+  --sg-t-move: 200ms;
+  --sg-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --sg-ease-touch: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* What « Brightness » adds in the light theme, where white is as far as it goes. */
+  --sg-light-lift: var(--sg-lift);
+
+  /* A field: its ground, its line, the same under the pointer, and what the focus adds around it. */
+  --sg-field: var(--sg-sunken);
+  --sg-field-line: var(--sg-line);
+  --sg-field-line-over: var(--sg-line-strong);
+  --sg-field-ring: 0 0 #0000;
+}
+
+@variant roomy {
+  :root {
+    --sg-control: 2.25rem;
+    --sg-control-low: 1.75rem;
+    --sg-t-touch: 120ms;
+    --sg-ease-touch: ease-out;
+    --sg-light-lift: min(var(--sg-lift), 0.005);
+    --sg-field-line: var(--sg-line-strong);
+    --sg-field-line-over: var(--sg-ink-faint);
+    --sg-field-ring: 0 0 0 1px var(--sg-accent);
+  }
+  @media (pointer: coarse) {
+    :root {
+      --sg-control: 2.75rem;
+      --sg-control-low: 2.25rem;
+    }
+  }
+  /* 4.5 to 1 or more on the canvas, a surface and the accent wash, whatever the hue. */
+  :root[data-theme='light'] {
+    --sg-accent-text: oklch(calc(0.515 - 0.055 * max(0, cos((var(--sg-hue) - 180) * 1deg))) 0.19 var(--sg-hue));
+    --sg-positive-text: oklch(0.46 0.12 155);
+    --sg-caution-text: oklch(0.48 0.12 75);
+    --sg-critical-text: oklch(0.5 0.19 25);
+    --sg-branch-text: oklch(0.48 0.15 250);
+    /* White with its line: greyed, it would look switched off. */
+    --sg-field: var(--sg-surface);
+  }
 }
 
 :root[data-theme='light'] {
   --sg-hue: 318;
 
-  /*
-   * Thread reading controls from settings (`appearance.ts`). Declare once outside theme blocks
-   * because they are theme-independent; `--sg-read-ink` recomputes itself from theme-dependent
-   * tokens.
-   */
-  --sg-read-size: 0.9375;
-  --sg-read-leading: 1.65;
-  --sg-read-softness: 0;
-
-
-  --sg-canvas: oklch(calc(0.975 + var(--sg-lift)) calc(0.016 * var(--sg-tint)) var(--sg-hue));
-  --sg-surface: oklch(calc(0.995 + var(--sg-lift)) calc(0.007 * var(--sg-tint)) var(--sg-hue));
-  --sg-surface-high: oklch(calc(0.955 + var(--sg-lift)) calc(0.022 * var(--sg-tint)) var(--sg-hue));
-  --sg-sunken: oklch(calc(0.945 + var(--sg-lift)) calc(0.026 * var(--sg-tint)) var(--sg-hue));
+  --sg-canvas: oklch(calc(0.975 + var(--sg-light-lift)) calc(0.016 * var(--sg-tint)) var(--sg-hue));
+  --sg-surface: oklch(calc(0.995 + var(--sg-light-lift)) calc(0.007 * var(--sg-tint)) var(--sg-hue));
+  --sg-surface-high: oklch(calc(0.955 + var(--sg-light-lift)) calc(0.022 * var(--sg-tint)) var(--sg-hue));
+  --sg-sunken: oklch(calc(0.945 + var(--sg-light-lift)) calc(0.026 * var(--sg-tint)) var(--sg-hue));
 
   --sg-ink: oklch(0.24 calc(0.05 * var(--sg-tint)) var(--sg-hue));
   --sg-ink-soft: oklch(0.46 calc(0.045 * var(--sg-tint)) var(--sg-hue));
@@ -45,8 +111,8 @@
   --sg-accent-ink: oklch(0.99 0.01 var(--sg-hue));
   --sg-accent-wash: oklch(0.93 0.06 var(--sg-hue));
 
-  --sg-line: oklch(calc(0.895 + var(--sg-lift)) calc(0.032 * var(--sg-tint)) var(--sg-hue));
-  --sg-line-strong: oklch(calc(0.8 + var(--sg-lift)) calc(0.05 * var(--sg-tint)) var(--sg-hue));
+  --sg-line: oklch(calc(0.895 + var(--sg-light-lift)) calc(0.032 * var(--sg-tint)) var(--sg-hue));
+  --sg-line-strong: oklch(calc(0.8 + var(--sg-light-lift)) calc(0.05 * var(--sg-tint)) var(--sg-hue));
 
   --sg-positive: oklch(0.55 0.13 155);
   --sg-caution: oklch(0.62 0.14 75);
@@ -96,8 +162,8 @@
 
   --sg-gradient-surface: linear-gradient(
     180deg,
-    oklch(calc(1 + var(--sg-lift)) calc(0.006 * var(--sg-tint)) var(--sg-hue)) 0%,
-    oklch(calc(0.968 + var(--sg-lift)) calc(0.024 * var(--sg-tint)) var(--sg-hue)) 100%
+    oklch(calc(1 + var(--sg-light-lift)) calc(0.006 * var(--sg-tint)) var(--sg-hue)) 0%,
+    oklch(calc(0.968 + var(--sg-light-lift)) calc(0.024 * var(--sg-tint)) var(--sg-hue)) 100%
   );
   --sg-gradient-accent: linear-gradient(
     135deg,

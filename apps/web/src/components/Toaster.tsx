@@ -18,7 +18,7 @@ import { describeNotification, openNotificationTarget } from './notifications/de
 import { NotificationActionButtons } from './notifications/NotificationActionButtons'
 import { UnsentToast } from './chat/UnsentToast'
 import { attachmentUrl } from './notifications/NotificationContent'
-import { leaveWith, ToastFrame, ToastPlaceContext } from './ToastFrame'
+import { leaveWith, SaidToast, ToastFrame, ToastPlaceContext } from './ToastFrame'
 
 /** Summarize beyond this count: screen-covering stacks are unreadable. */
 const VISIBLE = 2
@@ -26,7 +26,9 @@ const VISIBLE = 2
 const READ_MS = 6_000
 
 /**
- * App toasts bottom-right on desktop, under the header on phones. Only actionable decisions, CLIs
+ * App toasts, under the header on phones. On larger screens one that waits for the reader stands at
+ * the top right under the page's bar, where it covers no key and no Send; one that leaves by itself,
+ * at the bottom right. Only actionable decisions, CLIs
  * waiting elsewhere and the end of action runs this tab launched belong here. Servers target
  * visible tabs and send system notifications to other devices.
  *
@@ -37,15 +39,12 @@ export function Toaster({ children }: {
   /** The prompt to reload on a new version, which shares the place on phones. */
   children?: ReactNode
 }) {
-  const t = useTranslate()
   const all = useToasts()
   const { pathname, search } = useLocation()
   const session = sessionOnScreen(pathname, search)
   const toasts = useMemo(() => all.filter((toast) => !saidBy(session, toast.notification)), [all, session])
   const phone = usePhoneLayout()
   const { data: pending } = useDecisions('pending')
-  const tray = useRef<HTMLElement>(null)
-
   useEffect(() => wsClient.onNotify((notification, record) => pushToast(notification, { record })), [])
   // Remove decisions resolved elsewhere through tabs, phones, or deadlines.
   useEffect(() => {
@@ -55,6 +54,19 @@ export function Toaster({ children }: {
   // The server tells only who does not follow a session; one just opened may be told all the same.
   useEffect(() => { if (session) dismissSaidBy(session) }, [all, session])
 
+  if (phone) return <Tray phone toasts={toasts}>{children}</Tray>
+  return (
+    <>
+      <Tray toasts={toasts.filter((toast) => !toast.passing)}>{children}</Tray>
+      <Tray passing toasts={toasts.filter((toast) => toast.passing)} />
+    </>
+  )
+}
+
+/** One stack of notifications, at its own place. */
+function Tray({ phone = false, passing = false, toasts, children }: { phone?: boolean; passing?: boolean; toasts: ReturnType<typeof useToasts>; children?: ReactNode }) {
+  const t = useTranslate()
+  const tray = useRef<HTMLElement>(null)
   const newest = toasts.at(-1)
   const { folded, onUnfold, onHeld } = useFolding(tray, phone && newest && !newest.passing ? `${newest.id} ${newest.at}` : null)
   const place = useMemo(
@@ -63,11 +75,11 @@ export function Toaster({ children }: {
   )
   const shown = toasts.slice(phone ? -1 : -VISIBLE).reverse()
   const hidden = phone ? 0 : toasts.length - shown.length
-  useClosingUp(tray)
+  useClosingUp(tray, phone)
   useUnderBar(tray, phone, newest?.id)
 
   return createPortal(
-    <section ref={tray} data-toaster className="sg-tray" aria-label={toasts.length > 0 ? t('toast.region') : undefined}
+    <section ref={tray} data-toaster data-passing={passing ? '' : undefined} className="sg-tray" aria-label={toasts.length > 0 ? t('toast.region') : undefined}
       // What keeps a modal window from hiding this from assistive technology; each toast announces itself.
       aria-live="off">
       {children}
@@ -81,16 +93,14 @@ export function Toaster({ children }: {
             <AppUpdatedToast key={toast.id} id={toast.id} notice={toast.notification} />
           ) : toast.notification.kind === 'unsent' ? (
             <UnsentToast key={toast.id} id={toast.id} notice={toast.notification} />
+          ) : toast.notification.kind === 'said' ? (
+            <SaidToast key={`${toast.id} ${toast.at}`} text={toast.notification.text} />
           ) : (
             <ToastCard key={toast.id} id={toast.id} notification={toast.notification} record={toast.record} />
           ),
         )}
       </ToastPlaceContext.Provider>
-      {hidden > 0 ? (
-        <p className="surface pointer-events-auto rounded-lg border border-line px-3 py-2 text-xs text-ink-faint shadow-pop">
-          {t('toast.more', { count: hidden })}
-        </p>
-      ) : null}
+      {hidden > 0 ? <p className="desk-toast desk-toast-more">{t('toast.more', { count: hidden })}</p> : null}
     </section>,
     document.body,
   )
@@ -158,7 +168,7 @@ function useUnderBar(tray: RefObject<HTMLElement | null>, phone: boolean, newest
 }
 
 /** When one leaves, the others slide to their new place instead of jumping there. */
-function useClosingUp(tray: RefObject<HTMLElement | null>) {
+function useClosingUp(tray: RefObject<HTMLElement | null>, phone: boolean) {
   const places = useRef(new Map<Element, number>())
   useLayoutEffect(() => {
     const node = tray.current
@@ -169,7 +179,7 @@ function useClosingUp(tray: RefObject<HTMLElement | null>) {
       const top = node.offsetTop + toast.offsetTop
       const before = places.current.get(toast)
       if (before !== undefined && before !== top && !still) {
-        toast.animate({ transform: [`translateY(${before - top}px)`, 'none'] }, { duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' })
+        toast.animate({ transform: [`translateY(${before - top}px)`, 'none'] }, { duration: phone ? 260 : 200, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' })
       }
       next.set(toast, top)
     }
@@ -215,10 +225,10 @@ function ToastCard({ id, notification, record }: { id: string; notification: InA
           <FileText size={14} className="shrink-0 text-ink-faint" /><span className="truncate">{firstFile.filename}</span>
         </a>
       ) : null}
-      <div className="mt-2.5 flex flex-wrap items-start gap-2">
-        <Button size="sm" onClick={open}>{view.openLabel}</Button>
+      <div className="desk-toast-keys">
+        <Button size="low" variant="secondary" onClick={open}>{view.openLabel}</Button>
         {answers}
-        <Button size="sm" variant="ghost" onClick={() => dismissToast(id)}>
+        <Button size="low" variant="ghost" onClick={() => dismissToast(id)}>
           {t('toast.later')}
         </Button>
       </div>

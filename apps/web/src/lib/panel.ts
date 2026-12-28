@@ -60,10 +60,11 @@ export function setPanelOverlay(owner: PanelOverlayOwner, active: boolean): void
 let expanded = localStorage.getItem(EXPANDED_KEY) === '1'
 const listeners = new Set<() => void>()
 
-// Before the first render, which would otherwise show the panel for one frame.
-const phoneLayout = window.matchMedia(PHONE_LAYOUT)
-setPanelOverlay('phone', phoneLayout.matches)
-phoneLayout.addEventListener('change', () => {
+// Before the first render, which would otherwise show the panel for one frame. The bar of a page reads
+// this file, and tests draw one without a screen.
+const phoneLayout = typeof window === 'undefined' ? undefined : window.matchMedia?.(PHONE_LAYOUT)
+setPanelOverlay('phone', phoneLayout?.matches ?? false)
+phoneLayout?.addEventListener('change', () => {
   // Resized with the panel in sight: it stays there, in its other shape.
   const shown = isPanelOpen()
   setPanelOverlay('phone', phoneLayout.matches)

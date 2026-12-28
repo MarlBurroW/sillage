@@ -44,13 +44,43 @@ export function useDeleteMemoryFile(projectId: string | null) {
   })
 }
 
+/** The header agents give a note, which reads as a title once drawn as Markdown, and its text. */
+export function memoryParts(content: string): { header: string; body: string } {
+  const [whole = '', header = ''] = /^---\n([\s\S]*?)\n---/.exec(content) ?? []
+  return { header, body: content.slice(whole.length).trim() }
+}
+
 /** Note description read from its header, explaining its subject. */
 export function memoryDescription(content: string): string | null {
-  const head = /^---\n([\s\S]*?)\n---/.exec(content)?.[1] ?? ''
-  const line = head.split('\n').find((candidate) => candidate.startsWith('description:'))
+  const line = memoryParts(content).header.split('\n').find((candidate) => candidate.startsWith('description:'))
   return line ? line.slice('description:'.length).trim().replace(/^["']|["']$/g, '') : null
 }
 
+/** What a note is about: its description, else its first words. One written by hand rarely has a header. */
+export function memorySummary(content: string): string | null {
+  const said = memoryDescription(content)
+  if (said) return said
+  return memoryParts(content).body.split('\n').map((line) => line.trim()).find((line) => line && !line.startsWith('#')) ?? null
+}
+
+/** The file a name becomes: « Voyages d’été » is `Voyages-d-ete.md`. Null as long as nothing of it can be one. */
+export function noteFile(name: string): string | null {
+  const plain = name.trim().replace(/\.md$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const base = plain.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^[^a-zA-Z0-9]+|-+$/g, '').slice(0, 120)
+  return base ? `${base}.md` : null
+}
+
+/** What differs between two versions of a note, without the lines they share before and after it. */
+export function changedLines(before: string | null, after: string | null): { before: string | null; after: string | null } {
+  if (before === null || after === null) return { before: before?.trim() || null, after: after?.trim() || null }
+  const [was, now] = [before.split('\n'), after.split('\n')]
+  let head = 0
+  while (head < Math.min(was.length, now.length) && was[head] === now[head]) head += 1
+  let tail = 0
+  while (tail < Math.min(was.length, now.length) - head && was.at(-1 - tail) === now.at(-1 - tail)) tail += 1
+  const part = (lines: string[]) => lines.slice(head, lines.length - tail).join('\n').trim() || null
+  return { before: part(was), after: part(now) }
+}
 
 /** Bound list height without hiding search matches in notes outside the current page. */
 export function useMemoryBrowser(files: MemoryFileDto[] = [], perPage = 12) {

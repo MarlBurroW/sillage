@@ -102,7 +102,7 @@ try {
   await page.goto(`${base}/p/${hero.projectId}/c/${hero.id}`)
   const field = page.locator('form textarea').first()
   await field.waitFor()
-  await page.waitForFunction((title) => document.title.endsWith(`${title} · Sillage`), hero.title, { timeout: 15000 }).catch(async (error) => { throw new Error(`Title: ${await page.title()} / expected ${hero.title}: ${error.message}`) })
+  await page.waitForFunction((title) => document.title.endsWith(`${title} · Nimbus · Sillage`), hero.title, { timeout: 15000 }).catch(async (error) => { throw new Error(`Title: ${await page.title()} / expected ${hero.title}: ${error.message}`) })
   await field.click()
   await page.keyboard.press('ArrowUp')
   assert.equal(await field.inputValue(), lastText, '↑ in an empty field recalls the last message')

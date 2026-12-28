@@ -275,7 +275,7 @@ export function NotificationAlerts({ onDevices }: {
   const toasts = toastPrefs(settings)
   // Said once over every group, right above the switches: the card's border and the row's padding.
   const columns = (
-    <div className="flex justify-end gap-1 pr-[1.3125rem] text-[0.6875rem] font-medium text-ink-faint sm:text-xs" data-alert-columns>
+    <div className="flex justify-end gap-1 pr-[1.3125rem] roomy:-mb-5 text-[0.6875rem] font-medium text-ink-faint sm:text-xs" data-alert-columns>
       <span className={CELL} title={t('push.prefs.column.app.hint')}>
         <span className="flex flex-col items-center gap-0.5 text-center sm:flex-row sm:gap-1 sm:whitespace-nowrap"><AppWindow size={13} />{t('push.prefs.column.app')}</span>
       </span>

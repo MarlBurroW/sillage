@@ -361,7 +361,9 @@ try {
     await page.goto('/settings/secrets')
     await button(t('secrets.create.open')).tap()
     const box = await rest(sheets.first())
-    assert.ok(Math.abs(box.x + box.width / 2 - size.width / 2) < 2 && Math.abs(box.y + box.height / 2 - size.height / 2) < 2, 'a window in the middle of a tablet')
+    assert.ok(Math.abs(box.x + box.width / 2 - size.width / 2) < 2, 'a window in the middle of a tablet')
+    // By its top, so that it does not move when its content grows.
+    assert.ok(Math.abs(box.y - 120) < 1, `a window hangs from the same line: ${box.y}`)
     assert.equal(await depth(), 1)
     await back()
     await sheets.first().waitFor({ state: 'detached' })
@@ -370,7 +372,9 @@ try {
   }
   {
     const size = { width: 1280, height: 800 }
-    const { context, page, rest, depth, sheets, button, question, notify } = await open(size, { touch: false })
+    const { context, page, rest, depth, sheets, button, notify } = await open(size, { touch: false })
+    // Asked in the foot of the window itself, where a phone opens a second one.
+    const question = page.getByRole('alertdialog', { name: t('sheet.discard.title') })
     await page.goto('/settings/secrets')
     await button(t('secrets.create.open')).click()
     const sheet = sheets.first()
@@ -385,13 +389,26 @@ try {
     await page.keyboard.press('Escape')
     await question.waitFor({ state: 'detached' })
     assert.equal(await sheet.getByRole('textbox').first().inputValue(), 'JETON')
-    // Pressed on purpose, unlike a click beside the window: Escape cancels, as it always did.
+    // Escape is pressed for so many other things: it asks too, and pressed again it goes on.
+    await page.keyboard.press('Escape')
+    await question.waitFor()
+    await page.keyboard.press('Escape')
+    await question.waitFor({ state: 'detached' })
+    assert.equal(await sheet.getByRole('textbox').first().inputValue(), 'JETON')
+    await page.keyboard.press('Escape')
+    await question.getByRole('button', { name: t('sheet.discard.confirm') }).click()
+    await sheet.waitFor({ state: 'detached' })
+    assert.equal(await question.count(), 0)
+    // Nothing typed, nothing asked.
+    await button(t('secrets.create.open')).click()
+    await rest(sheet)
     await page.keyboard.press('Escape')
     await sheet.waitFor({ state: 'detached' })
     assert.equal(await question.count(), 0)
     notify('six')
     const toast = await rest(page.locator('[data-toaster] [data-toast]:not([data-leaving])'))
-    assert.ok(toast.x > size.width / 2 && toast.y > size.height / 2, 'cards keep their corner')
+    // What waits for the reader stands under the page's bar, clear of Send at the bottom.
+    assert.ok(Math.abs(size.width - toast.x - toast.width - 16) < 1 && Math.abs(toast.y - 69) < 1, `cards keep their corner: ${JSON.stringify(toast)}`)
     await context.close()
     done('tablets and computers keep their window in the middle')
   }

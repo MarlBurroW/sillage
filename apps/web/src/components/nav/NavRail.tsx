@@ -14,6 +14,7 @@ import { toggleRadio, useRadio, useRadioStation } from '../../lib/radio'
 import { useFeatures } from '../../lib/features'
 import { PALETTE_SHORTCUT } from '../../lib/palette'
 import type { RailProjects } from '../../lib/rail-projects'
+import { useRovingFocus } from '../../lib/roving-focus'
 import { Logo } from '../Logo'
 import { QuickAppearance } from '../QuickAppearance'
 import { ProjectMark } from '../ProjectMark'
@@ -71,6 +72,7 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
 }) {
   const t = useTranslate()
   const sensors = useDragSensors()
+  const entries = useRovingFocus({ items: '.nav-rail-item' })
   const totalLabel = countsLabel(total, t)
   const hiddenTone = activityTone(hidden)
   const [list, ends] = useHiddenEnds(rail.kept.length, space)
@@ -226,7 +228,7 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
   ))
   return (
     <TooltipProvider delayDuration={120}>
-      <div className="nav-rail" data-nav-rail {...tourAnchor('rail')}>
+      <div ref={entries} className="nav-rail" data-nav-rail {...tourAnchor('rail')}>
         <span className="nav-rail-brand"><Logo size={22} className="text-accent" /></span>
         <RailEntry label={t('shell.search')} detail={PALETTE_SHORTCUT} onClick={onSearch} {...tourAnchor('palette')}><Search size={18} /></RailEntry>
         <RailEntry label={t('shell.overview.heading')} detail={totalLabel || t('shell.activity.quiet')} current={space === 'activity'} onClick={() => onSpace('activity')} data-nav-space="activity">

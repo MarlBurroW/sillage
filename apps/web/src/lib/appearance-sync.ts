@@ -3,7 +3,9 @@ import type { AppearancePrefs, WelcomeProfile } from '@sillage/protocol'
 import {
   APPEARANCE_SETTINGS,
   applyAppearance,
-  currentAppearance,
+  changedValues,
+  chosenValues,
+  isChoice,
   subscribeAppearance,
   type AppearanceKey,
 } from './appearance'
@@ -88,17 +90,18 @@ export const SYNCED_APPEARANCE: { [K in keyof AppearancePrefs]-?: SyncedField<Ap
     },
   },
   values: {
-    read: () => ({ ...currentAppearance() }),
+    read: changedValues,
     // Apply all known sliders, including defaults for omitted ones: a reset on another device must
     // reset this one too.
     adopt: (stored) => {
-      const values = stored as Record<string, unknown> | undefined
-      const current = currentAppearance()
-      const next: Partial<Record<AppearanceKey, number>> = {}
+      const values = chosenValues(stored as Record<string, unknown> | undefined)
+      const current = changedValues()
+      const next: Partial<Record<AppearanceKey, number | null>> = {}
       for (const [name, setting] of Object.entries(APPEARANCE_SETTINGS) as [AppearanceKey, typeof APPEARANCE_SETTINGS[AppearanceKey]][]) {
-        const value = values?.[name]
-        const clamped = typeof value === 'number' ? Math.min(setting.max, Math.max(setting.min, value)) : setting.fallback
-        if (clamped !== current[name]) next[name] = clamped
+        const value = values[name]
+        const clamped = value === undefined ? null : Math.min(setting.max, Math.max(setting.min, value))
+        const wanted = clamped !== null && isChoice(name, clamped) ? clamped : null
+        if (wanted !== (current[name] ?? null)) next[name] = wanted
       }
       if (Object.keys(next).length > 0) applyAppearance(next)
     },

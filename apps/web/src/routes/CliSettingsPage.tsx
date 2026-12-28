@@ -66,7 +66,7 @@ export function CliSettingsPage({ agent }: { agent: AgentKind }) {
   // An added agent that was removed, or never was here: the link outlived it.
   const gone = layout || custom || own ? null : startRefusal(data, agent)
   if (gone) {
-    return <PageNotFound menu={false} title={gone} back={{ to: isAdmin ? OTHER_AGENTS_PATH : '/settings', label: t(isAdmin ? 'acp.settings.title' : 'settings.title') }} />
+    return <PageNotFound title={gone} back={{ to: isAdmin ? OTHER_AGENTS_PATH : '/settings', label: t(isAdmin ? 'acp.settings.title' : 'settings.title') }} />
   }
 
   const panel = <TabPanel agent={agent} tab={tab} isAdmin={isAdmin} />

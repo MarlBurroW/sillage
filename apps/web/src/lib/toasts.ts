@@ -46,7 +46,15 @@ export interface UnsentNotice {
   text: string
 }
 
-type ToastNotice = InAppNotification | ActionRunNotice | CardLaunchNotice | AppUpdatedNotice | UnsentNotice
+/** What a key pressed here came to, when nothing on the page can show it: one line, which leaves by itself. */
+export interface SaidNotice {
+  kind: 'said'
+  /** Said again, it takes the place of the first. */
+  about: string
+  text: string
+}
+
+type ToastNotice = InAppNotification | ActionRunNotice | CardLaunchNotice | AppUpdatedNotice | UnsentNotice | SaidNotice
 
 interface Toast {
   id: string
@@ -77,6 +85,7 @@ function keyOf(notification: ToastNotice, record?: NotificationRecordRef): strin
   if (notification.kind === 'cardLaunch') return `launch:${notification.id}`
   if (notification.kind === 'appUpdated') return `updated:${notification.range.to}`
   if (notification.kind === 'unsent') return unsentKey(notification.conversationId)
+  if (notification.kind === 'said') return `said:${notification.about}`
   if (notification.kind === 'decision') return `decision:${notification.decisionId}`
   if (notification.kind === 'usageLimit') return `limit:${notification.conversationId}`
   if (notification.kind === 'credentialExpiry') return `expiry:${notification.agent}`

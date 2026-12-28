@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { useLocation } from 'react-router-dom'
 
 /**
@@ -50,5 +50,21 @@ export function useNavSpace(fallback: NavSpace | null): NavSpace | null {
   // Adopted during render so the column never shows one frame of the previous space.
   const [remembered, setRemembered] = useState(routed)
   if (routed && routed !== remembered) setRemembered(routed)
-  return routed ?? remembered ?? fallback
+  const space = routed ?? remembered ?? fallback
+  useLayoutEffect(() => {
+    if (space === shown) return
+    shown = space
+    for (const listener of listeners) listener()
+  }, [space])
+  return space
+}
+
+/** What the navigation shows, for the page beside it: a page outside every space has a list to unfold too. */
+let shown: NavSpace | null = null
+const listeners = new Set<() => void>()
+
+export function useShownSpace(): NavSpace | null {
+  const routed = routeSpace(useLocation().pathname)
+  const beside = useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener) }, () => shown, () => null)
+  return routed ?? beside
 }

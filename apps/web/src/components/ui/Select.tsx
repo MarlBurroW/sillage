@@ -1,11 +1,12 @@
 import * as RadixSelect from '@radix-ui/react-select'
 import { Check, ChevronDown } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { useTranslate } from '../../lib/i18n'
 import { ClosesOnBack } from '../../lib/overlay-history'
 import { screenPadding } from '../../lib/screen-padding'
 import { CutText } from './CutText'
 import { cx } from './cx'
+import { FieldContext } from './field-place'
 
 export interface SelectOption<T extends string> {
   value: T
@@ -44,11 +45,12 @@ export function Select<T extends string>({
 }: SelectProps<T>) {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
+  const row = useContext(FieldContext)
   const selected = options.find((option) => option.value === value)
 
   return (
-    <div className={cx('flex min-w-0 flex-col gap-1.5', className)}>
-      {label ? <span className="text-sm font-medium text-ink-soft">{label}</span> : null}
+    <div className={cx('desk-control flex min-w-0 flex-col gap-1.5', className)}>
+      {label ? <span className="text-sm font-medium text-ink-soft roomy:text-ink">{label}</span> : null}
 
       {open ? <ClosesOnBack onClose={() => setOpen(false)} /> : null}
       <RadixSelect.Root
@@ -65,16 +67,19 @@ export function Select<T extends string>({
         disabled={disabled}
       >
         <RadixSelect.Trigger
-          aria-label={label ?? placeholder}
+          id={label ? undefined : row?.id}
+          aria-label={row && !label ? undefined : label ?? placeholder}
+          aria-labelledby={row && !label ? row.labelledBy : undefined}
+          aria-describedby={row?.describedBy}
           className={cx(
             'group flex min-w-0 items-center',
-            'transition-colors data-[state=open]:border-accent',
+            'transition-colors data-[state=open]:border-accent data-[state=open]:shadow-(--sg-field-ring)',
             'disabled:pointer-events-none disabled:opacity-45',
-            'tap-target w-full gap-2 rounded-md border border-line bg-sunken px-3 text-sm',
-            'text-ink hover:border-line-strong',
+            'tap-target w-full gap-2 rounded-md border border-(--sg-field-line) bg-(--sg-field) px-3 text-sm',
+            'text-ink hover:border-(--sg-field-line-over)',
           )}
         >
-          {selected?.icon ? <span className="shrink-0 text-ink-faint">{selected.icon}</span> : null}
+          {selected?.icon ? <span className="shrink-0 text-ink-faint roomy:flex">{selected.icon}</span> : null}
           <CutText text={selected?.label ?? placeholder ?? ''} className="min-w-0">
             <RadixSelect.Value
               placeholder={
@@ -85,7 +90,7 @@ export function Select<T extends string>({
           <RadixSelect.Icon
             className={cx(
               'ml-auto shrink-0 text-ink-faint transition-transform',
-              'group-data-[state=open]:rotate-180',
+              'phone:group-data-[state=open]:rotate-180',
             )}
           >
             <ChevronDown size={16} />
@@ -112,14 +117,14 @@ export function Select<T extends string>({
                   disabled={option.disabled}
                   data-press="none"
                   className={cx(
-                    'relative flex cursor-pointer items-center gap-2.5 rounded-md py-2 pr-8 pl-2.5 pointer-coarse:min-h-11 pointer-coarse:active:bg-accent-wash',
+                    'sg-menu-row sg-menu-choice relative flex cursor-pointer items-center gap-2.5 rounded-md py-2 pr-8 pl-2.5 pointer-coarse:min-h-11 pointer-coarse:active:bg-accent-wash',
                     'text-sm text-ink-soft outline-none select-none',
                     'data-[highlighted]:bg-accent-wash data-[highlighted]:text-ink',
                     'data-[state=checked]:text-ink',
-                    'data-[disabled]:pointer-events-none data-[disabled]:opacity-40',
+                    'data-[disabled]:pointer-events-none data-[disabled]:opacity-40 roomy:data-[disabled]:opacity-45',
                   )}
                 >
-                  {option.icon ? <span className="shrink-0">{option.icon}</span> : null}
+                  {option.icon ? <span className="sg-menu-icon shrink-0">{option.icon}</span> : null}
                   <span className="min-w-0 flex-1">
                     <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
                     {option.hint ? (
@@ -132,7 +137,7 @@ export function Select<T extends string>({
                     </span>
                   ) : null}
                   <RadixSelect.ItemIndicator className="absolute right-2.5 text-accent">
-                    <Check size={15} />
+                    <Check size={15} className="roomy:size-4" />
                   </RadixSelect.ItemIndicator>
                 </RadixSelect.Item>
               ))}

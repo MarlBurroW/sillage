@@ -14,7 +14,8 @@ import { disabledAgents, startStack, t } from './checks/harness.mjs'
 const Database = createRequire(join(import.meta.dirname, '../apps/server/package.json'))('better-sqlite3')
 const NEWER_CONFIG = '{"agent":"acp-x","model":7}'
 
-const stack = await startStack({ config: disabledAgents('claude', 'codex', 'opencode', 'grok', 'copilot', 'antigravity') })
+// Built: page after page of a phone over Vite, Chromium reserves several GB of the disk.
+const stack = await startStack({ web: 'build', config: disabledAgents('claude', 'codex', 'opencode', 'grok', 'copilot', 'antigravity') })
 const database = new Database(join(stack.data, 'data/sillage.db'))
 try {
   const { page, context } = stack

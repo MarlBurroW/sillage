@@ -52,6 +52,7 @@ img.nav-project-mark { background: none; }
 .nav-column > .sidebar-project-links { padding-inline: 12px; }
 .nav-column > .sidebar-sessions-heading, .nav-column > .sidebar-session-filter { margin-inline: 8px; }
 .nav-column-scroll { flex: 1; min-height: 144px; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 6px; }
+.nav-column-scroll { @variant roomy { scroll-padding-block: 24px; } }
 .nav-column > .sidebar-archives { padding: 0 8px; }
 /* The first list of a column follows its heading directly; later ones are ruled off. */
 .nav-column-sections > section:first-child > .sidebar-sessions-heading { border-top: 0; }
@@ -409,5 +410,5 @@ a.session-preview-card { @variant hover { .session-preview-card-number { text-de
 
 /* Settings keep their list inside the page; on large screens it takes the look of a navigation column. */
 @media (min-width: 64rem) {
-  .settings-nav { width: var(--sidebar-width); padding: 0 8px 8px; border-right: 1px solid var(--sg-line); background: var(--sg-gradient-surface); background-color: var(--sg-surface); }
+  .settings-nav { width: calc(var(--sidebar-width) + 1px); padding: 0 8px 8px; border-right: 1px solid var(--sg-line); background: var(--sg-gradient-surface); background-color: var(--sg-surface); }
 }

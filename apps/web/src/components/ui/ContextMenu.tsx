@@ -7,7 +7,7 @@ import { closeWhenCarried, fromLongPress, onlyCloses } from '../../lib/long-pres
 import { ClosesOnBack } from '../../lib/overlay-history'
 import { screenPadding } from '../../lib/screen-padding'
 import { cx } from './cx'
-import { MenuHint, focusMovedOn, itemClass, menuClass, menuScrollClass, separatorClass, subContentClass, subTriggerClass, swatchClass } from './Menu'
+import { MenuHint, MenuKeys, focusMovedOn, itemClass, menuClass, menuScrollClass, separatorClass, subContentClass, subTriggerClass, swatchClass } from './Menu'
 
 /**
  * Which Radix menu the entries belong to. Both export the same parts, each tied to its own root:
@@ -132,6 +132,7 @@ export function ContextMenuItem({
   tone = 'neutral',
   disabled = false,
   hint,
+  shortcut,
   children,
 }: {
   icon?: ReactNode
@@ -139,16 +140,18 @@ export function ContextMenuItem({
   tone?: 'neutral' | 'critical'
   /** Disable rather than remove, like MenuItem. */
   disabled?: boolean
-  /** Equivalent shortcut; see MenuHint. */
+  /** A word or two at the end of the row. */
   hint?: string
+  /** The keys that do the same, as `shortcutKeys` gives them. */
+  shortcut?: string
   children: ReactNode
 }) {
   const { Item } = useContext(Kit)
   return (
     <Item onSelect={onSelect} disabled={disabled} className={itemClass(tone)}>
-      {icon ? <span className="shrink-0">{icon}</span> : null}
+      {icon ? <span className="sg-menu-icon shrink-0">{icon}</span> : null}
       {children}
-      {hint ? <MenuHint>{hint}</MenuHint> : null}
+      {shortcut ? <MenuKeys keys={shortcut} /> : hint ? <MenuHint>{hint}</MenuHint> : null}
     </Item>
   )
 }
@@ -184,10 +187,10 @@ export function ContextMenuSub({ icon, label, hint, children }: { icon?: ReactNo
   return (
     <Sub>
       <SubTrigger className={subTriggerClass}>
-        {icon ? <span className="shrink-0">{icon}</span> : null}
+        {icon ? <span className="sg-menu-icon shrink-0">{icon}</span> : null}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {hint ? <span className="max-w-28 shrink truncate text-xs text-ink-faint">{hint}</span> : null}
-        <ChevronRight size={13} className="shrink-0 text-ink-faint" />
+        <ChevronRight size={13} className="shrink-0 text-ink-faint roomy:size-3.5" />
       </SubTrigger>
       <Portal>
         <SubContent sideOffset={4} collisionPadding={screenPadding()} className={subContentClass}>

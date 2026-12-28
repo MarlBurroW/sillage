@@ -1,11 +1,11 @@
-import { Plus } from 'lucide-react'
+import { Brain, History, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
-import { ProjectMemory } from '../components/instructions/ProjectMemory'
+import { AddNote, MemoryChanges, MemoryNotes } from '../components/instructions/MemoryNotes'
 import { AddMemory, PhoneMemory } from '../components/phone/PhoneMemory'
 import { PhoneScreen } from '../components/phone/PhoneScreen'
-import { ScreenButton, ScrollArea } from '../components/ui'
+import { Button, NoMatch, Page, PageBar, PageBody, PageState, PageStrip, ScreenButton, StripSearch } from '../components/ui'
 import { useTranslate } from '../lib/i18n'
+import { useMemoryBrowser, useProjectMemory } from '../lib/memory'
 import { usePhoneLayout } from '../lib/viewport'
 
 export function PersonalMemoryPage() {
@@ -18,8 +18,32 @@ export function PersonalMemoryPage() {
       <PhoneMemory projectId={null} />
     </PhoneScreen>
   )
-  return <ScrollArea memory="personal-memory" className="h-full">
-    <header className="flex items-center gap-3 border-b border-line p-3"><NavColumnUnfoldButton /><h1 className="text-sm font-semibold">{t('discussions.memory')}</h1></header>
-    <div className="mx-auto max-w-3xl p-4 md:p-8"><ProjectMemory projectId={null} /></div>
-  </ScrollArea>
+  return <DeskMemory />
+}
+
+function DeskMemory() {
+  const t = useTranslate()
+  const memory = useProjectMemory(null)
+  const { files, query, search } = useMemoryBrowser(memory.data?.files, Infinity)
+  const [over, setOver] = useState<'add' | 'changes' | null>(null)
+  const count = memory.data?.files.length
+  const add = { icon: <Plus size={16} />, label: t('discussions.memory.add'), onSelect: () => setOver('add') }
+  return (
+    <Page>
+      <PageBar mark={<Brain size={20} />} context={t('discussions.title')} title={t('memory.title')} count={count || undefined} hint={t('memory.personal.hint')}
+        keys={[{ id: 'changes', icon: <History size={18} />, label: t('discussions.memory.history'), onSelect: () => setOver('changes') }]}
+        // Nothing to look at yet: the page itself then holds what begins it.
+        primary={count === 0 ? null : add} />
+      {/* There with nothing to search too: a strip that left once the answer came would have the page jump. */}
+      <PageStrip label={t('memory.search')}><StripSearch label={t('memory.search')} value={query} onChange={search} disabled={count === 0} /></PageStrip>
+      <PageBody memory="personal-memory">
+        <PageState query={memory} rows={3} tall failed={t('memory.loadError')} icon={<Brain size={22} />}
+          empty={count === 0 && { title: t('memory.empty.title'), text: t('memory.empty.hint'), action: <Button size="sm" icon={add.icon} onClick={add.onSelect}>{add.label}</Button> }}>
+          {({ canEdit }) => files.length ? <MemoryNotes projectId={null} files={files} canEdit={canEdit} /> : <NoMatch text={query} onClear={() => search('')} />}
+        </PageState>
+      </PageBody>
+      <AddNote projectId={null} open={over === 'add'} onOpenChange={(open) => setOver(open ? 'add' : null)} />
+      <MemoryChanges open={over === 'changes'} onOpenChange={(open) => setOver(open ? 'changes' : null)} />
+    </Page>
+  )
 }

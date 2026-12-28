@@ -25,33 +25,42 @@
   background: rgb(0 0 0 / 0.5);
   animation: sg-fade-in 240ms ease-out;
 }
-@media (pointer: fine) and (min-width: 48rem) {
-  .sg-scrim { background: rgb(0 0 0 / 0.6); backdrop-filter: blur(2px); }
+@variant roomy {
+  .sg-scrim { background: rgb(0 0 0 / 0.6); backdrop-filter: blur(2px); animation-duration: var(--sg-t-in); }
 }
 .sg-scrim:is([data-state='closed'], [data-leaving]) {
   animation: sg-fade-out var(--sg-exit-time, 220ms) ease-out forwards;
 }
+@variant roomy {
+  .sg-scrim:is([data-state='closed'], [data-leaving]) { animation: sg-fade-out var(--sg-t-out) ease-in forwards; }
+}
 
-/* Large screens: a window in the middle of what is visible. In a layer, so a caller's classes size it. */
+/*
+ * Large screens: a window whose top depends on the screen, never on its own height, so that nothing
+ * moves as its content grows. In a layer, so a caller's classes size it.
+ */
 @layer components {
   .sg-window {
+    --window-top: clamp(1.5rem, calc(var(--sg-app-height, 100dvh) * 0.12), 7.5rem);
     position: fixed;
     inset: calc(var(--sg-viewport-top, 0px) + var(--sg-window-bar, 0px)) 0 var(--sg-keyboard);
     z-index: 50;
     display: flex;
     flex-direction: column;
-    width: min(var(--sheet-width, 30rem), calc(100vw - 2rem));
+    width: min(var(--sheet-width, 30rem), calc(100vw - 3rem));
     height: fit-content;
-    max-height: min(90dvh, calc(var(--sg-sheet-room) - 1.5rem));
-    margin: auto;
-    border: 1px solid var(--sg-line);
-    border-radius: var(--radius-xl);
+    max-height: calc(var(--sg-sheet-room) + 0.5rem - 2 * var(--window-top));
+    margin: var(--window-top) auto auto;
+    border: 1px solid var(--sg-line-strong);
+    border-radius: 1rem;
     background: var(--sg-gradient-surface);
     background-color: var(--sg-surface);
     box-shadow: var(--sg-shadow-lg);
     outline: none;
     overflow: clip;
   }
+  /* One that asks for the whole height has it: its margins are then the smallest. */
+  .sg-window[class*='max-h-none'] { --window-top: 1.5rem; }
 
   /* The three parts of every window, on every screen. */
   .sg-sheet-header {
@@ -79,12 +88,36 @@
     padding: 0.75rem 1.25rem;
     border-top: 1px solid var(--sg-line);
   }
+
+  /*
+   * On larger screens they are the page's own bar: 53 px, a title at 20, the cross where the last key
+   * of a bar is.
+   */
+  .sg-window {
+    & .sg-sheet-header {
+      min-height: calc(3.25rem + 1px);
+      padding: 6px calc(4px + (2.75rem - var(--sg-control)) / 2) 6px 20px;
+      @variant roomy { &:has(> .desk-bar-tabs) { padding-block: 0; } }
+    }
+    /* A long name is cut before the tabs lose anything, down to 7.5rem: past that, they scroll under their fade. */
+    & .sg-sheet-name { flex: 0 1000 auto; min-width: 0; min-width: calc-size(max-content, min(size, 7.5rem)); }
+    & .sg-sheet-header > .desk-bar-tabs { flex: 0 1 auto; min-width: 0; }
+    & .sg-sheet-body { padding: 20px; scroll-padding-block: 20px; }
+    & .sg-sheet-footer { min-height: calc(3.25rem + 1px); gap: 8px; padding: 8px 20px; }
+    & .sg-sheet-footer[data-asking] { animation: sg-fade-in var(--sg-t-in) ease-out; }
+    & .sg-sheet-footer > [data-ghost]:last-child { margin-right: -0.75rem; }
+    & .sg-sheet-footer[data-asking] > [data-ghost]:last-child { margin-right: -0.75rem; }
+  }
+  /* What is missing before the action can run, or what is going on: at the foot's left, in one line. */
+  .sg-sheet-says { flex: 1; min-width: 0; margin-right: 8px; overflow: hidden; font-size: 0.75rem; line-height: 1rem; text-overflow: ellipsis; white-space: nowrap; color: var(--sg-ink-faint); }
+  .sg-sheet-missing { max-width: 100%; overflow: hidden; border-radius: 4px; text-align: left; text-overflow: ellipsis; color: inherit; transition: color var(--sg-t-touch) ease-out; }
+  .sg-sheet-missing { @variant hover { color: var(--sg-ink); } }
 }
 .sg-window {
-  animation: sg-window-in 180ms var(--sg-ease-sheet);
+  animation: sg-window-in var(--sg-t-in) var(--sg-ease);
 }
 .sg-window:is([data-state='closed'], [data-leaving]) {
-  animation: sg-window-out 130ms ease-in forwards;
+  animation: sg-window-out var(--sg-t-out) ease-in forwards;
 }
 
 /*
@@ -180,13 +213,19 @@ html[data-sheet-strip] .app-layer { background-color: var(--sg-canvas); }
  * `translate`, which Tailwind's `translate-x-*` set, not `transform`.
  */
 .sg-side {
-  transition: translate 200ms ease-out;
+  transition: translate var(--sg-t-move) var(--sg-ease);
   @variant phone { transition: translate 320ms var(--sg-ease-sheet); }
 }
 
 /* Panels hung from their button grow out of it. */
 .sg-pop { transform-origin: var(--radix-popover-content-transform-origin, center); animation: sg-pop-in 150ms var(--sg-ease-sheet); }
 .sg-pop:is([data-state='closed'], [data-leaving] > *) { animation: sg-pop-out 100ms ease-in forwards; }
+@variant roomy {
+  .sg-pop { animation: sg-pop-in-near var(--sg-t-in) ease-out; }
+  .sg-pop:is([data-state='closed'], [data-leaving] > *) { animation: sg-pop-out var(--sg-t-out) ease-in forwards; }
+  /* A panel whose picture plays that (ui/Popover.tsx) has none of its own: kept until its end, it would keep the focus too. */
+  .sg-pop[data-pictured][data-state='closed']:not([data-leaving] > *) { animation: none; }
+}
 
 /* What dims the page behind a picture, and its bars: the picture itself flies (ImageViewer). */
 .sg-shade { animation: sg-fade-in 240ms ease-out; }
@@ -215,19 +254,74 @@ html[data-sheet-strip] .app-layer { background-color: var(--sg-canvas); }
     width: auto;
     transition: top 240ms var(--sg-ease-sheet);
   }
+  /*
+   * Larger screens: what stays until it is closed stands under the page's bar, where it covers no key
+   * and no Send; what leaves by itself says its words in the bottom corner.
+   */
+  @variant roomy {
+    &:not([data-passing]) {
+      --toast-from: -0.5rem;
+      top: calc(var(--sg-window-bar, 0px) + var(--sg-bar) + 1rem);
+      bottom: auto;
+    }
+    &[data-passing] { --toast-from: 0.5rem; align-items: flex-end; width: auto; max-width: 24rem; }
+  }
 }
 /* Under a sheet's own bar, when one covers the page's. */
 body:has(> .sg-sheet) .sg-tray { --tray-bar: calc(var(--sg-safe-top) + 4.25rem) !important; --tray-drop: 1rem; }
 .sg-toast { animation: sg-toast-in 340ms var(--sg-ease-sheet); }
 .sg-toast[data-leaving] { animation: sg-toast-out var(--sg-exit-time, 200ms) ease-in forwards; }
+@variant roomy {
+  .sg-toast { animation: sg-toast-in var(--sg-t-in) var(--sg-ease); }
+  .sg-toast[data-leaving] { animation-duration: var(--sg-exit-time, var(--sg-t-out)); }
+}
+
+/*
+ * Menus and lists of choices on larger screens: there at once, lines of 32 px, icons of 16. In the
+ * layer of the utilities the two primitives share with a phone's menus, to follow them.
+ */
+@layer utilities {
+  @variant roomy {
+    .sg-menu {
+      padding: 4px;
+      border-color: var(--sg-line-strong);
+      border-radius: var(--radius-menu);
+      background: var(--sg-surface);
+    }
+    .sg-menu[role='menu'] { min-width: 13.75rem; }
+    .sg-menu[role='listbox'] { padding: 0; }
+    .sg-menu-row {
+      min-height: 2rem;
+      gap: 10px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 0.8125rem;
+      line-height: 1.25rem;
+      @media (pointer: coarse) { min-height: 2.75rem; padding: 6px 12px; font-size: 0.9375rem; }
+    }
+    .sg-menu-row:not(.text-critical):is([data-highlighted], [data-state='open']) { background: var(--sg-surface-high); color: var(--sg-ink); }
+    .sg-menu-row > .sg-menu-icon { color: var(--sg-ink-faint); }
+    .sg-menu-row.text-critical > .sg-menu-icon { color: inherit; }
+    .sg-menu-row > .sg-menu-icon > svg { width: 1rem; height: 1rem; }
+    .sg-menu-choice { padding-right: 2rem; }
+    .sg-menu-choice[data-state='checked'] { color: var(--sg-ink); }
+    .sg-menu-check { padding-left: 34px; @media (pointer: coarse) { padding-left: 38px; } }
+    .sg-menu-check > .sg-menu-icon { left: 8px; color: var(--sg-accent-text); @media (pointer: coarse) { left: 12px; } }
+    .sg-menu-line { margin: 4px 8px; }
+    .sg-menu-label { padding: 6px 8px 4px; font-weight: 400; letter-spacing: 0; line-height: 1rem; text-transform: none; }
+    /* Anything else hung from its button: a panel, not a menu. */
+    .sg-pop { border-color: var(--sg-line-strong); border-radius: 12px; }
+  }
+}
 
 @keyframes sg-fade-in { from { opacity: 0; } }
 @keyframes sg-fade-out { to { opacity: 0; } }
 @keyframes sg-sheet-in { from { translate: 0 100%; } }
 @keyframes sg-sheet-out { to { translate: 0 calc(100% + max(0px, 100dvh - var(--sg-app-height, 100dvh))); } }
-@keyframes sg-window-in { from { opacity: 0; scale: 0.97; } }
-@keyframes sg-window-out { to { opacity: 0; scale: 0.98; } }
+@keyframes sg-window-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes sg-window-out { to { opacity: 0; transform: translateY(4px); } }
 @keyframes sg-pop-in { from { opacity: 0; scale: 0.96; } }
+@keyframes sg-pop-in-near { from { opacity: 0; scale: 0.98; } }
 @keyframes sg-pop-out { to { opacity: 0; scale: 0.98; } }
 @keyframes sg-toast-in { from { opacity: 0; translate: 0 var(--toast-from, 1rem); } }
 @keyframes sg-toast-out { to { opacity: 0; translate: var(--toast-to, 0 var(--toast-from, 1rem)); } }
@@ -236,6 +330,7 @@ body:has(> .sg-sheet) .sg-tray { --tray-bar: calc(var(--sg-safe-top) + 4.25rem) 
 @media (prefers-reduced-motion: reduce) {
   .sg-side { transition: none; }
   .sg-scrim, .sg-window, .sg-sheet, .sg-pop, .sg-toast { animation: sg-fade-in 120ms linear; }
+  .sg-window .sg-sheet-footer[data-asking] { animation: none; }
   :is(.sg-scrim, .sg-window, .sg-sheet, .sg-pop, .sg-toast):is([data-state='closed'], [data-leaving], [data-leaving] > *) { animation: sg-fade-out 120ms linear forwards; }
 }
 

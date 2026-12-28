@@ -20,18 +20,6 @@
     --text-3xs: 0.6875rem;
   }
 }
-/*
- * Until its reader changes them (lib/appearance.ts), the conversation is 16 px on a line of 24 in
- * every theme. tokens.css names these values for the light theme alone: without them `.sg-reading`
- * takes the size around it, which no longer grows with the system's.
- */
-:root[data-theme] {
-  @variant phone {
-    --sg-read-size: 1;
-    --sg-read-leading: 1.5;
-    --sg-read-softness: 0;
-  }
-}
 :root[data-text-size] {
   @variant phone {
     @media (pointer: coarse) {

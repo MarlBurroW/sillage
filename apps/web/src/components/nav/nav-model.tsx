@@ -55,7 +55,8 @@ function useModel() {
   // Automations keep to their own entry: runs are not followed sessions, so the total leaves them out.
   const total: ActivityCounts = { awaiting: activity.awaiting.length + pending.length + waitingRuns.length + (cutSessions ? 1 : 0), running: activity.running.length + runningBenchmarks.length, unread: activity.unread.length }
   usePublishAwaiting(total.awaiting, activity.awaiting.map((entry) => entry.conversation.id), openId)
-  useTabTitle({ awaiting: total.awaiting, title: conversations?.find((entry) => entry.id === openId)?.title ?? null, openId })
+  const open = openId ? conversations?.find((entry) => entry.id === openId) : undefined
+  useTabTitle({ awaiting: total.awaiting, title: open?.title ?? null, context: open ? projects?.find((project) => project.id === open.projectId)?.name ?? null : null, openId })
 
   /** Where a space opens beside its list: the place last left there, so switching never loses one's position. */
   const pathOf = (target: NavSpace): string => {

@@ -1,5 +1,5 @@
 ---
-source: 827725eda25f
+source: 04ecf06060a5
 title: Utiliser les discussions hors projet
 nav: Discussions personnelles
 summary: Parle à un agent sans choisir de projet, garde ses fichiers et ta mémoire personnelle, et transforme une idée en projet quand elle est mûre.
@@ -32,7 +32,7 @@ Sur Server, ces fichiers vivent sur l'hôte ; sur Desktop, sur ta machine.
 Toutes tes discussions partagent une seule mémoire personnelle : des notes où l'agent garde tes préférences et décisions durables. Elle est séparée de la mémoire de chaque projet.
 
 1. Ouvre {{ui:discussions.memory}} dans la colonne, ou choisis {{ui:discussions.context}} dans le menu {{ui:toolbar.more}} de l'en-tête d'une discussion (sa carte {{ui:discussions.memory}}, à côté de celles de tes consignes personnelles et globales).
-2. Lis et modifie les notes. {{ui:discussions.memory.add}} en crée une : donne-lui un {{ui:discussions.memory.filename}} et écris {{ui:discussions.memory.content}}.
+2. Lis et modifie les notes. {{ui:discussions.memory.add}} en crée une : donne-lui un {{ui:memory.add.name}} et écris {{ui:discussions.memory.content}}.
 3. {{ui:discussions.memory.history}} liste les 100 derniers changements, y compris ceux des agents, avec le texte {{ui:discussions.memory.before}} et {{ui:discussions.memory.after}}.
 
 Supprimer une discussion conserve la mémoire et le dossier. Pour savoir comment les agents utilisent la mémoire et les consignes, vois [consignes et mémoire](instructions-and-memory.md).

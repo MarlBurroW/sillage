@@ -13,6 +13,7 @@ import { checkIde } from './checks/ide.mjs'
 import { checkDownloads } from './checks/downloads.mjs'
 import { checkFavorites } from './checks/favorites.mjs'
 import { checkMedia } from './checks/media.mjs'
+import { pageTabs } from './page-tabs.mjs'
 
 // Real components and API, temporary database. No CLI enabled.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -493,20 +494,20 @@ try {
   await page.getByRole('heading', { name: 'Personnel', exact: true }).waitFor()
   await page.getByRole('heading', { name: 'Agents', exact: true }).waitFor()
   await page.getByRole('heading', { name: 'Administration', exact: true }).waitFor()
-  await page.getByRole('navigation', { name: 'Catégories d’apparence' }).getByRole('link', { name: 'Lecture', exact: true }).click()
+  await pageTabs(page, 'Catégories d’apparence', page.viewportSize().width).tab('Lecture').click()
   const size = page.getByRole('slider', { name: 'Taille du texte', exact: true })
-  assert.equal(await size.getAttribute('aria-valuetext'), '15 px')
-  const sizeSaved = page.waitForResponse(response => response.url().endsWith('/api/me/settings') && response.request().method() === 'PATCH' && response.request().postDataJSON()?.appearance?.values?.readingSize === 1)
+  assert.equal(await size.getAttribute('aria-valuetext'), '16 px')
+  const sizeSaved = page.waitForResponse(response => response.url().endsWith('/api/me/settings') && response.request().method() === 'PATCH' && response.request().postDataJSON()?.appearance?.values?.readingSize === 1.0625)
   await size.focus()
   await page.keyboard.press('ArrowRight')
-  assert.equal(await size.getAttribute('aria-valuetext'), '16 px')
+  assert.equal(await size.getAttribute('aria-valuetext'), '17 px')
   assert.ok((await sizeSaved).ok())
   await page.reload()
   await size.waitFor()
-  assert.equal(await size.getAttribute('aria-valuetext'), '16 px')
+  assert.equal(await size.getAttribute('aria-valuetext'), '17 px')
 
 
-  await page.getByRole('navigation', { name: 'Catégories d’apparence' }).getByRole('link', { name: 'Interface', exact: true }).click()
+  await pageTabs(page, 'Catégories d’apparence', page.viewportSize().width).tab('Interface').click()
   const neutral = page.getByRole('radio', { name: 'Neutre', exact: true })
   await page.getByText('Réglages fins des couleurs', { exact: true }).click()
   const hue = page.getByRole('slider', { name: 'Teinte', exact: true })
@@ -517,7 +518,7 @@ try {
   await neutral.check()
   assert.equal(await page.evaluate(() => localStorage.getItem('sillage.tint')), '0')
   assert.equal(await hue.inputValue(), customHue, 'A background preset preserves the accent hue')
-  assert.equal(await page.getByRole('slider', { name: 'Taille du texte', exact: true, includeHidden: true }).getAttribute('aria-valuetext'), '16 px', 'A preset preserves reading settings')
+  assert.equal(await page.getByRole('slider', { name: 'Taille du texte', exact: true, includeHidden: true }).getAttribute('aria-valuetext'), '17 px', 'A preset preserves reading settings')
   assert.ok((await tintSaved).ok())
   await page.reload()
   await neutral.waitFor()

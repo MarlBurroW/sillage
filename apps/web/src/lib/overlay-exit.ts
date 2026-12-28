@@ -16,7 +16,8 @@ const LONGEST_MS = 600
 /** What a picture cannot hold: it would load again, or start playing. */
 const LIVE_CONTENT = 'iframe, video, audio, object, embed'
 
-function picture(node: HTMLElement): HTMLElement {
+/** A still copy of a layer, standing where it stands: for whoever moves it out itself. */
+export function picture(node: HTMLElement): HTMLElement {
   const copy = node.cloneNode(true) as HTMLElement
   const from = [node, ...node.querySelectorAll<HTMLElement>('*')]
   const to = [copy, ...copy.querySelectorAll<HTMLElement>('*')]

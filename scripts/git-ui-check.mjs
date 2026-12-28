@@ -226,10 +226,14 @@ try {
   assert.equal(await branchCreate.isDisabled(), true)
   await branchDialog.getByRole('button', { name: 'Annuler', exact: true }).click()
   await branchDialog.waitFor({ state: 'hidden' })
-  // A name left in the field when leaving must not come back at the next opening.
+  // A typed name is not lost to Escape without a word, and once given up it must not come back at the next opening.
   await openBranchDialog()
   await branchName.fill('ui/abandoned')
   await page.keyboard.press('Escape')
+  await page.getByRole('alertdialog', { name: 'Abandonner ta saisie ?', exact: true }).getByRole('button', { name: 'Continuer à écrire', exact: true }).click()
+  assert.equal(await branchName.inputValue(), 'ui/abandoned')
+  await page.keyboard.press('Escape')
+  await page.getByRole('alertdialog', { name: 'Abandonner ta saisie ?', exact: true }).getByRole('button', { name: 'Abandonner', exact: true }).click()
   await branchDialog.waitFor({ state: 'hidden' })
   await openBranchDialog()
   await page.mouse.click(5, 5)

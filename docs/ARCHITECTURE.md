@@ -308,7 +308,7 @@ Environment variables are in [SPEC.md §15](SPEC.md#15-deployment).
 | Tier | Where | Run with | Covers |
 |---|---|---|---|
 | Server tests | `apps/server/test/*.test.ts` | `pnpm --filter @sillage/server test` (node:test through tsx) | Services on temporary databases, runners against fake CLIs (`apps/server/test/fixtures/`), the runner contract, the composition root, fast-check properties (`*.property.test.ts`) |
-| Web tests | `apps/web/test/*.test.ts` | `pnpm --filter @sillage/web test` (node:test through tsx); `pnpm test` runs both tiers | Pure modules (fold helpers, formatting, settings tables), without a DOM |
+| Web tests | `apps/web/test/*.test.ts` | `pnpm --filter @sillage/web test` (node:test through tsx); `pnpm test` runs both tiers | Pure modules (fold helpers, formatting, settings tables), without a DOM; and that no file goes further off the scales of the interface (below) |
 | UI checks | `scripts/*-ui-check.mjs`, a few `scripts/*-check.mjs`, helpers in `scripts/checks/` | `pnpm test:<name>`, or `node scripts/ui-checks.mjs` for a sweep | Most start a server on a temporary database and drive it with Playwright's Chromium, through Vite or the built web app (`apps/web/dist`, so build first). Every `test:*` alias has a tier in `scripts/checks/manifest.mjs`: `ci` (a few per surface, needing only Node, git and Chromium), `local` (sweeps), `host` (needs something only a real host has) or `workflow` (a CI workflow runs it: packaged desktop apps, or no browser). A check script without an alias is listed there with the reason. The manifest exists because checks nobody ran broke silently |
 
 | Workflow and job | Runs on | Does |
@@ -320,3 +320,66 @@ Environment variables are in [SPEC.md §15](SPEC.md#15-deployment).
 | `ci.yml`: `desktop` (`desktop.yml`) | all but the quick form | Packages and launches the Linux x64 and Windows x64 apps, with the update check when the app changed and at night |
 | `release.yml` | `v*` tags | Runs `ci.yml` in its quick form (`preflight` and `ci`). The archives, the Docker image and the GitHub release wait for it; the desktop apps build in parallel and are published after the release, so nothing ships from a red commit |
 | `pages.yml` | pushes to `main` that touch `site/`, its scripts or `install.sh`; a release published or edited | Publishes the website |
+
+### The scales and the frame of the interface
+
+On every screen but a phone's, sizes, colours and times come from `apps/web/src/styles/tokens.css`,
+and a page is made of the parts of `components/ui`: `PageBar`, `PageStrip`, `PageBody`, `PageState`,
+`Sheet`. `apps/web/scales/` keeps both that way. One table (`scale.js`) says what is on the scales and
+what to write instead; two ESLint rules built on it warn in the editor and in `pnpm lint`
+(`pnpm build` only prints errors), and `apps/web/test/scales.test.ts` counts the same hits per file.
+
+| Rule | Warns about |
+|---|---|
+| `scales/scale` | A text size, a line height set apart from it, a weight, letter spacing, a radius, a glyph, a shadow, a tint, a duration or a curve off the scales; a control neither 28 nor 36 high; words in an ink that is not the theme's. The test reads the stylesheets too |
+| `scales/frame` | A header, a row of tabs, an empty state, a window, a foot or a width of page drawn by hand, where a part exists |
+
+A value counts however it is written: a class, one in brackets (`[font-size:15px]`), a `style={{…}}`, the
+`size` of an icon, a constant that gives it. Words that only look like a class, in a sentence or an
+identifier, do not.
+
+What was there before the scales stays until someone passes by: `apps/web/scales/baseline.json` holds
+what each file still has, one line a file and one figure a kind. **A figure only goes down, and a file
+the baseline does not name starts at zero.** The test fails on a figure that rises and on nothing
+else, so a neighbour at work in the same tree breaks nobody's run; its message gives each place and
+what to use there.
+
+```sh
+pnpm scales routes/BoardPage.tsx 'components/board/**'   # what those files still hold, line by line
+pnpm scales --check components/board                     # the test, for those files only
+pnpm scales --lower routes/BoardPage.tsx                 # keeps what was won, once the file is done
+```
+
+`--lower` rewrites the lines of the files it is given and never raises one. Name your own files;
+`--all` is for a tree where nobody else is at work. A renamed file takes its line along by hand.
+`--restart` writes every figure again, rises included: only when a rule itself changes.
+
+A branch may meet a rise it did not write, when it takes `main` in or is merged there: work done
+meanwhile did not know the scales. Whoever merges gives those lines their value on the scales, beside
+the phone's when both layouts share it, in the merge itself. The baseline is not raised for them.
+
+The phone keeps its own sizes and parts, and neither rule reads what only a phone runs: its files,
+the branches of `usePhoneLayout()`, the `phone:`, `max-md:` and `pointer-coarse:` variants
+(`phone.js`). So a value both layouts share is not replaced, which would move the phone: it gets its
+desktop value beside it, `text-[0.8125rem] roomy:text-13`, `<Plus size={15} className="roomy:size-4" />`,
+and the rule then lets go of the first.
+
+What a page does with these parts is measured in a browser by `pnpm test:desk-frame`: where the bar
+and the title stand at five sizes, what goes out of its box, Tab stops, windows, failures. Its table
+`HONOURED` says what each screen keeps; whoever rebuilds a page adds to its line and never takes from it.
+
+### The keyboard in the interface
+
+| Module | Decides |
+|---|---|
+| `apps/web/src/lib/shortcuts.ts` | Every shortcut: how it is written, its name, which key press it is, when it stays silent (`answers`). The list behind `?`, the tooltips and `aria-keyshortcuts` are read from the same table |
+| `apps/web/src/lib/keys.ts` | Which modifier counts: ⌘ alone on a Mac, where Ctrl edits text, Ctrl elsewhere; keys by the character they write, so AZERTY and QWERTY agree |
+| `apps/web/src/lib/roving-focus.ts` | One Tab stop per list, toolbar or table, and the arrows inside it. Who takes the focus when a line leaves |
+| `apps/web/src/lib/frame-focus.ts` | F6 between rail, column, page and panel; the focus never left on the body after a key: a closed window, a row that went, another page |
+
+`components/ShortcutsHost.tsx` answers what works anywhere. A page answers its own through `answers`,
+and adds its line to `SHORTCUTS`: it never reads `metaKey || ctrlKey` itself. Code that moves the focus
+calls `giveFocus` (`lib/focus-ring.ts`), which shows the ring only after a key. None of this is mounted
+in the phone layout but the shortcuts, for a keyboard case. On both layouts, a `Button` at work, or
+turned off while it has the focus, is `aria-disabled` rather than `disabled`, which would take the focus
+from it (`components/ui/stand-down.ts`).

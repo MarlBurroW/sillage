@@ -30,6 +30,7 @@ export const CHECKS = {
   'test:thread-content-ui': { tier: 'local' },
   'test:touch-ui': { tier: 'local' },
   'test:sheets-ui': { tier: 'local' },
+  'test:desk-frame': { tier: 'local' },
   'test:phone-kit-ui': { tier: 'local' },
   'test:continuity-ui': { tier: 'local' },
   'test:mockups-ui': { tier: 'local' },

@@ -13,6 +13,13 @@ interface AppearanceSetting {
   min: number
   max: number
   step: number
+  /** The default until it changed: see `chosenValues`. */
+  former?: number
+  /**
+   * An iPhone draws another default, from the size of text it is set to (styles/phone.css):
+   * `fallback` is a choice there like any other value, and stays one wherever it was made.
+   */
+  varies?: boolean
 }
 
 export const APPEARANCE_SETTINGS = {
@@ -20,7 +27,8 @@ export const APPEARANCE_SETTINGS = {
   hue: { key: 'sillage.hue', property: '--sg-hue', fallback: 318, min: 0, max: 360, step: 1 },
   tint: { key: 'sillage.tint', property: '--sg-tint', fallback: 0.25, min: 0, max: 2.5, step: 0.05 },
   // Deliberately narrow bounds: beyond them surfaces approach text colors and contrast collapses
-  // instead of simply getting lighter.
+  // instead of simply getting lighter. The light theme stops sooner, where its surfaces reach white
+  // (`--sg-light-lift` in tokens.css).
   lift: { key: 'sillage.lift', property: '--sg-lift', fallback: 0, min: -0.06, max: 0.12, step: 0.005 },
 
   /*
@@ -41,18 +49,21 @@ export const APPEARANCE_SETTINGS = {
   readingSize: {
     key: 'sillage.readingSize',
     property: '--sg-read-size',
-    fallback: 0.9375,
+    fallback: 1,
     min: 0.8125,
     max: 1.25,
     step: 0.0625,
+    former: 0.9375,
+    varies: true,
   },
   readingLeading: {
     key: 'sillage.readingLeading',
     property: '--sg-read-leading',
-    fallback: 1.65,
+    fallback: 1.5,
     min: 1.4,
     max: 2.1,
     step: 0.05,
+    former: 1.65,
   },
   readingSoftness: {
     key: 'sillage.readingSoftness',
@@ -95,6 +106,12 @@ function read({ key, fallback }: AppearanceSetting): number {
 let values = Object.fromEntries(
   Object.entries(APPEARANCE_SETTINGS).map(([name, setting]) => [name, read(setting)]),
 ) as Record<AppearanceKey, number>
+/** At their default because somebody asked for it: the others at theirs follow whatever it becomes. */
+let stated: ReadonlySet<AppearanceKey> = new Set(
+  (Object.entries(APPEARANCE_SETTINGS) as [AppearanceKey, AppearanceSetting][])
+    .filter(([name, { key, fallback, varies }]) => varies && values[name] === fallback && localStorage.getItem(key) !== null)
+    .map(([name]) => name),
+)
 const listeners = new Set<() => void>()
 
 export function currentAppearance(): Record<AppearanceKey, number> {
@@ -106,25 +123,58 @@ export function subscribeAppearance(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** What the account keeps: only what was moved, so that a default can change for everybody else. */
+export function changedValues(): Partial<Record<AppearanceKey, number>> {
+  return Object.fromEntries(
+    (Object.keys(APPEARANCE_SETTINGS) as AppearanceKey[]).flatMap((name) =>
+      values[name] === APPEARANCE_SETTINGS[name].fallback && !stated.has(name) ? [] : [[name, values[name]]]),
+  )
+}
+
+/** Whether a value is worth keeping, or no more than the default everybody has. */
+export const isChoice = (name: AppearanceKey, value: number): boolean => {
+  const { fallback, varies = false }: AppearanceSetting = APPEARANCE_SETTINGS[name]
+  return varies || value !== fallback
+}
+
 /**
- * Apply values and remove those returning to defaults: untouched settings should leave nothing in
- * `localStorage` or on `<html>`.
+ * What an account's copy chose. One that names every slider dates from when untouched ones were
+ * sent too: there the default of the time is not a choice.
  */
-export function applyAppearance(next: Partial<Record<AppearanceKey, number>>): void {
+export function chosenValues(stored: Record<string, unknown> | undefined): Partial<Record<AppearanceKey, number>> {
+  const settings = Object.entries(APPEARANCE_SETTINGS) as [AppearanceKey, AppearanceSetting][]
+  const sentWhole = settings.every(([name]) => typeof stored?.[name] === 'number')
+  return Object.fromEntries(
+    settings.flatMap(([name, { former }]) => {
+      const value = stored?.[name]
+      return typeof value !== 'number' || (sentWhole && value === former) ? [] : [[name, value]]
+    }),
+  )
+}
+
+/**
+ * Apply values, `null` for those going back to their default: untouched settings should leave
+ * nothing in `localStorage` or on `<html>`.
+ */
+export function applyAppearance(next: Partial<Record<AppearanceKey, number | null>>): void {
   const root = document.documentElement
   const merged = { ...values }
-  for (const [name, value] of Object.entries(next) as [AppearanceKey, number][]) {
+  const asked = new Set(stated)
+  for (const [name, value] of Object.entries(next) as [AppearanceKey, number | null][]) {
     const setting = APPEARANCE_SETTINGS[name]
-    merged[name] = value
-    if (value === setting.fallback) {
+    merged[name] = value ?? setting.fallback
+    asked.delete(name)
+    if (value === null || !isChoice(name, value)) {
       root.style.removeProperty(setting.property)
       localStorage.removeItem(setting.key)
     } else {
+      if (value === setting.fallback) asked.add(name)
       root.style.setProperty(setting.property, String(value))
       localStorage.setItem(setting.key, String(value))
     }
   }
   values = merged
+  stated = asked
   for (const listener of listeners) listener()
 }
 
@@ -136,7 +186,7 @@ const setAppearance = (name: AppearanceKey, value: number) => applyAppearance({ 
  */
 function resetAppearance(names?: AppearanceKey[]): void {
   const targets = names ?? (Object.keys(APPEARANCE_SETTINGS) as AppearanceKey[])
-  applyAppearance(Object.fromEntries(targets.map((name) => [name, APPEARANCE_SETTINGS[name].fallback])))
+  applyAppearance(Object.fromEntries(targets.map((name) => [name, null])))
 }
 
 export function useAppearance() {

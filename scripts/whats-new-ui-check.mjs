@@ -229,7 +229,7 @@ try {
       // Settings › Release notes: replay the installed line, switch the window back on.
       await page.goto(`${origin}/settings/notes-de-version`)
       // The section's name is the title of the page itself on a phone.
-      await page.getByRole('heading', { name: 'Notes de version', level: phone ? 1 : 2 }).waitFor()
+      await page.getByRole('heading', { name: 'Notes de version', level: 1 }).waitFor()
       const toggle = page.getByRole('switch', { name: 'Montrer les nouveautés après une mise à jour' })
       assert.equal(await toggle.getAttribute('aria-checked'), 'false')
       await toggle.click()

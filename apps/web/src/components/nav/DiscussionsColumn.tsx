@@ -5,7 +5,7 @@ import { useTranslate } from '../../lib/i18n'
 import { useUnreadableNotice } from '../../lib/unreadable'
 import { useViewMemory } from '../../lib/view-memory'
 import { cx } from '../ui'
-import { ColumnHead, ColumnHeading, NewConversationLink, useColumnScroll } from './chrome'
+import { ColumnHead, ColumnHeading, NewConversationLink, useColumnLines, useColumnScroll } from './chrome'
 import { SessionRow, type FavoriteMutation } from './SessionRow'
 
 /** Discussions outside any project, laid out like a project: their views, then the list. */
@@ -13,6 +13,8 @@ export function DiscussionsColumn({ conversations, toggleFavorite }: { conversat
   const t = useTranslate()
   const [{ archiveOpen }, setView] = useViewMemory('discussions', { archiveOpen: false as boolean })
   const list = useColumnScroll('discussions')
+  const links = useColumnLines()
+  const archives = useColumnLines()
   const unreadable = useUnreadableNotice('conversations')
   // Benchmark and personal automation runs live under their benchmark or task, as a project's runs do.
   const personal = conversations.filter((entry) => entry.projectId === null && !entry.benchmarkId && !entry.scheduleId)
@@ -26,7 +28,7 @@ export function DiscussionsColumn({ conversations, toggleFavorite }: { conversat
   return (
     <>
       <ColumnHead title={t('discussions.title')} />
-      <ul className="sidebar-project-links">
+      <ul ref={links} className="sidebar-project-links">
         <li><NavLink to="/discussions/memory" className={link}><Brain size={14} /><span className="flex-1">{t('discussions.memory')}</span><span /></NavLink></li>
         <li><NavLink to="/discussions/files" className={link}><FolderOpen size={14} /><span className="flex-1">{t('discussions.files')}</span><span /></NavLink></li>
       </ul>
@@ -38,7 +40,7 @@ export function DiscussionsColumn({ conversations, toggleFavorite }: { conversat
           {!active.length && !unreadable ? <li className="px-3 py-3 text-xs text-ink-faint">{t('discussions.empty')}</li> : null}
         </ul>
       </div>
-      {archived.length > 0 && <div className="sidebar-archives">
+      {archived.length > 0 && <div ref={archives} className="sidebar-archives">
         <button type="button" onClick={() => setView({ archiveOpen: !archiveOpen })} aria-expanded={archiveOpen} aria-controls="sidebar-archives-discussions"><Archive size={14} /><span>{t('shell.conversations.archived', { count: String(archived.length) })}</span><ChevronRight size={12} className={cx('ml-auto', archiveOpen && 'rotate-90')} /></button>
         {archiveOpen && <ul id="sidebar-archives-discussions">{rows(archived)}</ul>}
       </div>}

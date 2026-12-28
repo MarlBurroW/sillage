@@ -33,20 +33,27 @@ Click **Search the conversation** in the header, or press <kbd>Ctrl</kbd> <kbd>F
 
 ## Use the keyboard
 
-Press <kbd>?</kbd>, or search "**Keyboard shortcuts**" in the palette, for the list. On a Mac, <kbd>Ctrl</kbd> becomes <kbd>Cmd</kbd> and <kbd>Alt</kbd> becomes <kbd>Option</kbd>.
+Press <kbd>?</kbd>, or search "**Keyboard shortcuts**" in the palette, for the whole list; <kbd>?</kbd> closes it too. On a Mac, <kbd>Ctrl</kbd> becomes <kbd>Cmd</kbd> and <kbd>Alt</kbd> becomes <kbd>Option</kbd>.
 
 | Keys | Does |
 | --- | --- |
-| <kbd>Ctrl</kbd> <kbd>K</kbd> | **Open the palette** |
+| <kbd>Ctrl</kbd> <kbd>K</kbd> | **Search** |
 | <kbd>Ctrl</kbd> <kbd>F</kbd> | **Search the thread** |
 | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd> | **New conversation** |
-| <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>Alt</kbd> <kbd>↓</kbd> | **Previous session** / **Next session** |
+| <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | **Previous or next session** |
+| <kbd>Ctrl</kbd> <kbd>J</kbd> | **Session that waits for you** |
 | <kbd>Ctrl</kbd> <kbd>.</kbd> | **Open or close the panel** |
 | <kbd>Ctrl</kbd> <kbd>B</kbd> | **Fold or unfold the column** |
+| <kbd>F6</kbd> | **Rail, column, page, panel** |
+| <kbd>Shift</kbd> <kbd>F10</kbd> | **Menu of the focused item** |
+| <kbd>Ctrl</kbd> <kbd>,</kbd> | **Settings** |
 | <kbd>/</kbd> | **Write a message** |
 | <kbd>?</kbd> | **Show shortcuts** |
 
-<kbd>/</kbd> and <kbd>?</kbd> do nothing while you are typing in a field. Terminals and the code editor keep these keys for themselves. Next and previous session follow the column's order and filter.
+<kbd>/</kbd> and <kbd>?</kbd> do nothing while you are typing in a field. Terminals and the code editor keep these keys for themselves, and nothing answers behind an open window. Changing session follows the column's order and filter.
+
+- **Where <kbd>Ctrl</kbd> <kbd>J</kbd> goes**: to the next session that waits for you, then to those with something new, in any project.
+- **Moving without the mouse**: <kbd>F6</kbd> goes from the rail to the column, the page and the panel, <kbd>Shift</kbd> <kbd>F6</kbd> back. <kbd>Tab</kbd> stops once per list; the arrows, <kbd>Home</kbd> and <kbd>End</kbd> move inside it and <kbd>Enter</kbd> opens. The first <kbd>Tab</kbd> of a page offers **Skip to content**.
 
 ## Browse and filter the session list
 

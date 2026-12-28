@@ -5,7 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { AppRouter } from './components/AppRouter'
 import { AppShell } from './components/AppShell'
 import { lazyPage, PageRoutes, usePagesAtRest } from './components/LazyPage'
-import { PageNotFound } from './components/PageLoading'
+import { PageNotFound, StripPageFrame } from './components/PageLoading'
 import { DiscussionsScreen } from './components/phone/DiscussionsScreen'
 import { PhoneList } from './components/phone/PhoneList'
 import { ProjectsScreen } from './components/phone/ProjectsScreen'
@@ -53,7 +53,7 @@ const ReleaseNotesSection = settingsPage(() => import('./routes/ReleaseNotesSect
 // Screens opened now and then, off the main path of projects and conversations: the main bundle
 // must stay under the PWA precache limit, and every lazy chunk is precached all the same.
 const DiscussionFilesPage = lazyPage(() => import('./routes/DiscussionFilesPage').then((module) => ({ default: module.DiscussionFilesPage })))
-const PersonalMemoryPage = lazyPage(() => import('./routes/PersonalMemoryPage').then((module) => ({ default: module.PersonalMemoryPage })))
+const PersonalMemoryPage = lazyPage(() => import('./routes/PersonalMemoryPage').then((module) => ({ default: module.PersonalMemoryPage })), { frame: StripPageFrame })
 const PullRequestsPage = lazyPage(() => import('./routes/PullRequestsPage').then((module) => ({ default: module.PullRequestsPage })), { ready: true })
 const PullRequestPage = lazyPage(() => import('./routes/PullRequestsPage').then((module) => ({ default: module.PullRequestPage })), { ready: true })
 const BenchmarksPage = lazyPage(() => import('./routes/BenchmarksPage').then((module) => ({ default: module.BenchmarksPage })), { ready: true })
@@ -117,7 +117,7 @@ function OnboardingExit() {
 /** An address the router does not know, shown in the shell with a way back. */
 function NotFoundRoute() {
   const t = useTranslate()
-  return <PageNotFound title={t('notFound.page')} menu={false} />
+  return <PageNotFound title={t('notFound.page')} />
 }
 
 /** The page of an agent an administrator added: which ones exist is known by the server alone, so no route names them. */

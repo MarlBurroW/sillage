@@ -40,6 +40,15 @@ function inOurWords(error: unknown): never {
   throw error instanceof TypeError ? new TypeError(translate('error.unreachable'), { cause: error }) : error
 }
 
+/** Undefined for what is no JSON: a proxy answers with a page of its own, whose first « < » the parser would complain of to the reader. */
+function parsed(text: string): unknown {
+  try {
+    return text.length > 0 ? JSON.parse(text) : null
+  } catch {
+    return undefined
+  }
+}
+
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, onHeaders?: (headers: Headers) => void): Promise<T> {
   const response = await fetch(path, {
     method,
@@ -53,12 +62,12 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
 
   const text = await response.text().catch(inOurWords)
   signal?.throwIfAborted()
-  const parsed: unknown = text.length > 0 ? JSON.parse(text) : null
+  const answer = parsed(text)
 
   if (!response.ok) {
     // The session's own routes answer 401 as a matter of course: a wrong password, a visitor.
     if (response.status === 401 && !path.startsWith('/api/auth/')) sessionEnded()
-    const payload = parsed as ApiError | null
+    const payload = answer as ApiError | null | undefined
     const error = payload?.error
     throw new ApiRequestError(
       response.status,
@@ -72,8 +81,10 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
     )
   }
 
+  // « Fine » and yet not ours: something on the way answered in Sillage's place.
+  if (answer === undefined) throw new TypeError(translate('error.unreachable'))
   onHeaders?.(response.headers)
-  return parsed as T
+  return answer as T
 }
 
 export const api = {

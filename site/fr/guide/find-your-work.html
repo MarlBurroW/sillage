@@ -92,7 +92,7 @@
 <h2 id="chercher-dans-une-conversation" data-alternate="search-inside-one-conversation">Chercher dans une conversation<a class="anchor" href="#chercher-dans-une-conversation" aria-label="Lien vers cette section">#</a></h2>
 <p>Clique sur <span class="ui-path"><span class="ui ui-long">Rechercher dans la conversation</span></span> dans l'en-tête, ou appuie sur <kbd>Ctrl</kbd> <kbd>F</kbd>. Tape dans <span class="ui-path"><span class="ui ui-long">Rechercher dans la conversation...</span></span>, puis utilise <span class="ui-path"><span class="ui">Occurrence suivante</span></span> et <span class="ui-path"><span class="ui">Occurrence précédente</span></span> ; le champ indique sur quelle correspondance tu es.</p>
 <h2 id="utiliser-le-clavier" data-alternate="use-the-keyboard">Utiliser le clavier<a class="anchor" href="#utiliser-le-clavier" aria-label="Lien vers cette section">#</a></h2>
-<p>Appuie sur <kbd>?</kbd>, ou cherche « <span class="ui-path"><span class="ui">Raccourcis clavier</span></span> » dans la palette, pour la liste. Sur Mac, <kbd>Ctrl</kbd> devient <kbd>Cmd</kbd> et <kbd>Alt</kbd> devient <kbd>Option</kbd>.</p>
+<p>Appuie sur <kbd>?</kbd>, ou cherche « <span class="ui-path"><span class="ui">Raccourcis clavier</span></span> » dans la palette, pour la liste complète ; <kbd>?</kbd> la referme aussi. Sur Mac, <kbd>Ctrl</kbd> devient <kbd>Cmd</kbd> et <kbd>Alt</kbd> devient <kbd>Option</kbd>.</p>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -103,19 +103,23 @@
 <tbody>
 <tr>
 <th scope="row"><kbd>Ctrl</kbd> <kbd>K</kbd></th>
-<td><span class="ui-path"><span class="ui">Ouvrir la palette</span></span></td>
+<td><span class="ui-path"><span class="ui">Rechercher</span></span></td>
 </tr>
 <tr>
 <th scope="row"><kbd>Ctrl</kbd> <kbd>F</kbd></th>
-<td><span class="ui-path"><span class="ui">Chercher dans le fil</span></span></td>
+<td><span class="ui-path"><span class="ui">Rechercher dans le fil</span></span></td>
 </tr>
 <tr>
 <th scope="row"><kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>O</kbd></th>
 <td><span class="ui-path"><span class="ui">Nouvelle conversation</span></span></td>
 </tr>
 <tr>
-<th scope="row"><kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>Alt</kbd> <kbd>↓</kbd></th>
-<td><span class="ui-path"><span class="ui">Session précédente</span></span> / <span class="ui-path"><span class="ui">Session suivante</span></span></td>
+<th scope="row"><kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>↓</kbd></th>
+<td><span class="ui-path"><span class="ui">Changer de session</span></span></td>
+</tr>
+<tr>
+<th scope="row"><kbd>Ctrl</kbd> <kbd>J</kbd></th>
+<td><span class="ui-path"><span class="ui">Session qui attend</span></span></td>
 </tr>
 <tr>
 <th scope="row"><kbd>Ctrl</kbd> <kbd>.</kbd></th>
@@ -124,6 +128,18 @@
 <tr>
 <th scope="row"><kbd>Ctrl</kbd> <kbd>B</kbd></th>
 <td><span class="ui-path"><span class="ui ui-long">Replier ou déplier la colonne</span></span></td>
+</tr>
+<tr>
+<th scope="row"><kbd>F6</kbd></th>
+<td><span class="ui-path"><span class="ui">Rail, colonne, page, panneau</span></span></td>
+</tr>
+<tr>
+<th scope="row"><kbd>Maj</kbd> <kbd>F10</kbd></th>
+<td><span class="ui-path"><span class="ui">Menu de l’élément choisi</span></span></td>
+</tr>
+<tr>
+<th scope="row"><kbd>Ctrl</kbd> <kbd>,</kbd></th>
+<td><span class="ui-path"><span class="ui">Réglages</span></span></td>
 </tr>
 <tr>
 <th scope="row"><kbd>/</kbd></th>
@@ -135,7 +151,11 @@
 </tr>
 </tbody>
 </table></div>
-<p><kbd>/</kbd> et <kbd>?</kbd> ne font rien quand tu tapes dans un champ. Les terminaux et l'éditeur de code gardent ces touches pour eux. La session suivante et la précédente suivent l'ordre et le filtre de la colonne.</p>
+<p><kbd>/</kbd> et <kbd>?</kbd> ne font rien quand tu tapes dans un champ. Les terminaux et l'éditeur de code gardent ces touches pour eux, et rien ne répond derrière une fenêtre ouverte. Changer de session suit l'ordre et le filtre de la colonne.</p>
+<ul>
+<li><strong>Où mène <kbd>Ctrl</kbd> <kbd>J</kbd></strong> : à la prochaine session qui t'attend, puis à celles qui ont du nouveau, tous projets confondus.</li>
+<li><strong>Se déplacer sans la souris</strong> : <kbd>F6</kbd> va du rail à la colonne, à la page puis au panneau, <kbd>Maj</kbd> <kbd>F6</kbd> dans l'autre sens. <kbd>Tab</kbd> s'arrête une fois par liste ; les flèches, <kbd>Début</kbd> et <kbd>Fin</kbd> s'y déplacent et <kbd>Entrée</kbd> ouvre. Le premier <kbd>Tab</kbd> d'une page propose <span class="ui-path"><span class="ui">Aller au contenu</span></span>.</li>
+</ul>
 <h2 id="parcourir-et-filtrer-la-liste-des-sessions" data-alternate="browse-and-filter-the-session-list">Parcourir et filtrer la liste des sessions<a class="anchor" href="#parcourir-et-filtrer-la-liste-des-sessions" aria-label="Lien vers cette section">#</a></h2>
 <p>Sélectionner un projet dans le rail liste ses sessions dans la colonne. Activité rassemble, tous projets confondus, les sessions qui attendent une réponse (<span class="ui-path"><span class="ui">À débloquer</span></span>), celles qui tournent (<span class="ui-path"><span class="ui">En cours</span></span>), celles qui ont du nouveau (<span class="ui-path"><span class="ui">Non lues</span></span>) et tes <span class="ui-path"><span class="ui">Favoris</span></span>. Vois <a href="activity-and-notifications.html">activité et notifications</a> et le <a href="session-wall.html">mur de sessions</a>.</p>
 <p>Dans la colonne d'un projet :</p>

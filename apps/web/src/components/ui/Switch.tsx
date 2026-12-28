@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useMediaQuery } from '../../lib/viewport'
+import { useMediaQuery, usePhoneLayout } from '../../lib/viewport'
 import { TooltipButton } from './Tooltip'
 import { cx } from './cx'
 
@@ -62,6 +62,11 @@ function SystemSwitch({ checked, onCheckedChange, label, disabled = false }: Swi
 }
 
 function DrawnSwitch({ checked, onCheckedChange, label, disabled = false }: SwitchProps) {
+  const phone = usePhoneLayout()
+  // 32 by 20 and nothing around it, so that it ends where the words of the line do; its target is wider.
+  if (!phone) return (
+    <TooltipButton type="button" role="switch" aria-checked={checked} aria-label={label} title={label} disabled={disabled} onClick={() => onCheckedChange(!checked)} className="desk-switch" />
+  )
   return (
     <TooltipButton
       type="button"

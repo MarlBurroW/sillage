@@ -195,7 +195,8 @@ const measure = (card) => {
     awaiting: card.dataset.awaiting !== undefined, long: actions?.dataset.long !== undefined, border: style.borderTopWidth, layers: style.backgroundImage.split('gradient(').length - 1, glow: style.backgroundImage.includes('radial-gradient('),
     edge: starts.length ? round(Math.min(...starts) - inner.left) : 0, strays, buttons,
     inner: round(inner.right - inner.left), left: inner.left, right: inner.right,
-    badge: [...header.querySelectorAll('.rounded-full')].map((node) => ({ text: node.innerText, positive: node.classList.contains('text-positive'), right: round(inner.right - node.getBoundingClientRect().right) }))[0] ?? null,
+    // A pill on a phone, the tag of every page on larger screens.
+    badge: [...header.querySelectorAll('.rounded-full, .desk-tag')].map((node) => ({ text: node.innerText, positive: node.classList.contains('text-positive') || node.dataset.tone === 'positive', right: round(inner.right - node.getBoundingClientRect().right) }))[0] ?? null,
     overflow: document.documentElement.scrollWidth > innerWidth,
     paragraphs: [...card.querySelectorAll('p')].filter((node) => node.checkVisibility() && !node.closest('.sg-request-well, .sg-markdown') && node.innerText.length > 120).map((node) => node.innerText),
   }

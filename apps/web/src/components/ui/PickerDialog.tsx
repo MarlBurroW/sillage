@@ -61,9 +61,9 @@ export function PickerDialog({ open, onOpenChange, title, search, groups, action
         // Radix only gives the keyboard back to a trigger of its own.
         onCloseAutoFocus={(event) => { event.preventDefault(); if (opener.current instanceof HTMLElement) opener.current.focus() }}
         // A steady height: the field being typed in must not move as the list shrinks.
-        className="mt-24 mb-auto h-[min(34rem,calc(var(--sg-sheet-room)-7.5rem))]"
+        className="h-[34rem]"
       >
-        <Sheet.Header title={title} className="border-b-0" />
+        <Sheet.Header title={title} className="phone:border-b-0" />
         <Choices field={field} search={search} groups={groups} action={action} value={value} onPick={(picked) => { onOpenChange(false); onPick(picked) }} />
       </Sheet.Content>
     </Sheet.Root>
@@ -138,8 +138,8 @@ function Choices({ field, search, groups, action, value, onPick }: {
 
   return (
     <>
-      <div className="mx-3 mb-2 flex shrink-0 items-center gap-2 rounded-lg border border-line bg-sunken px-3 focus-within:border-accent">
-        <Search size={15} className="shrink-0 text-ink-faint" />
+      <div className="mx-3 mb-2 flex shrink-0 items-center gap-2 rounded-lg border border-line bg-sunken px-3 focus-within:border-accent roomy:mx-5 roomy:mt-5 roomy:mb-3 roomy:rounded-md roomy:border-(--sg-field-line) roomy:bg-(--sg-field) roomy:focus-within:shadow-(--sg-field-ring)">
+        <Search size={15} className="shrink-0 text-ink-faint roomy:size-4" />
         <input
           {...fieldAttributes('search')}
           ref={field}
@@ -153,7 +153,7 @@ function Choices({ field, search, groups, action, value, onPick }: {
           aria-label={search}
           placeholder={search}
           enterKeyHint="go"
-          className="h-10 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base"
+          className="h-10 min-w-0 flex-1 bg-transparent text-sm roomy:h-[calc(var(--sg-control)-2px)] text-ink outline-none placeholder:text-ink-faint pointer-coarse:text-base"
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return
             if (event.key !== 'ArrowDown' && event.key !== 'Enter') return
@@ -171,32 +171,32 @@ function Choices({ field, search, groups, action, value, onPick }: {
         onKeyDown={move}
         onFocus={(event) => setHeld(rowOf(event.target))}
         data-lowers-keyboard
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-[max(0.375rem,var(--sg-safe-bottom))]"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-[max(0.375rem,var(--sg-safe-bottom))] roomy:px-3 roomy:pb-3"
       >
         <div className="relative" style={{ height: `${height}rem` }}>
           {placed.map((group, position) => (
             <section key={group.title ?? position} aria-label={group.title}>
-              {group.title ? <h3 className="absolute inset-x-0 flex items-end px-2.5 pb-1 text-[0.6875rem] font-semibold text-ink-faint" style={{ top: `${group.top}rem`, height: `${TITLE}rem` }}>{group.title}</h3> : null}
+              {group.title ? <h3 className="absolute inset-x-0 flex items-end px-2.5 pb-1 text-[0.6875rem] font-semibold text-ink-faint roomy:px-2 roomy:text-11" style={{ top: `${group.top}rem`, height: `${TITLE}rem` }}>{group.title}</h3> : null}
               {group.rows.filter(({ top, bottom, index }) => (bottom > from && top < to) || index === held).map(({ choice, index, top, height: own }) => (
                 <div
                   key={choice.value}
                   data-choice-row={index}
                   style={{ top: `${top}rem`, height: `${own}rem` }}
-                  className={cx('absolute inset-x-0 flex items-center gap-1 rounded-md pr-1 transition-colors', choice.value === value ? 'bg-accent-wash' : 'focus-within:bg-surface-high hover:bg-surface-high')}
+                  className={cx('absolute inset-x-0 flex items-center gap-1 rounded-md pr-1 transition-colors', choice.value === value ? 'bg-accent-wash roomy:bg-accent-wash/55 roomy:hover:bg-accent-wash/75' : 'focus-within:bg-surface-high hover:bg-surface-high')}
                 >
                   <button
                     type="button"
                     data-choice={choice.value}
                     aria-pressed={choice.value === value}
                     onClick={() => onPick(choice.value)}
-                    className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-left outline-none roomy:px-2 focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm">{choice.label}</span>
                       {choice.detail ? <span className="block truncate text-xs text-ink-faint">{choice.detail}</span> : null}
                     </span>
                     {choice.aside ? <span className="shrink-0 text-xs text-ink-faint tabular-nums">{choice.aside}</span> : null}
-                    {choice.value === value ? <Check size={15} aria-hidden className="shrink-0 text-accent" /> : null}
+                    {choice.value === value ? <Check size={15} aria-hidden className="shrink-0 text-accent roomy:size-4" /> : null}
                   </button>
                   {action?.(choice)}
                 </div>
@@ -225,7 +225,7 @@ export function PickerButton({ label, value, className, onClick }: {
       aria-haspopup="dialog"
       data-select=""
       onClick={onClick}
-      className={cx('tap-target flex min-w-0 items-center gap-2 rounded-md border border-line bg-sunken px-3 text-left text-sm text-ink transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-accent', className)}
+      className={cx('desk-control tap-target flex min-w-0 items-center gap-2 rounded-md border border-(--sg-field-line) bg-(--sg-field) px-3 text-left text-sm text-ink transition-colors hover:border-(--sg-field-line-over) focus-visible:outline-2 focus-visible:outline-accent', className)}
     >
       <span className="min-w-0 flex-1 truncate">{value}</span>
       <ChevronDown size={16} aria-hidden className="shrink-0 text-ink-faint" />

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { checkNewsNavigation } from './news-navigation-flow.mjs'
+import { pageTabs } from './page-tabs.mjs'
 
 // Real API/components on a disposable database; feeds are cached fixtures.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -91,7 +92,7 @@ try {
     await page.waitForFunction(() => document.querySelector('[role=switch]')?.getAttribute('aria-checked') === 'false')
     await toggle.click()
     await page.waitForFunction(() => document.querySelector('[role=switch]')?.getAttribute('aria-checked') === 'true')
-    await page.getByRole('navigation', { name: 'Rubriques de veille' }).getByRole('link', { name: 'Sources', exact: true }).click()
+    await pageTabs(page, 'Rubriques de veille', width).tab('Sources').click()
     await page.getByRole('button', { name: 'Ajouter la source', exact: true }).click()
     await page.getByLabel('Ajouter un flux RSS ou Atom').fill('https://example.org/atom')
     await page.getByRole('button', { name: 'Tester le flux', exact: true }).click()

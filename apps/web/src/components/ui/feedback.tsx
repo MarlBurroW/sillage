@@ -1,6 +1,9 @@
 import { AlertTriangle, CircleAlert, CircleCheck, Info } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { usePhoneLayout } from '../../lib/viewport'
 import { cx } from './cx'
+import { StateTile } from './StateTile'
+import { Tag } from './Tag'
 
 type BannerTone = 'critical' | 'caution' | 'info' | 'positive'
 
@@ -46,15 +49,17 @@ interface EmptyStateProps {
   alone?: boolean
 }
 
+/** A place with nothing in it: `StateTile` on larger screens, where a page that asks for its content uses `PageState`. */
 export function EmptyState({ icon, title, description, action, alone = false }: EmptyStateProps) {
+  if (!usePhoneLayout()) return <StateTile icon={icon} title={title} text={description} action={action} />
   return (
-    <div className={cx('flex flex-col items-center gap-3 px-6 py-16 text-center phone:gap-2', alone && 'phone:min-h-[60dvh] phone:justify-center')}>
+    <div className={cx('flex flex-col items-center gap-2 px-6 py-16 text-center', alone && 'min-h-[60dvh] justify-center')}>
       {icon ? (
-        <span className="flex size-12 items-center justify-center rounded-xl bg-surface-high text-ink-faint phone:mb-1 phone:size-8 phone:bg-transparent phone:[&>svg]:size-8">
+        <span className="mb-1 flex size-8 items-center justify-center text-ink-faint [&>svg]:size-8">
           {icon}
         </span>
       ) : null}
-      <p className="font-medium text-ink-soft phone:type-17 phone:font-semibold phone:text-ink">{title}</p>
+      <p className="type-17 font-semibold text-ink">{title}</p>
       {description ? (
         <div className="max-w-sm text-sm text-ink-faint phone:type-15">{description}</div>
       ) : null}
@@ -82,6 +87,8 @@ export function Badge({
   icon?: ReactNode
   children: ReactNode
 }) {
+  // On larger screens the chip of every state, 11 px on 16 % of its colour.
+  if (!usePhoneLayout()) return <Tag tone={tone === 'neutral' ? undefined : tone} icon={icon}>{children}</Tag>
   return (
     <span
       className={cx(

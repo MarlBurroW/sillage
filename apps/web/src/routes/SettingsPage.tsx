@@ -1,4 +1,4 @@
-import { AppWindow, Archive, AudioLines, Bell, BookOpen, Bot, Boxes, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, Terminal, TimerReset, ToggleRight, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
+import { AppWindow, Archive, AudioLines, Bell, BookOpen, Bot, Boxes, ChevronLeft, ChevronRight, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Search, Settings, Shield, Terminal, TimerReset, ToggleRight, UserRound, Users, Volume2, Wrench, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom'
 import { agentLabel, agentMeta } from '../lib/agent-identities'
@@ -16,8 +16,8 @@ import { UpdateDot } from '../components/UpdateDot'
 import { AgentIcon } from '../components/AgentIcon'
 import { useMediaQuery, usePhoneLayout } from '../lib/viewport'
 import { PhoneSettings } from '../components/phone/PhoneSettings'
-import { SettingsBarContext, SettingsHeader } from '../components/settings/SettingsKit'
-import { Field, IconButton, Screen, ScrollArea, cx } from '../components/ui'
+import { SettingsBarContext, SettingsHeader, SettingsPlaceContext } from '../components/settings/SettingsKit'
+import { BarPiece, Field, IconButton, ListBones, Page, PageBody, PageContext, Screen, ScrollArea, cx, usePageFrame } from '../components/ui'
 import { useKeptContent } from '../components/ui/KeptContent'
 import { PageTabsContext } from '../components/ui/page-tabs'
 import { LoadingStatus, Skeleton } from '../components/ui/Loading'
@@ -330,6 +330,7 @@ const GROUP_ICONS: Record<Section['group'], ReactNode> = {
 export function SettingsSectionLoading() {
   const t = useTranslate()
   const { pathname } = useLocation()
+  const phone = usePhoneLayout()
   const page = pathname.slice(pathname.lastIndexOf('/') + 1)
   // The agents an administrator added are in no table: the list of the server's is what names them.
   const { data: availability } = useAgentAvailability()
@@ -337,10 +338,12 @@ export function SettingsSectionLoading() {
   return (
     <div className="flex flex-col gap-4" data-page-loading>
       <SettingsHeader title={section ? sectionLabel(section, t) : t('settings.title')} />
-      <LoadingStatus label={t('project.loading')} className="sg-late">
-        <Skeleton className="h-32 w-full rounded-xl" />
-        <Skeleton className="mt-4 h-20 w-full rounded-xl" />
-      </LoadingStatus>
+      {phone ? (
+        <LoadingStatus label={t('project.loading')} className="sg-late">
+          <Skeleton className="h-32 w-full rounded-xl" />
+          <Skeleton className="mt-4 h-20 w-full rounded-xl" />
+        </LoadingStatus>
+      ) : <ListBones />}
     </div>
   )
 }
@@ -376,13 +379,25 @@ export function SettingsLayout() {
   const [tabs, setTabs] = useState<HTMLElement | null>(null)
   const header = useMemo(() => ({ bar, tabs: setTabs }), [bar])
   const row = useMemo(() => ({ node: tabs }), [tabs])
+  const page = usePageFrame()
+  // Also one the list leaves out on this instance: its address still opens it.
+  const shown = [...sections, ...SECTIONS].find((entry) => entry.to === pathname.split('/')[2])
+  // The list is not beside the section on a tablet held upright: its name is then the way back to it.
+  const placed = useMemo(() => ({
+    mark: shown?.icon,
+    context: wide ? <BarPiece>{t('settings.title')}</BarPiece> : <BarPiece to="/settings" icon={<ChevronLeft size={14} />}>{t('settings.title')}</BarPiece>,
+  }), [shown?.icon, wide, t])
   // The section is the same one in both layouts: what it holds survives going from one to the other.
   const framed = (frame: ReactNode) => (
     <>
       {frame}
       {onIndex ? null : (
-        <SettingsBarContext value={phone ? header : null}>
-          <PageTabsContext value={phone ? row : null}>{keep(<Outlet />, pathname)}</PageTabsContext>
+        <SettingsBarContext value={header}>
+          <PageTabsContext value={row}>
+            <SettingsPlaceContext value={placed}>
+              <PageContext value={phone ? null : page.place}>{keep(<Outlet />, pathname)}</PageContext>
+            </SettingsPlaceContext>
+          </PageTabsContext>
         </SettingsBarContext>
       )}
     </>
@@ -392,6 +407,8 @@ export function SettingsLayout() {
         groups={GROUPS.map((group) => ({ title: group === 'about' ? undefined : t(`settings.group.${group}`), sections: filtered.filter((section) => section.group === group) })).filter((group) => group.sections.length > 0)} />
     : <PhoneSection key={pathname} bar={setBar}>{place}</PhoneSection>)
 
+  // The page's own title once the list is all there is to it.
+  const Title = onIndex ? 'h1' : 'h2'
   return framed(
     <div className="flex h-full min-h-0 w-full flex-col lg:flex-row">
       {/*
@@ -401,7 +418,7 @@ export function SettingsLayout() {
       {/* On large screens the list reads as the app's navigation column: same width, surface and edge. */}
       <nav aria-label={t('settings.title')} className={cx('settings-nav flex min-h-0 flex-1 flex-col lg:flex-none', !onIndex && 'hidden lg:flex')}>
         <div data-scroll-top className="shrink-0 px-4 pt-4 lg:px-0 lg:pt-0">
-          <h1 className="mb-3 px-1 text-lg font-semibold tracking-tight lg:mb-2 lg:flex lg:min-h-[50px] lg:items-center lg:text-sm">{t('settings.title')}</h1>
+          <Title className="mb-3 px-1 text-lg font-semibold tracking-tight lg:-mx-2 lg:flex lg:min-h-(--sg-bar) lg:items-center lg:border-b lg:border-line lg:px-5 lg:text-sm lg:tracking-normal">{t('settings.title')}</Title>
         </div>
         <div className="mb-3 flex shrink-0 items-end gap-1 px-4 lg:px-0">
           <div className="min-w-0 flex-1">
@@ -480,13 +497,11 @@ export function SettingsLayout() {
        * mounted and would redirect the phone list too.
        */}
       {onIndex ? wide ? <Navigate to={sections[0]?.to ?? 'a-propos'} replace /> : null : (
-        <ScrollArea key={pathname} memory={`${pathname}?${params.get('section') ?? ''}`} data-settings-page contentClassName="p-4 lg:p-8">
-          {/*
-           * A reading width, centred in the space left by the list: full width put a row's control
-           * a whole screen away from its label. T3 Code caps and centres its settings the same way.
-           */}
-          <div className="mx-auto max-w-4xl">{place}</div>
-        </ScrollArea>
+        <Page key={pathname} frame={page} className="flex-1">
+          {/* The bar is the section's own to fill (`SettingsHeader`), above what scrolls. */}
+          <div ref={setBar} className="contents" />
+          <PageBody memory={`${pathname}?${params.get('section') ?? ''}`} data-settings-page>{place}</PageBody>
+        </Page>
       )}
     </div>,
   )

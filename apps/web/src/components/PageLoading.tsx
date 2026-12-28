@@ -5,9 +5,12 @@ import { ApiRequestError } from '../lib/api'
 import { useTranslate } from '../lib/i18n'
 import { usePhoneBack } from '../lib/phone-nav'
 import { usePhoneLayout } from '../lib/viewport'
-import { NavColumnUnfoldButton } from './NavColumnUnfoldButton'
 import { SettingsBarContext, SettingsHeader } from './settings/SettingsKit'
 import { Button } from './ui/Button'
+import { Page } from './ui/Page'
+import { BarBones, PageBar } from './ui/PageBar'
+import { PageBody } from './ui/PageBody'
+import { ListBones } from './ui/PageState'
 import { EmptyState } from './ui/feedback'
 import { LoadError, LoadingStatus, Skeleton } from './ui/Loading'
 import { Screen, ScreenHeader } from './ui/ScreenHeader'
@@ -42,50 +45,33 @@ function PhoneLoading({ label, late = false }: { label?: string; late?: boolean 
   return <PhoneFrame data-page-loading=""><LinesLoading label={label ?? t('project.loading')} className={late ? 'sg-late' : undefined} /></PhoneFrame>
 }
 
-/** The bar of a page still to come. */
-function LoadingBar() {
-  return <header className="page-bar border-b border-line">
-    <NavColumnUnfoldButton />
-    <Skeleton className="h-4 w-40" />
-  </header>
-}
-
-/** A page whose code is on its way: its bar at once, and more only if it takes time. */
+/**
+ * A page whose code is on its way: its bar at once, and more only if it takes time. Where the page
+ * then waits for its own data, it draws its real bar and leaves the rest to `PageState`.
+ */
 export function PageFrame() {
-  const t = useTranslate()
   const phone = usePhoneLayout()
   if (phone) return <PhoneLoading late />
-  return <div className="flex h-full min-h-0 flex-col" data-page-loading>
-    <LoadingBar />
-    <LoadingStatus label={t('project.loading')} className="sg-late mx-auto w-full max-w-4xl p-4 md:p-6">
-      <div className="space-y-4">
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-4/5" />
-      </div>
-    </LoadingStatus>
-  </div>
+  return <DeskLoading />
+}
+
+/** The same for a page that has a strip under its bar: what comes next is then at its height from the start. */
+export function StripPageFrame() {
+  return usePhoneLayout() ? <PhoneLoading late /> : <DeskLoading strip />
+}
+
+function DeskLoading({ label, strip = false }: { label?: string; strip?: boolean }) {
+  return <Page data-page-loading="">
+    <BarBones />
+    {strip ? <div aria-hidden="true" className="desk-strip" /> : null}
+    <PageBody><ListBones label={label} rows={3} tall /></PageBody>
+  </Page>
 }
 
 /** Keep navigation usable while the page's first response is outstanding. */
 export function PageLoading({ label }: { label?: string }) {
-  const t = useTranslate()
   const phone = usePhoneLayout()
-  if (phone) return <PhoneLoading label={label} />
-  return <div className="flex h-full min-h-0 flex-col" data-page-loading>
-    <LoadingBar />
-    <LoadingStatus label={label ?? t('project.loading')} className="mx-auto w-full max-w-4xl space-y-6 p-6">
-      <div className="space-y-3">
-        <Skeleton className="h-6 w-2/5" />
-        <Skeleton className="h-3 w-3/5" />
-      </div>
-      <div className="mt-8 space-y-4">
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-4/5" />
-      </div>
-    </LoadingStatus>
-  </div>
+  return phone ? <PhoneLoading label={label} /> : <DeskLoading label={label} />
 }
 
 /**
@@ -96,15 +82,7 @@ export function ConversationLoading() {
   const t = useTranslate()
   if (usePhoneLayout()) return <PhoneConversationLoading />
   return <div className="@container/thread flex h-full min-h-0 flex-col pb-safe" data-page-loading>
-    <header data-window-top className="surface flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-2 py-1 @min-[44rem]/thread:gap-3 @min-[44rem]/thread:px-4">
-      <NavColumnUnfoldButton />
-      <span className="flex size-8 shrink-0 items-center justify-center"><Skeleton className="size-5 rounded-full" /></span>
-      <div className="min-h-9 min-w-0 flex-1 space-y-2 py-1">
-        <Skeleton className="h-2.5 w-24" />
-        <Skeleton className="h-3.5 w-3/5 max-w-72" />
-      </div>
-      <span className="h-11 w-full @min-[44rem]/thread:w-0" />
-    </header>
+    <BarBones />
     <LoadingStatus label={t('conversation.loading')} className="flex min-h-0 flex-1 items-center justify-center">{null}</LoadingStatus>
     <div aria-hidden="true" className="shrink-0 px-3 pb-14 @min-[44rem]/thread:pb-18">
       <div className="mx-auto h-37 w-full sg-conversation-width rounded-2xl border border-line bg-surface @min-[44rem]/thread:h-26" />
@@ -124,10 +102,10 @@ function PhoneConversationLoading() {
 export function PageLoadError({ retry }: { retry: () => unknown }) {
   const phone = usePhoneLayout()
   if (phone) return <PhoneFrame><LoadError retry={retry} layout="page" /></PhoneFrame>
-  return <div className="flex h-full flex-col">
-    <div className="page-bar border-b border-line"><NavColumnUnfoldButton /></div>
-    <LoadError retry={retry} layout="page" />
-  </div>
+  return <Page>
+    <BarBones still />
+    <PageBody><LoadError retry={retry} layout="page" /></PageBody>
+  </Page>
 }
 
 /** A 404 is an answer, not a failure: retrying cannot bring back what was deleted or moved. */
@@ -137,10 +115,9 @@ export function isNotFound(error: unknown): boolean {
 
 /**
  * What a dead link (an old notification, a shared address, a deleted session) lands on:
- * the navigation stays usable and one button leads somewhere that exists. `menu` is off for an
- * address of no space, which has no column to bring back.
+ * the navigation stays usable and one button leads somewhere that exists.
  */
-export function PageNotFound({ title, back, menu = true }: { title: string; back?: { to: string; label: string }; menu?: boolean }) {
+export function PageNotFound({ title, back }: { title: string; back?: { to: string; label: string } }) {
   const t = useTranslate()
   const phone = usePhoneLayout()
   const navigate = useNavigate()
@@ -150,13 +127,15 @@ export function PageNotFound({ title, back, menu = true }: { title: string; back
   // Nobody asked for this page: the app reopened where it was left, before the lists could tell
   // that the place is gone.
   if (resumed) return <Navigate to="/" replace />
-  const said = <EmptyState alone icon={<SearchX size={22} />} title={title}
-    action={<Button variant="secondary" onClick={() => navigate(target.to, { replace: true })}>{target.label}</Button>} />
+  // The page's name is in its bar already.
+  const page = t('notFound.page')
+  const said = <EmptyState alone icon={<SearchX size={22} />} title={!phone && title === page ? t('notFound.nothing') : title}
+    action={<Button variant="secondary" size={phone ? undefined : 'sm'} onClick={() => navigate(target.to, { replace: true })}>{target.label}</Button>} />
   // An address taken for a section of the settings, whose screen stands around it already.
-  if (section) return <div data-page-not-found=""><SettingsHeader title={t('settings.title')} />{said}</div>
+  if (section) return <div data-page-not-found=""><SettingsHeader title={phone ? t('settings.title') : page} />{said}</div>
   if (phone) return <PhoneFrame data-page-not-found="">{said}</PhoneFrame>
-  return <div className="flex h-full flex-col" data-page-not-found>
-    {menu && <div className="page-bar border-b border-line"><NavColumnUnfoldButton /></div>}
-    {said}
-  </div>
+  return <Page data-page-not-found="">
+    <PageBar mark={<SearchX size={20} />} title={page} />
+    <PageBody>{said}</PageBody>
+  </Page>
 }

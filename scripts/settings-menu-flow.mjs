@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
+import { pageTabs } from './page-tabs.mjs'
 
 /** One settings entry per CLI, under the CLI's product name, in the order of the CLI kinds. */
 const CLI_ENTRIES = [['claude', 'Claude Code'], ['codex', 'Codex'], ['opencode', 'OpenCode'], ['grok', 'Grok Build'], ['antigravity', 'Google Antigravity'], ['copilot', 'GitHub Copilot']]
@@ -30,7 +31,7 @@ export async function checkSettingsMenu(context, origin, width, profile, shots, 
   const appearance = menu.getByRole('link', { name: /Apparence/ })
   await appearance.waitFor()
   await appearance.click()
-  await page.getByRole('navigation', { name: 'Catégories d’apparence', exact: true }).waitFor()
+  await pageTabs(page, 'Catégories d’apparence', width).strip.waitFor()
   if (width < 1024) await back()
   assert.equal(await search.inputValue(), 'apparence')
   await search.press('Escape')

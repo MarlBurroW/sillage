@@ -1,73 +1,166 @@
-import { conversationPath, newConversationPath } from '@sillage/protocol'
-import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { useMatch, useNavigate } from 'react-router-dom'
-import { useAllConversations } from './conversations'
-import type { MessageKey } from './i18n'
-import { isPanelOpen, setPanelOpen } from './panel'
-import { isNavColumnFolded, setNavColumnFolded } from './sidebar'
-
-const mac = navigator.userAgent.includes('Mac')
-
-/** Keys as the platform's keyboards print them. */
-export const MOD = mac ? '⌘' : 'Ctrl'
-const SHIFT = mac ? '⇧' : 'Shift'
-const ALT = mac ? '⌥' : 'Alt'
-
-type ShortcutId =
-  | 'palette'
-  | 'find'
-  | 'newConversation'
-  | 'previousSession'
-  | 'nextSession'
-  | 'togglePanel'
-  | 'toggleColumn'
-  | 'focusComposer'
-  | 'help'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { translate, useTranslate, type MessageKey } from './i18n'
+import { APPLE_KEYS, asksMenu, bare, digitOf, keyOf, MOD, modPressed, ownsKeys, typing, type PressedKey } from './keys'
 
 /**
- * Every shortcut the interface answers, in the order the help lists them. Browser-reserved combos
- * (Ctrl N, T, W) and the desktop window's Alt ←/→ stay free.
+ * Every shortcut of the interface: how it is written, what it is called, which key press is one of
+ * them and when it must stay silent. The shell answers the ones that work anywhere
+ * (components/ShortcutsHost.tsx); a page answers its own through `answers`, never by reading the
+ * keys itself: which modifier counts, and what an open window or a terminal keeps, is decided here.
  */
-export const SHORTCUTS: { id: ShortcutId; keys: string[]; label: MessageKey }[] = [
-  { id: 'palette', keys: [MOD, 'K'], label: 'shortcuts.palette' },
-  { id: 'find', keys: [MOD, 'F'], label: 'shortcuts.find' },
-  { id: 'newConversation', keys: [MOD, SHIFT, 'O'], label: 'shortcuts.newConversation' },
-  { id: 'previousSession', keys: [ALT, '↑'], label: 'shortcuts.previousSession' },
-  { id: 'nextSession', keys: [ALT, '↓'], label: 'shortcuts.nextSession' },
-  { id: 'togglePanel', keys: [MOD, '.'], label: 'shortcuts.togglePanel' },
-  { id: 'toggleColumn', keys: [MOD, 'B'], label: 'shortcuts.toggleColumn' },
-  { id: 'focusComposer', keys: ['/'], label: 'shortcuts.focusComposer' },
-  { id: 'help', keys: ['?'], label: 'shortcuts.help' },
+
+export { MOD }
+
+/** Where the list of shortcuts puts it. */
+export type ShortcutPlace = 'everywhere' | 'conversation' | 'lists' | 'windows'
+
+export type ShortcutId =
+  | 'palette'
+  | 'newConversation'
+  | 'stepSession'
+  | 'nextWaiting'
+  | 'toggleColumn'
+  | 'togglePanel'
+  | 'regions'
+  | 'openMenu'
+  | 'settings'
+  | 'help'
+  | 'focusComposer'
+  | 'stopTurn'
+  | 'find'
+  | 'goToRequest'
+  | 'pickAnswer'
+  | 'scrollThread'
+  | 'moveInList'
+  | 'openLine'
+  | 'runAction'
+  | 'leaveLayer'
+
+/** A key as it is printed: the ones that change with the platform or the language by name, the others as they are. */
+type Cap = 'mod' | 'shift' | 'alt' | 'escape' | 'enter' | (string & {})
+
+export interface Shortcut {
+  id: ShortcutId
+  place: ShortcutPlace
+  /** As they are printed, side by side. */
+  keys: readonly Cap[]
+  /** The combinations that do it, where `keys` is not one of them: several of the same kind, or none, a key pressed twice. */
+  ways?: readonly (readonly Cap[])[]
+  label: MessageKey
+}
+
+/**
+ * In the order the list shows them. Browser-reserved combos (Ctrl N, T, W) and the desktop window's
+ * Alt ←/→ stay free.
+ */
+export const SHORTCUTS: readonly Shortcut[] = [
+  { id: 'palette', place: 'everywhere', keys: ['mod', 'K'], label: 'shortcuts.palette' },
+  { id: 'newConversation', place: 'everywhere', keys: ['mod', 'shift', 'O'], label: 'shortcuts.newConversation' },
+  { id: 'stepSession', place: 'everywhere', keys: ['alt', '↑', '↓'], ways: [['alt', '↑'], ['alt', '↓']], label: 'shortcuts.stepSession' },
+  { id: 'nextWaiting', place: 'everywhere', keys: ['mod', 'J'], label: 'shortcuts.nextWaiting' },
+  { id: 'toggleColumn', place: 'everywhere', keys: ['mod', 'B'], label: 'shortcuts.toggleColumn' },
+  { id: 'togglePanel', place: 'everywhere', keys: ['mod', '.'], label: 'shortcuts.togglePanel' },
+  { id: 'regions', place: 'everywhere', keys: ['F6'], label: 'shortcuts.regions' },
+  { id: 'openMenu', place: 'everywhere', keys: ['shift', 'F10'], label: 'shortcuts.openMenu' },
+  { id: 'settings', place: 'everywhere', keys: ['mod', ','], label: 'shortcuts.settings' },
+  { id: 'help', place: 'everywhere', keys: ['?'], label: 'shortcuts.help' },
+  { id: 'focusComposer', place: 'conversation', keys: ['/'], label: 'shortcuts.focusComposer' },
+  { id: 'stopTurn', place: 'conversation', keys: ['escape', 'escape'], ways: [], label: 'shortcuts.stopTurn' },
+  { id: 'find', place: 'conversation', keys: ['mod', 'F'], label: 'shortcuts.find' },
+  { id: 'goToRequest', place: 'conversation', keys: ['↑'], label: 'shortcuts.goToRequest' },
+  { id: 'pickAnswer', place: 'conversation', keys: ['1', '2', '3'], ways: [['1'], ['2'], ['3']], label: 'shortcuts.pickAnswer' },
+  { id: 'scrollThread', place: 'conversation', keys: ['pageUp', 'pageDown'], ways: [['pageUp'], ['pageDown']], label: 'shortcuts.scrollThread' },
+  { id: 'moveInList', place: 'lists', keys: ['↑', '↓'], ways: [['↑'], ['↓']], label: 'shortcuts.moveInList' },
+  { id: 'openLine', place: 'lists', keys: ['enter'], label: 'shortcuts.openLine' },
+  { id: 'runAction', place: 'windows', keys: ['mod', 'enter'], label: 'shortcuts.runAction' },
+  { id: 'leaveLayer', place: 'windows', keys: ['escape'], label: 'shortcuts.leaveLayer' },
 ]
 
+/** Told at draw time: Shift is « Maj » in French, and the language changes without a reload. */
+export function capOf(key: Cap, apple = APPLE_KEYS): string {
+  switch (key) {
+    case 'mod': return apple ? '⌘' : 'Ctrl'
+    case 'shift': return apple ? '⇧' : translate('shortcuts.key.shift')
+    case 'alt': return apple ? '⌥' : 'Alt'
+    case 'escape': return translate('shortcuts.key.escape')
+    case 'enter': return '⏎'
+    case 'pageUp': return translate('shortcuts.key.pageUp')
+    case 'pageDown': return translate('shortcuts.key.pageDown')
+    default: return key
+  }
+}
+
+const byId = new Map(SHORTCUTS.map((shortcut) => [shortcut.id, shortcut]))
+
+/** A shortcut's caps, a space between two: what a tooltip's `shortcut` takes. */
 export function shortcutKeys(id: ShortcutId): string {
-  return SHORTCUTS.find((entry) => entry.id === id)?.keys.join(' ') ?? ''
+  return byId.get(id)!.keys.map((key) => capOf(key)).join(' ')
 }
 
-/** Only the shortcuts handled here: the palette and thread search keep their own listeners. */
-function matchShortcut(event: KeyboardEvent): ShortcutId | null {
-  const mod = event.metaKey || event.ctrlKey
-  const key = event.key.toLowerCase()
-  if (mod && event.shiftKey && !event.altKey && key === 'o') return 'newConversation'
-  if (event.altKey && !mod && !event.shiftKey && key === 'arrowup') return 'previousSession'
-  if (event.altKey && !mod && !event.shiftKey && key === 'arrowdown') return 'nextSession'
-  // Shift is allowed where the layout needs it: on AZERTY, '.', '/' and '?' are all shifted.
-  if (mod && !event.altKey && key === '.') return 'togglePanel'
-  if (mod && !event.altKey && !event.shiftKey && key === 'b') return 'toggleColumn'
-  if (!mod && !event.altKey && key === '/') return 'focusComposer'
-  if (!mod && !event.altKey && key === '?') return 'help'
-  return null
+/**
+ * The same for `aria-keyshortcuts`, which names keys in one way for every reader and every language:
+ * « + » between the keys of one combination, a space between two that do the same. Nothing for a key
+ * pressed twice, which it has no way to say.
+ */
+export function ariaKeys(id: ShortcutId): string | undefined {
+  const named: Record<string, string> = { mod: APPLE_KEYS ? 'Meta' : 'Control', shift: 'Shift', alt: 'Alt', escape: 'Escape', enter: 'Enter', pageUp: 'PageUp', pageDown: 'PageDown', '↑': 'ArrowUp', '↓': 'ArrowDown' }
+  const { keys, ways = [keys] } = byId.get(id)!
+  return ways.map((way) => way.map((key) => named[key] ?? key).join('+')).join(' ') || undefined
 }
 
-/** Typing somewhere: single-key shortcuts must not swallow the character. */
-function typing(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement
-    && (target.isContentEditable || target.matches('input, textarea, select'))
+/** Which key press is which shortcut. Shift is allowed where the layout needs it: on AZERTY, '.', '/' and '?' are all shifted. */
+const PRESSES: { [id in ShortcutId]?: (event: PressedKey, apple: boolean) => boolean } = {
+  palette: (event, apple) => modPressed(event, apple) && !event.altKey && !event.shiftKey && keyOf(event) === 'k',
+  find: (event, apple) => modPressed(event, apple) && !event.altKey && !event.shiftKey && keyOf(event) === 'f',
+  newConversation: (event, apple) => modPressed(event, apple) && !event.altKey && event.shiftKey && keyOf(event) === 'o',
+  stepSession: (event) => event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown'),
+  nextWaiting: (event, apple) => modPressed(event, apple) && !event.altKey && !event.shiftKey && keyOf(event) === 'j',
+  toggleColumn: (event, apple) => modPressed(event, apple) && !event.altKey && !event.shiftKey && keyOf(event) === 'b',
+  togglePanel: (event, apple) => modPressed(event, apple) && !event.altKey && keyOf(event) === '.',
+  settings: (event, apple) => modPressed(event, apple) && !event.altKey && !event.shiftKey && keyOf(event) === ',',
+  regions: (event) => event.key === 'F6' && bare(event),
+  openMenu: asksMenu,
+  focusComposer: (event) => bare(event) && event.key === '/',
+  help: (event) => bare(event) && event.key === '?',
+  stopTurn: (event) => event.key === 'Escape' && bare(event) && !event.shiftKey,
+  goToRequest: (event) => event.key === 'ArrowUp' && bare(event) && !event.shiftKey,
+  pickAnswer: (event) => digitOf(event) !== null,
+  runAction: (event, apple) => event.key === 'Enter' && modPressed(event, apple) && !event.altKey && !event.shiftKey,
 }
 
-/** Shell and editor have their own meanings for these keys: Ctrl B in tmux, Alt ↑ moves a line. */
-function ownsKeys(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('.xterm, .cm-editor') !== null
+/** Whether a key press is this shortcut, whatever the focus is on: for a field that answers one itself. */
+export function pressed(event: PressedKey, id: ShortcutId, apple = APPLE_KEYS): boolean {
+  return PRESSES[id]?.(event, apple) ?? false
+}
+
+/** Keys that write a character, and belong to the field one is typing in. */
+const WRITES = new Set<ShortcutId>(['focusComposer', 'help', 'pickAnswer'])
+
+const isEmptyComposer = (target: EventTarget | null) => target instanceof HTMLTextAreaElement && target.matches('[data-composer-input]') && target.value === ''
+
+/** A window over the page: it owns the keyboard. A popover beside its key does not cover the page. */
+export function windowOpen(): boolean {
+  return [...document.querySelectorAll('[role=dialog][data-state=open], [role=alertdialog][data-state=open]')]
+    .some((layer) => !layer.closest('[data-radix-popper-content-wrapper]'))
+}
+
+/** Anything that Escape would close, or that reads letters: a window, a menu, a list of choices, a popover. */
+export function layerOpen(): boolean {
+  return document.querySelector(':is([role=dialog], [role=alertdialog], [role=menu], [role=listbox])[data-state=open]') !== null
+}
+
+/**
+ * Whether the page should answer this key press with this shortcut. Silent behind an open window, in
+ * a terminal and in an editor, whose own keys these are, and once someone nearer has answered.
+ */
+export function answers(event: KeyboardEvent, id: ShortcutId): boolean {
+  if (!pressed(event, id) || event.defaultPrevented || event.isComposing || ownsKeys(event.target) || windowOpen()) return false
+  if (WRITES.has(id)) return !typing(event.target) && !layerOpen()
+  // ⌥↑ goes to the start of the paragraph in every field of a Mac.
+  if (id === 'stepSession') return !(APPLE_KEYS && typing(event.target))
+  // ↑ moves the caret in a field, and comes back to what was sent before in the message's: only an empty one has no use for it.
+  if (id === 'goToRequest') return !typing(event.target) || isEmptyComposer(event.target)
+  return true
 }
 
 let helpOpen = false
@@ -81,87 +174,116 @@ export function useShortcutHelpOpen(): boolean {
   )
 }
 
+export const isShortcutHelpOpen = () => helpOpen
+
 export function setShortcutHelpOpen(next: boolean): void {
   if (next === helpOpen) return
   helpOpen = next
   for (const listener of helpListeners) listener()
 }
 
-/** Put the caret at the end of the page's message field. */
-function focusComposer(): boolean {
-  const field = [...document.querySelectorAll<HTMLTextAreaElement>('[data-composer-input]')]
-    .find((element) => element.offsetParent !== null)
-  if (!field) return false
-  field.focus()
-  field.setSelectionRange(field.value.length, field.value.length)
-  return true
-}
+/** How long the first Escape waits for the second. */
+export const STOP_WINDOW_MS = 2000
 
-/** The entry before or after the current one; from none, the first or the last. */
-function neighbor<T>(entries: T[], current: number, step: 1 | -1): T | undefined {
-  return entries[current === -1 ? (step === 1 ? 0 : entries.length - 1) : current + step]
+/** Two presses of one key close to each other. Told the time rather than reading it. */
+export function createTwice(limit = STOP_WINDOW_MS): { press: (at: number) => 'first' | 'second'; forget: () => void } {
+  let first: number | null = null
+  return {
+    press(at) {
+      const second = first !== null && at - first <= limit
+      first = second ? null : at
+      return second ? 'second' : 'first'
+    },
+    forget() { first = null },
+  }
 }
 
 /**
- * Go to the session listed before or after the open one, as the column shows it: its order, its
- * filter, Activity's grouping. The row's own link is followed, since it alone knows where it leads:
- * a page of its own, or the foreground of the wall. With the column folded, the project's followed
- * sessions in server order, which is the column's.
+ * Escape, Escape stops the turn. Returns what the status row says between the two, null otherwise:
+ *
+ *   const again = useEscapeTwice({ active: running, onStop: () => interruptConversation(id) })
+ *
+ * The first press costs nothing, so Escape keeps its other meanings: whatever closes with it (a menu,
+ * a search, a window) takes the press for itself, and the side panel and its shell keep theirs. Any
+ * other key between the two forgets the first: someone who goes on writing does not want to stop.
  */
-function stepSession(step: 1 | -1, followed: string[], navigate: (path: string) => void): boolean {
-  const listed = [...document.querySelectorAll<HTMLAnchorElement>('[data-nav-column] [data-sidebar-session] a')]
-  if (listed.length > 0) {
-    // Activity can list a session twice, waiting and unread: stepping onto the second row would
-    // then start again from the first.
-    const links = listed.filter((entry, index) => listed.findIndex((other) => other.href === entry.href) === index)
-    // Found from the address rather than from the marked row, which a key held down outruns.
-    const tile = (search: string) => new URLSearchParams(search).get('tile')
-    const link = neighbor(links, links.findIndex((entry) => entry.pathname === location.pathname && tile(entry.search) === tile(location.search)), step)
-    link?.click()
-    return link !== undefined
-  }
-  const path = neighbor(followed, followed.indexOf(location.pathname), step)
-  if (path) navigate(path)
-  return path !== undefined
+export function useEscapeTwice({ active, onStop }: { active: boolean; onStop: () => void }): string | null {
+  const t = useTranslate()
+  const [waiting, setWaiting] = useState(false)
+  const stop = useRef(onStop)
+  stop.current = onStop
+  useEffect(() => {
+    if (!active) return
+    const twice = createTwice()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let covered = false
+    const forget = () => {
+      clearTimeout(timer)
+      twice.forget()
+      setWaiting(false)
+    }
+    // Before anyone answers: what this very press closes is gone by the time it gets here.
+    const before = (event: KeyboardEvent) => { if (event.key === 'Escape') covered = layerOpen() }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!pressed(event, 'stopTurn')) {
+        if (!/^(Meta|Control|Alt|Shift)$/.test(event.key)) forget()
+        return
+      }
+      if (event.repeat || covered || !answers(event, 'stopTurn')) return
+      if (event.target instanceof Element && event.target.closest('[data-panel="workspace"], [data-nav-column]')) return
+      const at = event.timeStamp
+      // Once everyone has had it: a listener added after this one may still say it was for itself.
+      setTimeout(() => {
+        if (event.defaultPrevented) return
+        clearTimeout(timer)
+        if (twice.press(at) === 'second') {
+          setWaiting(false)
+          stop.current()
+          return
+        }
+        setWaiting(true)
+        timer = setTimeout(forget, STOP_WINDOW_MS)
+      })
+    }
+    window.addEventListener('keydown', before, { capture: true })
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('pointerdown', forget, { capture: true })
+    return () => {
+      window.removeEventListener('keydown', before, { capture: true })
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('pointerdown', forget, { capture: true })
+      forget()
+    }
+  }, [active])
+  return waiting ? t('shortcuts.stopAgain', { key: capOf('escape') }) : null
 }
 
-/** Answer the shortcuts the shell owns. Mounted once, by the shell. */
-export function useGlobalShortcuts({ wide, panelRoute }: { wide: boolean; panelRoute: boolean }) {
-  const navigate = useNavigate()
-  const projectId = useMatch('/p/:projectId/*')?.params.projectId
-  const { data: conversations } = useAllConversations()
-  // Read at key time: the listener stays attached across renders.
-  const state = useRef({ wide, panelRoute, projectId, conversations })
-  state.current = { wide, panelRoute, projectId, conversations }
+/**
+ * Which session « the next one that waits » is. `queue`: those that wait, then those with something
+ * new. Pressed again it goes on rather than back: `seen` holds where it has already led, forgotten
+ * once there is nothing else left.
+ */
+export function nextOf(queue: readonly string[], open: string | null, seen: ReadonlySet<string>): string | null {
+  const others = queue.filter((id) => id !== open)
+  return others.find((id) => !seen.has(id)) ?? others[0] ?? null
+}
 
+/** `nextOf`, with the memory it needs. */
+export function useWaitingQueue(queue: readonly string[]): (open: string | null) => string | null {
+  const seen = useRef(new Set<string>())
+  const latest = useRef(queue)
+  latest.current = queue
+  const listed = queue.join(' ')
+  // One answered, then waiting again, is news: it comes before those with something to read.
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || ownsKeys(event.target)) return
-      const id = matchShortcut(event)
-      if (!id) return
-      if ((id === 'focusComposer' || id === 'help') && typing(event.target)) return
-      // An open dialog, the palette or this help included, owns the keyboard.
-      if (document.querySelector('[role=dialog][data-state=open], [role=alertdialog][data-state=open]')) return
-      const { wide, panelRoute, projectId, conversations } = state.current
-
-      if (id === 'newConversation') navigate(newConversationPath(projectId ?? null))
-      else if (id === 'previousSession' || id === 'nextSession') {
-        const followed = (conversations ?? [])
-          .filter((entry) => (entry.projectId ?? undefined) === projectId && !entry.archivedAt && !entry.scheduleId)
-          .map((entry) => conversationPath(entry))
-        if (!stepSession(id === 'nextSession' ? 1 : -1, followed, navigate)) return
-      } else if (id === 'togglePanel') {
-        if (!panelRoute) return
-        setPanelOpen(!isPanelOpen())
-      } else if (id === 'toggleColumn') {
-        if (!wide) return
-        setNavColumnFolded(!isNavColumnFolded())
-      } else if (id === 'focusComposer') {
-        if (!focusComposer()) return
-      } else setShortcutHelpOpen(true)
-      event.preventDefault()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [navigate])
+    const now = new Set(listed.split(' '))
+    for (const id of seen.current) if (!now.has(id)) seen.current.delete(id)
+  }, [listed])
+  return useCallback((open) => {
+    if (open) seen.current.add(open)
+    const next = nextOf(latest.current, open, seen.current)
+    if (next && seen.current.has(next)) seen.current = new Set(open ? [open] : [])
+    if (next) seen.current.add(next)
+    return next
+  }, [])
 }

@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Search } from 'lucide-react'
 import { useTranslate } from '../lib/i18n'
 import { PALETTE_SHORTCUT } from '../lib/palette'
 import { useProjects } from '../lib/projects'
+import { ariaKeys } from '../lib/shortcuts'
 import { currentTheme, hasChosenTheme } from '../lib/theme'
 import { Logo } from './Logo'
 import { Tooltip } from './ui/Tooltip'
@@ -114,12 +115,12 @@ export function DesktopTitleBar() {
         </Tooltip>}
         <Tooltip label={`${t('desktop.window.back')} (${mac ? '⌘[' : 'Alt+←'})`} side="bottom">
           <button type="button" className="desktop-titlebar-button" aria-label={t('desktop.window.back')} disabled={!ends.back} onClick={() => history.back()}>
-            <ArrowLeft size={15} aria-hidden="true" />
+            <ArrowLeft size={16} aria-hidden="true" />
           </button>
         </Tooltip>
         <Tooltip label={`${t('desktop.window.forward')} (${mac ? '⌘]' : 'Alt+→'})`} side="bottom">
           <button type="button" className="desktop-titlebar-button" aria-label={t('desktop.window.forward')} disabled={!ends.forward} onClick={() => history.forward()}>
-            <ArrowRight size={15} aria-hidden="true" />
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
         </Tooltip>
       </div>
@@ -142,8 +143,8 @@ export function DesktopTitleSearch({ onOpen }: { onOpen: () => void }) {
   if (!slot) return null
   const label = project ? t('search.placeholder.scoped', { name: project.name }) : t('shell.search')
   return createPortal(
-    <button type="button" className="desktop-titlebar-search" aria-keyshortcuts="Control+K Meta+K" onClick={onOpen}>
-      <Search size={13} aria-hidden="true" />
+    <button type="button" className="desktop-titlebar-search" aria-keyshortcuts={ariaKeys('palette')} onClick={onOpen}>
+      <Search size={14} aria-hidden="true" />
       <span className="desktop-titlebar-search-label">{label}</span>
       <kbd>{PALETTE_SHORTCUT}</kbd>
     </button>,

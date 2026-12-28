@@ -3,13 +3,16 @@ import { Outlet, useLocation, useMatch } from 'react-router-dom'
 import { ErrorBoundary, PageCrash } from './ErrorBoundary'
 import { useAgentAvailability } from '../lib/agents'
 import { useAppearanceSync } from '../lib/appearance-sync'
+import { useColumnShown } from '../lib/column-slide'
 import { toggleConcentration, useConcentration } from '../lib/concentration'
 import { isRoot } from '../lib/back-target'
 import { useDecisionsLive } from '../lib/decisions'
 import { onOpenPalette } from '../lib/open-palette'
+import { hasColumn, useShownSpace } from '../lib/nav-space'
 import { useNotificationsLive } from '../lib/notifications'
 import { useChimes } from '../lib/sounds'
 import { useFileDropGuard } from '../lib/file-drop'
+import { useFrameFocus } from '../lib/frame-focus'
 import { useTranslate } from '../lib/i18n'
 import { useCapability } from '../lib/instance'
 import { useRememberContext } from '../lib/last-context'
@@ -17,15 +20,16 @@ import { useOpenFromOutside } from '../lib/open-outside'
 import { useBackClosesLayers, useOverlayHistory } from '../lib/overlay-history'
 import { setPanelOverlay } from '../lib/panel'
 import { useBarTapToTop } from '../lib/scroll-to-top'
-import { useGlobalShortcuts } from '../lib/shortcuts'
-import { restoreSidebarWidth } from '../lib/sidebar'
+import { restoreSidebarWidth, useNavColumnFolded } from '../lib/sidebar'
 import { useTrail } from '../lib/trail'
 import { usePhoneLayout, useVisualViewport } from '../lib/viewport'
 import { lazyWithReload } from '../lib/lazy-reload'
 import '../styles/concentration.css'
 import '../styles/sidebar.css'
+import '../styles/desk-keys.css'
 import '../styles/phone-nav.css'
 import { RestartResumeDialog } from './RestartResumeDialog'
+import { CutTextTip } from './CutTextTip'
 import { DecisionDialog } from './decisions/DecisionDialog'
 import { DesktopTitleSearch } from './DesktopTitleBar'
 import { OfflineNotice } from './OfflineNotice'
@@ -34,6 +38,8 @@ import { NavModelProvider } from './nav/nav-model'
 import { BottomBar } from './phone/BottomBar'
 import { RadioPlayer } from './RadioPlayer'
 import { ShortcutsDialog } from './ShortcutsDialog'
+import { ShortcutsHost } from './ShortcutsHost'
+import { SkipLink } from './SkipLink'
 import { Toaster } from './Toaster'
 import { ActionRunNotices } from './actions/ActionRunNotices'
 import { AskedQuestion } from './AskedQuestion'
@@ -96,7 +102,11 @@ function Shell() {
   // the foreground of the wall.
   const wallSession = location.pathname === '/wall' && new URLSearchParams(location.search).has('tile')
   const bottomBar = !wide && !concentration && !wallSession && isRoot(location.pathname)
-  useGlobalShortcuts({ wide, panelRoute: Boolean(conversationRoute || discussionRoute || wallSession) })
+  useFrameFocus(wide, location.pathname)
+  const folded = useNavColumnFolded()
+  useColumnShown(folded)
+  const space = useShownSpace()
+  const listed = wide && space !== null && hasColumn(space)
   useVisualViewport()
   useFileDropGuard()
   useBarTapToTop()
@@ -111,24 +121,14 @@ function Shell() {
   // Full screen on touch: Back brings the header and the navigation back before it leaves the page.
   useOverlayHistory(concentration && touch, toggleConcentration)
 
-  // Global shortcut: open the palette from any view, including while the composer has focus.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
-      event.preventDefault()
-      setSearchOpen((value) => !value)
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
-
   return (
     /**
      * Fixed app layer sized by app-layer. With the keyboard open it follows the visual viewport and
      * offsets by viewport-top, moving above the keyboard instead of hiding the composer.
      */
     <div className="app-layer flex overflow-hidden text-ink" data-bottom-bar={bottomBar || undefined}>
+      <ShortcutsHost column={listed} panel={Boolean(conversationRoute || discussionRoute || wallSession)} searchOpen={searchOpen} onSearch={setSearchOpen} />
+      {wide ? <SkipLink /> : null}
       {wide ? (
         <aside
           inert={concentration}
@@ -136,7 +136,9 @@ function Shell() {
           aria-label={t('shell.nav.label')}
           className={cx(
             // Takes the width of what it shows: the rail alone, or the rail and its column.
-            'surface relative z-30 h-full shrink-0 border-r border-line pt-safe',
+            'surface relative z-30 h-full shrink-0 border-line pt-safe',
+            // The column's own edge: the rail alone already has one, inside its 52 px.
+            listed && !folded && 'border-r',
             // Concentration removes navigation entirely; its own control brings it back.
             concentration && 'hidden',
           )}
@@ -156,7 +158,7 @@ function Shell() {
       {/* A screen of the phone carries its bar up under the system's; beside it, a tablet's page starts below. */}
       <div className={cx('app-main flex min-w-0 flex-1 flex-col', wide && 'pt-safe')}>
         {/* The root layer never scrolls: views own scrolling. Supply it here for settings pages without their own. */}
-        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <main id="main" className="min-h-0 min-w-0 flex-1 overflow-y-auto">
           {/* A broken page keeps the shell: navigation stays, and leaving the page clears the error. */}
           <ErrorBoundary label="page" resetKeys={[location.pathname]} fallback={(error, reset) => <PageCrash error={error} reset={reset} />}>
             <Outlet />
@@ -175,6 +177,7 @@ function Shell() {
       {/* Mounting the prompt registers the service worker: without PWA, mount neither. */}
       <Toaster>{pwa ? <UpdatePrompt /> : null}</Toaster>
       <ShortcutsDialog />
+      {wide ? <CutTextTip /> : null}
       <ActionRunNotices />
       <AskedQuestion />
     </div>

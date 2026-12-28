@@ -33,20 +33,27 @@ Clique sur **Rechercher dans la conversation** dans l'en-tête, ou appuie sur <k
 
 ## Utiliser le clavier
 
-Appuie sur <kbd>?</kbd>, ou cherche « **Raccourcis clavier** » dans la palette, pour la liste. Sur Mac, <kbd>Ctrl</kbd> devient <kbd>Cmd</kbd> et <kbd>Alt</kbd> devient <kbd>Option</kbd>.
+Appuie sur <kbd>?</kbd>, ou cherche « **Raccourcis clavier** » dans la palette, pour la liste complète ; <kbd>?</kbd> la referme aussi. Sur Mac, <kbd>Ctrl</kbd> devient <kbd>Cmd</kbd> et <kbd>Alt</kbd> devient <kbd>Option</kbd>.
 
 | Touches | Fait |
 | --- | --- |
-| <kbd>Ctrl</kbd> <kbd>K</kbd> | **Ouvrir la palette** |
-| <kbd>Ctrl</kbd> <kbd>F</kbd> | **Chercher dans le fil** |
+| <kbd>Ctrl</kbd> <kbd>K</kbd> | **Rechercher** |
+| <kbd>Ctrl</kbd> <kbd>F</kbd> | **Rechercher dans le fil** |
 | <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>O</kbd> | **Nouvelle conversation** |
-| <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>Alt</kbd> <kbd>↓</kbd> | **Session précédente** / **Session suivante** |
+| <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | **Changer de session** |
+| <kbd>Ctrl</kbd> <kbd>J</kbd> | **Session qui attend** |
 | <kbd>Ctrl</kbd> <kbd>.</kbd> | **Ouvrir ou fermer le panneau** |
 | <kbd>Ctrl</kbd> <kbd>B</kbd> | **Replier ou déplier la colonne** |
+| <kbd>F6</kbd> | **Rail, colonne, page, panneau** |
+| <kbd>Maj</kbd> <kbd>F10</kbd> | **Menu de l’élément choisi** |
+| <kbd>Ctrl</kbd> <kbd>,</kbd> | **Réglages** |
 | <kbd>/</kbd> | **Écrire un message** |
 | <kbd>?</kbd> | **Afficher les raccourcis** |
 
-<kbd>/</kbd> et <kbd>?</kbd> ne font rien quand tu tapes dans un champ. Les terminaux et l'éditeur de code gardent ces touches pour eux. La session suivante et la précédente suivent l'ordre et le filtre de la colonne.
+<kbd>/</kbd> et <kbd>?</kbd> ne font rien quand tu tapes dans un champ. Les terminaux et l'éditeur de code gardent ces touches pour eux, et rien ne répond derrière une fenêtre ouverte. Changer de session suit l'ordre et le filtre de la colonne.
+
+- **Où mène <kbd>Ctrl</kbd> <kbd>J</kbd>** : à la prochaine session qui t'attend, puis à celles qui ont du nouveau, tous projets confondus.
+- **Se déplacer sans la souris** : <kbd>F6</kbd> va du rail à la colonne, à la page puis au panneau, <kbd>Maj</kbd> <kbd>F6</kbd> dans l'autre sens. <kbd>Tab</kbd> s'arrête une fois par liste ; les flèches, <kbd>Début</kbd> et <kbd>Fin</kbd> s'y déplacent et <kbd>Entrée</kbd> ouvre. Le premier <kbd>Tab</kbd> d'une page propose **Aller au contenu**.
 
 ## Parcourir et filtrer la liste des sessions
 

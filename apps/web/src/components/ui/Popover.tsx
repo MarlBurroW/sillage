@@ -59,11 +59,12 @@ export function Popover({
           collisionPadding={screenPadding(12)}
           aria-label={label}
           onEscapeKeyDown={onEscapeKeyDown}
-          onOpenAutoFocus={onOpenAutoFocus}
+          onOpenAutoFocus={onOpenAutoFocus ?? toField}
           onCloseAutoFocus={onCloseAutoFocus}
+          data-pictured=""
           className={cx(
             'sg-pop z-50 flex flex-col overflow-hidden outline-none',
-            'surface rounded-xl border border-line shadow-pop',
+            'surface rounded-xl border border-line shadow-pop roomy:rounded-lg roomy:border-line-strong roomy:shadow-(--sg-shadow-lg)',
             className,
           )}
           // Bound height by actual above-trigger space measured by Radix; constants overflow short windows.
@@ -75,6 +76,21 @@ export function Popover({
       </RadixPopover.Portal>
     </RadixPopover.Root>
   )
+}
+
+/** A panel one types in is ready for it, whatever keys stand before the field; not on touch, where the keyboard would cover it. */
+function toField(event: Event) {
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
+  const field = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color], [type=hidden]), textarea')]
+    .find((node) => !node.matches(':disabled') && node.checkVisibility())
+  if (!field) return
+  event.preventDefault()
+  field.focus({ preventScroll: true })
+}
+
+/** The head of a panel beside its key: its name, 44 px high, and its own keys. */
+export function PopoverHead({ title, children }: { title: string; children?: ReactNode }) {
+  return <header className="desk-pop-head"><h2>{title}</h2>{children ? <span className="ml-auto flex items-center gap-1">{children}</span> : null}</header>
 }
 
 /**

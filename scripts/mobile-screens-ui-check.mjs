@@ -255,7 +255,9 @@ const cases = {
 }
 
 const only = process.env.SCREENS_CASE?.split(',')
-const stack = await startStack({ config: '[agents.codex]\nenabled = false\n[agents.opencode]\nenabled = false\n' })
+// The built app: over Vite, each full navigation after a drag has Chromium reserve about 1.4 GB of shared memory
+// in the temporary folder and keep it. This many of them filled the disk of the machine.
+const stack = await startStack({ web: 'build', config: '[agents.codex]\nenabled = false\n[agents.opencode]\nenabled = false\n' })
 try {
   const projects = await (await stack.context.request.get('/api/projects')).json()
   const project = projects.find((entry) => entry.name === 'Nimbus')

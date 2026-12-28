@@ -1,13 +1,12 @@
-import { ChevronLeft } from 'lucide-react'
 import { createContext, useContext, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useTranslate } from '../../lib/i18n'
 import { usePhoneBack, useWaitingElsewhere } from '../../lib/phone-nav'
 import { usePhoneLayout } from '../../lib/viewport'
-import { BackLink } from '../BackLink'
 import { BarInfo } from '../phone/PhoneScreen'
-import { Button, Card, IconButton, InfoHint, ScreenButton, ScreenHeader, buttonClass, cx } from '../ui'
+import { BarPiece, Button, FormFoot, GroupHead, IconButton, InfoHint, PageBar, ScreenButton, ScreenHeader, buttonClass, cx } from '../ui'
+import { InListContext } from '../ui/in-list'
 import * as Sheet from '../ui/Sheet'
 import { Tooltip } from '../ui/Tooltip'
 
@@ -15,25 +14,30 @@ import { Tooltip } from '../ui/Tooltip'
  * The shared shape of every settings section, so that pages differ by what they hold, not by how
  * they lay it out:
  *
- * - `SettingsHeader`: title, one-line description, explanation behind an info icon, and the
- *   section's main action (`HeaderAction`: add, check…) at the top right.
+ * - `SettingsHeader`: the page's bar: title, what it is for behind an info icon, and the section's
+ *   main action (`HeaderAction`: add, check…) at its end.
  * - `SettingsGroup`: a card of rows, with an optional small heading above it.
  * - `SettingsRow`: one setting or one entry: what it is, its state, one control on the right.
- * - `SettingsForm`: text settings saved together, Save at the bottom right of their card.
+ * - `SettingsForm`: text settings saved together, Save in the foot of their card.
  * - `FormDialog`: forms open in a window, never inline under the button that opened them.
  *
- * Switches and selects apply at once; text goes through a dialog or an explicit save. On a phone the
- * same pieces take the shape of its lists: the header is the screen's bar, a group a rounded block on
+ * Switches and selects apply at once; text goes through a dialog or an explicit save. On larger
+ * screens the pieces are drawn as those of every page (`PageBar`, `ListCard`, `ListRow`, `FormFoot`);
+ * on a phone they take the shape of its lists: the header is the screen's bar, a group a rounded block on
  * the page, a row one line with its value at the end (styles/phone-pages.css). Both shapes nest the
  * same elements down to `children`: a sign-in window opened from a row, or a field being filled,
  * survives a window made narrow or a tablet's screen being split.
  */
 
 /**
- * Where a section's header goes on a phone: the frame of the screen (`SettingsLayout`) holds the
- * place, since the bar lies over the scroller the section is in. Null beside the navigation.
+ * Where a section's header goes: the frame of the page (`SettingsLayout`) holds the place of its bar,
+ * over the scroller the section is in, and that of the tabs inside it. Null for a section that
+ * stands inside another page.
  */
 export const SettingsBarContext = createContext<{ bar: HTMLElement | null; tabs: (node: HTMLElement | null) => void } | null>(null)
+
+/** What the frame knows of the section it shows, on larger screens: its icon, and the way back to the list. */
+export const SettingsPlaceContext = createContext<{ mark?: ReactNode; context?: ReactNode } | null>(null)
 
 interface SettingsHeaderProps {
   /** Before the title, for a section about one thing with a mark of its own (a CLI). */
@@ -53,29 +57,45 @@ interface SettingsHeaderProps {
 
 export function SettingsHeader(props: SettingsHeaderProps) {
   const screen = useContext(SettingsBarContext)
+  const phone = usePhoneLayout()
+  if (!screen) return <SectionTitle {...props} />
+  const Bar = phone ? SectionBar : SectionPageBar
   // Absent for the one render it takes the frame to give its place.
-  if (screen) return screen.bar ? createPortal(<SectionBar {...props} tabs={screen.tabs} />, screen.bar) : null
-  return <SectionHeading {...props} />
+  return screen.bar ? createPortal(<Bar {...props} tabs={screen.tabs} />, screen.bar) : null
 }
 
-function SectionHeading({ icon, title, description, detail, hint, badge, action }: SettingsHeaderProps) {
-  const t = useTranslate()
+/**
+ * On larger screens, the bar of the page: `mark` and `action` as they are given. A section shown out of
+ * a frame, inside another page, keeps its title over its first line.
+ */
+function SectionTitle({ icon, title, description, detail, hint, badge, action }: SettingsHeaderProps) {
   const line = detail ?? description
   return (
-    <header className="mb-4 flex flex-col gap-1">
-      {/* Back to the list where it is not beside the section: a tablet held upright. */}
-      <BackLink to="/settings" label={t('settings.title')} icon={ChevronLeft} className="lg:hidden">{t('settings.title')}</BackLink>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex min-w-0 items-center gap-x-2">
-          {icon ? <span aria-hidden className="flex shrink-0 items-center">{icon}</span> : null}
-          <h2 className="min-w-0 text-lg font-semibold tracking-tight break-words">{title}</h2>
+    <header className="mb-4 flex min-h-9 items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          {icon ? <span aria-hidden className="flex shrink-0">{icon}</span> : null}
+          <span className="truncate">{title}</span>
           {hint ? <InfoHint label={title}>{hint}</InfoHint> : null}
           {badge}
-        </div>
-        {action ? <div className="flex shrink-0 items-center gap-2 sm:ml-auto">{action}</div> : null}
+        </h2>
+        {line ? <p className="truncate text-xs text-ink-faint">{line}</p> : null}
       </div>
-      {line ? <p className="text-sm text-ink-faint">{line}</p> : null}
+      {action}
     </header>
+  )
+}
+
+/** The bar every page has: its purpose joins its explanation, a fact about it stands over the title. */
+function SectionPageBar({ icon, title, description, detail, hint, badge, action, tabs }: SettingsHeaderProps & { tabs: (node: HTMLElement | null) => void }) {
+  const t = useTranslate()
+  const place = useContext(SettingsPlaceContext)
+  return (
+    <PageBar mark={icon ?? place?.mark} belongs={t('settings.title')} context={title === t('settings.title') ? undefined : <>{place?.context}{detail ? <BarPiece secondary wide>{detail}</BarPiece> : null}</>}
+      title={title} badge={badge} tabsSlot={tabs}
+      hint={hint || description ? <>{description ? <p>{description}</p> : null}{hint ? <div className={description ? 'mt-2' : undefined}>{hint}</div> : null}</> : undefined}>
+      {action ? <span className="desk-bar-action">{action}</span> : null}
+    </PageBar>
   )
 }
 
@@ -130,10 +150,13 @@ export function GroupAction({ icon, label, to, busy = false, disabled, variant, 
   const phone = usePhoneLayout()
   if (to !== undefined) return phone
     ? <Tooltip label={label}><Link {...data} to={to} aria-label={label} className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-ink-faint">{icon}</Link></Tooltip>
-    : <Link {...data} to={to} className={buttonClass({ variant, size: 'sm' })}>{icon}{label}</Link>
+    : <Link {...data} to={to} className={buttonClass({ variant: groupVariant(variant), size: 'low' })}>{icon}{label}</Link>
   if (phone) return <IconButton {...data} label={label} aria-busy={busy || undefined} disabled={busy || disabled} onClick={onClick}>{icon}</IconButton>
-  return <Button {...data} size="sm" variant={variant} icon={icon} busy={busy} disabled={disabled} onClick={onClick}>{label}</Button>
+  return <Button {...data} size="low" variant={groupVariant(variant)} icon={icon} busy={busy} disabled={disabled} onClick={onClick}>{label}</Button>
 }
+
+/** A page has one main action, in its bar: over a card, what is not quiet has a border at most. */
+const groupVariant = (variant?: 'primary' | 'secondary' | 'ghost') => variant === 'ghost' ? 'ghost' : 'secondary'
 
 /** A card of rows. The heading, when there is one, sits above the card like a list title. */
 export function SettingsGroup({
@@ -158,40 +181,21 @@ export function SettingsGroup({
   children: ReactNode
 }) {
   const phone = usePhoneLayout()
-  if (phone) return (
-    <section aria-label={title}>
-      {title ? (
-        <div className="list-heading">
-          <h3 className="min-w-0 truncate">{title}</h3>
-          {count ? <span className="font-normal tabular-nums">{count}</span> : null}
-          {hint ? <InfoHint label={title}>{hint}</InfoHint> : null}
-          {aside ? <div className="flex min-w-0 items-center gap-1">{aside}</div> : null}
-          {action ? <div className="ml-auto flex shrink-0 items-center gap-1">{action}</div> : null}
-        </div>
-      ) : null}
-      <Card list>{plain ? <div className="flex flex-col gap-4 p-3.5">{children}</div> : <ul>{children}</ul>}</Card>
-    </section>
-  )
+  const head = phone ? title ? (
+    <div className="list-heading">
+      <h3 className="min-w-0 truncate">{title}</h3>
+      {count ? <span className="font-normal tabular-nums">{count}</span> : null}
+      {hint ? <InfoHint label={title}>{hint}</InfoHint> : null}
+      {aside ? <div className="flex min-w-0 items-center gap-1">{aside}</div> : null}
+      {action ? <div className="ml-auto flex shrink-0 items-center gap-1">{action}</div> : null}
+    </div>
+  ) : null : <GroupHead title={title} count={count || undefined} hint={hint} aside={aside} action={action} />
   return (
-    <section className="flex flex-col gap-2" aria-label={title}>
-      {title ? (
-        // The action shares the heading's line and wraps under it on a phone, like the page header's:
-        // squeezed beside it, a two-word heading broke over two lines.
-        <div className="flex min-h-7 flex-wrap items-center gap-x-1 gap-y-2 px-1">
-          <div className="flex min-w-0 items-center gap-1">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">{title}</h3>
-            {count ? (
-              <span className="ml-1 rounded-full bg-surface-high px-1.5 text-xs font-medium text-ink-faint tabular-nums">{count}</span>
-            ) : null}
-            {hint ? <InfoHint label={title} size={13}>{hint}</InfoHint> : null}
-            {aside ? <div className="ml-1 flex min-w-0 items-center gap-1">{aside}</div> : null}
-          </div>
-          {action ? <div className="ml-auto flex items-center gap-1">{action}</div> : null}
-        </div>
-      ) : null}
-      <Card list>
-        {plain ? <div className="flex flex-col gap-4 px-5 py-4">{children}</div> : <ul className="divide-y divide-line">{children}</ul>}
-      </Card>
+    <section aria-label={title} className={phone ? undefined : 'desk-group'}>
+      {head}
+      <div className={phone ? 'list-group' : 'desk-card'}>
+        {plain ? <div className={phone ? 'flex flex-col gap-4 p-3.5' : 'desk-card-plain'}>{children}</div> : <InListContext value={true}><ul className={phone ? undefined : 'desk-list'}>{children}</ul></InListContext>}
+      </div>
     </section>
   )
 }
@@ -199,7 +203,7 @@ export function SettingsGroup({
 /**
  * One line: icon, title with its explanation behind an info icon, an optional short detail
  * (state, not prose), a status read at a glance, and the controls. On a phone the controls wrap
- * under the title and stay on the right edge.
+ * under the title and stay on the right edge. A line that opens something is a `ListRow`.
  */
 export function SettingsRow({
   icon,
@@ -209,6 +213,8 @@ export function SettingsRow({
   detail,
   status,
   fit = false,
+  below,
+  off,
   children,
 }: {
   icon?: ReactNode
@@ -219,55 +225,53 @@ export function SettingsRow({
   /** A few words under the title: an address, a plan, an identity. */
   detail?: ReactNode
   status?: ReactNode
-  /** For a title of a few known words: the controls stay on its line for as long as both really fit. */
+  /** On a phone, for a title of a few known words: the controls stay on its line for as long as both really fit. */
   fit?: boolean
+  /** Under the line, on the line of its words: why it is in that state (`RowCause`). */
+  below?: ReactNode
+  /** Switched off: its words fade, its controls stay as they are. */
+  off?: boolean
   children?: ReactNode
 }) {
   const phone = usePhoneLayout()
-  if (phone) return (
-    <li className="list-row setting-row" data-icon={icon ? '' : undefined}>
-      {icon ? <span aria-hidden className="list-row-icon">{icon}</span> : null}
-      <span className="setting-row-text" data-fit={fit || undefined}>
-        <span className="flex min-w-0 items-center">
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 wrap-anywhere">{title}</span>
-          {hint ? <InfoHint label={hintLabel ?? (typeof title === 'string' ? title : '')}>{hint}</InfoHint> : null}
-        </span>
-        {/* As on large screens: with `fit` the title alone sets the width, or a sentence would leave the icon on a line of its own. */}
-        {detail ? <span className={cx('type-13 truncate text-ink-faint', fit && 'w-0 min-w-full')}>{detail}</span> : null}
+  const info = hint ? <InfoHint label={hintLabel ?? (typeof title === 'string' ? title : '')}>{hint}</InfoHint> : null
+  const text = phone ? (
+    <span className="setting-row-text" data-fit={fit || undefined}>
+      <span className="flex min-w-0 items-center">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 wrap-anywhere">{title}</span>
+        {info}
       </span>
-      {status || children ? (
-        <span className="setting-row-end">
-          {status ? <span className="type-13 min-w-0 text-ink-faint tabular-nums">{status}</span> : null}
-          {children ? <span className="contents">{children}</span> : null}
-        </span>
-      ) : null}
-    </li>
+      {/* With `fit` the title alone sets the width, or a sentence would leave the icon on a line of its own. */}
+      {detail ? <span className={cx('type-13 truncate text-ink-faint', fit && 'w-0 min-w-full')}>{detail}</span> : null}
+    </span>
+  ) : (
+    <span className="desk-row-main">
+      <span className="desk-row-title">{typeof title === 'string' ? <span className="truncate">{title}</span> : <span className="desk-row-words">{title}</span>}{info}</span>
+      {detail ? <span className="desk-row-detail"><span className="truncate">{detail}</span></span> : null}
+    </span>
   )
+  // The row stays the same element whatever stands under it: a sign-in it holds outlives its cause.
   return (
-    <li className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-5 py-2.5">
-      {icon ? <span className="flex size-5 shrink-0 items-center justify-center text-ink-faint">{icon}</span> : null}
-      <span className={cx('flex flex-1 flex-col', fit ? 'min-w-max' : 'min-w-[11rem]')}>
-        <span className="flex min-w-0 items-center gap-0.5 text-sm font-medium">
-          {/* A long title takes a second line, and what stands beside it moves under it, before anything is cut. */}
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 wrap-anywhere">{title}</span>
-          {hint ? <InfoHint label={hintLabel ?? (typeof title === 'string' ? title : '')} size={13}>{hint}</InfoHint> : null}
-        </span>
-        {/* Only the title keeps its width: a longer detail must not push the controls to another line. */}
-        {detail ? <span className={cx('truncate text-xs text-ink-faint', fit && 'w-0 min-w-full')}>{detail}</span> : null}
-      </span>
-      {status || children ? (
-        <span className="ml-auto flex shrink-0 items-center gap-3">
-          {status ? <span className="text-xs tabular-nums text-ink-faint">{status}</span> : null}
-          {children ? <span className="flex items-center gap-1">{children}</span> : null}
-        </span>
-      ) : null}
-    </li>
+    <>
+      <li className={phone ? 'list-row setting-row' : 'desk-row'} data-icon={phone && icon ? '' : undefined} data-tall={!phone && detail ? '' : undefined} data-off={off ? '' : undefined}>
+        {icon ? <span aria-hidden className={phone ? 'list-row-icon' : 'desk-row-icon'}>{icon}</span> : null}
+        {text}
+        {status || children ? (
+          <span className={phone ? 'setting-row-end' : 'desk-row-ends'}>
+            {status ? <span className={phone ? 'type-13 min-w-0 text-ink-faint tabular-nums' : 'desk-row-status truncate'}>{status}</span> : null}
+            {children ? <span className="contents">{children}</span> : null}
+          </span>
+        ) : null}
+      </li>
+      {below ? <li role="none" className={phone ? 'flex flex-col gap-2 px-3.5 pb-3' : 'desk-row-below'}>{below}</li> : null}
+    </>
   )
 }
 
 /**
  * Text settings, saved together: a group whose footer holds Save, plus Cancel once something
- * changed. Save stays disabled while nothing differs from what is stored.
+ * changed. Save stays disabled while nothing differs from what is stored. `onReset` puts the stored
+ * values back: without it there is no Cancel.
  */
 export function SettingsForm({
   title,
@@ -278,6 +282,7 @@ export function SettingsForm({
   onSubmit,
   onReset,
   extra,
+  rows = false,
   children,
 }: {
   title?: string
@@ -289,6 +294,8 @@ export function SettingsForm({
   onReset?: () => void
   /** Secondary controls on the footer's left (Test, Run now). */
   extra?: ReactNode
+  /** `FieldRow`s, each with its field at the right on larger screens, rather than fields one under the other. */
+  rows?: boolean
   children: ReactNode
 }) {
   const t = useTranslate()
@@ -297,48 +304,28 @@ export function SettingsForm({
     if (dirty && !busy && !invalid) onSubmit()
   }
   const phone = usePhoneLayout()
-  if (phone) return (
-    <section aria-label={title}>
-      {title ? (
+  return (
+    <section aria-label={title} className={phone ? undefined : 'desk-group'}>
+      {phone ? title ? (
         <div className="list-heading">
           <h3 className="min-w-0 truncate">{title}</h3>
           {hint ? <InfoHint label={title}>{hint}</InfoHint> : null}
         </div>
-      ) : null}
-      <Card list>
-        <form onSubmit={submit} className="flex flex-col gap-4 p-3.5">
-          <div className="contents">{children}</div>
-          <div className="flex flex-wrap items-center gap-2">
-            {extra ? <div className="flex flex-wrap items-center gap-2">{extra}</div> : null}
-            <div className="ml-auto flex items-center gap-2">
-              {dirty && onReset ? <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onReset}>{t('common.cancel')}</Button> : null}
-              <Button type="submit" size="sm" busy={busy} disabled={!dirty || invalid}>{t('common.save')}</Button>
+      ) : null : <GroupHead title={title} hint={hint} />}
+      <div className={phone ? 'list-group' : 'desk-card'}>
+        <form onSubmit={submit} className={phone ? 'flex flex-col gap-4 p-3.5' : undefined}>
+          {rows ? <InListContext value={true}><ul className={phone ? 'contents' : 'desk-list'}>{children}</ul></InListContext> : <div className={phone ? 'contents' : 'desk-card-plain'}>{children}</div>}
+          {phone ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {extra ? <div className="flex flex-wrap items-center gap-2">{extra}</div> : null}
+              <div className="ml-auto flex items-center gap-2">
+                {dirty && onReset ? <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onReset}>{t('common.cancel')}</Button> : null}
+                <Button type="submit" size="sm" busy={busy} disabled={!dirty || invalid}>{t('common.save')}</Button>
+              </div>
             </div>
-          </div>
+          ) : <FormFoot dirty={dirty} busy={busy} invalid={invalid} onReset={onReset} extra={extra} />}
         </form>
-      </Card>
-    </section>
-  )
-  return (
-    <section className="flex flex-col gap-2" aria-label={title}>
-      {title ? (
-        <div className="flex min-h-7 items-center gap-1 px-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">{title}</h3>
-          {hint ? <InfoHint label={title} size={13}>{hint}</InfoHint> : null}
-        </div>
-      ) : null}
-      <Card list>
-        <form onSubmit={submit}>
-          <div className="flex flex-col gap-4 px-5 py-4">{children}</div>
-          <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3">
-            {extra ? <div className="flex flex-wrap items-center gap-2">{extra}</div> : null}
-            <div className="ml-auto flex items-center gap-2">
-              {dirty && onReset ? <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onReset}>{t('common.cancel')}</Button> : null}
-              <Button type="submit" size="sm" busy={busy} disabled={!dirty || invalid}>{t('common.save')}</Button>
-            </div>
-          </div>
-        </form>
-      </Card>
+      </div>
     </section>
   )
 }
@@ -355,12 +342,14 @@ export function FormDialog({
   submitLabel,
   busy = false,
   submitDisabled = false,
+  missing,
   onSubmit,
   footer,
   dirty,
   sticky,
   initialFocus,
   wide = false,
+  width = wide ? '42rem' : undefined,
   children,
 }: {
   open: boolean
@@ -371,6 +360,8 @@ export function FormDialog({
   submitLabel?: string
   busy?: boolean
   submitDisabled?: boolean
+  /** What it still needs before it can be sent, said at the left of its foot on larger screens. */
+  missing?: Sheet.Missing | null | false
   onSubmit?: () => void
   /** Replaces the default footer. */
   footer?: ReactNode
@@ -382,24 +373,27 @@ export function FormDialog({
   initialFocus?: 'rest' | 'field'
   /** Room for the 80 columns of a terminal, on large screens. */
   wide?: boolean
+  /** One of the four sizes of a window; `form` unless told. */
+  width?: Sheet.SheetContentProps['width']
   children: ReactNode
 }) {
   const t = useTranslate()
+  const held = submitDisabled || Boolean(missing)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!busy && !submitDisabled) onSubmit?.()
+    if (!busy && !held) onSubmit?.()
   }
   return (
     <Sheet.Root open={open} onOpenChange={onOpenChange}>
-      <Sheet.Content width={wide ? '42rem' : undefined} busy={busy} dirty={dirty} sticky={sticky} initialFocus={initialFocus}>
+      <Sheet.Content width={width} busy={busy} dirty={dirty} sticky={sticky} initialFocus={initialFocus}>
         {/* No form without a submit: a body with its own form (a sign-in) must not nest in one. */}
         <Body onSubmit={onSubmit ? submit : undefined}>
           <Sheet.Header title={title} hint={hint} busy={busy} />
           <Sheet.Body className="flex flex-col gap-4">{children}</Sheet.Body>
           {footer !== undefined ? footer : (
-            <Sheet.Footer>
+            <Sheet.Footer missing={missing}>
               <Sheet.Close asChild><Button type="button" size="sm" variant="ghost" disabled={busy}>{t('common.cancel')}</Button></Sheet.Close>
-              {submitLabel ? <Button type="submit" size="sm" busy={busy} disabled={submitDisabled}>{submitLabel}</Button> : null}
+              {submitLabel ? <Button type="submit" size="sm" busy={busy} disabled={held}>{submitLabel}</Button> : null}
             </Sheet.Footer>
           )}
         </Body>

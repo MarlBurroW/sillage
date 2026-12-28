@@ -1,9 +1,12 @@
 import { CloudOff, RotateCw } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { Button, IconButton } from './Button'
-import { EmptyState } from './feedback'
 import { cx } from './cx'
+import { EmptyState } from './feedback'
+import { LoadFailed } from './PageState'
+import { useRetry } from './StateTile'
 
 export function Skeleton({ className }: { className?: string }) {
   return <span aria-hidden="true" className={cx('block rounded bg-ink/10 motion-safe:animate-pulse', className)} />
@@ -23,12 +26,10 @@ export function LoadingStatus({ label, children, className }: { label: string; c
  */
 export function LoadError({ retry, layout = 'inline' }: { retry: () => unknown; layout?: 'inline' | 'page' }) {
   const t = useTranslate()
-  const [busy, setBusy] = useState(false)
-  const onRetry = () => {
-    setBusy(true)
-    void Promise.resolve(retry()).catch(() => undefined).finally(() => setBusy(false))
-  }
+  const phone = usePhoneLayout()
+  const { busy, run: onRetry } = useRetry(retry)
   if (layout === 'page') {
+    if (!phone) return <LoadFailed title={t('common.loadError')} retry={retry} />
     return <div role="alert"><EmptyState alone icon={<CloudOff size={22} />} title={t('common.loadError')}
       action={<Button variant="secondary" icon={<RotateCw size={15} />} busy={busy} onClick={onRetry}>{t('editor.retry')}</Button>} /></div>
   }

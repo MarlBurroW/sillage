@@ -37,7 +37,7 @@ export function ToolbarSettings<K extends string>({ open, onOpenChange, title, f
 
   return (
     <Sheet.Root open={open} onOpenChange={onOpenChange}>
-      <Sheet.Content width="28rem" size="full" data-toolbar-settings>
+      <Sheet.Content width="form" size="full" data-toolbar-settings>
         <Sheet.Header title={title} detail={t('toolbar.settings.scope')} hint={fixed} />
 
         <Sheet.Body className="px-2 py-2">

@@ -187,6 +187,8 @@ try {
   await files.getByRole('alert').filter({ hasText: 'Erreur simulée' }).waitFor()
   assert.equal(await files.getByRole('alert').count(), beforeErrors + 1)
   await page.unroute(`**/api/cards/${created.id}/attachments`)
+  // The refusal shows while the list is still read again, and nothing more is taken until it has been.
+  await files.getByRole('button', { name: 'Déposer des fichiers ici ou parcourir', exact: true }).and(page.locator(':enabled')).waitFor()
   await files.locator('div.border-dashed').evaluate((node) => {
     const transfer = new DataTransfer()
     transfer.items.add(new File(['Retry'], 'retry.txt', { type: 'text/plain' }))

@@ -8,7 +8,7 @@ import { reloadForUpdate } from '../lib/lazy-reload'
 import { forgetLocalStore } from '../lib/local-store'
 import { usePhoneLayout } from '../lib/viewport'
 import { PhoneFrame } from './PageLoading'
-import { Button } from './ui'
+import { Button, Page, PageBar, PageBody, StateTile } from './ui'
 
 /**
  * Catches a render exception below it. Without one, React unmounts the whole root: a tool view
@@ -85,7 +85,21 @@ export function PageCrash({ error, reset }: { error: Error; reset: () => void })
   const phone = usePhoneLayout()
   const project = /^\/p\/([^/]+)\//.exec(pathname)?.[1]
   const exit = (phone ? backTarget(pathname)?.to : null) ?? (project ? `/p/${project}/board` : newConversationPath(null))
-  const crash = (
+  if (!phone) return (
+    <Page>
+      <PageBar title={t('crash.page.title')} mark={<AlertTriangle size={20} className="text-critical" />} />
+      <PageBody>
+        <StateTile alert icon={<AlertTriangle size={22} />} title={t('crash.page.rest')}
+          text={<>{t('crash.page.next')}<CrashDetails error={error} /></>}
+          action={<>
+            <Button size="sm" icon={<RotateCcw size={16} />} onClick={reset}>{t('crash.retry')}</Button>
+            <Button size="sm" variant="secondary" icon={<RefreshCw size={16} />} onClick={() => void reloadForUpdate()}>{t('crash.reload')}</Button>
+            <Button size="sm" variant="ghost" icon={<Home size={16} />} onClick={() => navigate(exit)}>{t('crash.home')}</Button>
+          </>} />
+      </PageBody>
+    </Page>
+  )
+  return <PhoneFrame>
     <div role="alert" className="mx-auto flex max-w-md flex-col gap-3 p-6">
       <h2 className="flex items-center gap-2 font-semibold">
         <AlertTriangle size={16} className="text-critical" />
@@ -96,11 +110,10 @@ export function PageCrash({ error, reset }: { error: Error; reset: () => void })
       <div className="flex flex-wrap gap-2">
         <Button size="sm" icon={<RotateCcw size={14} />} onClick={reset}>{t('crash.retry')}</Button>
         <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} onClick={() => void reloadForUpdate()}>{t('crash.reload')}</Button>
-        <Button size="sm" variant="ghost" icon={<Home size={14} />} onClick={() => navigate(exit, { replace: phone })}>{t('crash.home')}</Button>
+        <Button size="sm" variant="ghost" icon={<Home size={14} />} onClick={() => navigate(exit, { replace: true })}>{t('crash.home')}</Button>
       </div>
     </div>
-  )
-  return phone ? <PhoneFrame>{crash}</PhoneFrame> : crash
+  </PhoneFrame>
 }
 
 /** One thread element that cannot be drawn: the rest of the conversation, its composer and Stop stay. */
@@ -117,7 +130,7 @@ export function ItemCrash({ error }: { error: Error }) {
 function CrashDetails({ error }: { error: Error }) {
   const t = useTranslate()
   return (
-    <details className="text-xs text-ink-faint">
+    <details className="text-xs text-ink-faint roomy:mt-2">
       <summary className="cursor-pointer">{t('crash.details', { version: __APP_VERSION__ })}</summary>
       <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono">{error.message}</pre>
     </details>

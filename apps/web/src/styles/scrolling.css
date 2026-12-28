@@ -62,9 +62,11 @@
     border-bottom: 1px solid transparent;
 
     @variant roomy {
-      border-bottom: 0;
       gap: 12px;
-      padding: 12px 24px;
+      height: var(--sg-bar);
+      padding: 0 16px 0 24px;
+      background: var(--sg-gradient-surface);
+      background-color: var(--sg-surface);
     }
   }
 

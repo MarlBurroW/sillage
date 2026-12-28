@@ -215,6 +215,8 @@ async function instance(profile, webRoot) {
   await panel.getByText(t('review.stale')).waitFor()
   await capture('stale')
 
+  // What waits to be closed stands under the page's bar on larger screens, over the panel's own keys.
+  for (const toast = page.locator('[data-toast]').getByRole('button', { name: t('common.close'), exact: true }); await toast.count(); await delay(300)) await toast.first().click()
   // A reader that ends without publishing.
   await panel.getByRole('button', { name: t('review.again') }).first().click()
   await button('review.launch.action', dialog).click()

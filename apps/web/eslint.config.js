@@ -1,5 +1,6 @@
 import reactHooks from 'eslint-plugin-react-hooks'
 import tseslint from 'typescript-eslint'
+import { scalesConfig } from './scales/plugin.js'
 
 const ASK = 'Use ask() (src/lib/ask.ts) or ConfirmDialog, and say what disappears.'
 const SHEET = 'Compose components/ui/Sheet: it carries the gesture, the keyboard, Back and the guard on typed text.'
@@ -8,7 +9,9 @@ const SHEET = 'Compose components/ui/Sheet: it carries the gesture, the keyboard
  * Lint deliberately covers only rules beyond typechecking. The compiler misses hooks called after
  * early returns: runtime failures otherwise appear only as minified React browser errors. The hook
  * rules turn them into build failures. The others keep every window on the app's own: the browser's
- * boxes and a bare Radix dialog look right on a computer and fail on a phone.
+ * boxes and a bare Radix dialog look right on a computer and fail on a phone. `scales/` adds the
+ * sizes, colours and times of the design, and the parts every page is made of, as warnings: what is
+ * left of the old ones is counted per file by `test/scales.test.ts` and can only go down.
  */
 export default [
   {
@@ -35,4 +38,5 @@ export default [
     files: ['src/components/ui/Sheet.tsx', 'src/components/chat/ImageViewer.tsx'],
     rules: { 'no-restricted-imports': 'off' },
   },
+  ...scalesConfig,
 ]

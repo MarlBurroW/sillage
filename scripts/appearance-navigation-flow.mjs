@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
+import { pageTabs } from './page-tabs.mjs'
 
 /** Shared with the disposable settings check so both tranches run on the same real profiles. */
 export async function checkAppearance(context, origin, width, profile, shots) {
@@ -8,10 +9,10 @@ export async function checkAppearance(context, origin, width, profile, shots) {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   const url = `${origin}/settings/apparence`
-  const navigation = page.getByRole('navigation', { name: 'Catégories d’apparence', exact: true })
+  const { strip: navigation, tabs, tab, current } = pageTabs(page, 'Catégories d’apparence', width)
   const go = async (name) => {
-    await navigation.getByRole('link', { name, exact: true }).click()
-    await navigation.getByRole('link', { name, exact: true }).and(page.locator('[aria-current=page]')).waitFor()
+    await tab(name).click()
+    await current(name).waitFor()
   }
   // The chevron of a phone's bar, the link above the section elsewhere.
   const back = () => width < 768
@@ -26,7 +27,7 @@ export async function checkAppearance(context, origin, width, profile, shots) {
   assert.ok((await context.request.patch(`${origin}/api/me/settings`, { data: { appearance: { theme: 'light', syntax: 'sillage', typingIndicator: 'sillage', values: {} } } })).ok())
   await page.goto(url)
   await navigation.waitFor()
-  assert.equal(await navigation.getByRole('link').count(), 6)
+  assert.equal(await tabs.count(), 6)
   assert.equal(await region('Lecture').count(), 0, 'Inactive categories are absent from the accessibility tree')
   await page.getByRole('button', { name: 'Sombre', exact: true }).click()
   await page.getByText('Réglages fins des couleurs', { exact: true }).click()
@@ -127,7 +128,7 @@ export async function checkAppearance(context, origin, width, profile, shots) {
       await page.setViewportSize({ width: extraWidth, height: 844 })
       for (const key of ['interface', 'tools', 'code']) {
         await page.goto(`${url}?section=${key}`)
-        await navigation.waitFor()
+        await pageTabs(page, 'Catégories d’apparence', extraWidth).strip.waitFor()
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Overflow at ${extraWidth}px`)
       }
       assert.ok(await region('Code').locator('button > span:last-child').evaluateAll((labels) => labels.every((label) => label.scrollWidth <= label.clientWidth)), 'Palette names must remain readable')

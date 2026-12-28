@@ -88,7 +88,9 @@ try {
   await trigger.hover()
   const tooltip = page.getByRole('tooltip')
   await tooltip.waitFor()
-  assert.equal(await tooltip.textContent(), 'Replier la liste')
+  // Its name, then the keys that do the same.
+  assert.equal(await tooltip.textContent(), 'Replier la listeCtrlB')
+  assert.deepEqual(await tooltip.locator('kbd').allTextContents(), ['Ctrl', 'B'])
   assert.equal(await trigger.getAttribute('title'), null)
   await page.keyboard.press('Escape')
   await tooltip.waitFor({ state: 'hidden' })
@@ -107,16 +109,18 @@ try {
   await page.getByRole('menu').waitFor({ state: 'hidden' })
   assert.equal(await menu.evaluate((element) => element === document.activeElement), true)
 
-  // A dialog opened by a click focuses its Close button: no tooltip until the keyboard moves focus.
+  // A dialog opened by a click focuses its first control, never its Close button: no tooltip until
+  // the keyboard moves focus.
   await page.getByRole('button', { name: 'Personnaliser la barre d’état', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.waitFor()
   const close = dialog.getByRole('button', { name: 'Fermer', exact: true }).first()
-  assert.equal(await close.evaluate((element) => element === document.activeElement), true)
+  const onClose = () => close.evaluate((element) => element === document.activeElement)
+  assert.equal(await dialog.evaluate((element) => element.contains(document.activeElement)), true)
+  assert.equal(await onClose(), false)
   await delay(700)
   assert.equal(await tooltip.count(), 0)
-  await page.keyboard.press('Tab')
-  await page.keyboard.press('Shift+Tab')
+  for (let step = 0; step < 4 && !await onClose(); step++) await page.keyboard.press('Shift+Tab')
   await tooltip.filter({ hasText: 'Fermer' }).waitFor()
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
@@ -131,6 +135,23 @@ try {
   const box = await tooltip.boundingBox()
   assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 1440)
   await page.screenshot({ path: '/tmp/sillage-tooltips-desktop.png' })
+
+  // Under the pointer, a list that ends its glide: the name waits for the last pixel, then stays.
+  await page.mouse.move(700, 450)
+  const copy = page.locator('.sg-conversation-content').getByRole('button', { name: 'Copier', exact: false }).last()
+  await copy.hover()
+  await copy.evaluate(async (button) => {
+    let list = button
+    while (list && !(list.scrollHeight > list.clientHeight && getComputedStyle(list).overflowY !== 'visible')) list = list.parentElement
+    for (let step = 0; step < 8; step++) {
+      list.scrollTop -= 1
+      await new Promise((done) => setTimeout(done, 45))
+      if (document.querySelector('[role=tooltip]')) throw new Error('a tooltip opened on a list that still moves')
+    }
+  })
+  await tooltip.waitFor()
+  await delay(300)
+  assert.equal(await tooltip.count(), 1)
 
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-FR', serviceWorkers: 'block' })
   await mobile.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))

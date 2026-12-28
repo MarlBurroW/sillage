@@ -1,10 +1,11 @@
-import { X } from 'lucide-react'
+import { Info, X } from 'lucide-react'
 import { createContext, useContext, useRef, type ReactNode, type RefObject } from 'react'
 import { useTranslate } from '../lib/i18n'
 import { closeLayers, useBackClosesLayers } from '../lib/overlay-history'
 import { useExit } from '../lib/overlay-exit'
 import { dismissToast } from '../lib/toasts'
 import { useSheetDrag } from '../lib/use-sheet-drag'
+import { usePhoneLayout } from '../lib/viewport'
 import { IconButton, cx } from './ui'
 
 /** What the Toaster decides for the notification it shows. */
@@ -46,7 +47,7 @@ export interface ToastFrameProps {
   children?: ReactNode
 }
 
-/** One notification: a card in the corner of a large screen, a banner or its pill on a phone. */
+/** One notification: a card at the side of a large screen, a banner or its pill on a phone. */
 export function ToastFrame(props: ToastFrameProps) {
   const { phone, folded } = useContext(ToastPlaceContext)
   if (!phone) return <ToastCorner {...props} />
@@ -116,17 +117,30 @@ function ToastCorner({ id, tone = 'accent', icon, title, headline, detail, child
   useSwipeAway(frame, id, { up: false, enabled: touch })
   const look = TONES[tone]
   return (
-    <div ref={frame} role="status" data-toast className={cx('sg-toast pointer-events-auto flex gap-3 p-3.5 shadow-pop', tone === 'critical' ? 'sg-notice sg-notice-critical' : cx('surface rounded-xl border', look.edge))}>
-      <span className={cx('mt-0.5 shrink-0', look.icon)}>{icon}</span>
+    <div ref={frame} role="status" data-toast className="sg-toast desk-toast">
+      <span className={cx('desk-toast-icon', look.icon)}>{icon}</span>
       <div className="min-w-0 flex-1">
-        <p className={cx('text-xs font-medium', look.title)}>{title}</p>
-        {headline ? <div className="mt-0.5 line-clamp-2 text-sm font-medium text-ink">{headline}</div> : null}
-        {detail ? <div className="mt-0.5 truncate text-xs text-ink-faint">{detail}</div> : null}
+        <p className="desk-toast-kind">{title}</p>
+        {headline ? <div className="desk-toast-line">{headline}</div> : null}
+        {detail ? <div className="desk-toast-detail">{detail}</div> : null}
         {children}
       </div>
       <IconButton size="sm" label={t('common.close')} onClick={() => dismissToast(id)}>
-        <X size={14} />
+        <X size={16} />
       </IconButton>
+    </div>
+  )
+}
+
+/** One line that leaves by itself: nothing to open, nothing to close. */
+export function SaidToast({ text }: { text: string }) {
+  const frame = useRef<HTMLDivElement>(null)
+  useExit(() => [frame.current])
+  const phone = usePhoneLayout()
+  return (
+    <div ref={frame} role="status" data-toast data-toast-said className={cx('sg-toast', phone ? 'surface pointer-events-auto flex items-center gap-3 rounded-xl border border-line p-3.5 shadow-pop' : 'desk-toast')}>
+      <Info size={phone ? 18 : 16} aria-hidden="true" className={cx('shrink-0 text-ink-faint', !phone && 'mt-0.5')} />
+      <p className={phone ? 'text-sm text-ink' : undefined}>{text}</p>
     </div>
   )
 }

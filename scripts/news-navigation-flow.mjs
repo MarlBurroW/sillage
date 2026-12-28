@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
+import { pageTabs } from './page-tabs.mjs'
 
 export async function checkNewsNavigation(context, origin, width, profile) {
   const page = await context.newPage()
@@ -8,10 +9,10 @@ export async function checkNewsNavigation(context, origin, width, profile) {
   page.setDefaultTimeout(15000)
   const original = (await (await context.request.get(`${origin}/api/me/settings`)).json()).news
   await page.goto(`${origin}/settings/veille`)
-  const nav = page.getByRole('navigation', { name: 'Rubriques de veille', exact: true })
+  const { tab, current } = pageTabs(page, 'Rubriques de veille', width)
   const go = async (name) => {
-    await nav.getByRole('link', { name, exact: true }).click()
-    await nav.getByRole('link', { name, exact: true }).and(page.locator('[aria-current=page]')).waitFor()
+    await tab(name).click()
+    await current(name).waitFor()
   }
   const articles = page.getByRole('region', { name: 'Articles récents', exact: true })
   await articles.getByRole('status').filter({ hasText: '23 résultats' }).waitFor()
@@ -60,6 +61,8 @@ export async function checkNewsNavigation(context, origin, width, profile) {
   await page.getByText('Ce flux est déjà dans tes sources.', { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Tester le flux', exact: true }).isDisabled(), true)
   await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+  // A window asks in its own foot before it loses an address; a phone's Cancel leaves at once.
+  if (width >= 768) await page.getByRole('alertdialog', { name: 'Abandonner ta saisie ?', exact: true }).getByRole('button', { name: 'Abandonner', exact: true }).click()
   await go('Articles récents')
   await search.fill('')
   await page.screenshot({ path: join('/var/tmp', `sillage-${profile}-${width}-news-articles.png`), animations: 'disabled' })

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm icons:sync && vite",
-    "build": "pnpm icons:sync && eslint src && vite build",
+    "build": "pnpm icons:sync && eslint src --quiet && vite build",
     "icons:sync": "node scripts/sync-file-icons.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",

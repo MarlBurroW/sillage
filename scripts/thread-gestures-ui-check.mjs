@@ -553,7 +553,8 @@ try {
     const reached = await inView(page)
     check(`${name}: the previous-turn arrow goes past what is loaded`, reached < loaded, `entry ${reached}, ${loaded} was the first loaded`)
 
-    // Measuring every row at every notch is what made long threads heavy.
+    // Measuring every row at every notch is what made long threads heavy. A budget rather than a share of
+    // the rows: it depends on how many are in view, and the size of the text decides that.
     await page.evaluate(() => {
       const own = Element.prototype.getBoundingClientRect
       window.measures = 0
@@ -567,7 +568,7 @@ try {
     for (let i = 0; i < 30; i++) { await page.mouse.wheel(0, i < 15 ? 60 : -60); await delay(20) }
     await delay(300)
     const { measures, rows } = await page.evaluate((THREAD) => ({ measures: window.measures, rows: document.querySelector(`${THREAD} .sg-conversation-content`).children.length }), THREAD)
-    check(`${name}: scrolling does not measure every row`, scrolled > 200 && measures / 30 < rows / 4, `${Math.round(measures / 30)} measures per notch, ${rows} rows`)
+    check(`${name}: scrolling does not measure every row`, scrolled > 200 && rows > 200 && measures / 30 < 60, `${Math.round(measures / 30)} measures per notch, ${rows} rows`)
   })
 
   assert.deepEqual(stack.errors, [])

@@ -58,10 +58,13 @@ export async function chooseDraftAgent(page, name) {
   await sheetsClosed(page)
 }
 
-/** Every sheet gone, and the step each took in the history with it: an address asked for meanwhile would be dropped. */
+/**
+ * Every sheet gone, with the picture it leaves on its way out, which still holds its words, and the step
+ * each took in the history: an address asked for meanwhile would be dropped.
+ */
 export async function sheetsClosed(page) {
   await page.locator('[role=dialog]').waitFor({ state: 'detached' })
-  await page.waitForFunction(() => !history.state?.sg?.depth)
+  await page.waitForFunction(() => !document.querySelector('[data-leaving]') && !history.state?.sg?.depth)
 }
 
 /** Someone of their own for each tour, since the theme is kept with the account; on Desktop, its one account. `shots` is where the screenshots go, if anywhere. */

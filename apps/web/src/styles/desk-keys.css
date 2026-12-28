@@ -1,0 +1,90 @@
+@reference './index.css';
+
+/*
+ * What the frame draws for whoever goes through it with a keyboard, and while its column comes and
+ * goes (components/AppShell.tsx, lib/column-slide.ts). Rings themselves are in index.css.
+ */
+
+/* First Tab of every page: out of sight until it has the focus, then over the corner the rail starts from. */
+.skip-link {
+  position: fixed;
+  z-index: 60;
+  top: calc(8px + env(safe-area-inset-top, 0px) + var(--sg-window-bar, 0px));
+  left: 60px;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--sg-line-strong);
+  border-radius: 8px;
+  background: var(--sg-surface-high);
+  color: var(--sg-ink);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.skip-link:not(:focus) { transform: translateY(-120px); }
+
+/* The page itself has the focus: its ring runs along its edges, inside them. */
+.app-main > main:focus { outline: none; }
+.app-main > main:focus-visible { outline: 2px solid var(--sg-accent); outline-offset: -2px; }
+
+/* 28 px whose centre is under the key that folds the column, in bars drawn by the page itself too. */
+.nav-unfold {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--sg-ink-soft);
+  transition: background-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out;
+}
+.nav-unfold { @variant hover { background: var(--sg-surface-high); color: var(--sg-ink); } }
+
+/*
+ * While the column comes or goes, for 200 ms: it has its own ground and edge, and passes under the
+ * rail. The page, already at its final width, leaves bare its right edge, or what its panel stood on:
+ * its ground goes on there, and its bar with it.
+ */
+.app-main { position: relative; }
+.app-layer[data-sliding] > aside { border-color: transparent; background: none; }
+.app-layer[data-sliding] .nav-rail { position: relative; z-index: 1; }
+.app-layer[data-sliding] .nav-column { background: var(--sg-gradient-surface); background-color: var(--sg-surface); box-shadow: 1px 0 0 var(--sg-line); }
+.app-layer[data-sliding] > .app-main::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -100vw 0 0;
+  background: var(--sg-canvas);
+  pointer-events: none;
+}
+.app-layer[data-sliding] > .app-main:has(.desk-bar)::after {
+  background:
+    linear-gradient(var(--sg-line), var(--sg-line)) 0 calc(var(--sg-bar) - 1px) / 100% 1px no-repeat,
+    var(--sg-gradient-surface) 0 0 / 100% var(--sg-bar) no-repeat,
+    var(--sg-canvas);
+}
+/* The panel is held outside the page's box, which is not to cut it: a page that has one scrolls inside. */
+.app-layer[data-sliding] > .app-main :has([data-panel="workspace"]:not([inert])) { overflow: visible; }
+
+/* A text cut by an ellipsis, whole (components/CutTextTip.tsx). A tooltip like any other, placed by hand. */
+.cut-text-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-height: 12lh;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The list of shortcuts: three columns of a window of 896, two when it is narrower. */
+.shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 24px 48px; }
+.shortcuts section + section { margin-top: 24px; }
+.shortcuts h3 { margin: 0 0 4px; font-size: 0.6875rem; line-height: 1rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--sg-ink-faint); }
+.shortcuts dl { margin: 0; }
+.shortcuts dl > div { display: flex; align-items: center; gap: 12px; min-height: 30px; font-size: 0.8125rem; line-height: 1.25rem; }
+.shortcuts dt { flex: 1; min-width: 0; color: var(--sg-ink-soft); }
+.shortcuts dd { margin: 0; }
+.shortcuts kbd { min-width: 18px; padding: 1px 5px; color: var(--sg-ink); }

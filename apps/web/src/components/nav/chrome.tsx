@@ -1,18 +1,33 @@
 import { newConversationPath } from '@sillage/protocol'
 import { PanelLeftClose, Plus } from 'lucide-react'
-import { createContext, useContext, useRef, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useRef, type ReactNode, type RefCallback, type RefObject } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useTranslate } from '../../lib/i18n'
+import { rove, useRovingFocus, useRovingIn } from '../../lib/roving-focus'
 import { useScrollMemory } from '../../lib/scroll-memory'
+import { ariaKeys, shortcutKeys } from '../../lib/shortcuts'
 import { buttonClass, IconButton } from '../ui'
+import { KeyTip, Tooltip } from '../ui/Tooltip'
 
 /** What every column needs from the shell, without threading it through each list. */
 export const NavChromeContext = createContext<{ onFold: () => void }>({ onFold: () => {} })
 
-/** For the list of a column, found again where it was left: a glance at another space unmounts it. */
+/** Lines of a column that hold several controls. What stands between them, a heading or « Nouvelle session », is a line too. */
+const LINES = { rows: '.sidebar-session, .nav-topic-head', others: true }
+
+/** The same single stop for a shorter list beside the main one: archives, a space's own links. */
+export function useColumnLines(): RefCallback<HTMLElement> {
+  return useRovingFocus(LINES)
+}
+
+/**
+ * For the list of a column, found again where it was left: a glance at another space unmounts it.
+ * One Tab stop for all of it, whatever its length.
+ */
 export function useColumnScroll(space: string): RefObject<HTMLDivElement | null> {
   const list = useRef<HTMLDivElement>(null)
   useScrollMemory(list, `column:${space}`, 'always')
+  useRovingIn(list, LINES)
   return list
 }
 
@@ -23,13 +38,17 @@ export function useColumnScroll(space: string): RefObject<HTMLDivElement | null>
 export function ColumnHead({ title, lead, actions }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode }) {
   const t = useTranslate()
   const { onFold } = useContext(NavChromeContext)
+  const keys = useRovingFocus({ axis: 'x' })
+  const fold = t('shell.column.fold')
   return (
-    <div className="nav-column-head">
+    <div ref={keys} className="nav-column-head">
       {lead}
       <h2>{title}</h2>
       <span className="nav-column-actions">
         {actions}
-        <IconButton size="sm" label={t('shell.column.fold')} onClick={onFold}><PanelLeftClose size={17} /></IconButton>
+        <Tooltip label={<KeyTip label={fold} shortcut={shortcutKeys('toggleColumn')} />} side="bottom">
+          <IconButton size="sm" label={fold} tooltipDisabled aria-keyshortcuts={ariaKeys('toggleColumn')} onClick={onFold} data-nav-fold=""><PanelLeftClose size={17} /></IconButton>
+        </Tooltip>
       </span>
     </div>
   )
@@ -56,9 +75,11 @@ export function ColumnHeading({ label, count, tone, link, children }: {
   link?: { to: string; current: boolean }
   children?: ReactNode
 }) {
+  // Among the lines of a list it is one of them; over the list, a group of its own.
+  const keys = useCallback((node: HTMLElement | null) => node && !node.closest('.nav-column-scroll') ? rove(node, () => ({ axis: 'x' })) : undefined, [])
   const content = <>{label}{count === undefined ? null : <span className={tone === 'caution' ? 'nav-count nav-count-caution' : 'nav-count'}>{count}</span>}</>
   return (
-    <div className="sidebar-sessions-heading">
+    <div ref={keys} className="sidebar-sessions-heading">
       {link
         ? <Link to={link.to} aria-current={link.current ? 'page' : undefined} className="nav-heading-link">{content}</Link>
         : <span>{content}</span>}

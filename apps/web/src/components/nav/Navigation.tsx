@@ -1,9 +1,10 @@
 import { X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { ActivityCounts } from '../../lib/activity'
 import { useCliUpdateNotice } from '../../lib/agents'
 import { useToggleFavorite } from '../../lib/conversations'
+import { showNavColumn, useColumnSlide } from '../../lib/column-slide'
 import { useRefreshLists } from '../../lib/conversation-status'
 import { useTranslate } from '../../lib/i18n'
 import { useCapability } from '../../lib/instance'
@@ -13,7 +14,7 @@ import { RESIZE_HANDLE, resizeHandle } from '../../lib/resize-handle'
 import { LoadError } from '../ui/Loading'
 import { ProjectColumnLoading } from './ProjectLoading'
 import { useLogout } from '../../lib/session'
-import { setNavColumnFolded, setSidebarWidth, useNavColumnFolded } from '../../lib/sidebar'
+import { MAX_WIDTH, MIN_WIDTH, resetSidebarWidth, setNavColumnFolded, setSidebarWidth, useNavColumnFolded } from '../../lib/sidebar'
 import { useUpdateNotice } from '../../lib/system'
 import { useUnreadableNotice } from '../../lib/unreadable'
 import { PullToRefresh } from '../PullToRefresh'
@@ -60,7 +61,8 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
   const cliUpdateNotice = useCliUpdateNotice()
   const folded = useNavColumnFolded()
   const { refreshing, refresh } = useRefreshLists()
-  const column = useRef<HTMLDivElement>(null)
+  const column = useRef<HTMLElement>(null)
+  const slide = useColumnSlide(column)
   const [managing, setManaging] = useState(false)
 
   const fallback: NavSpace | null = projects?.length
@@ -91,17 +93,11 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
   const openProject = (id: string) => { if (space !== `project:${id}`) select(`project:${id}`) }
   const createProject = () => navigate('/projects/new')
 
-  const handle = resizeHandle({
-    widthAt: (clientX) => clientX - (column.current?.getBoundingClientRect().left ?? 0),
-    current: () => column.current?.getBoundingClientRect().width ?? null,
-    apply: setSidebarWidth,
-  })
-
   const listedProject = listed ? projectOfSpace(listed) : null
   const project = listedProject ? projects?.find((entry) => entry.id === listedProject) : undefined
 
   return (
-    <NavChromeContext.Provider value={{ onFold: () => setNavColumnFolded(true) }}>
+    <NavChromeContext.Provider value={{ onFold: () => showNavColumn(false) }}>
       <div className="sidebar-layout">
         <NavRail
           space={space}
@@ -130,7 +126,7 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
           onOpenProject={(chosen) => openProject(chosen.id)} onCreate={createProject}
           onSettings={(chosen) => navigate(`/p/${chosen.id}`)} />
         {listed ? (
-          <nav ref={column} className="nav-column" aria-label={t('shell.nav.label')} data-nav-column={listed} {...tourAnchor('column')}>
+          <nav ref={slide} className="nav-column" aria-label={t('shell.nav.label')} data-nav-column={listed} {...tourAnchor('column')}>
             <PullToRefresh target={column} refreshing={refreshing} onRefresh={refresh} />
             {toggleFavorite.isError && <div className="shrink-0 px-2 pt-2"><Banner>
               <span className="block">{t('shell.favorites.error')}</span><span className="mt-1 block text-xs">{toggleFavorite.error.message}</span>
@@ -165,11 +161,41 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
         ) : null}
       </div>
       {/* On the navigation's outer edge, outside the column so it never counts as its content. */}
-      {listed ? (
-        <div role="separator" aria-orientation="vertical" aria-label={t('shell.nav.resize.aria')} tabIndex={0}
-          onPointerDown={handle.onPointerDown} onKeyDown={handle.onKeyDown}
-          className={cx(RESIZE_HANDLE, 'absolute inset-y-0 -right-1 z-10')} />
-      ) : null}
+      {listed ? <ColumnGrip column={column} /> : null}
     </NavChromeContext.Provider>
+  )
+}
+
+/**
+ * The column's edge, dragged or moved by ← →. Home and End go to its limits, Enter and a double
+ * click give the first width back. Its value is written in place, like the width itself.
+ */
+function ColumnGrip({ column }: { column: RefObject<HTMLElement | null> }) {
+  const t = useTranslate()
+  const grip = useRef<HTMLDivElement>(null)
+  const width = () => column.current?.getBoundingClientRect().width ?? null
+  const say = () => {
+    const now = width()
+    if (now !== null) grip.current?.setAttribute('aria-valuenow', String(Math.round(now)))
+  }
+  useLayoutEffect(say)
+  const { onPointerDown, onKeyDown } = resizeHandle({
+    widthAt: (clientX) => clientX - (column.current?.getBoundingClientRect().left ?? 0),
+    current: width,
+    apply: (next, persist) => { setSidebarWidth(next, persist); say() },
+  })
+  const reset = () => { resetSidebarWidth(); say() }
+  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Home') setSidebarWidth(MIN_WIDTH, true)
+    else if (event.key === 'End') setSidebarWidth(MAX_WIDTH, true)
+    else if (event.key === 'Enter') reset()
+    else return onKeyDown(event)
+    event.preventDefault()
+    say()
+  }
+  return (
+    <div ref={grip} role="separator" aria-orientation="vertical" aria-label={t('shell.nav.resize.aria')} aria-valuemin={MIN_WIDTH} aria-valuemax={MAX_WIDTH} tabIndex={0}
+      onPointerDown={onPointerDown} onKeyDown={onKey} onDoubleClick={reset}
+      className={cx(RESIZE_HANDLE, 'absolute inset-y-0 -right-1 z-10')} />
   )
 }

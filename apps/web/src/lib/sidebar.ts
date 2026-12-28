@@ -12,8 +12,8 @@ const WIDTH_KEY = 'sillage.sidebarWidth'
  * Below this width conversation titles lack useful line space; above it navigation occupies more
  * space than its destinations.
  */
-const MIN_WIDTH = 200
-const MAX_WIDTH = 480
+export const MIN_WIDTH = 200
+export const MAX_WIDTH = 480
 
 // Written out rather than through `createPreference`, which stores `String(value)`: this flag has
 // always been stored as '1' and '0'.
@@ -56,6 +56,12 @@ export function setSidebarWidth(px: number, persist: boolean): number {
   document.documentElement.style.setProperty('--sidebar-desktop-width', `${width}px`)
   if (persist) localStorage.setItem(WIDTH_KEY, String(width))
   return width
+}
+
+/** Back to the first width, the one of someone who never touched it: it follows the stylesheet again. */
+export function resetSidebarWidth(): void {
+  document.documentElement.style.removeProperty('--sidebar-desktop-width')
+  localStorage.removeItem(WIDTH_KEY)
 }
 
 /** Restore chosen width. Without a saved value, write nothing: CSS remains the sole source of the default. */

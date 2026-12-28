@@ -7,7 +7,8 @@ import { Banner, Button, ValueInput, cx } from '../ui'
 
 type Screen = NonNullable<AcpSignInDto['screen']>
 
-const SCREEN = 'overflow-x-auto rounded-md bg-sunken px-3 py-2 font-mono text-xs leading-tight text-ink'
+/** On larger screens, margins that leave the 80 columns of a common terminal in a window of 640. */
+const SCREEN = 'overflow-x-auto rounded-md bg-sunken px-3 roomy:px-2 py-2 font-mono text-xs leading-tight text-ink'
 
 /** Those of a common terminal: what draws a whole screen needs about as many. */
 const ROWS = 24

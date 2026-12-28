@@ -8,6 +8,7 @@ import { homeRelativePath } from '../../lib/home-path'
 import { useTranslate } from '../../lib/i18n'
 import { useInstance } from '../../lib/instance'
 import { useLogoHue } from '../../lib/logo-hue'
+import { useRovingFocus } from '../../lib/roving-focus'
 import { useUpdateProject } from '../../lib/projects'
 import type { RailProjects } from '../../lib/rail-projects'
 import { useUnreadableNotice } from '../../lib/unreadable'
@@ -16,7 +17,7 @@ import { SessionListLoading } from './ProjectLoading'
 import { ProjectMark } from '../ProjectMark'
 import { Tooltip } from '../ui/Tooltip'
 import { IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
-import { ColumnHead, ColumnHeading, NewConversationLink, useColumnScroll } from './chrome'
+import { ColumnHead, ColumnHeading, NewConversationLink, useColumnLines, useColumnScroll } from './chrome'
 import { fieldAttributes } from '../../lib/field-kind'
 import { useProjectFigures, useProjectSessions } from './project-sessions'
 import { ProjectMenuItems } from './ProjectMenuItems'
@@ -46,6 +47,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
   const { refreshing, refresh } = useRefreshLists()
   const { active, archived, setView, view: { archiveOpen, filterOpen, filter }, filtering, matches } = sessions
   const list = useColumnScroll(project.id)
+  const archives = useColumnLines()
   const [editing, setEditing] = useState(false)
   // A topic being named: from the heading's button, or a row's "New topic…" that files the row in it.
   const [creatingTopic, setCreatingTopic] = useState<{ conversationId: string | null } | null>(null)
@@ -118,7 +120,7 @@ export function ProjectColumn({ project, rail, toggleFavorite }: {
           {sessions.none && <p role="status" className="px-3 py-3 text-xs text-ink-faint">{t('shell.sessions.noResults')}</p>}
         </>}
       </div>
-      {archived.length > 0 && <div className="sidebar-archives">
+      {archived.length > 0 && <div ref={archives} className="sidebar-archives">
         <button type="button" onClick={() => setView({ archiveOpen: !archiveOpen })} aria-expanded={archiveOpen} aria-controls={`sidebar-archives-${project.id}`}><Archive size={14} /><span>{t('shell.conversations.archived', { count: String(archived.length) })}</span><ChevronRight size={12} className={cx('ml-auto', archiveOpen && 'rotate-90')} /></button>
         {archiveOpen && <ul id={`sidebar-archives-${project.id}`}>{archived.map((conversation) => <SessionRow key={conversation.id} conversation={conversation} toggleFavorite={toggleFavorite} draggable={false} />)}</ul>}
       </div>}
@@ -148,7 +150,7 @@ function ViewBar({ project, onWorktrees, onSettings }: { project: ProjectDto; on
       next === null ? null : t('shell.project.automationsNext', { when: relativeDate(next) })].filter(Boolean).join(' · ')
     : undefined
   return (
-    <ul className="nav-view-bar" aria-label={t('shell.project.views')}>
+    <ul ref={useRovingFocus({ axis: 'x' })} className="nav-view-bar" aria-label={t('shell.project.views')}>
       {features('board') ? <ViewCell to={`/p/${project.id}/board`} icon={<SquareKanban size={15} />} label={t('shell.project.board')} detail={boardDetail}
         figure={review > 0 ? <span className="nav-view-figure" data-tone="caution">{review}</span> : open > 0 ? <span className="nav-view-figure">{open}</span> : null} /> : null}
       {trees ? <ViewCell to={`/p/${project.id}#worktrees`} current={onWorktrees} icon={<FolderGit2 size={15} />} label={t('shell.project.worktrees')} detail={treesDetail}

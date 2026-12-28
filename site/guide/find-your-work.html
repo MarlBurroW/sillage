@@ -100,7 +100,7 @@
 <h2 id="search-inside-one-conversation" data-alternate="chercher-dans-une-conversation">Search inside one conversation<a class="anchor" href="#search-inside-one-conversation" aria-label="Link to this section">#</a></h2>
 <p>Click <span class="ui-path"><span class="ui">Search the conversation</span></span> in the header, or press <kbd>Ctrl</kbd> <kbd>F</kbd>. Type in <span class="ui-path"><span class="ui ui-long">Search in the conversation...</span></span>, then use <span class="ui-path"><span class="ui">Next match</span></span> and <span class="ui-path"><span class="ui">Previous match</span></span>; the field shows which match you are on.</p>
 <h2 id="use-the-keyboard" data-alternate="utiliser-le-clavier">Use the keyboard<a class="anchor" href="#use-the-keyboard" aria-label="Link to this section">#</a></h2>
-<p>Press <kbd>?</kbd>, or search &quot;<span class="ui-path"><span class="ui">Keyboard shortcuts</span></span>&quot; in the palette, for the list. On a Mac, <kbd>Ctrl</kbd> becomes <kbd>Cmd</kbd> and <kbd>Alt</kbd> becomes <kbd>Option</kbd>.</p>
+<p>Press <kbd>?</kbd>, or search &quot;<span class="ui-path"><span class="ui">Keyboard shortcuts</span></span>&quot; in the palette, for the whole list; <kbd>?</kbd> closes it too. On a Mac, <kbd>Ctrl</kbd> becomes <kbd>Cmd</kbd> and <kbd>Alt</kbd> becomes <kbd>Option</kbd>.</p>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -111,7 +111,7 @@
 <tbody>
 <tr>
 <th scope="row"><kbd>Ctrl</kbd> <kbd>K</kbd></th>
-<td><span class="ui-path"><span class="ui">Open the palette</span></span></td>
+<td><span class="ui-path"><span class="ui">Search</span></span></td>
 </tr>
 <tr>
 <th scope="row"><kbd>Ctrl</kbd> <kbd>F</kbd></th>
@@ -122,8 +122,12 @@
 <td><span class="ui-path"><span class="ui">New conversation</span></span></td>
 </tr>
 <tr>
-<th scope="row"><kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>Alt</kbd> <kbd>↓</kbd></th>
-<td><span class="ui-path"><span class="ui">Previous session</span></span> / <span class="ui-path"><span class="ui">Next session</span></span></td>
+<th scope="row"><kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>↓</kbd></th>
+<td><span class="ui-path"><span class="ui">Previous or next session</span></span></td>
+</tr>
+<tr>
+<th scope="row"><kbd>Ctrl</kbd> <kbd>J</kbd></th>
+<td><span class="ui-path"><span class="ui">Session that waits for you</span></span></td>
 </tr>
 <tr>
 <th scope="row"><kbd>Ctrl</kbd> <kbd>.</kbd></th>
@@ -132,6 +136,18 @@
 <tr>
 <th scope="row"><kbd>Ctrl</kbd> <kbd>B</kbd></th>
 <td><span class="ui-path"><span class="ui">Fold or unfold the column</span></span></td>
+</tr>
+<tr>
+<th scope="row"><kbd>F6</kbd></th>
+<td><span class="ui-path"><span class="ui">Rail, column, page, panel</span></span></td>
+</tr>
+<tr>
+<th scope="row"><kbd>Shift</kbd> <kbd>F10</kbd></th>
+<td><span class="ui-path"><span class="ui">Menu of the focused item</span></span></td>
+</tr>
+<tr>
+<th scope="row"><kbd>Ctrl</kbd> <kbd>,</kbd></th>
+<td><span class="ui-path"><span class="ui">Settings</span></span></td>
 </tr>
 <tr>
 <th scope="row"><kbd>/</kbd></th>
@@ -143,7 +159,11 @@
 </tr>
 </tbody>
 </table></div>
-<p><kbd>/</kbd> and <kbd>?</kbd> do nothing while you are typing in a field. Terminals and the code editor keep these keys for themselves. Next and previous session follow the column's order and filter.</p>
+<p><kbd>/</kbd> and <kbd>?</kbd> do nothing while you are typing in a field. Terminals and the code editor keep these keys for themselves, and nothing answers behind an open window. Changing session follows the column's order and filter.</p>
+<ul>
+<li><strong>Where <kbd>Ctrl</kbd> <kbd>J</kbd> goes</strong>: to the next session that waits for you, then to those with something new, in any project.</li>
+<li><strong>Moving without the mouse</strong>: <kbd>F6</kbd> goes from the rail to the column, the page and the panel, <kbd>Shift</kbd> <kbd>F6</kbd> back. <kbd>Tab</kbd> stops once per list; the arrows, <kbd>Home</kbd> and <kbd>End</kbd> move inside it and <kbd>Enter</kbd> opens. The first <kbd>Tab</kbd> of a page offers <span class="ui-path"><span class="ui">Skip to content</span></span>.</li>
+</ul>
 <h2 id="browse-and-filter-the-session-list" data-alternate="parcourir-et-filtrer-la-liste-des-sessions">Browse and filter the session list<a class="anchor" href="#browse-and-filter-the-session-list" aria-label="Link to this section">#</a></h2>
 <p>Selecting a project in the rail lists its sessions in the column. Activity gathers, across projects, the sessions that need an answer (<span class="ui-path"><span class="ui">Needs input</span></span>), those that run (<span class="ui-path"><span class="ui">Running</span></span>), those with news (<span class="ui-path"><span class="ui">Unread</span></span>) and your <span class="ui-path"><span class="ui">Favorites</span></span>. See <a href="activity-and-notifications.html">activity and notifications</a> and the <a href="session-wall.html">session wall</a>.</p>
 <p>In a project's column:</p>

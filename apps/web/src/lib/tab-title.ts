@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { liveStatus, subscribeStatus } from './conversation-status'
+import { usePageName, type PageName } from './page-title'
 
 /**
  * The browser tab says what waits without opening it: `(2)` for sessions waiting on the user, `✓`
  * when the open conversation finished while the tab was in the background, and a dot on the icon
- * for either. Desktop shows the same title in its window and ignores the icon.
+ * for either. After them, the page: its name as its own heading has it, then where it belongs.
+ * Desktop shows the same title in its window and ignores the icon.
  */
 
 const BRAND = 'Sillage'
@@ -54,12 +56,24 @@ function useFinishedUnseen(openId: string | undefined): boolean {
   return finished
 }
 
-export function useTabTitle({ awaiting, title, openId }: { awaiting: number; title: string | null; openId: string | undefined }): void {
+/** `Navigation revue · Nimbus · Sillage`, with what waits in front. */
+export function tabTitle({ awaiting, finished, page }: { awaiting: number; finished: boolean; page: PageName | null }): string {
+  const marks = `${awaiting > 0 ? `(${awaiting}) ` : ''}${finished ? '✓ ' : ''}`
+  return marks + [page?.title, page?.context, BRAND].filter(Boolean).join(' · ')
+}
+
+/**
+ * `title` and `context`: the open conversation and its project, for a page that does not name itself
+ * yet, and for a bar whose context is more than words.
+ */
+export function useTabTitle({ awaiting, title, context: place, openId }: { awaiting: number; title: string | null; context: string | null; openId: string | undefined }): void {
   const finished = useFinishedUnseen(openId)
+  const page = usePageName()
+  const name = page?.title ?? title ?? undefined
+  const context = page?.context ?? place ?? undefined
   useEffect(() => {
-    const marks = `${awaiting > 0 ? `(${awaiting}) ` : ''}${finished ? '✓ ' : ''}`
-    document.title = `${marks}${title ? `${title} · ` : ''}${BRAND}`
-  }, [awaiting, finished, title])
+    document.title = tabTitle({ awaiting, finished, page: name === undefined ? null : { title: name, context } })
+  }, [awaiting, finished, name, context])
   useEffect(() => {
     setIcon(awaiting > 0 ? 'awaiting' : finished ? 'done' : null)
   }, [awaiting, finished])

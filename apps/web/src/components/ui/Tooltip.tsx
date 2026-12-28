@@ -1,24 +1,23 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip'
-import { cloneElement, createContext, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentPropsWithRef, type FocusEvent, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentPropsWithRef, type FocusEvent, type ReactElement, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { getHeldName, subscribeHeldName, type HeldName } from '../../lib/long-press'
+import { isStepping } from '../../lib/roving-focus'
+import { whenStill } from '../../lib/scroll-phase'
 import { useMediaQuery } from '../../lib/viewport'
 import { cx } from './cx'
 
 const TooltipEnabled = createContext(true)
 
-export function TooltipProvider({ children, delayDuration = 400 }: { children: ReactNode; delayDuration?: number }) {
+const DELAY_MS = 120
+
+/** One delay for the whole app, then none from a control to its neighbour. */
+export function TooltipProvider({ children, delayDuration = DELAY_MS }: { children: ReactNode; delayDuration?: number }) {
   // Automatic panel focus must not leave sticky touch tooltips.
   const enabled = useMediaQuery('(hover: hover) and (pointer: fine)')
   return <TooltipEnabled.Provider value={enabled}>
-    <RadixTooltip.Provider delayDuration={delayDuration} skipDelayDuration={150}>{children}</RadixTooltip.Provider>
+    <RadixTooltip.Provider delayDuration={delayDuration} skipDelayDuration={300}>{children}</RadixTooltip.Provider>
   </TooltipEnabled.Provider>
-}
-
-/** Dialogs move focus to their Close button after a click; only keyboard-visible focus should open a tooltip.
- *  Radix skips its own focus handler when ours prevents default. */
-function skipUnlessFocusVisible(event: FocusEvent<HTMLElement>) {
-  if (!event.currentTarget.matches(':focus-visible')) event.preventDefault()
 }
 
 /**
@@ -26,6 +25,9 @@ function skipUnlessFocusVisible(event: FocusEvent<HTMLElement>) {
  * is under it gets that key. The event is how Radix has one tooltip close the others.
  */
 export const closeTooltips = () => flushSync(() => document.dispatchEvent(new CustomEvent('tooltip.open')))
+
+/** The bubble, for a tooltip and for an explanation kept open by a click (`InfoHint`): one drawing. */
+export const tipClass = 'desk-tip z-[100]'
 
 /** Portals prevent clipping within panels and scrolling lists. */
 export function Tooltip({ label, children, side = 'top', sideOffset = 6, className, disabled }: {
@@ -38,18 +40,68 @@ export function Tooltip({ label, children, side = 'top', sideOffset = 6, classNa
 }) {
   const enabled = useContext(TooltipEnabled)
   const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  /** Gives up what is about to open. */
+  const waiting = useRef<() => void>(undefined)
+  const go = () => waiting.current?.()
+  useEffect(() => go, [])
   if (!enabled) return withHeldName(children, label)
+  /**
+   * Radix closes it when what holds the control scrolls, and will not have it back before the pointer
+   * has left. A list on its last pixels then took it away for good: it opens once they are still.
+   */
+  const change = (value: boolean) => {
+    go()
+    if (!value) setOpen(false)
+    const node = trigger.current
+    const carried = !value && window.event?.type === 'scroll'
+    if (disabled || !node || !(value || carried)) return
+    waiting.current = whenStill(node, () => { if (value || node.matches(':hover')) setOpen(true) })
+  }
+  /**
+   * Dialogs move focus to their Close button after a click: only keyboard-visible focus opens a tooltip.
+   * Through a list, it waits as it does under the pointer: a session's card drawn at each line would
+   * hold the arrow back. Radix skips its own handler when ours prevents default.
+   */
+  const onFocus = (event: FocusEvent<HTMLElement>) => {
+    if (event.currentTarget.matches(':focus-visible') && !isStepping()) return
+    if (isStepping()) {
+      const timer = setTimeout(() => setOpen(true), DELAY_MS)
+      waiting.current = () => clearTimeout(timer)
+    }
+    event.preventDefault()
+  }
   return (
-    <RadixTooltip.Root {...(disabled === undefined ? {} : { open: !disabled && open, onOpenChange: (value: boolean) => setOpen(!disabled && value) })}>
-      <RadixTooltip.Trigger asChild onFocus={skipUnlessFocusVisible}>{children}</RadixTooltip.Trigger>
+    <RadixTooltip.Root open={!disabled && open} onOpenChange={change}>
+      <RadixTooltip.Trigger ref={trigger} asChild onFocus={onFocus} onBlur={go} onClick={go} onPointerLeave={go}>{children}</RadixTooltip.Trigger>
       <RadixTooltip.Portal>
         <RadixTooltip.Content side={side} sideOffset={sideOffset} collisionPadding={8}
-          className={cx('surface z-[100] max-w-[min(22rem,calc(100vw-1rem))] rounded-md border border-line px-2.5 py-1.5 text-xs leading-relaxed text-ink shadow-pop', className)}>
+          className={cx(tipClass, className)}>
           {label}
         </RadixTooltip.Content>
       </RadixTooltip.Portal>
     </RadixTooltip.Root>
   )
+}
+
+/**
+ * What a key's tooltip says: its name, what goes with it, and its shortcut as caps. `shortcut` is
+ * what `shortcutKeys` gives, a space between keys.
+ */
+export function KeyTip({ label, detail, shortcut }: { label: ReactNode; detail?: ReactNode; shortcut?: string }) {
+  if (!detail && !shortcut) return <>{label}</>
+  return (
+    <span className="flex items-center gap-2">
+      <span>{label}</span>
+      {detail ? <span className="text-ink-soft">{detail}</span> : null}
+      {shortcut ? <Caps keys={shortcut} /> : null}
+    </span>
+  )
+}
+
+/** A shortcut as its keys are printed. */
+export function Caps({ keys, className }: { keys: string; className?: string }) {
+  return <span className={cx('desk-caps', className)}>{keys.split(' ').map((key, place) => <kbd key={place}>{key}</kbd>)}</span>
 }
 
 /** Preserve button styles and refs, especially Radix menu triggers. */
