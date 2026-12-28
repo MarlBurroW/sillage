@@ -677,10 +677,12 @@ For Claude, the **Host CLI sign-in** row also shows the estimated expiry date, a
 
 ### Stop Claude Code asking in "Allow everything"
 
-Even in **Allow everything**, Claude Code asks before a removal it cannot verify: an `rm` on a variable that may be empty, an `rm ./*` after a `cd`, or a command it cannot read with certainty. The session waits until someone answers. To have Sillage accept these requests for you:
+Even in **Allow everything**, Claude Code asks before a removal it cannot verify: an `rm` on a variable that may be empty, an `rm ./*` after a `cd`, or a command it cannot read with certainty. The session waits until someone answers. To have Sillage accept these requests for you, press **Allow and don’t ask again, in my “Allow everything” sessions** on such a request: it allows this one, turns the switch on for all your sessions in **Allow everything**, and a message lets you undo it.
 
-1. Open **Settings › Claude Code › General**.
-2. Under **Permissions**, turn on **Never ask**.
+You can also turn it on or off at any time:
+
+- In the message field's settings, open **Permissions**: with **Allow everything** chosen, **Never ask** is under the list.
+- Or open **Settings › Claude Code › General** and find it under **Permissions**. It is the same switch.
 
 > This check is the last safety net against an `rm -rf $VAR/*` whose variable is empty, which would delete from the root of the disk. With the switch on, nothing stops that command.
 

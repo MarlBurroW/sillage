@@ -69,6 +69,8 @@ export interface SettingsContext<C extends AgentConfig> {
   isAdmin: boolean
   /** Whether the host can run a Bash sandbox, for configurations that have one (Claude's). */
   bashSandbox: { support: ClaudeSandboxSupportDto | undefined; checking: boolean; refresh: { run: () => void; busy: boolean } }
+  /** The account's « Never ask » (`ClaudeOptions.neverAskInBypass`), which Claude's full access brings along. */
+  neverAsk: { checked: boolean; disabled: boolean; error: string | null; change: (checked: boolean) => void }
 }
 
 /** One CLI's settings: data, which each screen lays out its own way. */

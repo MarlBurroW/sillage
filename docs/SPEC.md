@@ -674,7 +674,10 @@ daemon's log keeps neither input nor reason. It applies only while the mode is
 `bypassPermissions` as chosen, as stored (a change waiting for the turn's end counts)
 and as the CLI reports it (the agent may enter plan mode by itself). Questions, plan
 reviews, `ask` rules, hooks answering `ask`, and requests the CLI marks as needing a
-person still show.
+person still show. While the option is off, a request it would have accepted carries
+`neverAskOffer`: its card says why it asks and offers to turn the option on for the
+whole account, then allows that call. The composer's permission list shows the same
+switch under `bypassPermissions`.
 
 Fast mode, probed on CLI 2.1.263: `initializationResult()` reports `off` with
 `sdk_opt_in_required`; `applyFlagSettings({ fastMode: true })` switches `on`

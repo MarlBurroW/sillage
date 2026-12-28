@@ -113,6 +113,8 @@ export interface PermissionItem {
   description: string | null
   /** Why the CLI asks despite the session's mode, when it says. */
   reason: string | null
+  /** The owner could have it accepted by itself from now on, see `permission.requested`. */
+  neverAskOffer?: true
 }
 
 /** An agent question, pending or already resolved. */
@@ -1253,6 +1255,7 @@ export function applyEvent(
         title: event.title ?? null,
         description: event.description ?? null,
         reason: event.reason ?? null,
+        ...(event.neverAskOffer ? { neverAskOffer: true } : {}),
       })
       break
     }

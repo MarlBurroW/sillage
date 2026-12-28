@@ -1,5 +1,5 @@
 ---
-source: ba333c579762
+source: 28fed4b35792
 title: Installer et connecter tes agents
 nav: Les CLI des agents
 summary: Installe les six CLI d’agents depuis leurs pages dans les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.
@@ -97,10 +97,12 @@ Pour Claude, la ligne {{ui:claudeAccounts.host.title}} montre aussi la date d’
 
 ## Empêcher Claude Code de demander en « Tout autoriser »
 
-Même en {{ui:composer.permission.bypass}}, Claude Code demande avant une suppression qu’il ne peut pas vérifier : un `rm` sur une variable peut-être vide, un `rm ./*` après un `cd`, ou une commande qu’il ne sait pas lire avec certitude. La session attend alors que quelqu’un réponde. Pour que Sillage accepte ces demandes à ta place :
+Même en {{ui:composer.permission.bypass}}, Claude Code demande avant une suppression qu’il ne peut pas vérifier : un `rm` sur une variable peut-être vide, un `rm ./*` après un `cd`, ou une commande qu’il ne sait pas lire avec certitude. La session attend alors que quelqu’un réponde. Pour que Sillage accepte ces demandes à ta place, clique sur {{ui:permission.neverAsk.action}} sur l’une d’elles : elle est autorisée, l’interrupteur s’active pour toutes tes sessions en {{ui:composer.permission.bypass}}, et un message te permet d’annuler.
 
-1. Ouvre {{ui:settings.title > "Claude Code" > cliSettings.tab.general}}.
-2. Sous {{ui:cliSettings.permissions.title}}, active {{ui:cliSettings.neverAsk.title}}.
+Tu peux aussi l’activer ou le désactiver à tout moment :
+
+- Dans les réglages du champ de message, ouvre {{ui:composer.setting.permission}} : quand {{ui:composer.permission.bypass}} est choisi, {{ui:cliSettings.neverAsk.title}} se trouve sous la liste.
+- Ou ouvre {{ui:settings.title > "Claude Code" > cliSettings.tab.general}}, sous {{ui:cliSettings.permissions.title}}. C’est le même interrupteur.
 
 > Ce contrôle est le dernier filet contre un `rm -rf $VAR/*` dont la variable est vide, qui effacerait depuis la racine du disque. Interrupteur activé, plus rien n’arrête cette commande.
 

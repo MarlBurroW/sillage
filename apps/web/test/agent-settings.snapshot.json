@@ -153,6 +153,16 @@
           }
         ],
         "value": "manual",
+        "companion": {
+          "value": "bypassPermissions",
+          "label": "Never ask",
+          "name": "Never ask, in all your “Allow everything” sessions",
+          "detail": "In all your “Allow everything” sessions",
+          "hint": "Even in “Allow everything”, Claude Code asks before a removal it cannot verify. Turned on, Sillage accepts for you and notes it in the conversation. The risk: this check is the last safety net against an “rm -rf $VAR/*” whose variable is empty, which would delete from the root of the disk. Questions, plans, and your own “ask” rules and hooks still wait for you. Applies at once, to your sessions only.",
+          "checked": false,
+          "disabled": true,
+          "error": null
+        },
         "icon": "ShieldCheck",
         "refresh": null,
         "writes": {
@@ -444,6 +454,16 @@
         ],
         "value": "bypassPermissions",
         "notice": "In force: Ask",
+        "companion": {
+          "value": "bypassPermissions",
+          "label": "Never ask",
+          "name": "Never ask, in all your “Allow everything” sessions",
+          "detail": "In all your “Allow everything” sessions",
+          "hint": "Even in “Allow everything”, Claude Code asks before a removal it cannot verify. Turned on, Sillage accepts for you and notes it in the conversation. The risk: this check is the last safety net against an “rm -rf $VAR/*” whose variable is empty, which would delete from the root of the disk. Questions, plans, and your own “ask” rules and hooks still wait for you. Applies at once, to your sessions only.",
+          "checked": false,
+          "disabled": true,
+          "error": null
+        },
         "icon": "ShieldCheck",
         "refresh": null,
         "writes": {
@@ -686,6 +706,16 @@
           }
         ],
         "value": "acceptEdits",
+        "companion": {
+          "value": "bypassPermissions",
+          "label": "Never ask",
+          "name": "Never ask, in all your “Allow everything” sessions",
+          "detail": "In all your “Allow everything” sessions",
+          "hint": "Even in “Allow everything”, Claude Code asks before a removal it cannot verify. Turned on, Sillage accepts for you and notes it in the conversation. The risk: this check is the last safety net against an “rm -rf $VAR/*” whose variable is empty, which would delete from the root of the disk. Questions, plans, and your own “ask” rules and hooks still wait for you. Applies at once, to your sessions only.",
+          "checked": false,
+          "disabled": true,
+          "error": null
+        },
         "icon": "ShieldCheck",
         "refresh": null,
         "writes": {
@@ -917,6 +947,16 @@
           }
         ],
         "value": "manual",
+        "companion": {
+          "value": "bypassPermissions",
+          "label": "Never ask",
+          "name": "Never ask, in all your “Allow everything” sessions",
+          "detail": "In all your “Allow everything” sessions",
+          "hint": "Even in “Allow everything”, Claude Code asks before a removal it cannot verify. Turned on, Sillage accepts for you and notes it in the conversation. The risk: this check is the last safety net against an “rm -rf $VAR/*” whose variable is empty, which would delete from the root of the disk. Questions, plans, and your own “ask” rules and hooks still wait for you. Applies at once, to your sessions only.",
+          "checked": false,
+          "disabled": true,
+          "error": null
+        },
         "icon": "ShieldCheck",
         "refresh": null,
         "writes": {
@@ -1136,6 +1176,16 @@
           }
         ],
         "value": "plan",
+        "companion": {
+          "value": "bypassPermissions",
+          "label": "Never ask",
+          "name": "Never ask, in all your “Allow everything” sessions",
+          "detail": "In all your “Allow everything” sessions",
+          "hint": "Even in “Allow everything”, Claude Code asks before a removal it cannot verify. Turned on, Sillage accepts for you and notes it in the conversation. The risk: this check is the last safety net against an “rm -rf $VAR/*” whose variable is empty, which would delete from the root of the disk. Questions, plans, and your own “ask” rules and hooks still wait for you. Applies at once, to your sessions only.",
+          "checked": false,
+          "disabled": true,
+          "error": null
+        },
         "icon": "ShieldCheck",
         "refresh": null,
         "writes": {
@@ -1324,6 +1374,16 @@
           }
         ],
         "value": "manual",
+        "companion": {
+          "value": "bypassPermissions",
+          "label": "Never ask",
+          "name": "Never ask, in all your “Allow everything” sessions",
+          "detail": "In all your “Allow everything” sessions",
+          "hint": "Even in “Allow everything”, Claude Code asks before a removal it cannot verify. Turned on, Sillage accepts for you and notes it in the conversation. The risk: this check is the last safety net against an “rm -rf $VAR/*” whose variable is empty, which would delete from the root of the disk. Questions, plans, and your own “ask” rules and hooks still wait for you. Applies at once, to your sessions only.",
+          "checked": false,
+          "disabled": true,
+          "error": null
+        },
         "icon": "ShieldCheck",
         "refresh": null,
         "writes": {
