@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
-import { exactLanding, graphicsCardTurn, lateScreenTurn, quietWall, unbrokenReturn, unmovedWall, unnoticedTurn } from './wall-turn.mjs'
+import { exactLanding, graphicsCardTurn, lateRowsTurn, lateScreenTurn, quietWall, unbrokenReturn, unmovedWall, unnoticedTurn } from './wall-turn.mjs'
 
 // Session wall on real components, API and seeded threads; statuses come from a scripted socket.
 // Set WALL_SHOTS to keep the screenshots.
@@ -315,7 +315,18 @@ try {
   await graphicsCardTurn(page, () => busyTile.locator('a.wall-tile-title').click(), inPlace)
   await quietWall(page)
   await graphicsCardTurn(page, () => page.keyboard.press('Escape'), noFront)
-  await lateScreenTurn(page, busyTile.locator('a.wall-tile-title'))
+  await lateRowsTurn(page, busyTile.locator('a.wall-tile-title'))
+  await inPlace()
+  await page.keyboard.press('Escape')
+  await noFront()
+  await quietWall(page)
+  // On a busy display, the composer's fade can start after the rest of the window has arrived.
+  const delayed = await page.addStyleTag({ content: '.wall-session-picture .wall-own { transition-delay: 1s; }' })
+  try {
+    await lateScreenTurn(page, busyTile.locator('a.wall-tile-title'))
+  } finally {
+    await delayed.evaluate((node) => node.remove())
+  }
   await inPlace()
   await unmovedWall(page, () => page.keyboard.press('Escape'))
   await quietWall(page)

@@ -190,6 +190,29 @@ function installWallTurn() {
       window.wallPieces = new Map([...now.querySelectorAll('.wall-ink')].map((piece) => [piece, piece.getBoundingClientRect()]))
       return window.wallPieces.size
     }),
+    /** The content arrives when the window has almost landed. Let the window finish just as
+     * the picture's rows start moving to the places the conversation gave them. */
+    lateRows: async () => {
+      const first = await watch(() => {
+        const now = scene()
+        if (!now || !pictureOf(now).firstChild) return undefined
+        const held = motions(pictureOf(now))
+        for (const move of held) {
+          move.pause()
+          move.currentTime = move.effect.getComputedTiming().endTime - 1
+        }
+        return new Set(held)
+      })
+      const picture = pictureOf(scene())
+      const until = performance.now() + 5000
+      while (!motions(picture).some((motion) => !first.has(motion))) {
+        if (performance.now() > until) throw new Error('No rows moved to meet the conversation')
+        await new Promise(requestAnimationFrame)
+      }
+      const result = window.wallTurn.arrival()
+      for (const move of first) if (move.playState === 'paused') move.finish()
+      return result
+    },
     /** Every piece as the picture arrives, left as it is: none is sent to its end by this check. */
     arrival: () => watch(() => {
       const now = scene()
@@ -277,6 +300,15 @@ export async function unnoticedTurn(page, gesture) {
     assert.deepEqual(astray, [], `the picture shows nothing that the ${end} does not have there`)
     assert.equal(twice, '', `nothing is drawn by both the picture and the ${end}`)
   }
+}
+
+export async function lateRowsTurn(page, title) {
+  await page.evaluate(installWallTurn)
+  const measured = page.evaluate(() => window.wallTurn.lateRows())
+  await title.click()
+  const { letters, missing, astray } = await measured
+  assert.ok(letters > 40, `the picture shows the conversation: ${letters} letters and icons`)
+  assert.deepEqual({ missing, astray }, { missing: [], astray: [] }, 'the picture waits for its last rows to settle')
 }
 
 /**

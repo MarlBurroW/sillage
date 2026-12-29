@@ -228,6 +228,8 @@
 .wall-own { opacity: 0; transition: opacity 0.8s linear(0, 0.59 6%, 0.9 12%, 1 17%); }
 .wall-session-picture[data-bound='window'] .wall-own { opacity: 1; }
 @starting-style { .wall-session-picture[data-bound='window'] .wall-own { opacity: 0; } }
+/* The compositor may start this fade late. Once the thread takes over, both copies must agree. */
+.wall-session-frame[data-behind] + .wall-session-picture[data-bound='window'] .wall-own { transition: none; }
 /* The margin is what is left of a move by whole pixels of the screen. A copied image has its size: what limits it would be measured against its layer, which has none. */
 .wall-ink { position: absolute; margin: var(--wall-rest, 0); box-sizing: border-box; max-width: none; max-height: none; white-space: pre; }
 .wall-light { overflow: clip; isolation: isolate; }

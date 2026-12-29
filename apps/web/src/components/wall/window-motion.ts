@@ -44,6 +44,8 @@ export class WindowMotion {
   private bound: End = 'card'
   /** The conversation can be looked at. */
   private ready = false
+  // When the content arrives late, its rows can still be gliding after the window has landed.
+  private fitting: Animation[] = []
   /** The picture on its way out, in front of the conversation or of its card. */
   private dissolve: Animation | null = null
   /** The conversation's own window and what it holds at its top edge, when they leave with the picture. */
@@ -145,7 +147,11 @@ export class WindowMotion {
     // With little of its way left, it would have to hurry.
     const pace = OPEN_MS - Number(journey?.currentTime ?? OPEN_MS) > AHEAD_MS ? journey : null
     if (places && pace) catchUp(this.picture!.complete(this.content, places), pace, this.from)
-    await Promise.all(this.follow(places, GLIDE, pace).map(ended))
+    const fitting = this.follow(places, GLIDE, pace)
+    this.fitting = fitting
+    await Promise.all(fitting.map(ended))
+    if (this.fitting !== fitting) return
+    this.fitting = []
     this.reveal()
   }
 
@@ -207,7 +213,7 @@ export class WindowMotion {
 
   /** In place, and its conversation drawn: one dissolves into the other, which shows the same. */
   private reveal(): void {
-    if (!this.picture || this.journey || this.dissolve || !this.ready || this.bound !== 'window') return
+    if (!this.picture || this.journey || this.fitting.length || this.dissolve || !this.ready || this.bound !== 'window') return
     this.settleFrame()
     this.frame.dataset.behind = ''
     const places = placesIn(this.content)
@@ -322,6 +328,7 @@ export class WindowMotion {
     this.journey = null
     this.dissolve?.cancel()
     this.dissolve = null
+    this.fitting = []
     this.picture = null
     this.stage.replaceChildren()
     if (this.landed) delete this.landed.dataset.landed
