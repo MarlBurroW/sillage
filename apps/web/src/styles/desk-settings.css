@@ -246,10 +246,15 @@
   .desk-shares-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .desk-shares-figures > .desk-figure { padding: 0; border: 0; border-radius: 0; background: none; }
   .desk-shares-figures .desk-figure-detail { display: none; }
+  /* A live value can go from 0 MB to several GB. Keep its limit on the same line across updates. */
+  @container desk-body (max-width: 40rem) {
+    .desk-shares-figures .desk-figure-value { flex-direction: column; align-items: flex-start; }
+  }
   /* What a figure warns about, on its line: the mark takes its own 16 px, whatever a finger needs around it. */
   .desk-shares-figures small > [data-info] { margin: calc((1rem - var(--desk-info)) / 2) calc((1rem - var(--desk-info)) / 2) calc((1rem - var(--desk-info)) / 2) calc(8px + (1rem - var(--desk-info)) / 2); vertical-align: -3px; }
-  .desk-shares-bar { display: flex; gap: 2px; height: 8px; margin-top: 16px; }
-  .desk-shares-bar > i { flex: 0 1 0; min-width: 3px; border-radius: 2px; background: color-mix(in oklch, var(--sg-ink) 10%, var(--sg-surface)); }
+  /* The bar and the empty message take one line each. */
+  .desk-shares-bar { box-sizing: content-box; display: flex; align-items: center; gap: 2px; height: 1rem; margin-top: 16px; }
+  .desk-shares-bar > i { flex: 0 1 0; height: 8px; min-width: 3px; border-radius: 2px; background: color-mix(in oklch, var(--sg-ink) 10%, var(--sg-surface)); }
   .desk-shares-bar > i:first-child { border-radius: 4px 2px 2px 4px; }
   .desk-shares-bar > i:last-child { border-radius: 2px 4px 4px 2px; }
   .desk-shares-bar > i:only-child { border-radius: 4px; }

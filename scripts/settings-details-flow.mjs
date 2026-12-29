@@ -27,9 +27,27 @@ export async function checkSettingsDetails(context, origin) {
       // Loaded again each time: a page's code and its answers are only waited for once.
       await loaded('/settings/general')
       await column.locator(`a[href="${path}"]`).scrollIntoViewIfNeeded()
+      const sample = path === '/settings/sessions' && width === 820 ? Promise.withResolvers() : null
+      if (sample) {
+        // An empty machine gives the shortest value. Its limit used to jump back onto the first line.
+        await page.route('**/api/resources', async (route) => {
+          const response = await route.fetch()
+          const resources = await response.json()
+          await sample.promise
+          await route.fulfill({ response, json: { ...resources, envelope: null, consumers: [] } })
+        }, { times: 1 })
+      }
       await page.evaluate(watchOpening, path)
       await column.locator(`a[href="${path}"]`).click()
       await page.waitForURL((url) => url.pathname === path)
+      if (sample) {
+        // The previous page may already be network-idle. Observe both the pending and the empty state.
+        try {
+          await page.locator('.desk-shares-bar').waitFor()
+          await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+        } finally { sample.resolve() }
+        await page.locator('.desk-shares > p').waitFor()
+      }
       await page.waitForLoadState('networkidle')
       await page.waitForTimeout(400)
       const { tops, moved } = await page.evaluate(() => window.opening())
